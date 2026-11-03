@@ -11545,6 +11545,7 @@ name = "torogao-tui"
 version = "0.7.0"
 dependencies = [
  "crossterm 0.28.1",
+ "image",
  "ratatui",
  "serde",
  "serde_json",
