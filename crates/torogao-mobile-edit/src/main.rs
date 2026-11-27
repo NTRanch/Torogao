@@ -69,7 +69,10 @@ fn validate_job(body: &Value) -> Result<JobSpec, (u16, String)> {
     if let ScreenVerdict::Refuse(reason) = screen_text(instruction) {
         return Err((422, format!("content screen refusal: {reason}")));
     }
-    let mode_raw = body.get("mode").and_then(Value::as_str).unwrap_or("faithful");
+    let mode_raw = body
+        .get("mode")
+        .and_then(Value::as_str)
+        .unwrap_or("faithful");
     let mode = EditMode::parse(mode_raw).map_err(|e| bad(&e.to_string()))?;
     let seed = body
         .get("seed")
@@ -83,8 +86,8 @@ fn validate_job(body: &Value) -> Result<JobSpec, (u16, String)> {
                 other => return Err(bad(&format!("unknown mask mode \"{other}\""))),
             };
             let feather = m.get("feather").and_then(Value::as_u64).unwrap_or(8);
-            let feather = u32::try_from(feather)
-                .map_err(|_| bad("mask feather is out of range"))?;
+            let feather =
+                u32::try_from(feather).map_err(|_| bad("mask feather is out of range"))?;
             MaskSpec { mode, feather }
         }
         None => MaskSpec::default(),
@@ -94,8 +97,8 @@ fn validate_job(body: &Value) -> Result<JobSpec, (u16, String)> {
         .get("image_png_base64")
         .and_then(Value::as_str)
         .ok_or_else(|| bad("image_png_base64 is required"))?;
-    let image = base64_decode(encoded)
-        .ok_or_else(|| bad("image_png_base64 is not valid base64"))?;
+    let image =
+        base64_decode(encoded).ok_or_else(|| bad("image_png_base64 is not valid base64"))?;
     if image.is_empty() {
         return Err(bad("image_png_base64 decodes to nothing"));
     }
@@ -175,13 +178,7 @@ impl Engine {
 /// the A6000 while it works.
 static RUN_LOCK: Mutex<()> = Mutex::new(());
 
-fn run_edit(
-    driver: &Path,
-    python: &str,
-    staging_dir: &Path,
-    slot: Arc<JobSlot>,
-    spec: JobSpec,
-) {
+fn run_edit(driver: &Path, python: &str, staging_dir: &Path, slot: Arc<JobSlot>, spec: JobSpec) {
     let finish = |slot: &JobSlot, state: JobState| {
         if let Ok(mut s) = slot.state.lock() {
             *s = state;
@@ -248,10 +245,7 @@ fn run_edit(
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            finish(
-                &slot,
-                JobState::Error(format!("driver spawn failed: {e}")),
-            );
+            finish(&slot, JobState::Error(format!("driver spawn failed: {e}")));
             return;
         }
     };
@@ -300,9 +294,7 @@ fn run_edit(
     match read(&final_path) {
         Ok(image_png_base64) => {
             let raw_image_png_base64 = match (&comp, &raw) {
-                (Some(_), Some(raw_path)) if *raw_path != final_path => {
-                    read(raw_path).ok()
-                }
+                (Some(_), Some(raw_path)) if *raw_path != final_path => read(raw_path).ok(),
                 _ => None,
             };
             finish(
@@ -345,10 +337,8 @@ fn collect_outputs(dir: &Path) -> (Option<PathBuf>, Option<PathBuf>) {
 
 fn main() {
     let mut bind = "127.0.0.1:8193".to_string();
-    let mut driver = PathBuf::from(
-        std::env::var("HOME").unwrap_or_default(),
-    )
-    .join(".local/share/pax/primo-local-edit-route-20261127/edit-local.py");
+    let mut driver = PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join(".local/share/pax/primo-local-edit-route-20261127/edit-local.py");
     let mut staging_dir = PathBuf::from(std::env::var("HOME").unwrap_or_default())
         .join(".local/share/torogao-mobile-edit/staging");
     let mut python = "python3".to_string();
@@ -408,16 +398,13 @@ fn handle(mut stream: std::net::TcpStream, engine: &Engine) -> std::io::Result<(
     match (method.as_str(), path.as_str()) {
         ("GET", "/health") => respond(&mut stream, 200, &engine.health()),
         ("POST", "/jobs") => {
-            let parsed: Value = serde_json::from_slice(&body)
-                .unwrap_or_else(|_| json!({}));
+            let parsed: Value = serde_json::from_slice(&body).unwrap_or_else(|_| json!({}));
             match validate_job(&parsed) {
                 Ok(spec) => {
                     let id = engine.submit(spec);
                     respond(&mut stream, 200, &json!({"prompt_id": id}))
                 }
-                Err((code, msg)) => {
-                    respond(&mut stream, code, &json!({"error": msg}))
-                }
+                Err((code, msg)) => respond(&mut stream, code, &json!({"error": msg})),
             }
         }
         ("GET", p) if p.starts_with("/jobs/") => {
@@ -442,19 +429,15 @@ fn handle(mut stream: std::net::TcpStream, engine: &Engine) -> std::io::Result<(
                             }
                             respond(&mut stream, 200, &out)
                         }
-                        Ok(JobState::Error(msg)) => respond(
-                            &mut stream,
-                            200,
-                            &json!({"state": "error", "error": msg}),
-                        ),
+                        Ok(JobState::Error(msg)) => {
+                            respond(&mut stream, 200, &json!({"state": "error", "error": msg}))
+                        }
                         Ok(JobState::Cancelled) => {
                             respond(&mut stream, 200, &json!({"state": "cancelled"}))
                         }
-                        Err(_) => respond(
-                            &mut stream,
-                            500,
-                            &json!({"error": "job state poisoned"}),
-                        ),
+                        Err(_) => {
+                            respond(&mut stream, 500, &json!({"error": "job state poisoned"}))
+                        }
                     }
                 }
                 None => respond(&mut stream, 404, &json!({"error": "unknown job"})),
@@ -542,9 +525,7 @@ fn respond(stream: &mut std::net::TcpStream, code: u16, body: &Value) -> std::io
 }
 
 fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|w| w == needle)
+    haystack.windows(needle.len()).position(|w| w == needle)
 }
 
 #[cfg(test)]
@@ -612,10 +593,7 @@ mod tests {
 
     #[test]
     fn outputs_collect_comp_before_raw_and_skip_the_mask() {
-        let dir = std::env::temp_dir().join(format!(
-            "tmg-edit-seat-test-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("tmg-edit-seat-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         std::fs::write(dir.join("out_00001_.png"), b"raw").expect("raw");
         std::fs::write(dir.join("out_comp.png"), b"comp").expect("comp");

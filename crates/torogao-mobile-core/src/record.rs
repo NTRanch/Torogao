@@ -516,8 +516,10 @@ mod tests {
         assert!(CharacterRecord::blank("Mira", "Mira", "x", "", 0).is_err());
         assert!(CharacterRecord::blank("mira", "Mira", "  ", "", 0).is_err());
         assert!(CharacterRecord::blank("mira", "", "x", "", 0).is_err());
-        assert!(CharacterRecord::blank("mira", "Mira", &"x".repeat(IDENTITY_BYTES_MAX + 1), "", 0)
-            .is_err());
+        assert!(
+            CharacterRecord::blank("mira", "Mira", &"x".repeat(IDENTITY_BYTES_MAX + 1), "", 0)
+                .is_err()
+        );
     }
 
     #[test]

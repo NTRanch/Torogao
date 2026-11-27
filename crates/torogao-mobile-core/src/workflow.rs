@@ -27,11 +27,7 @@ pub const USER_PROMPT_BYTES_MAX: usize = 2000;
 /// member's identity and signature, then the user's scene prompt.
 /// An empty user prompt is legitimate (a canonical portrait).
 pub fn compose_positive(character: &Character, user_prompt: &str) -> String {
-    compose_positive_for(
-        character.identity,
-        character.signature,
-        user_prompt,
-    )
+    compose_positive_for(character.identity, character.signature, user_prompt)
 }
 
 /// Compose the negative prompt: the shared negative plus the cast

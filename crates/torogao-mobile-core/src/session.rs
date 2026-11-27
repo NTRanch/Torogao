@@ -398,7 +398,10 @@ mod tests {
             .expect("file");
         let updated = session.admit(&entry).expect("admit");
         assert_eq!(updated.class, crate::gallery::CLASS_ADMITTED);
-        let record = session.record("prima").expect("load").expect("prima record");
+        let record = session
+            .record("prima")
+            .expect("load")
+            .expect("prima record");
         assert_eq!(record.art.admitted.len(), 1);
         assert_eq!(record.art.admitted[0].admitted_by, "Owner");
         assert!(!record.art.admitted[0].synced, "admission starts unsynced");

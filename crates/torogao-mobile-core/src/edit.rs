@@ -289,9 +289,27 @@ mod tests {
 
     #[test]
     fn edit_document_hash_is_stable_and_content_sensitive() {
-        let a = build_edit_document("widen the straps", EditMode::Faithful, 7, "ab", MaskSpec::default());
-        let b = build_edit_document("widen the straps", EditMode::Faithful, 7, "ab", MaskSpec::default());
-        let c = build_edit_document("widen the straps", EditMode::Turbo, 7, "ab", MaskSpec::default());
+        let a = build_edit_document(
+            "widen the straps",
+            EditMode::Faithful,
+            7,
+            "ab",
+            MaskSpec::default(),
+        );
+        let b = build_edit_document(
+            "widen the straps",
+            EditMode::Faithful,
+            7,
+            "ab",
+            MaskSpec::default(),
+        );
+        let c = build_edit_document(
+            "widen the straps",
+            EditMode::Turbo,
+            7,
+            "ab",
+            MaskSpec::default(),
+        );
         assert_eq!(edit_document_sha256(&a), edit_document_sha256(&b));
         assert_ne!(edit_document_sha256(&a), edit_document_sha256(&c));
         assert_eq!(edit_document_sha256(&a).len(), 64);
@@ -299,18 +317,22 @@ mod tests {
 
     #[test]
     fn mask_bounds_are_enforced() {
-        assert!(MaskSpec {
-            mode: MaskMode::Auto,
-            feather: FEATHER_MAX,
-        }
-        .validate()
-        .is_ok());
-        assert!(MaskSpec {
-            mode: MaskMode::Auto,
-            feather: FEATHER_MAX + 1,
-        }
-        .validate()
-        .is_err());
+        assert!(
+            MaskSpec {
+                mode: MaskMode::Auto,
+                feather: FEATHER_MAX,
+            }
+            .validate()
+            .is_ok()
+        );
+        assert!(
+            MaskSpec {
+                mode: MaskMode::Auto,
+                feather: FEATHER_MAX + 1,
+            }
+            .validate()
+            .is_err()
+        );
     }
 
     #[test]

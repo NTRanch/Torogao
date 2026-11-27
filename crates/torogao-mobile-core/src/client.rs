@@ -416,13 +416,8 @@ impl SeatClient {
             )));
         }
         let seed = seed.unwrap_or_else(derive_seed);
-        let document = build_edit_document(
-            instruction,
-            mode,
-            seed,
-            &sha256_hex(source_bytes),
-            mask,
-        );
+        let document =
+            build_edit_document(instruction, mode, seed, &sha256_hex(source_bytes), mask);
         let prompt_id = self.submit_edit(&document, source_bytes)?;
         let images = self.await_edit_images(&prompt_id, cancel)?;
         let (final_ref, raw_ref) = match images.as_slice() {
@@ -473,11 +468,7 @@ impl SeatClient {
         Ok((filed_final, filed_raw))
     }
 
-    fn submit_edit(
-        &self,
-        document: &Value,
-        source_bytes: &[u8],
-    ) -> Result<String, GenError> {
+    fn submit_edit(&self, document: &Value, source_bytes: &[u8]) -> Result<String, GenError> {
         let url = format!("{}/facade/edit", self.base_url);
         let req = Self::agent()
             .post(&url)
@@ -738,7 +729,10 @@ fn find_completed_images(
     let outputs = job.get("outputs")?;
     let mut images = Vec::new();
     for node in ["7", "8"] {
-        let Some(list) = outputs.get(node).and_then(|n| n.get("images")).and_then(Value::as_array)
+        let Some(list) = outputs
+            .get(node)
+            .and_then(|n| n.get("images"))
+            .and_then(Value::as_array)
         else {
             continue;
         };

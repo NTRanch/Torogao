@@ -28,11 +28,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use slint::{Image, ModelRc, Timer, TimerMode, VecModel};
+use torogao_mobile_core::edit::{EditMode, MaskMode, MaskSpec};
+use torogao_mobile_core::gallery::{CLASS_ADMITTED, ROUTE_EDIT};
 use torogao_mobile_core::helper::{
     FlowId, GateContext, Helper, HelperArea, HelperEvent, HelperState, Pose, ProposedAction,
 };
-use torogao_mobile_core::edit::{EditMode, MaskMode, MaskSpec};
-use torogao_mobile_core::gallery::{CLASS_ADMITTED, ROUTE_EDIT};
 use torogao_mobile_core::queue::JobStatus;
 use torogao_mobile_core::{CAST, Gallery, RecipeSettings, SeatConfig, Session};
 
@@ -101,8 +101,7 @@ fn refresh_cast(ui: &AppWindow, shell: &Shell) {
             pairs.push((c.id.to_string(), c.name.to_string()));
         }
     }
-    let names: Vec<slint::SharedString> =
-        pairs.iter().map(|(_, n)| n.clone().into()).collect();
+    let names: Vec<slint::SharedString> = pairs.iter().map(|(_, n)| n.clone().into()).collect();
     if let Ok(mut held) = shell.cast.lock() {
         *held = pairs;
     }
@@ -606,11 +605,7 @@ pub fn run(
             let Some(session) = &shell.session else {
                 return;
             };
-            let source_file = shell
-                .edit_source
-                .lock()
-                .ok()
-                .and_then(|held| held.clone());
+            let source_file = shell.edit_source.lock().ok().and_then(|held| held.clone());
             let Some(source_file) = source_file else {
                 ui.set_edit_status("Pick a still in the Gallery first.".into());
                 return;
