@@ -14,7 +14,9 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use crate::cast::character;
 use crate::client::{GenError, SeatClient};
+use crate::edit::{EditMode, MaskSpec};
 use crate::gallery::{Gallery, GalleryEntry};
+use crate::record::CharacterRecord;
 use crate::screen::{ScreenVerdict, screen_text};
 use crate::style::RecipeSettings;
 
@@ -32,9 +34,32 @@ pub struct JobContext {
     pub recipe: RecipeSettings,
     /// Whether the 18+ attestation stands.
     pub attested: bool,
+    /// The device's character records, snapshotted with the
+    /// context: record-driven generation resolves the job's
+    /// character here first and falls back to the cast table.
+    pub records: Vec<CharacterRecord>,
 }
 
-/// A generation request as submitted.
+/// An edit request as submitted: edit one filed gallery
+/// still (named by `source_file`) with an instruction
+/// through the primo-local edit route.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditSpec {
+    /// Gallery file name of the still to edit.
+    pub source_file: String,
+    /// The edit instruction, verbatim.
+    pub instruction: String,
+    /// Faithful (default, chain-safe) or Turbo (labelled
+    /// not-chain-safe). Omni is not offered.
+    pub mode: EditMode,
+    /// Compositing choice for the edit.
+    pub mask: MaskSpec,
+}
+
+/// A generation request as submitted. With `edit: None` it
+/// is an origination; with an [`EditSpec`] it is an edit of
+/// the named gallery still (`prompt` is unused then — the
+/// instruction lives in the spec).
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobRequest {
     /// Cast member id (see [`crate::cast`]).
@@ -43,6 +68,8 @@ pub struct JobRequest {
     pub prompt: String,
     /// Explicit seed, or `None` to derive one at run time.
     pub seed: Option<u64>,
+    /// The edit spec, for edit jobs.
+    pub edit: Option<EditSpec>,
 }
 
 /// Where a job stands.
@@ -71,6 +98,9 @@ pub struct Job {
     pub status: JobStatus,
     /// The filed gallery entry once done.
     pub entry: Option<GalleryEntry>,
+    /// For edit jobs that composited: the raw (uncomposited)
+    /// edit, filed as its own candidate beside `entry`.
+    pub extra_entry: Option<GalleryEntry>,
 }
 
 struct Shared {
@@ -131,14 +161,27 @@ impl GenQueue {
         if !shared.context.attested {
             return Err(GenError::AgeGate);
         }
-        if character(&request.character_id).is_none() {
+        let known = character(&request.character_id).is_some()
+            || shared
+                .context
+                .records
+                .iter()
+                .any(|r| r.id == request.character_id);
+        if !known {
             return Err(GenError::BadRequest(format!(
                 "unknown cast member \"{}\"",
                 request.character_id
             )));
         }
-        if let ScreenVerdict::Refuse(reason) = screen_text(&request.prompt) {
+        let screened_text = match &request.edit {
+            Some(spec) => &spec.instruction,
+            None => &request.prompt,
+        };
+        if let ScreenVerdict::Refuse(reason) = screen_text(screened_text) {
             return Err(GenError::ScreenRefused(reason));
+        }
+        if let Some(spec) = &request.edit {
+            spec.mask.validate()?;
         }
         let id = shared.next_id;
         shared.next_id += 1;
@@ -148,6 +191,7 @@ impl GenQueue {
             request,
             status: JobStatus::Queued,
             entry: None,
+            extra_entry: None,
         });
         drop(shared);
         self.wake.notify_all();
@@ -233,9 +277,10 @@ fn worker_loop(shared: Arc<Mutex<Shared>>, wake: Arc<Condvar>, gallery: Gallery)
         if let Ok(mut guard) = shared.lock() {
             if let Some(live) = guard.jobs.iter_mut().find(|j| j.id == job.id) {
                 match outcome {
-                    Ok(entry) => {
+                    Ok((entry, extra)) => {
                         live.status = JobStatus::Done;
                         live.entry = Some(entry);
+                        live.extra_entry = extra;
                     }
                     Err(GenError::Cancelled) => {
                         live.status = JobStatus::Cancelled;
@@ -258,12 +303,63 @@ fn run_job(
     job: &Job,
     gallery: &Gallery,
     cancel: &AtomicBool,
-) -> Result<GalleryEntry, GenError> {
+) -> Result<(GalleryEntry, Option<GalleryEntry>), GenError> {
     if !context.attested {
         return Err(GenError::AgeGate);
     }
+    let client = SeatClient::with_token(&context.seat_url, context.seat_token.clone());
+
+    // Edit jobs: the instruction is the screened text, and
+    // the source still must still be in the gallery at run
+    // time (it may have been deleted while the job waited).
+    if let Some(spec) = &job.request.edit {
+        if let ScreenVerdict::Refuse(reason) = screen_text(&spec.instruction) {
+            return Err(GenError::ScreenRefused(reason));
+        }
+        let entries = gallery.list()?;
+        let source = entries
+            .iter()
+            .find(|e| e.file == spec.source_file)
+            .ok_or_else(|| {
+                GenError::Gallery(format!(
+                    "edit source {} is no longer in the gallery",
+                    spec.source_file
+                ))
+            })?;
+        let bytes = gallery.read_bytes(source)?;
+        let (filed, raw) = client.edit(
+            source,
+            &bytes,
+            &spec.instruction,
+            spec.mode,
+            job.request.seed,
+            spec.mask,
+            gallery,
+            Some(cancel),
+        )?;
+        return Ok((filed, raw));
+    }
+
     if let ScreenVerdict::Refuse(reason) = screen_text(&job.request.prompt) {
         return Err(GenError::ScreenRefused(reason));
+    }
+    // Record-driven first: the record is the prompt-identity
+    // source of truth; the cast table is the fallback for
+    // contexts that carry no records.
+    if let Some(record) = context
+        .records
+        .iter()
+        .find(|r| r.id == job.request.character_id)
+    {
+        let entry = client.generate_record(
+            record,
+            &job.request.prompt,
+            job.request.seed,
+            &context.recipe,
+            gallery,
+            Some(cancel),
+        )?;
+        return Ok((entry, None));
     }
     let character = character(&job.request.character_id).ok_or_else(|| {
         GenError::BadRequest(format!(
@@ -271,15 +367,15 @@ fn run_job(
             job.request.character_id
         ))
     })?;
-    let client = SeatClient::with_token(&context.seat_url, context.seat_token.clone());
-    client.generate_with(
+    let entry = client.generate_with(
         character,
         &job.request.prompt,
         job.request.seed,
         &context.recipe,
         gallery,
         Some(cancel),
-    )
+    )?;
+    Ok((entry, None))
 }
 
 #[cfg(test)]
@@ -302,6 +398,7 @@ mod tests {
             seat_token: None,
             recipe: RecipeSettings::of_record(),
             attested,
+            records: Vec::new(),
         }
     }
 
@@ -326,6 +423,7 @@ mod tests {
                 character_id: "prima".to_string(),
                 prompt: "rain".to_string(),
                 seed: None,
+                edit: None,
             })
             .expect_err("unattested enqueue must fail");
         assert!(matches!(err, GenError::AgeGate), "got {err}");
@@ -341,6 +439,7 @@ mod tests {
                 character_id: "prima".to_string(),
                 prompt: "schoolgirl, studio light".to_string(),
                 seed: None,
+                edit: None,
             })
             .expect_err("screened prompt must fail");
         assert!(matches!(err, GenError::ScreenRefused(_)), "got {err}");
@@ -349,6 +448,7 @@ mod tests {
                 character_id: "nobody".to_string(),
                 prompt: "rain".to_string(),
                 seed: None,
+                edit: None,
             })
             .expect_err("unknown cast must fail");
         assert!(matches!(err, GenError::BadRequest(_)), "got {err}");
@@ -364,12 +464,59 @@ mod tests {
                 character_id: "sirena".to_string(),
                 prompt: "city night".to_string(),
                 seed: Some(3),
+                edit: None,
             })
             .expect("enqueue");
         let job = wait_for_status(&queue, id, &JobStatus::Done);
         assert!(
             matches!(job.status, JobStatus::Failed(ref m) if m.contains("unreachable")),
             "got {:?}",
+            job.status
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn edit_jobs_screen_the_instruction_and_fail_honestly_at_a_dead_seat() {
+        use crate::edit::{EditMode, MaskSpec};
+        let dir = scratch("editjob");
+        let gallery = Gallery::open(&dir).expect("gallery");
+        let source = gallery
+            .add(b"png", "prima", "", 1, 1_700_000_000)
+            .expect("file source");
+        let queue = GenQueue::start(Gallery::open(&dir).expect("gallery"), context(true));
+        let screened = queue.enqueue(JobRequest {
+            character_id: "prima".to_string(),
+            prompt: String::new(),
+            seed: None,
+            edit: Some(EditSpec {
+                source_file: source.file.clone(),
+                instruction: "make her a schoolgirl".to_string(),
+                mode: EditMode::Faithful,
+                mask: MaskSpec::default(),
+            }),
+        });
+        assert!(
+            matches!(screened, Err(GenError::ScreenRefused(_))),
+            "got {screened:?}"
+        );
+        let id = queue
+            .enqueue(JobRequest {
+                character_id: "prima".to_string(),
+                prompt: String::new(),
+                seed: Some(7),
+                edit: Some(EditSpec {
+                    source_file: source.file.clone(),
+                    instruction: "widen the straps".to_string(),
+                    mode: EditMode::Faithful,
+                    mask: MaskSpec::default(),
+                }),
+            })
+            .expect("enqueue edit");
+        let job = wait_for_status(&queue, id, &JobStatus::Done);
+        assert!(
+            matches!(job.status, JobStatus::Failed(ref m) if m.contains("unreachable")),
+            "edit at a dead seat must fail with the seat's error, got {:?}",
             job.status
         );
         std::fs::remove_dir_all(&dir).ok();
@@ -388,6 +535,7 @@ mod tests {
                 character_id: "lana".to_string(),
                 prompt: "cafe".to_string(),
                 seed: Some(1),
+                edit: None,
             })
             .expect("enqueue");
         assert!(queue.cancel(id));

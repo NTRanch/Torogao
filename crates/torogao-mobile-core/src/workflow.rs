@@ -16,6 +16,7 @@
 use serde_json::{Value, json};
 
 use crate::cast::Character;
+use crate::record::PromptIdentity;
 use crate::style::{self, RecipeSettings};
 
 /// Longest user prompt accepted, in bytes. Prompts are a garnish on
@@ -26,17 +27,32 @@ pub const USER_PROMPT_BYTES_MAX: usize = 2000;
 /// member's identity and signature, then the user's scene prompt.
 /// An empty user prompt is legitimate (a canonical portrait).
 pub fn compose_positive(character: &Character, user_prompt: &str) -> String {
+    compose_positive_for(
+        character.identity,
+        character.signature,
+        user_prompt,
+    )
+}
+
+/// Compose the negative prompt: the shared negative plus the cast
+/// member's own guards (e.g. Sirena's freckles guard).
+pub fn compose_negative(character: &Character) -> String {
+    compose_negative_for(character.negative_guards)
+}
+
+/// Compose the positive prompt from a character record's
+/// prompt identity — the record-driven path that replaces
+/// the cast table as the composition source
+/// (ARCHITECTURE §3). Same grammar as [`compose_positive`]:
+/// style prefix, identity, signature, then the scene.
+pub fn compose_positive_for(identity: &str, signature: &str, user_prompt: &str) -> String {
     let mut out = String::with_capacity(
-        style::STYLE_PREFIX.len()
-            + character.identity.len()
-            + character.signature.len()
-            + user_prompt.len()
-            + 4,
+        style::STYLE_PREFIX.len() + identity.len() + signature.len() + user_prompt.len() + 4,
     );
     out.push_str(style::STYLE_PREFIX);
-    out.push_str(character.identity);
+    out.push_str(identity);
     out.push_str(", ");
-    out.push_str(character.signature);
+    out.push_str(signature);
     let scene = user_prompt.trim();
     if !scene.is_empty() {
         out.push_str(", ");
@@ -45,13 +61,12 @@ pub fn compose_positive(character: &Character, user_prompt: &str) -> String {
     out
 }
 
-/// Compose the negative prompt: the shared negative plus the cast
-/// member's own guards (e.g. Sirena's freckles guard).
-pub fn compose_negative(character: &Character) -> String {
-    if character.negative_guards.is_empty() {
+/// Compose the negative prompt from a record's guards.
+pub fn compose_negative_for(negative_guards: &str) -> String {
+    if negative_guards.is_empty() {
         style::DEFAULT_NEGATIVE.to_string()
     } else {
-        format!("{}, {}", style::DEFAULT_NEGATIVE, character.negative_guards)
+        format!("{}, {}", style::DEFAULT_NEGATIVE, negative_guards)
     }
 }
 
@@ -74,6 +89,34 @@ pub fn build_workflow_with(
     seed: u64,
     recipe: &RecipeSettings,
 ) -> Value {
+    build_document(
+        &compose_positive(character, user_prompt),
+        &compose_negative(character),
+        seed,
+        recipe,
+    )
+}
+
+/// Build the workflow document for one still from a character
+/// record's prompt identity, with explicit recipe settings.
+/// The document shape is identical to the cast path's — the
+/// facade cannot tell (and does not care) which source
+/// composed the prompts.
+pub fn build_workflow_for(
+    identity: &PromptIdentity,
+    user_prompt: &str,
+    seed: u64,
+    recipe: &RecipeSettings,
+) -> Value {
+    build_document(
+        &compose_positive_for(&identity.identity, &identity.signature, user_prompt),
+        &compose_negative_for(&identity.negative_guards),
+        seed,
+        recipe,
+    )
+}
+
+fn build_document(positive: &str, negative: &str, seed: u64, recipe: &RecipeSettings) -> Value {
     json!({
         "1": {
             "class_type": "CheckpointLoaderSimple",
@@ -83,14 +126,14 @@ pub fn build_workflow_with(
             "class_type": "CLIPTextEncode",
             "inputs": {
                 "clip": ["1", 1],
-                "text": compose_positive(character, user_prompt)
+                "text": positive
             }
         },
         "3": {
             "class_type": "CLIPTextEncode",
             "inputs": {
                 "clip": ["1", 1],
-                "text": compose_negative(character)
+                "text": negative
             }
         },
         "4": {
@@ -215,6 +258,22 @@ mod tests {
         assert_eq!(w["5"]["inputs"]["steps"], 40);
         assert_eq!(w["4"]["inputs"]["width"], 768);
         assert_eq!(w["4"]["inputs"]["height"], 1216);
+    }
+
+    #[test]
+    fn record_path_composes_the_same_document_as_the_cast_path() {
+        // The migration promise: a record built from a cast
+        // member composes byte-identically to the cast path.
+        let record = crate::record::CharacterRecord::from_cast(&LANA, 0);
+        let via_record = build_workflow_for(
+            &record.prompt_identity,
+            "laughing, cafe",
+            42,
+            &RecipeSettings::of_record(),
+        );
+        let via_cast = build_workflow(&LANA, "laughing, cafe", 42);
+        assert_eq!(via_record, via_cast);
+        assert_eq!(workflow_sha256(&via_record), workflow_sha256(&via_cast));
     }
 
     #[test]

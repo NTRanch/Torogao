@@ -11,6 +11,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::client::GenError;
 
+/// Artefact class of a gallery entry (Rule 9 labelling):
+/// everything the app files is a candidate; admission is an
+/// Owner act, recorded with a timestamp.
+pub const CLASS_CANDIDATE: &str = "candidate";
+/// The admitted class — reached only through
+/// [`Gallery::admit`], the Owner's act.
+pub const CLASS_ADMITTED: &str = "admitted";
+/// Route name for wai txt2img origination.
+pub const ROUTE_ORIGINATION: &str = "origination";
+/// Route name for the primo-local edit route.
+pub const ROUTE_EDIT: &str = "edit";
+
 /// One gallery entry: a generated still and its provenance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GalleryEntry {
@@ -24,6 +36,66 @@ pub struct GalleryEntry {
     pub seed: u64,
     /// Unix seconds when the still was filed.
     pub created_unix: u64,
+    /// Route that produced the still: [`ROUTE_ORIGINATION`]
+    /// or [`ROUTE_EDIT`]. Entries filed before provenance
+    /// landed default to origination.
+    #[serde(default = "default_route")]
+    pub route: String,
+    /// Artefact class: [`CLASS_CANDIDATE`] by construction;
+    /// [`CLASS_ADMITTED`] only after the Owner's admit act.
+    #[serde(default = "default_class")]
+    pub class: String,
+    /// The full composed prompt (origination) or the edit
+    /// instruction verbatim (edit route) — the complete text
+    /// the engine saw, not only the user's garnish.
+    #[serde(default)]
+    pub full_prompt: String,
+    /// One-line parameter summary (checkpoint, sampler,
+    /// steps, cfg, size — or the edit engine + mode + mask),
+    /// so an entry can be reproduced from its index line.
+    #[serde(default)]
+    pub params: String,
+    /// For edits: the gallery file this still was edited
+    /// from. `None` for originations.
+    #[serde(default)]
+    pub parent_file: Option<String>,
+    /// For edits: the edit mode's wire name ("faithful" /
+    /// "turbo"). `None` for originations.
+    #[serde(default)]
+    pub edit_mode: Option<String>,
+    /// The character-record revision this still was made
+    /// under, when the record-driven path produced it.
+    #[serde(default)]
+    pub record_revision: Option<u64>,
+}
+
+fn default_route() -> String {
+    ROUTE_ORIGINATION.to_string()
+}
+
+fn default_class() -> String {
+    CLASS_CANDIDATE.to_string()
+}
+
+/// Full provenance for a newly filed still. The plain
+/// [`Gallery::add`] files with default provenance; the
+/// generation and edit paths file through
+/// [`Gallery::add_with_provenance`] so the index records
+/// exactly which request produced the image.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Provenance {
+    /// Route name ([`ROUTE_ORIGINATION`] / [`ROUTE_EDIT`]).
+    pub route: String,
+    /// Full composed prompt or verbatim edit instruction.
+    pub full_prompt: String,
+    /// One-line parameter summary.
+    pub params: String,
+    /// Source gallery file for edits.
+    pub parent_file: Option<String>,
+    /// Edit mode wire name for edits.
+    pub edit_mode: Option<String>,
+    /// Character-record revision, when record-driven.
+    pub record_revision: Option<u64>,
 }
 
 /// The gallery rooted at one directory.
@@ -76,6 +148,28 @@ impl Gallery {
         seed: u64,
         created_unix: u64,
     ) -> Result<GalleryEntry, GenError> {
+        self.add_with_provenance(
+            image_bytes,
+            character_id,
+            prompt,
+            seed,
+            created_unix,
+            &Provenance::default(),
+        )
+    }
+
+    /// File image bytes with full provenance. Every entry
+    /// lands as [`CLASS_CANDIDATE`] — admission is a separate
+    /// Owner act ([`Gallery::admit`]), never a filing option.
+    pub fn add_with_provenance(
+        &self,
+        image_bytes: &[u8],
+        character_id: &str,
+        prompt: &str,
+        seed: u64,
+        created_unix: u64,
+        provenance: &Provenance,
+    ) -> Result<GalleryEntry, GenError> {
         let file = format!("tmg-{created_unix}-{seed}.png");
         fs::write(self.dir.join(&file), image_bytes)?;
         let entry = GalleryEntry {
@@ -84,11 +178,47 @@ impl Gallery {
             prompt: prompt.to_string(),
             seed,
             created_unix,
+            route: if provenance.route.is_empty() {
+                default_route()
+            } else {
+                provenance.route.clone()
+            },
+            class: CLASS_CANDIDATE.to_string(),
+            full_prompt: provenance.full_prompt.clone(),
+            params: provenance.params.clone(),
+            parent_file: provenance.parent_file.clone(),
+            edit_mode: provenance.edit_mode.clone(),
+            record_revision: provenance.record_revision,
         };
         let mut entries = self.list()?;
         entries.push(entry.clone());
         self.write_index(&entries)?;
         Ok(entry)
+    }
+
+    /// Admit an entry: the Owner's act. Flips the entry's
+    /// class to [`CLASS_ADMITTED`] in the index and returns
+    /// the updated entry. Admitting an entry that is not in
+    /// the index, or one already admitted, is an error — an
+    /// admission that did not happen is never reported.
+    pub fn admit(&self, entry: &GalleryEntry) -> Result<GalleryEntry, GenError> {
+        let mut entries = self.list()?;
+        let Some(found) = entries.iter_mut().find(|e| e.file == entry.file) else {
+            return Err(GenError::Gallery(format!(
+                "no gallery entry named {}",
+                entry.file
+            )));
+        };
+        if found.class == CLASS_ADMITTED {
+            return Err(GenError::Gallery(format!(
+                "gallery entry {} is already admitted",
+                entry.file
+            )));
+        }
+        found.class = CLASS_ADMITTED.to_string();
+        let updated = found.clone();
+        self.write_index(&entries)?;
+        Ok(updated)
     }
 
     /// Delete an entry: its index line and its image file. A
@@ -211,6 +341,13 @@ mod tests {
             prompt: String::new(),
             seed: 0,
             created_unix: 0,
+            route: ROUTE_ORIGINATION.to_string(),
+            class: CLASS_CANDIDATE.to_string(),
+            full_prompt: String::new(),
+            params: String::new(),
+            parent_file: None,
+            edit_mode: None,
+            record_revision: None,
         };
         assert!(g.delete(&ghost).is_err());
         fs::remove_dir_all(&dir).ok();
@@ -229,6 +366,51 @@ mod tests {
         assert_eq!(g.read_bytes(&e).expect("read"), b"image-bytes");
         fs::remove_dir_all(&dir).ok();
         fs::remove_dir_all(&out).ok();
+    }
+
+    #[test]
+    fn old_index_lines_load_as_candidates_with_default_provenance() {
+        // An index written before provenance landed carries
+        // only the original five fields; it must still load,
+        // as candidate-class originations.
+        let dir = scratch("legacy");
+        let g = Gallery::open(&dir).expect("open");
+        fs::write(
+            dir.join(INDEX_FILE),
+            br#"[{"file":"tmg-1-2.png","character_id":"prima","prompt":"rain","seed":2,"created_unix":1}]"#,
+        )
+        .expect("plant legacy index");
+        let listed = g.list().expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].route, ROUTE_ORIGINATION);
+        assert_eq!(listed[0].class, CLASS_CANDIDATE);
+        assert_eq!(listed[0].parent_file, None);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn provenance_is_filed_and_admission_flips_class_once() {
+        let dir = scratch("provenance");
+        let g = Gallery::open(&dir).expect("open");
+        let prov = Provenance {
+            route: ROUTE_EDIT.to_string(),
+            full_prompt: "widen the straps".to_string(),
+            params: "qwen-image-2.1 faithful".to_string(),
+            parent_file: Some("tmg-1-2.png".to_string()),
+            edit_mode: Some("faithful".to_string()),
+            record_revision: Some(3),
+        };
+        let e = g
+            .add_with_provenance(b"img", "prima", "widen the straps", 7, 1_700_000_000, &prov)
+            .expect("add");
+        assert_eq!(e.class, CLASS_CANDIDATE);
+        assert_eq!(e.route, ROUTE_EDIT);
+        assert_eq!(e.record_revision, Some(3));
+        let admitted = g.admit(&e).expect("admit");
+        assert_eq!(admitted.class, CLASS_ADMITTED);
+        assert_eq!(g.list().expect("list")[0].class, CLASS_ADMITTED);
+        assert!(g.admit(&admitted).is_err(), "double admission must fail");
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

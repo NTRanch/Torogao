@@ -28,10 +28,18 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 use crate::cast::Character;
-use crate::gallery::{Gallery, GalleryEntry};
+use crate::edit::{
+    EditMode, INSTRUCTION_BYTES_MAX, MaskSpec, base64_encode, build_edit_document,
+    edit_document_sha256, sha256_hex,
+};
+use crate::gallery::{Gallery, GalleryEntry, Provenance, ROUTE_EDIT, ROUTE_ORIGINATION};
+use crate::record::CharacterRecord;
 use crate::screen::{ScreenVerdict, screen_text};
-use crate::style::RecipeSettings;
-use crate::workflow::{USER_PROMPT_BYTES_MAX, build_workflow_with, workflow_sha256};
+use crate::style::{self, RecipeSettings};
+use crate::workflow::{
+    USER_PROMPT_BYTES_MAX, build_workflow_for, build_workflow_with, compose_positive,
+    compose_positive_for, workflow_sha256,
+};
 
 /// Connect timeout for any seat call.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -298,7 +306,249 @@ impl SeatClient {
         let image_ref = self.await_image(&prompt_id, cancel)?;
         let bytes = self.fetch_image(&image_ref)?;
         let created_unix = unix_now();
-        gallery.add(&bytes, character.id, user_prompt, seed, created_unix)
+        let provenance = Provenance {
+            route: ROUTE_ORIGINATION.to_string(),
+            full_prompt: compose_positive(character, user_prompt),
+            params: origination_params(recipe),
+            ..Provenance::default()
+        };
+        gallery.add_with_provenance(
+            &bytes,
+            character.id,
+            user_prompt,
+            seed,
+            created_unix,
+            &provenance,
+        )
+    }
+
+    /// Generate one still from a character record — the
+    /// record-driven path (ARCHITECTURE §3): the record's
+    /// prompt identity composes the workflow, and the filed
+    /// entry carries the record's revision in its provenance.
+    pub fn generate_record(
+        &self,
+        record: &CharacterRecord,
+        user_prompt: &str,
+        seed: Option<u64>,
+        recipe: &RecipeSettings,
+        gallery: &Gallery,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<GalleryEntry, GenError> {
+        if user_prompt.len() > USER_PROMPT_BYTES_MAX {
+            return Err(GenError::BadRequest(format!(
+                "scene prompt is {} bytes; the limit is {USER_PROMPT_BYTES_MAX}",
+                user_prompt.len()
+            )));
+        }
+        if let ScreenVerdict::Refuse(reason) = screen_text(user_prompt) {
+            return Err(GenError::ScreenRefused(reason));
+        }
+        if let Err(reason) = recipe.validate() {
+            return Err(GenError::BadRequest(reason));
+        }
+        let seed = seed.unwrap_or_else(derive_seed);
+        let workflow = build_workflow_for(&record.prompt_identity, user_prompt, seed, recipe);
+        let prompt_id = self.submit(&workflow)?;
+        let image_ref = self.await_image(&prompt_id, cancel)?;
+        let bytes = self.fetch_image(&image_ref)?;
+        let provenance = Provenance {
+            route: ROUTE_ORIGINATION.to_string(),
+            full_prompt: compose_positive_for(
+                &record.prompt_identity.identity,
+                &record.prompt_identity.signature,
+                user_prompt,
+            ),
+            params: origination_params(recipe),
+            record_revision: Some(record.revision),
+            ..Provenance::default()
+        };
+        gallery.add_with_provenance(
+            &bytes,
+            &record.id,
+            user_prompt,
+            seed,
+            unix_now(),
+            &provenance,
+        )
+    }
+
+    /// Edit one filed candidate through the primo-local edit
+    /// route, via the facade's edit engine. Files the result
+    /// as a new candidate carrying its parent, the verbatim
+    /// instruction, the mode, and the mask in its provenance;
+    /// when the route composited, the raw (uncomposited) edit
+    /// is filed as a second candidate beside it. Returns
+    /// `(filed final, filed raw if any)`.
+    ///
+    /// The source entry itself is never modified — an edit is
+    /// a new candidate, and chaining starts from the filed
+    /// result only by the user's explicit pick.
+    pub fn edit(
+        &self,
+        source: &GalleryEntry,
+        source_bytes: &[u8],
+        instruction: &str,
+        mode: EditMode,
+        seed: Option<u64>,
+        mask: MaskSpec,
+        gallery: &Gallery,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<(GalleryEntry, Option<GalleryEntry>), GenError> {
+        if instruction.len() > INSTRUCTION_BYTES_MAX {
+            return Err(GenError::BadRequest(format!(
+                "edit instruction is {} bytes; the limit is {INSTRUCTION_BYTES_MAX}",
+                instruction.len()
+            )));
+        }
+        if instruction.trim().is_empty() {
+            return Err(GenError::BadRequest(
+                "edit instruction is empty".to_string(),
+            ));
+        }
+        if let ScreenVerdict::Refuse(reason) = screen_text(instruction) {
+            return Err(GenError::ScreenRefused(reason));
+        }
+        mask.validate()?;
+        if source_bytes.len() as u64 > IMAGE_BYTES_MAX {
+            return Err(GenError::BadRequest(format!(
+                "source image exceeds the {IMAGE_BYTES_MAX}-byte cap"
+            )));
+        }
+        let seed = seed.unwrap_or_else(derive_seed);
+        let document = build_edit_document(
+            instruction,
+            mode,
+            seed,
+            &sha256_hex(source_bytes),
+            mask,
+        );
+        let prompt_id = self.submit_edit(&document, source_bytes)?;
+        let images = self.await_edit_images(&prompt_id, cancel)?;
+        let (final_ref, raw_ref) = match images.as_slice() {
+            [f] => (f, None),
+            [f, r, ..] => (f, Some(r)),
+            [] => return Err(GenError::NoImage),
+        };
+        let params = format!(
+            "Qwen-Image-2.1 edit route (edit-local.py) · {} · {}",
+            mode.as_str(),
+            mask.describe()
+        );
+        let final_bytes = self.fetch_image(final_ref)?;
+        let provenance = Provenance {
+            route: ROUTE_EDIT.to_string(),
+            full_prompt: instruction.to_string(),
+            params: params.clone(),
+            parent_file: Some(source.file.clone()),
+            edit_mode: Some(mode.as_str().to_string()),
+            record_revision: source.record_revision,
+        };
+        let filed_final = gallery.add_with_provenance(
+            &final_bytes,
+            &source.character_id,
+            instruction,
+            seed,
+            unix_now(),
+            &provenance,
+        )?;
+        let filed_raw = match raw_ref {
+            Some(raw_ref) => {
+                let raw_bytes = self.fetch_image(raw_ref)?;
+                let raw_provenance = Provenance {
+                    params: format!("{params} · raw edit (uncomposited)"),
+                    ..provenance
+                };
+                Some(gallery.add_with_provenance(
+                    &raw_bytes,
+                    &source.character_id,
+                    instruction,
+                    seed,
+                    unix_now(),
+                    &raw_provenance,
+                )?)
+            }
+            None => None,
+        };
+        Ok((filed_final, filed_raw))
+    }
+
+    fn submit_edit(
+        &self,
+        document: &Value,
+        source_bytes: &[u8],
+    ) -> Result<String, GenError> {
+        let url = format!("{}/facade/edit", self.base_url);
+        let req = Self::agent()
+            .post(&url)
+            .set("X-Edit-Sha256", &edit_document_sha256(document));
+        let resp = self.authed(req).send_json(serde_json::json!({
+            "edit": document,
+            "image_png_base64": base64_encode(source_bytes),
+        }));
+        match resp {
+            Ok(r) => {
+                let body: Value = r
+                    .into_json()
+                    .map_err(|e| GenError::Submit(format!("unreadable reply: {e}")))?;
+                body.get("prompt_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .ok_or_else(|| GenError::Submit(format!("reply has no prompt_id: {body}")))
+            }
+            Err(ureq::Error::Transport(t)) => Err(GenError::SeatUnreachable(t.to_string())),
+            Err(ureq::Error::Status(422, r)) => {
+                let body = r.into_string().unwrap_or_default();
+                Err(GenError::ScreenRefused(body))
+            }
+            Err(ureq::Error::Status(code, r)) => Err(GenError::Submit(format!(
+                "HTTP {code}: {}",
+                r.into_string().unwrap_or_default()
+            ))),
+        }
+    }
+
+    /// Poll history for an edit job; returns its output image
+    /// refs in node order — node "7" (the filed final) first,
+    /// node "8" (the raw edit, when compositing produced one)
+    /// second.
+    fn await_edit_images(
+        &self,
+        prompt_id: &str,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Vec<(String, String, String)>, GenError> {
+        let url = format!("{}/history/{prompt_id}", self.base_url);
+        let deadline = unix_now() + POLL_DEADLINE_SECS;
+        loop {
+            if cancel.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                self.interrupt(prompt_id);
+                return Err(GenError::Cancelled);
+            }
+            let resp = self.authed(Self::agent().get(&url)).call();
+            match resp {
+                Ok(r) => {
+                    let body: Value = r
+                        .into_json()
+                        .map_err(|e| GenError::Seat(format!("unreadable history: {e}")))?;
+                    if let Some(images) = find_completed_images(&body, prompt_id) {
+                        return images;
+                    }
+                    if let Some(msg) = find_error(&body, prompt_id) {
+                        return Err(GenError::Seat(msg));
+                    }
+                }
+                Err(ureq::Error::Transport(t)) => {
+                    return Err(GenError::SeatUnreachable(t.to_string()));
+                }
+                Err(ureq::Error::Status(code, _)) => {
+                    return Err(GenError::Seat(format!("history HTTP {code}")));
+                }
+            }
+            if unix_now() >= deadline {
+                return Err(GenError::Timeout);
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
     }
 
     fn submit(&self, workflow: &Value) -> Result<String, GenError> {
@@ -453,6 +703,68 @@ fn find_completed_image(
     Some(Ok((filename, subfolder, kind)))
 }
 
+/// One-line parameter summary for an origination's
+/// provenance: the checkpoint and recipe that produced it.
+fn origination_params(recipe: &RecipeSettings) -> String {
+    format!(
+        "wai {} · {}/{} · {} steps · cfg {} · {}x{}",
+        style::CHECKPOINT,
+        style::SAMPLER,
+        style::SCHEDULER,
+        recipe.steps,
+        recipe.cfg,
+        recipe.width,
+        recipe.height
+    )
+}
+
+/// Extract all output images from a completed history
+/// document, in node order ("7" before "8"): the edit
+/// contract files the final at node "7" and the raw edit
+/// (when compositing produced one) at node "8".
+fn find_completed_images(
+    history: &Value,
+    prompt_id: &str,
+) -> Option<Result<Vec<(String, String, String)>, GenError>> {
+    let job = history.get(prompt_id)?;
+    let completed = job
+        .get("status")
+        .and_then(|s| s.get("completed"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if !completed {
+        return None;
+    }
+    let outputs = job.get("outputs")?;
+    let mut images = Vec::new();
+    for node in ["7", "8"] {
+        let Some(list) = outputs.get(node).and_then(|n| n.get("images")).and_then(Value::as_array)
+        else {
+            continue;
+        };
+        for first in list {
+            let Some(filename) = first.get("filename").and_then(Value::as_str) else {
+                continue;
+            };
+            let subfolder = first
+                .get("subfolder")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let kind = first
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("output")
+                .to_string();
+            images.push((filename.to_string(), subfolder, kind));
+        }
+    }
+    if images.is_empty() {
+        return Some(Err(GenError::NoImage));
+    }
+    Some(Ok(images))
+}
+
 /// Extract a seat-side execution error from a history document.
 fn find_error(history: &Value, prompt_id: &str) -> Option<String> {
     let status = history.get(prompt_id)?.get("status")?;
@@ -591,6 +903,80 @@ mod tests {
         let history = json!({"abc": {"status": {"status_str": "running", "completed": false}, "outputs": {}}});
         assert!(find_completed_image(&history, "abc").is_none());
         assert!(find_error(&history, "abc").is_none());
+    }
+
+    #[test]
+    fn edit_against_a_dead_seat_is_unreachable_not_a_panic() {
+        use crate::edit::{EditMode, MaskSpec};
+        let client = SeatClient::new("http://127.0.0.1:9");
+        let dir = std::env::temp_dir().join("tmg-client-test-dead-edit");
+        let gallery = Gallery::open(&dir).expect("gallery");
+        let source = gallery
+            .add(b"png", "prima", "", 1, 1_700_000_000)
+            .expect("file source");
+        let err = client
+            .edit(
+                &source,
+                b"png",
+                "widen the straps",
+                EditMode::Faithful,
+                Some(7),
+                MaskSpec::default(),
+                &gallery,
+                None,
+            )
+            .expect_err("a dead seat must fail");
+        assert!(
+            matches!(err, GenError::SeatUnreachable(_)),
+            "expected SeatUnreachable, got {err}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn screened_edit_instruction_is_refused_before_any_seat_contact() {
+        use crate::edit::{EditMode, MaskSpec};
+        let client = SeatClient::new("http://127.0.0.1:9");
+        let dir = std::env::temp_dir().join("tmg-client-test-screened-edit");
+        let gallery = Gallery::open(&dir).expect("gallery");
+        let source = gallery
+            .add(b"png", "prima", "", 1, 1_700_000_000)
+            .expect("file source");
+        let err = client
+            .edit(
+                &source,
+                b"png",
+                "make her a schoolgirl",
+                EditMode::Faithful,
+                Some(7),
+                MaskSpec::default(),
+                &gallery,
+                None,
+            )
+            .expect_err("screened instruction must fail");
+        assert!(matches!(err, GenError::ScreenRefused(_)), "got {err}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn completed_edit_history_yields_final_then_raw() {
+        let history = json!({
+            "abc": {
+                "status": {"status_str": "success", "completed": true},
+                "outputs": {
+                    "7": {"images": [{"filename": "final.png", "subfolder": "", "type": "output"}]},
+                    "8": {"images": [{"filename": "raw.png", "subfolder": "", "type": "output"}]}
+                }
+            }
+        });
+        let found = find_completed_images(&history, "abc")
+            .expect("completed job")
+            .expect("images");
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].0, "final.png");
+        assert_eq!(found[1].0, "raw.png");
+        let running = json!({"abc": {"status": {"status_str": "running", "completed": false}, "outputs": {}}});
+        assert!(find_completed_images(&running, "abc").is_none());
     }
 
     #[test]
