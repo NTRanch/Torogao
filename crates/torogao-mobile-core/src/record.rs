@@ -3,22 +3,26 @@
 //! One text document per girl; the record is the only thing
 //! the phone edits, and every surface (prompt composition,
 //! gallery provenance, the rig lane's derivation) reads it.
-//! The schema is ARCHITECTURE §3 (torogao-mobile-capability,
-//! 2026-11-27): the rig lane authors the schema crate
-//! (`torogao-mobile-rig`); this module is the art lane's
-//! consumer, written to the §3 field spec — the rig/identity
-//! sections are carried verbatim and never interpreted here,
-//! so an additive schema change there cannot break the art
-//! path. Canonical serialisation is sorted-key JSON (the
-//! torogao-format discipline): the same record always hashes
-//! to the same SHA-256, which is what makes a record revision
-//! hashable, diffable, and sync-checkable.
+//! The schema of record is the rig lane's authored
+//! `SCHEMA-torogao-character-1.md` (torogao-mobile-capability,
+//! 2026-11-27): this module is the art lane's consumer,
+//! reconciled to that document on the day it landed — the
+//! rig/identity sections are carried verbatim and never
+//! interpreted here, so an additive schema change there
+//! cannot break the art path. One additive extension is this
+//! lane's own, announced in ARTGEN-RECORD.md per the schema's
+//! additive-only rule: `art.admitted[].synced` (see
+//! [`ArtAdmission`]). Canonical serialisation is compact
+//! sorted-key JSON (the schema's hash discipline): the same
+//! record always hashes to the same SHA-256, which is what
+//! makes a record revision hashable, diffable, and
+//! sync-checkable.
 //!
 //! The three records in [`crate::cast`] migrate here verbatim
 //! (their `source` citations become identity-lock /
 //! prompt-identity provenance). A record created in the app
-//! starts `step0_status: unlocked`: it may originate all the
-//! 2D art it wants, but it cannot derive a rig until the
+//! starts with lock `status: unlocked`: it may originate all
+//! the 2D art it wants, but it cannot derive a rig until the
 //! Owner's Step 0 lock lands in the record (D-1410; the
 //! asymmetry is deliberate, ARCHITECTURE §5).
 
@@ -55,31 +59,58 @@ pub enum Step0Status {
     Unlocked,
 }
 
-/// One lock artefact cited by hash.
+/// One lock artefact cited by hash. The hash is filled
+/// primo-side when the artefact lands there; empty means
+/// unhashed (and an unhashed ref blocks derivation, per the
+/// schema's gate order).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct LockArtefact {
-    /// Artefact name or path as cited.
-    pub name: String,
-    /// SHA-256 of the artefact, lowercase hex.
+pub struct LockRef {
+    /// Artefact label as cited.
+    pub label: String,
+    /// SHA-256 of the artefact, lowercase hex; empty until
+    /// the artefact is hashed primo-side.
     pub sha256: String,
+}
+
+/// The locked Step 0 measurements a derivation is checked
+/// against (tolerance 1 cm, per the schema). Each measure is
+/// optional; the object itself is optional.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Proportions {
+    /// Standing height, metres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_m: Option<f64>,
+    /// Bust circumference, metres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bust_circ_m: Option<f64>,
+    /// Waist circumference, metres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waist_circ_m: Option<f64>,
+    /// Hip circumference, metres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hip_circ_m: Option<f64>,
 }
 
 /// The identity-lock section: gate input for derivation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IdentityLock {
-    /// Source references (documents, records) the lock rests on.
-    pub source_refs: Vec<String>,
+    /// Whether Step 0 has been locked for this girl.
+    pub status: Step0Status,
     /// Lock artefacts by hash.
     #[serde(default)]
-    pub artefacts: Vec<LockArtefact>,
-    /// Whether Step 0 has been locked for this girl.
-    pub step0_status: Step0Status,
-    /// Who locked it, when known.
+    pub refs: Vec<LockRef>,
+    /// Locked proportions, when the lock recorded them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proportions: Option<Proportions>,
+    /// Who held the lock act, when known.
     #[serde(default)]
     pub locked_by: Option<String>,
-    /// Unix seconds of the lock, when known.
+    /// ISO-8601 time of the lock act, when known.
     #[serde(default)]
-    pub locked_at: Option<u64>,
+    pub locked_at: Option<String>,
+    /// The lock's citation: source document, ruling id,
+    /// verbatim facts.
+    pub source: String,
 }
 
 /// The prompt-identity section: replaces the cast table's
@@ -102,13 +133,14 @@ pub struct PromptIdentity {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtCandidate {
     /// SHA-256 of the candidate file, lowercase hex.
-    pub file_sha256: String,
-    /// Route that produced it: "origination" or "edit".
+    pub sha256: String,
+    /// Route that produced it, by the schema's route names:
+    /// "wai-txt2img" for origination, "edit-local" for edits.
     pub route: String,
     /// Seed it was generated with.
     pub seed: u64,
-    /// SHA-256 of the prompt/document that produced it.
-    pub prompt_hash: String,
+    /// SHA-256 of the exact prompt document that produced it.
+    pub prompt_sha256: String,
     /// Artefact class; candidates are "candidate" by
     /// construction (Rule 9 labelling).
     pub class: String,
@@ -122,13 +154,76 @@ pub struct ArtAdmission {
     pub sha256: String,
     /// Who admitted it ("Owner").
     pub admitted_by: String,
-    /// Unix seconds of the admission.
-    pub at: u64,
-    /// Whether the admission has synced to primo's authority
-    /// copy. Until it has, the phone shows "admission pending
-    /// sync", never plain "admitted" (ARCHITECTURE §7).
+    /// ISO-8601 time of the admission.
+    pub at: String,
+    /// ADDITIVE EXTENSION (art lane, announced in
+    /// ARTGEN-RECORD.md the day it landed, per the schema's
+    /// additive-only rule): whether the admission has synced
+    /// to primo's authority copy. Until it has, the phone
+    /// shows "admission pending sync", never plain "admitted"
+    /// (ARCHITECTURE §7). Defaults false, so records written
+    /// without it parse as unsynced — the honest default.
     #[serde(default)]
     pub synced: bool,
+}
+
+/// One expression entry: a morph name (the fleet builder's
+/// mechanism table is the authority for names) and its
+/// weight, 0..=2 — the rig lane's section, carried verbatim.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Expression {
+    /// Morph name, e.g. "Fac_Mth_Smile".
+    pub name: String,
+    /// Weight, 0..=2.
+    pub weight: f64,
+}
+
+/// The outfit section: a reference to the outfit spec of
+/// record (never a second copy of it).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OutfitSection {
+    /// The outfit spec of record this character wears.
+    #[serde(default)]
+    pub spec_ref: String,
+}
+
+/// A rig admission act: who admitted the gated GLB and when.
+/// Set primo-side at the gate, never typed on the phone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RigAdmission {
+    /// Who admitted the gated GLB.
+    pub by: String,
+    /// ISO-8601 time of the admission.
+    pub at: String,
+}
+
+/// The rig section — the rig lane's, carried verbatim.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct RigSection {
+    /// Builder family: "moon-deep-party" | "torogao".
+    #[serde(default)]
+    pub builder_family: String,
+    /// The canonical base the derivation starts from
+    /// (builder default when empty).
+    #[serde(default)]
+    pub base_ref: String,
+    /// The frozen base builder spec, imported primo-side.
+    /// Absent = cannot derive. Carried as opaque JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derivation_spec: Option<Value>,
+    /// Optional structural expectation for A10.2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_joint_count: Option<u32>,
+    /// The gated GLB of the current admission, when one exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gated_glb_sha256: Option<String>,
+    /// The last derivation's full gate results, or null.
+    /// Carried as opaque JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gates: Option<Value>,
+    /// The gated GLB's admission act, when one exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admission: Option<RigAdmission>,
 }
 
 /// The art section of the record.
@@ -150,37 +245,35 @@ pub struct CharacterRecord {
     /// Stable id used in requests, gallery entries, file names.
     pub id: String,
     /// Display name for the shells' pickers.
-    pub name: String,
+    pub display_name: String,
     /// Identity lock (gate input).
     pub identity_lock: IdentityLock,
     /// Prompt identity (composition source).
     pub prompt_identity: PromptIdentity,
-    /// Parametric body settings by named slider — the rig
-    /// lane's section; carried verbatim, never interpreted.
+    /// Parametric body knobs by name — the rig lane's
+    /// section; carried verbatim, never interpreted.
     #[serde(default)]
     pub body_params: BTreeMap<String, Value>,
-    /// Face proportions / eye-standard axes — rig lane's
-    /// section; carried verbatim.
+    /// Face knobs by name — rig lane's section; carried
+    /// verbatim.
     #[serde(default)]
     pub face_params: BTreeMap<String, Value>,
-    /// Morph-target set by name + weights — rig lane's
-    /// section; carried verbatim.
+    /// Expression set: morph names + weights.
     #[serde(default)]
-    pub expressions: BTreeMap<String, Value>,
-    /// Current outfit spec reference.
+    pub expressions: Vec<Expression>,
+    /// Outfit spec reference.
     #[serde(default)]
-    pub outfit: BTreeMap<String, Value>,
-    /// Rig section (base ref, derivation + GLB hashes, gate
-    /// verdicts) — rig lane's section; carried verbatim.
+    pub outfit: OutfitSection,
+    /// Rig section — rig lane's; carried verbatim.
     #[serde(default)]
-    pub rig: BTreeMap<String, Value>,
+    pub rig: RigSection,
     /// Art candidates + admissions.
     #[serde(default)]
     pub art: ArtSection,
     /// Record revision; every saved change bumps it.
     pub revision: u64,
-    /// Unix seconds of the last change.
-    pub updated_at: u64,
+    /// ISO-8601 time of the last change.
+    pub updated_at: String,
 }
 
 impl CharacterRecord {
@@ -226,7 +319,7 @@ impl CharacterRecord {
     /// presentable reason for the first violation.
     pub fn validate(&self) -> Result<(), GenError> {
         validate_id(&self.id)?;
-        if self.name.trim().is_empty() || self.name.len() > NAME_BYTES_MAX {
+        if self.display_name.trim().is_empty() || self.display_name.len() > NAME_BYTES_MAX {
             return Err(GenError::BadRequest(format!(
                 "character name must be 1..={NAME_BYTES_MAX} bytes"
             )));
@@ -260,13 +353,14 @@ impl CharacterRecord {
         let record = Self {
             schema: SCHEMA.to_string(),
             id: id.to_string(),
-            name: name.to_string(),
+            display_name: name.to_string(),
             identity_lock: IdentityLock {
-                source_refs: vec!["created in Torogao Mobile (no lock artefacts yet)".to_string()],
-                artefacts: Vec::new(),
-                step0_status: Step0Status::Unlocked,
+                status: Step0Status::Unlocked,
+                refs: Vec::new(),
+                proportions: None,
                 locked_by: None,
                 locked_at: None,
+                source: "created in Torogao Mobile (no lock artefacts yet)".to_string(),
             },
             prompt_identity: PromptIdentity {
                 identity: identity.to_string(),
@@ -277,12 +371,12 @@ impl CharacterRecord {
             },
             body_params: BTreeMap::new(),
             face_params: BTreeMap::new(),
-            expressions: BTreeMap::new(),
-            outfit: BTreeMap::new(),
-            rig: BTreeMap::new(),
+            expressions: Vec::new(),
+            outfit: OutfitSection::default(),
+            rig: RigSection::default(),
             art: ArtSection::default(),
             revision: 1,
-            updated_at: now_unix,
+            updated_at: iso8601(now_unix),
         };
         record.validate()?;
         Ok(record)
@@ -297,13 +391,14 @@ impl CharacterRecord {
         Self {
             schema: SCHEMA.to_string(),
             id: character.id.to_string(),
-            name: character.name.to_string(),
+            display_name: character.name.to_string(),
             identity_lock: IdentityLock {
-                source_refs: vec![character.source.to_string()],
-                artefacts: Vec::new(),
-                step0_status: Step0Status::Locked,
+                status: Step0Status::Locked,
+                refs: Vec::new(),
+                proportions: None,
                 locked_by: Some("Owner (per the cited record of record)".to_string()),
                 locked_at: None,
+                source: character.source.to_string(),
             },
             prompt_identity: PromptIdentity {
                 identity: character.identity.to_string(),
@@ -313,12 +408,12 @@ impl CharacterRecord {
             },
             body_params: BTreeMap::new(),
             face_params: BTreeMap::new(),
-            expressions: BTreeMap::new(),
-            outfit: BTreeMap::new(),
-            rig: BTreeMap::new(),
+            expressions: Vec::new(),
+            outfit: OutfitSection::default(),
+            rig: RigSection::default(),
             art: ArtSection::default(),
             revision: 1,
-            updated_at: now_unix,
+            updated_at: iso8601(now_unix),
         }
     }
 }
@@ -331,6 +426,27 @@ pub fn builtin_records(now_unix: u64) -> Vec<CharacterRecord> {
         .iter()
         .map(|c| CharacterRecord::from_cast(c, now_unix))
         .collect()
+}
+
+/// Format unix seconds as ISO-8601 UTC
+/// (`YYYY-MM-DDTHH:MM:SSZ`) — the schema's timestamp format.
+/// No date crate: the civil conversion is Howard Hinnant's
+/// days-from-epoch algorithm.
+pub fn iso8601(unix: u64) -> String {
+    let days = (unix / 86_400) as i64;
+    let secs = unix % 86_400;
+    let (hh, mm, ss) = (secs / 3600, (secs % 3600) / 60, secs % 60);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    let year = if m <= 2 { y + 1 } else { y };
+    format!("{year:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
 }
 
 /// Character ids are file names and wire ids: lowercase
@@ -475,11 +591,73 @@ mod tests {
         assert_eq!(record.prompt_identity.identity, LANA.identity);
         assert_eq!(record.prompt_identity.signature, LANA.signature);
         assert_eq!(record.prompt_identity.source, LANA.source);
-        assert_eq!(record.identity_lock.step0_status, Step0Status::Locked);
-        assert_eq!(record.identity_lock.source_refs, vec![LANA.source]);
+        assert_eq!(record.identity_lock.status, Step0Status::Locked);
+        assert_eq!(record.identity_lock.source, LANA.source);
+        assert!(record.identity_lock.refs.is_empty());
+        assert_eq!(record.display_name, LANA.name);
         let builtins = builtin_records(0);
         let ids: Vec<&str> = builtins.iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, ["prima", "lana", "sirena"]);
+    }
+
+    #[test]
+    fn iso8601_formats_known_instants() {
+        assert_eq!(iso8601(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso8601(1_700_000_000), "2023-11-14T22:13:20Z");
+        assert_eq!(iso8601(1_735_689_600), "2025-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn authored_schema_shape_round_trips() {
+        // A record in the authored schema's exact shape —
+        // including rig-lane sections this lane never
+        // interprets — must parse and re-serialise intact.
+        let text = r#"{
+            "schema": "torogao-character/1",
+            "id": "solenne",
+            "display_name": "Solenne",
+            "revision": 3,
+            "updated_at": "2026-11-27T19:04:00Z",
+            "identity_lock": {
+                "status": "locked",
+                "refs": [{"label": "keeper png", "sha256": "abc"}],
+                "proportions": {"height_m": 1.68},
+                "locked_by": "Owner",
+                "locked_at": "2026-11-27T19:00:00Z",
+                "source": "intake record"
+            },
+            "prompt_identity": {
+                "identity": "1girl, solo",
+                "signature": "nun habit",
+                "negative_guards": "",
+                "source": "canon sheet"
+            },
+            "body_params": {"z_scale": 1.0},
+            "face_params": {"eye_x": 0.03},
+            "expressions": [{"name": "Fac_Mth_Smile", "weight": 1.0}],
+            "outfit": {"spec_ref": "NunBlack garment spec of record"},
+            "rig": {
+                "builder_family": "moon-deep-party",
+                "base_ref": "",
+                "expected_joint_count": 54,
+                "gates": null
+            },
+            "art": {"candidates": [], "admitted": []}
+        }"#;
+        let record = CharacterRecord::from_json(text).expect("authored shape parses");
+        assert_eq!(record.expressions.len(), 1);
+        assert_eq!(record.expressions[0].name, "Fac_Mth_Smile");
+        assert_eq!(record.outfit.spec_ref, "NunBlack garment spec of record");
+        assert_eq!(record.rig.expected_joint_count, Some(54));
+        let height = record
+            .identity_lock
+            .proportions
+            .as_ref()
+            .expect("proportions")
+            .height_m;
+        assert_eq!(height, Some(1.68));
+        let again = CharacterRecord::from_json(&record.canonical_json()).expect("round trip");
+        assert_eq!(again, record);
     }
 
     #[test]
@@ -511,7 +689,8 @@ mod tests {
         let record =
             CharacterRecord::blank("mira", "Mira", "1girl, solo, teal hair", "lab coat", 5)
                 .expect("blank");
-        assert_eq!(record.identity_lock.step0_status, Step0Status::Unlocked);
+        assert_eq!(record.identity_lock.status, Step0Status::Unlocked);
+        assert_eq!(record.updated_at, "1970-01-01T00:00:05Z");
         assert_eq!(record.revision, 1);
         assert!(CharacterRecord::blank("Mira", "Mira", "x", "", 0).is_err());
         assert!(CharacterRecord::blank("mira", "Mira", "  ", "", 0).is_err());

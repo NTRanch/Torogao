@@ -14,7 +14,7 @@ use crate::client::{GenError, SeatClient, SeatStatus, now_unix};
 use crate::edit::{EditMode, MaskSpec, sha256_hex};
 use crate::gallery::{Gallery, GalleryEntry};
 use crate::queue::{EditSpec, GenQueue, Job, JobContext, JobRequest};
-use crate::record::{ArtAdmission, CharacterRecord, RecordStore};
+use crate::record::{ArtAdmission, CharacterRecord, RecordStore, iso8601};
 use crate::settings::{SeatConfig, Settings};
 use crate::style::RecipeSettings;
 
@@ -221,11 +221,11 @@ impl Session {
             record.art.admitted.push(ArtAdmission {
                 sha256: sha256_hex(&bytes),
                 admitted_by: "Owner".to_string(),
-                at: now_unix(),
+                at: iso8601(now_unix()),
                 synced: false,
             });
             record.revision += 1;
-            record.updated_at = now_unix();
+            record.updated_at = iso8601(now_unix());
             self.records.save(&record)?;
             self.refresh_context()?;
         }
@@ -370,7 +370,7 @@ mod tests {
             .create_character("mira", "Mira", "1girl, solo, teal hair", "lab coat")
             .expect("create");
         assert_eq!(
-            made.identity_lock.step0_status,
+            made.identity_lock.status,
             crate::record::Step0Status::Unlocked
         );
         // The new record is a known character at the queue

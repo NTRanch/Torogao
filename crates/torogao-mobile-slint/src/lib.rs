@@ -93,7 +93,7 @@ fn refresh_cast(ui: &AppWindow, shell: &Shell) {
         && let Ok(records) = session.records()
     {
         for r in &records {
-            pairs.push((r.id.clone(), r.name.clone()));
+            pairs.push((r.id.clone(), r.display_name.clone()));
         }
     }
     if pairs.is_empty() {
@@ -690,7 +690,7 @@ pub fn run(
                     ui.set_status(
                         format!(
                             "{} created — her record starts unlocked; the Owner locks Step 0.",
-                            record.name
+                            record.display_name
                         )
                         .into(),
                     );
