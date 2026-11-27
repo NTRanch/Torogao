@@ -165,6 +165,30 @@ pub struct SeatClient {
     token: Option<String>,
 }
 
+/// The inputs of one edit call, bundled: the filed source
+/// entry, its bytes, and the edit's knobs. (One struct
+/// because the parameter list outgrew the lint's bound —
+/// and because an edit *is* one thing.)
+#[derive(Debug, Clone, Copy)]
+pub struct EditCall<'a> {
+    /// The gallery entry being edited (the parent).
+    pub source: &'a GalleryEntry,
+    /// The source still's PNG bytes.
+    pub source_bytes: &'a [u8],
+    /// The edit instruction, verbatim.
+    pub instruction: &'a str,
+    /// Faithful or Turbo (Omni is not offered).
+    pub mode: EditMode,
+    /// Explicit seed, or `None` to derive one.
+    pub seed: Option<u64>,
+    /// Compositing choice.
+    pub mask: MaskSpec,
+}
+
+/// One output image reference from a history document:
+/// (filename, subfolder, type).
+type ImageRef = (String, String, String);
+
 impl SeatClient {
     /// Create a client for the facade at `base_url` (no trailing
     /// slash needed; one is tolerated and stripped). No token:
@@ -386,15 +410,18 @@ impl SeatClient {
     /// result only by the user's explicit pick.
     pub fn edit(
         &self,
-        source: &GalleryEntry,
-        source_bytes: &[u8],
-        instruction: &str,
-        mode: EditMode,
-        seed: Option<u64>,
-        mask: MaskSpec,
+        call: EditCall<'_>,
         gallery: &Gallery,
         cancel: Option<&AtomicBool>,
     ) -> Result<(GalleryEntry, Option<GalleryEntry>), GenError> {
+        let EditCall {
+            source,
+            source_bytes,
+            instruction,
+            mode,
+            seed,
+            mask,
+        } = call;
         if instruction.len() > INSTRUCTION_BYTES_MAX {
             return Err(GenError::BadRequest(format!(
                 "edit instruction is {} bytes; the limit is {INSTRUCTION_BYTES_MAX}",
@@ -507,7 +534,7 @@ impl SeatClient {
         &self,
         prompt_id: &str,
         cancel: Option<&AtomicBool>,
-    ) -> Result<Vec<(String, String, String)>, GenError> {
+    ) -> Result<Vec<ImageRef>, GenError> {
         let url = format!("{}/history/{prompt_id}", self.base_url);
         let deadline = unix_now() + POLL_DEADLINE_SECS;
         loop {
@@ -716,7 +743,7 @@ fn origination_params(recipe: &RecipeSettings) -> String {
 fn find_completed_images(
     history: &Value,
     prompt_id: &str,
-) -> Option<Result<Vec<(String, String, String)>, GenError>> {
+) -> Option<Result<Vec<ImageRef>, GenError>> {
     let job = history.get(prompt_id)?;
     let completed = job
         .get("status")
@@ -910,12 +937,14 @@ mod tests {
             .expect("file source");
         let err = client
             .edit(
-                &source,
-                b"png",
-                "widen the straps",
-                EditMode::Faithful,
-                Some(7),
-                MaskSpec::default(),
+                EditCall {
+                    source: &source,
+                    source_bytes: b"png",
+                    instruction: "widen the straps",
+                    mode: EditMode::Faithful,
+                    seed: Some(7),
+                    mask: MaskSpec::default(),
+                },
                 &gallery,
                 None,
             )
@@ -938,12 +967,14 @@ mod tests {
             .expect("file source");
         let err = client
             .edit(
-                &source,
-                b"png",
-                "make her a schoolgirl",
-                EditMode::Faithful,
-                Some(7),
-                MaskSpec::default(),
+                EditCall {
+                    source: &source,
+                    source_bytes: b"png",
+                    instruction: "make her a schoolgirl",
+                    mode: EditMode::Faithful,
+                    seed: Some(7),
+                    mask: MaskSpec::default(),
+                },
                 &gallery,
                 None,
             )

@@ -328,12 +328,14 @@ fn run_job(
             })?;
         let bytes = gallery.read_bytes(source)?;
         let (filed, raw) = client.edit(
-            source,
-            &bytes,
-            &spec.instruction,
-            spec.mode,
-            job.request.seed,
-            spec.mask,
+            crate::client::EditCall {
+                source,
+                source_bytes: &bytes,
+                instruction: &spec.instruction,
+                mode: spec.mode,
+                seed: job.request.seed,
+                mask: spec.mask,
+            },
             gallery,
             Some(cancel),
         )?;

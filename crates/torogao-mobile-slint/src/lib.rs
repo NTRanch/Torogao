@@ -681,10 +681,10 @@ pub fn run(
                 return;
             };
             match session.create_character(
-                &ui.get_newchar_id().to_string(),
-                &ui.get_newchar_name().to_string(),
-                &ui.get_newchar_identity().to_string(),
-                &ui.get_newchar_signature().to_string(),
+                ui.get_newchar_id().as_ref(),
+                ui.get_newchar_name().as_ref(),
+                ui.get_newchar_identity().as_ref(),
+                ui.get_newchar_signature().as_ref(),
             ) {
                 Ok(record) => {
                     ui.set_status(
