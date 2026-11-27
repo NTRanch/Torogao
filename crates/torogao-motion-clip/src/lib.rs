@@ -39,6 +39,9 @@
 pub mod bind;
 pub mod error;
 pub mod eval;
+pub mod facescript;
+pub mod facesolve;
+pub mod facetrack;
 pub mod limits;
 pub mod model;
 pub mod raw;
@@ -49,6 +52,23 @@ pub use bind::{BoneDef, BoundClip, ChannelDecls, ChannelDef, SkeletonDef};
 pub use error::ClipError;
 pub use eval::{
     BonePose, EvalError, EvaluatedFrame, frame_map_source_at, frame_map_take_frames_for_source,
+};
+pub use facescript::{
+    CensusEntry, EXPRESSION_BEATS_MAX, EXPRESSION_RAMP_FRAMES, ExpressionBeat, FaceScriptError,
+    FaceScriptInput, FaceScriptOutput, RETIRED_GAZE_SLIDES, compile_face_script,
+};
+pub use facesolve::{
+    BlinkSolveInput, EyeGeometry, Fixation, GazeSolveInput, GazeSolveOutput, SaccadeEvent,
+    SolveError, TONGUE_BONES, TONGUE_CHANNEL, TongueBeat, TongueSolveInput, TongueSolveOutput,
+    generate_blink_track, solve_eye_pose, solve_gaze_track, solve_tongue_track, tongue_bone_track,
+    tongue_channel_track,
+};
+pub use facetrack::{
+    BlinkBlock, BlinkOverride, BlinkOverrideKind, BlinkRateClass, CouplingsOverride, DialogueLine,
+    DoubleBlinkClass, FaceBlocks, FaceChannelClass, FaceContractError, GazeBlock, GazeTarget,
+    MATERIAL_CHANNELS, MaterialChannel, PhaseLock, SaccadeAmplitudeClass, SaccadeProfile,
+    SaccadeRateClass, classify_face_channel, validate_face_blocks, validate_material_value,
+    validate_pattern_sum,
 };
 pub use model::{
     BoneTrack, CameraMode, ChannelTrack, Clip, DeltaQuatKey, DeltaScalarKey, DeltaVecKey,
