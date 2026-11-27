@@ -3,6 +3,13 @@
 //! Owns everything both shells share, exactly once:
 //! - [`cast`]: the canonical cast table (Prima, Lana, Sirena), each
 //!   record citing the lock/style sheet it was taken from.
+//! - [`record`]: the character record (`torogao-character/1`) —
+//!   the prompt-identity source that replaces the cast table's
+//!   statics; the cast records migrate into it verbatim.
+//! - [`edit`]: edit jobs as data — the edit document, its
+//!   approval hash, the offered modes with their honest labels
+//!   (faithful default; turbo labelled not-chain-safe; omni
+//!   not offered — its proof failed), and the licence fence.
 //! - [`style`]: the canonical style record — the wai checkpoint,
 //!   the estate's proven stills recipe (D-1525: wai is the single
 //!   generator), and the bounded user-tunable [`style::RecipeSettings`].
@@ -34,9 +41,11 @@
 
 pub mod cast;
 pub mod client;
+pub mod edit;
 pub mod gallery;
 pub mod helper;
 pub mod queue;
+pub mod record;
 pub mod screen;
 pub mod session;
 pub mod settings;
@@ -44,13 +53,15 @@ pub mod style;
 pub mod workflow;
 
 pub use cast::{CAST, Character, character};
-pub use client::{GenError, SeatClient, SeatStatus};
-pub use gallery::{Gallery, GalleryEntry};
+pub use client::{EditCall, GenError, SeatClient, SeatStatus};
+pub use edit::{EditMode, MaskMode, MaskSpec};
+pub use gallery::{Gallery, GalleryEntry, Provenance};
 pub use helper::{
     FlowId, GateContext, Helper, HelperArea, HelperEvent, HelperState, Pose, ProposedAction,
     helper_for,
 };
-pub use queue::{GenQueue, Job, JobContext, JobRequest, JobStatus};
+pub use queue::{EditSpec, GenQueue, Job, JobContext, JobRequest, JobStatus};
+pub use record::{CharacterRecord, RecordStore, Step0Status};
 pub use screen::{ScreenVerdict, screen_text};
 pub use session::Session;
 pub use settings::{SeatConfig, Settings};

@@ -19,6 +19,8 @@
 //!
 //! Contract (what the mobile core speaks):
 //! - `POST /prompt` {prompt: workflow} → `{prompt_id}`
+//! - `POST /facade/edit` {edit: document, image_png_base64}
+//!   under an `X-Edit-Sha256` approval hash → `{prompt_id}`
 //! - `GET /history/<id>` → ComfyUI-shaped history document
 //! - `GET /view?filename&subfolder&type` → the still's PNG
 //! - `POST /interrupt` {prompt_id}
@@ -31,7 +33,15 @@
 //! `POST /jobs/<id>/interrupt`, with the engine answering
 //! `{"engine": <id>, "model_loaded": bool}` on health. The
 //! torogao-gen seat implements it today; an on-device engine
-//! registers behind the same seam tomorrow.
+//! registers behind the same seam tomorrow. Edit jobs run on
+//! a second governed engine behind the same contract — the
+//! primo-local edit route via torogao-edit-seat
+//! (ARCHITECTURE §2/§5): the facade is the only door, and the
+//! edit document is governed exactly as a workflow is (hash
+//! pin, mode whitelist, instruction cap + screen, and the
+//! source image must hash to the document's pin). A completed
+//! edit files its final at output node "7" and, when the
+//! route composited, the raw edit at node "8".
 //!
 //! Lifecycle: the facade itself is standing; the engine is
 //! started on demand (a submission or a wake starts it) and
@@ -67,12 +77,22 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
+use torogao_mobile_core::edit::{
+    EditMode, INSTRUCTION_BYTES_MAX, MaskMode, MaskSpec, edit_document_sha256, sha256_hex,
+};
 use torogao_mobile_core::screen::{ScreenVerdict, screen_text};
 use torogao_mobile_core::style::{self, RecipeSettings};
 use torogao_mobile_core::workflow::{USER_PROMPT_BYTES_MAX, workflow_sha256};
 
 /// Largest workflow body accepted.
 const BODY_BYTES_MAX: usize = 256 * 1024;
+/// Largest edit body accepted: the source image rides in the
+/// body as base64 (the client's decoded cap is 64 MiB; base64
+/// inflates by 4/3) plus the edit document around it.
+const EDIT_BODY_BYTES_MAX: usize = 96 * 1024 * 1024;
+/// Decoded source-image cap for edit jobs, matching the
+/// client's.
+const EDIT_IMAGE_BYTES_MAX: usize = 64 * 1024 * 1024;
 /// Allowance over the user-prompt cap for the composed positive
 /// prompt (style prefix + canonical identity + signature). The
 /// client's 2000-byte cap governs the user portion; the facade
@@ -97,8 +117,22 @@ enum JobPhase {
     Cancelled,
 }
 
+/// Which engine a job belongs to. Generation jobs run on the
+/// wai seat; edit jobs run on the primo-local edit engine —
+/// both behind this facade, under the same job contract
+/// (ARCHITECTURE §2/§5).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum JobKind {
+    Gen,
+    Edit,
+}
+
 struct Job {
     phase: JobPhase,
+    kind: JobKind,
+    /// For edit jobs: the filed raw (uncomposited) edit's
+    /// file name, when the edit route composited.
+    raw_file: Option<String>,
 }
 
 struct Facade {
@@ -106,6 +140,8 @@ struct Facade {
     next_id: Mutex<u64>,
     engine_url: String,
     engine_service: String,
+    /// The edit engine (torogao-edit-seat) base URL.
+    edit_engine_url: String,
     outputs_dir: PathBuf,
     /// The token gate's expected `X-Facade-Token` value, from
     /// `TOROGAO_FACADE_TOKEN`; `None` = the gate is off.
@@ -154,6 +190,10 @@ fn main() {
         .to_string();
     let engine_service =
         arg("--engine-service").unwrap_or_else(|| "torogao-gen-seat.service".to_string());
+    let edit_engine_url = arg("--edit-engine-url")
+        .unwrap_or_else(|| "http://127.0.0.1:8193".to_string())
+        .trim_end_matches('/')
+        .to_string();
     let state_dir = arg("--state-dir").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(std::env::var("HOME").unwrap_or_default())
             .join(".local/share/torogao-mobile-facade")
@@ -175,6 +215,7 @@ fn main() {
         next_id: Mutex::new(seed_next_id(&outputs_dir)),
         engine_url,
         engine_service,
+        edit_engine_url,
         outputs_dir,
         token,
     });
@@ -186,8 +227,9 @@ fn main() {
         }
     };
     eprintln!(
-        "torogao-mobile-facade: listening on {bind}, engine at {}, token gate {}",
+        "torogao-mobile-facade: listening on {bind}, engine at {}, edit engine at {}, token gate {}",
         facade.engine_url,
+        facade.edit_engine_url,
         if facade.token.is_some() { "on" } else { "off" }
     );
     for stream in listener.incoming() {
@@ -438,6 +480,201 @@ fn forward_when_ready(facade: Arc<Facade>, prompt_id: String, job: EngineJob) {
     }
 }
 
+/// Whether the edit engine answers its health probe.
+fn edit_engine_ready(facade: &Facade) -> bool {
+    let url = format!("{}/health", facade.edit_engine_url);
+    ureq::get(&url)
+        .timeout(Duration::from_secs(2))
+        .call()
+        .is_ok()
+}
+
+/// A validated edit job, ready to forward to the edit engine.
+#[derive(Debug)]
+struct EditEngineJob {
+    instruction: String,
+    mode: EditMode,
+    seed: u64,
+    mask: MaskSpec,
+    image_png_base64: String,
+}
+
+impl EditEngineJob {
+    fn to_json(&self) -> Value {
+        json!({
+            "instruction": self.instruction,
+            "mode": self.mode.as_str(),
+            "seed": self.seed,
+            "mask": {
+                "mode": match self.mask.mode {
+                    MaskMode::None => "none",
+                    MaskMode::Auto => "auto",
+                },
+                "feather": self.mask.feather,
+            },
+            "image_png_base64": self.image_png_base64,
+        })
+    }
+}
+
+/// Validate an edit submission against the edit contract,
+/// mirroring validate_workflow's governance for generation:
+/// the document must arrive under its own approval hash
+/// (`X-Edit-Sha256` over the canonical document bytes), the
+/// mode must be on the whitelist (faithful / turbo — omni is
+/// refused by name, its proof failed), the instruction is
+/// capped and screened (a screen refusal is a 422, as on the
+/// generation route), and the decoded source image must hash
+/// to the document's pinned `source_sha256` — the facade
+/// never forwards an image other than the one the document
+/// approved.
+fn validate_edit_document(
+    body: &Value,
+    hash_header: Option<&str>,
+) -> Result<EditEngineJob, (u32, String)> {
+    let bad = |msg: &str| (400u32, msg.to_string());
+    let document = body
+        .get("edit")
+        .ok_or_else(|| bad("body has no edit document"))?;
+    let presented = hash_header.ok_or_else(|| bad("missing X-Edit-Sha256 header"))?;
+    let computed = edit_document_sha256(document);
+    if presented != computed {
+        return Err(bad(&format!(
+            "edit document hash mismatch: header {presented}, computed {computed}"
+        )));
+    }
+    if document.get("kind").and_then(Value::as_str) != Some("edit") {
+        return Err(bad("edit document kind is not \"edit\""));
+    }
+    if document.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err(bad("edit document version is not 1"));
+    }
+    let instruction = document
+        .get("instruction")
+        .and_then(Value::as_str)
+        .ok_or_else(|| bad("edit document has no instruction"))?;
+    if instruction.trim().is_empty() {
+        return Err(bad("edit instruction is empty"));
+    }
+    if instruction.len() > INSTRUCTION_BYTES_MAX {
+        return Err(bad(&format!(
+            "edit instruction is {} bytes; the limit is {INSTRUCTION_BYTES_MAX}",
+            instruction.len()
+        )));
+    }
+    if let ScreenVerdict::Refuse(reason) = screen_text(instruction) {
+        return Err((422, format!("content screen refusal: {reason}")));
+    }
+    let mode_raw = document
+        .get("mode")
+        .and_then(Value::as_str)
+        .ok_or_else(|| bad("edit document has no mode"))?;
+    let mode = EditMode::parse(mode_raw).map_err(|e| (400u32, e.to_string()))?;
+    let seed = document
+        .get("seed")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| bad("edit document has no seed"))?;
+    let source_sha256 = document
+        .get("source_sha256")
+        .and_then(Value::as_str)
+        .ok_or_else(|| bad("edit document has no source_sha256"))?;
+    if source_sha256.len() != 64 || !source_sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(bad("source_sha256 is not a sha256 hex digest"));
+    }
+    let mask_value = document.get("mask").cloned().unwrap_or(json!({}));
+    let mask_mode = match mask_value
+        .get("mode")
+        .and_then(Value::as_str)
+        .unwrap_or("none")
+    {
+        "none" => MaskMode::None,
+        "auto" => MaskMode::Auto,
+        other => return Err(bad(&format!("unknown mask mode \"{other}\""))),
+    };
+    let feather = mask_value
+        .get("feather")
+        .and_then(Value::as_u64)
+        .unwrap_or(8);
+    let feather = u32::try_from(feather).map_err(|_| bad("mask feather is out of range"))?;
+    let mask = MaskSpec {
+        mode: mask_mode,
+        feather,
+    };
+    mask.validate().map_err(|e| (400u32, e.to_string()))?;
+    let image_b64 = body
+        .get("image_png_base64")
+        .and_then(Value::as_str)
+        .ok_or_else(|| bad("body has no image_png_base64"))?;
+    let image =
+        base64_decode(image_b64).ok_or_else(|| bad("image_png_base64 is not valid base64"))?;
+    if image.len() > EDIT_IMAGE_BYTES_MAX {
+        return Err(bad(&format!(
+            "source image is {} bytes; the cap is {EDIT_IMAGE_BYTES_MAX}",
+            image.len()
+        )));
+    }
+    if sha256_hex(&image) != source_sha256 {
+        return Err(bad(
+            "source image does not hash to the document's source_sha256",
+        ));
+    }
+    Ok(EditEngineJob {
+        instruction: instruction.to_string(),
+        mode,
+        seed,
+        mask,
+        image_png_base64: image_b64.to_string(),
+    })
+}
+
+/// Forward a validated edit job to the edit engine. The edit
+/// engine is a local process with no wake semantics: if it is
+/// down, the job errors immediately and honestly rather than
+/// holding.
+fn forward_edit(facade: Arc<Facade>, prompt_id: String, job: EditEngineJob) {
+    {
+        let jobs = facade.jobs.lock().unwrap();
+        match jobs.get(&prompt_id).map(|j| &j.phase) {
+            Some(JobPhase::Cancelled) | None => return,
+            _ => {}
+        }
+    }
+    let url = format!("{}/jobs", facade.edit_engine_url);
+    match ureq::post(&url)
+        .timeout(Duration::from_secs(30))
+        .send_json(job.to_json())
+    {
+        Ok(r) => match r.into_json::<Value>() {
+            Ok(v) => match v.get("prompt_id").and_then(Value::as_str) {
+                Some(id) => set_phase(&facade, &prompt_id, JobPhase::AtEngine(id.to_string())),
+                None => set_phase(
+                    &facade,
+                    &prompt_id,
+                    JobPhase::Error("edit engine reply had no job id".to_string()),
+                ),
+            },
+            Err(e) => set_phase(
+                &facade,
+                &prompt_id,
+                JobPhase::Error(format!("unreadable edit engine reply: {e}")),
+            ),
+        },
+        Err(ureq::Error::Transport(t)) => set_phase(
+            &facade,
+            &prompt_id,
+            JobPhase::Error(format!("edit engine unreachable: {t}")),
+        ),
+        Err(ureq::Error::Status(code, r)) => set_phase(
+            &facade,
+            &prompt_id,
+            JobPhase::Error(format!(
+                "edit engine refused the job (HTTP {code}): {}",
+                r.into_string().unwrap_or_default()
+            )),
+        ),
+    }
+}
+
 fn set_phase(facade: &Facade, prompt_id: &str, phase: JobPhase) {
     if let Some(job) = facade.jobs.lock().unwrap().get_mut(prompt_id) {
         // A user cancel wins over any later phase write.
@@ -448,15 +685,21 @@ fn set_phase(facade: &Facade, prompt_id: &str, phase: JobPhase) {
     }
 }
 
+fn set_raw_file(facade: &Facade, prompt_id: &str, raw_file: String) {
+    if let Some(job) = facade.jobs.lock().unwrap().get_mut(prompt_id) {
+        job.raw_file = Some(raw_file);
+    }
+}
+
 /// Build the history document for one job, polling the engine
 /// and filing the image when the engine reports done.
 fn history_for(facade: &Facade, prompt_id: &str) -> Value {
-    let phase = {
+    let (phase, kind, raw_file) = {
         let jobs = facade.jobs.lock().unwrap();
-        jobs.get(prompt_id).map(|j| j.phase.clone())
-    };
-    let Some(phase) = phase else {
-        return json!({});
+        match jobs.get(prompt_id) {
+            Some(j) => (j.phase.clone(), j.kind, j.raw_file.clone()),
+            None => return json!({}),
+        }
     };
     let running = |msg: &str| {
         json!({ prompt_id: {
@@ -471,15 +714,31 @@ fn history_for(facade: &Facade, prompt_id: &str) -> Value {
         }})
     };
     match phase {
-        JobPhase::Waking => running("seat is starting"),
+        JobPhase::Waking => running(match kind {
+            JobKind::Gen => "seat is starting",
+            JobKind::Edit => "edit engine is starting",
+        }),
         JobPhase::Cancelled => errored("cancelled by the user".to_string()),
         JobPhase::Error(m) => errored(m),
-        JobPhase::Done(filename) => json!({ prompt_id: {
-            "status": {"status_str": "success", "completed": true, "messages": []},
-            "outputs": {"7": {"images": [{"filename": filename, "subfolder": "", "type": "output"}]}}
-        }}),
+        JobPhase::Done(filename) => {
+            let mut outputs = json!({
+                "7": {"images": [{"filename": filename, "subfolder": "", "type": "output"}]}
+            });
+            if let Some(raw) = &raw_file {
+                outputs["8"] =
+                    json!({"images": [{"filename": raw, "subfolder": "", "type": "output"}]});
+            }
+            json!({ prompt_id: {
+                "status": {"status_str": "success", "completed": true, "messages": []},
+                "outputs": outputs
+            }})
+        }
         JobPhase::AtEngine(engine_id) => {
-            let url = format!("{}/jobs/{engine_id}", facade.engine_url);
+            let engine_base = match kind {
+                JobKind::Gen => &facade.engine_url,
+                JobKind::Edit => &facade.edit_engine_url,
+            };
+            let url = format!("{engine_base}/jobs/{engine_id}");
             match ureq::get(&url).timeout(Duration::from_secs(10)).call() {
                 Ok(r) => match r.into_json::<Value>() {
                     Ok(v) => match v.get("state").and_then(Value::as_str) {
@@ -490,6 +749,35 @@ fn history_for(facade: &Facade, prompt_id: &str) -> Value {
                                     let path = facade.outputs_dir.join(&filename);
                                     match std::fs::write(&path, &png) {
                                         Ok(()) => {
+                                            // Edit jobs may carry the raw
+                                            // (uncomposited) edit too; file
+                                            // it beside the final as node
+                                            // "8" (ARCHITECTURE §5).
+                                            let mut outputs = json!({
+                                                "7": {"images": [{"filename": filename, "subfolder": "", "type": "output"}]}
+                                            });
+                                            if kind == JobKind::Edit
+                                                && let Some(raw_b64) = v
+                                                    .get("raw_image_png_base64")
+                                                    .and_then(Value::as_str)
+                                                && let Some(raw_png) = base64_decode(raw_b64)
+                                            {
+                                                let raw_name =
+                                                    format!("torogao_mobile_{prompt_id}-raw.png");
+                                                if std::fs::write(
+                                                    facade.outputs_dir.join(&raw_name),
+                                                    &raw_png,
+                                                )
+                                                .is_ok()
+                                                {
+                                                    set_raw_file(
+                                                        facade,
+                                                        prompt_id,
+                                                        raw_name.clone(),
+                                                    );
+                                                    outputs["8"] = json!({"images": [{"filename": raw_name, "subfolder": "", "type": "output"}]});
+                                                }
+                                            }
                                             set_phase(
                                                 facade,
                                                 prompt_id,
@@ -497,7 +785,7 @@ fn history_for(facade: &Facade, prompt_id: &str) -> Value {
                                             );
                                             json!({ prompt_id: {
                                                 "status": {"status_str": "success", "completed": true, "messages": []},
-                                                "outputs": {"7": {"images": [{"filename": filename, "subfolder": "", "type": "output"}]}}
+                                                "outputs": outputs
                                             }})
                                         }
                                         Err(e) => errored(format!("cannot file the image: {e}")),
@@ -591,7 +879,15 @@ fn route(
                 EngineState::Starting => "starting",
                 EngineState::Down => "down",
             };
-            json(200, json!({"engine": engine, "seat": seat}))
+            json(
+                200,
+                json!({
+                    "engine": engine,
+                    "seat": seat,
+                    "capabilities": ["gen", "edit"],
+                    "edit_seat": if edit_engine_ready(facade) { "ready" } else { "down" },
+                }),
+            )
         }
         ("POST", "/facade/wake") => {
             wake_engine(facade);
@@ -616,6 +912,12 @@ fn route(
             json(200, json!({"queued": queued, "running": running}))
         }
         ("POST", "/prompt") => {
+            if body.len() > BODY_BYTES_MAX {
+                return json(
+                    400,
+                    json!({"error": format!("workflow body exceeds {BODY_BYTES_MAX} bytes")}),
+                );
+            }
             let parsed: Value = match serde_json::from_slice(body) {
                 Ok(v) => v,
                 Err(e) => return json(400, json!({"error": format!("bad json: {e}")})),
@@ -636,11 +938,49 @@ fn route(
                         prompt_id.clone(),
                         Job {
                             phase: JobPhase::Waking,
+                            kind: JobKind::Gen,
+                            raw_file: None,
                         },
                     );
                     let f = Arc::clone(facade);
                     let pid = prompt_id.clone();
                     std::thread::spawn(move || forward_when_ready(f, pid, job));
+                    json(200, json!({"prompt_id": prompt_id}))
+                }
+                Err((code, message)) => json(code, json!({"error": message})),
+            }
+        }
+        ("POST", "/facade/edit") => {
+            if body.len() > EDIT_BODY_BYTES_MAX {
+                return json(
+                    400,
+                    json!({"error": format!("edit body exceeds {EDIT_BODY_BYTES_MAX} bytes")}),
+                );
+            }
+            let parsed: Value = match serde_json::from_slice(body) {
+                Ok(v) => v,
+                Err(e) => return json(400, json!({"error": format!("bad json: {e}")})),
+            };
+            let hash = headers.get("x-edit-sha256").map(String::as_str);
+            match validate_edit_document(&parsed, hash) {
+                Ok(job) => {
+                    let prompt_id = {
+                        let mut next = facade.next_id.lock().unwrap();
+                        let id = format!("facade-{}", *next);
+                        *next += 1;
+                        id
+                    };
+                    facade.jobs.lock().unwrap().insert(
+                        prompt_id.clone(),
+                        Job {
+                            phase: JobPhase::Waking,
+                            kind: JobKind::Edit,
+                            raw_file: None,
+                        },
+                    );
+                    let f = Arc::clone(facade);
+                    let pid = prompt_id.clone();
+                    std::thread::spawn(move || forward_edit(f, pid, job));
                     json(200, json!({"prompt_id": prompt_id}))
                 }
                 Err((code, message)) => json(code, json!({"error": message})),
@@ -654,13 +994,17 @@ fn route(
             let engine_job = {
                 let jobs = facade.jobs.lock().unwrap();
                 jobs.get(prompt_id).and_then(|j| match &j.phase {
-                    JobPhase::AtEngine(id) => Some(id.clone()),
+                    JobPhase::AtEngine(id) => Some((j.kind, id.clone())),
                     _ => None,
                 })
             };
             set_phase(facade, prompt_id, JobPhase::Cancelled);
-            if let Some(engine_id) = engine_job {
-                let url = format!("{}/jobs/{engine_id}/interrupt", facade.engine_url);
+            if let Some((kind, engine_id)) = engine_job {
+                let base = match kind {
+                    JobKind::Gen => &facade.engine_url,
+                    JobKind::Edit => &facade.edit_engine_url,
+                };
+                let url = format!("{base}/jobs/{engine_id}/interrupt");
                 let _ = ureq::post(&url)
                     .timeout(Duration::from_secs(5))
                     .send_json(json!({}));
@@ -742,7 +1086,7 @@ fn read_request(stream: &mut std::net::TcpStream) -> std::io::Result<Option<Requ
             header_end = pos + 4;
             break;
         }
-        if buf.len() > BODY_BYTES_MAX {
+        if buf.len() > EDIT_BODY_BYTES_MAX {
             return Ok(None);
         }
     }
@@ -764,7 +1108,10 @@ fn read_request(stream: &mut std::net::TcpStream) -> std::io::Result<Option<Requ
             headers.insert(key, value);
         }
     }
-    if content_length > BODY_BYTES_MAX {
+    // The read cap is the largest route's (edits carry a
+    // base64 image); each route enforces its own tighter cap
+    // in `route` — /prompt keeps its 256 KiB bound there.
+    if content_length > EDIT_BODY_BYTES_MAX {
         return Ok(None);
     }
     let mut body = buf[header_end..].to_vec();
@@ -902,6 +1249,7 @@ mod tests {
             next_id: Mutex::new(1),
             engine_url: "http://127.0.0.1:1".to_string(),
             engine_service: "torogao-gen-seat.service".to_string(),
+            edit_engine_url: "http://127.0.0.1:1".to_string(),
             outputs_dir: PathBuf::from("/tmp"),
             token: Some("test-token".to_string()),
         })
@@ -1033,6 +1381,60 @@ mod tests {
         std::fs::write(dir.join("unrelated.png"), b"x").expect("plant");
         assert_eq!(seed_next_id(&dir), 18);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn edit_submission(instruction: &str, mode: &str, image: &[u8]) -> (Value, String) {
+        use torogao_mobile_core::edit::{MaskSpec, build_edit_document, edit_document_sha256};
+        let document = build_edit_document(
+            instruction,
+            EditMode::parse(mode).expect("test mode parses"),
+            7,
+            &sha256_hex(image),
+            MaskSpec::default(),
+        );
+        let hash = edit_document_sha256(&document);
+        let body = json!({
+            "edit": document,
+            "image_png_base64": base64_encode(image),
+        });
+        (body, hash)
+    }
+
+    #[test]
+    fn a_well_formed_edit_document_validates() {
+        let (body, hash) = edit_submission("widen the straps", "faithful", b"png-bytes");
+        let job = validate_edit_document(&body, Some(&hash)).expect("valid edit");
+        assert_eq!(job.mode, EditMode::Faithful);
+        assert_eq!(job.seed, 7);
+    }
+
+    #[test]
+    fn edit_documents_refuse_tampering_omni_screen_and_image_swap() {
+        let image = b"png-bytes";
+        // Tampered hash header.
+        let (body, _) = edit_submission("widen the straps", "faithful", image);
+        let err = validate_edit_document(&body, Some("0".repeat(64).as_str()))
+            .expect_err("tampered hash must refuse");
+        assert_eq!(err.0, 400);
+        // Omni is refused by name (its proof failed).
+        let (body, hash) = edit_submission("widen the straps", "faithful", image);
+        let mut tampered = body.clone();
+        tampered["edit"]["mode"] = json!("omni");
+        let hash2 = edit_document_sha256(&tampered["edit"]);
+        let err = validate_edit_document(&tampered, Some(&hash2)).expect_err("omni must refuse");
+        assert_eq!(err.0, 400);
+        assert!(err.1.contains("omni"), "got: {}", err.1);
+        let _ = (body, hash);
+        // Screened instruction: 422, as on the generation route.
+        let (body, hash) = edit_submission("make her a schoolgirl", "faithful", image);
+        let err = validate_edit_document(&body, Some(&hash))
+            .expect_err("screened instruction must refuse");
+        assert_eq!(err.0, 422);
+        // The image must hash to the document's pin.
+        let (mut body, hash) = edit_submission("widen the straps", "faithful", image);
+        body["image_png_base64"] = json!(base64_encode(b"different-bytes"));
+        let err = validate_edit_document(&body, Some(&hash)).expect_err("image swap must refuse");
+        assert_eq!(err.0, 400);
     }
 
     #[test]

@@ -15,6 +15,7 @@ members = [
     "crates/torogao-mobile-slint",
     "crates/torogao-mobile-gpui",
     "crates/torogao-mobile-facade",
+    "crates/torogao-mobile-edit",
     "crates/torogao-modapp",
     "crates/torogao-motion-clip",
     "crates/torogao-osc",

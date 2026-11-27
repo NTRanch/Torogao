@@ -1,6 +1,7 @@
 // Torogao Mobile — Slint phone shell UI.
 //
-// One window, four screens (Generate, Gallery, Seat, Settings)
+// One window, five screens (Generate, Gallery, Seat, Settings,
+// Edit — the Edit screen lives in edit_screen.slint)
 // over torogao-mobile-core's Session, an 18+ gate in front of
 // everything, and a helper card that renders the core helper
 // state machine: the area's girl (Prima — seat setup, Lana —
@@ -13,6 +14,7 @@
 // core state machine picks girl + strip; not a video.
 
 import { Button, LineEdit, ListView, ScrollView, SpinBox, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { EditScreen } from "edit_screen.slint";
 
 export struct GalleryItem {
     label: string,
@@ -41,7 +43,7 @@ export component AppWindow inherits Window {
 
     // Session state, mirrored from the core by the shell.
     in-out property <bool> attested: false;
-    in-out property <int> screen: 0; // 0 generate, 1 gallery, 2 seat, 3 settings
+    in-out property <int> screen: 0; // 0 generate, 1 gallery, 2 seat, 3 settings, 4 edit
     in-out property <string> status: "";
     in-out property <string> seat-status: "";
     in-out property <[string]> cast-names;
@@ -60,6 +62,25 @@ export component AppWindow inherits Window {
     in-out property <string> recipe-cfg: "6.0";
     in-out property <int> recipe-width: 832;
     in-out property <int> recipe-height: 1344;
+
+    // Edit screen state (screen 4; see edit_screen.slint).
+    in-out property <string> edit-source-label: "no still selected — pick one in the Gallery";
+    in-out property <image> edit-before-image;
+    in-out property <bool> edit-has-before: false;
+    in-out property <image> edit-after-image;
+    in-out property <bool> edit-has-after: false;
+    in-out property <string> edit-instruction: "";
+    in-out property <string> edit-mode: "faithful";
+    in-out property <string> edit-seed: "";
+    in-out property <bool> edit-auto-mask: false;
+    in-out property <string> edit-status: "";
+
+    // New-character form (Generate screen): a record is born
+    // Step 0 unlocked; the Owner locks her.
+    in-out property <string> newchar-id: "";
+    in-out property <string> newchar-name: "";
+    in-out property <string> newchar-identity: "";
+    in-out property <string> newchar-signature: "";
     // Helper state, mirrored from the core state machine.
     in-out property <string> helper-name: "Prima";
     in-out property <string> helper-line: "";
@@ -75,6 +96,11 @@ export component AppWindow inherits Window {
     callback gallery-picked(int);
     callback gallery-delete();
     callback gallery-export();
+    callback gallery-edit();
+    callback gallery-admit();
+    callback submit-edit();
+    callback edit-reroll();
+    callback create-character();
     callback save-seat();
     callback activate-seat(int);
     callback test-seat();
@@ -313,6 +339,33 @@ export component AppWindow inherits Window {
                 font-size: 12px;
                 wrap: word-wrap;
             }
+            Text {
+                text: "New character (record starts unlocked; the Owner locks Step 0)";
+                color: #9a8fb5;
+                font-size: 13px;
+            }
+            LineEdit {
+                text <=> root.newchar-name;
+                placeholder-text: "Name, e.g. Mira";
+            }
+            LineEdit {
+                text <=> root.newchar-id;
+                placeholder-text: "id, e.g. mira (lowercase, digits, dashes)";
+            }
+            LineEdit {
+                text <=> root.newchar-identity;
+                placeholder-text: "Identity tags, e.g. 1girl, solo, teal hair, green eyes";
+            }
+            LineEdit {
+                text <=> root.newchar-signature;
+                placeholder-text: "Signature, e.g. lab coat, round glasses";
+            }
+            Button {
+                text: "Create character";
+                clicked => {
+                    root.create-character();
+                }
+            }
         }
 
         // ---- Gallery screen ----
@@ -336,6 +389,18 @@ export component AppWindow inherits Window {
                     text: "Export";
                     clicked => {
                         root.gallery-export();
+                    }
+                }
+                Button {
+                    text: "Edit this still";
+                    clicked => {
+                        root.gallery-edit();
+                    }
+                }
+                Button {
+                    text: "Admit (Owner)";
+                    clicked => {
+                        root.gallery-admit();
                     }
                 }
             }
@@ -547,6 +612,27 @@ export component AppWindow inherits Window {
             }
         }
 
+        // ---- Edit screen ----
+        if root.attested && root.screen == 4: EditScreen {
+            vertical-stretch: 1;
+            source-label <=> root.edit-source-label;
+            before-image: root.edit-before-image;
+            has-before: root.edit-has-before;
+            after-image: root.edit-after-image;
+            has-after: root.edit-has-after;
+            instruction <=> root.edit-instruction;
+            mode <=> root.edit-mode;
+            seed-text <=> root.edit-seed;
+            auto-mask <=> root.edit-auto-mask;
+            status: root.edit-status;
+            submit-edit => {
+                root.submit-edit();
+            }
+            edit-reroll => {
+                root.edit-reroll();
+            }
+        }
+
             }
         }
     }
@@ -594,6 +680,13 @@ export component AppWindow inherits Window {
                 primary: root.screen == 3;
                 clicked => {
                     root.nav(3);
+                }
+            }
+            Button {
+                text: "Edit";
+                primary: root.screen == 4;
+                clicked => {
+                    root.nav(4);
                 }
             }
         }

@@ -10112,6 +10112,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-mobile-edit"
+version = "0.5.0"
+dependencies = [
+ "serde_json",
+ "torogao-mobile-core",
+]
+
+[[package]]
 name = "torogao-mobile-facade"
 version = "0.5.0"
 dependencies = [
