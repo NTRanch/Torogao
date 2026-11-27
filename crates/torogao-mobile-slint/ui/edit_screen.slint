@@ -62,18 +62,19 @@ export component EditScreen inherits Rectangle {
                 text <=> root.instruction;
                 placeholder-text: "e.g. widen the chest straps";
             }
-            HorizontalLayout {
-                spacing: 8px;
-                Button {
-                    text: "Faithful — chain-safe (default)";
-                    primary: root.mode == "faithful";
-                    clicked => { root.mode = "faithful"; }
-                }
-                Button {
-                    text: "Turbo — fast, NOT chain-safe";
-                    primary: root.mode == "turbo";
-                    clicked => { root.mode = "turbo"; }
-                }
+            // Stacked, not side-by-side: the two honest labels
+            // side-by-side exceed the phone's width and the
+            // shell scrolls the screen sideways (AVD smoke,
+            // 2026-11-27 — the form rendered clipped).
+            Button {
+                text: "Faithful — chain-safe (default)";
+                primary: root.mode == "faithful";
+                clicked => { root.mode = "faithful"; }
+            }
+            Button {
+                text: "Turbo — fast, NOT chain-safe";
+                primary: root.mode == "turbo";
+                clicked => { root.mode = "turbo"; }
             }
             Text {
                 text: "Turbo may move props and identity details. Omni is not offered: its edit proof failed.";
@@ -92,7 +93,7 @@ export component EditScreen inherits Rectangle {
                 LineEdit {
                     text <=> root.seed-text;
                     placeholder-text: "blank = fresh seed";
-                    width: 140px;
+                    horizontal-stretch: 1;
                 }
                 Button {
                     text: "Re-roll";
@@ -100,7 +101,7 @@ export component EditScreen inherits Rectangle {
                 }
             }
             CheckBox {
-                text: "Composite: change only the subject (auto mask), keep the rest pixel-exact";
+                text: "Composite (auto mask): rest stays pixel-exact";
                 checked <=> root.auto-mask;
             }
             Button {
