@@ -7,7 +7,7 @@
 // at all (its proof failed). The licence fence rides under
 // the form, as the commission requires.
 
-import { Button, LineEdit, CheckBox, ScrollView } from "std-widgets.slint";
+import { Button, LineEdit, CheckBox } from "std-widgets.slint";
 
 export component EditScreen inherits Rectangle {
     in-out property <string> source-label: "no still selected — pick one in the Gallery";
@@ -26,8 +26,12 @@ export component EditScreen inherits Rectangle {
 
     background: #14100d;
 
-    ScrollView {
-        VerticalLayout {
+    // No inner ScrollView: the app shell's content column
+    // already scrolls, and a nested viewport collapsed to a
+    // single row on device (AVD smoke, 2026-11-27 — only the
+    // header rendered). The layout fills the rectangle and
+    // the shell scrolls the whole screen.
+    VerticalLayout {
             padding: 14px;
             spacing: 10px;
             alignment: start;
@@ -127,6 +131,5 @@ export component EditScreen inherits Rectangle {
                 font-size: 10px;
                 wrap: word-wrap;
             }
-        }
     }
 }
