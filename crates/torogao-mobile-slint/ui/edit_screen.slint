@@ -1,0 +1,132 @@
+// The Edit screen: edit one filed gallery still through the
+// primo-local edit route (Qwen-Image-2.1 via the facade's
+// edit engine). The before/after pair renders at judging
+// size; the mode labels carry the route's honest verdicts —
+// faithful is the default and the only chain-safe mode,
+// turbo is labelled not-chain-safe, and omni is not offered
+// at all (its proof failed). The licence fence rides under
+// the form, as the commission requires.
+
+import { Button, LineEdit, CheckBox, ScrollView } from "std-widgets.slint";
+
+export component EditScreen inherits Rectangle {
+    in-out property <string> source-label: "no still selected — pick one in the Gallery";
+    in property <image> before-image;
+    in property <bool> has-before: false;
+    in property <image> after-image;
+    in property <bool> has-after: false;
+    in-out property <string> instruction;
+    in-out property <string> mode: "faithful";
+    in-out property <string> seed-text;
+    in-out property <bool> auto-mask: false;
+    in property <string> status;
+
+    callback submit-edit();
+    callback edit-reroll();
+
+    background: #14100d;
+
+    ScrollView {
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            alignment: start;
+
+            Text {
+                text: "Edit a still";
+                color: #e8ded0;
+                font-size: 20px;
+                font-weight: 700;
+            }
+            Text {
+                text: root.source-label;
+                color: #a89880;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            if root.has-before: Image {
+                source: root.before-image;
+                width: 100%;
+                image-fit: contain;
+            }
+            Text {
+                text: "Instruction (what to change; the rest is kept)";
+                color: #a89880;
+                font-size: 12px;
+            }
+            LineEdit {
+                text <=> root.instruction;
+                placeholder-text: "e.g. widen the chest straps";
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: "Faithful — chain-safe (default)";
+                    primary: root.mode == "faithful";
+                    clicked => { root.mode = "faithful"; }
+                }
+                Button {
+                    text: "Turbo — fast, NOT chain-safe";
+                    primary: root.mode == "turbo";
+                    clicked => { root.mode = "turbo"; }
+                }
+            }
+            Text {
+                text: "Turbo may move props and identity details. Omni is not offered: its edit proof failed.";
+                color: #a89880;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Seed";
+                    color: #a89880;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                LineEdit {
+                    text <=> root.seed-text;
+                    placeholder-text: "blank = fresh seed";
+                    width: 140px;
+                }
+                Button {
+                    text: "Re-roll";
+                    clicked => { root.edit-reroll(); }
+                }
+            }
+            CheckBox {
+                text: "Composite: change only the subject (auto mask), keep the rest pixel-exact";
+                checked <=> root.auto-mask;
+            }
+            Button {
+                text: "Run edit";
+                primary: true;
+                enabled: root.has-before;
+                clicked => { root.submit-edit(); }
+            }
+            if root.status != "": Text {
+                text: root.status;
+                color: #d8a24a;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            if root.has-after: Text {
+                text: "Result (candidate — admission is the Owner's act, in the Gallery)";
+                color: #a89880;
+                font-size: 12px;
+            }
+            if root.has-after: Image {
+                source: root.after-image;
+                width: 100%;
+                image-fit: contain;
+            }
+            Text {
+                text: "Edit route: Qwen-Image-2.1 (edit-local.py) under the Qwen Research License — non-commercial, internal evaluation use. The whole frame is re-rendered unless compositing is on.";
+                color: #6f6252;
+                font-size: 10px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

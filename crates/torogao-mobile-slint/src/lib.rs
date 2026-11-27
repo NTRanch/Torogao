@@ -31,6 +31,8 @@ use slint::{Image, ModelRc, Timer, TimerMode, VecModel};
 use torogao_mobile_core::helper::{
     FlowId, GateContext, Helper, HelperArea, HelperEvent, HelperState, Pose, ProposedAction,
 };
+use torogao_mobile_core::edit::{EditMode, MaskMode, MaskSpec};
+use torogao_mobile_core::gallery::{CLASS_ADMITTED, ROUTE_EDIT};
 use torogao_mobile_core::queue::JobStatus;
 use torogao_mobile_core::{CAST, Gallery, RecipeSettings, SeatConfig, Session};
 
@@ -55,6 +57,12 @@ struct Shell {
     exports_dir: PathBuf,
     default_seat_url: String,
     default_seat_name: String,
+    /// The picker's cast: (id, name) pairs from the session's
+    /// character records, refreshed when records change. The
+    /// cast table is only the no-session fallback.
+    cast: Mutex<Vec<(String, String)>>,
+    /// The gallery file chosen as the Edit screen's source.
+    edit_source: Mutex<Option<String>>,
 }
 
 impl Shell {
@@ -76,11 +84,50 @@ impl Shell {
     }
 }
 
+/// Refresh the picker from the session's character records
+/// (the record is the cast source now, ARCHITECTURE §3);
+/// falls back to the cast table when no session opened.
+fn refresh_cast(ui: &AppWindow, shell: &Shell) {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    if let Some(session) = &shell.session
+        && let Ok(records) = session.records()
+    {
+        for r in &records {
+            pairs.push((r.id.clone(), r.name.clone()));
+        }
+    }
+    if pairs.is_empty() {
+        for c in CAST {
+            pairs.push((c.id.to_string(), c.name.to_string()));
+        }
+    }
+    let names: Vec<slint::SharedString> =
+        pairs.iter().map(|(_, n)| n.clone().into()).collect();
+    if let Ok(mut held) = shell.cast.lock() {
+        *held = pairs;
+    }
+    ui.set_cast_names(ModelRc::new(VecModel::from(names)));
+}
+
+/// The character id at a picker index, from the shell's
+/// record-driven cast snapshot.
+fn cast_id_at(shell: &Shell, index: i32) -> Option<String> {
+    let held = shell.cast.lock().ok()?;
+    held.get(usize::try_from(index).ok()?)
+        .map(|(id, _)| id.clone())
+}
+
 fn gallery_model(gallery: &Gallery) -> VecModel<GalleryItem> {
     let mut items = Vec::new();
     if let Ok(entries) = gallery.list() {
         for e in entries.iter().rev() {
             let mut label = format!("{} · seed {}", e.character_id, e.seed);
+            if e.class == CLASS_ADMITTED {
+                label.push_str(" · admitted");
+            }
+            if e.route == ROUTE_EDIT {
+                label.push_str(" · edit");
+            }
             if !e.prompt.is_empty() {
                 label.push_str(" · ");
                 label.push_str(&e.prompt);
@@ -165,6 +212,23 @@ fn refresh_jobs(ui: &AppWindow, shell: &Shell) {
         }
         if job.status == JobStatus::Done {
             gallery_dirty = true;
+            // A finished edit shows its result on the Edit
+            // screen's after pane, with the raw edit's filing
+            // noted when compositing produced one.
+            if job.request.edit.is_some()
+                && let Some(entry) = &job.entry
+            {
+                let path = session.gallery().path_of(entry);
+                if let Ok(img) = Image::load_from_path(&path) {
+                    ui.set_edit_after_image(img);
+                    ui.set_edit_has_after(true);
+                }
+                let mut msg = format!("Edit filed as candidate {}", entry.file);
+                if let Some(raw) = &job.extra_entry {
+                    msg.push_str(&format!(" · raw edit filed as {}", raw.file));
+                }
+                ui.set_edit_status(msg.into());
+            }
         }
         if let Some(HelperState::WaitingOnSeat {
             flow: FlowId::FirstGeneration,
@@ -185,10 +249,22 @@ fn refresh_jobs(ui: &AppWindow, shell: &Shell) {
         .iter()
         .rev()
         .map(|job| {
-            let who = CAST
-                .iter()
-                .find(|c| c.id == job.request.character_id)
-                .map_or(job.request.character_id.as_str(), |c| c.name);
+            let who = shell
+                .cast
+                .lock()
+                .ok()
+                .and_then(|held| {
+                    held.iter()
+                        .find(|(id, _)| id == &job.request.character_id)
+                        .map(|(_, name)| name.clone())
+                })
+                .or_else(|| {
+                    CAST.iter()
+                        .find(|c| c.id == job.request.character_id)
+                        .map(|c| c.name.to_string())
+                })
+                .unwrap_or_else(|| job.request.character_id.clone());
+            let who = who.as_str();
             let state = match &job.status {
                 JobStatus::Queued => "queued".to_string(),
                 JobStatus::Running => "generating…".to_string(),
@@ -197,9 +273,13 @@ fn refresh_jobs(ui: &AppWindow, shell: &Shell) {
                 JobStatus::Cancelled => "cancelled".to_string(),
             };
             let mut text = format!("#{} · {} · {}", job.id, who, state);
-            if !job.request.prompt.is_empty() {
+            let shown = match &job.request.edit {
+                Some(spec) => spec.instruction.as_str(),
+                None => job.request.prompt.as_str(),
+            };
+            if !shown.is_empty() {
                 text.push_str(" · ");
-                text.push_str(&job.request.prompt);
+                text.push_str(shown);
             }
             JobItem {
                 id: job.id as i32,
@@ -266,13 +346,11 @@ pub fn run(
         exports_dir,
         default_seat_url: default_seat_url.to_string(),
         default_seat_name: default_seat_name.to_string(),
+        cast: Mutex::new(Vec::new()),
+        edit_source: Mutex::new(None),
     });
 
-    ui.set_cast_names(ModelRc::new(VecModel::from(
-        CAST.iter()
-            .map(|c| slint::SharedString::from(c.name))
-            .collect::<Vec<_>>(),
-    )));
+    refresh_cast(&ui, &shell);
     if let Some(error) = &open_error {
         ui.set_status(error.clone().into());
     }
@@ -319,6 +397,7 @@ pub fn run(
                 let area = match screen {
                     0 => HelperArea::Generation,
                     1 => HelperArea::Gallery,
+                    4 => HelperArea::Generation,
                     _ => HelperArea::SeatSetup,
                 };
                 shell.feed(HelperEvent::EnterArea(area));
@@ -335,12 +414,12 @@ pub fn run(
             let Some(session) = &shell.session else {
                 return;
             };
-            let Some(character) = CAST.get(ui.get_cast_index() as usize) else {
+            let Some(character_id) = cast_id_at(&shell, ui.get_cast_index()) else {
                 ui.set_status("Unknown cast member.".into());
                 return;
             };
             let prompt = ui.get_prompt().to_string();
-            match session.enqueue(character.id, &prompt, None) {
+            match session.enqueue(&character_id, &prompt, None) {
                 Ok(id) => {
                     ui.set_status(format!("Queued job #{id} on the seat.").into());
                     refresh_jobs(&ui, &shell);
@@ -431,6 +510,197 @@ pub fn run(
                     },
                     None => ui.set_status("That still is already gone.".into()),
                 },
+                Err(e) => ui.set_status(format!("{e}").into()),
+            }
+        });
+    }
+
+    {
+        let shell = Arc::clone(&shell);
+        let weak = ui.as_weak();
+        ui.on_gallery_edit(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let Some(session) = &shell.session else {
+                return;
+            };
+            let index = ui.get_gallery_index();
+            if index < 0 {
+                ui.set_status("Pick a still first.".into());
+                return;
+            }
+            let gallery = session.gallery();
+            match gallery.list() {
+                Ok(entries) => match entry_at(&entries, index as usize) {
+                    Some(entry) => {
+                        let path = gallery.path_of(entry);
+                        match Image::load_from_path(&path) {
+                            Ok(img) => {
+                                ui.set_edit_before_image(img);
+                                ui.set_edit_has_before(true);
+                                ui.set_edit_has_after(false);
+                                ui.set_edit_source_label(
+                                    format!(
+                                        "{} · seed {} · {}",
+                                        entry.character_id, entry.seed, entry.file
+                                    )
+                                    .into(),
+                                );
+                                if let Ok(mut held) = shell.edit_source.lock() {
+                                    *held = Some(entry.file.clone());
+                                }
+                                ui.set_screen(4);
+                            }
+                            Err(e) => {
+                                ui.set_status(format!("Could not load the still: {e}").into())
+                            }
+                        }
+                    }
+                    None => ui.set_status("That still is already gone.".into()),
+                },
+                Err(e) => ui.set_status(format!("{e}").into()),
+            }
+        });
+    }
+
+    {
+        let shell = Arc::clone(&shell);
+        let weak = ui.as_weak();
+        ui.on_gallery_admit(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let Some(session) = &shell.session else {
+                return;
+            };
+            let index = ui.get_gallery_index();
+            if index < 0 {
+                ui.set_status("Pick a still first.".into());
+                return;
+            }
+            let gallery = session.gallery();
+            match gallery.list() {
+                Ok(entries) => match entry_at(&entries, index as usize) {
+                    Some(entry) => match session.admit(entry) {
+                        Ok(updated) => {
+                            ui.set_status(
+                                format!(
+                                    "Admitted {} — written into {}'s record (pending sync to primo).",
+                                    updated.file, updated.character_id
+                                )
+                                .into(),
+                            );
+                            ui.set_gallery_items(ModelRc::new(gallery_model(gallery)));
+                        }
+                        Err(e) => ui.set_status(format!("{e}").into()),
+                    },
+                    None => ui.set_status("That still is already gone.".into()),
+                },
+                Err(e) => ui.set_status(format!("{e}").into()),
+            }
+        });
+    }
+
+    {
+        let shell = Arc::clone(&shell);
+        let weak = ui.as_weak();
+        ui.on_submit_edit(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let Some(session) = &shell.session else {
+                return;
+            };
+            let source_file = shell
+                .edit_source
+                .lock()
+                .ok()
+                .and_then(|held| held.clone());
+            let Some(source_file) = source_file else {
+                ui.set_edit_status("Pick a still in the Gallery first.".into());
+                return;
+            };
+            let gallery = session.gallery();
+            let entries = match gallery.list() {
+                Ok(entries) => entries,
+                Err(e) => {
+                    ui.set_edit_status(format!("{e}").into());
+                    return;
+                }
+            };
+            let Some(source) = entries.iter().find(|e| e.file == source_file) else {
+                ui.set_edit_status("That still is no longer in the gallery.".into());
+                return;
+            };
+            let mode = if ui.get_edit_mode() == "turbo" {
+                EditMode::Turbo
+            } else {
+                EditMode::Faithful
+            };
+            let seed_text = ui.get_edit_seed().trim().to_string();
+            let seed = if seed_text.is_empty() {
+                None
+            } else {
+                match seed_text.parse::<u64>() {
+                    Ok(v) => Some(v),
+                    Err(_) => {
+                        ui.set_edit_status("Seed must be a number.".into());
+                        return;
+                    }
+                }
+            };
+            let mask = MaskSpec {
+                mode: if ui.get_edit_auto_mask() {
+                    MaskMode::Auto
+                } else {
+                    MaskMode::None
+                },
+                feather: 8,
+            };
+            let instruction = ui.get_edit_instruction().to_string();
+            match session.enqueue_edit(source, &instruction, mode, seed, mask) {
+                Ok(id) => {
+                    ui.set_edit_status(
+                        format!("Edit queued as job #{id} — watch Jobs on Generate.").into(),
+                    );
+                    refresh_jobs(&ui, &shell);
+                }
+                Err(e) => ui.set_edit_status(format!("{e}").into()),
+            }
+        });
+    }
+
+    {
+        let weak = ui.as_weak();
+        ui.on_edit_reroll(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let seed = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| (d.as_nanos() % 1_000_000_000) as u64)
+                .unwrap_or(0);
+            ui.set_edit_seed(format!("{seed}").into());
+        });
+    }
+
+    {
+        let shell = Arc::clone(&shell);
+        let weak = ui.as_weak();
+        ui.on_create_character(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let Some(session) = &shell.session else {
+                return;
+            };
+            match session.create_character(
+                &ui.get_newchar_id().to_string(),
+                &ui.get_newchar_name().to_string(),
+                &ui.get_newchar_identity().to_string(),
+                &ui.get_newchar_signature().to_string(),
+            ) {
+                Ok(record) => {
+                    ui.set_status(
+                        format!(
+                            "{} created — her record starts unlocked; the Owner locks Step 0.",
+                            record.name
+                        )
+                        .into(),
+                    );
+                    refresh_cast(&ui, &shell);
+                }
                 Err(e) => ui.set_status(format!("{e}").into()),
             }
         });
@@ -664,12 +934,12 @@ pub fn run(
                     }
                 }
                 Some(ProposedAction::RunGeneration) => {
-                    let Some(character) = CAST.get(ui.get_cast_index() as usize) else {
+                    let Some(character_id) = cast_id_at(&shell, ui.get_cast_index()) else {
                         ui.set_status("Unknown cast member.".into());
                         return;
                     };
                     let prompt = ui.get_prompt().to_string();
-                    match session.enqueue(character.id, &prompt, None) {
+                    match session.enqueue(&character_id, &prompt, None) {
                         Ok(id) => {
                             ui.set_status(format!("Queued job #{id} on the seat.").into());
                             shell.feed(HelperEvent::ConfirmStep);
