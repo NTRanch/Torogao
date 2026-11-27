@@ -1,0 +1,22 @@
+[package]
+name = "torogao-mobile-edit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The primo-side edit engine behind the mobile facade: it
+# serves the facade's engine contract (health / jobs /
+# interrupt) and runs each edit job through the primo-local
+# edit route (edit-local.py, Qwen-Image-2.1). Faithful is the
+# default and the only chain-safe mode; Turbo is labelled
+# not-chain-safe; Omni is refused — its proof failed
+# (ARCHITECTURE §5). One driver run at a time: the route
+# owns the A6000 while it works.
+
+[dependencies]
+serde_json = { workspace = true }
+torogao-mobile-core = { path = "../torogao-mobile-core" }
+
+[[bin]]
+name = "torogao-edit-seat"
+path = "src/main.rs"
