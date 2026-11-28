@@ -8,7 +8,9 @@
 //! `.model.json` document the rig exporter writes and the
 //! `rig-check` validator reads — including the one match site
 //! where the model's format token is classified under ruling
-//! RP1-D1 (see [`validate::classify_format_token`]).
+//! RP1-D1 (see [`validate::classify_format_token`]). And it owns
+//! the `fluid-shot` format — fluid-sim shot documents, their cache
+//! manifests, and the fail-closed loader ([`fluid_shot`]).
 //!
 //! Port phase: RP1 brings the container reader and writer,
 //! the payload record layer, the JSON byte form, and the
@@ -19,6 +21,7 @@
 
 pub mod container;
 pub mod error;
+pub mod fluid_shot;
 pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
