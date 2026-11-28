@@ -13,7 +13,7 @@ use torogao_format::fluid_shot::{
     SourceFixture, build_manifest, canonicalize_shot, emit_manifest, emit_shot, file_set_sha256,
     load_cache, load_manifest, load_shot, track_sha256, verify_file_set,
 };
-use torogao_format::jsonfmt::to_d_json;
+use torogao_format::jsonfmt::{fmt_f64, to_d_json};
 
 const TRIAL_FIXTURE: &[u8] = include_bytes!("fixtures/fluid_shot/trial.fluid-shot.json");
 const SPIKE_FIXTURE: &[u8] = include_bytes!("fixtures/fluid_shot/spike.fluid-shot.json");
@@ -303,6 +303,51 @@ fn canonicalize_accepts_authoring_layout() {
     assert_eq!(
         canonicalize_shot(pretty.as_bytes()).unwrap().as_bytes(),
         TRIAL_FIXTURE
+    );
+}
+
+/// The run-3 risk: `%.18g` output must parse back to the same f64
+/// under the build's serde_json, or canonical documents would not
+/// be fixed points. Sweeps every fixture float plus a deterministic
+/// pseudo-random set across the magnitudes a shot can carry.
+///
+/// MEASURED (T2 run 4): fails in a `-p torogao-format` build (26,711
+/// of 200,021 values drift by an ulp — serde_json's default fast
+/// path), passes when `float_roundtrip` is unified in (any build with
+/// torogao-rig or torogao-vrm). The fix — enable the feature here or
+/// restrict shot floats — is escalated to Pax, not decided in-lane.
+#[test]
+#[allow(clippy::approx_constant)] // 1.5708: the fixture literal, see shared_rig
+fn reference_float_form_parses_back_exactly() {
+    let mut values = vec![
+        0.22, 0.5, -1.1, 1.55, 1.5708, 1.35, 2.2360679, 3.2, 3.4, 0.1,
+    ];
+    values.extend([
+        -0.05, 0.34, -0.2, -0.55, 0.65, 0.9, 0.35, 0.2, 0.55, 0.3, 0.15,
+    ]);
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    for _ in 0..200_000 {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let mantissa = (state >> 11) as f64 / (1u64 << 53) as f64;
+        let exponent = ((state >> 3) % 13) as i32 - 6;
+        values.push(mantissa * 10f64.powi(exponent));
+    }
+    let mut drifted = Vec::new();
+    for value in &values {
+        let text = fmt_f64(*value);
+        let parsed: f64 = serde_json::from_str(&text).unwrap();
+        if parsed.to_bits() != value.to_bits() {
+            drifted.push((*value, text, parsed));
+        }
+    }
+    assert!(
+        drifted.is_empty(),
+        "{} of {} values drifted; first: {:?}",
+        drifted.len(),
+        values.len(),
+        drifted.first()
     );
 }
 
