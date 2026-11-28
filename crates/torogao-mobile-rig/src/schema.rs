@@ -61,6 +61,15 @@ pub struct CharacterRecord {
     /// Generated-art candidates and admissions.
     #[serde(default)]
     pub art: ArtSection,
+    /// The character-creator profile section
+    /// (`torogao-creator/1`): the part-catalogue pin, the
+    /// medium selections, and the catalogue selections the
+    /// base sections cannot express. Additive (DESIGN
+    /// 2026-11-28 §1): absent on records the creator has
+    /// never touched, and the creator crate owns its
+    /// fill/validation rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator: Option<CreatorSection>,
     /// Revision counter; every edit is a new revision, never
     /// a mutation (sync conflicts surface as named states).
     pub revision: u64,
@@ -244,6 +253,144 @@ pub struct ArtAdmission {
     pub at: String,
 }
 
+/// The creator profile section of a record. Selections that
+/// have base-section homes (hair style, face geometry,
+/// expressions) are mirrored into those sections by the
+/// creator's fill and are not repeated here; this section
+/// carries what the base sections cannot express, so every
+/// emitter stays a pure function of the filled record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreatorSection {
+    /// SHA-256 of the part catalogue the record was filled
+    /// against (the canon pin: a catalogue change is a new
+    /// pin, never a silent change under a character).
+    pub catalogue_sha256: String,
+    /// Catalogue version string (e.g. `torogao-catalogue/1`).
+    pub catalogue_version: String,
+    /// Medium selections for the picker.
+    pub medium: CreatorMediumSelection,
+    /// The catalogue selections with no base-section home.
+    pub parts: CreatorParts,
+}
+
+/// Which emitters the picker offers for this character.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatorMediumSelection {
+    /// Emitter id the preview opens on (`vrm_glb`, `live2d`,
+    /// `sprite`, `cel`, `microloop`).
+    pub default_emitter: String,
+    /// Emitter ids enabled for this character.
+    #[serde(default)]
+    pub enabled: Vec<String>,
+}
+
+/// Catalogue selections the base sections cannot express.
+/// All colours are lowercase `#rrggbb` in a filled record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreatorParts {
+    /// Hair length, 0..=1 (emitter-side hair extent).
+    pub hair_length: f64,
+    /// Resolved hair colour (the record's own hair colour if
+    /// set at fill time, else the palette's hair slot).
+    pub hair_colour: String,
+    /// Hair accessory: a garment-library accessory id, or
+    /// `none` (a real default, not an absence).
+    pub hair_accessory: String,
+    /// Resolved iris colour (own value, else palette iris).
+    pub iris_colour: String,
+    /// Skin ramp row id from the material stack's skin rows.
+    pub skin_row: String,
+    /// The named palette slots.
+    pub palette: CreatorPalette,
+    /// The canonical-base body block: the 20 `pb_*` fields,
+    /// each 0..=1 normalised over its cm range of record.
+    pub body_pb: CreatorBodyPb,
+    /// Outfit slot selections (garment-library ids).
+    pub outfit: CreatorOutfitSlots,
+}
+
+/// The palette slots of record. Each is a `#rrggbb` colour
+/// in a filled record (named palette-of-record colours are
+/// resolved at catalogue level, before fill).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatorPalette {
+    /// Skin slot colour.
+    pub skin: String,
+    /// Hair slot colour.
+    pub hair: String,
+    /// Iris slot colour.
+    pub iris: String,
+    /// Lip slot colour.
+    pub lip: String,
+    /// Primary garment colour.
+    pub primary: String,
+    /// Accent garment colour.
+    pub accent: String,
+}
+
+/// The 20-field canonical-base body block (`pb_*`), each
+/// field 0..=1 over its cm range of record (the rung-6
+/// parametric table; `bust_firmness` is the table's special
+/// case and `height_scale` drives the D1 uniform scale).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CreatorBodyPb {
+    /// Hips width (30.0..=40.0 cm).
+    pub hips_width: f64,
+    /// Waist width (17.0..=26.0 cm).
+    pub waist_width: f64,
+    /// Glutes size (−1.5..=3.0 cm).
+    pub glutes_size: f64,
+    /// Glutes projection (−1.0..=3.5 cm).
+    pub glutes_projection: f64,
+    /// Thigh girth (census range, cm).
+    pub thigh_girth: f64,
+    /// Bust size (−3.0..=4.5 cm).
+    pub bust_size: f64,
+    /// Bust sag (−3.0..=1.5 cm).
+    pub bust_sag: f64,
+    /// Bust spread (−2.0..=2.5 cm).
+    pub bust_spread: f64,
+    /// Bust firmness (unitless, 0..=1; key special case).
+    pub bust_firmness: f64,
+    /// Underbust (census range, cm).
+    pub underbust: f64,
+    /// Belly (−1.5..=3.5 cm).
+    pub belly: f64,
+    /// Mons (−0.5..=1.5 cm).
+    pub mons: f64,
+    /// Nipple diameter (0.6..=1.6 cm).
+    pub nipple_diameter: f64,
+    /// Nipple projection (0.2..=1.2 cm).
+    pub nipple_projection: f64,
+    /// Areola diameter (2.0..=5.0 cm).
+    pub areola_diameter: f64,
+    /// Height scale (drives the D1 factor 0.94..=1.075).
+    pub height_scale: f64,
+    /// Softness, bust (unitless).
+    pub softness_bust: f64,
+    /// Softness, glutes (unitless).
+    pub softness_glutes: f64,
+    /// Softness, belly (unitless).
+    pub softness_belly: f64,
+    /// Softness, thighs (unitless).
+    pub softness_thighs: f64,
+}
+
+/// Outfit slot selections: garment-library ids per slot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatorOutfitSlots {
+    /// Top slot garment id.
+    pub top: String,
+    /// Bottom slot garment id.
+    pub bottom: String,
+    /// Footwear slot garment id.
+    pub footwear: String,
+    /// Full-set garment id; when set it overrides the slot
+    /// parts and fills the record's `outfit.spec_ref`.
+    #[serde(default)]
+    pub full: Option<String>,
+}
+
 impl CharacterRecord {
     /// A blank record for the new-character flow: unlocked,
     /// no derivation spec, revision 1. The flow fills identity
@@ -269,6 +416,7 @@ impl CharacterRecord {
             outfit: OutfitRef::default(),
             rig: RigSection::default(),
             art: ArtSection::default(),
+            creator: None,
             revision: 1,
             updated_at: updated_at.to_string(),
         }

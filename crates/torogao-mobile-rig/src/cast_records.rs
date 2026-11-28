@@ -54,6 +54,7 @@ fn record(
             ..RigSection::default()
         },
         art: ArtSection::default(),
+        creator: None,
         revision: 1,
         updated_at: now.to_string(),
     }
