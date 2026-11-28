@@ -1,0 +1,456 @@
+// Torogao Creator — the character creator screen
+// (DESIGN 2026-11-28 section 4).
+//
+// One Slint 1.19.1 surface, two layouts over the same
+// record-bound state: desktop = parts | viewport | params
+// side by side; phone = viewport over a scrolling sheet.
+// Defaults are visible state (a badge on every untouched
+// part and parameter), the catalogue range is printed
+// beside every slider, the medium switcher re-emits from
+// the record and swaps the preview, and every medium row
+// in the export sheet carries its cost class, its
+// determinism badge, and the named gap when a combination
+// is refused. There is no on-device 3D viewport: the 3D
+// row queues a bake intent and says so.
+
+import { Button, ScrollView, Slider, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct PartRow {
+    name: string,
+    variant: string,
+    is-default: bool,
+}
+
+export struct ParamRow {
+    id: string,
+    label: string,
+    value: float,
+    range-label: string,
+    is-default: bool,
+}
+
+export struct MediumRow {
+    id: string,
+    label: string,
+    cost-class: string,
+    status: string,
+    detail: string,
+}
+
+export component CreatorScreen inherits Window {
+    title: "Torogao Creator";
+    background: #14101c;
+    preferred-width: 1180px;
+    preferred-height: 760px;
+
+    in property <[PartRow]> parts;
+    in property <[ParamRow]> params;
+    in property <[MediumRow]> mediums;
+    in property <string> record-title: "";
+    in property <string> record-hash: "";
+    in property <string> class-caption: "";
+    in property <string> status-text: "";
+    in property <image> preview;
+    in property <bool> has-preview: false;
+    in property <bool> desktop: true;
+    in-out property <string> medium: "sprite";
+
+    callback medium-selected(string);
+    callback param-changed(string, float);
+    callback emit-requested(string);
+
+    function pick(m: string) {
+        medium = m;
+        medium-selected(m);
+    }
+
+    VerticalBox {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalBox {
+            spacing: 8px;
+            Text {
+                text: record-title;
+                color: #e8e2f0;
+                font-size: 17px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "record " + record-hash;
+                color: #8f86a3;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+            Rectangle { }
+            Text {
+                text: status-text;
+                color: #b48ce8;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+        }
+
+        if desktop: HorizontalBox {
+            spacing: 10px;
+
+            // ---- part list (left) ----
+            VerticalBox {
+                width: 248px;
+                spacing: 4px;
+                Text {
+                    text: "PARTS";
+                    color: #8f86a3;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+                for part in parts: Rectangle {
+                    height: 34px;
+                    background: #1d1829;
+                    border-radius: 6px;
+                    HorizontalBox {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        Text {
+                            text: part.name;
+                            color: #e8e2f0;
+                            font-size: 13px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: part.variant;
+                            color: #b9b0cc;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Rectangle { }
+                        if part.is-default: Rectangle {
+                            width: 52px;
+                            height: 18px;
+                            y: 8px;
+                            background: #2c2440;
+                            border-radius: 9px;
+                            Text {
+                                text: "default";
+                                color: #b48ce8;
+                                font-size: 10px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Rectangle { }
+            }
+
+            // ---- viewport (centre) ----
+            VerticalBox {
+                spacing: 6px;
+                HorizontalBox {
+                    spacing: 4px;
+                    for m in ["3D", "Live2D", "Sprite", "Cel", "Loop"]: Button {
+                        text: m;
+                        primary: (m == "3D" && medium == "vrm_glb")
+                            || (m == "Live2D" && medium == "live2d")
+                            || (m == "Sprite" && medium == "sprite")
+                            || (m == "Cel" && medium == "cel")
+                            || (m == "Loop" && medium == "microloop");
+                        clicked => {
+                            if (m == "3D") { pick("vrm_glb"); }
+                            if (m == "Live2D") { pick("live2d"); }
+                            if (m == "Sprite") { pick("sprite"); }
+                            if (m == "Cel") { pick("cel"); }
+                            if (m == "Loop") { pick("microloop"); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #0c0913;
+                    border-radius: 8px;
+                    if has-preview: Image {
+                        source: preview;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: contain;
+                    }
+                    if !has-preview: Text {
+                        text: "no on-device preview for this medium";
+                        color: #8f86a3;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: class-caption;
+                    color: #8f86a3;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+            }
+
+            // ---- parameters + export sheet (right) ----
+            VerticalBox {
+                width: 300px;
+                spacing: 4px;
+                Text {
+                    text: "PARAMETERS";
+                    color: #8f86a3;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+                ScrollView {
+                    height: 46%;
+                    VerticalBox {
+                        spacing: 2px;
+                        for param in params: HorizontalBox {
+                            height: 26px;
+                            spacing: 6px;
+                            Text {
+                                text: param.label;
+                                width: 86px;
+                                color: #e8e2f0;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Slider {
+                                minimum: 0;
+                                maximum: 1;
+                                value: param.value;
+                                changed(v) => {
+                                    param-changed(param.id, v);
+                                }
+                            }
+                            Text {
+                                text: param.range-label;
+                                width: 74px;
+                                color: #8f86a3;
+                                font-size: 10px;
+                                vertical-alignment: center;
+                            }
+                            if param.is-default: Text {
+                                text: "default";
+                                width: 40px;
+                                color: #b48ce8;
+                                font-size: 10px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: "EXPORT";
+                    color: #8f86a3;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+                for row in mediums: Rectangle {
+                    height: 40px;
+                    background: #1d1829;
+                    border-radius: 6px;
+                    HorizontalBox {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        VerticalBox {
+                            horizontal-stretch: 1;
+                            spacing: 0px;
+                            Text {
+                                text: row.label + "  ·  " + row.cost-class;
+                                color: #e8e2f0;
+                                font-size: 12px;
+                                font-weight: 700;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.detail;
+                                color: #8f86a3;
+                                font-size: 10px;
+                                overflow: elide;
+                            }
+                        }
+                        Text {
+                            text: row.status;
+                            color: #b48ce8;
+                            font-size: 10px;
+                            vertical-alignment: center;
+                        }
+                        Button {
+                            text: "Emit";
+                            clicked => {
+                                emit-requested(row.id);
+                            }
+                        }
+                    }
+                }
+                Rectangle { }
+            }
+        }
+
+        if !desktop: VerticalBox {
+            spacing: 8px;
+
+            HorizontalBox {
+                spacing: 4px;
+                for m in ["3D", "Live2D", "Sprite", "Cel", "Loop"]: Button {
+                    text: m;
+                    primary: (m == "3D" && medium == "vrm_glb")
+                        || (m == "Live2D" && medium == "live2d")
+                        || (m == "Sprite" && medium == "sprite")
+                        || (m == "Cel" && medium == "cel")
+                        || (m == "Loop" && medium == "microloop");
+                    clicked => {
+                        if (m == "3D") { pick("vrm_glb"); }
+                        if (m == "Live2D") { pick("live2d"); }
+                        if (m == "Sprite") { pick("sprite"); }
+                        if (m == "Cel") { pick("cel"); }
+                        if (m == "Loop") { pick("microloop"); }
+                    }
+                }
+            }
+            Rectangle {
+                height: 300px;
+                background: #0c0913;
+                border-radius: 8px;
+                if has-preview: Image {
+                    source: preview;
+                    width: 100%;
+                    height: 100%;
+                    image-fit: contain;
+                }
+                if !has-preview: Text {
+                    text: "no on-device preview for this medium";
+                    color: #8f86a3;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: class-caption;
+                color: #8f86a3;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            ScrollView {
+                VerticalBox {
+                    spacing: 4px;
+                    Text {
+                        text: "PARTS";
+                        color: #8f86a3;
+                        font-size: 11px;
+                        font-weight: 700;
+                    }
+                    for part in parts: Rectangle {
+                        height: 30px;
+                        background: #1d1829;
+                        border-radius: 6px;
+                        HorizontalBox {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            Text {
+                                text: part.name;
+                                color: #e8e2f0;
+                                font-size: 12px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: part.variant;
+                                color: #b9b0cc;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Rectangle { }
+                            if part.is-default: Text {
+                                text: "default";
+                                color: #b48ce8;
+                                font-size: 10px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Text {
+                        text: "PARAMETERS";
+                        color: #8f86a3;
+                        font-size: 11px;
+                        font-weight: 700;
+                    }
+                    for param in params: HorizontalBox {
+                        height: 26px;
+                        spacing: 6px;
+                        Text {
+                            text: param.label;
+                            width: 86px;
+                            color: #e8e2f0;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Slider {
+                            minimum: 0;
+                            maximum: 1;
+                            value: param.value;
+                            changed(v) => {
+                                param-changed(param.id, v);
+                            }
+                        }
+                        Text {
+                            text: param.range-label;
+                            width: 74px;
+                            color: #8f86a3;
+                            font-size: 10px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: "EXPORT";
+                        color: #8f86a3;
+                        font-size: 11px;
+                        font-weight: 700;
+                    }
+                    for row in mediums: Rectangle {
+                        height: 40px;
+                        background: #1d1829;
+                        border-radius: 6px;
+                        HorizontalBox {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            VerticalBox {
+                                horizontal-stretch: 1;
+                                spacing: 0px;
+                                Text {
+                                    text: row.label + "  ·  " + row.cost-class;
+                                    color: #e8e2f0;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.detail;
+                                    color: #8f86a3;
+                                    font-size: 10px;
+                                    overflow: elide;
+                                }
+                            }
+                            Button {
+                                text: "Emit";
+                                clicked => {
+                                    emit-requested(row.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
