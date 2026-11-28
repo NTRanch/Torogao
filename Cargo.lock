@@ -10152,6 +10152,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-gen-broker"
+version = "0.5.0"
+dependencies = [
+ "serde_json",
+ "torogao-edit-broker",
+]
+
+[[package]]
 name = "torogao-gencond"
 version = "0.5.0"
 dependencies = [
