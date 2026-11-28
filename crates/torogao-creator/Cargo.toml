@@ -1,0 +1,19 @@
+[package]
+name = "torogao-creator"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "Torogao character creator: the torogao-creator/1 part catalogue (named defaults for every part, bounded parameters, refuse-don't-clamp validation), the fill that layers the catalogue onto a torogao-character/1 record, and the deterministic emitters (E3 sprite; E1/E2 are primo/desktop tools over the same filled record). No emitter calls a diffusion model, a GPU, or the network (DESIGN 2026-11-28 §0)."
+
+# Standalone-workspace marker (the torogao-mobile-rig
+# precedent): this crate builds and gates on the creator
+# lane's branch; a merge-time integration patch adds it to
+# the workspace member list and drops this section.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+torogao-mobile-rig = { path = "../torogao-mobile-rig" }
