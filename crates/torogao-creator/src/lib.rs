@@ -7,9 +7,8 @@
 //! catalogue onto the record ([`profile`]) with total
 //! defaults and refuse-don't-clamp validation; every
 //! medium is a deterministic emitter from the filled
-//! record (E3 lands as the `sprite` module in tranche
-//! T4; E1's bake and E2's emitter are tools over the same
-//! record, in `tools/`). No
+//! record ([`sprite`] is E3; E1's bake and E2's emitter
+//! are tools over the same record, in `tools/`). No
 //! emitter calls a diffusion model, a GPU, or the network.
 //!
 //! The garment library is catalogue data with per-medium
@@ -21,5 +20,6 @@
 pub mod catalogue;
 pub mod garments;
 pub mod profile;
+pub mod sprite;
 
 pub use profile::fill_profile;
