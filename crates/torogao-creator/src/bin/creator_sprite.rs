@@ -39,8 +39,7 @@ fn main() {
     let out = PathBuf::from(&args[2]);
     std::fs::create_dir_all(&out).expect("create out dir");
     std::fs::write(out.join("still.png"), &emission.still_png).expect("write still");
-    std::fs::write(out.join("idle-sheet.png"), &emission.idle_sheet_png)
-        .expect("write idle sheet");
+    std::fs::write(out.join("idle-sheet.png"), &emission.idle_sheet_png).expect("write idle sheet");
     std::fs::write(
         out.join("expression-sheet.png"),
         &emission.expression_sheet_png,

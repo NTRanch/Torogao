@@ -327,15 +327,13 @@ impl Canvas {
     /// space, matching PIL's pieslice convention).
     fn fill_arc(
         &mut self,
-        cx: f64,
-        cy: f64,
-        rx: f64,
-        ry: f64,
+        ellipse: (f64, f64, f64, f64),
         r_in: f64,
         start_deg: f64,
         end_deg: f64,
         rgb: Rgb,
     ) {
+        let (cx, cy, rx, ry) = ellipse;
         for y in (cy - ry).floor() as i32..=(cy + ry).ceil() as i32 {
             for x in (cx - rx).floor() as i32..=(cx + rx).ceil() as i32 {
                 let dx = (x as f64 - cx) / rx;
@@ -456,8 +454,21 @@ fn draw_character(record: &CharacterRecord, kind: FaceKind) -> Canvas {
     let leg_w = cm("thigh_girth", b.thigh_girth) * 0.85;
     for s in [-1.0, 1.0] {
         let lx = fig.cx + s * hip_w * 0.26;
-        c.rounded_rect(lx - leg_w / 2.0, hip_y, lx + leg_w / 2.0, foot_y - 12.0, 12.0, skin);
-        c.fill_rect(lx - leg_w / 2.0, foot_y - 14.0, lx + leg_w / 2.0, foot_y, acc);
+        c.rounded_rect(
+            lx - leg_w / 2.0,
+            hip_y,
+            lx + leg_w / 2.0,
+            foot_y - 12.0,
+            12.0,
+            skin,
+        );
+        c.fill_rect(
+            lx - leg_w / 2.0,
+            foot_y - 14.0,
+            lx + leg_w / 2.0,
+            foot_y,
+            acc,
+        );
     }
     // torso + skirt (the default outfit, procedurally)
     c.fill_polygon(
@@ -578,7 +589,14 @@ fn draw_back_hair(c: &mut Canvas, fig: &Figure, style: &str, hair: Rgb, length: 
             );
         }
         "braid" => {
-            c.rounded_rect(cx - r * 1.1, top - 4.0, cx + r * 1.1, cy + r * 0.9, 18.0, hair);
+            c.rounded_rect(
+                cx - r * 1.1,
+                top - 4.0,
+                cx + r * 1.1,
+                cy + r * 0.9,
+                18.0,
+                hair,
+            );
         }
         "curls" => {
             for i in 0..5 {
@@ -626,7 +644,13 @@ fn draw_front_hair(c: &mut Canvas, fig: &Figure, style: &str, hair: Rgb, _length
             }
         }
         "hime" => {
-            c.fill_rect(cx - r * 0.98, cy - r * 0.52, cx + r * 0.98, cy - r * 0.16, hair);
+            c.fill_rect(
+                cx - r * 0.98,
+                cy - r * 0.52,
+                cx + r * 0.98,
+                cy - r * 0.16,
+                hair,
+            );
             for s in [-1.0, 1.0] {
                 c.fill_rect(
                     cx + s * r * 0.86 - if s < 0.0 { r * 0.2 } else { 0.0 },
@@ -709,8 +733,7 @@ fn face_geom(record: &CharacterRecord, fig: &Figure) -> FaceGeom {
         eye_dx: r * (f.eye_x / 0.03575) * 0.52,
         eye_dy: r * 0.12 - (f.eye_z - 1.584) * r * 2.0,
         iris_r: r * (f.iris_r / 0.0062) * 0.17,
-        brow_dy: r * 0.12 - (f.eye_z - 1.584) * r * 2.0
-            - r * ((f.brow_z - f.eye_z) / 0.021) * 0.30,
+        brow_dy: r * 0.12 - (f.eye_z - 1.584) * r * 2.0 - r * ((f.brow_z - f.eye_z) / 0.021) * 0.30,
         mouth_dy: r * ((1.584 - f.mouth_z) / 0.079) * 0.55,
         iris: hex_rgb(&creator.parts.iris_colour),
         lip: hex_rgb(&creator.parts.palette.lip),
@@ -757,7 +780,14 @@ fn draw_face(c: &mut Canvas, record: &CharacterRecord, fig: &Figure, kind: FaceK
         FaceKind::Blink => {
             for s in [-1.0, 1.0] {
                 let ex = cx + s * g.eye_dx;
-                c.thick_line(ex - g.iris_r * 1.6, ey, ex + g.iris_r * 1.6, ey, 3.0, g.dark);
+                c.thick_line(
+                    ex - g.iris_r * 1.6,
+                    ey,
+                    ex + g.iris_r * 1.6,
+                    ey,
+                    3.0,
+                    g.dark,
+                );
                 draw_brow(c, &g, ex, by, 0.0, s);
             }
             draw_smile(c, &g, cx, my, r, 0.22);
@@ -769,7 +799,13 @@ fn draw_face(c: &mut Canvas, record: &CharacterRecord, fig: &Figure, kind: FaceK
         "happy" | "fun" => {
             for s in [-1.0, 1.0] {
                 let ex = cx + s * g.eye_dx;
-                c.fill_arc(ex, ey, g.iris_r * 1.6, g.iris_r * 1.6, 0.68, 180.0, 360.0, g.dark);
+                c.fill_arc(
+                    (ex, ey, g.iris_r * 1.6, g.iris_r * 1.6),
+                    0.68,
+                    180.0,
+                    360.0,
+                    g.dark,
+                );
                 draw_brow(c, &g, ex, by, 0.0, s);
             }
             if name == "happy" {
@@ -849,8 +885,15 @@ fn draw_face(c: &mut Canvas, record: &CharacterRecord, fig: &Figure, kind: FaceK
                 draw_brow(c, &g, ex, by, 0.0, s);
             }
             // One-sided smile (the smirk: left corner up).
-            c.fill_arc(cx, my, r * 0.20, r * 0.10, 0.72, 40.0, 165.0, g.lip);
-            c.thick_line(cx - r * 0.20, my - 1.0, cx - r * 0.24, my - r * 0.06, 3.0, g.lip);
+            c.fill_arc((cx, my, r * 0.20, r * 0.10), 0.72, 40.0, 165.0, g.lip);
+            c.thick_line(
+                cx - r * 0.20,
+                my - 1.0,
+                cx - r * 0.24,
+                my - r * 0.06,
+                3.0,
+                g.lip,
+            );
         }
         _ => {
             // neutral (the prototype's face)
@@ -865,11 +908,23 @@ fn draw_face(c: &mut Canvas, record: &CharacterRecord, fig: &Figure, kind: FaceK
 }
 
 fn draw_smile(c: &mut Canvas, g: &FaceGeom, cx: f64, my: f64, r: f64, half_w: f64) {
-    c.fill_arc(cx, my + 1.0, r * half_w, r * 0.10, 0.70, 15.0, 165.0, g.lip);
+    c.fill_arc(
+        (cx, my + 1.0, r * half_w, r * 0.10),
+        0.70,
+        15.0,
+        165.0,
+        g.lip,
+    );
 }
 
 fn draw_frown(c: &mut Canvas, g: &FaceGeom, cx: f64, my: f64, r: f64, half_w: f64) {
-    c.fill_arc(cx, my + r * 0.08, r * half_w, r * 0.09, 0.70, 195.0, 345.0, g.lip);
+    c.fill_arc(
+        (cx, my + r * 0.08, r * half_w, r * 0.09),
+        0.70,
+        195.0,
+        345.0,
+        g.lip,
+    );
 }
 
 // ---------------------------------------------------------------- PNG codec
@@ -1026,7 +1081,10 @@ mod tests {
         let mut rec = mira();
         rec.creator.as_mut().unwrap().parts.outfit.full = Some("academy_blouse".to_string());
         let problems = emit_sprite(&rec).expect_err("must refuse");
-        assert!(problems.iter().any(|p| p.contains("full-set")), "{problems:?}");
+        assert!(
+            problems.iter().any(|p| p.contains("full-set")),
+            "{problems:?}"
+        );
     }
 
     #[test]
@@ -1036,7 +1094,10 @@ mod tests {
             (&emission.still_png, FRAME_W, FRAME_H),
             (&emission.idle_sheet_png, FRAME_W * 4, FRAME_H),
         ] {
-            assert_eq!(&png[0..8], &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+            assert_eq!(
+                &png[0..8],
+                &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+            );
             let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
             let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
             assert_eq!((width as usize, height as usize), (w, h));

@@ -85,24 +85,123 @@ enum Group {
     Head,
 }
 
-/// The part stack, back to front (draw order = zsort).
+/// The part stack, back to front. (Draw order is the
+/// evaluator's: descending zsort paints first — see the
+/// zsort assignment in the emitter.)
 /// Separation follows the motion graph (L-A01/A03).
 const PARTS: &[PartSpec] = &[
-    PartSpec { name: "hair_back", rect: (0.30, 0.03, 0.70, 0.42), colour: Colour::Hair, mask_to: None, group: Group::Body },
-    PartSpec { name: "outfit_bottom", rect: (0.33, 0.52, 0.67, 0.78), colour: Colour::Accent, mask_to: None, group: Group::Body },
-    PartSpec { name: "body_base", rect: (0.35, 0.18, 0.65, 0.80), colour: Colour::Skin, mask_to: None, group: Group::Body },
-    PartSpec { name: "outfit_top", rect: (0.34, 0.24, 0.66, 0.56), colour: Colour::Primary, mask_to: None, group: Group::Body },
-    PartSpec { name: "neck", rect: (0.45, 0.16, 0.55, 0.26), colour: Colour::Skin, mask_to: None, group: Group::Head },
-    PartSpec { name: "face_base", rect: (0.36, 0.04, 0.64, 0.24), colour: Colour::Skin, mask_to: None, group: Group::Head },
-    PartSpec { name: "face_shadow", rect: (0.36, 0.04, 0.64, 0.24), colour: Colour::SkinShadow, mask_to: Some("face_base"), group: Group::Head },
-    PartSpec { name: "blush", rect: (0.37, 0.15, 0.63, 0.20), colour: Colour::Blush, mask_to: Some("face_base"), group: Group::Head },
-    PartSpec { name: "eye_white", rect: (0.39, 0.11, 0.61, 0.16), colour: Colour::White, mask_to: None, group: Group::Head },
-    PartSpec { name: "iris", rect: (0.41, 0.105, 0.59, 0.165), colour: Colour::Iris, mask_to: Some("eye_white"), group: Group::Head },
-    PartSpec { name: "eyelid", rect: (0.39, 0.095, 0.61, 0.16), colour: Colour::Skin, mask_to: None, group: Group::Head },
-    PartSpec { name: "mouth", rect: (0.46, 0.185, 0.54, 0.215), colour: Colour::Lip, mask_to: None, group: Group::Head },
-    PartSpec { name: "brow", rect: (0.39, 0.085, 0.61, 0.11), colour: Colour::Hair, mask_to: None, group: Group::Head },
-    PartSpec { name: "hair_side", rect: (0.315, 0.03, 0.685, 0.30), colour: Colour::Hair, mask_to: None, group: Group::Head },
-    PartSpec { name: "hair_front", rect: (0.34, 0.02, 0.66, 0.10), colour: Colour::Hair, mask_to: None, group: Group::Head },
+    PartSpec {
+        name: "hair_back",
+        rect: (0.30, 0.03, 0.70, 0.42),
+        colour: Colour::Hair,
+        mask_to: None,
+        group: Group::Body,
+    },
+    PartSpec {
+        name: "outfit_bottom",
+        rect: (0.33, 0.52, 0.67, 0.78),
+        colour: Colour::Accent,
+        mask_to: None,
+        group: Group::Body,
+    },
+    PartSpec {
+        name: "body_base",
+        rect: (0.35, 0.18, 0.65, 0.80),
+        colour: Colour::Skin,
+        mask_to: None,
+        group: Group::Body,
+    },
+    PartSpec {
+        name: "outfit_top",
+        rect: (0.34, 0.24, 0.66, 0.56),
+        colour: Colour::Primary,
+        mask_to: None,
+        group: Group::Body,
+    },
+    PartSpec {
+        name: "neck",
+        rect: (0.45, 0.16, 0.55, 0.26),
+        colour: Colour::Skin,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "face_base",
+        rect: (0.36, 0.04, 0.64, 0.24),
+        colour: Colour::Skin,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "face_shadow",
+        rect: (0.36, 0.04, 0.64, 0.095),
+        colour: Colour::SkinShadow,
+        mask_to: Some("face_base"),
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "blush",
+        rect: (0.37, 0.15, 0.63, 0.20),
+        colour: Colour::Blush,
+        mask_to: Some("face_base"),
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "eye_white",
+        rect: (0.39, 0.11, 0.61, 0.16),
+        colour: Colour::White,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "iris",
+        rect: (0.41, 0.105, 0.59, 0.165),
+        colour: Colour::Iris,
+        mask_to: Some("eye_white"),
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "eyelid",
+        rect: (0.39, 0.095, 0.61, 0.118),
+        colour: Colour::Skin,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "mouth",
+        rect: (0.46, 0.185, 0.54, 0.215),
+        colour: Colour::Lip,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "brow",
+        rect: (0.39, 0.085, 0.61, 0.11),
+        colour: Colour::Hair,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "hair_side_l",
+        rect: (0.285, 0.03, 0.375, 0.36),
+        colour: Colour::Hair,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "hair_side_r",
+        rect: (0.625, 0.03, 0.715, 0.36),
+        colour: Colour::Hair,
+        mask_to: None,
+        group: Group::Head,
+    },
+    PartSpec {
+        name: "hair_front",
+        rect: (0.34, 0.02, 0.66, 0.10),
+        colour: Colour::Hair,
+        mask_to: None,
+        group: Group::Head,
+    },
 ];
 
 /// One emission: the INP1 container bytes + provenance.
@@ -174,25 +273,47 @@ pub fn emit_live2d(record: &CharacterRecord) -> Result<Live2dEmission, Vec<Strin
     // ---- nodes ------------------------------------------------------
     let part_node = |spec: &PartSpec| -> Value {
         let (fx0, fy0, fx1, fy1) = spec.rect;
+        // The evaluator's model space is origin-centred
+        // (its renderer projects world * scale + canvas
+        // centre, y down): author the rects centred, not
+        // top-left. (The first stills proved the point —
+        // top-left authoring shifted the whole stack off
+        // the canvas's lower-right quadrant.)
         let (x0, y0, x1, y1) = (
-            fx0 * CANVAS_W,
-            fy0 * CANVAS_H * height,
-            fx1 * CANVAS_W,
-            fy1 * CANVAS_H * height,
+            fx0 * CANVAS_W - CANVAS_W / 2.0,
+            fy0 * CANVAS_H * height - CANVAS_H * height / 2.0,
+            fx1 * CANVAS_W - CANVAS_W / 2.0,
+            fy1 * CANVAS_H * height - CANVAS_H * height / 2.0,
         );
         let tex_index = PARTS.iter().position(|p| p.name == spec.name).unwrap();
+        // zsort convention, read from the evaluator
+        // (torogao-rig eval.rs): draw_root is sorted by
+        // DESCENDING absolute zsort and the rasterizer
+        // paints in list order — so the BACK of the stack
+        // carries the HIGHEST zsort. PARTS is ordered
+        // back-to-front, hence the reversed assignment.
+        // (The first phone still proved the point: with
+        // ascending zsort, hair_back painted last, on top
+        // of the face.)
+        let zsort = (PARTS.len() - tex_index) as f64;
         let mut node = json!({
             "uuid": uuid_of(spec.name),
             "name": spec.name,
             "type": "Part",
-            "zsort": tex_index as f64,
+            "zsort": zsort,
             "textures": [tex_index, u32::MAX, u32::MAX],
             "mesh": {
                 "verts": [x0, y0, x1, y0, x1, y1, x0, y1],
                 "uvs": [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
                 "indices": [0, 1, 2, 0, 2, 3],
             },
-            "tint": tint_of(record, spec.colour),
+            // Identity tint: the part's texture already
+            // carries the channel colour, and the
+            // evaluator's fragment stage multiplies
+            // texture x tint — carrying the colour in
+            // both squared it (the first phone still:
+            // hair rendered navy, skin orange).
+            "tint": [1.0, 1.0, 1.0],
         });
         if let Some(substrate) = spec.mask_to {
             node["masks"] = json!([{"source": uuid_of(substrate), "mode": "Mask"}]);
@@ -382,56 +503,178 @@ fn params_json(head: u32, body: u32, uuid_of: &dyn Fn(&str) -> u32) -> Value {
     };
     let zeros4 = || json!([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]]);
     json!([
-        param(1001, "angle_x", -30.0, 30.0, 0.0, vec![-30.0, 0.0, 30.0], vec![
-            binding(head, "transform.t.x", json!([[-6.0], [0.0], [6.0]])),
-            binding(uuid_of("face_base"), "deform", json!([
-                [[[6.0, 0.0], [6.0, 0.0], [-6.0, 0.0], [-6.0, 0.0]]],
-                [zeros4()],
-                [[[-6.0, 0.0], [-6.0, 0.0], [6.0, 0.0], [6.0, 0.0]]],
-            ])),
-        ]),
-        param(1002, "angle_y", -20.0, 20.0, 0.0, vec![-20.0, 0.0, 20.0], vec![
-            binding(head, "transform.t.y", json!([[-4.0], [0.0], [4.0]])),
-        ]),
-        param(1003, "angle_z", -30.0, 30.0, 0.0, vec![-30.0, 0.0, 30.0], vec![
-            binding(head, "transform.r.z", json!([[-0.18], [0.0], [0.18]])),
-        ]),
-        param(1004, "eye_open", 0.0, 1.0, 1.0, vec![0.0, 1.0], vec![
-            binding(uuid_of("eyelid"), "deform", json!([
-                [[[0.0, 0.0], [0.0, 0.0], [0.0, 15.0], [0.0, 15.0]]],
-                [zeros4()],
-            ])),
-            binding(uuid_of("iris"), "transform.t.y", json!([[4.0], [0.0]])),
-        ]),
-        param(1005, "mouth_open", 0.0, 1.0, 0.0, vec![0.0, 1.0], vec![
-            binding(uuid_of("mouth"), "deform", json!([
-                [zeros4()],
-                [[[0.0, 0.0], [0.0, 0.0], [0.0, 9.0], [0.0, 9.0]]],
-            ])),
-        ]),
-        param(1006, "mouth_form", -1.0, 1.0, 0.0, vec![-1.0, 0.0, 1.0], vec![
-            binding(uuid_of("mouth"), "transform.t.y", json!([[2.0], [0.0], [-2.0]])),
-        ]),
-        param(1007, "brow_y", -1.0, 1.0, 0.0, vec![-1.0, 0.0, 1.0], vec![
-            binding(uuid_of("brow"), "transform.t.y", json!([[3.0], [0.0], [-3.0]])),
-        ]),
-        param(1008, "breath", 0.0, 1.0, 0.0, vec![0.0, 1.0], vec![
-            binding(uuid_of("body_base"), "transform.s", json!([
-                [[1.0, 1.0]],
-                [[1.0, 1.02]],
-            ])),
-        ]),
-        param(1009, "body_x", -10.0, 10.0, 0.0, vec![-10.0, 0.0, 10.0], vec![
-            binding(body, "transform.t.x", json!([[-10.0], [0.0], [10.0]])),
-        ]),
-        param(1010, "hair_swing", -5.0, 15.0, 0.0, vec![-5.0, 0.0, 15.0], vec![
-            binding(uuid_of("hair_back"), "transform.r.z", json!([[0.05], [0.0], [-0.08]])),
-            binding(uuid_of("hair_side"), "transform.r.z", json!([[0.04], [0.0], [-0.06]])),
-            binding(uuid_of("hair_front"), "transform.t.x", json!([[2.0], [0.0], [-3.0]])),
-        ]),
-        param(1011, "blush", 0.0, 1.0, 0.0, vec![0.0, 1.0], vec![
-            binding(uuid_of("blush"), "opacity", json!([[0.0], [1.0]])),
-        ]),
+        param(
+            1001,
+            "angle_x",
+            -30.0,
+            30.0,
+            0.0,
+            vec![-30.0, 0.0, 30.0],
+            vec![
+                binding(head, "transform.t.x", json!([[-6.0], [0.0], [6.0]])),
+                binding(
+                    uuid_of("face_base"),
+                    "deform",
+                    json!([
+                        [[[6.0, 0.0], [6.0, 0.0], [-6.0, 0.0], [-6.0, 0.0]]],
+                        [zeros4()],
+                        [[[-6.0, 0.0], [-6.0, 0.0], [6.0, 0.0], [6.0, 0.0]]],
+                    ])
+                ),
+            ]
+        ),
+        param(
+            1002,
+            "angle_y",
+            -20.0,
+            20.0,
+            0.0,
+            vec![-20.0, 0.0, 20.0],
+            vec![binding(
+                head,
+                "transform.t.y",
+                json!([[-4.0], [0.0], [4.0]])
+            ),]
+        ),
+        param(
+            1003,
+            "angle_z",
+            -30.0,
+            30.0,
+            0.0,
+            vec![-30.0, 0.0, 30.0],
+            vec![binding(
+                head,
+                "transform.r.z",
+                json!([[-0.18], [0.0], [0.18]])
+            ),]
+        ),
+        param(
+            1004,
+            "eye_open",
+            0.0,
+            1.0,
+            1.0,
+            vec![0.0, 1.0],
+            vec![
+                binding(
+                    uuid_of("eyelid"),
+                    "deform",
+                    json!([
+                        [[[0.0, 0.0], [0.0, 0.0], [0.0, 30.0], [0.0, 30.0]]],
+                        [zeros4()],
+                    ])
+                ),
+                binding(uuid_of("iris"), "transform.t.y", json!([[4.0], [0.0]])),
+            ]
+        ),
+        param(
+            1005,
+            "mouth_open",
+            0.0,
+            1.0,
+            0.0,
+            vec![0.0, 1.0],
+            vec![binding(
+                uuid_of("mouth"),
+                "deform",
+                json!([
+                    [zeros4()],
+                    [[[0.0, 0.0], [0.0, 0.0], [0.0, 9.0], [0.0, 9.0]]],
+                ])
+            ),]
+        ),
+        param(
+            1006,
+            "mouth_form",
+            -1.0,
+            1.0,
+            0.0,
+            vec![-1.0, 0.0, 1.0],
+            vec![binding(
+                uuid_of("mouth"),
+                "transform.t.y",
+                json!([[2.0], [0.0], [-2.0]])
+            ),]
+        ),
+        param(
+            1007,
+            "brow_y",
+            -1.0,
+            1.0,
+            0.0,
+            vec![-1.0, 0.0, 1.0],
+            vec![binding(
+                uuid_of("brow"),
+                "transform.t.y",
+                json!([[3.0], [0.0], [-3.0]])
+            ),]
+        ),
+        param(
+            1008,
+            "breath",
+            0.0,
+            1.0,
+            0.0,
+            vec![0.0, 1.0],
+            vec![binding(
+                uuid_of("body_base"),
+                "transform.s",
+                json!([[[1.0, 1.0]], [[1.0, 1.02]],])
+            ),]
+        ),
+        param(
+            1009,
+            "body_x",
+            -10.0,
+            10.0,
+            0.0,
+            vec![-10.0, 0.0, 10.0],
+            vec![binding(
+                body,
+                "transform.t.x",
+                json!([[-10.0], [0.0], [10.0]])
+            ),]
+        ),
+        param(
+            1010,
+            "hair_swing",
+            -5.0,
+            15.0,
+            0.0,
+            vec![-5.0, 0.0, 15.0],
+            vec![
+                binding(
+                    uuid_of("hair_back"),
+                    "transform.r.z",
+                    json!([[0.05], [0.0], [-0.08]])
+                ),
+                binding(
+                    uuid_of("hair_side_l"),
+                    "transform.r.z",
+                    json!([[0.04], [0.0], [-0.06]])
+                ),
+                binding(
+                    uuid_of("hair_side_r"),
+                    "transform.r.z",
+                    json!([[0.04], [0.0], [-0.06]])
+                ),
+                binding(
+                    uuid_of("hair_front"),
+                    "transform.t.x",
+                    json!([[2.0], [0.0], [-3.0]])
+                ),
+            ]
+        ),
+        param(
+            1011,
+            "blush",
+            0.0,
+            1.0,
+            0.0,
+            vec![0.0, 1.0],
+            vec![binding(uuid_of("blush"), "opacity", json!([[0.0], [1.0]])),]
+        ),
     ])
 }
 
@@ -450,7 +693,9 @@ fn expression_presets() -> Value {
             "fun" => json!({"eye_open": 0.1, "mouth_open": 0.9, "mouth_form": 0.6}),
             "annoyed" => json!({"eye_open": 0.5, "brow_y": -0.4, "mouth_form": -0.2}),
             "worried" => json!({"brow_y": 0.8, "mouth_open": 0.3, "mouth_form": -0.4}),
-            "embarrassed" => json!({"eye_open": 0.6, "brow_y": 0.4, "mouth_form": 0.3, "blush": 1.0}),
+            "embarrassed" => {
+                json!({"eye_open": 0.6, "brow_y": 0.4, "mouth_form": 0.3, "blush": 1.0})
+            }
             "determined" => json!({"brow_y": -0.6, "eye_open": 0.9}),
             "smug" => json!({"eye_open": 0.55, "mouth_form": 0.5, "brow_y": -0.2}),
             _ => json!({}),
@@ -500,29 +745,18 @@ fn channel_rgb(record: &CharacterRecord, colour: Colour) -> (u8, u8, u8) {
     }
 }
 
-fn tint_of(record: &CharacterRecord, colour: Colour) -> [f64; 3] {
-    let (r, g, b) = channel_rgb(record, colour);
-    let lin = |v: u8| -> f64 {
-        let c = v as f64 / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    [lin(r), lin(g), lin(b)]
-}
-
 /// A 32×32 solid-colour PNG (stored-block zlib, the same
 /// minimal codec family as the sprite emitter's).
 fn solid_png(rgb: (u8, u8, u8)) -> Vec<u8> {
     let (w, h) = (32usize, 32usize);
+    let mut row = Vec::with_capacity(w * 4 + 1);
+    row.push(0);
+    for _ in 0..w {
+        row.extend_from_slice(&[rgb.0, rgb.1, rgb.2, 255]);
+    }
     let mut raw = Vec::with_capacity((w * 4 + 1) * h);
     for _ in 0..h {
-        raw.push(0);
-        for _ in 0..w {
-            raw.extend_from_slice(&[rgb.0, rgb.1, rgb.2, 255]);
-        }
+        raw.extend_from_slice(&row);
     }
     let mut zlib = vec![0x78, 0x01];
     let mut chunks = raw.chunks(65_535).peekable();
@@ -594,6 +828,70 @@ mod tests {
     }
 
     #[test]
+    fn the_rendered_puppet_reads_as_a_figure() {
+        // The visual gate the first phone still failed
+        // three ways (draw order, origin, tint): render
+        // the emission through the estate evaluator and
+        // sample the pixels a viewer would judge.
+        let emission = emit_live2d(&mira()).expect("emit");
+        let puppet = torogao_rig::load_inp(&emission.inx).expect("loads");
+        let evaluator = torogao_rig::Evaluator::new(puppet);
+        let canvas = torogao_rig::render_frame(&evaluator, 480, 640, 0.92);
+        let px = |model_x: f32, model_y: f32| -> (u8, u8, u8) {
+            let sx = (model_x * 0.92 + 240.0) as usize;
+            let sy = (model_y * 0.92 + 320.0) as usize;
+            let base = (sy * 480 + sx) * 4;
+            (
+                canvas.pixels[base],
+                canvas.pixels[base + 1],
+                canvas.pixels[base + 2],
+            )
+        };
+        // Tolerance 12, not exact: the evaluator's
+        // fragment stage round-trips through linear
+        // space (skin 242,199,155 renders 242,201,164).
+        // The defects this gate exists to catch are far
+        // outside it: tint-squaring moved skin's green
+        // by 43 and blue by 61; a wrong part on top
+        // moves a sample by 100+.
+        let near = |got: (u8, u8, u8), want: (u8, u8, u8)| {
+            (0..3).all(|i| {
+                let (g, w) = match i {
+                    0 => (got.0, want.0),
+                    1 => (got.1, want.1),
+                    _ => (got.2, want.2),
+                };
+                g.abs_diff(w) <= 12
+            })
+        };
+        // The cheek is skin (not hair, not shadow, not
+        // the iris quad, which spans the eye band).
+        assert!(
+            near(px(0.0, -180.0), (0xf2, 0xc7, 0x9b)),
+            "face {:?}",
+            px(0.0, -180.0)
+        );
+        // The iris reads at the eye.
+        assert!(
+            near(px(0.0, -245.0), (0x1f, 0x8a, 0x70)),
+            "iris {:?}",
+            px(0.0, -245.0)
+        );
+        // A side lock is hair, beside the face.
+        assert!(
+            near(px(-80.0, -100.0), (0x3f, 0x6f, 0xb5)),
+            "lock {:?}",
+            px(-80.0, -100.0)
+        );
+        // The blouse is the palette primary, unsquared.
+        assert!(
+            near(px(0.0, -60.0), (0x7a, 0x4a, 0x56)),
+            "top {:?}",
+            px(0.0, -60.0)
+        );
+    }
+
+    #[test]
     fn twin_emissions_are_byte_identical() {
         let rec = mira();
         let a = emit_live2d(&rec).expect("emit a");
@@ -628,7 +926,10 @@ mod tests {
         let mut rec = mira();
         rec.creator.as_mut().unwrap().parts.outfit.full = Some("academy_blouse".to_string());
         let problems = emit_live2d(&rec).expect_err("must refuse");
-        assert!(problems.iter().any(|p| p.contains("full-set")), "{problems:?}");
+        assert!(
+            problems.iter().any(|p| p.contains("full-set")),
+            "{problems:?}"
+        );
     }
 
     #[test]
