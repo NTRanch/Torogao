@@ -19,6 +19,7 @@
 
 pub mod catalogue;
 pub mod garments;
+pub mod live2d;
 pub mod profile;
 pub mod sprite;
 

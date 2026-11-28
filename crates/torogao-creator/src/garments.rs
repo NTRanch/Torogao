@@ -89,15 +89,13 @@ pub struct Garment {
 /// The E1 gap every seed garment carries in v1.
 const E1_GAP: Coverage =
     Coverage::Gap("no E1 garment mesh authored; per-garment asset work is follow-on (DESIGN G-2)");
-/// The E2 gap every seed garment carries in v1.
-const E2_GAP: Coverage =
-    Coverage::Gap("no Live2D layer set authored; per-garment asset work is follow-on (DESIGN G-2)");
-
 /// The garment library. v1 seeds exactly the design's
 /// named outfit defaults; the estate's garments still live
 /// as per-girl builder specs, so coverage is honestly
 /// procedural-default on E3 (whose emitter draws this
-/// outfit) and typed gaps elsewhere.
+/// outfit) and on E2 (whose emitter stacks slot garments
+/// as layers; the per-part artwork stays fenced under
+/// DESIGN G-3), and a typed gap on E1 (no garment meshes).
 pub const GARMENTS: &[Garment] = &[
     Garment {
         id: "academy_blouse",
@@ -105,7 +103,7 @@ pub const GARMENTS: &[Garment] = &[
         detail_class: DetailClass::Surface,
         spec_ref: None,
         coverage_e1: E1_GAP,
-        coverage_e2: E2_GAP,
+        coverage_e2: Coverage::ProceduralDefault,
         coverage_e3: Coverage::ProceduralDefault,
     },
     Garment {
@@ -114,7 +112,7 @@ pub const GARMENTS: &[Garment] = &[
         detail_class: DetailClass::Surface,
         spec_ref: None,
         coverage_e1: E1_GAP,
-        coverage_e2: E2_GAP,
+        coverage_e2: Coverage::ProceduralDefault,
         coverage_e3: Coverage::ProceduralDefault,
     },
     Garment {
@@ -123,7 +121,7 @@ pub const GARMENTS: &[Garment] = &[
         detail_class: DetailClass::Surface,
         spec_ref: None,
         coverage_e1: E1_GAP,
-        coverage_e2: E2_GAP,
+        coverage_e2: Coverage::ProceduralDefault,
         coverage_e3: Coverage::ProceduralDefault,
     },
 ];

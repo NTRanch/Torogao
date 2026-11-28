@@ -17,3 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 torogao-mobile-rig = { path = "../torogao-mobile-rig" }
+# The E2 emitter targets the INP1 puppet format; its
+# output is validated by the format's own loader before
+# it is returned (a self-check, not a re-implementation).
+torogao-rig = { path = "../torogao-rig" }
