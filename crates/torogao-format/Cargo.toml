@@ -9,5 +9,5 @@ description = "INP1 and vendor-extension format records: parsing and byte-stable
 [dependencies]
 ron = "0.8"
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
