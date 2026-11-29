@@ -22,7 +22,10 @@ pub enum MeshfitError {
     /// The GLB JSON document is missing a structure the stage requires.
     GlbStructure { detail: String },
     /// An accessor uses an encoding this crate does not decode
-    /// (sparse accessors, interleaving beyond a declared stride).
+    /// (interleaving beyond a declared stride, a component type
+    /// outside the glTF set). Sparse accessors are decoded by
+    /// `glb`; a *malformed* sparse accessor refuses as
+    /// [`Self::GlbStructure`] instead.
     UnsupportedAccessor { detail: String },
     /// Geometry carries NaN or infinite values; S0 refuses it.
     NonFiniteGeometry {

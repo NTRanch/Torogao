@@ -60,5 +60,6 @@ pub mod pipeline;
 pub mod proc;
 pub mod skeleton;
 pub mod spatial;
+pub mod targetset;
 pub mod test_fixtures;
 pub mod transfer;

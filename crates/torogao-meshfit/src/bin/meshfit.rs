@@ -144,6 +144,16 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
     Ok(if output.gates.no_failures() { 0 } else { 2 })
 }
 
+fn cmd_targetset(args: &[String]) -> CliResult<()> {
+    let path = args
+        .first()
+        .ok_or("usage: meshfit targetset <rig.glb>")?;
+    let frozen = intake_file(path, "not a generator output")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&frozen)
+        .map_err(|err| err.to_string())?;
+    print_json(&set)
+}
+
 fn cmd_frames(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let directory = args
@@ -206,6 +216,7 @@ fn main() -> ExitCode {
     let rest = &args[1..];
     let result: CliResult<u8> = match command.as_str() {
         "intake" => cmd_intake(rest).map(|()| 0),
+        "targetset" => cmd_targetset(rest).map(|()| 0),
         "run" => cmd_run(rest),
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),

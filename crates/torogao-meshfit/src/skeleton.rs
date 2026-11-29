@@ -368,6 +368,61 @@ pub fn fit_skeleton(
     })
 }
 
+/// Place a rig-derived target set's skeleton into a conformed
+/// mesh's space (Phase 2 S2 form). The placement is the
+/// proportion-lock contract in skeleton form: joint positions
+/// come from the admitted rig's measured bind pose, mapped
+/// rigidly (translation + uniform scale by height) onto the
+/// conformed mesh's bounds. Identity dimensions are the lock's;
+/// nothing is re-derived from the donor.
+///
+/// Residuals are deliberately empty: under a rigid map every
+/// bone ratio is preserved by construction, and reporting zeros
+/// would launder the placement. The fit's honesty is carried by
+/// M1's landmark deltas (placed joints vs the rig's own
+/// positions), which the pipeline measures separately.
+///
+/// Refuses a target set without measured positions (the
+/// canonical default places by ratio through [`fit_skeleton`],
+/// never through here).
+pub fn place_target_skeleton(
+    set: &crate::targetset::TargetSet,
+    target_bounds_min: [f32; 3],
+    target_height: f32,
+) -> Result<FitResult> {
+    if !set.positions_measured {
+        return Err(MeshfitError::InvalidAnchorSet {
+            detail: "target skeleton placement requires a rig-derived set \
+                     with measured positions"
+                .to_string(),
+        });
+    }
+    if !target_height.is_finite() || target_height <= 0.0 {
+        return Err(MeshfitError::InvalidAnchorSet {
+            detail: "target height must be positive and finite".to_string(),
+        });
+    }
+    let scale = target_height / set.height;
+    let joints = set
+        .joints
+        .iter()
+        .map(|joint| FittedJoint {
+            name: joint.name.clone(),
+            position: [
+                target_bounds_min[0] + (joint.world_position[0] - set.bounds_min[0]) * scale,
+                target_bounds_min[1] + (joint.world_position[1] - set.bounds_min[1]) * scale,
+                target_bounds_min[2] + (joint.world_position[2] - set.bounds_min[2]) * scale,
+            ],
+            anchored: true,
+        })
+        .collect();
+    Ok(FitResult {
+        joints,
+        residuals: Vec::new(),
+        max_residual_frac: 0.0,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

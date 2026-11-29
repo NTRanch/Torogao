@@ -62,6 +62,38 @@ fn nan_injected_glb_is_refused_at_intake() {
     );
 }
 
+#[test]
+fn sparse_encoded_rig_now_intakes() {
+    // Phase 2 step 1 positive control: the encoding that made
+    // the Phase 1 dry run refuse Lana's admitted rig at base
+    // intake ("accessor 8 is sparse") is now a passing intake,
+    // and its morph deltas decode to the planted values.
+    let bytes = torogao_meshfit::test_fixtures::sparse_morph_glb(
+        &[1, 3],
+        &[[0.0, 0.5, 0.0], [0.25, 0.0, 0.0]],
+    );
+    let frozen = intake(&bytes, "sparse rig", "not a generator output")
+        .expect("sparse-encoded input must intake after Phase 2 step 1");
+    assert_eq!(frozen.record.census.morph_target_count, 1);
+    let part = &frozen.parts[0];
+    assert_eq!(part.data.morph_names, vec!["Fac_Test".to_string()]);
+    assert_eq!(part.data.morph_positions[0][1], [0.0, 0.5, 0.0]);
+    assert_eq!(part.data.morph_positions[0][3], [0.25, 0.0, 0.0]);
+    assert_eq!(part.data.morph_positions[0][0], [0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn malformed_sparse_accessor_is_refused_at_intake() {
+    // The same gate, adversarial side: a sparse index outside
+    // the accessor's count refuses at S0, by name.
+    let bytes = torogao_meshfit::test_fixtures::sparse_morph_glb(&[9], &[[0.0, 0.5, 0.0]]);
+    let refused = intake(&bytes, "malformed sparse", "control").err();
+    assert!(
+        matches!(refused, Some(MeshfitError::GlbStructure { .. })),
+        "a malformed sparse accessor must refuse at S0, got {refused:?}"
+    );
+}
+
 fn dry_run_inputs() -> PipelineInputs {
     let donor = intake(&synthetic_donor_glb(), "synthetic donor", "synthetic").expect("donor");
     let base = intake(
