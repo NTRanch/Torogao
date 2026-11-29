@@ -1,0 +1,64 @@
+//! torogao-meshfit — the image/video → animatable-mesh
+//! conversion middle (PIPELINE-DESIGN, 2026-11-29).
+//!
+//! The estate had the two ends of this pipeline — generation
+//! (TRELLIS.2) and the destination (canonical base, A10.1/A10.2
+//! gates, the torogao rig stack) — and not the middle. This
+//! crate is the middle, in six stages:
+//!
+//! - **S0** intake & freeze ([`census`]): fail-closed GLB
+//!   census; the frozen input is the run's named identity.
+//! - **S1** topology disposition ([`disposition`]): per-part
+//!   conform / repair-and-keep / reject; a silent whole-mesh
+//!   keep is refused by construction. Conform *execution* is
+//!   the Blender stage's (`tools/blender/conform.py`).
+//! - **S2** canonical skeleton fitting ([`skeleton`]): the
+//!   65-joint Mixamo-compatible skeleton placed by hash-bound
+//!   anchor sets, with per-bone residuals.
+//! - **S3** weight transfer ([`transfer`]): from the canonical
+//!   base through the Wrap W-5 hash-bound correspondence.
+//! - **S4** morph carry-over ([`morphs`]): the 28 canonical
+//!   expressions re-derived as shape keys — blend, don't swap.
+//! - **S5/S6** gate battery & gated export ([`gates`],
+//!   [`pipeline`]): M1 identity, M2 shape fidelity, M3
+//!   deformation (Blender-stage), M4 export census, M5
+//!   twin-run determinism. No gate, no ship.
+//!
+//! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
+//! driven through ComfyUI's API per the Owner's 2026-11-29
+//! ruling), [`frameselect`] (video route 1: frames as view
+//! donors), [`photogrammetry`] (video route 2: Meshroom, rigid
+//! subjects only).
+//!
+//! Determinism contract: generator output is frozen and hashed
+//! at S0; every step after the freeze is byte-reproducible,
+//! and [`pipeline::twin_check`] is the standing proof.
+//!
+//! Intake law is lumen's Wrap contract (W-1…W-10) unmodified:
+//! named interchange switches, numeric pre-alignment, named
+//! sets only, geometry-hash-bound correspondence (W-5),
+//! correction layers as shape keys (W-8), blend-don't-swap
+//! (W-10).
+
+#![forbid(unsafe_code)]
+
+pub mod blender;
+pub mod census;
+pub mod disposition;
+pub mod error;
+pub mod frameselect;
+pub mod gates;
+pub mod generate;
+pub mod geom;
+pub mod glb;
+pub mod glb_build;
+pub mod hash;
+pub mod measure;
+pub mod morphs;
+pub mod photogrammetry;
+pub mod pipeline;
+pub mod proc;
+pub mod skeleton;
+pub mod spatial;
+pub mod test_fixtures;
+pub mod transfer;
