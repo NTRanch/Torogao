@@ -16,15 +16,69 @@ use serde_json::{Value, json};
 use crate::census::{FreezeRecord, FrozenInput};
 use crate::disposition::DispositionPlan;
 use crate::error::{MeshfitError, Result};
-use crate::gates::{GateEntry, GateRecord, census_export, judge_m1, judge_m2};
+use crate::gates::{GateEntry, GateRecord, census_export, census_export_for_set, judge_m1, judge_m2};
 use crate::geom::{self, MeshPart};
 use crate::glb::GlbDocument;
 use crate::glb_build::BinSink;
 use crate::hash::{geometry_hash, sha256_hex};
 use crate::measure::{self, proposed_thresholds};
-use crate::morphs::{CarriedMorph, MorphRecord, carry_morphs};
-use crate::skeleton::{AnchorSet, CANONICAL_JOINTS, FitResult, fit_skeleton};
+use crate::morphs::{CarriedMorph, MorphRecord, carry_morphs, carry_morphs_for_set};
+use crate::skeleton::{AnchorSet, FitResult, fit_skeleton, place_target_skeleton};
+use crate::targetset::TargetSet;
 use crate::transfer::{TransferResult, build_correspondence, transfer_weights};
+
+/// One stage's wall-clock record (Owner ruling 2026-11-29
+/// 15:10 PT: profile S0–S6 on the real donor before any
+/// GPU-kernel decision). Timings live in the manifest only —
+/// never in the export bytes — so the M5 twin-run byte
+/// equality of the export is unperturbed by them. (The
+/// manifest itself therefore differs between twin runs in
+/// exactly this field and no other.)
+#[derive(Debug, Clone, Serialize)]
+pub struct StageTiming {
+    /// Stage identifier ("S0", "S2", "S3", "S4", "S6", "M1",
+    /// "M2", …).
+    pub stage: String,
+    /// Wall-clock milliseconds for the stage.
+    pub wall_ms: f64,
+}
+
+/// The manifest's target-set summary (Phase 2 runs only).
+#[derive(Debug, Clone, Serialize)]
+pub struct TargetSummary {
+    /// Target set label (the rig's source name).
+    pub name: String,
+    /// Freeze hash of the rig the set was measured from.
+    pub source_sha256: String,
+    /// Joint count of the set.
+    pub joint_count: usize,
+    /// Morph instances across all parts of the set.
+    pub morph_instance_count: usize,
+    /// Morph instances carried into this export (the source
+    /// morph part's set).
+    pub morphs_carried: usize,
+}
+
+/// Minimal stage timer: a named start point; `stop` appends
+/// the elapsed wall-clock to the run's timing table.
+struct StageTimer {
+    started: std::time::Instant,
+}
+
+impl StageTimer {
+    fn start() -> StageTimer {
+        StageTimer {
+            started: std::time::Instant::now(),
+        }
+    }
+
+    fn stop(self, timings: &mut Vec<StageTiming>, stage: &str) {
+        timings.push(StageTiming {
+            stage: stage.to_string(),
+            wall_ms: self.started.elapsed().as_secs_f64() * 1000.0,
+        });
+    }
+}
 
 /// Everything one pipeline run consumes. All inputs are frozen
 /// (S0) before the run starts; the run is a pure function of
@@ -70,6 +124,11 @@ pub struct RunManifest {
     pub morphs: Vec<MorphRecord>,
     /// Stage notes — substitutions and scope limits, in the open.
     pub notes: Vec<String>,
+    /// Per-stage wall-clock profile (see [`StageTiming`]).
+    pub stage_timings_ms: Vec<StageTiming>,
+    /// Target-set summary for Phase 2 (per-character) runs;
+    /// `None` for canonical-default runs.
+    pub target_set: Option<TargetSummary>,
     /// SHA-256 of the exported GLB.
     pub export_sha256: String,
     /// Export length in bytes.
@@ -119,12 +178,20 @@ fn part_hash(part: &MeshPart) -> String {
 
 /// Assemble the S6 export GLB from the conformed body part, the
 /// fitted skeleton, transferred skinning, and carried morphs.
+/// `joint_parents` is parallel to `fit.joints` (the canonical
+/// table for canonical runs, the target set's for Phase 2 runs).
 fn build_export(
     body: &MeshPart,
     fit: &FitResult,
+    joint_parents: &[Option<usize>],
     transfer: &TransferResult,
     morphs: &[CarriedMorph],
 ) -> GlbDocument {
+    assert_eq!(
+        joint_parents.len(),
+        fit.joints.len(),
+        "joint parent table must parallel the fit"
+    );
     let data = &body.data;
     let mut sink = BinSink::new();
     let position_accessor = sink.accessor_vec3(&data.positions);
@@ -172,9 +239,9 @@ fn build_export(
         .collect();
     let target_names: Vec<&str> = morphs.iter().map(|morph| morph.name.as_str()).collect();
 
-    let mut nodes: Vec<Value> = Vec::with_capacity(CANONICAL_JOINTS.len() + 1);
+    let mut nodes: Vec<Value> = Vec::with_capacity(fit.joints.len() + 1);
     for (index, joint) in fit.joints.iter().enumerate() {
-        let local = match CANONICAL_JOINTS[index].1 {
+        let local = match joint_parents[index] {
             Some(parent) => {
                 let p = fit.joints[parent].position;
                 [
@@ -185,10 +252,10 @@ fn build_export(
             }
             None => joint.position,
         };
-        let children: Vec<usize> = CANONICAL_JOINTS
+        let children: Vec<usize> = joint_parents
             .iter()
             .enumerate()
-            .filter(|(_, (_, parent))| *parent == Some(index))
+            .filter(|(_, parent)| **parent == Some(index))
             .map(|(child, _)| child)
             .collect();
         let mut node = json!({ "name": joint.name, "translation": local });
@@ -217,7 +284,7 @@ fn build_export(
             "extras": { "targetNames": target_names },
         }],
         "skins": [{
-            "joints": (0..CANONICAL_JOINTS.len()).collect::<Vec<usize>>(),
+            "joints": (0..fit.joints.len()).collect::<Vec<usize>>(),
             "inverseBindMatrices": ibm_accessor,
             "skeleton": 0,
         }],
@@ -235,6 +302,7 @@ fn build_export(
 /// ownership and the conformed-input substitution rule.
 pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let mut notes: Vec<String> = Vec::new();
+    let mut timings: Vec<StageTiming> = Vec::new();
     inputs.plan.validate(&inputs.donor.record.census)?;
     let conformed = match &inputs.conformed {
         Some(conformed) => conformed,
@@ -255,12 +323,15 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
 
     let (min, max) = geom::bounds(&conformed_body.data.positions);
     let character_height = (max[1] - min[1]).max(1e-9);
+    let timer = StageTimer::start();
     let fit = fit_skeleton(
         &inputs.anchors,
         &part_hash(conformed_body),
         character_height,
     )?;
+    timer.stop(&mut timings, "S2");
 
+    let timer = StageTimer::start();
     let weight_correspondence =
         build_correspondence(&base_body.data, &conformed_body.data, &part_hash(base_body))?;
     let transfer = transfer_weights(&base_body.data, &weight_correspondence)?;
@@ -269,17 +340,27 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         .iter()
         .map(|row| row.delta)
         .fold(0.0f32, f32::max);
+    timer.stop(&mut timings, "S3");
 
+    let timer = StageTimer::start();
     let morph_correspondence =
         build_correspondence(&base_face.data, &conformed_body.data, &part_hash(base_face))?;
     let (carried, morph_records) = carry_morphs(&base_face.data, &morph_correspondence)?;
+    timer.stop(&mut timings, "S4");
 
-    let export_doc = build_export(conformed_body, &fit, &transfer, &carried);
+    let canonical_parents: Vec<Option<usize>> = crate::skeleton::CANONICAL_JOINTS
+        .iter()
+        .map(|(_, parent)| *parent)
+        .collect();
+    let timer = StageTimer::start();
+    let export_doc = build_export(conformed_body, &fit, &canonical_parents, &transfer, &carried);
     let export_bytes = export_doc.to_bytes();
     let export_sha256 = sha256_hex(&export_bytes);
+    timer.stop(&mut timings, "S6");
 
     // M1: export geometry (== conformed body) vs the base body,
     // landmarks = anchored joints vs the base's joint positions.
+    let timer = StageTimer::start();
     let m1 = {
         let base_skin = geom::extract_skin(&inputs.base.doc, 0)?;
         let base_nodes = geom::node_world_transforms(&inputs.base.doc)?;
@@ -308,12 +389,15 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
             &landmark_refs,
         )
     };
+    timer.stop(&mut timings, "M1");
     // M2: conformed body vs the donor body it was conformed from.
+    let timer = StageTimer::start();
     let m2_measurement = measure::measure_chamfer(
         (&conformed_body.data.positions, &conformed_body.data.indices),
         (&donor_body.data.positions, &donor_body.data.indices),
     );
     let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
@@ -339,6 +423,8 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         max_weight_mass_delta,
         morphs: morph_records,
         notes,
+        stage_timings_ms: timings,
+        target_set: None,
         export_sha256,
         export_bytes: export_bytes.len(),
     };
@@ -347,6 +433,210 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         manifest,
         gates,
     })
+}
+
+/// Everything one Phase 2 (per-character) run consumes. The
+/// base is the character's admitted rig; the target set is her
+/// own census measured from that rig.
+pub struct TargetPipelineInputs {
+    /// The frozen donor (generator output).
+    pub donor: FrozenInput,
+    /// The frozen admitted rig (the base).
+    pub rig: FrozenInput,
+    /// The target set measured from `rig` (its freeze hash must
+    /// match the rig's — a set measured on another rig refuses).
+    pub target_set: TargetSet,
+    /// The S1 disposition plan for the donor.
+    pub plan: DispositionPlan,
+    /// The proportion-locked conform stage's output, when it
+    /// has run. None = the donor stands in (recorded).
+    pub conformed: Option<FrozenInput>,
+    /// Donor units per metre, for the M2 millimetre conversion.
+    pub units_per_metre: f32,
+}
+
+/// Run the middle against a per-character target set (Phase 2).
+/// Stage shape mirrors [`run_pipeline`]; the differences are
+/// the ruling's: S2 places the rig's own skeleton rigidly from
+/// the lock, S4 carries the rig morph part's own morph set by
+/// name, and M4 censuses the export against the target set.
+pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
+    let set = &inputs.target_set;
+    if set.source_sha256 != inputs.rig.record.sha256 {
+        return Err(MeshfitError::CorrespondenceHashMismatch {
+            expected: set.source_sha256.clone(),
+            actual: inputs.rig.record.sha256.clone(),
+        });
+    }
+    let mut notes: Vec<String> = Vec::new();
+    let mut timings: Vec<StageTiming> = Vec::new();
+    inputs.plan.validate(&inputs.donor.record.census)?;
+    let conformed = match &inputs.conformed {
+        Some(conformed) => conformed,
+        None => {
+            notes.push(
+                "S1 conform execution NOT RUN (no Blender-stage artefact supplied): \
+                 the frozen donor stands in as the conform input, so M2 measures \
+                 the donor against itself and reads 0 by construction."
+                    .to_string(),
+            );
+            &inputs.donor
+        }
+    };
+    notes.push(
+        "S2 target placement: joint positions are the admitted rig's measured \
+         bind pose mapped rigidly (translation + uniform scale) onto the \
+         conformed bounds — identity dimensions from the lock, per the \
+         proportion-locked conform contract. Bone-ratio residuals are not \
+         reported: a rigid map preserves them by construction."
+            .to_string(),
+    );
+    let donor_body = largest_part(&inputs.donor.parts);
+    let conformed_body = largest_part(&conformed.parts);
+    let rig_body = largest_skinned_part(&inputs.rig.parts)?;
+    let rig_face = morph_part(&inputs.rig.parts)?;
+    let expected_morphs: Vec<String> = set
+        .morph_parts
+        .iter()
+        .find(|part| part.part == rig_face.name)
+        .map(|part| part.names.clone())
+        .ok_or_else(|| MeshfitError::GlbStructure {
+            detail: format!(
+                "target set carries no morph census for rig part {}",
+                rig_face.name
+            ),
+        })?;
+
+    let (min, max) = geom::bounds(&conformed_body.data.positions);
+    let character_height = (max[1] - min[1]).max(1e-9);
+    let timer = StageTimer::start();
+    let fit = place_target_skeleton(set, min, character_height)?;
+    timer.stop(&mut timings, "S2");
+
+    let timer = StageTimer::start();
+    let weight_correspondence =
+        build_correspondence(&rig_body.data, &conformed_body.data, &part_hash(rig_body))?;
+    let transfer = transfer_weights(&rig_body.data, &weight_correspondence)?;
+    let max_weight_mass_delta = transfer
+        .mass_deltas
+        .iter()
+        .map(|row| row.delta)
+        .fold(0.0f32, f32::max);
+    timer.stop(&mut timings, "S3");
+
+    let timer = StageTimer::start();
+    let morph_correspondence =
+        build_correspondence(&rig_face.data, &conformed_body.data, &part_hash(rig_face))?;
+    let expected_refs: Vec<&str> = expected_morphs.iter().map(String::as_str).collect();
+    let (carried, morph_records) =
+        carry_morphs_for_set(&rig_face.data, &morph_correspondence, &expected_refs)?;
+    timer.stop(&mut timings, "S4");
+
+    let parents: Vec<Option<usize>> = set.joints.iter().map(|joint| joint.parent).collect();
+    let timer = StageTimer::start();
+    let export_doc = build_export(conformed_body, &fit, &parents, &transfer, &carried);
+    let export_bytes = export_doc.to_bytes();
+    let export_sha256 = sha256_hex(&export_bytes);
+    timer.stop(&mut timings, "S6");
+
+    // M1: conformed body vs the rig body; landmarks = every
+    // target joint, placed position vs the rig's measured bind
+    // position (both in rig space when the conform honoured the
+    // proportion lock; honestly large when it did not).
+    let timer = StageTimer::start();
+    let landmarks: Vec<(&str, [f32; 3], [f32; 3])> = fit
+        .joints
+        .iter()
+        .zip(set.joints.iter())
+        .map(|(placed, measured)| {
+            (
+                measured.name.as_str(),
+                placed.position,
+                measured.world_position,
+            )
+        })
+        .collect();
+    let m1 = measure::measure_identity(
+        (&conformed_body.data.positions, &conformed_body.data.indices),
+        (&rig_body.data.positions, &rig_body.data.indices),
+        &landmarks,
+    );
+    timer.stop(&mut timings, "M1");
+
+    let timer = StageTimer::start();
+    let m2_measurement = measure::measure_chamfer(
+        (&conformed_body.data.positions, &conformed_body.data.indices),
+        (&donor_body.data.positions, &donor_body.data.indices),
+    );
+    let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    timer.stop(&mut timings, "M2");
+
+    let gates = GateRecord {
+        artefact_sha256: export_sha256.clone(),
+        thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
+        m1_identity: judge_m1(&m1),
+        m2_shape: judge_m2(&m2_measurement, p95_mm),
+        m3_deformation: GateEntry::not_run(
+            "A10.1 bend battery evidence is produced by the battery module \
+             (torogao-meshfit::battery) on the exported rig and patched into \
+             this record by the proof driver; the pipeline itself does not \
+             render",
+        ),
+        m4_export_census: census_export_for_set(&export_doc, set, &expected_morphs),
+        m5_determinism: GateEntry::not_run("single run; twin_check_target fills this gate"),
+    };
+    let manifest = RunManifest {
+        format: "meshfit-run/2",
+        tool: "torogao-meshfit",
+        donor_freeze: inputs.donor.record.clone(),
+        base_freeze: inputs.rig.record.clone(),
+        conformed_freeze: inputs.conformed.as_ref().map(|input| input.record.clone()),
+        disposition: inputs.plan.clone(),
+        fit,
+        max_weight_mass_delta,
+        morphs: morph_records,
+        notes,
+        stage_timings_ms: timings,
+        target_set: Some(TargetSummary {
+            name: set.name.clone(),
+            source_sha256: set.source_sha256.clone(),
+            joint_count: set.joint_count(),
+            morph_instance_count: set.morph_instance_count(),
+            morphs_carried: expected_morphs.len(),
+        }),
+        export_sha256,
+        export_bytes: export_bytes.len(),
+    };
+    Ok(RunOutput {
+        export_bytes,
+        manifest,
+        gates,
+    })
+}
+
+/// The M5 twin-run for Phase 2 runs: byte-identical export or
+/// the gate fails, exactly as [`twin_check`].
+pub fn twin_check_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
+    let mut first = run_pipeline_target(inputs)?;
+    let second = run_pipeline_target(inputs)?;
+    let identical = first.export_bytes == second.export_bytes;
+    first.gates.m5_determinism = if identical {
+        GateEntry::pass(
+            format!(
+                "twin run byte-identical: {} bytes, sha256 {}",
+                first.export_bytes.len(),
+                first.gates.artefact_sha256
+            ),
+            json!({ "identical": true, "bytes": first.export_bytes.len() }),
+        )
+    } else {
+        GateEntry::fail(
+            "twin run diverged: exports differ (first sha256 listed in artefact_sha256)"
+                .to_string(),
+            json!({ "identical": false }),
+        )
+    };
+    Ok(first)
 }
 
 /// The M5 twin-run: the full middle re-run from the same frozen

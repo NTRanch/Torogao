@@ -3,9 +3,13 @@
 //! The crate reads generated/captured GLBs — untrusted input — so
 //! every length is checked before it is used, every accessor read
 //! is bounds-checked against the BIN chunk, and encodings this
-//! crate does not decode (sparse accessors, non-triangle draw
-//! modes at the geometry layer) are refused by name rather than
-//! approximated. Serialization is byte-deterministic: serde_json's
+//! crate does not decode (non-triangle draw modes at the geometry
+//! layer) are refused by name rather than approximated. Sparse
+//! accessors ARE decoded (Phase 2: admitted rigs in this estate
+//! encode morph targets sparsely) under strict validation —
+//! sparse indices must be strictly increasing and inside the
+//! accessor's count, or the read refuses. Serialization is
+//! byte-deterministic: serde_json's
 //! map ordering is sorted-key under the workspace's serde_json
 //! configuration, the JSON chunk is space-padded and the BIN
 //! chunk zero-padded to 4-byte alignment, per the glTF spec.
@@ -272,11 +276,6 @@ impl GlbDocument {
 
     fn accessor_raw(&self, index: usize) -> Result<RawAccessor> {
         let accessor = self.accessor(index)?;
-        if accessor.get("sparse").is_some() {
-            return Err(MeshfitError::UnsupportedAccessor {
-                detail: format!("accessor {index} is sparse"),
-            });
-        }
         let component_type = accessor
             .get("componentType")
             .and_then(Value::as_u64)
@@ -302,12 +301,71 @@ impl GlbDocument {
             }
         };
         let count = self.accessor_count(index)?;
-        let view_index = accessor
-            .get("bufferView")
-            .and_then(Value::as_u64)
-            .ok_or_else(|| MeshfitError::GlbStructure {
-                detail: format!("accessor {index} has no bufferView"),
-            })? as usize;
+        let normalized = accessor
+            .get("normalized")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let sparse = accessor.get("sparse");
+        // Dense base values: from the accessor's bufferView when
+        // one is declared; an accessor with no bufferView is
+        // legal only as the all-zeros base of a sparse accessor.
+        let mut values = match accessor.get("bufferView").and_then(Value::as_u64) {
+            Some(view_index) => {
+                let byte_offset = accessor
+                    .get("byteOffset")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0) as usize;
+                self.decode_dense(
+                    index,
+                    view_index as usize,
+                    byte_offset,
+                    component_type,
+                    components,
+                    count,
+                    normalized,
+                )?
+            }
+            None if sparse.is_some() => {
+                let zero = ComponentValue::read(&[0, 0, 0, 0], component_type, normalized)?;
+                vec![zero; count * components]
+            }
+            None => {
+                return Err(MeshfitError::GlbStructure {
+                    detail: format!(
+                        "accessor {index} has no bufferView and is not sparse"
+                    ),
+                });
+            }
+        };
+        if let Some(sparse) = sparse {
+            self.apply_sparse(
+                index,
+                sparse,
+                component_type,
+                components,
+                count,
+                normalized,
+                &mut values,
+            )?;
+        }
+        Ok(RawAccessor { values, components })
+    }
+
+    /// Decode `count` tightly-typed elements from one bufferView
+    /// of the BIN chunk, honouring the view's declared byteStride.
+    /// Every read is bounds-checked against both the view and the
+    /// BIN chunk before it happens.
+    #[allow(clippy::too_many_arguments)]
+    fn decode_dense(
+        &self,
+        accessor_index: usize,
+        view_index: usize,
+        byte_offset: usize,
+        component_type: u64,
+        components: usize,
+        count: usize,
+        normalized: bool,
+    ) -> Result<Vec<ComponentValue>> {
         let view = self
             .json
             .get("bufferViews")
@@ -328,10 +386,6 @@ impl GlbDocument {
             .ok_or_else(|| MeshfitError::GlbStructure {
                 detail: format!("bufferView {view_index} has no byteLength"),
             })? as usize;
-        let accessor_offset = accessor
-            .get("byteOffset")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize;
         let component_bytes = component_size(component_type)?;
         let element_bytes = component_bytes * components;
         let stride = view
@@ -344,14 +398,10 @@ impl GlbDocument {
                 detail: format!("byteStride {stride} < element size {element_bytes}"),
             });
         }
-        let normalized = accessor
-            .get("normalized")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
         let mut values = Vec::with_capacity(count * components);
         for element in 0..count {
             let element_offset = view_offset
-                .checked_add(accessor_offset)
+                .checked_add(byte_offset)
                 .and_then(|base| base.checked_add(element * stride))
                 .ok_or_else(|| MeshfitError::GlbContainer {
                     detail: "accessor offset overflow".to_string(),
@@ -360,7 +410,7 @@ impl GlbDocument {
                 || element_offset + element_bytes > self.bin.len()
             {
                 return Err(MeshfitError::GlbContainer {
-                    detail: format!("accessor {index} reads past its bufferView"),
+                    detail: format!("accessor {accessor_index} reads past its bufferView"),
                 });
             }
             for component in 0..components {
@@ -372,7 +422,114 @@ impl GlbDocument {
                 )?);
             }
         }
-        Ok(RawAccessor { values, components })
+        Ok(values)
+    }
+
+    /// Apply a sparse accessor's overrides onto its dense base
+    /// values (glTF 2.0 §3.6.5). Validation is strict, per the
+    /// spec's own requirements: the sparse count must be positive
+    /// and no larger than the accessor count, the index component
+    /// type must be an unsigned integer type, indices must be
+    /// strictly increasing, and every index must address an
+    /// element inside the accessor. Any violation refuses the
+    /// read — a malformed sparse accessor is never approximated.
+    #[allow(clippy::too_many_arguments)]
+    fn apply_sparse(
+        &self,
+        index: usize,
+        sparse: &Value,
+        component_type: u64,
+        components: usize,
+        count: usize,
+        normalized: bool,
+        values: &mut [ComponentValue],
+    ) -> Result<()> {
+        let refuse = |detail: String| MeshfitError::GlbStructure { detail };
+        let sparse_count = sparse
+            .get("count")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| refuse(format!("accessor {index} sparse has no count")))?
+            as usize;
+        if sparse_count == 0 || sparse_count > count {
+            return Err(refuse(format!(
+                "accessor {index} sparse count {sparse_count} outside 1..={count}"
+            )));
+        }
+        let indices_spec = sparse.get("indices").ok_or_else(|| {
+            refuse(format!("accessor {index} sparse has no indices"))
+        })?;
+        let index_type = indices_spec
+            .get("componentType")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| {
+                refuse(format!("accessor {index} sparse indices have no componentType"))
+            })?;
+        if !matches!(index_type, 5121 | 5123 | 5125) {
+            return Err(refuse(format!(
+                "accessor {index} sparse indices componentType {index_type} \
+                 is not an unsigned integer type"
+            )));
+        }
+        let indices_view = indices_spec
+            .get("bufferView")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| {
+                refuse(format!("accessor {index} sparse indices have no bufferView"))
+            })? as usize;
+        let indices_offset = indices_spec
+            .get("byteOffset")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let raw_indices = self.decode_dense(
+            index,
+            indices_view,
+            indices_offset,
+            index_type,
+            1,
+            sparse_count,
+            false,
+        )?;
+        let values_spec = sparse.get("values").ok_or_else(|| {
+            refuse(format!("accessor {index} sparse has no values"))
+        })?;
+        let values_view = values_spec
+            .get("bufferView")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| {
+                refuse(format!("accessor {index} sparse values have no bufferView"))
+            })? as usize;
+        let values_offset = values_spec
+            .get("byteOffset")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let overrides = self.decode_dense(
+            index,
+            values_view,
+            values_offset,
+            component_type,
+            components,
+            sparse_count,
+            normalized,
+        )?;
+        let mut previous: Option<u32> = None;
+        for (slot, raw_index) in raw_indices.iter().enumerate() {
+            let element = raw_index.as_u32()?;
+            if element as usize >= count {
+                return Err(refuse(format!(
+                    "accessor {index} sparse index {element} outside count {count}"
+                )));
+            }
+            if previous.is_some_and(|prior| element <= prior) {
+                return Err(refuse(format!(
+                    "accessor {index} sparse indices are not strictly increasing"
+                )));
+            }
+            previous = Some(element);
+            let base = element as usize * components;
+            values[base..base + components]
+                .copy_from_slice(&overrides[slot * components..(slot + 1) * components]);
+        }
+        Ok(())
     }
 }
 
@@ -532,6 +689,51 @@ mod tests {
         assert_eq!(doc.accessor_indices(1).expect("indices"), vec![0, 1, 2]);
         // Serialization is byte-stable across a parse cycle.
         assert_eq!(doc.to_bytes(), bytes);
+    }
+
+    #[test]
+    fn sparse_only_accessor_decodes_its_overrides() {
+        // The estate admitted-rig encoding: morph deltas live in
+        // a sparse-only accessor over an all-zeros dense base.
+        let bytes = crate::test_fixtures::sparse_morph_glb(
+            &[1, 3],
+            &[[0.0, 0.5, 0.0], [0.25, 0.0, 0.0]],
+        );
+        let doc = GlbDocument::parse(&bytes).expect("parses");
+        let deltas = doc.accessor_vec3(2).expect("sparse accessor decodes");
+        assert_eq!(deltas.len(), 5);
+        assert_eq!(deltas[0], [0.0, 0.0, 0.0]);
+        assert_eq!(deltas[1], [0.0, 0.5, 0.0]);
+        assert_eq!(deltas[2], [0.0, 0.0, 0.0]);
+        assert_eq!(deltas[3], [0.25, 0.0, 0.0]);
+        assert_eq!(deltas[4], [0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn sparse_index_outside_count_is_refused() {
+        // Positive control: a planted out-of-range sparse index
+        // must refuse the read, never wrap or clamp.
+        let bytes = crate::test_fixtures::sparse_morph_glb(&[5], &[[0.0, 0.5, 0.0]]);
+        let doc = GlbDocument::parse(&bytes).expect("parses");
+        assert!(matches!(
+            doc.accessor_vec3(2),
+            Err(MeshfitError::GlbStructure { .. })
+        ));
+    }
+
+    #[test]
+    fn sparse_indices_not_increasing_are_refused() {
+        // Positive control: the spec requires strictly
+        // increasing sparse indices; a repeated index refuses.
+        let bytes = crate::test_fixtures::sparse_morph_glb(
+            &[2, 2],
+            &[[0.0, 0.5, 0.0], [0.0, 0.25, 0.0]],
+        );
+        let doc = GlbDocument::parse(&bytes).expect("parses");
+        assert!(matches!(
+            doc.accessor_vec3(2),
+            Err(MeshfitError::GlbStructure { .. })
+        ));
     }
 
     #[test]

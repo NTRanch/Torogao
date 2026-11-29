@@ -87,10 +87,25 @@ pub fn carry_morphs(
     base: &PrimitiveData,
     correspondence: &Correspondence,
 ) -> Result<(Vec<CarriedMorph>, Vec<MorphRecord>)> {
+    carry_morphs_for_set(base, correspondence, CANONICAL_EXPRESSIONS)
+}
+
+/// Carry a named morph set — the destination character's own
+/// census, from a [`crate::targetset::TargetSet`] — from the
+/// base part onto the target part through the correspondence.
+/// Same refusal law as [`carry_morphs`], against the set's
+/// names: a base part missing any expected name refuses by
+/// name. This is the Phase 2 form: Lana's 44 body morphs are
+/// carried as themselves, never mapped onto the canonical 28.
+pub fn carry_morphs_for_set(
+    base: &PrimitiveData,
+    correspondence: &Correspondence,
+    expected_names: &[&str],
+) -> Result<(Vec<CarriedMorph>, Vec<MorphRecord>)> {
     let mut missing: Vec<&str> = Vec::new();
-    let mut carried = Vec::with_capacity(CANONICAL_EXPRESSIONS.len());
-    let mut records = Vec::with_capacity(CANONICAL_EXPRESSIONS.len());
-    for name in CANONICAL_EXPRESSIONS {
+    let mut carried = Vec::with_capacity(expected_names.len());
+    let mut records = Vec::with_capacity(expected_names.len());
+    for name in expected_names {
         let Some(slot) = base
             .morph_names
             .iter()
@@ -128,7 +143,7 @@ pub fn carry_morphs(
     if !missing.is_empty() {
         return Err(MeshfitError::GlbStructure {
             detail: format!(
-                "base part lacks canonical expressions: {}",
+                "base part lacks expressions required by the target set: {}",
                 missing.join(", ")
             ),
         });

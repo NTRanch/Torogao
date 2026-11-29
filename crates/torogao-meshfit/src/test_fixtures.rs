@@ -248,6 +248,83 @@ fn weight_row(y: f32, x: f32) -> ([u16; 4], [f32; 4]) {
     ([a, b, 0, 0], [wa, wb, 0.0, 0.0])
 }
 
+/// A miniature of the estate's admitted-rig encoding (Lana's
+/// rig, Phase 2): a 5-vertex mesh whose single morph target is
+/// a SPARSE-ONLY accessor — no bufferView, the dense base is
+/// all zeros, and the nonzero deltas ride in the sparse
+/// indices/values views. `sparse_indices` / `sparse_values` are
+/// parameters so controls can plant malformed sparse data
+/// (out-of-range or non-increasing indices) through the same
+/// builder the valid case uses.
+pub fn sparse_morph_glb(sparse_indices: &[u32], sparse_values: &[[f32; 3]]) -> Vec<u8> {
+    assert_eq!(sparse_indices.len(), sparse_values.len());
+    let positions: [[f32; 3]; 5] = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.5, 1.5, 0.0],
+    ];
+    let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+    let mut bin = Vec::new();
+    for vertex in &positions {
+        for component in vertex {
+            bin.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let indices_offset = bin.len();
+    for index in &indices {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    while bin.len() % 4 != 0 {
+        bin.push(0);
+    }
+    let sparse_indices_offset = bin.len();
+    for index in sparse_indices {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    let sparse_values_offset = bin.len();
+    for delta in sparse_values {
+        for component in delta {
+            bin.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let sparse_count = sparse_indices.len();
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 60},
+                {"buffer": 0, "byteOffset": indices_offset, "byteLength": 12},
+                {"buffer": 0, "byteOffset": sparse_indices_offset,
+                 "byteLength": sparse_count * 4},
+                {"buffer": 0, "byteOffset": sparse_values_offset,
+                 "byteLength": sparse_count * 12}
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 5, "type": "VEC3"},
+                {"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"},
+                {"componentType": 5126, "count": 5, "type": "VEC3",
+                 "sparse": {
+                     "count": sparse_count,
+                     "indices": {"bufferView": 2, "componentType": 5125},
+                     "values": {"bufferView": 3}
+                 }}
+            ],
+            "meshes": [{"name": "sparseface", "primitives": [{
+                "attributes": {"POSITION": 0}, "indices": 1,
+                "targets": [{"POSITION": 2}]
+            }], "extras": {"targetNames": ["Fac_Test"]}}],
+            "nodes": [{"mesh": 0}],
+            "scenes": [{"nodes": [0]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
 /// The synthetic canonical base GLB: 65-joint skeleton, a
 /// skinned ring-box body, and a face box carrying all 28
 /// canonical expression morphs. Height 1.75.

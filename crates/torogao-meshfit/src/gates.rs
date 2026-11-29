@@ -154,10 +154,54 @@ pub fn judge_m2(measurement: &ChamferMeasurement, p95_mm: f32) -> GateEntry {
 }
 
 /// M4 — the A10.2 export census, run on the exported GLB itself
-/// (never on the editor scene): bone census equals the canonical
+/// (never on the editor scene): bone census equals the target
 /// skeleton exactly (names, in order), morph-target census
-/// equals the canonical expression set exactly.
+/// equals the target morph set exactly. The canonical form
+/// judges against the compiled 65/28 set; the Phase 2 form
+/// judges against the character's own [`TargetSet`].
 pub fn census_export(doc: &GlbDocument) -> GateEntry {
+    census_export_against(
+        doc,
+        &CANONICAL_JOINTS
+            .iter()
+            .map(|(name, _)| name.to_string())
+            .collect::<Vec<_>>(),
+        &CANONICAL_EXPRESSIONS
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>(),
+        "canonical",
+    )
+}
+
+/// M4 against a rig-derived target set: bone census equals the
+/// set's joints in order; morph census equals
+/// `expected_morph_names` (the morph part the export's morphs
+/// were carried from — the export is a single-body artefact, so
+/// its morph census is that part's set, not the union over all
+/// rig parts).
+pub fn census_export_for_set(
+    doc: &GlbDocument,
+    set: &crate::targetset::TargetSet,
+    expected_morph_names: &[String],
+) -> GateEntry {
+    census_export_against(
+        doc,
+        &set.joints
+            .iter()
+            .map(|joint| joint.name.clone())
+            .collect::<Vec<_>>(),
+        expected_morph_names,
+        &set.name,
+    )
+}
+
+fn census_export_against(
+    doc: &GlbDocument,
+    expected_joint_names: &[String],
+    expected_morph_names: &[String],
+    set_label: &str,
+) -> GateEntry {
     let mut problems: Vec<String> = Vec::new();
     let skin = match geom::extract_skin(doc, 0) {
         Ok(skin) => skin,
@@ -165,21 +209,22 @@ pub fn census_export(doc: &GlbDocument) -> GateEntry {
             return GateEntry::fail(format!("export carries no readable skin: {err}"), json!({}));
         }
     };
-    let canonical_names: Vec<&str> = CANONICAL_JOINTS.iter().map(|(name, _)| *name).collect();
+    let expected_names: Vec<&str> = expected_joint_names.iter().map(String::as_str).collect();
     let exported_names: Vec<&str> = skin.joint_names.iter().map(String::as_str).collect();
-    if exported_names != canonical_names {
-        let missing: Vec<&&str> = canonical_names
+    if exported_names != expected_names {
+        let missing: Vec<&&str> = expected_names
             .iter()
             .filter(|name| !exported_names.contains(name))
             .collect();
         let extra: Vec<&&str> = exported_names
             .iter()
-            .filter(|name| !canonical_names.contains(name))
+            .filter(|name| !expected_names.contains(name))
             .collect();
         problems.push(format!(
-            "bone census differs: {} exported vs {} canonical; missing {missing:?}, extra {extra:?}",
+            "bone census differs: {} exported vs {} expected ({set_label}); \
+             missing {missing:?}, extra {extra:?}",
             exported_names.len(),
-            canonical_names.len()
+            expected_names.len()
         ));
     }
     let parts = match geom::extract_parts(doc) {
@@ -192,27 +237,28 @@ pub fn census_export(doc: &GlbDocument) -> GateEntry {
         .iter()
         .flat_map(|part| part.data.morph_names.iter().map(String::as_str))
         .collect();
-    let canonical_morphs: Vec<&str> = CANONICAL_EXPRESSIONS.to_vec();
-    if exported_morphs != canonical_morphs {
+    let expected_morphs: Vec<&str> = expected_morph_names.iter().map(String::as_str).collect();
+    if exported_morphs != expected_morphs {
         problems.push(format!(
-            "morph census differs: {} exported vs {} canonical",
+            "morph census differs: {} exported vs {} expected ({set_label})",
             exported_morphs.len(),
-            canonical_morphs.len()
+            expected_morphs.len()
         ));
     }
     let measurements = json!({
         "bone_count": exported_names.len(),
         "morph_count": exported_morphs.len(),
         "part_count": parts.len(),
+        "target_set": set_label,
     });
     if problems.is_empty() {
         GateEntry::pass(
             format!(
-                "bone census {} = canonical {}; morph census {} = canonical {}",
+                "bone census {} = target {}; morph census {} = target {}",
                 exported_names.len(),
-                canonical_names.len(),
+                expected_names.len(),
                 exported_morphs.len(),
-                canonical_morphs.len()
+                expected_morphs.len()
             ),
             measurements,
         )
