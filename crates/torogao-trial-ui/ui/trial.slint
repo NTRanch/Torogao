@@ -1,0 +1,210 @@
+// Torogao Trial — the freeform trial surface for native
+// models (BRIEF 2026-11-29). One Slint 1.19.1 surface, two
+// modes over the same generated slider list: puppet (INP)
+// and rig (GLB + motion-clip/2). Preview only — the surface
+// carries no save/export affordance anywhere.
+//
+// UI motion: NONE. This is a tool surface; per the estate
+// Slint motion standards (local-review-ui-motion) a
+// high-frequency workbench control gets no animation, so
+// this file declares no animate blocks, no transitions,
+// and no timers that write visual properties. Playback
+// re-renders are content, not UI motion.
+
+import { Button, LineEdit, ScrollView, Slider, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct SliderRow {
+    id: string,
+    label: string,
+    group: string,
+    value: float,
+    minimum: float,
+    maximum: float,
+    value-label: string,
+    overridden: bool,
+}
+
+export component TrialScreen inherits Window {
+    title: "Torogao Trial";
+    background: #14101c;
+    preferred-width: 1180px;
+    preferred-height: 760px;
+
+    in property <[SliderRow]> sliders;
+    in property <string> title-line: "";
+    in property <string> census-text: "";
+    in property <string> status-text: "";
+    in property <string> transport-text: "";
+    in property <image> preview;
+    in property <bool> has-preview: false;
+    in property <bool> playing: false;
+    in-out property <string> model-path: "";
+    in-out property <string> clip-path: "";
+    in-out property <float> frame-value: 0;
+    in property <float> frame-maximum: 0;
+
+    callback slider-changed(string, float);
+    callback slider-released(string);
+    callback load-requested();
+    callback play-pause();
+    callback frame-scrubbed(float);
+    callback reset-all();
+
+    VerticalBox {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalBox {
+            spacing: 8px;
+            Text {
+                text: title-line;
+                color: #e8e2f0;
+                font-size: 17px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Text {
+                text: status-text;
+                color: #d8a24a;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalBox {
+            spacing: 6px;
+            LineEdit {
+                text <=> model-path;
+                placeholder-text: "model path (.inx puppet or .glb rig)";
+                horizontal-stretch: 2;
+            }
+            LineEdit {
+                text <=> clip-path;
+                placeholder-text: "clip path (motion-clip/2, rig mode)";
+                horizontal-stretch: 2;
+            }
+            Button {
+                text: "Load";
+                clicked => { load-requested(); }
+            }
+        }
+
+        HorizontalBox {
+            spacing: 10px;
+
+            VerticalBox {
+                spacing: 6px;
+                horizontal-stretch: 3;
+
+                Rectangle {
+                    background: #0b0812;
+                    min-height: 420px;
+                    vertical-stretch: 1;
+                    Image {
+                        source: preview;
+                        visible: has-preview;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: contain;
+                    }
+                    Text {
+                        text: has-preview ? "" : "no frame rendered yet";
+                        color: #8f86a3;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalBox {
+                    spacing: 6px;
+                    Button {
+                        text: playing ? "Pause" : "Play";
+                        clicked => { play-pause(); }
+                    }
+                    Slider {
+                        minimum: 0;
+                        maximum: frame-maximum;
+                        value <=> frame-value;
+                        horizontal-stretch: 1;
+                        changed(v) => { frame-scrubbed(v); }
+                    }
+                    Text {
+                        text: transport-text;
+                        color: #cfc6de;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Button {
+                        text: "Reset all";
+                        clicked => { reset-all(); }
+                    }
+                }
+            }
+
+            VerticalBox {
+                spacing: 6px;
+                horizontal-stretch: 2;
+
+                Text {
+                    text: "Channels (generated from the census — nothing hardcoded)";
+                    color: #e8e2f0;
+                    font-size: 13px;
+                    font-weight: 700;
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalBox {
+                        spacing: 4px;
+                        for row in sliders: HorizontalBox {
+                            spacing: 6px;
+                            Text {
+                                text: row.label;
+                                width: 168px;
+                                color: row.overridden ? #d8a24a : #cfc6de;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Slider {
+                                minimum: row.minimum;
+                                maximum: row.maximum;
+                                value: row.value;
+                                horizontal-stretch: 1;
+                                changed(v) => { slider-changed(row.id, v); }
+                            }
+                            Text {
+                                text: row.value-label;
+                                width: 86px;
+                                color: #8f86a3;
+                                font-size: 10px;
+                                vertical-alignment: center;
+                            }
+                            Button {
+                                text: "release";
+                                enabled: row.overridden;
+                                clicked => { slider-released(row.id); }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Census";
+                    color: #e8e2f0;
+                    font-size: 13px;
+                    font-weight: 700;
+                }
+                ScrollView {
+                    height: 150px;
+                    Text {
+                        text: census-text;
+                        color: #b7aec9;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
