@@ -25,15 +25,36 @@
 //! reproduces its draw lists exactly, unlike physics. The
 //! driver mask itself persists across `begin_frame`, like
 //! physics state; only `set_node_visible` changes it.
+//!
+//! Model-declared constraints (the estate `EXT_SECT` extension:
+//! copy/ride and two-bone IK) run as one stateless pass after
+//! every transform update — after the first apply, and again
+//! after the physics write-back's second apply, so the pass's
+//! result is authoritative for the frame and physics anchors
+//! read constrained transforms. The pass is a pure function of
+//! the frame's inputs (parameters, driver mask, model): no
+//! state is carried between frames, so a fresh evaluator given
+//! one frame's inputs reproduces that frame's matrices exactly
+//! (seek-safety), which physics by design does not promise.
+//! Constraints apply in declaration order, each reading the
+//! matrices the ones before it left; moving a node re-derives
+//! its subtree's transforms from the working state, so a
+//! constraint on a descendant takes final effect only when
+//! declared after any constraint on its ancestors. A
+//! constraint whose subject (a ride's rider, an IK chain's
+//! joints) is not effectively visible in the frame's inputs is
+//! a no-op for that frame: hidden parts do not solve, and
+//! because a hidden node's subtree is hidden too, the skip is
+//! invisible in the output.
 
 use std::f32::consts::PI;
 use std::ops::{Add, Mul, Sub};
 
 use crate::error::RigError;
-use crate::math::{Mat4, Vec2};
+use crate::math::{Mat4, Vec2, Vec3};
 use crate::model::{
-    Binding, BindingKind, BindingValues, InterpolateMode, NodeKind, Param, PhysicsNode, Puppet,
-    TransformOffset,
+    Binding, BindingKind, BindingValues, Constraint, IkTarget, InterpolateMode, NodeKind, Param,
+    PhysicsNode, Puppet, TransformOffset,
 };
 
 /// One deform contribution on a part: per-vertex offsets pushed by
@@ -105,6 +126,11 @@ pub struct Evaluator {
     draw_children: Vec<(usize, Vec<usize>)>,
     driver_mask: Vec<bool>,
     visible: Vec<bool>,
+    /// Exclusive end of each node's subtree in the arena. The
+    /// arena is pre-order, so a subtree is one contiguous
+    /// range; the constraint pass uses it to re-derive a moved
+    /// node's descendants.
+    subtree_end: Vec<usize>,
 }
 
 impl Evaluator {
@@ -133,6 +159,14 @@ impl Evaluator {
                 _ => physics.push(None),
             }
         }
+        let mut subtree_end: Vec<usize> = (0..model.nodes.len()).map(|i| i + 1).collect();
+        for index in (0..model.nodes.len()).rev() {
+            if let Some(parent) = model.nodes[index].parent {
+                if subtree_end[index] > subtree_end[parent] {
+                    subtree_end[parent] = subtree_end[index];
+                }
+            }
+        }
         let mut evaluator = Evaluator {
             values: model.params.iter().map(|p| p.defaults).collect(),
             working: Working::new(&model),
@@ -142,12 +176,14 @@ impl Evaluator {
             has_physics,
             driver_mask: vec![true; model.nodes.len()],
             visible: vec![true; model.nodes.len()],
+            subtree_end,
             model,
             draw_root: Vec::new(),
             draw_children: Vec::new(),
         };
         evaluator.apply_all_params();
         evaluator.update_transforms();
+        evaluator.apply_constraints();
         evaluator.refresh_visibility();
         evaluator.update_draw_lists();
         evaluator
@@ -189,9 +225,11 @@ impl Evaluator {
         self.values[index]
     }
 
-    /// Finish a frame: apply parameters, update transforms, step
-    /// physics (dt > 0), reset, write physics outputs back, and
-    /// apply again. `dt` is the frame step in seconds; the estate
+    /// Finish a frame: apply parameters, update transforms, run
+    /// the constraint pass, step physics (dt > 0), reset, write
+    /// physics outputs back, apply again, and run the constraint
+    /// pass a second time so its result is the frame's final
+    /// word. `dt` is the frame step in seconds; the estate
     /// protocol uses a fixed 1/60.
     ///
     /// # Panics
@@ -201,6 +239,7 @@ impl Evaluator {
         assert!(dt >= 0.0, "end_frame dt must be non-negative, got {dt}");
         self.apply_all_params();
         self.update_transforms();
+        self.apply_constraints();
         if self.has_physics && dt > 0.0 {
             let outputs = self.step_physics(dt);
             self.working.reset(&self.model);
@@ -209,6 +248,7 @@ impl Evaluator {
             }
             self.apply_all_params();
             self.update_transforms();
+            self.apply_constraints();
         }
         self.refresh_visibility();
         self.update_draw_lists();
@@ -312,6 +352,15 @@ impl Evaluator {
     /// order (parents precede children in the arena, so one
     /// pass resolves the ancestor rule).
     fn refresh_visibility(&mut self) {
+        self.visible = self.compute_visibility();
+    }
+
+    /// Effective visibility as a pure function of the current
+    /// parameter values and the driver mask: mask AND swap-group
+    /// selection AND every ancestor visible. The constraint
+    /// pass consults the same computation to decide which
+    /// constraints are live for the frame's inputs.
+    fn compute_visibility(&self) -> Vec<bool> {
         let mut group_ok = vec![true; self.model.nodes.len()];
         for group in &self.model.swap_groups {
             let selected = selected_member(
@@ -327,10 +376,194 @@ impl Evaluator {
                 }
             }
         }
+        let mut visible = vec![true; self.model.nodes.len()];
         for index in 0..self.model.nodes.len() {
             let parent = self.model.nodes[index].parent;
-            let parent_ok = parent.is_none_or(|p| self.visible[p]);
-            self.visible[index] = self.driver_mask[index] && group_ok[index] && parent_ok;
+            let parent_ok = parent.is_none_or(|p| visible[p]);
+            visible[index] = self.driver_mask[index] && group_ok[index] && parent_ok;
+        }
+        visible
+    }
+
+    /// The stateless constraint pass: apply the model's
+    /// declared constraints, in declaration order, to the
+    /// absolute matrices the latest transform update left.
+    /// Pure in the frame's inputs — it reads parameters, the
+    /// driver mask (through effective visibility), and the
+    /// working state, and writes only absolute matrices — so
+    /// re-running it on the same inputs reproduces the same
+    /// matrices bit for bit. A model with no declarations
+    /// returns immediately, which is what keeps every existing
+    /// golden byte-identical.
+    fn apply_constraints(&mut self) {
+        if self.model.constraints.is_empty() {
+            return;
+        }
+        let visible = self.compute_visibility();
+        for index in 0..self.model.constraints.len() {
+            match &self.model.constraints[index] {
+                Constraint::Ride(ride) => {
+                    let (node, source, translate, rotate, scale) = (
+                        ride.node,
+                        ride.source,
+                        ride.translate,
+                        ride.rotate,
+                        ride.scale,
+                    );
+                    if visible[node] {
+                        self.apply_ride(node, source, translate, rotate, scale);
+                    }
+                }
+                Constraint::Ik(ik) => {
+                    let (root, mid, end, target, pole) =
+                        (ik.root, ik.mid, ik.end, ik.target, ik.pole);
+                    if visible[root] && visible[mid] && visible[end] {
+                        self.apply_ik(root, mid, end, target, pole);
+                    }
+                }
+            }
+        }
+    }
+
+    /// One ride: move `node`'s absolute matrix toward
+    /// `source`'s, per component. The all-ones mix copies the
+    /// source's matrix bitwise (the reference workload's full
+    /// copy, exact under any content). A partial mix decomposes
+    /// both matrices into planar parts (translation, Z-plane
+    /// rotation angle, XY scale), mixes those, and recomposes a
+    /// planar T·R·S matrix — exact for the planar content the
+    /// puppet medium authors; a collapsed source or rider
+    /// (zero X scale) keeps the rider's own angle, as the
+    /// angle is unresolvable there. The rider's subtree is
+    /// re-derived afterwards.
+    fn apply_ride(&mut self, node: usize, source: usize, translate: f32, rotate: f32, scale: f32) {
+        let source_abs = self.absolute[source];
+        let adjusted = if translate == 1.0 && rotate == 1.0 && scale == 1.0 {
+            source_abs
+        } else {
+            let current = planar_parts(self.absolute[node]);
+            let target = planar_parts(source_abs);
+            let theta = if current.scale.x == 0.0 || target.scale.x == 0.0 {
+                current.theta
+            } else {
+                current.theta + wrap_angle(target.theta - current.theta) * rotate
+            };
+            planar_compose(
+                Vec3::new(
+                    lerp(current.translation.x, target.translation.x, translate),
+                    lerp(current.translation.y, target.translation.y, translate),
+                    lerp(current.translation.z, target.translation.z, translate),
+                ),
+                theta,
+                Vec2::new(
+                    lerp(current.scale.x, target.scale.x, scale),
+                    lerp(current.scale.y, target.scale.y, scale),
+                ),
+            )
+        };
+        self.absolute[node] = adjusted;
+        self.repropagate_subtree(node);
+    }
+
+    /// One two-bone IK chain, solved analytically in the model
+    /// plane. Bone lengths are the evaluated distances between
+    /// joint origins this frame, so parameter-driven joint
+    /// motion is honoured. The reach distance clamps to
+    /// [|L1−L2|, L1+L2] (full extension beyond reach, maximal
+    /// fold inside it); the mid joint lands on the pole's side
+    /// of the root→target line by the law of cosines. Each bone
+    /// is then aimed by a rigid Z rotation about its joint
+    /// origin, which preserves every other component of the
+    /// chain's transforms. Defined degenerate behaviour, all
+    /// total (no panics, no NaNs): a zero evaluated bone
+    /// length, a non-finite target, or a target coincident
+    /// with the root leaves the chain exactly as evaluated.
+    fn apply_ik(&mut self, root: usize, mid: usize, end: usize, target: IkTarget, pole: Vec2) {
+        const EPS: f32 = 1e-6;
+        let p0 = self.absolute[root].translation2();
+        let p1 = self.absolute[mid].translation2();
+        let p2 = self.absolute[end].translation2();
+        let l1 = p0.distance(p1);
+        let l2 = p1.distance(p2);
+        if l1 < EPS || l2 < EPS {
+            return;
+        }
+        let target_pos = match target {
+            IkTarget::Param(param) => {
+                let range = &self.model.params[param];
+                let raw = self.values[param];
+                Vec2::new(
+                    clamp_range(raw.x, range.min.x, range.max.x),
+                    clamp_range(raw.y, range.min.y, range.max.y),
+                )
+            }
+            IkTarget::Node(node) => self.absolute[node].translation2(),
+        };
+        if !target_pos.x.is_finite() || !target_pos.y.is_finite() {
+            return;
+        }
+        let to_target = target_pos.sub(p0);
+        let dist_raw = to_target.length();
+        if dist_raw < EPS {
+            return;
+        }
+        let dir = to_target.mul(1.0 / dist_raw);
+        let dist = dist_raw.clamp((l1 - l2).abs(), l1 + l2);
+        if dist < EPS {
+            return;
+        }
+        let a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist);
+        let h = (l1 * l1 - a * a).max(0.0).sqrt();
+        // Counterclockwise perpendicular of the chain direction,
+        // flipped onto the pole's side. A pole parallel to the
+        // chain direction has no side to give: the
+        // counterclockwise perpendicular stands, as specified.
+        let mut perp = Vec2::new(-dir.y, dir.x);
+        if perp.x * pole.x + perp.y * pole.y < 0.0 {
+            perp = perp.mul(-1.0);
+        }
+        let mid_target = p0.add(dir.mul(a)).add(perp.mul(h));
+        let clamped_target = p0.add(dir.mul(dist));
+        let delta1 = wrap_angle(
+            (mid_target.y - p0.y).atan2(mid_target.x - p0.x) - (p1.y - p0.y).atan2(p1.x - p0.x),
+        );
+        if delta1 != 0.0 {
+            self.absolute[root] = rotate_about_z(p0, delta1).mul_mat(self.absolute[root]);
+            self.repropagate_subtree(root);
+        }
+        // The root rotation moved both downstream joints; re-read
+        // them before aiming the second bone.
+        let p1_now = self.absolute[mid].translation2();
+        let p2_now = self.absolute[end].translation2();
+        let delta2 = wrap_angle(
+            (clamped_target.y - p1_now.y).atan2(clamped_target.x - p1_now.x)
+                - (p2_now.y - p1_now.y).atan2(p2_now.x - p1_now.x),
+        );
+        if delta2 != 0.0 {
+            self.absolute[mid] = rotate_about_z(p1_now, delta2).mul_mat(self.absolute[mid]);
+            self.repropagate_subtree(mid);
+        }
+    }
+
+    /// Re-derive the absolute matrices of `node`'s descendants
+    /// from the working state after a constraint moved `node`
+    /// itself, using the transform update's own base rule
+    /// (root-locked nodes base on the root's absolute, the rest
+    /// on their parent's). Z-sort accumulation does not depend
+    /// on matrices and is not touched.
+    fn repropagate_subtree(&mut self, node: usize) {
+        let end = self.subtree_end[node];
+        for index in (node + 1)..end {
+            let relative = self.working.rel[index].to_matrix();
+            let base = if self.model.nodes[index].lock_to_root {
+                self.absolute[0]
+            } else {
+                let parent = self.model.nodes[index]
+                    .parent
+                    .expect("non-root node has a parent");
+                self.absolute[parent]
+            };
+            self.absolute[index] = base.mul_mat(relative);
         }
     }
 
@@ -470,6 +703,65 @@ fn clamp_range(value: f32, min: f32, max: f32) -> f32 {
     } else {
         min
     }
+}
+
+/// Linear interpolation; the ride's per-component mix.
+fn lerp(a: f32, b: f32, w: f32) -> f32 {
+    a + (b - a) * w
+}
+
+/// Wrap an angle to (−π, π], so a ride's rotation mix and the
+/// IK bone aims always take the short way around.
+fn wrap_angle(angle: f32) -> f32 {
+    angle.sin().atan2(angle.cos())
+}
+
+/// A rigid rotation about a pivot point in the model plane,
+/// as a matrix: `T(pivot) · Rz(angle) · T(−pivot)`.
+fn rotate_about_z(pivot: Vec2, angle: f32) -> Mat4 {
+    Mat4::from_translation(Vec3::new(pivot.x, pivot.y, 0.0))
+        .mul_mat(Mat4::from_euler_xyz(Vec3::new(0.0, 0.0, angle)))
+        .mul_mat(Mat4::from_translation(Vec3::new(-pivot.x, -pivot.y, 0.0)))
+}
+
+/// The planar parts of an absolute matrix, for the ride's
+/// per-component mix: the translation column, the Z-plane
+/// rotation angle of the X axis, and the XY scale recovered as
+/// (length of the X-axis image, signed determinant over that
+/// length) — the exact inverse of [`planar_compose`] for
+/// shear-free content, and a defined reading (the X axis's
+/// angle and stretch) for anything else. A collapsed X axis
+/// (zero length) reports angle 0 and takes the Y scale from
+/// the Y-axis image's length.
+struct PlanarParts {
+    translation: Vec3,
+    theta: f32,
+    scale: Vec2,
+}
+
+fn planar_parts(m: Mat4) -> PlanarParts {
+    let c = &m.cols;
+    let (ux, uy) = (c[0][0], c[0][1]);
+    let sx = (ux * ux + uy * uy).sqrt();
+    let theta = if sx > 0.0 { uy.atan2(ux) } else { 0.0 };
+    let det = c[0][0] * c[1][1] - c[0][1] * c[1][0];
+    let sy = if sx > 0.0 {
+        det / sx
+    } else {
+        (c[1][0] * c[1][0] + c[1][1] * c[1][1]).sqrt()
+    };
+    PlanarParts {
+        translation: Vec3::new(c[3][0], c[3][1], c[3][2]),
+        theta,
+        scale: Vec2::new(sx, sy),
+    }
+}
+
+/// Recompose planar parts into a matrix: `T · Rz(θ) · S`.
+fn planar_compose(translation: Vec3, theta: f32, scale: Vec2) -> Mat4 {
+    Mat4::from_translation(translation)
+        .mul_mat(Mat4::from_euler_xyz(Vec3::new(0.0, 0.0, theta)))
+        .mul_mat(Mat4::from_scale_xy(scale))
 }
 
 /// Apply one parameter (already-resolved current value) to the
@@ -885,6 +1177,7 @@ mod tests {
             textures: Vec::new(),
             extensions: Vec::new(),
             swap_groups: Vec::new(),
+            constraints: Vec::new(),
             dropped_texture_slots: 0,
             dropped_unsupported_bindings: 0,
             skipped_bindings: 0,
