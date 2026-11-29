@@ -154,6 +154,60 @@ fn cmd_targetset(args: &[String]) -> CliResult<()> {
     print_json(&set)
 }
 
+fn merged_geometry(frozen: &torogao_meshfit::census::FrozenInput) -> (Vec<[f32; 3]>, Vec<u32>) {
+    let mut positions = Vec::new();
+    let mut indices = Vec::new();
+    for part in &frozen.parts {
+        let base = positions.len() as u32;
+        positions.extend_from_slice(&part.data.positions);
+        indices.extend(part.data.indices.iter().map(|index| index + base));
+    }
+    (positions, indices)
+}
+
+fn cmd_proportions(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let fraction = |suffix: &str| -> CliResult<f32> {
+        set.joints
+            .iter()
+            .find(|joint| joint.name == suffix || joint.name.ends_with(&format!(":{suffix}")))
+            .map(|joint| joint.height_fraction)
+            .ok_or_else(|| format!("rig has no joint *:{suffix}"))
+    };
+    let fractions = torogao_meshfit::measure::JointFractions {
+        shoulder: (fraction("LeftShoulder")? + fraction("RightShoulder")?) / 2.0,
+        hip: fraction("Hips")?,
+        bust: fraction("Spine2")?,
+        hand: (fraction("LeftHand")? + fraction("RightHand")?) / 2.0,
+    };
+    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (donor_positions, donor_indices) = merged_geometry(&donor);
+    let proportions = torogao_meshfit::measure::measure_proportions(
+        (&donor_positions, &donor_indices),
+        (&rig_positions, &rig_indices),
+        &fractions,
+    );
+    let identity = torogao_meshfit::measure::measure_identity(
+        (&donor_positions, &donor_indices),
+        (&rig_positions, &rig_indices),
+        &[],
+    );
+    print_json(&serde_json::json!({
+        "joint_fractions_used": {
+            "shoulder": fractions.shoulder, "hip": fractions.hip,
+            "bust": fractions.bust, "hand": fractions.hand,
+        },
+        "identity_iou": {
+            "front": identity.front_iou, "side": identity.side_iou, "back": identity.back_iou,
+        },
+        "proportions": proportions,
+    }))
+}
+
 fn cmd_frames(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let directory = args
@@ -217,6 +271,7 @@ fn main() -> ExitCode {
     let result: CliResult<u8> = match command.as_str() {
         "intake" => cmd_intake(rest).map(|()| 0),
         "targetset" => cmd_targetset(rest).map(|()| 0),
+        "proportions" => cmd_proportions(rest).map(|()| 0),
         "run" => cmd_run(rest),
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),

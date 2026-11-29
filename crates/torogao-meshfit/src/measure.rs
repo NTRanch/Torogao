@@ -389,6 +389,239 @@ pub fn measure_chamfer(
     }
 }
 
+/// Joint height fractions the proportion instrument reads its
+/// landmark bands at (from the destination rig's target set —
+/// never from the candidate).
+#[derive(Debug, Clone, Copy)]
+pub struct JointFractions {
+    /// Mean of the two shoulder joints' height fractions.
+    pub shoulder: f32,
+    /// Hips joint height fraction.
+    pub hip: f32,
+    /// Spine2 (bust) joint height fraction.
+    pub bust: f32,
+    /// Mean of the two hand joints' height fractions.
+    pub hand: f32,
+}
+
+/// Front-view silhouette width profile: per raster row
+/// (bottom → top), the silhouette width as a fraction of total
+/// height. Ported from the blockout lane's `measure.py`
+/// instrument (Phase 2 step 3, T-7): same construction —
+/// rigid-normalize by height, rasterize the front projection,
+/// width per row — re-implemented against this crate's
+/// rasterizer so the numbers the disposition reads come from
+/// in-tree code. Smoothed with the source instrument's box
+/// kernel (9 rows) before any band is read.
+pub fn front_width_profile(positions: &[[f32; 3]], indices: &[u32]) -> Vec<f32> {
+    let normalized = rigid_normalize(positions);
+    let frame_extent = normalized
+        .iter()
+        .map(|point| project(View::Front, *point)[0])
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+    let grid = rasterize(
+        &normalized,
+        indices,
+        View::Front,
+        SILHOUETTE_RESOLUTION,
+        frame_extent,
+    );
+    let rows = SILHOUETTE_RESOLUTION;
+    let mut profile = vec![0.0f32; rows];
+    for row in 0..rows {
+        let filled = grid[row * rows..(row + 1) * rows]
+            .iter()
+            .filter(|cell| **cell)
+            .count();
+        // Row width in height units: each cell spans
+        // frame_extent/rows horizontally, and one height spans
+        // rows/frame_extent cells vertically.
+        profile[row] = filled as f32 * frame_extent / rows as f32;
+    }
+    smooth(&profile, 9)
+}
+
+fn smooth(values: &[f32], kernel: usize) -> Vec<f32> {
+    assert!(kernel % 2 == 1 && kernel >= 1, "box kernel must be odd");
+    let half = kernel / 2;
+    let mut out = vec![0.0f32; values.len()];
+    for (index, slot) in out.iter_mut().enumerate() {
+        let start = index.saturating_sub(half);
+        let end = (index + half + 1).min(values.len());
+        *slot = values[start..end].iter().sum::<f32>() / (end - start) as f32;
+    }
+    out
+}
+
+fn band_max(profile: &[f32], low: f32, high: f32) -> f32 {
+    let n = profile.len();
+    let a = (low.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    let b = (high.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    profile[a..=b.min(n - 1)].iter().fold(0.0f32, |m, v| m.max(*v))
+}
+
+fn band_argmin_fraction(profile: &[f32], low: f32, high: f32) -> f32 {
+    let n = profile.len();
+    let a = (low.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    let b = (high.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    let mut best = a;
+    for index in a..=b.min(n - 1) {
+        if profile[index] < profile[best] {
+            best = index;
+        }
+    }
+    best as f32 / (n - 1) as f32
+}
+
+/// One proportion row: reference value, candidate value, delta.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProportionDelta {
+    /// Reference (rig) value.
+    pub reference: f32,
+    /// Candidate (donor) value.
+    pub candidate: f32,
+    /// candidate − reference, in the row's unit.
+    pub delta: f32,
+    /// Delta as a percentage of the reference (None when the
+    /// reference is zero).
+    pub delta_rel_pct: Option<f32>,
+}
+
+fn proportion(reference: f32, candidate: f32) -> ProportionDelta {
+    ProportionDelta {
+        reference,
+        candidate,
+        delta: candidate - reference,
+        delta_rel_pct: (reference.abs() > 1e-9)
+            .then(|| 100.0 * (candidate - reference) / reference),
+    }
+}
+
+/// One named failure site's width-profile deviation band.
+#[derive(Debug, Clone, Serialize)]
+pub struct FailureSite {
+    /// Mean of (candidate − reference) profile over the band.
+    pub mean_delta: f32,
+    /// Largest absolute deviation in the band.
+    pub max_abs_delta: f32,
+    /// Band, as height fractions [low, high].
+    pub band: [f32; 2],
+}
+
+fn failure_site(
+    reference: &[f32],
+    candidate: &[f32],
+    low: f32,
+    high: f32,
+) -> FailureSite {
+    let n = reference.len().min(candidate.len());
+    let a = (low.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    let b = (high.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
+    let mut sum = 0.0f32;
+    let mut max_abs = 0.0f32;
+    for index in a..=b.min(n - 1) {
+        // Profiles share the rasterizer's resolution in-tree;
+        // index directly (the source instrument resampled
+        // because its two masks could differ in height).
+        let delta = candidate[index] - reference[index];
+        sum += delta;
+        max_abs = max_abs.max(delta.abs());
+    }
+    FailureSite {
+        mean_delta: sum / (b.min(n - 1) - a + 1) as f32,
+        max_abs_delta: max_abs,
+        band: [low, high],
+    }
+}
+
+/// The ported proportion measurement: the blockout instrument's
+/// front-view landmark table + failure sites, computed in-tree.
+/// Both meshes are full-character position/index sets (all
+/// parts merged by the caller), rigid-normalized independently.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProportionMeasurement {
+    /// Shoulder silhouette width at the shoulder band (±0.02).
+    pub shoulder_width: ProportionDelta,
+    /// Hip silhouette width at the hip band (±0.03).
+    pub hip_width: ProportionDelta,
+    /// Bust silhouette width at the bust band (±0.04).
+    pub bust_width: ProportionDelta,
+    /// Waist height fraction: profile argmin in 0.50–0.75, the
+    /// same instrument on both sides.
+    pub waist_height_fraction: ProportionDelta,
+    /// Total height in head-units (neckline = profile argmin
+    /// in 0.80–0.94). Instrument-limited on donors whose front
+    /// profile has no neckline — the row reports the artefact
+    /// faithfully and the disposition layer excludes it.
+    pub total_height_head_units: ProportionDelta,
+    /// Neckline height fraction (profile instrument).
+    pub neckline_fraction: ProportionDelta,
+    /// Hair-mass band deviation (0.90–1.00).
+    pub hair_mass: FailureSite,
+    /// Bust band deviation (±0.05 around the bust fraction).
+    pub bust_site: FailureSite,
+    /// Hands band deviation (±0.05 around the hand fraction).
+    pub hands_site: FailureSite,
+    /// Feet band deviation (0.00–0.06).
+    pub feet_site: FailureSite,
+}
+
+/// Measure the proportion table of a candidate against a
+/// reference, reading landmark bands at the reference's joint
+/// fractions.
+pub fn measure_proportions(
+    candidate: (&[[f32; 3]], &[u32]),
+    reference: (&[[f32; 3]], &[u32]),
+    fractions: &JointFractions,
+) -> ProportionMeasurement {
+    let candidate_profile = front_width_profile(candidate.0, candidate.1);
+    let reference_profile = front_width_profile(reference.0, reference.1);
+    let waist = |profile: &[f32]| band_argmin_fraction(profile, 0.50, 0.75);
+    let neckline = |profile: &[f32]| band_argmin_fraction(profile, 0.80, 0.94);
+    let head_units = |profile: &[f32]| 1.0 / (1.0 - neckline(profile)).max(1e-6);
+    ProportionMeasurement {
+        shoulder_width: proportion(
+            band_max(&reference_profile, fractions.shoulder - 0.02, fractions.shoulder + 0.02),
+            band_max(&candidate_profile, fractions.shoulder - 0.02, fractions.shoulder + 0.02),
+        ),
+        hip_width: proportion(
+            band_max(&reference_profile, fractions.hip - 0.03, fractions.hip + 0.03),
+            band_max(&candidate_profile, fractions.hip - 0.03, fractions.hip + 0.03),
+        ),
+        bust_width: proportion(
+            band_max(&reference_profile, fractions.bust - 0.04, fractions.bust + 0.04),
+            band_max(&candidate_profile, fractions.bust - 0.04, fractions.bust + 0.04),
+        ),
+        waist_height_fraction: proportion(
+            waist(&reference_profile),
+            waist(&candidate_profile),
+        ),
+        total_height_head_units: proportion(
+            head_units(&reference_profile),
+            head_units(&candidate_profile),
+        ),
+        neckline_fraction: proportion(
+            neckline(&reference_profile),
+            neckline(&candidate_profile),
+        ),
+        hair_mass: failure_site(&reference_profile, &candidate_profile, 0.90, 1.00),
+        bust_site: failure_site(
+            &reference_profile,
+            &candidate_profile,
+            fractions.bust - 0.05,
+            fractions.bust + 0.05,
+        ),
+        hands_site: failure_site(
+            &reference_profile,
+            &candidate_profile,
+            fractions.hand - 0.05,
+            fractions.hand + 0.05,
+        ),
+        feet_site: failure_site(&reference_profile, &candidate_profile, 0.00, 0.06),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,6 +671,50 @@ mod tests {
             chamfer.mean
         );
         assert!(chamfer.p95 > 0.01, "p95 {}", chamfer.p95);
+    }
+
+    #[test]
+    fn proportions_of_identical_meshes_are_zero() {
+        // Positive control for the ported instrument: a mesh
+        // against itself reads exactly zero on every row (the
+        // like-for-like lane's rig-vs-itself control, in-tree).
+        let (positions, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let fractions = JointFractions {
+            shoulder: 0.82,
+            hip: 0.54,
+            bust: 0.72,
+            hand: 0.51,
+        };
+        let measured = measure_proportions((&positions, &indices), (&positions, &indices), &fractions);
+        assert_eq!(measured.shoulder_width.delta, 0.0);
+        assert_eq!(measured.hip_width.delta, 0.0);
+        assert_eq!(measured.bust_width.delta, 0.0);
+        assert_eq!(measured.waist_height_fraction.delta, 0.0);
+        assert_eq!(measured.hair_mass.max_abs_delta, 0.0);
+        assert_eq!(measured.feet_site.max_abs_delta, 0.0);
+    }
+
+    #[test]
+    fn proportions_read_a_planted_widening() {
+        // Positive control: a candidate 20% wider reads back as
+        // a positive width delta at the shoulder band and a
+        // positive bust failure-site deviation.
+        let (reference, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let (candidate, _) = box_mesh([0.6, 1.75, 0.3]);
+        let fractions = JointFractions {
+            shoulder: 0.82,
+            hip: 0.54,
+            bust: 0.72,
+            hand: 0.51,
+        };
+        let measured = measure_proportions((&candidate, &indices), (&reference, &indices), &fractions);
+        // Planted: +0.10 width on 1.75 height = +0.057 of height.
+        assert!(
+            (measured.shoulder_width.delta - 0.057).abs() < 0.01,
+            "shoulder delta {} vs planted 0.057",
+            measured.shoulder_width.delta
+        );
+        assert!(measured.bust_site.mean_delta > 0.04);
     }
 
     #[test]
