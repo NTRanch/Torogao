@@ -1,0 +1,366 @@
+//! Synthetic GLB fixtures, built through the crate's own GLB
+//! builder so fixtures and exports share one code path.
+//!
+//! These builders exist for the gate positive controls and the
+//! pipeline dry run: a synthetic canonical base (full 65-joint
+//! skeleton, skinned body, face primitive carrying the 28
+//! canonical expressions) and a synthetic donor (unskinned
+//! generator-style output). They are test support, not shipping
+//! geometry — no fixture mesh is a character.
+
+use serde_json::{Value, json};
+
+use crate::glb::GlbDocument;
+use crate::glb_build::BinSink;
+use crate::morphs::CANONICAL_EXPRESSIONS;
+use crate::skeleton::{BONE_RATIOS, CANONICAL_JOINTS, HIPS_HEIGHT_RATIO, NOMINAL_END_BONE_RATIO};
+
+/// A single-triangle GLB (3 VEC3 positions, 3 u16 indices).
+pub fn triangle_glb() -> Vec<u8> {
+    let mut bin = Vec::new();
+    for component in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bin.extend_from_slice(&component.to_le_bytes());
+    }
+    for index in [0u16, 1, 2] {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+                {"buffer": 0, "byteOffset": 36, "byteLength": 6}
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+                {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}
+            ],
+            "meshes": [{"name": "tri", "primitives": [{
+                "attributes": {"POSITION": 0}, "indices": 1
+            }]}],
+            "nodes": [{"mesh": 0}],
+            "scenes": [{"nodes": [0]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
+/// An axis-aligned box mesh: positions (8 corners, spanning
+/// (0,0,0)..size) and triangle indices. Shared by the measure
+/// controls and the fixture GLBs.
+pub fn box_mesh(size: [f32; 3]) -> (Vec<[f32; 3]>, Vec<u32>) {
+    let [w, h, d] = size;
+    let positions = vec![
+        [0.0, 0.0, 0.0],
+        [w, 0.0, 0.0],
+        [w, h, 0.0],
+        [0.0, h, 0.0],
+        [0.0, 0.0, d],
+        [w, 0.0, d],
+        [w, h, d],
+        [0.0, h, d],
+    ];
+    let indices = vec![
+        0, 1, 2, 0, 2, 3, // back
+        5, 4, 7, 5, 7, 6, // front
+        4, 0, 3, 4, 3, 7, // left
+        1, 5, 6, 1, 6, 2, // right
+        3, 2, 6, 3, 6, 7, // top
+        4, 5, 1, 4, 1, 0, // bottom
+    ];
+    (positions, indices)
+}
+
+/// Translate a position set by a constant delta.
+pub fn translate(positions: &[[f32; 3]], delta: [f32; 3]) -> Vec<[f32; 3]> {
+    positions
+        .iter()
+        .map(|point| {
+            [
+                point[0] + delta[0],
+                point[1] + delta[1],
+                point[2] + delta[2],
+            ]
+        })
+        .collect()
+}
+
+/// A ring-segmented box: `rings` rectangular rings from y=0 to
+/// y=height, plus cap centres. Stands in for a body mesh in the
+/// fixture base and donor (enough vertices for correspondence
+/// and weight work, box silhouette for M1).
+pub fn ring_box(width: f32, height: f32, depth: f32, rings: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
+    assert!(rings >= 2, "a ring box needs at least two rings");
+    let mut positions = Vec::new();
+    for ring in 0..rings {
+        let y = height * ring as f32 / (rings - 1) as f32;
+        positions.push([-width / 2.0, y, -depth / 2.0]);
+        positions.push([width / 2.0, y, -depth / 2.0]);
+        positions.push([width / 2.0, y, depth / 2.0]);
+        positions.push([-width / 2.0, y, depth / 2.0]);
+    }
+    let bottom_centre = positions.len() as u32;
+    positions.push([0.0, 0.0, 0.0]);
+    let top_centre = positions.len() as u32;
+    positions.push([0.0, height, 0.0]);
+    let mut indices = Vec::new();
+    for ring in 0..rings - 1 {
+        let a = (ring * 4) as u32;
+        let b = ((ring + 1) * 4) as u32;
+        for side in 0..4u32 {
+            let next = (side + 1) % 4;
+            indices.extend_from_slice(&[a + side, b + side, b + next]);
+            indices.extend_from_slice(&[a + side, b + next, a + next]);
+        }
+    }
+    for side in 0..4u32 {
+        let next = (side + 1) % 4;
+        indices.extend_from_slice(&[bottom_centre, next, side]);
+        let top_a = (rings - 1) as u32 * 4 + side;
+        let top_b = (rings - 1) as u32 * 4 + next;
+        indices.extend_from_slice(&[top_centre, top_a, top_b]);
+    }
+    (positions, indices)
+}
+
+fn joint_direction(name: &str) -> [f32; 3] {
+    let left = name.starts_with("Left");
+    let sign: f32 = if left { 1.0 } else { -1.0 };
+    let raw: [f32; 3] = if name.contains("ToeBase") {
+        [0.0, -0.25, 1.0]
+    } else if name.contains("Toe_End") {
+        [0.0, 0.0, 1.0]
+    } else if name.contains("UpLeg") || name.contains("Leg") || name.contains("Foot") {
+        [0.0, -1.0, 0.0]
+    } else if name.contains("Thumb") {
+        [sign * 0.7, -0.3, 0.65]
+    } else if name.contains("Shoulder")
+        || name.contains("Arm")
+        || name.contains("Hand")
+        || name.contains("Index")
+        || name.contains("Middle")
+        || name.contains("Ring")
+        || name.contains("Pinky")
+    {
+        [sign, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let length = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
+    [raw[0] / length, raw[1] / length, raw[2] / length]
+}
+
+/// Canonical joint positions for a character of `height`,
+/// laid out in a T-pose from the measured bone ratios. Fixture
+/// and test use only — the estate's real base carries its own
+/// authored positions.
+pub fn canonical_joint_positions(height: f32) -> Vec<[f32; 3]> {
+    let mut positions = vec![[0.0; 3]; CANONICAL_JOINTS.len()];
+    positions[0] = [0.0, HIPS_HEIGHT_RATIO * height, 0.0];
+    for (index, (name, parent)) in CANONICAL_JOINTS.iter().enumerate().skip(1) {
+        let parent_index = parent.as_ref().copied().expect("non-root joint");
+        let parent_name = CANONICAL_JOINTS[parent_index].0;
+        let ratio = BONE_RATIOS
+            .iter()
+            .find(|(p, j, _)| *p == parent_name && *j == *name)
+            .map(|(_, _, ratio)| *ratio)
+            .unwrap_or(NOMINAL_END_BONE_RATIO);
+        let direction = joint_direction(name);
+        let length = ratio * height;
+        positions[index] = [
+            positions[parent_index][0] + direction[0] * length,
+            positions[parent_index][1] + direction[1] * length,
+            positions[parent_index][2] + direction[2] * length,
+        ];
+    }
+    positions
+}
+
+fn joint_nodes(positions: &[[f32; 3]]) -> Vec<Value> {
+    let mut nodes = Vec::with_capacity(positions.len());
+    for (index, (name, parent)) in CANONICAL_JOINTS.iter().enumerate() {
+        let local = match parent {
+            Some(parent_index) => {
+                let p = positions[*parent_index];
+                [
+                    positions[index][0] - p[0],
+                    positions[index][1] - p[1],
+                    positions[index][2] - p[2],
+                ]
+            }
+            None => positions[index],
+        };
+        let children: Vec<usize> = CANONICAL_JOINTS
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, candidate_parent))| *candidate_parent == Some(index))
+            .map(|(child, _)| child)
+            .collect();
+        let mut node = json!({ "name": name, "translation": local });
+        if !children.is_empty() {
+            node["children"] = json!(children);
+        }
+        nodes.push(node);
+    }
+    nodes
+}
+
+fn inverse_bind(positions: &[[f32; 3]]) -> Vec<[f32; 16]> {
+    positions
+        .iter()
+        .map(|p| {
+            [
+                1.0, 0.0, 0.0, 0.0, //
+                0.0, 1.0, 0.0, 0.0, //
+                0.0, 0.0, 1.0, 0.0, //
+                -p[0], -p[1], -p[2], 1.0,
+            ]
+        })
+        .collect()
+}
+
+fn weight_row(y: f32, x: f32) -> ([u16; 4], [f32; 4]) {
+    // Canonical indices: Hips 0, Spine 1, Spine1 2, Spine2 3,
+    // Neck 4, Head 5, LeftUpLeg 31, LeftLeg 32, RightUpLeg 60,
+    // RightLeg 61.
+    let (a, b, wa, wb) = if y < 0.56 {
+        if x < 0.0 {
+            (31u16, 32u16, 0.6f32, 0.4f32)
+        } else {
+            (60, 61, 0.6, 0.4)
+        }
+    } else if y < 1.02 {
+        if x < 0.0 {
+            (31, 0, 0.5, 0.5)
+        } else {
+            (60, 0, 0.5, 0.5)
+        }
+    } else if y < 1.26 {
+        (1, 0, 0.6, 0.4)
+    } else if y < 1.50 {
+        (3, 2, 0.6, 0.4)
+    } else {
+        (4, 5, 0.5, 0.5)
+    };
+    ([a, b, 0, 0], [wa, wb, 0.0, 0.0])
+}
+
+/// The synthetic canonical base GLB: 65-joint skeleton, a
+/// skinned ring-box body, and a face box carrying all 28
+/// canonical expression morphs. Height 1.75.
+pub fn synthetic_base_glb() -> Vec<u8> {
+    let height = 1.75f32;
+    let joint_positions = canonical_joint_positions(height);
+    let (body_positions, body_indices) = ring_box(0.40, height, 0.25, 9);
+    let body_joints: Vec<[u16; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).0)
+        .collect();
+    let body_weights: Vec<[f32; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).1)
+        .collect();
+    let (face_positions, face_indices) = box_mesh([0.16, 0.22, 0.18]);
+    let face_positions = translate(&face_positions, [-0.08, 1.48, -0.09]);
+    let face_joints: Vec<[u16; 4]> = vec![[5, 0, 0, 0]; face_positions.len()];
+    let face_weights: Vec<[f32; 4]> = vec![[1.0, 0.0, 0.0, 0.0]; face_positions.len()];
+    let face_morphs: Vec<Vec<[f32; 3]>> = CANONICAL_EXPRESSIONS
+        .iter()
+        .enumerate()
+        .map(|(slot, _)| vec![[0.0, 0.002 * (slot as f32 + 1.0), 0.0]; face_positions.len()])
+        .collect();
+
+    let mut sink = BinSink::new();
+    let body_pos = sink.accessor_vec3(&body_positions);
+    let body_joints_acc = sink.accessor_vec4_u16(&body_joints);
+    let body_weights_acc = sink.accessor_vec4_f32(&body_weights);
+    let body_idx = sink.accessor_indices(&body_indices);
+    let face_pos = sink.accessor_vec3(&face_positions);
+    let face_joints_acc = sink.accessor_vec4_u16(&face_joints);
+    let face_weights_acc = sink.accessor_vec4_f32(&face_weights);
+    let face_idx = sink.accessor_indices(&face_indices);
+    let mut face_targets = Vec::new();
+    for deltas in &face_morphs {
+        face_targets.push(json!({ "POSITION": sink.accessor_vec3(deltas) }));
+    }
+    let ibm = sink.accessor_mat4(&inverse_bind(&joint_positions));
+
+    let mut nodes = joint_nodes(&joint_positions);
+    let body_node = nodes.len();
+    nodes.push(json!({ "name": "body", "mesh": 0, "skin": 0 }));
+    let face_node = nodes.len();
+    nodes.push(json!({ "name": "face", "mesh": 1, "skin": 0 }));
+
+    let bin_length = sink.bin().len();
+    let document = json!({
+        "asset": {"version": "2.0", "generator": "torogao-meshfit fixtures"},
+        "scene": 0,
+        "scenes": [{ "nodes": [0, body_node, face_node] }],
+        "nodes": nodes,
+        "meshes": [
+            { "name": "body", "primitives": [{
+                "attributes": {
+                    "POSITION": body_pos, "JOINTS_0": body_joints_acc, "WEIGHTS_0": body_weights_acc
+                },
+                "indices": body_idx
+            }]},
+            { "name": "face", "primitives": [{
+                "attributes": {
+                    "POSITION": face_pos, "JOINTS_0": face_joints_acc, "WEIGHTS_0": face_weights_acc
+                },
+                "indices": face_idx,
+                "targets": face_targets
+            }], "extras": { "targetNames": CANONICAL_EXPRESSIONS } }
+        ],
+        "skins": [{
+            "joints": (0..CANONICAL_JOINTS.len()).collect::<Vec<usize>>(),
+            "inverseBindMatrices": ibm,
+            "skeleton": 0
+        }],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors()
+    });
+    GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    }
+    .to_bytes()
+}
+
+/// The synthetic donor GLB: generator-style output — unskinned,
+/// two parts (body ring-box, hair box), no skeleton, no morphs.
+/// Slightly larger than the synthetic base, as a generator's
+/// take on the same character would be.
+pub fn synthetic_donor_glb() -> Vec<u8> {
+    let (body_positions, body_indices) = ring_box(0.42, 1.76, 0.26, 9);
+    let (hair_positions, hair_indices) = box_mesh([0.24, 0.16, 0.24]);
+    let hair_positions = translate(&hair_positions, [-0.12, 1.70, -0.12]);
+    let mut sink = BinSink::new();
+    let body_pos = sink.accessor_vec3(&body_positions);
+    let body_idx = sink.accessor_indices(&body_indices);
+    let hair_pos = sink.accessor_vec3(&hair_positions);
+    let hair_idx = sink.accessor_indices(&hair_indices);
+    let bin_length = sink.bin().len();
+    let document = json!({
+        "asset": {"version": "2.0", "generator": "synthetic generator"},
+        "scene": 0,
+        "scenes": [{ "nodes": [0, 1] }],
+        "nodes": [{ "mesh": 0 }, { "mesh": 1 }],
+        "meshes": [
+            { "name": "body", "primitives": [{ "attributes": {"POSITION": body_pos}, "indices": body_idx }] },
+            { "name": "hair", "primitives": [{ "attributes": {"POSITION": hair_pos}, "indices": hair_idx }] }
+        ],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors()
+    });
+    GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    }
+    .to_bytes()
+}

@@ -1,0 +1,113 @@
+//! Typed failures for every meshfit stage.
+//!
+//! Contract: invalid external input (a GLB, a disposition plan, an
+//! anchor set, a workflow response) is a typed error returned with
+//! ordinary control flow — never a panic, never a silent default.
+//! Facts a correct implementation has already established are
+//! enforced with `assert!` at the call site, not modelled here.
+
+use std::fmt;
+
+/// Every way a meshfit operation can refuse or fail.
+#[derive(Debug)]
+pub enum MeshfitError {
+    /// Input exceeded a named byte/element budget before any work ran.
+    TooLarge {
+        what: &'static str,
+        limit: usize,
+        actual: usize,
+    },
+    /// The byte stream is not a well-formed GLB container.
+    GlbContainer { detail: String },
+    /// The GLB JSON document is missing a structure the stage requires.
+    GlbStructure { detail: String },
+    /// An accessor uses an encoding this crate does not decode
+    /// (sparse accessors, interleaving beyond a declared stride).
+    UnsupportedAccessor { detail: String },
+    /// Geometry carries NaN or infinite values; S0 refuses it.
+    NonFiniteGeometry {
+        attribute: &'static str,
+        index: usize,
+    },
+    /// A primitive uses a draw mode other than triangles.
+    UnsupportedPrimitiveMode { mode: u64 },
+    /// A Wrap W-5 correspondence/anchor hash does not match the
+    /// geometry it was derived from. The transfer refuses.
+    CorrespondenceHashMismatch { expected: String, actual: String },
+    /// A disposition plan is structurally invalid — most importantly,
+    /// it attempts a silent whole-mesh keep, which is not an
+    /// available outcome under the pipeline design.
+    InvalidDisposition { detail: String },
+    /// An anchor set does not cover the required joint subset, or
+    /// names a joint outside the canonical skeleton.
+    InvalidAnchorSet { detail: String },
+    /// A stage's measured output breached its stated budget.
+    BudgetExceeded {
+        what: &'static str,
+        limit: f64,
+        actual: f64,
+    },
+    /// A subprocess (Blender stage, Meshroom, curl-free HTTP peer)
+    /// failed, timed out, or produced more output than its budget.
+    Subprocess { tool: &'static str, detail: String },
+    /// The ComfyUI driver was refused by the server or the server
+    /// answered outside the expected protocol shape.
+    Generation { detail: String },
+    /// Filesystem failure, with the path that was being touched.
+    Io { path: String, detail: String },
+}
+
+impl fmt::Display for MeshfitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MeshfitError::TooLarge {
+                what,
+                limit,
+                actual,
+            } => {
+                write!(f, "{what} exceeds budget: {actual} > {limit}")
+            }
+            MeshfitError::GlbContainer { detail } => write!(f, "GLB container: {detail}"),
+            MeshfitError::GlbStructure { detail } => write!(f, "GLB structure: {detail}"),
+            MeshfitError::UnsupportedAccessor { detail } => {
+                write!(f, "unsupported accessor: {detail}")
+            }
+            MeshfitError::NonFiniteGeometry { attribute, index } => {
+                write!(
+                    f,
+                    "non-finite {attribute} at element {index}; intake refuses"
+                )
+            }
+            MeshfitError::UnsupportedPrimitiveMode { mode } => {
+                write!(f, "primitive mode {mode} is not triangles (4)")
+            }
+            MeshfitError::CorrespondenceHashMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "W-5 correspondence hash mismatch: set carries {expected}, geometry hashes to {actual}"
+                )
+            }
+            MeshfitError::InvalidDisposition { detail } => {
+                write!(f, "invalid disposition plan: {detail}")
+            }
+            MeshfitError::InvalidAnchorSet { detail } => {
+                write!(f, "invalid anchor set: {detail}")
+            }
+            MeshfitError::BudgetExceeded {
+                what,
+                limit,
+                actual,
+            } => {
+                write!(f, "{what} breached budget: {actual} > {limit}")
+            }
+            MeshfitError::Subprocess { tool, detail } => write!(f, "{tool}: {detail}"),
+            MeshfitError::Generation { detail } => write!(f, "generation: {detail}"),
+            MeshfitError::Io { path, detail } => write!(f, "io at {path}: {detail}"),
+        }
+    }
+}
+
+impl std::error::Error for MeshfitError {}
+
+/// Meshfit's result alias: every fallible stage returns this.
+pub type Result<T> = std::result::Result<T, MeshfitError>;

@@ -10158,6 +10158,16 @@ name = "torogao-jam-laws"
 version = "0.5.0"
 
 [[package]]
+name = "torogao-meshfit"
+version = "0.5.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-mobile-core"
 version = "0.5.0"
 dependencies = [
