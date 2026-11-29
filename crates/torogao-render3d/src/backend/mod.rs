@@ -151,6 +151,19 @@ pub struct PackedScene {
     pub fill: [f32; 4],
     /// The fill's light group.
     pub fill_group: u8,
+    /// Per-material-class light-group reception
+    /// (light groups v2): one row per toon material id
+    /// (the packet's material-class split — 0 skin,
+    /// 1 face, 2 hair, 3 garment, 4..15 unnamed), each
+    /// row the bitmask of groups the class receives
+    /// (bit *g* set = the class receives group *g*).
+    /// A refused group contributes exactly zero to the
+    /// class, in the display render and in every
+    /// contribution pass alike. The default — every
+    /// bit set — is v1 behaviour bit-for-bit. The
+    /// table is packet data; the backend transports it
+    /// and selects nothing (see `crate::lightgroups`).
+    pub reception: [u16; 16],
     /// World (ambient) colour.
     pub world: [f32; 4],
     /// Frame output mode (display vs linear pass).
@@ -398,6 +411,9 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
             scene.fill.energy,
         ],
         fill_group: crate::lightgroups::DEFAULT_GROUP,
+        // Reception likewise: pack_scene authors no
+        // masks, so every class receives every group.
+        reception: crate::lightgroups::RECEPTION_RECEIVE_ALL,
         world: [scene.world[0], scene.world[1], scene.world[2], 1.0],
         output_mode: OutputMode::Display,
         camera_pos: [

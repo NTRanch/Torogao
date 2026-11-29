@@ -27,6 +27,13 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
                 // (0 = display, 1 = linear pass)
     vec4 head_forward; // xyz: head-local forward axis
     vec4 head_right;   // xyz: head-local right axis
+    // Light-group reception (v2), appended after the
+    // v1 block: per material class (id 0..15, four
+    // classes per vec4), the bitmask of light groups
+    // the class receives (bit g set = receives g).
+    uvec4 reception[4];
+    vec4 light_groups; // x: sun's group, y: fill's
+                       // group (ambient is group 0)
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -122,27 +129,38 @@ vec3 shade_toon(vec3 albedo, vec3 n, vec3 v, float shadow) {
         albedo *= 1.0 - sdf.b * 0.15;
         albedo = mix(albedo, TOON_LIP_RGB, sdf.a * 0.6);
     }
+    // Light-group reception (v2): this pixel's material
+    // class may refuse a group; a refused group
+    // contributes exactly zero to this class, here in
+    // the display render and in every contribution
+    // pass alike. The default table (all bits set)
+    // leaves every factor 1.0.
+    uint recv_mask = u.reception[ts.id >> 2][ts.id & 3];
+    float recv_ambient = float(recv_mask & 1u);
+    float recv_sun = float((recv_mask >> uint(u.light_groups.x + 0.5)) & 1u);
+    float recv_fill = float((recv_mask >> uint(u.light_groups.y + 0.5)) & 1u);
     vec3 ramp_sun = toon_ramp(toon_ramp_tex, ramp_u, ts.id, u.toon0.y);
     float fill_u = dot(n, u.fill.xyz) * 0.5 + 0.5;
     vec3 ramp_fill = toon_ramp(toon_ramp_tex, fill_u, ts.id, u.toon0.y);
-    vec3 col = albedo * u.world.rgb * ts.ao;
-    col += albedo * ramp_sun * (u.sun.w * shadow * ts.ao);
-    col += albedo * ramp_fill * (u.fill.w * ts.ao);
+    vec3 col = albedo * u.world.rgb * ts.ao * recv_ambient;
+    col += albedo * ramp_sun * (u.sun.w * shadow * ts.ao) * recv_sun;
+    col += albedo * ramp_fill * (u.fill.w * ts.ao) * recv_fill;
     col += toon_spec(n, v, u.sun.xyz, ts.spec, ts.metal, albedo)
-        * (u.sun.w * shadow);
-    col += toon_spec(n, v, u.fill.xyz, ts.spec, ts.metal, albedo) * u.fill.w;
+        * (u.sun.w * shadow) * recv_sun;
+    col += toon_spec(n, v, u.fill.xyz, ts.spec, ts.metal, albedo)
+        * u.fill.w * recv_fill;
     // Rim, gated by the terminator so it lives at the
     // lit side's edge.
     float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     col += vec3(fres * (ndl_sun * 0.5 + 0.5) * u.toon0.w * u.sun.w
-        * shadow * ts.ao);
+        * shadow * ts.ao) * recv_sun;
     if (ts.id == 2) {
         // Hair: sphere-map sheen by view-space normal.
         vec3 nv = normalize((u.view * vec4(n, 0.0)).xyz);
         vec3 sheen = texture(toon_sphere, nv.xy * 0.5 + 0.5).rgb;
         col += albedo * sheen
             * (ts.spec * (ndl_sun * 0.5 + 0.5) * TOON_SHEEN_SCALE
-                * u.sun.w * shadow);
+                * u.sun.w * shadow) * recv_sun;
     }
     return col;
 }

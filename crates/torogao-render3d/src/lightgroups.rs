@@ -38,6 +38,28 @@
 //! contribution — the outline fragment discards in
 //! linear mode, so passes carry shading only.
 //!
+//! Reception (v2): selection also runs on the
+//! receiving side. Each material class — the toon
+//! material ids the shading data already splits by
+//! (0 skin, 1 face, 2 hair, 3 garment; ids 4..15
+//! unnamed) — declares the set of groups it receives,
+//! as a bitmask on the packet (`PackedScene::
+//! reception`). A class that does not subscribe to
+//! group *g* gets exactly zero from *g*'s sources, in
+//! the display render and in every pass alike: the
+//! shader scales each source's terms by the class's
+//! reception factor for that source's group. The
+//! algebra survives because the factor is per (class,
+//! source) and constant across the frame's sum, so
+//! every v1 identity is re-provable with masks active
+//! (the v2 gate does so). The default table — every
+//! class receives every group — leaves every factor
+//! 1.0 and the display render bit-identical to v1.
+//! The mask is packet data, like the energies and the
+//! group tags; the backend transports it into the
+//! uniform block beside them and selects nothing
+//! itself.
+//!
 //! Capture precision: the backend's colour target is
 //! RGBA8, so a captured pass is the linear value
 //! quantized to 1/255 steps over [0, 1]; values above
@@ -66,6 +88,28 @@ pub const MAX_GROUPS: u8 = 16;
 /// energy multipliers; 8x is past any plausible
 /// rebalance and catches sign/NaN accidents early.
 pub const MAX_GROUP_GAIN: f32 = 8.0;
+/// Hard bound on the material-class count. A class is
+/// a toon material id; the packed texture's ID channel
+/// carries four bits (ids 0..16), so the reception
+/// table has exactly one row per id.
+pub const MAX_CLASSES: u8 = 16;
+/// Class 0: body skin (the base body's painted ID).
+pub const CLASS_SKIN: u8 = 0;
+/// Class 1: the face (the SDF branch's ID).
+pub const CLASS_FACE: u8 = 1;
+/// Class 2: hair (the sphere-sheen branch's ID).
+pub const CLASS_HAIR: u8 = 2;
+/// Class 3: the garment / outfit.
+pub const CLASS_GARMENT: u8 = 3;
+/// A reception mask with every group bit set: the
+/// class receives every group. Also the per-row value
+/// of the default table — a packet that authors no
+/// reception renders exactly as v1 did.
+pub const RECEPTION_ALL_GROUPS: u16 = u16::MAX;
+/// The default reception table: every class receives
+/// every group.
+pub const RECEPTION_RECEIVE_ALL: [u16; MAX_CLASSES as usize] =
+    [RECEPTION_ALL_GROUPS; MAX_CLASSES as usize];
 
 fn document(detail: String) -> RenderError {
     RenderError::Document(detail)
@@ -78,6 +122,28 @@ fn check_group(group: u8, what: &str) -> Result<(), RenderError> {
         )));
     }
     Ok(())
+}
+
+fn check_class(class: u8) -> Result<(), RenderError> {
+    if class >= MAX_CLASSES {
+        return Err(document(format!(
+            "material class id {class} outside 0..{MAX_CLASSES}"
+        )));
+    }
+    Ok(())
+}
+
+/// A material class's name in census reports: the
+/// four classes the shading data names, then the raw
+/// id for the unnamed rows.
+pub fn class_name(class: u8) -> String {
+    match class {
+        CLASS_SKIN => "skin".to_string(),
+        CLASS_FACE => "face".to_string(),
+        CLASS_HAIR => "hair".to_string(),
+        CLASS_GARMENT => "garment".to_string(),
+        other => format!("id {other}"),
+    }
 }
 
 fn check_gain(gain: f32) -> Result<(), RenderError> {
@@ -154,6 +220,20 @@ impl LinearImage {
             )));
         }
         Ok(())
+    }
+
+    /// Per-sample difference (the reception gate's
+    /// algebra: what one render has that another
+    /// lacks).
+    pub fn sub(&self, other: &LinearImage) -> Result<LinearImage, RenderError> {
+        self.check_same_shape(other)?;
+        let rgba = self
+            .rgba
+            .iter()
+            .zip(&other.rgba)
+            .map(|(a, b)| a - b)
+            .collect();
+        LinearImage::new(self.width, self.height, rgba)
     }
 
     /// Per-sample sum (the pass algebra's addition).
@@ -352,6 +432,94 @@ pub fn census_tags(scene: &PackedScene, expected: &[(SceneLight, u8)]) -> Vec<Ta
     mismatches
 }
 
+/// The reception mask a class carries in the packet:
+/// bit *g* set means the class receives group *g*'s
+/// contribution. A class outside the table reads as
+/// receive-all here; `receives` is the fail-closed
+/// read for checks.
+pub fn reception_mask(scene: &PackedScene, class: u8) -> u16 {
+    scene
+        .reception
+        .get(usize::from(class))
+        .copied()
+        .unwrap_or(RECEPTION_ALL_GROUPS)
+}
+
+/// Whether the class receives the group in the
+/// packet. Out-of-range ids receive nothing — a
+/// census against a bad id reports a refusal, never a
+/// silent pass.
+pub fn receives(scene: &PackedScene, class: u8, group: u8) -> bool {
+    if class >= MAX_CLASSES || group >= MAX_GROUPS {
+        return false;
+    }
+    reception_mask(scene, class) & (1_u16 << group) != 0
+}
+
+/// Set one (class, group) reception bit in the
+/// packet — the sanctioned way to author the table.
+/// Ids are range-checked here so a packet can never
+/// carry a mask the shader would read differently.
+pub fn set_reception(
+    scene: &mut PackedScene,
+    class: u8,
+    group: u8,
+    subscribed: bool,
+) -> Result<(), RenderError> {
+    check_class(class)?;
+    check_group(group, "reception")?;
+    let mask = &mut scene.reception[usize::from(class)];
+    if subscribed {
+        *mask |= 1_u16 << group;
+    } else {
+        *mask &= !(1_u16 << group);
+    }
+    Ok(())
+}
+
+/// One reception-census finding: a (class, light)
+/// pair whose packet reception disagrees with the
+/// expectation table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReceptionMismatch {
+    pub light: SceneLight,
+    pub class: u8,
+    pub subscribed: bool,
+    pub expected: bool,
+}
+
+/// Compare the packet's reception table against an
+/// expectation table authored independently of the
+/// packet. Entries are (class, light, expected
+/// reception); a light's reception is read through
+/// the packet's own tag for that light — the census
+/// asks "does this class receive *this light*", the
+/// question a scene author can answer without knowing
+/// the group numbering. Every disagreement is
+/// reported by light name and material class, in
+/// expectation order. Like a mis-tag, a wrong mask is
+/// algebraically invisible from inside the renderer —
+/// any table renders self-consistently — so the check
+/// runs against the outside record.
+pub fn census_reception(
+    scene: &PackedScene,
+    expected: &[(u8, SceneLight, bool)],
+) -> Vec<ReceptionMismatch> {
+    let mut mismatches = Vec::new();
+    for &(class, light, want) in expected {
+        let subscribed = receives(scene, class, group_of(scene, light));
+        if subscribed != want {
+            mismatches.push(ReceptionMismatch {
+                light,
+                class,
+                subscribed,
+                expected: want,
+            });
+        }
+    }
+    mismatches
+}
+
 fn zero_sun(scene: &mut PackedScene) {
     scene.sun[3] = 0.0;
 }
@@ -443,6 +611,7 @@ mod tests {
             sun_group: 1,
             fill: [1.0, 0.0, 0.0, 1.0],
             fill_group: 2,
+            reception: RECEPTION_RECEIVE_ALL,
             world: [0.1, 0.2, 0.3, 1.0],
             output_mode: OutputMode::Display,
             camera_pos: [0.0; 4],
@@ -526,6 +695,72 @@ mod tests {
         let scene = packet();
         let expected = [(SceneLight::Sun, 1), (SceneLight::Fill, 2)];
         assert!(census_tags(&scene, &expected).is_empty());
+    }
+
+    #[test]
+    fn default_packet_receives_every_group() {
+        let scene = packet();
+        for class in [CLASS_SKIN, CLASS_FACE, CLASS_HAIR, CLASS_GARMENT, 15] {
+            for group in 0..MAX_GROUPS {
+                assert!(
+                    receives(&scene, class, group),
+                    "class {class} group {group}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn set_reception_toggles_one_bit_only() {
+        let mut scene = packet();
+        set_reception(&mut scene, CLASS_HAIR, 1, false).unwrap();
+        assert!(!receives(&scene, CLASS_HAIR, 1), "the refused bit");
+        assert!(receives(&scene, CLASS_HAIR, 2), "hair's other groups stay");
+        assert!(receives(&scene, CLASS_SKIN, 1), "other classes stay");
+        assert_eq!(
+            reception_mask(&scene, CLASS_HAIR),
+            RECEPTION_ALL_GROUPS & !(1_u16 << 1)
+        );
+        set_reception(&mut scene, CLASS_HAIR, 1, true).unwrap();
+        assert_eq!(scene.reception, RECEPTION_RECEIVE_ALL, "restored default");
+    }
+
+    #[test]
+    fn reception_rides_through_pass_variants() {
+        // Passes are packet clones: a mask authored on
+        // the scene must still be in force inside a
+        // group pass and a solo render, or the v1
+        // identities would compare different frames.
+        let mut scene = packet();
+        set_reception(&mut scene, CLASS_HAIR, 1, false).unwrap();
+        let pass = group_scene(&scene, 1).unwrap();
+        assert!(!receives(&pass, CLASS_HAIR, 1));
+        let solo = solo_scene(&scene, SceneLight::Sun);
+        assert!(!receives(&solo, CLASS_HAIR, 1));
+    }
+
+    #[test]
+    fn census_reception_quiet_when_matching() {
+        let mut scene = packet();
+        set_reception(&mut scene, CLASS_HAIR, 1, false).unwrap();
+        let expected = [
+            (CLASS_HAIR, SceneLight::Sun, false),
+            (CLASS_SKIN, SceneLight::Sun, true),
+            (CLASS_HAIR, SceneLight::Fill, true),
+            (CLASS_GARMENT, SceneLight::Fill, true),
+        ];
+        assert!(census_reception(&scene, &expected).is_empty());
+    }
+
+    #[test]
+    fn sub_recovers_the_difference() {
+        let a = LinearImage::solid(1, 1, [0.5, 0.25, 0.0, 1.0]).unwrap();
+        let b = LinearImage::solid(1, 1, [0.2, 0.25, 0.5, 1.0]).unwrap();
+        let d = a.sub(&b).unwrap();
+        assert!((d.rgba[0] - 0.3).abs() < 1e-6);
+        assert!((d.rgba[1]).abs() < 1e-6);
+        assert!((d.rgba[2] + 0.5).abs() < 1e-6);
+        assert!(a.sub(&LinearImage::solid(2, 1, [0.0; 4]).unwrap()).is_err());
     }
 
     #[test]
@@ -616,6 +851,52 @@ mod tests {
         assert_eq!(found[0].light.name(), "fill");
         assert_eq!(found[0].tagged, 1);
         assert_eq!(found[0].expected, 2);
+    }
+
+    #[test]
+    fn set_reception_rejects_out_of_range_ids() {
+        let mut scene = packet();
+        assert!(set_reception(&mut scene, MAX_CLASSES, 1, false).is_err());
+        assert!(set_reception(&mut scene, CLASS_HAIR, MAX_GROUPS, false).is_err());
+        assert_eq!(
+            scene.reception, RECEPTION_RECEIVE_ALL,
+            "a refused write changes nothing"
+        );
+    }
+
+    #[test]
+    fn receives_is_fail_closed_out_of_range() {
+        let scene = packet();
+        assert!(!receives(&scene, MAX_CLASSES, 1));
+        assert!(!receives(&scene, CLASS_HAIR, MAX_GROUPS));
+        assert_eq!(class_name(200), "id 200");
+    }
+
+    #[test]
+    fn census_reception_names_light_and_class() {
+        // Planted, direction one: hair refuses the
+        // sun's group in the packet; the expectation
+        // (authored outside) says hair receives the
+        // sun.
+        let mut scene = packet();
+        set_reception(&mut scene, CLASS_HAIR, 1, false).unwrap();
+        let expected = [(CLASS_HAIR, SceneLight::Sun, true)];
+        let found = census_reception(&scene, &expected);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].light, SceneLight::Sun);
+        assert_eq!(found[0].light.name(), "sun");
+        assert_eq!(found[0].class, CLASS_HAIR);
+        assert_eq!(class_name(found[0].class), "hair");
+        assert!(!found[0].subscribed && found[0].expected);
+        // Direction two: the packet subscribes skin to
+        // the fill; the expectation says it refuses.
+        let expected = [(CLASS_SKIN, SceneLight::Fill, false)];
+        let found = census_reception(&scene, &expected);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].light, SceneLight::Fill);
+        assert_eq!(found[0].class, CLASS_SKIN);
+        assert_eq!(class_name(found[0].class), "skin");
+        assert!(found[0].subscribed && !found[0].expected);
     }
 
     #[test]

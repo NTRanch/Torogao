@@ -79,6 +79,17 @@ struct Uniforms {
     toon1: [f32; 4],
     head_forward: [f32; 4],
     head_right: [f32; 4],
+    // Light-group reception (v2). Appended after the
+    // v1 block: shaders declaring only the prefix (set,
+    // depth, outline) stay legal, as with the toon
+    // extension above. Four classes per vec4, one u32
+    // per class holding its 16-bit reception mask.
+    reception: [[u32; 4]; 4],
+    /// x: the sun's light group, y: the fill's (the
+    /// ambient group is 0 by definition). Carried as
+    /// data beside the energies; the backend performs
+    /// no selection with them.
+    light_groups: [f32; 4],
 }
 
 #[repr(C)]
@@ -1097,6 +1108,20 @@ impl RenderBackend for VulkanBackend {
             OutputMode::Display => 0.0,
             OutputMode::Linear => 1.0,
         };
+        // Reception (v2): the packet's per-class masks
+        // and the lights' group ids ride beside the
+        // energies as data. The default table (every
+        // bit set) leaves every shader factor 1.0.
+        let mut reception = [[0_u32; 4]; 4];
+        for (class, mask) in scene.reception.iter().enumerate() {
+            reception[class / 4][class % 4] = u32::from(*mask);
+        }
+        let light_groups = [
+            f32::from(scene.sun_group),
+            f32::from(scene.fill_group),
+            0.0,
+            0.0,
+        ];
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1109,6 +1134,8 @@ impl RenderBackend for VulkanBackend {
             toon1,
             head_forward,
             head_right,
+            reception,
+            light_groups,
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(
