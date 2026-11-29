@@ -1,0 +1,111 @@
+# REGISTRY — torogao ComfyUI workflow registry index (DESIGN 2.2, C1 section 6).
+# Identity is cryptographic: a workflow is its canonical graph SHA-256.
+# Editing a graph mints a new version + hash; a registered copy is immutable.
+
+[registry]
+version = "1"
+canonicalisation = "json-sort-keys-compact-utf8-v1"
+comfyui = "0.42.0 (clone, ~/ComfyUI on primo)"
+created = "2026-11-29"
+design = "~/workspace/comfyui-nsfw-torogao-20261129/DESIGN.md (migration step M1)"
+
+[[workflow]]
+name = "qwen-edit"
+version = "1"
+class = "production"
+dir = "qwen-edit"
+graph = "graph.json"
+graph_sha256 = "75a650b4fa648eb4efbb77bb607c9a62009b1227fb0d198361289b823283ead5"
+[[workflow.variants]]
+name = "turbo"
+file = "variants/turbo.json"
+sha256 = "1b3bc0319a50d36e1ea3f43f4ed55272a0fec8ce3bdec69042f335056a86f3e7"
+
+[[workflow]]
+name = "wai-img2img-nudge"
+version = "1"
+class = "production"
+dir = "wai-img2img-nudge"
+graph = "graph.json"
+graph_sha256 = "2e2b51a4897e5621ab042f82047e92e019073daea131eea839b924be0e9b87fc"
+
+[[workflow]]
+name = "wai-manga-panel"
+version = "1"
+class = "production"
+dir = "wai-manga-panel"
+graph = "graph.json"
+graph_sha256 = "cfc6b94cc2acea38c8de5e5c4a29a022e4cb668a7b57b7f1e1faa27a7cacbbe0"
+[[workflow.variants]]
+name = "img2img"
+file = "variants/img2img.json"
+sha256 = "2ad3ed432fe9f4451469c772eee450d50af3093e5fec7e259f2d93ae10e56790"
+[[workflow.variants]]
+name = "ipadapter"
+file = "variants/ipadapter.json"
+sha256 = "4079668d850f22759de73edf3c06ae71db7aad54d470097224a03af8165f4237"
+
+[[workflow]]
+name = "trellis2-blockout"
+version = "1"
+class = "production"
+dir = "trellis2-blockout"
+graph = "graph.json"
+graph_sha256 = "546a36f52717f8ed080f48358d8a309c79fb6595906a7608ccd8451929fce104"
+
+[[workflow]]
+name = "trials-20261103"
+version = "1"
+class = "evidence"
+dir = "trials-20261103"
+note = "15 frozen trial graphs; per-graph hashes in trials-20261103/workflow.toml"
+
+[[pack]]
+name = "ComfyUI_IPAdapter_plus"
+manifest_sha256 = "d98b2320b07602cbf2e3c04a5bb6ba503f404864d866fd0ffd8de0dac4c469bd"
+git_head = "a0f451a5113cf9becb0847b92884cb10cbdec0ef"
+files = 62
+licence = "GPL-3.0"
+disposition = "pinned; node types allowlisted for the workflows that declare it"
+
+[[pack]]
+name = "comfyui_controlnet_aux"
+manifest_sha256 = "e8426f5597badd398dae573373072cfc4d05d14cedff555f4ef96f7849514e16"
+git_head = "a587a4c1594524c1d2de5cd1a86cd868ff448e1c"
+files = 801
+licence = "Apache-2.0"
+disposition = "pinned; node types allowlisted for the workflows that declare it"
+
+[[pack]]
+name = "snapref"
+manifest_sha256 = "4992c9e9cb09bd228beeb281bdcff42418e664f237b45443ec737c7de59da420"
+files = 3
+licence = "unrecorded"
+disposition = "CENSUSED, NOT PINNED into any registered workflow (M0 finding F-1): present in the clone, landed 2026-11-09, no registered graph uses its nodes; its node types are NOT on the registry allowlist, so a graph needing it refuses at lint until a registration dispositions it"
+
+# R-6 pinned artefacts (DESIGN amendment 2026-11-29 15:02 PT): the wan-video
+# tree stays, as the registry-pinned artefacts of route R-6 (asset-factory
+# Wan2.2 I2V). The wan22-i2v/1 workflow itself registers at step M8.
+[[pinned_artefact]]
+route = "R-6"
+path = "~/.HF/models/wan-video/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"
+bytes = 14294742832
+sha256 = "6122e79d55e0f235698d11d657f3b196c5273c830da00b2b013c5a048d5e6a42"
+
+[[pinned_artefact]]
+route = "R-6"
+path = "~/.HF/models/wan-video/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"
+bytes = 14294742832
+sha256 = "5471a457b6ac404202a5fbe6c11595a3d5641fc766b00f38763f72303fffc21e"
+
+[[pinned_artefact]]
+route = "R-6"
+path = "~/.HF/models/wan-video/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+bytes = 6735906897
+sha256 = "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"
+
+[[pinned_artefact]]
+route = "R-6"
+path = "~/.HF/models/wan-video/vae/wan_2.1_vae.safetensors"
+bytes = 253815318
+sha256 = "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
