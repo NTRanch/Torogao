@@ -397,6 +397,87 @@ pub struct SwapGroup {
     pub members: Vec<Option<usize>>,
 }
 
+/// What a two-bone IK chain reaches for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IkTarget {
+    /// A vec2 parameter (arena index); its clamped value is the
+    /// target position in model (absolute) space.
+    Param(usize),
+    /// Another node (arena index); its evaluated absolute origin
+    /// is the target position.
+    Node(usize),
+}
+
+/// A copy/ride constraint (G1a): the rider node adopts the
+/// (possibly non-ancestor) source node's evaluated transform,
+/// mixed per component. Declared by the estate `EXT_SECT`
+/// extension (`ai.qompass.torogao.constraints`) and resolved to
+/// arena indices at import.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RideConstraint {
+    /// Constraint name from the declaration (unique per model).
+    pub name: String,
+    /// The node whose transform is adjusted.
+    pub node: usize,
+    /// The node whose evaluated transform the rider follows.
+    pub source: usize,
+    /// Mix weights in [0, 1] for (translation, rotation, scale).
+    /// A weight of 1 takes the source's component in full; the
+    /// all-ones ride copies the source's absolute matrix bitwise.
+    pub translate: f32,
+    /// Rotation mix weight.
+    pub rotate: f32,
+    /// Scale mix weight.
+    pub scale: f32,
+}
+
+/// A two-bone IK constraint (G1b): a declared chain (root joint,
+/// its direct child the mid joint, the mid's direct child the
+/// end effector) is re-posed by the analytic two-bone solution
+/// so the effector reaches the target, bending to the authored
+/// pole side. Closed-form only — no iteration, no state.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IkConstraint {
+    /// Constraint name from the declaration (unique per model).
+    pub name: String,
+    /// Chain root joint (arena index).
+    pub root: usize,
+    /// Mid joint (arena index; a direct child of `root`).
+    pub mid: usize,
+    /// End effector (arena index; a direct child of `mid`).
+    pub end: usize,
+    /// What the effector reaches for.
+    pub target: IkTarget,
+    /// Authored pole direction in model space (non-zero). The
+    /// mid joint is placed on the side of the root→target line
+    /// this direction indicates; when the pole is parallel to
+    /// the chain direction, the counterclockwise perpendicular
+    /// is used.
+    pub pole: Vec2,
+}
+
+/// One model-declared constraint, in declaration order. The
+/// evaluator's constraint pass applies constraints in this
+/// order after every transform update; each constraint reads
+/// the absolute matrices left by the ones before it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Constraint {
+    /// Copy/ride (G1a).
+    Ride(RideConstraint),
+    /// Two-bone IK (G1b).
+    Ik(IkConstraint),
+}
+
+impl Constraint {
+    /// The declaration's name.
+    pub fn name(&self) -> &str {
+        match self {
+            Constraint::Ride(ride) => &ride.name,
+            Constraint::Ik(ik) => &ik.name,
+        }
+    }
+}
+
 /// A fully parsed puppet record.
 #[derive(Debug, Clone)]
 pub struct Puppet {
@@ -420,6 +501,12 @@ pub struct Puppet {
     /// extension, resolved to arena indices at import. Empty
     /// for records without the section.
     pub swap_groups: Vec<SwapGroup>,
+    /// Model-declared constraints (ride + two-bone IK) from the
+    /// estate `EXT_SECT` extension, resolved to arena indices
+    /// at import, in declaration order. Empty for records
+    /// without the section; a model with no constraints
+    /// evaluates exactly as before.
+    pub constraints: Vec<Constraint>,
     /// Import accounting: texture slots beyond albedo that carried
     /// the null marker (u32::MAX) and were dropped (albedo is the
     /// only slot the evaluator samples).
