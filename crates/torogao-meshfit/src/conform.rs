@@ -64,9 +64,7 @@ pub struct ConformRecord {
 fn joint_fraction(set: &TargetSet, suffix: &str) -> Option<f32> {
     set.joints
         .iter()
-        .find(|joint| {
-            joint.name == suffix || joint.name.ends_with(&format!(":{suffix}"))
-        })
+        .find(|joint| joint.name == suffix || joint.name.ends_with(&format!(":{suffix}")))
         .map(|joint| joint.height_fraction)
 }
 
@@ -144,16 +142,8 @@ pub fn proportion_locked_conform(
     // Deterministic decimation to the spatial budget: a fixed
     // stride over document order (no sampling randomness — the
     // twin-run must see the same set).
-    let donor_stride = donor
-        .positions
-        .len()
-        .div_ceil(POINT_COUNT_MAX)
-        .max(1);
-    let point_set: Vec<[f32; 3]> = aligned
-        .iter()
-        .step_by(donor_stride)
-        .copied()
-        .collect();
+    let donor_stride = donor.positions.len().div_ceil(POINT_COUNT_MAX).max(1);
+    let point_set: Vec<[f32; 3]> = aligned.iter().step_by(donor_stride).copied().collect();
     let grid = PointGrid::new(&point_set);
 
     let mut positions = Vec::with_capacity(rig_body.positions.len());
@@ -285,8 +275,14 @@ mod tests {
         ];
         let (conformed, record) =
             proportion_locked_conform(&rig, &donor, &set_with_bands(), &regions);
-        assert!(record.moved_vertices > 0, "some vertices must follow the donor");
-        assert!(record.locked_vertices > 0, "some vertices must hold the lock");
+        assert!(
+            record.moved_vertices > 0,
+            "some vertices must follow the donor"
+        );
+        assert!(
+            record.locked_vertices > 0,
+            "some vertices must hold the lock"
+        );
         // A vertex at the hip band (ring at y = 0.54*1.75 =
         // ring 4 of 8 intervals... rings sit at k/8*1.75; the
         // ring nearest the hip fraction keeps its rig x.
@@ -298,15 +294,16 @@ mod tests {
         }
         // A bust-band vertex on the +x face moves outward
         // toward the wider donor.
-        let bust_moved = rig_positions
-            .iter()
-            .zip(conformed.positions.iter())
-            .any(|(before, after)| {
-                let fraction = before[1] / 1.75;
-                (fraction - 0.72).abs() <= BUST_BAND_H
-                    && before[0] > 0.19
-                    && after[0] > before[0] + 0.05
-            });
+        let bust_moved =
+            rig_positions
+                .iter()
+                .zip(conformed.positions.iter())
+                .any(|(before, after)| {
+                    let fraction = before[1] / 1.75;
+                    (fraction - 0.72).abs() <= BUST_BAND_H
+                        && before[0] > 0.19
+                        && after[0] > before[0] + 0.05
+                });
         assert!(bust_moved, "bust-band vertices must follow the donor");
     }
 }

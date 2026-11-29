@@ -42,13 +42,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod battery;
 pub mod blender;
 pub mod census;
-pub mod battery;
 pub mod conform;
-pub mod facestate;
 pub mod disposition;
 pub mod error;
+pub mod facestate;
 pub mod frameselect;
 pub mod gates;
 pub mod generate;

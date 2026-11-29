@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::blender;
 use crate::error::{MeshfitError, Result};
 use crate::gates::GateEntry;
-use crate::proc::{run_bounded, STAGE_DEADLINE_MS};
+use crate::proc::{STAGE_DEADLINE_MS, run_bounded};
 use crate::targetset::TargetSet;
 
 /// Canonical bones the battery table poses. Mirrors the stage
@@ -141,10 +141,11 @@ pub fn run_battery(
         detail: err.to_string(),
     })?;
     let map_path = work_dir.join("bone-map.json");
-    let map_json = serde_json::to_string_pretty(&bone_map_for_set(set))
-        .map_err(|err| MeshfitError::GlbStructure {
+    let map_json = serde_json::to_string_pretty(&bone_map_for_set(set)).map_err(|err| {
+        MeshfitError::GlbStructure {
             detail: err.to_string(),
-        })?;
+        }
+    })?;
     std::fs::write(&map_path, map_json).map_err(|err| MeshfitError::Io {
         path: map_path.to_string_lossy().into_owned(),
         detail: err.to_string(),
@@ -163,12 +164,17 @@ pub fn run_battery(
         ],
     );
     let output = run_bounded("blender-battery", &argv, STAGE_DEADLINE_MS)?;
-    if output.exit_code != Some(0) {
+    // Blender exits 0 even when the stage script raises, so a
+    // zero exit is not evidence of success: the sidecar's
+    // existence is. A missing sidecar is a stage failure and
+    // reports the stderr tail.
+    if output.exit_code != Some(0) || !sidecar_path.exists() {
         return Err(MeshfitError::Subprocess {
             tool: "blender-battery",
             detail: format!(
-                "exit {:?}; stderr tail: {}",
+                "exit {:?}, sidecar present: {}; stderr tail: {}",
                 output.exit_code,
+                sidecar_path.exists(),
                 output.stderr.chars().rev().take(400).collect::<String>()
             ),
         });
@@ -196,7 +202,10 @@ pub fn judge_battery(candidate: &BatteryRecord, envelope: &BatteryRecord) -> Gat
             .iter()
             .find(|pose| pose.pose == envelope_pose.pose)
         else {
-            failures.push(format!("pose {} absent on the candidate", envelope_pose.pose));
+            failures.push(format!(
+                "pose {} absent on the candidate",
+                envelope_pose.pose
+            ));
             continue;
         };
         let (Some(candidate_delta), Some(envelope_delta)) = (
@@ -206,7 +215,10 @@ pub fn judge_battery(candidate: &BatteryRecord, envelope: &BatteryRecord) -> Gat
             failures.push(format!(
                 "pose {} unmeasured on the candidate ({})",
                 envelope_pose.pose,
-                candidate_pose.status.as_deref().unwrap_or("no area recorded")
+                candidate_pose
+                    .status
+                    .as_deref()
+                    .unwrap_or("no area recorded")
             ));
             continue;
         };
@@ -273,8 +285,14 @@ mod tests {
 
     #[test]
     fn envelope_judgement_passes_an_equal_candidate() {
-        let envelope = record(vec![pose("rest", Some(0.0)), pose("LeftLeg_90", Some(-0.5))]);
-        let candidate = record(vec![pose("rest", Some(0.0)), pose("LeftLeg_90", Some(-0.55))]);
+        let envelope = record(vec![
+            pose("rest", Some(0.0)),
+            pose("LeftLeg_90", Some(-0.5)),
+        ]);
+        let candidate = record(vec![
+            pose("rest", Some(0.0)),
+            pose("LeftLeg_90", Some(-0.55)),
+        ]);
         let entry = judge_battery(&candidate, &envelope);
         assert_eq!(entry.status, "pass", "{}", entry.detail);
     }
@@ -288,7 +306,10 @@ mod tests {
         ]);
         // Rest area 10 -> tolerance 0.2; a loss of 1.0 vs 0.5
         // exceeds it, and Spine1_35 is missing entirely.
-        let candidate = record(vec![pose("rest", Some(0.0)), pose("LeftLeg_90", Some(-1.0))]);
+        let candidate = record(vec![
+            pose("rest", Some(0.0)),
+            pose("LeftLeg_90", Some(-1.0)),
+        ]);
         let entry = judge_battery(&candidate, &envelope);
         assert_eq!(entry.status, "fail");
         assert!(entry.detail.contains("LeftLeg_90"), "{}", entry.detail);

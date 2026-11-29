@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 use crate::census::{FreezeRecord, FrozenInput};
 use crate::disposition::DispositionPlan;
 use crate::error::{MeshfitError, Result};
-use crate::gates::{GateEntry, GateRecord, census_export, census_export_for_set, judge_m1, judge_m2};
+use crate::gates::{
+    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1, judge_m2,
+};
 use crate::geom::{self, MeshPart};
 use crate::glb::GlbDocument;
 use crate::glb_build::BinSink;
@@ -353,7 +355,13 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         .map(|(_, parent)| *parent)
         .collect();
     let timer = StageTimer::start();
-    let export_doc = build_export(conformed_body, &fit, &canonical_parents, &transfer, &carried);
+    let export_doc = build_export(
+        conformed_body,
+        &fit,
+        &canonical_parents,
+        &transfer,
+        &carried,
+    );
     let export_bytes = export_doc.to_bytes();
     let export_sha256 = sha256_hex(&export_bytes);
     timer.stop(&mut timings, "S6");
@@ -563,10 +571,32 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     );
     timer.stop(&mut timings, "M1");
 
+    // M2 compares shape in a shared space: the donor body is
+    // pre-aligned onto the rig body's bounds (W-2: bounds-min
+    // translation + uniform height scale — the same numeric
+    // registration the conform applied) before the Chamfer is
+    // sampled. Without it the distance would measure the
+    // donor's native frame, not its shape.
     let timer = StageTimer::start();
+    let (rig_bounds_min, rig_bounds_max) = crate::geom::bounds(&rig_body.data.positions);
+    let (donor_bounds_min, donor_bounds_max) = crate::geom::bounds(&donor_body.data.positions);
+    let donor_scale = (rig_bounds_max[1] - rig_bounds_min[1]).max(1e-9)
+        / (donor_bounds_max[1] - donor_bounds_min[1]).max(1e-9);
+    let donor_aligned: Vec<[f32; 3]> = donor_body
+        .data
+        .positions
+        .iter()
+        .map(|point| {
+            [
+                rig_bounds_min[0] + (point[0] - donor_bounds_min[0]) * donor_scale,
+                rig_bounds_min[1] + (point[1] - donor_bounds_min[1]) * donor_scale,
+                rig_bounds_min[2] + (point[2] - donor_bounds_min[2]) * donor_scale,
+            ]
+        })
+        .collect();
     let m2_measurement = measure::measure_chamfer(
         (&conformed_body.data.positions, &conformed_body.data.indices),
-        (&donor_body.data.positions, &donor_body.data.indices),
+        (&donor_aligned, &donor_body.data.indices),
     );
     let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
     timer.stop(&mut timings, "M2");

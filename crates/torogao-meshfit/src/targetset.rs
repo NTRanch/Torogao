@@ -129,9 +129,11 @@ impl TargetSet {
             }
             seen_names.push(name.as_str());
             let node_index = skin.joint_nodes[slot];
-            let info = nodes.get(node_index).ok_or_else(|| MeshfitError::GlbStructure {
-                detail: format!("joint {name} node {node_index} missing"),
-            })?;
+            let info = nodes
+                .get(node_index)
+                .ok_or_else(|| MeshfitError::GlbStructure {
+                    detail: format!("joint {name} node {node_index} missing"),
+                })?;
             let world_position = geom::transform_point(&info.world, [0.0, 0.0, 0.0]);
             // Parent joint = nearest ancestor node that is itself
             // a joint of this skin.

@@ -145,12 +145,10 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
 }
 
 fn cmd_targetset(args: &[String]) -> CliResult<()> {
-    let path = args
-        .first()
-        .ok_or("usage: meshfit targetset <rig.glb>")?;
+    let path = args.first().ok_or("usage: meshfit targetset <rig.glb>")?;
     let frozen = intake_file(path, "not a generator output")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&frozen)
-        .map_err(|err| err.to_string())?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&frozen).map_err(|err| err.to_string())?;
     print_json(&set)
 }
 
@@ -168,9 +166,12 @@ fn merged_geometry(frozen: &torogao_meshfit::census::FrozenInput) -> (Vec<[f32; 
 fn cmd_proportions(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
-    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let donor = intake_file(
+        flag(&flags, "donor")?,
+        "generator output (frozen at intake)",
+    )?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let fraction = |suffix: &str| -> CliResult<f32> {
         set.joints
             .iter()
@@ -261,9 +262,12 @@ fn joint_fractions(
 fn cmd_regions(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
-    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let donor = intake_file(
+        flag(&flags, "donor")?,
+        "generator output (frozen at intake)",
+    )?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let fractions = joint_fractions(&set)?;
     let (rig_positions, rig_indices) = merged_geometry(&rig);
     let (donor_positions, donor_indices) = merged_geometry(&donor);
@@ -291,10 +295,8 @@ fn cmd_regions(args: &[String]) -> CliResult<()> {
         }
     };
     let screen = torogao_meshfit::regions::screen_donor(front, back, side);
-    let regions = torogao_meshfit::regions::disposition_regions(
-        &proportions,
-        &stage1_from_flags(&flags)?,
-    );
+    let regions =
+        torogao_meshfit::regions::disposition_regions(&proportions, &stage1_from_flags(&flags)?);
     print_json(&serde_json::json!({
         "screen": screen,
         "regions": regions,
@@ -305,9 +307,12 @@ fn cmd_regions(args: &[String]) -> CliResult<()> {
 fn cmd_conform(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
-    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let donor = intake_file(
+        flag(&flags, "donor")?,
+        "generator output (frozen at intake)",
+    )?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let fractions = joint_fractions(&set)?;
     let (rig_positions, rig_indices) = merged_geometry(&rig);
     let (donor_positions, donor_indices) = merged_geometry(&donor);
@@ -316,10 +321,8 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
         (&rig_positions, &rig_indices),
         &fractions,
     );
-    let regions = torogao_meshfit::regions::disposition_regions(
-        &proportions,
-        &stage1_from_flags(&flags)?,
-    );
+    let regions =
+        torogao_meshfit::regions::disposition_regions(&proportions, &stage1_from_flags(&flags)?);
     let rig_body = rig
         .parts
         .iter()
@@ -404,8 +407,8 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
         .transpose()
         .map_err(|_| "--units-per-metre is not a number".to_string())?
         .unwrap_or(1.0);
-    let target_set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let target_set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let inputs = torogao_meshfit::pipeline::TargetPipelineInputs {
         donor,
         rig,
@@ -441,8 +444,8 @@ fn cmd_battery(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig_path = flag(&flags, "rig")?;
     let rig = intake_file(rig_path, "not a generator output")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let record = torogao_meshfit::battery::run_battery(
         std::path::Path::new(rig_path),
         std::path::Path::new(flag(&flags, "out-dir")?),
@@ -465,8 +468,8 @@ fn cmd_battery(args: &[String]) -> CliResult<()> {
 fn cmd_facestate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
-    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
-        .map_err(|err| err.to_string())?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let report = torogao_meshfit::facestate::measure_facestate(&rig, &set);
     match flags.get("--compare") {
         None => print_json(&report),
@@ -542,7 +545,9 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
-        eprintln!("usage: meshfit <intake|run|frames|meshroom-probe|generate> ...");
+        eprintln!(
+            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|conform|battery|facestate|frames|meshroom-probe|generate> ..."
+        );
         return ExitCode::from(1);
     };
     let rest = &args[1..];
