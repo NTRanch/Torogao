@@ -23,6 +23,13 @@
 //! - Parameter application order is the record's file order, and all
 //!   iteration in this crate is over vectors in file order, so two
 //!   runs of the same scene in fresh processes are byte-identical.
+//! - Visibility is driver state layered over the record: a per-node
+//!   mask (default all-visible, persistent across frames) plus
+//!   model-declared swap groups from the estate `EXT_SECT`
+//!   extension (`ai.qompass.torogao.swap-groups`), whose selector
+//!   parameters choose exactly one visible member per group. With
+//!   no mask changes and no groups declared, evaluation and
+//!   rendering are unchanged.
 //!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
@@ -42,5 +49,5 @@ pub mod texture;
 pub use error::RigError;
 pub use eval::Evaluator;
 pub use inp::load_inp;
-pub use model::Puppet;
+pub use model::{Puppet, SwapGroup};
 pub use render::{Canvas, Placement, render_frame, render_onto};

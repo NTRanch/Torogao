@@ -62,6 +62,7 @@ fn main() -> ExitCode {
         "bindings": census.bindings,
         "textures": census.textures,
         "extensions": model.extensions,
+        "swap_groups": model.swap_groups.len(),
         "dropped_texture_slots": model.dropped_texture_slots,
         "dropped_unsupported_bindings": model.dropped_unsupported_bindings,
         "skipped_bindings": model.skipped_bindings,

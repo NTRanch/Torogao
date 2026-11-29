@@ -19,7 +19,8 @@ use crate::error::RigError;
 use crate::math::{Vec2, Vec3};
 use crate::model::{
     Binding, BindingKind, BindingValues, Composite, Drawable, InterpolateMode, Mask, MaskMode,
-    Mesh, Node, NodeKind, Param, Part, PhysicsMapMode, PhysicsNode, Puppet, TransformOffset,
+    Mesh, Node, NodeKind, Param, Part, PhysicsMapMode, PhysicsNode, Puppet, SwapGroup,
+    TransformOffset,
 };
 use crate::texture::{DecodeStats, decode_texture};
 
@@ -59,7 +60,11 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
 
     let mut cursor = json_end;
     let (textures, stats) = read_textures(bytes, &mut cursor)?;
-    let extensions = read_extensions(bytes, &mut cursor)?;
+    let extension_data = read_extensions(bytes, &mut cursor)?;
+    let extensions: Vec<String> = extension_data
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
 
     let root = payload
         .as_object()
@@ -71,6 +76,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
     let mut nodes = builder.parse_nodes(root)?;
     let params = builder.parse_params(root, &nodes)?;
     builder.apply_pending(&mut nodes, &params)?;
+    let swap_groups = parse_swap_groups(&extension_data, &nodes, &params)?;
 
     let (name, version) = parse_meta(root);
     let (pixels_per_meter, gravity) = parse_physics_globals(root);
@@ -83,6 +89,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
         params,
         textures,
         extensions,
+        swap_groups,
         dropped_texture_slots: builder.dropped_texture_slots,
         dropped_unsupported_bindings: builder.dropped_unsupported_bindings,
         skipped_bindings: builder.skipped_bindings,
@@ -135,15 +142,18 @@ fn read_textures(
     Ok((textures, stats))
 }
 
-/// Read the optional EXT_SECT section, returning vendor names.
-fn read_extensions(bytes: &[u8], cursor: &mut usize) -> Result<Vec<String>, RigError> {
+/// Read the optional EXT_SECT section, returning (name,
+/// payload) pairs in file order. Vendor payloads are carried
+/// verbatim; only the estate swap-group section is interpreted
+/// (see `parse_swap_groups`).
+fn read_extensions(bytes: &[u8], cursor: &mut usize) -> Result<Vec<(String, Vec<u8>)>, RigError> {
     if bytes.get(*cursor..*cursor + 8) != Some(b"EXT_SECT") {
         return Ok(Vec::new());
     }
     *cursor += 8;
     let count = be_u32(bytes, *cursor)? as usize;
     *cursor += 4;
-    let mut names = Vec::with_capacity(count.min(1024));
+    let mut entries = Vec::with_capacity(count.min(1024));
     for _ in 0..count {
         let name_len = be_u32(bytes, *cursor)? as usize;
         *cursor += 4;
@@ -151,16 +161,172 @@ fn read_extensions(bytes: &[u8], cursor: &mut usize) -> Result<Vec<String>, RigE
             .checked_add(name_len)
             .filter(|&end| end <= bytes.len())
             .ok_or_else(|| RigError::new("TRG-INP-002", "extension name overruns input"))?;
-        names.push(String::from_utf8_lossy(&bytes[*cursor..name_end]).into_owned());
+        let name = String::from_utf8_lossy(&bytes[*cursor..name_end]).into_owned();
         *cursor = name_end;
         let payload_len = be_u32(bytes, *cursor)? as usize;
         *cursor += 4;
-        *cursor = cursor
+        let payload_end = cursor
             .checked_add(payload_len)
             .filter(|&end| end <= bytes.len())
             .ok_or_else(|| RigError::new("TRG-INP-002", "extension payload overruns input"))?;
+        entries.push((name, bytes[*cursor..payload_end].to_vec()));
+        *cursor = payload_end;
     }
-    Ok(names)
+    Ok(entries)
+}
+
+/// The estate swap-group extension section name. EXT_SECT
+/// vendor names are reverse-domain in the corpus
+/// (`com.inochi2d.creator.FlipConfig`); the estate's is
+/// `ai.qompass.torogao.swap-groups`.
+pub const SWAP_GROUPS_EXTENSION: &str = "ai.qompass.torogao.swap-groups";
+/// Swap-group count cap.
+const SWAP_GROUPS_MAX: usize = 256;
+/// Members-per-group cap.
+const SWAP_GROUP_MEMBERS_MAX: usize = 1024;
+
+/// Parse and validate the estate swap-group declarations,
+/// resolving member node names and the selector parameter name
+/// to arena indices. The payload is JSON:
+///
+/// ```json
+/// {"version": 1, "groups": [{"name": "face",
+///   "selector": "ParamFace",
+///   "members": ["face01", "face02", null]}]}
+/// ```
+///
+/// A `null` member is the declared empty member (selecting it
+/// shows no member). Unknown JSON keys are ignored, so the
+/// payload can grow additively inside version 1. Validation
+/// is loud, per the importer's discipline: malformed payloads
+/// (TRG-EXT-001), unresolved member/selector references
+/// (TRG-EXT-002), and semantic violations — a vec2 selector,
+/// a node claimed by two groups (TRG-EXT-003) — are typed
+/// refusals, never counted drops: a swap group is estate
+/// machinery, not reference data.
+fn parse_swap_groups(
+    extension_data: &[(String, Vec<u8>)],
+    nodes: &[Node],
+    params: &[Param],
+) -> Result<Vec<SwapGroup>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == SWAP_GROUPS_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(Vec::new());
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.swap-groups section",
+        ));
+    }
+    let malformed =
+        |why: String| RigError::new("TRG-EXT-001", format!("swap-groups payload: {why}"));
+    let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
+    let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
+    let doc = doc
+        .as_object()
+        .ok_or_else(|| malformed("root is not an object".to_owned()))?;
+    match doc.get("version").and_then(Value::as_u64) {
+        Some(1) => {}
+        _ => return Err(malformed("\"version\" must be 1".to_owned())),
+    }
+    let group_values = doc
+        .get("groups")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"groups\" must be an array".to_owned()))?;
+    if group_values.len() > SWAP_GROUPS_MAX {
+        return Err(malformed("group count exceeds cap".to_owned()));
+    }
+    let mut groups: Vec<SwapGroup> = Vec::with_capacity(group_values.len());
+    // Node arena index -> claiming group index.
+    let mut claimed: Vec<Option<usize>> = vec![None; nodes.len()];
+    for group_value in group_values {
+        let group_obj = group_value
+            .as_object()
+            .ok_or_else(|| malformed("group is not an object".to_owned()))?;
+        let name = group_obj
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| malformed("group without a non-empty \"name\"".to_owned()))?;
+        if groups.iter().any(|g| g.name == name) {
+            return Err(malformed(format!("duplicate group name '{name}'")));
+        }
+        let selector_name = group_obj
+            .get("selector")
+            .and_then(Value::as_str)
+            .ok_or_else(|| malformed(format!("group '{name}' without a \"selector\"")))?;
+        let selector = params
+            .iter()
+            .position(|p| p.name == selector_name)
+            .ok_or_else(|| {
+                RigError::new(
+                    "TRG-EXT-002",
+                    format!("swap group '{name}' selector param '{selector_name}' not found"),
+                )
+            })?;
+        if params[selector].is_vec2 {
+            return Err(RigError::new(
+                "TRG-EXT-003",
+                format!(
+                    "swap group '{name}' selector param '{selector_name}' is vec2; \
+                     selectors are scalar"
+                ),
+            ));
+        }
+        let member_values = group_obj
+            .get("members")
+            .and_then(Value::as_array)
+            .ok_or_else(|| malformed(format!("group '{name}' without a \"members\" array")))?;
+        if member_values.len() < 2 {
+            return Err(malformed(format!(
+                "group '{name}' has fewer than two members"
+            )));
+        }
+        if member_values.len() > SWAP_GROUP_MEMBERS_MAX {
+            return Err(malformed(format!(
+                "group '{name}' member count exceeds cap"
+            )));
+        }
+        let group_index = groups.len();
+        let mut members: Vec<Option<usize>> = Vec::with_capacity(member_values.len());
+        for member_value in member_values {
+            if member_value.is_null() {
+                members.push(None);
+                continue;
+            }
+            let member_name = member_value.as_str().ok_or_else(|| {
+                malformed(format!(
+                    "group '{name}' member is neither a node name nor null"
+                ))
+            })?;
+            let node = nodes
+                .iter()
+                .position(|n| n.name == member_name)
+                .ok_or_else(|| {
+                    RigError::new(
+                        "TRG-EXT-002",
+                        format!("swap group '{name}' member node '{member_name}' not found"),
+                    )
+                })?;
+            if claimed[node].is_some() {
+                return Err(RigError::new(
+                    "TRG-EXT-003",
+                    format!("node '{member_name}' is claimed by more than one swap group"),
+                ));
+            }
+            claimed[node] = Some(group_index);
+            members.push(Some(node));
+        }
+        groups.push(SwapGroup {
+            name: name.to_owned(),
+            selector,
+            members,
+        });
+    }
+    Ok(groups)
 }
 
 /// Meta fields: (name, version), both tolerant of absence.

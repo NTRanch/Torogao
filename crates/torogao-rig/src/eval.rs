@@ -12,6 +12,19 @@
 //!
 //! All iteration is in file order over vectors, so evaluation is
 //! byte-reproducible across fresh processes.
+//!
+//! Visibility is driver state layered over the record, never
+//! record state (the record's per-node `enabled` flag stays
+//! unconsulted, as in the reference evaluation): a per-node
+//! driver mask, default all-visible, plus the model's declared
+//! swap groups, whose selector parameters choose exactly one
+//! visible member per group. Effective visibility — mask AND
+//! group selection AND every ancestor visible — is recomputed
+//! from the frame's parameter values at each evaluation, so it
+//! is a pure function of the frame's inputs: seeking to a frame
+//! reproduces its draw lists exactly, unlike physics. The
+//! driver mask itself persists across `begin_frame`, like
+//! physics state; only `set_node_visible` changes it.
 
 use std::f32::consts::PI;
 use std::ops::{Add, Mul, Sub};
@@ -90,6 +103,8 @@ pub struct Evaluator {
     has_physics: bool,
     draw_root: Vec<usize>,
     draw_children: Vec<(usize, Vec<usize>)>,
+    driver_mask: Vec<bool>,
+    visible: Vec<bool>,
 }
 
 impl Evaluator {
@@ -125,12 +140,15 @@ impl Evaluator {
             zsort_abs: vec![0.0; model.nodes.len()],
             physics,
             has_physics,
+            driver_mask: vec![true; model.nodes.len()],
+            visible: vec![true; model.nodes.len()],
             model,
             draw_root: Vec::new(),
             draw_children: Vec::new(),
         };
         evaluator.apply_all_params();
         evaluator.update_transforms();
+        evaluator.refresh_visibility();
         evaluator.update_draw_lists();
         evaluator
     }
@@ -192,6 +210,7 @@ impl Evaluator {
             self.apply_all_params();
             self.update_transforms();
         }
+        self.refresh_visibility();
         self.update_draw_lists();
     }
 
@@ -255,6 +274,66 @@ impl Evaluator {
         &self.draw_children
     }
 
+    /// Set the driver visibility mask for one node and rebuild
+    /// the draw lists immediately, so a host poking a part sees
+    /// the change without waiting for the next frame. The mask
+    /// persists across `begin_frame`; it is host state, not
+    /// frame state. Masking a non-drawable node (a group, a
+    /// physics node) affects only its subtree: physics keeps
+    /// stepping and writing its parameter either way.
+    pub fn set_node_visible(&mut self, node: usize, visible: bool) {
+        self.driver_mask[node] = visible;
+        self.refresh_visibility();
+        self.update_draw_lists();
+    }
+
+    /// Set the driver visibility mask for a node by name.
+    pub fn set_node_visible_by_name(&mut self, name: &str, visible: bool) -> Result<(), RigError> {
+        let index = self
+            .model
+            .node_index(name)
+            .ok_or_else(|| RigError::new("TRG-EVAL-002", format!("unknown node '{name}'")))?;
+        self.set_node_visible(index, visible);
+        Ok(())
+    }
+
+    /// Effective visibility of a node from the latest
+    /// evaluation: driver mask AND swap-group selection AND
+    /// every ancestor visible. Draw lists contain exactly the
+    /// drawables for which this is true, and the rasterizer
+    /// consults it for mask sources, so a hidden part neither
+    /// draws nor stamps mask coverage.
+    pub fn node_visible(&self, node: usize) -> bool {
+        self.visible[node]
+    }
+
+    /// Recompute effective visibility from the current
+    /// parameter values and the driver mask. Runs in file
+    /// order (parents precede children in the arena, so one
+    /// pass resolves the ancestor rule).
+    fn refresh_visibility(&mut self) {
+        let mut group_ok = vec![true; self.model.nodes.len()];
+        for group in &self.model.swap_groups {
+            let selected = selected_member(
+                &self.model.params[group.selector],
+                self.values[group.selector],
+                group.members.len(),
+            );
+            for (i, member) in group.members.iter().enumerate() {
+                if i != selected {
+                    if let Some(node) = member {
+                        group_ok[*node] = false;
+                    }
+                }
+            }
+        }
+        for index in 0..self.model.nodes.len() {
+            let parent = self.model.nodes[index].parent;
+            let parent_ok = parent.is_none_or(|p| self.visible[p]);
+            self.visible[index] = self.driver_mask[index] && group_ok[index] && parent_ok;
+        }
+    }
+
     fn apply_all_params(&mut self) {
         for index in 0..self.model.params.len() {
             apply_param(&self.model, &mut self.working, index, self.values[index]);
@@ -283,6 +362,9 @@ impl Evaluator {
         let mut children: Vec<(usize, Vec<usize>)> = Vec::new();
         for (index, node) in self.model.nodes.iter().enumerate() {
             if !node.is_drawable() {
+                continue;
+            }
+            if !self.visible[index] {
                 continue;
             }
             match nearest_composite_ancestor(&self.model, index) {
@@ -346,6 +428,38 @@ fn nearest_composite_ancestor(model: &Puppet, mut index: usize) -> Option<usize>
         index = parent;
     }
     None
+}
+
+/// The member a swap-group selector value chooses. The value
+/// is clamped to the parameter's range, normalized across it,
+/// and mapped to the nearest member index: a value exactly
+/// halfway between two members selects the higher one
+/// (round-half-up). A non-finite value selects member 0. Pure
+/// and total — no input panics, no NaN escapes. With the usual
+/// authoring (range [0, n-1], stepped integer keys) the mapping
+/// is the identity on member indices.
+fn selected_member(param: &Param, raw_value: Vec2, member_count: usize) -> usize {
+    debug_assert!(member_count >= 2);
+    let (min, max) = (param.min.x, param.max.x);
+    let value = if raw_value.x.is_finite() {
+        raw_value.x
+    } else {
+        min
+    };
+    let value = clamp_range(value, min, max);
+    if max == min || member_count <= 1 {
+        return 0;
+    }
+    let t = (value - min) / (max - min);
+    let scaled = t * (member_count - 1) as f32;
+    let index = (scaled + 0.5).floor();
+    if index <= 0.0 {
+        0
+    } else if index >= (member_count - 1) as f32 {
+        member_count - 1
+    } else {
+        index as usize
+    }
 }
 
 /// Clamp with a possibly inverted authored range (falls back to the
@@ -770,6 +884,7 @@ mod tests {
             params: vec![param],
             textures: Vec::new(),
             extensions: Vec::new(),
+            swap_groups: Vec::new(),
             dropped_texture_slots: 0,
             dropped_unsupported_bindings: 0,
             skipped_bindings: 0,
