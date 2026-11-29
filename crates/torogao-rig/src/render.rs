@@ -268,6 +268,13 @@ impl Rasterizer<'_> {
         let mut value = vec![starts_lit; self.width * self.height];
         let threshold = drawable.mask_threshold.clamp(0.0, 1.0);
         for mask in &drawable.masks {
+            if !self.evaluator.node_visible(mask.source) {
+                // A hidden mask source stamps no coverage: an
+                // unselected swap variant (or a driver-masked
+                // part) must not leak into the frame through a
+                // mask it sources.
+                continue;
+            }
             let model = self.evaluator.model();
             let NodeKind::Part(source_part) = &model.nodes[mask.source].kind else {
                 // A composite mask source panics in the reference GL
