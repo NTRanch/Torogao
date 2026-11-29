@@ -1,0 +1,119 @@
+# wai-manga-panel/1 — manga panel generation route (R-3).
+name = "wai-manga-panel"
+version = "1"
+lane = "nsfw"
+class = "production"
+purpose = "NSFW manga/doujin panel art from a page SPEC (MoonDeep First Milk proof tranche, 2026-11-28). Modes are parameter sets of one workflow: txt2img (graph.json), img2img and ipadapter (variants/). wai originates here (D-1525 generator of record on the factory surface)."
+driver = "generate_panels.py build_workflow(...) — local-manga-pages skill pipeline (primo proof copy byte-identical)"
+driver_sha256 = "3a1636a0d671e53d9dc7c18a9c3fad0a5c51f72c6df281398c50a842eb240d8a"
+capture = "builder capture with verbatim gen blocks from the proof SPEC page-001.json (sha256 c8a7fe2333fd1945afc319aeaef6c3f1d6f60574bf33910f13279e0262a9ba93): txt2img = panel p1 (seed 2026112802), img2img = panel p2 (seed 2026112803, ref wrenna-face.png). The ipadapter variant is p2 plus use_ipadapter at builder defaults; no surviving proof SPEC exercises that mode (M1 census note)."
+graph = "graph.json"
+graph_sha256 = "cfc6b94cc2acea38c8de5e5c4a29a022e4cb668a7b57b7f1e1faa27a7cacbbe0"
+requires_canvas = false
+
+[[parameters]]
+name = "prompt"
+node = "2"
+input = "text"
+kind = "text"
+required = true
+note = "from the page SPEC gen block"
+
+[[parameters]]
+name = "negative"
+node = "3"
+input = "text"
+kind = "text"
+required = true
+note = "from the page SPEC gen block"
+
+[[parameters]]
+name = "seed"
+node = "9"
+input = "seed"
+kind = "int"
+required = true
+note = "fixed per panel in the SPEC (seed discipline of record)"
+
+[[parameters]]
+name = "width"
+node = "4"
+input = "width"
+kind = "int"
+required = false
+note = "txt2img mode only"
+
+[[parameters]]
+name = "height"
+node = "4"
+input = "height"
+kind = "int"
+required = false
+note = "txt2img mode only"
+
+[[parameters]]
+name = "denoise"
+node = "9"
+input = "denoise"
+kind = "float"
+required = false
+note = "img2img/ipadapter modes; SPEC gen.denoise"
+
+[[parameters]]
+name = "ref_image"
+node = "6"
+input = "image"
+kind = "reference_image"
+required = false
+note = "img2img/ipadapter modes: the reference artefact (keeper portrait / prior panel), bound by hash"
+
+[[parameters]]
+name = "ipadapter_weight"
+node = "7"
+input = "weight"
+kind = "float"
+required = false
+note = "ipadapter mode only; builder default 0.75"
+
+[[parameters]]
+name = "filename_prefix"
+node = "11"
+input = "filename_prefix"
+kind = "string"
+required = true
+note = "driver-derived: manga_ + panel_id"
+
+[[variants]]
+name = "img2img"
+file = "variants/img2img.json"
+sha256 = "2ad3ed432fe9f4451469c772eee450d50af3093e5fec7e259f2d93ae10e56790"
+
+[[variants]]
+name = "ipadapter"
+file = "variants/ipadapter.json"
+sha256 = "4079668d850f22759de73edf3c06ae71db7aad54d470097224a03af8165f4237"
+
+[[artefacts]]
+role = "checkpoint"
+file = "WAI.safetensors"
+sha256 = "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04"
+bytes = 6938040682
+path = "~/.HF/models/strobe-gen/WAI.safetensors"
+resolved_file = "waiIllustriousSDXL_v170.safetensors"
+note = "the graph binds the name WAI.safetensors (the generate_panels.py CKPT constant), the strobe-gen symlink to resolved_file; the registry binds this hash, never the name (C1 section 5)"
+
+[[artefacts]]
+role = "ipadapter_model"
+file = "ip-adapter-plus_sdxl_vit-h.safetensors"
+sha256 = "3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581"
+bytes = 847517512
+path = "~/.HF/models/conditioning/ipadapter/ip-adapter-plus_sdxl_vit-h.safetensors"
+note = "ipadapter variant only; loaded by IPAdapterUnifiedLoader preset PLUS (high strength), not a graph input"
+
+[[artefacts]]
+role = "clip_vision"
+file = "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+sha256 = "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030"
+bytes = 2528373448
+path = "~/.HF/models/conditioning/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+note = "ipadapter variant only; loaded by IPAdapterUnifiedLoader preset, not a graph input"

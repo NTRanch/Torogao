@@ -1,0 +1,9 @@
+core_only = false
+
+[[packs]]
+name = "ComfyUI_IPAdapter_plus"
+manifest_sha256 = "d98b2320b07602cbf2e3c04a5bb6ba503f404864d866fd0ffd8de0dac4c469bd"
+git_head = "a0f451a5113cf9becb0847b92884cb10cbdec0ef"
+files = 62
+licence = "GPL-3.0"
+manifest_form = "C1 5.3: sorted lines of <relative path> + per-file SHA-256 over every installed file (__pycache__/*.pyc excluded); manifest_sha256 is the SHA-256 of that text"
