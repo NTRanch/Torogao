@@ -11,12 +11,11 @@ use std::path::Path;
 use torogao_motion_clip::{BoundClip, Clip};
 
 use crate::backend::{DrawFrame, PackedScene, pack_scene};
+use crate::cast::{OutfitMesh, OutfitPlan};
 use crate::error::{RenderError, read_file};
 use crate::model::{Model, load_model};
 use crate::pose::{ArcPose, PrimaChannels, PrimaSkeleton, mesh_weights, parse_clip};
-use crate::setscene::{
-    ArcScene, OutfitSelection, PLATE_FRAMES, ProbeData, outfit_for_frame, prima_arc_scene,
-};
+use crate::setscene::{ArcScene, PLATE_FRAMES, ProbeData, prima_arc_scene};
 
 /// The bust weight the m100 plates were rendered at
 /// (RECORD.md: canon frames at m = 1.00 ⇒ `Body_Bust_Size`
@@ -146,22 +145,97 @@ impl ArcInputs {
     }
 }
 
+/// The Prima outfit swap group, declared as data: the show's
+/// outfit plan (`0:1,90:2` — the same plan text the cast route
+/// parses) selects which of the two outfit meshes draws on a
+/// plate frame; every other mesh always draws. This is the
+/// declared form of the rule `setscene::outfit_for_frame`
+/// hardcodes as a frame threshold. The gate test below proves
+/// the declared rule reproduces the hardcoded selections
+/// frame-for-frame — the condition under which the hardcoded
+/// rule retired from this route (PLAN.md §4, tranche 2).
+pub fn outfit_swap_plan() -> OutfitPlan {
+    OutfitPlan::parse("0:1,90:2").expect("the show's outfit plan is a fixed, valid input")
+}
+
 /// Which character meshes draw on a plate frame: Body and
-/// Hair always; the two outfit meshes follow the show's
-/// outfit plan.
+/// Hair always; the two outfit meshes follow the declared
+/// outfit swap group.
 pub fn visible_meshes(model: &Model, frame: u32) -> Vec<bool> {
-    let selection = outfit_for_frame(frame);
-    model
-        .meshes
+    let names: Vec<&str> = model.meshes.iter().map(|mesh| mesh.name.as_str()).collect();
+    visibility_for_names(&names, frame)
+}
+
+/// The per-name visibility rule behind [`visible_meshes`],
+/// factored out so the frame-for-frame gate exercises the
+/// production rule without a loaded model.
+fn visibility_for_names(names: &[&str], frame: u32) -> Vec<bool> {
+    let selected = outfit_swap_plan().mesh_for_frame(frame);
+    names
         .iter()
-        .map(|mesh| {
-            if mesh.name.ends_with("_OutfitEnd") {
-                selection == OutfitSelection::OutfitEnd
-            } else if mesh.name.ends_with("_Outfit") {
-                selection == OutfitSelection::Outfit
+        .map(|name| {
+            if name.ends_with("_OutfitEnd") {
+                selected == OutfitMesh::OutfitEnd
+            } else if name.ends_with("_Outfit") {
+                selected == OutfitMesh::Outfit
             } else {
                 true
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::setscene::OutfitSelection;
+
+    /// The retired hardcoded rule, copied verbatim from
+    /// `visible_meshes` as it stood before the swap group was
+    /// declared as data (its selection came from
+    /// `setscene::outfit_for_frame`). This is the control the
+    /// declared rule must match, frame for frame.
+    fn legacy_visibility_for_names(names: &[&str], frame: u32) -> Vec<bool> {
+        let selection = crate::setscene::outfit_for_frame(frame);
+        names
+            .iter()
+            .map(|name| {
+                if name.ends_with("_OutfitEnd") {
+                    selection == OutfitSelection::OutfitEnd
+                } else if name.ends_with("_Outfit") {
+                    selection == OutfitSelection::Outfit
+                } else {
+                    true
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn declared_outfit_group_matches_hardcoded_rule_frame_for_frame() {
+        // Representative names: the two group members, the
+        // always-visible meshes, and near-miss suffixes that
+        // must stay always-visible on both rules.
+        let names = [
+            "Prima_Body",
+            "Prima_Hair",
+            "Prima_Outfit",
+            "Prima_OutfitEnd",
+            "Prima_OutfitEnd2",
+            "Other_OutfitX",
+            "Outfit",
+        ];
+        for frame in 0..1000u32 {
+            assert_eq!(
+                visibility_for_names(&names, frame),
+                legacy_visibility_for_names(&names, frame),
+                "frame {frame}"
+            );
+        }
+        // The swap lands exactly on the plan boundary.
+        let at_89 = visibility_for_names(&names, 89);
+        let at_90 = visibility_for_names(&names, 90);
+        assert!(at_89[2] && !at_89[3], "frame 89: Outfit member");
+        assert!(!at_90[2] && at_90[3], "frame 90: OutfitEnd member");
+    }
 }

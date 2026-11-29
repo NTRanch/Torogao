@@ -378,6 +378,25 @@ pub struct Param {
     pub bindings: Vec<Binding>,
 }
 
+/// One model-declared swap group: an ordered set of mutually
+/// exclusive member nodes of which exactly one is visible at a
+/// time, selected by a scalar parameter. Declared by the estate
+/// `EXT_SECT` extension (`ai.qompass.torogao.swap-groups`) and
+/// resolved to arena indices at import; the evaluator enforces
+/// the exactly-one-visible invariant, never the clip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwapGroup {
+    /// Group name from the declaration (unique per model).
+    pub name: String,
+    /// Arena index of the selector parameter. Always scalar
+    /// (vec2 selectors refuse at import).
+    pub selector: usize,
+    /// Member node arena indices in declaration order; `None`
+    /// is the declared empty member — selecting it shows no
+    /// member (presence-only parts, e.g. a tear piece).
+    pub members: Vec<Option<usize>>,
+}
+
 /// A fully parsed puppet record.
 #[derive(Debug, Clone)]
 pub struct Puppet {
@@ -397,6 +416,10 @@ pub struct Puppet {
     pub textures: Vec<Texture>,
     /// Vendor extension names from `EXT_SECT`, in file order.
     pub extensions: Vec<String>,
+    /// Model-declared swap groups from the estate `EXT_SECT`
+    /// extension, resolved to arena indices at import. Empty
+    /// for records without the section.
+    pub swap_groups: Vec<SwapGroup>,
     /// Import accounting: texture slots beyond albedo that carried
     /// the null marker (u32::MAX) and were dropped (albedo is the
     /// only slot the evaluator samples).
