@@ -20,6 +20,13 @@ mkdir -p $B/gate1-a2e
 # The A6000 (SM 8.6) is CUDA device 0 under this mask; both TRT
 # engines (Mark + A2E) were built for it under the same recipe.
 export CUDA_VISIBLE_DEVICES=1
+# Device-order pin (2026-11-29, A2E follow-on): CUDA default order
+# (FASTEST_FIRST) enumerates the A6000 as index 0 and the 4070 as
+# index 1 on this box, so the mask alone selects the 4070. PCI_BUS_ID
+# order makes index 1 the A6000 (04:00.0), which is what the mask
+# intends. Without this, prep built a 0-byte engine on the 4070
+# (tactics needed 9-12 GB > 7.8 GB) and the run died downstream.
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
 $B/runner/a2e_a2f_run \
   --bundle $B/sdk/_data/generated/audio2face-sdk/samples/data/mark/model.json \
   --a2e-model $A2E_MODEL \

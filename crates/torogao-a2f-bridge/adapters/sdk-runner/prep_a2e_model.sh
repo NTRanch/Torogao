@@ -22,6 +22,13 @@ for f in network.onnx network_info.json model_config.json trt_info.json model.js
 done
 export PYTHONPATH="$B/sdk/audio2x-common/scripts:$B/sdk/audio2emotion-sdk/scripts${PYTHONPATH:+:$PYTHONPATH}"
 export CUDA_VISIBLE_DEVICES=1
+# Device-order pin (2026-11-29, A2E follow-on): CUDA default order
+# (FASTEST_FIRST) enumerates the A6000 as index 0 and the 4070 as
+# index 1 on this box, so the mask alone selects the 4070. PCI_BUS_ID
+# order makes index 1 the A6000 (04:00.0), which is what the mask
+# intends. Without this, prep built a 0-byte engine on the 4070
+# (tactics needed 9-12 GB > 7.8 GB) and the run died downstream.
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
 cd $B/sdk/audio2emotion-sdk/scripts
 $PYTHON gen_sample_data.py
 OUT=$B/sdk/_data/generated/audio2emotion-sdk/samples/model
