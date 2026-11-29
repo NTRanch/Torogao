@@ -30,6 +30,12 @@
 //!   parameters choose exactly one visible member per group. With
 //!   no mask changes and no groups declared, evaluation and
 //!   rendering are unchanged.
+//! - Model-declared constraints from the estate `EXT_SECT`
+//!   extension (`ai.qompass.torogao.constraints`) — copy/ride and
+//!   analytic two-bone IK — run as a stateless pass after every
+//!   transform update: a pure function of the frame's inputs, so
+//!   seeking reproduces a frame exactly. With no constraints
+//!   declared, evaluation is unchanged.
 //!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
@@ -49,5 +55,5 @@ pub mod texture;
 pub use error::RigError;
 pub use eval::Evaluator;
 pub use inp::load_inp;
-pub use model::{Puppet, SwapGroup};
+pub use model::{Constraint, IkConstraint, IkTarget, Puppet, RideConstraint, SwapGroup};
 pub use render::{Canvas, Placement, render_frame, render_onto};
