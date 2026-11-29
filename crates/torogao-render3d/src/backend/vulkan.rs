@@ -37,7 +37,7 @@ use ash::vk;
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    DrawFrame, PackedScene, RenderBackend, RenderedFrame, SkinnedMesh, light_view_proj,
+    DrawFrame, OutputMode, PackedScene, RenderBackend, RenderedFrame, SkinnedMesh, light_view_proj,
     piece_draw_data,
 };
 use crate::error::RenderError;
@@ -74,10 +74,22 @@ struct Uniforms {
     /// x: head joint index (-1 = face branch off),
     /// y: SDF softness, z: Family B albedo-texture flag
     /// (1 = the scene carries a shared base-colour
-    /// texture), w: reserved.
+    /// texture), w: output mode (0 = display transform,
+    /// 1 = linear light-group contribution pass).
     toon1: [f32; 4],
     head_forward: [f32; 4],
     head_right: [f32; 4],
+    // Light-group reception (v2). Appended after the
+    // v1 block: shaders declaring only the prefix (set,
+    // depth, outline) stay legal, as with the toon
+    // extension above. Four classes per vec4, one u32
+    // per class holding its 16-bit reception mask.
+    reception: [[u32; 4]; 4],
+    /// x: the sun's light group, y: the fill's (the
+    /// ambient group is 0 by definition). Carried as
+    /// data beside the energies; the backend performs
+    /// no selection with them.
+    light_groups: [f32; 4],
 }
 
 #[repr(C)]
@@ -1088,6 +1100,28 @@ impl RenderBackend for VulkanBackend {
         // independent of the toon branch — set it from the
         // packed scene either way.
         toon1[2] = if scene.albedos.is_empty() { 0.0 } else { 1.0 };
+        // Light groups: the output mode rides the slot
+        // the toon extension reserved for it (toon1.w);
+        // the display path writes 0.0 there, exactly what
+        // the slot carried before the extension existed.
+        toon1[3] = match scene.output_mode {
+            OutputMode::Display => 0.0,
+            OutputMode::Linear => 1.0,
+        };
+        // Reception (v2): the packet's per-class masks
+        // and the lights' group ids ride beside the
+        // energies as data. The default table (every
+        // bit set) leaves every shader factor 1.0.
+        let mut reception = [[0_u32; 4]; 4];
+        for (class, mask) in scene.reception.iter().enumerate() {
+            reception[class / 4][class % 4] = u32::from(*mask);
+        }
+        let light_groups = [
+            f32::from(scene.sun_group),
+            f32::from(scene.fill_group),
+            0.0,
+            0.0,
+        ];
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1100,6 +1134,8 @@ impl RenderBackend for VulkanBackend {
             toon1,
             head_forward,
             head_right,
+            reception,
+            light_groups,
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(

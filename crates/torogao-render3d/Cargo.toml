@@ -39,3 +39,11 @@ path = "src/bin/cast.rs"
 [[bin]]
 name = "render3d-toon-still"
 path = "src/bin/toon_still.rs"
+
+[[bin]]
+name = "render3d-light-groups"
+path = "src/bin/light_groups.rs"
+
+[[bin]]
+name = "render3d-light-groups-v2"
+path = "src/bin/light_groups_v2.rs"
