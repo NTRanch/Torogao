@@ -1,0 +1,165 @@
+zonos3-cli: using zac-keep2.gguf found next to model: gguf/zac-keep2.gguf
+zonos3: CPU_REPACK weights: 30 tensors, 405.0 MiB
+repack: repack tensor blk.1.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_down_exps.weight with q4_0_8x8
+zonos3: backend = CPU | 13th Gen Intel(R) Core(TM) i7-13620H; loaded 190 tensors, 0.58 GiB
+generate(kv): 81 decode steps in 0.718s = 112.8 frames/s, RTF=0.133
+zac: loaded 225 mossdual_istft tensors on CPU (10 MOSS layers, head keep2_plain)
+zac: H=85 eos=74 -> 74 frames, 217560 samples = 4.93s, rms=0.1589 peak=0.7798, decode 1.25s (RTF 0.253)
+zac: wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-1.wav
+tts: "I know exactly how this works, Lux. It does not work on me." -> prompt [23, 11] (speaker_rows=1, silence_prefill=3), max=450, sampling, kv-cache, cfg=1
+tts: 82 frames, eos_frame=74
+  frame0: 1918 928 3544 3796 4097 4097 4097 4097 4097 4097
+wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-1.wav
+zonos3-cli: using zac-keep2.gguf found next to model: gguf/zac-keep2.gguf
+zonos3: CPU_REPACK weights: 30 tensors, 405.0 MiB
+repack: repack tensor blk.1.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_down_exps.weight with q4_0_8x8
+zonos3: backend = CPU | 13th Gen Intel(R) Core(TM) i7-13620H; loaded 190 tensors, 0.58 GiB
+generate(kv): 85 decode steps in 0.681s = 124.8 frames/s, RTF=0.120
+zac: loaded 225 mossdual_istft tensors on CPU (10 MOSS layers, head keep2_plain)
+zac: H=89 eos=78 -> 78 frames, 229320 samples = 5.20s, rms=0.1542 peak=0.7847, decode 1.25s (RTF 0.240)
+zac: wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-2.wav
+tts: "I read the whole syllabus. Twice. I am completely immune." -> prompt [26, 11] (speaker_rows=1, silence_prefill=3), max=450, sampling, kv-cache, cfg=1
+tts: 86 frames, eos_frame=78
+  frame0: 1918 746 3544 234 4097 4097 4097 4097 4097 4097
+wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-2.wav
+zonos3-cli: using zac-keep2.gguf found next to model: gguf/zac-keep2.gguf
+zonos3: CPU_REPACK weights: 30 tensors, 405.0 MiB
+repack: repack tensor blk.1.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_down_exps.weight with q4_0_8x8
+zonos3: backend = CPU | 13th Gen Intel(R) Core(TM) i7-13620H; loaded 190 tensors, 0.58 GiB
+generate(kv): 55 decode steps in 0.499s = 110.2 frames/s, RTF=0.136
+zac: loaded 225 mossdual_istft tensors on CPU (10 MOSS layers, head keep2_plain)
+zac: H=59 eos=48 -> 48 frames, 141120 samples = 3.20s, rms=0.1414 peak=0.8564, decode 0.79s (RTF 0.246)
+zac: wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-3.wav
+tts: "Still... not... working..." -> prompt [16, 11] (speaker_rows=1, silence_prefill=3), max=450, sampling, kv-cache, cfg=1
+tts: 56 frames, eos_frame=48
+  frame0: 1918 928 3544 234 4097 4097 4097 4097 4097 4097
+wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-3.wav
+zonos3-cli: using zac-keep2.gguf found next to model: gguf/zac-keep2.gguf
+zonos3: CPU_REPACK weights: 30 tensors, 405.0 MiB
+repack: repack tensor blk.1.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.1.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.2.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.3.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.4.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.5.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.6.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.7.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.8.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.9.ffn_down_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_gate_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_up_exps.weight with q4_0_8x8
+repack: repack tensor blk.10.ffn_down_exps.weight with q4_0_8x8
+zonos3: backend = CPU | 13th Gen Intel(R) Core(TM) i7-13620H; loaded 190 tensors, 0.58 GiB
+generate(kv): 46 decode steps in 0.417s = 110.3 frames/s, RTF=0.136
+zac: loaded 225 mossdual_istft tensors on CPU (10 MOSS layers, head keep2_plain)
+zac: H=50 eos=39 -> 39 frames, 114660 samples = 2.60s, rms=0.1270 peak=0.5419, decode 0.66s (RTF 0.253)
+zac: wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-4.wav
+tts: "Yes. I am listening now." -> prompt [14, 11] (speaker_rows=1, silence_prefill=3), max=450, sampling, kv-cache, cfg=1
+tts: 47 frames, eos_frame=39
+  frame0: 1918 928 3544 234 4097 4097 4097 4097 4097 4097
+wrote /home/phaedrus/.local/share/pax/hv-proof-scene-20261129/wt/hv-proof-scene/audio/prima-line-4.wav
+VOICE-DONE

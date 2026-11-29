@@ -1,0 +1,25 @@
+[package]
+name = "torogao-trial-ui"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "Torogao native trial viewer: a Cubism-Viewer-style freeform trial surface for torogao's native models — INP puppets via torogao-rig (Mode A) and GLB rigs with torogao-motion-clip/2 clips via torogao-render3d (Mode B). Preview only: the crate has no save/export/write path for models, clips, or curves; its only writes are its own shot/scratch outputs."
+
+# Standalone-workspace marker (the torogao-creator-ui
+# precedent): builds and gates on the trial-viewer lane's
+# branch; a merge-time integration patch adds it to the
+# workspace member list and drops this section.
+[workspace]
+
+[dependencies]
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+torogao-render3d = { path = "../torogao-render3d" }
+torogao-rig = { path = "../torogao-rig" }
+
+[build-dependencies]
+slint-build = "=1.19.1"
