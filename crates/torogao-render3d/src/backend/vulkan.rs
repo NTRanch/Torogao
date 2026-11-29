@@ -37,7 +37,7 @@ use ash::vk;
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    DrawFrame, PackedScene, RenderBackend, RenderedFrame, SkinnedMesh, light_view_proj,
+    DrawFrame, OutputMode, PackedScene, RenderBackend, RenderedFrame, SkinnedMesh, light_view_proj,
     piece_draw_data,
 };
 use crate::error::RenderError;
@@ -74,7 +74,8 @@ struct Uniforms {
     /// x: head joint index (-1 = face branch off),
     /// y: SDF softness, z: Family B albedo-texture flag
     /// (1 = the scene carries a shared base-colour
-    /// texture), w: reserved.
+    /// texture), w: output mode (0 = display transform,
+    /// 1 = linear light-group contribution pass).
     toon1: [f32; 4],
     head_forward: [f32; 4],
     head_right: [f32; 4],
@@ -1088,6 +1089,14 @@ impl RenderBackend for VulkanBackend {
         // independent of the toon branch — set it from the
         // packed scene either way.
         toon1[2] = if scene.albedos.is_empty() { 0.0 } else { 1.0 };
+        // Light groups: the output mode rides the slot
+        // the toon extension reserved for it (toon1.w);
+        // the display path writes 0.0 there, exactly what
+        // the slot carried before the extension existed.
+        toon1[3] = match scene.output_mode {
+            OutputMode::Display => 0.0,
+            OutputMode::Linear => 1.0,
+        };
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),

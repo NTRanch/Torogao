@@ -105,6 +105,19 @@ pub struct PackedMaterial {
     pub alpha_overlay: bool,
 }
 
+/// What the character shader writes at the end of the
+/// frame: the display transform (AgX + sRGB encode) for
+/// a finished frame, or the raw linear colour for a
+/// light-group contribution pass. Passes must stay
+/// linear: the display transform is nonlinear, so it is
+/// applied once, after the passes are summed (see
+/// `crate::lightgroups`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputMode {
+    Display,
+    Linear,
+}
+
 /// The whole scene as packets.
 #[derive(Debug, Clone)]
 pub struct PackedScene {
@@ -130,10 +143,18 @@ pub struct PackedScene {
     pub albedos: Vec<ToonImage>,
     /// Direction to the sun + energy in w.
     pub sun: [f32; 4],
+    /// The sun's light group (see `crate::lightgroups`:
+    /// group 0 is the ambient group by definition, group
+    /// 1 the default for untagged lights).
+    pub sun_group: u8,
     /// Direction to the fill + energy in w.
     pub fill: [f32; 4],
+    /// The fill's light group.
+    pub fill_group: u8,
     /// World (ambient) colour.
     pub world: [f32; 4],
+    /// Frame output mode (display vs linear pass).
+    pub output_mode: OutputMode,
     /// Camera position, world space.
     pub camera_pos: [f32; 4],
     /// Background clear colour — the world colour through
@@ -365,13 +386,20 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
             scene.sun.to_light.z as f32,
             scene.sun.energy,
         ],
+        // Light groups: pack_scene authors no tags, so
+        // both lights land in the default group and the
+        // frame renders display-transformed, exactly as
+        // before the extension existed.
+        sun_group: crate::lightgroups::DEFAULT_GROUP,
         fill: [
             scene.fill.to_light.x as f32,
             scene.fill.to_light.y as f32,
             scene.fill.to_light.z as f32,
             scene.fill.energy,
         ],
+        fill_group: crate::lightgroups::DEFAULT_GROUP,
         world: [scene.world[0], scene.world[1], scene.world[2], 1.0],
+        output_mode: OutputMode::Display,
         camera_pos: [
             camera_pos.x as f32,
             camera_pos.y as f32,

@@ -23,7 +23,8 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
                 // z: outline width (m), w: rim strength
     vec4 toon1; // x: head joint index (-1 = face branch
                 // off), y: SDF softness, z: Family B
-                // albedo-texture flag, w: reserved
+                // albedo-texture flag, w: output mode
+                // (0 = display, 1 = linear pass)
     vec4 head_forward; // xyz: head-local forward axis
     vec4 head_right;   // xyz: head-local right axis
 } u;
@@ -185,5 +186,11 @@ void main() {
     float alpha = push.overlay > 0.5
         ? clamp(albedo_texel.a * push.base_color.a, 0.0, 1.0)
         : 1.0;
-    out_colour = vec4(display_transform(linear), alpha);
+    // Light-group contribution passes (toon1.w = 1)
+    // write the linear colour untouched: the display
+    // transform is nonlinear, so the composite applies
+    // it once, after the passes are summed. The display
+    // path (toon1.w = 0) is unchanged.
+    vec3 out_rgb = u.toon1.w > 0.5 ? linear : display_transform(linear);
+    out_colour = vec4(out_rgb, alpha);
 }
