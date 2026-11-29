@@ -208,6 +208,284 @@ fn cmd_proportions(args: &[String]) -> CliResult<()> {
     }))
 }
 
+fn parse_kv_f32(text: &str) -> CliResult<std::collections::HashMap<String, f32>> {
+    let mut map = std::collections::HashMap::new();
+    for pair in text.split(',') {
+        let (key, value) = pair
+            .split_once('=')
+            .ok_or_else(|| format!("expected k=v pair, got {pair}"))?;
+        map.insert(
+            key.to_string(),
+            value
+                .parse::<f32>()
+                .map_err(|_| format!("{value} is not a number"))?,
+        );
+    }
+    Ok(map)
+}
+
+fn stage1_from_flags(
+    flags: &std::collections::HashMap<String, String>,
+) -> CliResult<torogao_meshfit::regions::ViewStage1> {
+    match flags.get("--stage1") {
+        None => Ok(torogao_meshfit::regions::ViewStage1::default()),
+        Some(text) => {
+            let map = parse_kv_f32(text)?;
+            Ok(torogao_meshfit::regions::ViewStage1 {
+                shoulder: map.get("shoulder").copied(),
+                bust: map.get("bust").copied(),
+                hip: map.get("hip").copied(),
+            })
+        }
+    }
+}
+
+fn joint_fractions(
+    set: &torogao_meshfit::targetset::TargetSet,
+) -> CliResult<torogao_meshfit::measure::JointFractions> {
+    let fraction = |suffix: &str| -> CliResult<f32> {
+        set.joints
+            .iter()
+            .find(|joint| joint.name == suffix || joint.name.ends_with(&format!(":{suffix}")))
+            .map(|joint| joint.height_fraction)
+            .ok_or_else(|| format!("rig has no joint *:{suffix}"))
+    };
+    Ok(torogao_meshfit::measure::JointFractions {
+        shoulder: (fraction("LeftShoulder")? + fraction("RightShoulder")?) / 2.0,
+        hip: fraction("Hips")?,
+        bust: fraction("Spine2")?,
+        hand: (fraction("LeftHand")? + fraction("RightHand")?) / 2.0,
+    })
+}
+
+fn cmd_regions(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let fractions = joint_fractions(&set)?;
+    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (donor_positions, donor_indices) = merged_geometry(&donor);
+    let proportions = torogao_meshfit::measure::measure_proportions(
+        (&donor_positions, &donor_indices),
+        (&rig_positions, &rig_indices),
+        &fractions,
+    );
+    let (front, back, side) = match flags.get("--iou") {
+        Some(text) => {
+            let map = parse_kv_f32(text)?;
+            (
+                *map.get("front").ok_or("--iou needs front=")?,
+                *map.get("back").ok_or("--iou needs back=")?,
+                *map.get("side").ok_or("--iou needs side=")?,
+            )
+        }
+        None => {
+            let identity = torogao_meshfit::measure::measure_identity(
+                (&donor_positions, &donor_indices),
+                (&rig_positions, &rig_indices),
+                &[],
+            );
+            (identity.front_iou, identity.back_iou, identity.side_iou)
+        }
+    };
+    let screen = torogao_meshfit::regions::screen_donor(front, back, side);
+    let regions = torogao_meshfit::regions::disposition_regions(
+        &proportions,
+        &stage1_from_flags(&flags)?,
+    );
+    print_json(&serde_json::json!({
+        "screen": screen,
+        "regions": regions,
+        "proportions": proportions,
+    }))
+}
+
+fn cmd_conform(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let donor = intake_file(flag(&flags, "donor")?, "generator output (frozen at intake)")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let fractions = joint_fractions(&set)?;
+    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (donor_positions, donor_indices) = merged_geometry(&donor);
+    let proportions = torogao_meshfit::measure::measure_proportions(
+        (&donor_positions, &donor_indices),
+        (&rig_positions, &rig_indices),
+        &fractions,
+    );
+    let regions = torogao_meshfit::regions::disposition_regions(
+        &proportions,
+        &stage1_from_flags(&flags)?,
+    );
+    let rig_body = rig
+        .parts
+        .iter()
+        .filter(|part| part.data.joints.is_some())
+        .max_by_key(|part| part.data.positions.len())
+        .ok_or("rig has no skinned part to conform")?;
+    let donor_body = donor
+        .parts
+        .iter()
+        .max_by_key(|part| part.data.positions.len())
+        .ok_or("donor has no parts")?;
+    let (conformed, record) = torogao_meshfit::conform::proportion_locked_conform(
+        &rig_body.data,
+        &donor_body.data,
+        &set,
+        &regions,
+    );
+    // Serialize the conformed body as a single-part GLB.
+    let mut sink = torogao_meshfit::glb_build::BinSink::new();
+    let position_accessor = sink.accessor_vec3(&conformed.positions);
+    let normal_accessor = conformed
+        .normals
+        .as_ref()
+        .map(|normals| sink.accessor_vec3(normals));
+    let uv_accessor = conformed.uvs.as_ref().map(|uvs| sink.accessor_vec2(uvs));
+    let index_accessor = sink.accessor_indices(&conformed.indices);
+    let mut attributes = serde_json::json!({ "POSITION": position_accessor });
+    if let Some(accessor) = normal_accessor {
+        attributes["NORMAL"] = serde_json::json!(accessor);
+    }
+    if let Some(accessor) = uv_accessor {
+        attributes["TEXCOORD_0"] = serde_json::json!(accessor);
+    }
+    let bin_length = sink.bin().len();
+    let document = serde_json::json!({
+        "asset": { "version": "2.0", "generator": "torogao-meshfit conform" },
+        "scene": 0,
+        "scenes": [{ "nodes": [0] }],
+        "nodes": [{ "name": "conformed-body", "mesh": 0 }],
+        "meshes": [{
+            "name": "conformed-body",
+            "primitives": [{ "attributes": attributes, "indices": index_accessor }],
+        }],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors(),
+    });
+    let glb = torogao_meshfit::glb::GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    };
+    io_write(flag(&flags, "out")?, &glb.to_bytes())?;
+    io_write(
+        flag(&flags, "record-out")?,
+        serde_json::to_string_pretty(&serde_json::json!({
+            "conform": record,
+            "regions": regions,
+            "proportions": proportions,
+        }))
+        .map_err(|err| err.to_string())?
+        .as_bytes(),
+    )?;
+    print_json(&record)
+}
+
+fn cmd_run_target(args: &[String]) -> CliResult<u8> {
+    let flags = parse_flags(args);
+    let donor = intake_file(
+        flag(&flags, "donor")?,
+        "generator output (frozen at intake)",
+    )?;
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let conformed = match flags.get("--conformed") {
+        Some(path) => Some(intake_file(path, "proportion-locked conform output")?),
+        None => None,
+    };
+    let plan: DispositionPlan = serde_json::from_slice(&io_read(flag(&flags, "plan")?)?)
+        .map_err(|err| format!("plan JSON: {err}"))?;
+    let units_per_metre = flags
+        .get("--units-per-metre")
+        .map(|value| value.parse::<f32>())
+        .transpose()
+        .map_err(|_| "--units-per-metre is not a number".to_string())?
+        .unwrap_or(1.0);
+    let target_set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let inputs = torogao_meshfit::pipeline::TargetPipelineInputs {
+        donor,
+        rig,
+        target_set,
+        plan,
+        conformed,
+        units_per_metre,
+    };
+    let output = if flags.contains_key("--twin") {
+        torogao_meshfit::pipeline::twin_check_target(&inputs)
+    } else {
+        torogao_meshfit::pipeline::run_pipeline_target(&inputs)
+    }
+    .map_err(|err| err.to_string())?;
+    io_write(flag(&flags, "out")?, &output.export_bytes)?;
+    io_write(
+        flag(&flags, "manifest")?,
+        serde_json::to_string_pretty(&output.manifest)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    io_write(
+        flag(&flags, "gates")?,
+        serde_json::to_string_pretty(&output.gates)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    print_json(&output.gates)?;
+    Ok(if output.gates.no_failures() { 0 } else { 2 })
+}
+
+fn cmd_battery(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let rig_path = flag(&flags, "rig")?;
+    let rig = intake_file(rig_path, "not a generator output")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let record = torogao_meshfit::battery::run_battery(
+        std::path::Path::new(rig_path),
+        std::path::Path::new(flag(&flags, "out-dir")?),
+        std::path::Path::new(flag(&flags, "sidecar")?),
+        &set,
+    )
+    .map_err(|err| err.to_string())?;
+    match flags.get("--envelope") {
+        None => print_json(&record),
+        Some(envelope_path) => {
+            let envelope: torogao_meshfit::battery::BatteryRecord =
+                serde_json::from_slice(&io_read(envelope_path)?)
+                    .map_err(|err| format!("envelope JSON: {err}"))?;
+            let entry = torogao_meshfit::battery::judge_battery(&record, &envelope);
+            print_json(&serde_json::json!({ "battery": record, "m3": entry }))
+        }
+    }
+}
+
+fn cmd_facestate(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let set = torogao_meshfit::targetset::TargetSet::from_rig(&rig)
+        .map_err(|err| err.to_string())?;
+    let report = torogao_meshfit::facestate::measure_facestate(&rig, &set);
+    match flags.get("--compare") {
+        None => print_json(&report),
+        Some(other_path) => {
+            let other = intake_file(other_path, "not a generator output")?;
+            let other_set = torogao_meshfit::targetset::TargetSet::from_rig(&other)
+                .map_err(|err| err.to_string())?;
+            let other_report = torogao_meshfit::facestate::measure_facestate(&other, &other_set);
+            let findings =
+                torogao_meshfit::facestate::compare_facestate(&report, &other_report, 0.25);
+            print_json(&serde_json::json!({
+                "report": report,
+                "compared_against": other_report.artefact_sha256,
+                "findings": findings,
+            }))
+        }
+    }
+}
+
 fn cmd_frames(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let directory = args
@@ -272,6 +550,11 @@ fn main() -> ExitCode {
         "intake" => cmd_intake(rest).map(|()| 0),
         "targetset" => cmd_targetset(rest).map(|()| 0),
         "proportions" => cmd_proportions(rest).map(|()| 0),
+        "regions" => cmd_regions(rest).map(|()| 0),
+        "conform" => cmd_conform(rest).map(|()| 0),
+        "run-target" => cmd_run_target(rest),
+        "battery" => cmd_battery(rest).map(|()| 0),
+        "facestate" => cmd_facestate(rest).map(|()| 0),
         "run" => cmd_run(rest),
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),

@@ -11,6 +11,11 @@ Battery (torogao A10.1): elbow, knee, shoulder, hip, spine at
 the angles below, both sides where the skeleton is bilateral.
 
 Usage: --rig rigged.glb --out-dir battery/ --sidecar m3.json
+       [--bone-map map.json]  (canonical -> rig joint name;
+       per-character rigs carry their own name space — the
+       Phase 2 target set's prefix — so the driver maps the
+       battery table onto the rig's names and the sidecar
+       records both)
 """
 
 import json
@@ -82,6 +87,10 @@ def main():
     rig_path = require(flags, "rig")
     out_dir = require(flags, "out-dir")
     sidecar_path = require(flags, "sidecar")
+    bone_map = {}
+    if "bone-map" in flags:
+        with open(flags["bone-map"], encoding="utf-8") as handle:
+            bone_map = json.load(handle)
     os.makedirs(out_dir, exist_ok=True)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -108,13 +117,18 @@ def main():
         for pose_bone in armature.pose.bones:
             pose_bone.rotation_mode = "XYZ"
             pose_bone.rotation_euler = (0.0, 0.0, 0.0)
+        rig_bone_name = None
         if bone_name is not None:
-            if bone_name not in armature.pose.bones:
-                records.append({"pose": label, "status": f"missing bone {bone_name}"})
+            rig_bone_name = bone_map.get(bone_name, bone_name)
+            if rig_bone_name not in armature.pose.bones:
+                records.append({
+                    "pose": label, "bone": bone_name, "rig_bone": rig_bone_name,
+                    "status": f"missing bone {rig_bone_name}",
+                })
                 continue
             rotation = [0.0, 0.0, 0.0]
             rotation[axis] = math.radians(degrees)
-            armature.pose.bones[bone_name].rotation_euler = rotation
+            armature.pose.bones[rig_bone_name].rotation_euler = rotation
         bpy.context.view_layer.update()
         stats = mesh_stats()
         if label == "rest":
@@ -124,6 +138,7 @@ def main():
         records.append({
             "pose": label,
             "bone": bone_name,
+            "rig_bone": rig_bone_name,
             "degrees": degrees,
             "render": scene.render.filepath,
             "surface_area": stats["surface_area"],

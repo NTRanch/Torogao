@@ -44,6 +44,9 @@
 
 pub mod blender;
 pub mod census;
+pub mod battery;
+pub mod conform;
+pub mod facestate;
 pub mod disposition;
 pub mod error;
 pub mod frameselect;
@@ -58,6 +61,7 @@ pub mod morphs;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
+pub mod regions;
 pub mod skeleton;
 pub mod spatial;
 pub mod targetset;
