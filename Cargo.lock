@@ -4434,6 +4434,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-a2f-bridge"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "torogao-app"
 version = "0.4.0"
 dependencies = [

@@ -1,0 +1,16 @@
+[package]
+name = "torogao-a2f-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Editor-neutral bridge from NVIDIA Audio2Face-3D (MIT SDK; models under the NVIDIA Open Model License) to baked facial curve sets: an ARKit-52-named torogao-facecurves/1 core with Blender, Unreal and Unity adapters. The neural model proposes at authoring time; the baked curve set is the shipping artifact."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_a2f_bridge"
+path = "src/lib.rs"
