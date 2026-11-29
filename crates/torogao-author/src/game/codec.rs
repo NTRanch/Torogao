@@ -18,13 +18,14 @@ use crate::codec::{
 use crate::game::model::{
     AppearanceDef, AppearanceEntry, AppearanceKind, AppearanceSlot, AppearanceValue, Atom,
     CharacterDef, ChoiceDef, ChoiceOption, ChoiceOrigin, ChoiceTarget, Clock, ClockField, CmpOp,
-    ConditionDef, ContentEntry, DialogueLine, Direction, EffectSetDef, EndingDef, Expr, FlagDef,
-    FlagEdge, FlagScope, GalleryEntryDef, GalleryUnlock, Game, Lifetime, Migration, OfferDef,
-    Overflow, Presentation, Repetition, RngStreamDef, SaveContextPolicy, SaveSchema,
-    SceneBindingDef, SceneDef, SceneExitDef, ScheduleDef, ScheduleOverride, ScheduleSlot,
-    SlotHolds, StatDef, StatInitial, StatKind, StatScope, TableDef, TableOutcome, TableWeight,
-    ThreadDef, ThreadInterludeDef, ThreadMessage, TierDef, TriggerDef, TriggerKind, ValueDef,
-    VisualStateDef,
+    ConditionDef, ContentEntry, DialogueLine, Direction, EffectSetDef, EndingDef, Expr,
+    FailCeilingDef, FailCeilingGain, FlagDef, FlagEdge, FlagScope, GalleryEntryDef, GalleryUnlock,
+    Game, InteractionCell, InteractionDef, InteractionNode, Lifetime, MarkerCategory, MarkerClear,
+    MarkerDef, Migration, OfferDef, Overflow, Presentation, Repetition, RngStreamDef,
+    SaveContextPolicy, SaveSchema, SceneBindingDef, SceneDef, SceneExitDef, ScheduleDef,
+    ScheduleOverride, ScheduleSlot, SlotHolds, StatDef, StatInitial, StatKind, StatScope, TableDef,
+    TableOutcome, TableWeight, ThreadDef, ThreadInterludeDef, ThreadMessage, TierDef, TriggerDef,
+    TriggerKind, ValueDef, VisualStateDef,
 };
 use crate::refusal::{Refusal, RefusalClass, refuse};
 use crate::ron::Ron;
@@ -221,7 +222,145 @@ pub(crate) fn game_to_ron(game: &Game) -> Ron {
             Ron::List(game.threads.iter().map(thread_to_ron).collect()),
         );
     }
+    // The P2-8 interaction surface is absent-means-absent the
+    // same way: a project with no grids keeps its exact bytes.
+    if !game.interactions.is_empty() {
+        insert_field(
+            &mut fields,
+            "scenes",
+            "interactions",
+            Ron::List(game.interactions.iter().map(interaction_to_ron).collect()),
+        );
+    }
+    // The P2-9 fail-ceiling surface is absent-means-absent
+    // the same way.
+    if !game.fail_ceilings.is_empty() {
+        insert_field(
+            &mut fields,
+            "flags",
+            "fail_ceilings",
+            Ron::List(game.fail_ceilings.iter().map(fail_ceiling_to_ron).collect()),
+        );
+    }
+    // The P2-12 marker surface is absent-means-absent the
+    // same way.
+    if !game.markers.is_empty() {
+        insert_field(
+            &mut fields,
+            "scenes",
+            "markers",
+            Ron::List(game.markers.iter().map(marker_to_ron).collect()),
+        );
+    }
     record("Game", fields)
+}
+
+fn marker_to_ron(marker: &MarkerDef) -> Ron {
+    record(
+        "Marker",
+        vec![
+            ("id", text(&marker.id)),
+            ("address", text(&marker.address)),
+            (
+                "category",
+                Ron::Ident(
+                    match marker.category {
+                        MarkerCategory::CharacterData => "CharacterData",
+                        MarkerCategory::Location => "Location",
+                        MarkerCategory::Outfit => "Outfit",
+                    }
+                    .to_string(),
+                ),
+            ),
+            (
+                "clear",
+                Ron::Ident(
+                    match marker.clear {
+                        MarkerClear::Finish => "Finish",
+                        MarkerClear::Start => "Start",
+                    }
+                    .to_string(),
+                ),
+            ),
+            ("scene", text(&marker.scene)),
+            (
+                "scope",
+                Ron::Ident(
+                    match marker.scope {
+                        FlagScope::Globals => "Globals",
+                        FlagScope::Run => "Run",
+                    }
+                    .to_string(),
+                ),
+            ),
+        ],
+    )
+}
+
+fn fail_ceiling_to_ron(channel: &FailCeilingDef) -> Ron {
+    record(
+        "FailCeiling",
+        vec![
+            ("id", text(&channel.id)),
+            ("adverse", text(&channel.adverse)),
+            ("ceiling", Ron::Int(channel.ceiling)),
+            ("decay_per_tick", Ron::Int(channel.decay_per_tick)),
+            (
+                "gains",
+                Ron::List(channel.gains.iter().map(fail_ceiling_gain_to_ron).collect()),
+            ),
+            ("scene", text(&channel.scene)),
+        ],
+    )
+}
+
+fn fail_ceiling_gain_to_ron(gain: &FailCeilingGain) -> Ron {
+    record(
+        "FailCeilingGain",
+        vec![
+            ("amount", Ron::Int(gain.amount)),
+            ("event", text(&gain.event)),
+        ],
+    )
+}
+
+fn interaction_to_ron(grid: &InteractionDef) -> Ron {
+    record(
+        "Interaction",
+        vec![
+            ("id", text(&grid.id)),
+            ("cameras", texts(&grid.cameras)),
+            (
+                "cells",
+                Ron::List(grid.cells.iter().map(interaction_cell_to_ron).collect()),
+            ),
+            (
+                "nodes",
+                Ron::List(grid.nodes.iter().map(interaction_node_to_ron).collect()),
+            ),
+            ("scene", text(&grid.scene)),
+            ("tools", texts(&grid.tools)),
+        ],
+    )
+}
+
+fn interaction_node_to_ron(node: &InteractionNode) -> Ron {
+    record(
+        "InteractionNode",
+        vec![("id", text(&node.id)), ("character", text(&node.character))],
+    )
+}
+
+fn interaction_cell_to_ron(cell: &InteractionCell) -> Ron {
+    record(
+        "InteractionCell",
+        vec![
+            ("camera", opt(cell.camera.as_ref(), |id| text(id))),
+            ("node", text(&cell.node)),
+            ("response", opt(cell.response.as_ref(), |id| text(id))),
+            ("tool", text(&cell.tool)),
+        ],
+    )
 }
 
 fn thread_to_ron(thread: &ThreadDef) -> Ron {
@@ -468,6 +607,7 @@ fn atom_to_ron(atom: &Atom) -> Ron {
         Atom::EnterScene { scene } => record("EnterScene", vec![("scene", text(scene))]),
         Atom::FlagClear { flag } => record("FlagClear", vec![("flag", text(flag))]),
         Atom::FlagSet { flag } => record("FlagSet", vec![("flag", text(flag))]),
+        Atom::MarkNew { marker } => record("MarkNew", vec![("marker", text(marker))]),
         Atom::RollTable { table } => record("RollTable", vec![("table", text(table))]),
         Atom::StatAdd {
             character,
@@ -1144,6 +1284,21 @@ pub(crate) fn game_from_ron(value: Ron) -> Result<Game, Refusal> {
         Some(Ron::List(items)) => collect(items, thread_from_ron)?,
         Some(_) => return wrong_type("threads", "a list"),
     };
+    let interactions = match fields.try_take("interactions") {
+        None => Vec::new(),
+        Some(Ron::List(items)) => collect(items, interaction_from_ron)?,
+        Some(_) => return wrong_type("interactions", "a list"),
+    };
+    let fail_ceilings = match fields.try_take("fail_ceilings") {
+        None => Vec::new(),
+        Some(Ron::List(items)) => collect(items, fail_ceiling_from_ron)?,
+        Some(_) => return wrong_type("fail_ceilings", "a list"),
+    };
+    let markers = match fields.try_take("markers") {
+        None => Vec::new(),
+        Some(Ron::List(items)) => collect(items, marker_from_ron)?,
+        Some(_) => return wrong_type("markers", "a list"),
+    };
     let alter_ego_veto = opt_string_absent(&mut fields, "alter_ego_veto")?;
     let tiers = collect(fields.list("tiers")?, tier_from_ron)?;
     let triggers = collect(fields.list("triggers")?, trigger_from_ron)?;
@@ -1177,6 +1332,9 @@ pub(crate) fn game_from_ron(value: Ron) -> Result<Game, Refusal> {
         scene_exits: sorted_scene_exits(scene_exits)?,
         save_schema,
         threads: sorted_unique(threads, "threads", |item| &item.id)?,
+        interactions: sorted_unique(interactions, "interactions", |item| &item.id)?,
+        fail_ceilings: sorted_unique(fail_ceilings, "fail-ceiling channels", |item| &item.id)?,
+        markers: sorted_unique(markers, "markers", |item| &item.id)?,
     };
     fields.done()?;
     Ok(game)
@@ -1253,6 +1411,96 @@ fn sorted_scene_exits(mut items: Vec<SceneExitDef>) -> Result<Vec<SceneExitDef>,
         }
     }
     Ok(items)
+}
+
+fn marker_from_ron(value: Ron) -> Result<MarkerDef, Refusal> {
+    let mut fields = open(value, "Marker")?;
+    let category = match fields.ident("category")?.as_str() {
+        "CharacterData" => MarkerCategory::CharacterData,
+        "Location" => MarkerCategory::Location,
+        "Outfit" => MarkerCategory::Outfit,
+        other => return unknown_variant("category", other),
+    };
+    let clear = match fields.ident("clear")?.as_str() {
+        "Finish" => MarkerClear::Finish,
+        "Start" => MarkerClear::Start,
+        other => return unknown_variant("clear", other),
+    };
+    let scope = match fields.ident("scope")?.as_str() {
+        "Globals" => FlagScope::Globals,
+        "Run" => FlagScope::Run,
+        other => return unknown_variant("scope", other),
+    };
+    let marker = MarkerDef {
+        id: fields.string("id")?,
+        category,
+        address: fields.string("address")?,
+        scope,
+        clear,
+        scene: fields.string("scene")?,
+    };
+    fields.done()?;
+    Ok(marker)
+}
+
+fn fail_ceiling_from_ron(value: Ron) -> Result<FailCeilingDef, Refusal> {
+    let mut fields = open(value, "FailCeiling")?;
+    let channel = FailCeilingDef {
+        id: fields.string("id")?,
+        scene: fields.string("scene")?,
+        ceiling: fields.int("ceiling")?,
+        decay_per_tick: fields.int("decay_per_tick")?,
+        gains: collect(fields.list("gains")?, fail_ceiling_gain_from_ron)?,
+        adverse: fields.string("adverse")?,
+    };
+    fields.done()?;
+    Ok(channel)
+}
+
+fn fail_ceiling_gain_from_ron(value: Ron) -> Result<FailCeilingGain, Refusal> {
+    let mut fields = open(value, "FailCeilingGain")?;
+    let gain = FailCeilingGain {
+        event: fields.string("event")?,
+        amount: fields.int("amount")?,
+    };
+    fields.done()?;
+    Ok(gain)
+}
+
+fn interaction_from_ron(value: Ron) -> Result<InteractionDef, Refusal> {
+    let mut fields = open(value, "Interaction")?;
+    let grid = InteractionDef {
+        id: fields.string("id")?,
+        scene: fields.string("scene")?,
+        tools: as_strings(fields.list("tools")?, "tools")?,
+        nodes: collect(fields.list("nodes")?, interaction_node_from_ron)?,
+        cameras: as_strings(fields.list("cameras")?, "cameras")?,
+        cells: collect(fields.list("cells")?, interaction_cell_from_ron)?,
+    };
+    fields.done()?;
+    Ok(grid)
+}
+
+fn interaction_node_from_ron(value: Ron) -> Result<InteractionNode, Refusal> {
+    let mut fields = open(value, "InteractionNode")?;
+    let node = InteractionNode {
+        id: fields.string("id")?,
+        character: fields.string("character")?,
+    };
+    fields.done()?;
+    Ok(node)
+}
+
+fn interaction_cell_from_ron(value: Ron) -> Result<InteractionCell, Refusal> {
+    let mut fields = open(value, "InteractionCell")?;
+    let cell = InteractionCell {
+        tool: fields.string("tool")?,
+        node: fields.string("node")?,
+        response: fields.opt_string("response")?,
+        camera: fields.opt_string("camera")?,
+    };
+    fields.done()?;
+    Ok(cell)
 }
 
 fn thread_from_ron(value: Ron) -> Result<ThreadDef, Refusal> {
@@ -1700,6 +1948,9 @@ fn atom_from_ron(value: Ron) -> Result<Atom, Refusal> {
         },
         "FlagSet" => Atom::FlagSet {
             flag: fields.string("flag")?,
+        },
+        "MarkNew" => Atom::MarkNew {
+            marker: fields.string("marker")?,
         },
         "RollTable" => Atom::RollTable {
             table: fields.string("table")?,

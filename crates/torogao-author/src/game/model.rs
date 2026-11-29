@@ -114,6 +114,15 @@ pub struct Game {
     /// Message threads, sorted by id. (Serialized only when
     /// non-empty, like `streams`.)
     pub threads: Vec<ThreadDef>,
+    /// Fail-ceiling disturbance channels, sorted by id.
+    /// (Serialized only when non-empty, like `streams`.)
+    pub fail_ceilings: Vec<FailCeilingDef>,
+    /// Unseen-content markers, sorted by id. (Serialized only
+    /// when non-empty, like `streams`.)
+    pub markers: Vec<MarkerDef>,
+    /// Direct-manipulation interaction grids, sorted by id.
+    /// (Serialized only when non-empty, like `streams`.)
+    pub interactions: Vec<InteractionDef>,
     /// Per-character appearance tables, sorted by character
     /// id. (Serialized only when non-empty, like `streams`.)
     pub appearances: Vec<AppearanceDef>,
@@ -220,6 +229,21 @@ impl Game {
     /// The thread with this id.
     pub fn thread(&self, id: &str) -> Option<&ThreadDef> {
         find(&self.threads, id, |item| &item.id)
+    }
+
+    /// The interaction grid with this id.
+    pub fn interaction(&self, id: &str) -> Option<&InteractionDef> {
+        find(&self.interactions, id, |item| &item.id)
+    }
+
+    /// The fail-ceiling channel with this id.
+    pub fn fail_ceiling(&self, id: &str) -> Option<&FailCeilingDef> {
+        find(&self.fail_ceilings, id, |item| &item.id)
+    }
+
+    /// The unseen-content marker with this id.
+    pub fn marker(&self, id: &str) -> Option<&MarkerDef> {
+        find(&self.markers, id, |item| &item.id)
     }
 
     /// The tier bands over this stat, if authored.
@@ -535,6 +559,13 @@ pub enum Atom {
     RollTable {
         /// The table id.
         table: String,
+    },
+    /// Flag an unseen-content marker as new (P2-12): the
+    /// marker joins its partition's flagged set until its
+    /// scene's start/finish clear removes it.
+    MarkNew {
+        /// The marker id.
+        marker: String,
     },
     /// Add an evaluated amount to a stat.
     StatAdd {
@@ -1214,6 +1245,171 @@ pub struct SceneExitDef {
     pub condition: Option<String>,
     /// Effect set applied on traversal.
     pub effect_set: Option<String>,
+}
+
+/// One body node of an interaction grid (P2-8): a GUI node on
+/// a character in the grid's scene — the study's `spr_GUINode_*`
+/// sprites, as a record address (character/scene addresses per
+/// the Phase 2 plan: nodes are character/scene addresses).
+#[derive(Clone, Debug, PartialEq)]
+pub struct InteractionNode {
+    /// Stable id, unique within the grid.
+    pub id: String,
+    /// The character the node sits on: a participant of the
+    /// grid's scene by authoring intent; the gate requires the
+    /// character to exist.
+    pub character: String,
+}
+
+/// One cell of an interaction grid (P2-8): what happens when
+/// one tool is applied to one node — the response effect set
+/// that applies as one transaction, and the camera preset the
+/// presentation frames the response with (the study's
+/// `scr_TabAngle_*` family, as record ids). Either may be
+/// absent: a cell with no response is a presentation-only
+/// touch; a cell with no camera keeps the current framing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InteractionCell {
+    /// The tool id (a member of the grid's tool set).
+    pub tool: String,
+    /// The node id (a member of the grid's node set).
+    pub node: String,
+    /// The response effect set id, when the cell responds.
+    pub response: Option<String>,
+    /// The camera preset id, when the cell reframes.
+    pub camera: Option<String>,
+}
+
+/// A direct-manipulation interaction grid (`interaction_define`,
+/// Phase 2 slice P2-8): the Doujin Fever study's tool-cursor ×
+/// body-node system as records — a tool set, a node set, a
+/// camera-preset set, and the authored cells between them,
+/// played in one scene. At simulation an `interact` input names
+/// a (tool, node) pair: a recorded cell resolves (its response
+/// set applies as one transaction, its camera preset is named
+/// in the trace); an unrecorded pair is a typed no-op. The
+/// study's evidence is census-grade (the pilot build is
+/// YYC-native; behaviour was inventoried, not measured), so the
+/// grid claims the inventoried system is expressible — never
+/// behavioural parity.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InteractionDef {
+    /// Stable id.
+    pub id: String,
+    /// The scene the grid is played in.
+    pub scene: String,
+    /// Tool ids, sorted.
+    pub tools: Vec<String>,
+    /// Body nodes, sorted by id.
+    pub nodes: Vec<InteractionNode>,
+    /// Camera preset ids, sorted.
+    pub cameras: Vec<String>,
+    /// The authored cells, sorted by (tool, node).
+    pub cells: Vec<InteractionCell>,
+}
+
+impl InteractionDef {
+    /// The cell recorded for this (tool, node) pair.
+    pub fn cell(&self, tool: &str, node: &str) -> Option<&InteractionCell> {
+        self.cells
+            .iter()
+            .find(|row| row.tool == tool && row.node == node)
+    }
+}
+
+/// One gain row of a fail-ceiling channel (P2-9): when the
+/// named event is among a tick's events (the step-3 event
+/// input, or an event an effect set emitted in steps 2–4),
+/// the channel's gauge accumulates this amount.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FailCeilingGain {
+    /// The event name that feeds the gauge.
+    pub event: String,
+    /// The amount one occurrence adds (>= 1).
+    pub amount: i64,
+}
+
+/// A fail-ceiling disturbance channel (`fail_ceiling_define`,
+/// Phase 2 slice P2-9): the Doujin Fever study's
+/// `shaking_level` / `girl_wakeUp` mechanic as a channel kind
+/// inside the tick — a gauge that accumulates from authored
+/// input events, decays per tick at its authored rate, and on
+/// crossing its ceiling fires exactly one adverse
+/// scene-ending effect transaction. The channel is live only
+/// while the run is in its scene. Per tick the order is:
+/// gains, then the ceiling check, then decay (a crossing
+/// tick does not decay — the scene is ending). The arousal
+/// corpus's channels culminate in a success event; this is
+/// the dual — overflow terminates the scene adversely, and
+/// decay restores safety. Evidence is census-grade, as P2-8:
+/// the rates a fixture authors are inventory values, not
+/// measured dynamics.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FailCeilingDef {
+    /// Stable id.
+    pub id: String,
+    /// The scene the channel guards: it accumulates and
+    /// decays only while the run is in this scene.
+    pub scene: String,
+    /// The ceiling: a gauge at or above it crosses (>= 1).
+    pub ceiling: i64,
+    /// Per-tick decay toward zero (>= 0).
+    pub decay_per_tick: i64,
+    /// The gain rows, sorted by event.
+    pub gains: Vec<FailCeilingGain>,
+    /// The adverse effect set applied, as one transaction,
+    /// the one time the ceiling is crossed.
+    pub adverse: String,
+}
+
+/// The keying category of an unseen-content marker (P2-12):
+/// the Changr study's three content-address families.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MarkerCategory {
+    /// Character × data level content.
+    CharacterData,
+    /// A location's content.
+    Location,
+    /// An outfit's content.
+    Outfit,
+}
+
+/// When a marker's flag clears (P2-12): as its scene is
+/// entered (start-clear) or as it is left (finish-clear) —
+/// the study's GameState method family, as record data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MarkerClear {
+    /// Clears when the marker's scene is left.
+    Finish,
+    /// Clears when the marker's scene is entered.
+    Start,
+}
+
+/// An unseen-content marker (`marker_define`, Phase 2 slice
+/// P2-12): a "NEW" flag over one content address, keyed by
+/// category, living in a save partition (the flag family's
+/// run/globals discipline — the partition is the authored
+/// schema decision), flagged by the `mark_new` effect atom
+/// and cleared by the scene lifecycle: start-clear markers
+/// clear when their scene is entered, finish-clear markers
+/// when it is left. The records are the format anchor; how
+/// the app surfaces flagged markers in its content browsers
+/// is the app's half of the slice.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkerDef {
+    /// Stable id.
+    pub id: String,
+    /// The keying category.
+    pub category: MarkerCategory,
+    /// The content address (an id-shaped key, e.g. `amy_lv2`).
+    pub address: String,
+    /// Which save partition the flag lives in.
+    pub scope: FlagScope,
+    /// When the flag clears.
+    pub clear: MarkerClear,
+    /// The scene whose entry (start) or exit (finish) clears
+    /// the flag.
+    pub scene: String,
 }
 
 /// One prose entry of `content.ron`, keyed by content id. Entries

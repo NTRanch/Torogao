@@ -4422,7 +4422,7 @@ dependencies = [
 
 [[package]]
 name = "torogao"
-version = "0.4.0"
+version = "0.5.3"
 dependencies = [
  "rmcp",
  "serde_json",
@@ -4435,7 +4435,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytemuck",
  "egui",
@@ -4459,7 +4459,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-author"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4470,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-coin"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ron",
  "serde",
@@ -4478,7 +4478,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-coin-android"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -4490,7 +4490,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-companion"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -4509,7 +4509,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "torogao-format",
@@ -4517,7 +4517,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-format"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ron",
  "serde",
@@ -4527,7 +4527,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-gen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -4542,7 +4542,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-gencond"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "png",
  "serde",
@@ -4552,11 +4552,11 @@ dependencies = [
 
 [[package]]
 name = "torogao-jam-laws"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "torogao-modapp"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ron",
  "serde",
@@ -4564,7 +4564,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-motion-clip"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4573,11 +4573,11 @@ dependencies = [
 
 [[package]]
 name = "torogao-osc"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "torogao-paint"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "png",
  "ron",
@@ -4587,7 +4587,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-pen"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "libc",
  "torogao-paint",
@@ -4595,7 +4595,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-render3d"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ash",
  "bytemuck",
@@ -4609,7 +4609,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-rig"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "image",
  "serde_json",
@@ -4617,7 +4617,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-session"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rmcp",
  "serde",
@@ -4630,7 +4630,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-tui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -4642,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-tui-bakeoff-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "ml-kem",
@@ -4656,7 +4656,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-viseme"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4665,14 +4665,14 @@ dependencies = [
 
 [[package]]
 name = "torogao-vmc"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "torogao-voice"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4681,7 +4681,7 @@ dependencies = [
 
 [[package]]
 name = "torogao-vrm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ron",
  "serde",

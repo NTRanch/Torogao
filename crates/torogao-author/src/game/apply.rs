@@ -9,20 +9,24 @@
 use crate::game::model::{
     AppearanceDef, AppearanceEntry, AppearanceKind, AppearanceSlot, AppearanceValue, Atom,
     CharacterDef, ChoiceDef, ChoiceOption, ChoiceOrigin, ChoiceTarget, Clock, ConditionDef,
-    DialogueLine, Direction, EffectSetDef, EndingDef, FlagDef, FlagEdge, FlagScope,
-    GAME_FORMAT_VERSION, GalleryEntryDef, GalleryUnlock, Game, Lifetime, Migration, OfferDef,
-    Overflow, Repetition, RngStreamDef, SaveContextPolicy, SaveSchema, SceneBindingDef, SceneDef,
-    SceneExitDef, ScheduleDef, ScheduleOverride, ScheduleSlot, SlotHolds, StatDef, StatInitial,
-    StatKind, StatScope, TableDef, TableOutcome, TableWeight, ThreadDef, ThreadInterludeDef,
-    ThreadMessage, TierDef, TriggerDef, TriggerKind, ValueDef, VisualStateDef,
+    DialogueLine, Direction, EffectSetDef, EndingDef, FailCeilingDef, FailCeilingGain, FlagDef,
+    FlagEdge, FlagScope, GAME_FORMAT_VERSION, GalleryEntryDef, GalleryUnlock, Game,
+    InteractionCell, InteractionDef, InteractionNode, Lifetime, MarkerCategory, MarkerClear,
+    MarkerDef, Migration, OfferDef, Overflow, Repetition, RngStreamDef, SaveContextPolicy,
+    SaveSchema, SceneBindingDef, SceneDef, SceneExitDef, ScheduleDef, ScheduleOverride,
+    ScheduleSlot, SlotHolds, StatDef, StatInitial, StatKind, StatScope, TableDef, TableOutcome,
+    TableWeight, ThreadDef, ThreadInterludeDef, ThreadMessage, TierDef, TriggerDef, TriggerKind,
+    ValueDef, VisualStateDef,
 };
 use crate::game::op::{
     AppearanceDefineInput, AppearanceEntryInput, AppearanceKindInput, AppearanceSlotInput,
     AppearanceValueInput, AtomInput, CharacterDefineInput, ChoiceDefineInput, ChoiceOptionInput,
     ChoiceTargetInput, ClockDefineInput, ConditionDefineInput, DialogueLineDefineInput,
-    DirectionInput, EffectSetDefineInput, EndingDefineInput, FlagDefineInput, FlagEdgeInput,
-    FlagScopeInput, GalleryEntryDefineInput, GalleryUnlockInput, GameDefineInput, GameOp,
-    OverflowInput, PresentationInput, RepetitionInput, RngStreamDefineInput, SavePolicyInput,
+    DirectionInput, EffectSetDefineInput, EndingDefineInput, FailCeilingDefineInput,
+    FailCeilingGainInput, FlagDefineInput, FlagEdgeInput, FlagScopeInput, GalleryEntryDefineInput,
+    GalleryUnlockInput, GameDefineInput, GameOp, InteractionCellInput, InteractionDefineInput,
+    InteractionNodeInput, MarkerCategoryInput, MarkerClearInput, MarkerDefineInput, OverflowInput,
+    PresentationInput, RepetitionInput, RngStreamDefineInput, SavePolicyInput,
     SaveSchemaDefineInput, SceneBindRigInput, SceneDefineInput, SceneExitDefineInput,
     ScheduleDefineInput, StatDefineInput, StatKindInput, StatScopeInput, StatTierDefineInput,
     TableDefineInput, TableOutcomeInput, ThreadCreateInput, ThreadPostInput, TriggerDefineInput,
@@ -111,6 +115,164 @@ pub(crate) fn thread_create_input_of(record: &ThreadDef) -> ThreadCreateInput {
     ThreadCreateInput {
         id: record.id.clone(),
         participants: record.participants.clone(),
+    }
+}
+
+/// The interaction grid record an `interaction_define`
+/// produces (P2-8): tools and cameras sorted, nodes sorted by
+/// id, cells sorted by (tool, node) — the record is canonical
+/// however the author ordered the inputs.
+pub(crate) fn interaction_record(inputs: &InteractionDefineInput) -> InteractionDef {
+    let mut tools = inputs.tools.clone();
+    tools.sort();
+    let mut cameras = inputs.cameras.clone();
+    cameras.sort();
+    let mut nodes: Vec<InteractionNode> = inputs
+        .nodes
+        .iter()
+        .map(|row| InteractionNode {
+            id: row.id.clone(),
+            character: row.character.clone(),
+        })
+        .collect();
+    nodes.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut cells: Vec<InteractionCell> = inputs
+        .cells
+        .iter()
+        .map(|row| InteractionCell {
+            tool: row.tool.clone(),
+            node: row.node.clone(),
+            response: row.response.clone(),
+            camera: row.camera.clone(),
+        })
+        .collect();
+    cells.sort_by(|a, b| {
+        (a.tool.as_str(), a.node.as_str()).cmp(&(b.tool.as_str(), b.node.as_str()))
+    });
+    InteractionDef {
+        id: inputs.id.clone(),
+        scene: inputs.scene.clone(),
+        tools,
+        nodes,
+        cameras,
+        cells,
+    }
+}
+
+/// The inputs a stored interaction grid rebuilds from (for
+/// the validation sweep).
+pub(crate) fn interaction_input_of(record: &InteractionDef) -> InteractionDefineInput {
+    InteractionDefineInput {
+        id: record.id.clone(),
+        scene: record.scene.clone(),
+        tools: record.tools.clone(),
+        nodes: record
+            .nodes
+            .iter()
+            .map(|row| InteractionNodeInput {
+                id: row.id.clone(),
+                character: row.character.clone(),
+            })
+            .collect(),
+        cameras: record.cameras.clone(),
+        cells: record
+            .cells
+            .iter()
+            .map(|row| InteractionCellInput {
+                tool: row.tool.clone(),
+                node: row.node.clone(),
+                response: row.response.clone(),
+                camera: row.camera.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// The fail-ceiling record a `fail_ceiling_define` produces
+/// (P2-9): gain rows sorted by event, so the record is
+/// canonical however the author ordered them.
+pub(crate) fn fail_ceiling_record(inputs: &FailCeilingDefineInput) -> FailCeilingDef {
+    let mut gains: Vec<FailCeilingGain> = inputs
+        .gains
+        .iter()
+        .map(|row| FailCeilingGain {
+            event: row.event.clone(),
+            amount: row.amount,
+        })
+        .collect();
+    gains.sort_by(|a, b| a.event.cmp(&b.event));
+    FailCeilingDef {
+        id: inputs.id.clone(),
+        scene: inputs.scene.clone(),
+        ceiling: inputs.ceiling,
+        decay_per_tick: inputs.decay_per_tick,
+        gains,
+        adverse: inputs.adverse.clone(),
+    }
+}
+
+/// The inputs a stored fail-ceiling channel rebuilds from
+/// (for the validation sweep).
+pub(crate) fn fail_ceiling_input_of(record: &FailCeilingDef) -> FailCeilingDefineInput {
+    FailCeilingDefineInput {
+        id: record.id.clone(),
+        scene: record.scene.clone(),
+        ceiling: record.ceiling,
+        decay_per_tick: record.decay_per_tick,
+        gains: record
+            .gains
+            .iter()
+            .map(|row| FailCeilingGainInput {
+                event: row.event.clone(),
+                amount: row.amount,
+            })
+            .collect(),
+        adverse: record.adverse.clone(),
+    }
+}
+
+/// The marker record a `marker_define` produces (P2-12).
+pub(crate) fn marker_record(inputs: &MarkerDefineInput) -> MarkerDef {
+    MarkerDef {
+        id: inputs.id.clone(),
+        category: match inputs.category {
+            MarkerCategoryInput::CharacterData => MarkerCategory::CharacterData,
+            MarkerCategoryInput::Location => MarkerCategory::Location,
+            MarkerCategoryInput::Outfit => MarkerCategory::Outfit,
+        },
+        address: inputs.address.clone(),
+        scope: match inputs.scope {
+            FlagScopeInput::Globals => FlagScope::Globals,
+            FlagScopeInput::Run => FlagScope::Run,
+        },
+        clear: match inputs.clear {
+            MarkerClearInput::Finish => MarkerClear::Finish,
+            MarkerClearInput::Start => MarkerClear::Start,
+        },
+        scene: inputs.scene.clone(),
+    }
+}
+
+/// The inputs a stored marker rebuilds from (for the
+/// validation sweep).
+pub(crate) fn marker_input_of(record: &MarkerDef) -> MarkerDefineInput {
+    MarkerDefineInput {
+        id: record.id.clone(),
+        category: match record.category {
+            MarkerCategory::CharacterData => MarkerCategoryInput::CharacterData,
+            MarkerCategory::Location => MarkerCategoryInput::Location,
+            MarkerCategory::Outfit => MarkerCategoryInput::Outfit,
+        },
+        address: record.address.clone(),
+        scope: match record.scope {
+            FlagScope::Globals => FlagScopeInput::Globals,
+            FlagScope::Run => FlagScopeInput::Run,
+        },
+        clear: match record.clear {
+            MarkerClear::Finish => MarkerClearInput::Finish,
+            MarkerClear::Start => MarkerClearInput::Start,
+        },
+        scene: record.scene.clone(),
     }
 }
 
@@ -264,6 +426,9 @@ pub(crate) fn atom_of(input: &AtomInput) -> Result<Atom, Refusal> {
         },
         AtomInput::FlagClear { flag } => Atom::FlagClear { flag: flag.clone() },
         AtomInput::FlagSet { flag } => Atom::FlagSet { flag: flag.clone() },
+        AtomInput::MarkNew { marker } => Atom::MarkNew {
+            marker: marker.clone(),
+        },
         AtomInput::RollTable { table } => Atom::RollTable {
             table: table.clone(),
         },
@@ -299,6 +464,9 @@ pub(crate) fn atom_input_of(atom: &Atom) -> AtomInput {
         },
         Atom::FlagClear { flag } => AtomInput::FlagClear { flag: flag.clone() },
         Atom::FlagSet { flag } => AtomInput::FlagSet { flag: flag.clone() },
+        Atom::MarkNew { marker } => AtomInput::MarkNew {
+            marker: marker.clone(),
+        },
         Atom::RollTable { table } => AtomInput::RollTable {
             table: table.clone(),
         },
@@ -782,6 +950,21 @@ pub fn apply_game(project: &mut Project, op: &GameOp) -> Result<(), Refusal> {
                 .find(|row| row.id == inputs.thread)
                 .expect("decide() admitted a post to a missing thread");
             thread.messages.push(record);
+        }
+        GameOp::InteractionDefine(inputs) => {
+            let record = interaction_record(inputs);
+            let game = game_mut(project);
+            upsert(&mut game.interactions, record, |g| &g.id);
+        }
+        GameOp::FailCeilingDefine(inputs) => {
+            let record = fail_ceiling_record(inputs);
+            let game = game_mut(project);
+            upsert(&mut game.fail_ceilings, record, |c| &c.id);
+        }
+        GameOp::MarkerDefine(inputs) => {
+            let record = marker_record(inputs);
+            let game = game_mut(project);
+            upsert(&mut game.markers, record, |m| &m.id);
         }
     }
     if let Some(game) = &mut project.game {

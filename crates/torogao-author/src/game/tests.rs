@@ -581,6 +581,41 @@ fn game_section_codec_round_trips_every_record_shape() {
             next: None,
             hook_expression: None,
         }],
+        fail_ceilings: vec![FailCeilingDef {
+            id: "wake_gauge".to_string(),
+            scene: "intro".to_string(),
+            ceiling: 100,
+            decay_per_tick: 5,
+            gains: vec![FailCeilingGain {
+                event: "brush".to_string(),
+                amount: 30,
+            }],
+            adverse: "apply_control".to_string(),
+        }],
+        markers: vec![MarkerDef {
+            id: "new_amy_lv2".to_string(),
+            category: MarkerCategory::CharacterData,
+            address: "amy_lv2".to_string(),
+            scope: FlagScope::Run,
+            clear: MarkerClear::Start,
+            scene: "intro".to_string(),
+        }],
+        interactions: vec![InteractionDef {
+            id: "grid".to_string(),
+            scene: "intro".to_string(),
+            tools: vec!["touch".to_string()],
+            nodes: vec![InteractionNode {
+                id: "head".to_string(),
+                character: "amy".to_string(),
+            }],
+            cameras: vec!["tab_head".to_string()],
+            cells: vec![InteractionCell {
+                tool: "touch".to_string(),
+                node: "head".to_string(),
+                response: None,
+                camera: Some("tab_head".to_string()),
+            }],
+        }],
         appearances: vec![AppearanceDef {
             base: vec![
                 AppearanceEntry {
@@ -2567,4 +2602,979 @@ fn visual_state_gates_refuse_typed() {
         json!({"character": "mia", "state": "MindControl-1", "delta": [{"slot": "body", "value": "other"}]}),
     );
     assert_eq!(bad.doc["code"], "TG-AUTH-CONFLICT", "{}", bad.doc);
+}
+
+// ---- P2-8: direct-manipulation interaction records ---------------
+//
+// The parity fixture is the Doujin Fever study's census: the
+// eight cursor tools (`scr_cursors_*`), the body nodes the
+// GUINode sprites and `scr_TabAngle_*` camera scripts name,
+// and a representative authored cell set over them. The
+// study's evidence is census-grade — the pilot build is
+// YYC-native and its behaviour was inventoried, not measured —
+// so these tests prove the record family expresses the
+// inventoried system and resolves it at simulation; they
+// claim no behavioural parity.
+
+fn doujin_grid_inputs() -> Value {
+    json!({
+        "id": "night_grid",
+        "scene": "assault",
+        "tools": ["touch", "undress", "tongue", "mushroom", "mushroom_insert",
+                  "mix", "move", "grab"],
+        "nodes": [
+            {"id": "head", "character": "girl"},
+            {"id": "oppai_r", "character": "girl"},
+            {"id": "hand_l", "character": "girl"},
+            {"id": "lower", "character": "girl"},
+            {"id": "panties", "character": "girl"},
+            {"id": "upper", "character": "girl"},
+        ],
+        "cameras": ["tab_head", "tab_oppai_r", "tab_hand_l", "tab_lower",
+                    "tab_panties", "tab_upper_rotation"],
+        "cells": [
+            {"tool": "touch", "node": "head", "response": "resp_touch_head",
+             "camera": "tab_head"},
+            {"tool": "touch", "node": "oppai_r", "response": "resp_touch_oppai",
+             "camera": "tab_oppai_r"},
+            {"tool": "undress", "node": "upper", "response": "resp_undress",
+             "camera": "tab_upper_rotation"},
+            {"tool": "grab", "node": "hand_l", "camera": "tab_hand_l"},
+            {"tool": "tongue", "node": "lower", "response": "resp_tongue"},
+        ],
+    })
+}
+
+fn author_doujin_fever(root: &Path) {
+    let stir_set = |id: &str, amount: i64| {
+        (
+            "effect_set_define",
+            json!({
+                "id": id,
+                "atoms": [{
+                    "kind": "stat_add", "stat": "stir",
+                    "amount": {"kind": "lit", "value": amount},
+                }],
+            }),
+        )
+    };
+    let answer = script(
+        root,
+        vec![
+            ("project_init", init_inputs()),
+            (
+                "game_define",
+                json!({"id": "doujin_fever_fixture", "start_scene": "assault"}),
+            ),
+            ("clock_define", json!({"slots": ["night_1", "night_2"]})),
+            (
+                "stat_define",
+                json!({
+                    "id": "stir", "scope": "game", "kind": {"kind": "int"},
+                    "min": 0, "max": 100, "default": 0, "overflow": "clamp",
+                }),
+            ),
+            (
+                "character_define",
+                json!({"id": "girl", "name_ref": "name_girl", "name_text": "Girl"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "assault", "presentation": "room"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "shop", "presentation": "room"}),
+            ),
+            stir_set("resp_touch_head", 5),
+            stir_set("resp_touch_oppai", 10),
+            stir_set("resp_undress", 15),
+            stir_set("resp_tongue", 8),
+            ("interaction_define", doujin_grid_inputs()),
+            (
+                "interaction_define",
+                json!({
+                    "id": "shop_grid", "scene": "shop",
+                    "tools": ["touch"],
+                    "nodes": [{"id": "counter", "character": "girl"}],
+                    "cameras": [],
+                    "cells": [{"tool": "touch", "node": "counter"}],
+                }),
+            ),
+        ],
+    );
+    assert_eq!(answer.status, Status::Ok, "doujin fixture: {}", answer.doc);
+    assert!(
+        validate_codes(root).is_empty(),
+        "doujin fixture validates clean: {:?}",
+        validate_codes(root)
+    );
+}
+
+fn stir_key() -> StatKey {
+    StatKey {
+        character: None,
+        stat: "stir".to_string(),
+    }
+}
+
+fn interact_log(
+    entries: &[(u64, &str, &str)],
+    ticks: u64,
+) -> Vec<Option<crate::game::simulate::LogEntry>> {
+    let inputs: Vec<LogEntryInput> = entries
+        .iter()
+        .map(|(tick, grid, pair)| LogEntryInput {
+            tick: *tick,
+            kind: "interact".to_string(),
+            id: (*grid).to_string(),
+            option: Some((*pair).to_string()),
+        })
+        .collect();
+    parse_log(&inputs, ticks).expect("log parses")
+}
+
+#[test]
+fn doujin_grid_authors_canonically_and_replays() {
+    let root = test_root("doujin-author");
+    author_doujin_fever(&root);
+    let project_text = read(&root, PROJECT_FILE);
+    assert!(project_text.contains("interactions"), "{project_text}");
+    // Canonical shape: tools sorted however they were authored.
+    let loaded = load_project(&root);
+    let grid = loaded
+        .project
+        .game
+        .as_ref()
+        .expect("game section")
+        .interaction("night_grid")
+        .expect("grid stored");
+    assert_eq!(grid.tools.first().map(String::as_str), Some("grab"));
+    assert_eq!(grid.cells.len(), 5);
+    assert_eq!(
+        grid.cell("touch", "head")
+            .and_then(|cell| cell.camera.as_deref()),
+        Some("tab_head")
+    );
+    // The upsert law: identical redefinition is a no-op and
+    // moves no byte; a differing one conflicts.
+    let before = read(&root, PROJECT_FILE);
+    let same = verb(&root, "interaction_define", doujin_grid_inputs());
+    assert_eq!(same.status, Status::Ok, "{}", same.doc);
+    assert_eq!(read(&root, PROJECT_FILE), before, "no-op churned bytes");
+    let mut changed = doujin_grid_inputs();
+    changed["cells"] = json!([]);
+    let changed = verb(&root, "interaction_define", changed);
+    assert_eq!(changed.status, Status::Refused);
+    assert_eq!(changed.doc["code"], "TG-AUTH-CONFLICT", "{}", changed.doc);
+    let replay = verb(&root, "project_replay", json!({}));
+    assert_eq!(replay.status, Status::Ok, "{}", replay.doc);
+    assert_eq!(replay.doc["result"], "identical");
+}
+
+#[test]
+fn doujin_interactions_resolve_and_unrecorded_pairs_noop() {
+    let root = test_root("doujin-sim");
+    author_doujin_fever(&root);
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = interact_log(
+        &[
+            (1, "night_grid", "touch:head"),
+            (2, "night_grid", "touch:oppai_r"),
+            (3, "night_grid", "mix:head"),
+            (4, "night_grid", "grab:hand_l"),
+            (5, "shop_grid", "touch:counter"),
+        ],
+        6,
+    );
+    let mut state = genesis(project, 7).expect("genesis");
+    let (events, _chain) = run_to(project, &mut state, &log, 6);
+    // Recorded cells applied their responses: 5 + 10; the
+    // camera-only cell and both no-ops changed nothing.
+    assert_eq!(state.stats[&stir_key()], 15, "events: {events:?}");
+    assert!(
+        events.iter().any(|event| event
+            .contains("interact 'night_grid' touch x head resolved; camera preset 'tab_head'")),
+        "resolution is traced with its camera preset: {events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("interact 'night_grid' mix x head — no record; no-op")),
+        "unrecorded pair is a typed no-op: {events:?}"
+    );
+    assert!(
+        events.iter().any(|event| event.contains(
+            "interact 'shop_grid' touch x counter — the grid belongs to scene 'shop'; no-op"
+        )),
+        "a grid outside its scene is a typed no-op: {events:?}"
+    );
+    // The no-op ticks hash exactly as if the inputs were absent.
+    let bare = interact_log(
+        &[
+            (1, "night_grid", "touch:head"),
+            (2, "night_grid", "touch:oppai_r"),
+        ],
+        6,
+    );
+    let mut bare_state = genesis(project, 7).expect("genesis");
+    let (_e, bare_chain) = run_to(project, &mut bare_state, &bare, 6);
+    let (_e2, chain) = {
+        let mut again = genesis(project, 7).expect("genesis");
+        run_to(project, &mut again, &log, 6)
+    };
+    assert_eq!(chain, bare_chain, "no-op inputs move no hash");
+}
+
+#[test]
+fn doujin_simulation_is_byte_identical_across_three_runs() {
+    let root = test_root("doujin-chain");
+    author_doujin_fever(&root);
+    let inputs = json!({
+        "run_seed": 7,
+        "ticks": 6,
+        "choice_log": [
+            {"tick": 1, "kind": "interact", "id": "night_grid", "option": "touch:head"},
+            {"tick": 2, "kind": "interact", "id": "night_grid", "option": "undress:upper"},
+            {"tick": 3, "kind": "interact", "id": "night_grid", "option": "move:lower"},
+        ],
+    });
+    let first = verb(&root, "game_simulate", inputs.clone());
+    assert_eq!(first.status, Status::Ok, "{}", first.doc);
+    for _ in 0..2 {
+        let again = verb(&root, "game_simulate", inputs.clone());
+        assert_eq!(again.doc, first.doc, "run evidence is byte-identical");
+    }
+    // An interact naming a grid the game does not define
+    // refuses the run: the log and the game have diverged.
+    let bad = verb(
+        &root,
+        "game_simulate",
+        json!({
+            "run_seed": 7,
+            "ticks": 2,
+            "choice_log": [
+                {"tick": 1, "kind": "interact", "id": "no_such_grid", "option": "touch:head"},
+            ],
+        }),
+    );
+    assert_eq!(bad.status, Status::Refused, "{}", bad.doc);
+    assert_eq!(bad.doc["code"], "TG-GAME-GRAPH", "{}", bad.doc);
+}
+
+#[test]
+fn interaction_define_refuses_dangling_and_duplicate_cells() {
+    let root = test_root("doujin-refusals");
+    author_doujin_fever(&root);
+    let mut base = doujin_grid_inputs();
+    base["id"] = json!("second_grid");
+    // A cell naming a tool outside the grid's own set.
+    let mut bad = base.clone();
+    bad["cells"] = json!([{"tool": "laser", "node": "head"}]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.status, Status::Refused);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // A cell naming a node outside the grid's own set.
+    let mut bad = base.clone();
+    bad["cells"] = json!([{"tool": "touch", "node": "elbow"}]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // A cell naming a response set the game does not define.
+    let mut bad = base.clone();
+    bad["cells"] = json!([{"tool": "touch", "node": "head", "response": "nope"}]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // A cell naming a camera outside the grid's preset set.
+    let mut bad = base.clone();
+    bad["cells"] = json!([{"tool": "touch", "node": "head", "camera": "drone"}]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // A node on a character the game does not define.
+    let mut bad = base.clone();
+    bad["nodes"] = json!([{"id": "head", "character": "ghost"}]);
+    bad["cells"] = json!([]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // A grid in a scene the game does not define.
+    let mut bad = base.clone();
+    bad["scene"] = json!("dungeon");
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // The same (tool, node) pair authored twice.
+    let mut bad = base.clone();
+    bad["cells"] = json!([
+        {"tool": "touch", "node": "head"},
+        {"tool": "touch", "node": "head", "camera": "tab_head"},
+    ]);
+    let answer = verb(&root, "interaction_define", bad);
+    assert_eq!(answer.status, Status::Refused);
+    assert_eq!(answer.doc["code"], "TG-AUTH-MALFORMED", "{}", answer.doc);
+}
+
+#[test]
+fn plain_vn_project_has_no_interaction_surface() {
+    // The slice's negative gate: a project authored before
+    // the family keeps its exact shape — no grid field, and
+    // its simulation chain is the pre-slice chain.
+    let root = test_root("doujin-negative");
+    author_plain_vn(&root);
+    let project_text = read(&root, PROJECT_FILE);
+    assert!(
+        !project_text.contains("Interaction"),
+        "plain-VN project gained an interaction surface: {project_text}"
+    );
+    assert_eq!(validate_codes(&root), Vec::<String>::new());
+}
+
+// ---- P2-9: fail-ceiling disturbance channel ----------------------
+//
+// The parity fixture is the Doujin Fever study's sleep/wake
+// census: `scr_shaking_level` (the disturbance gauge),
+// `scr_girl_wakeUp` (the adverse scene end), `scr_sleep_idle`
+// (the guarded scene). Rates are authored values from the
+// study's inventory — census-grade, as P2-8: the gate proves
+// the channel kind expresses the inventoried mechanic, not
+// that the numbers are the game's measured dynamics.
+
+fn author_doujin_channel(root: &Path) {
+    let answer = script(
+        root,
+        vec![
+            ("project_init", init_inputs()),
+            (
+                "game_define",
+                json!({"id": "doujin_channel_fixture", "start_scene": "assault"}),
+            ),
+            ("clock_define", json!({"slots": ["night_1", "night_2"]})),
+            (
+                "character_define",
+                json!({"id": "girl", "name_ref": "name_girl", "name_text": "Girl"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "assault", "presentation": "room"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "woken", "presentation": "room"}),
+            ),
+            (
+                "flag_define",
+                json!({"id": "awake", "scope": "run", "default": false}),
+            ),
+            (
+                "effect_set_define",
+                json!({
+                    "id": "wake_up",
+                    "atoms": [
+                        {"kind": "flag_set", "flag": "awake"},
+                        {"kind": "enter_scene", "scene": "woken"},
+                    ],
+                }),
+            ),
+            (
+                "fail_ceiling_define",
+                json!({
+                    "id": "wake_gauge", "scene": "assault", "ceiling": 100,
+                    "decay_per_tick": 5,
+                    "gains": [
+                        {"event": "brush", "amount": 30},
+                        {"event": "poke", "amount": 45},
+                    ],
+                    "adverse": "wake_up",
+                }),
+            ),
+        ],
+    );
+    assert_eq!(answer.status, Status::Ok, "channel fixture: {}", answer.doc);
+    assert!(
+        validate_codes(root).is_empty(),
+        "channel fixture validates clean: {:?}",
+        validate_codes(root)
+    );
+}
+
+#[test]
+fn doujin_channel_accumulates_decays_and_crosses_exactly_once() {
+    let root = test_root("channel-crossing");
+    author_doujin_channel(&root);
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = event_log(
+        &[
+            (1, "brush"),
+            (2, "poke"),
+            (3, "brush"),
+            (4, "brush"),
+            (5, "brush"),
+        ],
+        6,
+    );
+    let mut state = genesis(project, 7).expect("genesis");
+    let gauge = |state: &GameState| state.fail_ceilings["wake_gauge"];
+    // Tick order is gains, ceiling check, decay: 30 -> 25,
+    // +45 -> 70 -> 65, +30 -> 95 -> 90.
+    let (_e, _c) = run_to(project, &mut state, &log, 1);
+    assert_eq!(gauge(&state).value, 25);
+    let (_e, _c) = run_to(project, &mut state, &log, 2);
+    assert_eq!(gauge(&state).value, 65);
+    let (_e, _c) = run_to(project, &mut state, &log, 3);
+    assert_eq!(gauge(&state).value, 90);
+    assert!(!gauge(&state).fired);
+    // Tick 4: 90 + 30 = 120 >= 100 — the crossing fires the
+    // adverse transaction: the flag sets and the scene ends
+    // (the run transitions to 'woken' in the same tick).
+    let (events, _c) = run_to(project, &mut state, &log, 4);
+    assert_eq!(gauge(&state).value, 120);
+    assert!(gauge(&state).fired);
+    assert!(state.flags_run["awake"]);
+    assert_eq!(state.current_scene.as_deref(), Some("woken"));
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("fail-ceiling 'wake_gauge' crossed (120 >= 100)")),
+        "the crossing is a trace event: {events:?}"
+    );
+    // Tick 5's brush lands in 'woken', outside the guarded
+    // scene, and the latch holds regardless: no second
+    // crossing, ever — the adverse transaction is exactly-once.
+    let (later, _c) = run_to(project, &mut state, &log, 6);
+    assert_eq!(gauge(&state).value, 120);
+    assert!(
+        !later.iter().any(|event| event.contains("crossed")),
+        "no second adverse transaction: {later:?}"
+    );
+}
+
+#[test]
+fn doujin_channel_below_ceiling_decays_back_to_safety() {
+    let root = test_root("channel-decay");
+    author_doujin_channel(&root);
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = event_log(&[(1, "brush")], 8);
+    let mut state = genesis(project, 7).expect("genesis");
+    let (_e, _c) = run_to(project, &mut state, &log, 8);
+    let gauge = state.fail_ceilings["wake_gauge"];
+    assert_eq!(gauge.value, 0, "decay restores safety: {gauge:?}");
+    assert!(!gauge.fired);
+    assert!(!state.flags_run["awake"]);
+    assert_eq!(state.current_scene.as_deref(), Some("assault"));
+}
+
+#[test]
+fn doujin_channel_chain_is_byte_identical_across_three_runs() {
+    let root = test_root("channel-chain");
+    author_doujin_channel(&root);
+    let inputs = json!({
+        "run_seed": 7,
+        "ticks": 6,
+        "choice_log": [
+            {"tick": 1, "kind": "event", "id": "brush"},
+            {"tick": 2, "kind": "event", "id": "poke"},
+            {"tick": 3, "kind": "event", "id": "brush"},
+            {"tick": 4, "kind": "event", "id": "brush"},
+        ],
+    });
+    let first = verb(&root, "game_simulate", inputs.clone());
+    assert_eq!(first.status, Status::Ok, "{}", first.doc);
+    for _ in 0..2 {
+        let again = verb(&root, "game_simulate", inputs.clone());
+        assert_eq!(again.doc, first.doc, "run evidence is byte-identical");
+    }
+    assert_eq!(first.doc["final"]["scene"], "woken");
+}
+
+#[test]
+fn doujin_channel_save_round_trip_mid_accumulation_reproduces_the_chain() {
+    let root = test_root("channel-save");
+    author_doujin_channel(&root);
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = event_log(&[(1, "brush"), (2, "poke"), (3, "brush"), (4, "brush")], 6);
+    let mut reference = genesis(project, 7).expect("genesis");
+    let (_e, reference_chain) = run_to(project, &mut reference, &log, 6);
+    let mut state = genesis(project, 7).expect("genesis");
+    let (_e, mut chain) = run_to(project, &mut state, &log, 3);
+    assert_eq!(state.fail_ceilings["wake_gauge"].value, 90);
+    let text = save_game(project, &loaded.sha256, &state, 7).expect("save");
+    let saved = load_game(project, &loaded.sha256, &text).expect("load");
+    assert_eq!(saved.state, state, "the loaded state is the saved state");
+    let mut resumed = saved.state;
+    let (_e, tail) = run_to(project, &mut resumed, &log, 6);
+    chain.extend(tail);
+    assert_eq!(chain, reference_chain, "the chain survives save/load");
+    assert_eq!(resumed, reference);
+}
+
+#[test]
+fn fail_ceiling_define_refuses_bad_channels() {
+    let root = test_root("channel-refusals");
+    author_doujin_channel(&root);
+    let base = json!({
+        "id": "second_gauge", "scene": "assault", "ceiling": 50,
+        "decay_per_tick": 5,
+        "gains": [{"event": "brush", "amount": 10}],
+        "adverse": "wake_up",
+    });
+    // A ceiling below 1 could never rest uncrossed.
+    let mut bad = base.clone();
+    bad["ceiling"] = json!(0);
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.status, Status::Refused);
+    assert_eq!(answer.doc["code"], "TG-AUTH-RANGE", "{}", answer.doc);
+    // Negative decay adds disturbance; it never restores safety.
+    let mut bad = base.clone();
+    bad["decay_per_tick"] = json!(-1);
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-RANGE", "{}", answer.doc);
+    // A zero gain is not a gain.
+    let mut bad = base.clone();
+    bad["gains"] = json!([{"event": "brush", "amount": 0}]);
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-RANGE", "{}", answer.doc);
+    // One event, one row.
+    let mut bad = base.clone();
+    bad["gains"] = json!([
+        {"event": "brush", "amount": 10},
+        {"event": "brush", "amount": 5},
+    ]);
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-MALFORMED", "{}", answer.doc);
+    // A scene the game does not define.
+    let mut bad = base.clone();
+    bad["scene"] = json!("dungeon");
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // An adverse set the game does not define.
+    let mut bad = base.clone();
+    bad["adverse"] = json!("nope");
+    let answer = verb(&root, "fail_ceiling_define", bad);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // The upsert law: identical is a no-op, differing conflicts.
+    let same = verb(&root, "fail_ceiling_define", base.clone());
+    assert_eq!(same.status, Status::Ok, "{}", same.doc);
+    let same = verb(&root, "fail_ceiling_define", base.clone());
+    assert_eq!(same.status, Status::Ok, "{}", same.doc);
+    let mut changed = base.clone();
+    changed["ceiling"] = json!(60);
+    let changed = verb(&root, "fail_ceiling_define", changed);
+    assert_eq!(changed.doc["code"], "TG-AUTH-CONFLICT", "{}", changed.doc);
+}
+
+#[test]
+fn plain_vn_state_has_no_fail_ceiling_partition() {
+    // The slice's negative gate: a project with no channels
+    // evaluates tick-for-tick identically — its state carries
+    // no fail-ceiling partition, so its hashes are the
+    // pre-slice hashes.
+    let root = test_root("channel-negative");
+    author_plain_vn(&root);
+    let loaded = load_project(&root);
+    let game = loaded.project.game.as_ref().expect("game section");
+    assert!(game.fail_ceilings.is_empty());
+    let project_text = read(&root, PROJECT_FILE);
+    assert!(
+        !project_text.contains("FailCeiling"),
+        "plain-VN project gained a fail-ceiling surface: {project_text}"
+    );
+}
+
+// ---- P2-10: performed-prop minigame seam (D-465) -----------------
+//
+// The seam is app-hosted (torogao-app's prop host reduces a
+// performed stream to one aggregate event per tick); the
+// interpreter's tick contract is NOT extended — the aggregate
+// is an ordinary step-3 event input, its name the result, its
+// option the bounded summary. This fixture's choice log is
+// written in exactly the host's output shape (the entries a
+// PropHost emits for deep/mid/light ticks), and it proves the
+// plan's gate on the interpreter side: replay from the log
+// reproduces the hash chain x3 with no input stream anywhere,
+// and the gain shape runs under ONE balance constant — the
+// fixture's coefficient — of which every authored amount is a
+// multiple (result band swings x coefficient).
+
+/// The fixture's single balance constant (the study's
+/// `saimin_coefficient`, in milliunits of depth per swing).
+const INDUCTION_COEFFICIENT_MILLI: i64 = 250;
+
+fn author_induction(root: &Path) {
+    let swing_set = |id: &str, swings: i64| {
+        (
+            "effect_set_define",
+            json!({
+                "id": id,
+                "atoms": [{
+                    "kind": "stat_add", "stat": "depth_milli",
+                    "amount": {"kind": "lit", "value": INDUCTION_COEFFICIENT_MILLI * swings},
+                }],
+            }),
+        )
+    };
+    let swing_trigger = |id: &str, set: &str| {
+        (
+            "trigger_define",
+            json!({
+                "id": id,
+                "kind": {"kind": "on_event", "event": id},
+                "effect_set": set,
+            }),
+        )
+    };
+    let answer = script(
+        root,
+        vec![
+            ("project_init", init_inputs()),
+            (
+                "game_define",
+                json!({"id": "induction_fixture", "start_scene": "session"}),
+            ),
+            ("clock_define", json!({"slots": ["evening_1", "evening_2"]})),
+            (
+                "stat_define",
+                json!({
+                    "id": "depth_milli", "scope": "game", "kind": {"kind": "fixed"},
+                    "min": 0, "max": 100_000, "default": 0, "overflow": "clamp",
+                }),
+            ),
+            (
+                "scene_define",
+                json!({"id": "session", "presentation": "room"}),
+            ),
+            swing_set("gain_deep", 6),
+            swing_set("gain_mid", 3),
+            swing_set("gain_light", 1),
+            swing_trigger("induction_deep", "gain_deep"),
+            swing_trigger("induction_mid", "gain_mid"),
+            swing_trigger("induction_light", "gain_light"),
+        ],
+    );
+    assert_eq!(
+        answer.status,
+        Status::Ok,
+        "induction fixture: {}",
+        answer.doc
+    );
+    assert!(
+        validate_codes(root).is_empty(),
+        "induction fixture validates clean: {:?}",
+        validate_codes(root)
+    );
+}
+
+#[test]
+fn induction_aggregates_replay_x3_and_gain_under_one_coefficient() {
+    let root = test_root("induction-seam");
+    author_induction(&root);
+    // The choice log as the app host logs it: one aggregate
+    // event per performed tick, summary in the option.
+    let inputs = json!({
+        "run_seed": 7,
+        "ticks": 5,
+        "choice_log": [
+            {"tick": 1, "kind": "event", "id": "induction_deep", "option": "swings=6;peak=990"},
+            {"tick": 2, "kind": "event", "id": "induction_mid", "option": "swings=5;peak=900"},
+            {"tick": 3, "kind": "event", "id": "induction_light", "option": "swings=2;peak=610"},
+            {"tick": 4, "kind": "event", "id": "induction_deep", "option": "swings=7;peak=1000"},
+        ],
+    });
+    let first = verb(&root, "game_simulate", inputs.clone());
+    assert_eq!(first.status, Status::Ok, "{}", first.doc);
+    for _ in 0..2 {
+        let again = verb(&root, "game_simulate", inputs.clone());
+        assert_eq!(
+            again.doc, first.doc,
+            "replay from the log alone is byte-identical"
+        );
+    }
+    // The gain shape: bands pay coefficient x band swings —
+    // deep 6, mid 3, light 1, deep 6 — whatever the performed
+    // summaries say (the summary is evidence; the authored
+    // bands are the contract).
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log_inputs: Vec<LogEntryInput> =
+        serde_json::from_value(inputs["choice_log"].clone()).expect("log inputs parse");
+    let log = parse_log(&log_inputs, 5).expect("log parses");
+    let mut state = genesis(project, 7).expect("genesis");
+    let (_e, _c) = run_to(project, &mut state, &log, 5);
+    let key = StatKey {
+        character: None,
+        stat: "depth_milli".to_string(),
+    };
+    assert_eq!(
+        state.stats[&key],
+        INDUCTION_COEFFICIENT_MILLI * (6 + 3 + 1 + 6),
+        "every gain is the one coefficient times its band's swings"
+    );
+}
+
+// ---- P2-12: unseen-content marker lifecycle ----------------------
+//
+// The parity fixture is the Changr study's marker method
+// family (has_new / mark_new / start-clear / finish-clear),
+// keyed by content address across its three categories —
+// character x data level, outfit, location — and exercising
+// both save partitions as authored decisions: the character
+// and location markers live in the run partition, the outfit
+// marker in globals.
+
+fn author_changr_markers(root: &Path) {
+    let answer = script(
+        root,
+        vec![
+            ("project_init", init_inputs()),
+            (
+                "game_define",
+                json!({"id": "changr_marker_fixture", "start_scene": "gallery"}),
+            ),
+            ("clock_define", json!({"slots": ["day_1", "day_2"]})),
+            (
+                "character_define",
+                json!({"id": "amy", "name_ref": "name_amy", "name_text": "Amy"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "gallery", "presentation": "room"}),
+            ),
+            (
+                "scene_define",
+                json!({"id": "hall", "presentation": "room"}),
+            ),
+            (
+                "marker_define",
+                json!({
+                    "id": "m_amy_lv2", "category": "character_data",
+                    "address": "amy_lv2", "scope": "run", "clear": "start",
+                    "scene": "gallery",
+                }),
+            ),
+            (
+                "marker_define",
+                json!({
+                    "id": "m_outfit_maid", "category": "outfit",
+                    "address": "outfit_maid", "scope": "globals", "clear": "finish",
+                    "scene": "gallery",
+                }),
+            ),
+            (
+                "marker_define",
+                json!({
+                    "id": "m_loc_beach", "category": "location",
+                    "address": "loc_beach", "scope": "run", "clear": "start",
+                    "scene": "hall",
+                }),
+            ),
+            (
+                "effect_set_define",
+                json!({
+                    "id": "unlock",
+                    "atoms": [
+                        {"kind": "mark_new", "marker": "m_amy_lv2"},
+                        {"kind": "mark_new", "marker": "m_outfit_maid"},
+                        {"kind": "mark_new", "marker": "m_loc_beach"},
+                    ],
+                }),
+            ),
+            (
+                "effect_set_define",
+                json!({
+                    "id": "go_hall",
+                    "atoms": [{"kind": "enter_scene", "scene": "hall"}],
+                }),
+            ),
+            (
+                "effect_set_define",
+                json!({
+                    "id": "go_gallery",
+                    "atoms": [{"kind": "enter_scene", "scene": "gallery"}],
+                }),
+            ),
+            (
+                "trigger_define",
+                json!({
+                    "id": "t_unlock",
+                    "kind": {"kind": "on_event", "event": "unlock"},
+                    "effect_set": "unlock",
+                }),
+            ),
+            (
+                "trigger_define",
+                json!({
+                    "id": "t_go_hall",
+                    "kind": {"kind": "on_event", "event": "go_hall"},
+                    "effect_set": "go_hall",
+                }),
+            ),
+            (
+                "trigger_define",
+                json!({
+                    "id": "t_go_gallery",
+                    "kind": {"kind": "on_event", "event": "go_gallery"},
+                    "effect_set": "go_gallery",
+                }),
+            ),
+        ],
+    );
+    assert_eq!(answer.status, Status::Ok, "marker fixture: {}", answer.doc);
+    assert!(
+        validate_codes(root).is_empty(),
+        "marker fixture validates clean: {:?}",
+        validate_codes(root)
+    );
+}
+
+#[test]
+fn changr_marker_lifecycle_across_partitions_and_categories() {
+    let root = test_root("marker-lifecycle");
+    author_changr_markers(&root);
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = event_log(&[(1, "unlock"), (2, "go_hall"), (3, "go_gallery")], 4);
+    let mut state = genesis(project, 7).expect("genesis");
+    // Tick 1: the unlock flags all three markers, each in
+    // its authored partition.
+    let (events, _c) = run_to(project, &mut state, &log, 1);
+    assert!(state.markers_run.contains("m_amy_lv2"));
+    assert!(state.markers_run.contains("m_loc_beach"));
+    assert!(state.markers_globals.contains("m_outfit_maid"));
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("marker 'm_amy_lv2' flagged new")),
+        "flagging is a trace event: {events:?}"
+    );
+    // Tick 2: leaving the gallery finish-clears the outfit
+    // marker (globals); entering the hall start-clears the
+    // location marker (run). The character marker, bound to
+    // the gallery's start, is untouched.
+    let (events, _c) = run_to(project, &mut state, &log, 2);
+    assert!(!state.markers_globals.contains("m_outfit_maid"));
+    assert!(!state.markers_run.contains("m_loc_beach"));
+    assert!(state.markers_run.contains("m_amy_lv2"));
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("marker 'm_outfit_maid' cleared (finish at 'gallery')")),
+        "finish-clear is a trace event: {events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("marker 'm_loc_beach' cleared (start at 'hall')")),
+        "start-clear is a trace event: {events:?}"
+    );
+    // Tick 3: re-entering the gallery start-clears the
+    // character marker. Every category has now transitioned.
+    let (events, _c) = run_to(project, &mut state, &log, 3);
+    assert!(state.markers_run.is_empty());
+    assert!(state.markers_globals.is_empty());
+    assert!(
+        events
+            .iter()
+            .any(|event| event.contains("marker 'm_amy_lv2' cleared (start at 'gallery')")),
+        "start-clear is a trace event: {events:?}"
+    );
+}
+
+#[test]
+fn changr_marker_chain_x3_and_save_round_trip() {
+    let root = test_root("marker-chain");
+    author_changr_markers(&root);
+    let inputs = json!({
+        "run_seed": 7,
+        "ticks": 4,
+        "choice_log": [
+            {"tick": 1, "kind": "event", "id": "unlock"},
+            {"tick": 2, "kind": "event", "id": "go_hall"},
+            {"tick": 3, "kind": "event", "id": "go_gallery"},
+        ],
+    });
+    let first = verb(&root, "game_simulate", inputs.clone());
+    assert_eq!(first.status, Status::Ok, "{}", first.doc);
+    for _ in 0..2 {
+        let again = verb(&root, "game_simulate", inputs.clone());
+        assert_eq!(again.doc, first.doc, "run evidence is byte-identical");
+    }
+    // Save with markers flagged; the partitions survive the
+    // round trip and the chain continues identically.
+    let loaded = load_project(&root);
+    let project = &loaded.project;
+    let log = event_log(&[(1, "unlock"), (2, "go_hall"), (3, "go_gallery")], 4);
+    let mut reference = genesis(project, 7).expect("genesis");
+    let (_e, reference_chain) = run_to(project, &mut reference, &log, 4);
+    let mut state = genesis(project, 7).expect("genesis");
+    let (_e, mut chain) = run_to(project, &mut state, &log, 1);
+    let text = save_game(project, &loaded.sha256, &state, 7).expect("save");
+    let saved = load_game(project, &loaded.sha256, &text).expect("load");
+    assert_eq!(saved.state, state, "the loaded state is the saved state");
+    let mut resumed = saved.state;
+    let (_e, tail) = run_to(project, &mut resumed, &log, 4);
+    chain.extend(tail);
+    assert_eq!(chain, reference_chain, "the chain survives save/load");
+    assert_eq!(resumed, reference);
+}
+
+#[test]
+fn marker_define_and_mark_new_refuse_dangling() {
+    let root = test_root("marker-refusals");
+    author_changr_markers(&root);
+    // A marker bound to a scene the game does not define.
+    let answer = verb(
+        &root,
+        "marker_define",
+        json!({
+            "id": "m_bad", "category": "location", "address": "loc_x",
+            "scope": "run", "clear": "start", "scene": "dungeon",
+        }),
+    );
+    assert_eq!(answer.status, Status::Refused);
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // An effect set flagging a marker the game does not define.
+    let answer = verb(
+        &root,
+        "effect_set_define",
+        json!({
+            "id": "bad_set",
+            "atoms": [{"kind": "mark_new", "marker": "m_ghost"}],
+        }),
+    );
+    assert_eq!(answer.doc["code"], "TG-AUTH-DANGLING", "{}", answer.doc);
+    // The upsert law: identical is a no-op, differing conflicts.
+    let same = verb(
+        &root,
+        "marker_define",
+        json!({
+            "id": "m_amy_lv2", "category": "character_data",
+            "address": "amy_lv2", "scope": "run", "clear": "start",
+            "scene": "gallery",
+        }),
+    );
+    assert_eq!(same.status, Status::Ok, "{}", same.doc);
+    let changed = verb(
+        &root,
+        "marker_define",
+        json!({
+            "id": "m_amy_lv2", "category": "character_data",
+            "address": "amy_lv2", "scope": "globals", "clear": "start",
+            "scene": "gallery",
+        }),
+    );
+    assert_eq!(changed.doc["code"], "TG-AUTH-CONFLICT", "{}", changed.doc);
+}
+
+#[test]
+fn plain_vn_project_has_no_marker_surface() {
+    // The slice's negative gate: content without markers
+    // gains no records, and no state partition appears.
+    let root = test_root("marker-negative");
+    author_plain_vn(&root);
+    let project_text = read(&root, PROJECT_FILE);
+    assert!(
+        !project_text.contains("Marker"),
+        "plain-VN project gained a marker surface: {project_text}"
+    );
+    assert_eq!(validate_codes(&root), Vec::<String>::new());
 }

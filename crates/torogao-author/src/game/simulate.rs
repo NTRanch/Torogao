@@ -14,7 +14,8 @@
 //!    becomes an offer, for offer-bearing triggers).
 //! 3. Consume one choice-log input: an advance, an event (its
 //!    `on_event` triggers fire as the transaction), an offer
-//!    decision, or a choice. A choice resolves its authored
+//!    decision, a choice, or an interact (P2-8: a grid cell
+//!    resolves, or the pair is a typed no-op). A choice resolves its authored
 //!    record: the offered options (visible and enabled, in
 //!    (sort value, authored ordinal) order) are recorded in the
 //!    trace, the picked option must be among them, its effect
@@ -28,7 +29,11 @@
 //! 4. Re-evaluate `on_threshold` / `on_flag` triggers and the
 //!    `on_event` triggers of events emitted in steps 2–3, in the
 //!    same order, looping until none fire; each trigger fires at
-//!    most once per tick.
+//!    most once per tick. Then the fail-ceiling channels
+//!    (P2-9) evaluate: gains from the tick's events, the
+//!    ceiling check, decay — a crossing applies its adverse
+//!    set as one transaction, still inside this step's order,
+//!    so step 5 honours its transition.
 //! 5. Apply the scene transition (the last `enter_scene` of the
 //!    tick wins): the old scene's `on_exit` effect set
 //!    transacts, then the new scene's `on_enter` effect set
@@ -71,12 +76,14 @@ use std::collections::BTreeSet;
 pub struct LogEntry {
     /// The tick the input lands on (1-based).
     pub tick: u64,
-    /// `advance`, `event`, `offer`, or `choice`.
+    /// `advance`, `event`, `offer`, `choice`, or `interact`.
     pub kind: String,
-    /// The event name, trigger id, or choice id, by kind.
+    /// The event name, trigger id, choice id, or interaction
+    /// grid id, by kind.
     pub id: String,
     /// The offer decision (`accept` / `decline`), for offers;
-    /// the chosen option id, for choices.
+    /// the chosen option id, for choices; the
+    /// `<tool>:<node>` pair, for interacts.
     pub option: Option<String>,
 }
 
@@ -161,6 +168,12 @@ pub fn genesis(project: &Project, run_seed: i64) -> Result<GameState, Refusal> {
         state
             .rng
             .insert(stream.id.clone(), stream_seed(run_seed, &stream.id));
+    }
+    for channel in &game.fail_ceilings {
+        state.fail_ceilings.insert(
+            channel.id.clone(),
+            crate::game::state::FailCeilingState::default(),
+        );
     }
     state.current_scene = game.start_scene.clone();
     state.line = game.start_scene.as_deref().and_then(|scene| {
@@ -259,7 +272,7 @@ pub fn parse_log(inputs: &[LogEntryInput], ticks: u64) -> Result<Vec<Option<LogE
             );
         }
         match input.kind.as_str() {
-            "advance" | "choice" | "event" | "offer" => {}
+            "advance" | "choice" | "event" | "interact" | "offer" => {}
             other => {
                 return refuse(
                     RefusalClass::UnknownKind,
@@ -344,14 +357,29 @@ fn tick(
     }
     // Step 4: re-evaluate threshold/flag/emitted-event triggers.
     reevaluate(game, state, events, &mut fired)?;
+    // Step 4b: fail-ceiling channels (P2-9) — after the
+    // trigger re-evaluation settles, before the transition
+    // step, so a crossing's adverse transaction (an
+    // `enter_scene` atom included) is honoured by step 5 in
+    // the same tick.
+    evaluate_fail_ceilings(game, state, entry, events);
     // Step 5: scene transition — the old scene's on_exit set,
     // then the new scene's on_enter set, then on_enter_scene
     // triggers.
     if let Some(scene) = state.pending_scene.take() {
-        if let Some(old) = state.current_scene.clone()
-            && let Some(set) = game.scene(&old).and_then(|def| def.on_exit.clone())
-        {
-            apply_named_set(game, state, &set, events, &format!("scene '{old}' exit"));
+        if let Some(old) = state.current_scene.clone() {
+            if let Some(set) = game.scene(&old).and_then(|def| def.on_exit.clone()) {
+                apply_named_set(game, state, &set, events, &format!("scene '{old}' exit"));
+            }
+            // P2-12: finish-clear markers bound to the scene
+            // being left clear as it is left.
+            clear_markers(
+                game,
+                state,
+                &old,
+                crate::game::model::MarkerClear::Finish,
+                events,
+            );
         }
         state.current_scene = Some(scene.clone());
         state.line = game
@@ -363,6 +391,15 @@ fn tick(
         if let Some(set) = game.scene(&scene).and_then(|def| def.on_enter.clone()) {
             apply_named_set(game, state, &set, events, &format!("scene '{scene}' entry"));
         }
+        // P2-12: start-clear markers bound to the scene being
+        // entered clear as it is entered.
+        clear_markers(
+            game,
+            state,
+            &scene,
+            crate::game::model::MarkerClear::Start,
+            events,
+        );
         fire_enter_scene(game, state, &scene, events, &mut fired)?;
     }
     // Step 6: ending rules, in ascending priority order; the
@@ -704,6 +741,24 @@ fn apply_atom(
             set_flag(game, state, flag, true);
             Ok(())
         }
+        Atom::MarkNew { marker } => {
+            let Some(def) = game.marker(marker) else {
+                return Err(format!("unknown marker '{marker}'"));
+            };
+            let flagged = match def.scope {
+                crate::game::model::FlagScope::Globals => {
+                    state.markers_globals.insert(marker.clone())
+                }
+                crate::game::model::FlagScope::Run => state.markers_run.insert(marker.clone()),
+            };
+            if flagged {
+                notes.push(format!(
+                    "tick {}: marker '{marker}' flagged new",
+                    state.tick
+                ));
+            }
+            Ok(())
+        }
         Atom::RollTable { table } => draw_table(game, state, table, notes, depth),
         Atom::StatAdd {
             character,
@@ -961,6 +1016,7 @@ fn apply_input(
         }
         "offer" => apply_offer_input(game, state, entry, events),
         "choice" => apply_choice_input(game, state, entry, events),
+        "interact" => apply_interact_input(game, state, entry, events),
         _ => refuse(
             RefusalClass::UnknownKind,
             format!("choice-log entry kind '{}' is not known", entry.kind),
@@ -1189,6 +1245,79 @@ fn apply_choice_input(
     Ok(())
 }
 
+/// Step 3 (interactions, P2-8): the input names an
+/// interaction grid and a `<tool>:<node>` pair. A grid the
+/// game does not define refuses the run (`TG-GAME-GRAPH`):
+/// the log and the game have diverged. A pair the grid does
+/// not record — or a grid played outside its own scene — is
+/// a typed no-op: a trace event, never a state change, so an
+/// exploratory touch costs the run nothing. A recorded cell
+/// resolves in the trace (with its camera preset when it
+/// carries one) and its response set applies as one
+/// transaction, like a choice option's set.
+fn apply_interact_input(
+    game: &Game,
+    state: &mut GameState,
+    entry: &LogEntry,
+    events: &mut Vec<String>,
+) -> Result<(), Refusal> {
+    let Some(grid) = game.interaction(&entry.id) else {
+        return refuse(
+            RefusalClass::GameGraph,
+            format!(
+                "input interacts through grid '{}', but the game defines no such grid",
+                entry.id
+            ),
+        );
+    };
+    let Some(pair) = &entry.option else {
+        return refuse(
+            RefusalClass::Malformed,
+            "an interact input must carry an option (the '<tool>:<node>' pair)",
+        );
+    };
+    let Some((tool, node)) = pair.split_once(':') else {
+        return refuse(
+            RefusalClass::Malformed,
+            format!("interact pair '{pair}' is not of the form '<tool>:<node>'"),
+        );
+    };
+    if state.current_scene.as_deref() != Some(grid.scene.as_str()) {
+        events.push(format!(
+            "tick {}: interact '{}' {} x {} — the grid belongs to scene '{}'; no-op",
+            state.tick, grid.id, tool, node, grid.scene
+        ));
+        return Ok(());
+    }
+    let Some(cell) = grid.cell(tool, node) else {
+        events.push(format!(
+            "tick {}: interact '{}' {} x {} — no record; no-op",
+            state.tick, grid.id, tool, node
+        ));
+        return Ok(());
+    };
+    match &cell.camera {
+        Some(camera) => events.push(format!(
+            "tick {}: interact '{}' {} x {} resolved; camera preset '{}'",
+            state.tick, grid.id, tool, node, camera
+        )),
+        None => events.push(format!(
+            "tick {}: interact '{}' {} x {} resolved",
+            state.tick, grid.id, tool, node
+        )),
+    }
+    if let Some(set) = &cell.response {
+        apply_named_set(
+            game,
+            state,
+            set,
+            events,
+            &format!("interaction '{}' cell {} x {}", grid.id, tool, node),
+        );
+    }
+    Ok(())
+}
+
 /// Step 3 (offer decisions, D-464): the input names a trigger
 /// whose offer is pending and decides it. Accepting applies
 /// the trigger's effect set as the step's transaction and
@@ -1318,6 +1447,110 @@ fn reevaluate(
         }
         if !progress {
             return Ok(());
+        }
+    }
+}
+
+/// Step 4b: fail-ceiling channels (P2-9). For each channel
+/// guarding the scene the run is in, in id order: the gauge
+/// accumulates the tick's gains (the step-3 event input and
+/// every event emitted in steps 2–4 feed it, once per gain
+/// row), then the ceiling check — a gauge at or above its
+/// ceiling crosses, latching the channel and applying its
+/// adverse set as one transaction — then, only when the
+/// channel did not cross, decay toward zero at the authored
+/// rate. A channel outside its scene neither accumulates nor
+/// decays, and a latched channel never fires again: the
+/// adverse transaction is exactly-once. Events the adverse
+/// set emits do not re-enter step 4 (it has settled); like
+/// step-5 emissions, they are trace-only.
+fn evaluate_fail_ceilings(
+    game: &Game,
+    state: &mut GameState,
+    entry: Option<&LogEntry>,
+    events: &mut Vec<String>,
+) {
+    if game.fail_ceilings.is_empty() {
+        return;
+    }
+    let mut tick_events: Vec<&str> = state.emitted.iter().map(String::as_str).collect();
+    if let Some(entry) = entry
+        && entry.kind == "event"
+    {
+        tick_events.push(entry.id.as_str());
+    }
+    let mut crossed: Vec<(String, String, i64, i64)> = Vec::new();
+    for def in &game.fail_ceilings {
+        if state.current_scene.as_deref() != Some(def.scene.as_str()) {
+            continue;
+        }
+        let channel = state.fail_ceilings.entry(def.id.clone()).or_default();
+        if channel.fired {
+            continue;
+        }
+        let mut gained: i64 = 0;
+        for gain in &def.gains {
+            if tick_events.contains(&gain.event.as_str()) {
+                gained = gained.saturating_add(gain.amount);
+            }
+        }
+        channel.value = channel.value.saturating_add(gained);
+        if channel.value >= def.ceiling {
+            channel.fired = true;
+            crossed.push((
+                def.id.clone(),
+                def.adverse.clone(),
+                channel.value,
+                def.ceiling,
+            ));
+        } else if def.decay_per_tick > 0 && channel.value > 0 {
+            channel.value = (channel.value - def.decay_per_tick).max(0);
+        }
+    }
+    for (id, adverse, value, ceiling) in crossed {
+        events.push(format!(
+            "tick {}: fail-ceiling '{id}' crossed ({value} >= {ceiling})",
+            state.tick
+        ));
+        apply_named_set(
+            game,
+            state,
+            &adverse,
+            events,
+            &format!("fail-ceiling '{id}'"),
+        );
+    }
+}
+
+/// Step 5 (marker lifecycle, P2-12): clears the flagged
+/// markers bound to `scene` at the named point — start-clear
+/// on entry, finish-clear on exit. Clearing a marker that is
+/// not flagged is silent (the lifecycle is idempotent); a
+/// clear that removes a flag is a trace event.
+fn clear_markers(
+    game: &Game,
+    state: &mut GameState,
+    scene: &str,
+    point: crate::game::model::MarkerClear,
+    events: &mut Vec<String>,
+) {
+    let point_name = match point {
+        crate::game::model::MarkerClear::Finish => "finish",
+        crate::game::model::MarkerClear::Start => "start",
+    };
+    for marker in &game.markers {
+        if marker.scene != scene || marker.clear != point {
+            continue;
+        }
+        let removed = match marker.scope {
+            crate::game::model::FlagScope::Globals => state.markers_globals.remove(&marker.id),
+            crate::game::model::FlagScope::Run => state.markers_run.remove(&marker.id),
+        };
+        if removed {
+            events.push(format!(
+                "tick {}: marker '{}' cleared ({point_name} at '{scene}')",
+                state.tick, marker.id
+            ));
         }
     }
 }

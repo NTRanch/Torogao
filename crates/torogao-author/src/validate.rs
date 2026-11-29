@@ -934,6 +934,48 @@ fn game_ops(project: &Project) -> Vec<Op> {
             );
         }
     }
+    for marker in &game.markers {
+        let deps = vec!["game".to_string(), format!("scene:{}", marker.scene)];
+        push(
+            format!("marker:{}", marker.id),
+            deps,
+            Op::Game(GameOp::MarkerDefine(crate::game::apply::marker_input_of(
+                marker,
+            ))),
+        );
+    }
+    for channel in &game.fail_ceilings {
+        let deps = vec![
+            "game".to_string(),
+            format!("scene:{}", channel.scene),
+            format!("set:{}", channel.adverse),
+        ];
+        push(
+            format!("failceiling:{}", channel.id),
+            deps,
+            Op::Game(GameOp::FailCeilingDefine(
+                crate::game::apply::fail_ceiling_input_of(channel),
+            )),
+        );
+    }
+    for grid in &game.interactions {
+        let mut deps = vec!["game".to_string(), format!("scene:{}", grid.scene)];
+        for node in &grid.nodes {
+            deps.push(format!("character:{}", node.character));
+        }
+        for cell in &grid.cells {
+            if let Some(response) = &cell.response {
+                deps.push(format!("set:{response}"));
+            }
+        }
+        push(
+            format!("interaction:{}", grid.id),
+            deps,
+            Op::Game(GameOp::InteractionDefine(
+                crate::game::apply::interaction_input_of(grid),
+            )),
+        );
+    }
     for value in &game.values {
         let mut deps = vec!["game".to_string()];
         expr_deps(&value.expr, &mut deps);
@@ -1290,6 +1332,7 @@ fn atom_deps(atom: &crate::game::model::Atom, deps: &mut Vec<String>) {
         Atom::FlagClear { flag } | Atom::FlagSet { flag } => {
             deps.push(format!("flag:{flag}"));
         }
+        Atom::MarkNew { marker } => deps.push(format!("marker:{marker}")),
         Atom::RollTable { table } => deps.push(format!("table:{table}")),
         Atom::StatAdd {
             character,
@@ -1512,6 +1555,101 @@ fn game_findings(project: &Project) -> Vec<Refusal> {
                         ),
                     ));
                 }
+            }
+        }
+        for grid in &game.interactions {
+            if game.scene(&grid.scene).is_none() {
+                dangling(
+                    &mut findings,
+                    format!(
+                        "interaction grid '{}' names missing scene '{}'",
+                        grid.id, grid.scene
+                    ),
+                );
+            }
+            for node in &grid.nodes {
+                if game.character(&node.character).is_none() {
+                    dangling(
+                        &mut findings,
+                        format!(
+                            "interaction grid '{}' node '{}' names missing character '{}'",
+                            grid.id, node.id, node.character
+                        ),
+                    );
+                }
+            }
+            for cell in &grid.cells {
+                if !grid.tools.iter().any(|tool| tool == &cell.tool) {
+                    dangling(
+                        &mut findings,
+                        format!(
+                            "interaction grid '{}' cell names tool '{}' outside its tool set",
+                            grid.id, cell.tool
+                        ),
+                    );
+                }
+                if !grid.nodes.iter().any(|node| node.id == cell.node) {
+                    dangling(
+                        &mut findings,
+                        format!(
+                            "interaction grid '{}' cell names node '{}' outside its node set",
+                            grid.id, cell.node
+                        ),
+                    );
+                }
+                if let Some(response) = &cell.response
+                    && game.effect_set(response).is_none()
+                {
+                    dangling(
+                        &mut findings,
+                        format!(
+                            "interaction grid '{}' cell ({}, {}) names missing effect set '{response}'",
+                            grid.id, cell.tool, cell.node
+                        ),
+                    );
+                }
+                if let Some(camera) = &cell.camera
+                    && !grid.cameras.iter().any(|preset| preset == camera)
+                {
+                    dangling(
+                        &mut findings,
+                        format!(
+                            "interaction grid '{}' cell ({}, {}) names camera preset '{camera}' outside its preset set",
+                            grid.id, cell.tool, cell.node
+                        ),
+                    );
+                }
+            }
+        }
+        for marker in &game.markers {
+            if game.scene(&marker.scene).is_none() {
+                dangling(
+                    &mut findings,
+                    format!(
+                        "marker '{}' names missing scene '{}'",
+                        marker.id, marker.scene
+                    ),
+                );
+            }
+        }
+        for channel in &game.fail_ceilings {
+            if game.scene(&channel.scene).is_none() {
+                dangling(
+                    &mut findings,
+                    format!(
+                        "fail-ceiling channel '{}' names missing scene '{}'",
+                        channel.id, channel.scene
+                    ),
+                );
+            }
+            if game.effect_set(&channel.adverse).is_none() {
+                dangling(
+                    &mut findings,
+                    format!(
+                        "fail-ceiling channel '{}' names missing adverse effect set '{}'",
+                        channel.id, channel.adverse
+                    ),
+                );
             }
         }
         for choice in &game.choices {

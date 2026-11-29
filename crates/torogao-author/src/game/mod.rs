@@ -19,7 +19,27 @@
 //! interpreter's interlude semantics — instant batch delivery
 //! at scene entry, an authored reply delay consumed on the
 //! step clock, and thread choices through the ordinary choice
-//! machinery.
+//! machinery. Slice P2-8 adds the direct-manipulation
+//! interaction family: `interaction_define` authors a scene's
+//! (tool × body-node) grid — response effect sets and camera
+//! presets as records — and the interpreter's `interact` input
+//! resolves a recorded cell or lands as a typed no-op. The
+//! family's evidence is the Doujin Fever study's census
+//! (cursor scripts, GUINode sprites, the TabAngle camera
+//! family): census-grade, inventoried not measured, and the
+//! records claim expressibility, never behavioural parity.
+//! Slice P2-9 adds the fail-ceiling disturbance channel from
+//! the same study (`shaking_level` / `girl_wakeUp`): a gauge
+//! channel kind inside the tick — gains from authored input
+//! events, per-tick decay, and exactly one adverse
+//! scene-ending transaction on crossing its ceiling. Slice
+//! P2-12 adds the unseen-content marker lifecycle (the
+//! Changr study's marker method family): `marker_define`
+//! records keyed by content category and save partition, the
+//! `mark_new` effect atom, and start/finish clears bound to
+//! the scene lifecycle — the records are the format anchor;
+//! the app's browser surfacing is the app's half of the
+//! slice.
 
 pub mod apply;
 pub mod codec;
