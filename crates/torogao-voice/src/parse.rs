@@ -63,7 +63,8 @@ pub struct ParsedCommand {
     /// Confirmation class from the grammar entry.
     pub confirm: ConfirmClass,
     /// Assembled arguments (the tool's JSON argument object,
-    /// or the verb's spoken-argument record).
+    /// or the verb's spoken-argument record). Keys are in
+    /// canonical (sorted) order by construction.
     pub args: Value,
     /// True when the engine reported no confidence.
     pub unverified: bool,
@@ -460,7 +461,15 @@ fn assemble_args(
         };
         args.insert(slot.name.clone(), value);
     }
-    Ok(Value::Object(args))
+    // Canonical key order, by construction: the scan fills
+    // slots in grammar order, but the argument object must
+    // serialize identically under any serializer -- with
+    // serde_json/preserve_order a Map keeps insertion order,
+    // so the map is rebuilt in sorted-key order here, the
+    // one place every parse outcome's args are assembled.
+    let mut entries: Vec<(String, Value)> = args.into_iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(Value::Object(entries.into_iter().collect()))
 }
 
 /// Parses a spoken number token into a JSON number.
