@@ -45,3 +45,30 @@ Stills at the fixture's named beats + a frame sequence (mux
 with ffmpeg). Workbench/studio shading on purpose: the pack is
 construction-class evidence about adapter mechanics, not a
 shading claim.
+
+## Crosswalk bake (estate anime faces)
+
+Panels that do not carry ARKit names (every estate face)
+bake through a crosswalk register instead - see
+`../../crosswalks/README.md` for the register format and the
+accounting law. The pipeline:
+
+    $BL -b <estate.blend> -noaudio --python a2f_crosswalk_bake.py -- \
+        curves.facecurves.json ../../crosswalks/<face>.crosswalk.json \
+        baked.blend crosswalk-bake-report.json <TargetObject>
+    $BL -b baked.blend -noaudio --python a2f_census.py -- \
+        census.facecurves.json <TargetObject>
+    python3 a2f_crosswalk_verify.py curves.facecurves.json \
+        ../../crosswalks/<face>.crosswalk.json \
+        census.facecurves.json crosswalk-verify-report.json
+    $BL -b baked.blend -noaudio --python a2f_mouth_check.py -- \
+        curves.facecurves.json ../../crosswalks/<face>.crosswalk.json \
+        mouth-check-report.json <TargetObject>
+    $BL -b baked.blend -noaudio --python a2f_crosswalk_render.py -- \
+        curves.facecurves.json pack/ <TargetObject>
+
+`a2f_crosswalk_core.py` is the single implementation of the
+register semantics (rows, combine rules, clamps, accounting),
+shared by the bake and the verifier. First register of record:
+Wrenna (26 of 52 ARKit channels routed, 21 of 36 panel keys
+driven; the rest accounted by name - see the register).
