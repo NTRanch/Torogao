@@ -51,10 +51,15 @@ fn write_value(value: &Value, out: &mut String) {
             out.push(']');
         }
         Value::Object(map) => {
-            // serde_json's default map is a BTreeMap, so keys
-            // are already in alphabetical order.
+            // Sort explicitly at write time: when another
+            // workspace crate unifies serde_json's
+            // preserve_order feature on, the map iterates in
+            // insertion order, so iteration order is not a
+            // contract this writer may rely on.
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
             out.push('{');
-            for (index, (key, item)) in map.iter().enumerate() {
+            for (index, &(key, item)) in entries.iter().enumerate() {
                 if index > 0 {
                     out.push(',');
                 }
@@ -197,6 +202,27 @@ mod tests {
         assert_eq!(
             to_d_json(&doc),
             "{\"a\":\"x\\/y\",\"b\":1,\"c\":[true,null,2.5]}"
+        );
+    }
+
+    #[test]
+    fn writer_sorts_keys_regardless_of_insertion_order() {
+        // Positive control for the explicit key sort: with
+        // serde_json's preserve_order feature unified on by
+        // another workspace crate, a map iterates in
+        // insertion order, so scrambled insertion must still
+        // serialize key-sorted, at every nesting level.
+        let mut inner = serde_json::Map::new();
+        inner.insert("z".to_string(), json!(1));
+        inner.insert("m".to_string(), json!(2));
+        inner.insert("a".to_string(), json!(3));
+        let mut outer = serde_json::Map::new();
+        outer.insert("omega".to_string(), serde_json::Value::Object(inner));
+        outer.insert("beta".to_string(), json!(true));
+        outer.insert("alpha".to_string(), json!(null));
+        assert_eq!(
+            to_d_json(&serde_json::Value::Object(outer)),
+            "{\"alpha\":null,\"beta\":true,\"omega\":{\"a\":3,\"m\":2,\"z\":1}}"
         );
     }
 
