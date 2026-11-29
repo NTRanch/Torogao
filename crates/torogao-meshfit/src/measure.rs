@@ -101,6 +101,33 @@ fn rasterize(
     resolution: usize,
     frame_extent: f32,
 ) -> Vec<bool> {
+    rasterize_with_origin(
+        positions,
+        indices,
+        view,
+        resolution,
+        frame_extent,
+        [0.0, 0.0],
+    )
+}
+
+/// Rasterize with a shared frame origin subtracted from the
+/// projected coordinates. The Back view mirrors its axis
+/// (−x), so after rigid normalization its projected values
+/// are ≤ 0; without a shared origin the rasterizer's frame
+/// clamp silently empties the grid and the IoU degenerates
+/// (both-empty reads 1.0, one-empty reads 0.0 — neither is a
+/// measurement). `measure_identity` passes the minimum
+/// projected coordinate over BOTH geometries as the origin,
+/// so the two silhouettes share one frame.
+fn rasterize_with_origin(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    view: View,
+    resolution: usize,
+    frame_extent: f32,
+    origin: [f32; 2],
+) -> Vec<bool> {
     let mut grid = vec![false; resolution * resolution];
     let scale = resolution as f32 / frame_extent;
     for face in indices.chunks_exact(3) {
@@ -108,6 +135,11 @@ fn rasterize(
             project(view, positions[face[0] as usize]),
             project(view, positions[face[1] as usize]),
             project(view, positions[face[2] as usize]),
+        ];
+        let tri = [
+            [tri[0][0] - origin[0], tri[0][1] - origin[1]],
+            [tri[1][0] - origin[0], tri[1][1] - origin[1]],
+            [tri[2][0] - origin[0], tri[2][1] - origin[1]],
         ];
         let min_x = tri.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
         let max_x = tri.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
@@ -196,28 +228,37 @@ pub fn measure_identity(
     let candidate_norm = rigid_normalize(candidate.0);
     let reference_norm = rigid_normalize(reference.0);
     let iou_for = |view: View| {
-        let extent_for = |positions: &[[f32; 3]]| {
+        // Shared frame: extent spans the projected range of
+        // BOTH geometries (the Back view's mirrored axis runs
+        // negative), and the origin is the shared minimum, so
+        // neither silhouette is clamped out of the frame.
+        let range_for = |positions: &[[f32; 3]]| {
             positions
                 .iter()
                 .map(|p| project(view, *p)[0])
-                .fold(0.0f32, f32::max)
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), value| {
+                    (lo.min(value), hi.max(value))
+                })
         };
-        let frame_extent = extent_for(&candidate_norm)
-            .max(extent_for(&reference_norm))
-            .max(1.0);
-        let a = rasterize(
+        let (candidate_lo, candidate_hi) = range_for(&candidate_norm);
+        let (reference_lo, reference_hi) = range_for(&reference_norm);
+        let origin_x = candidate_lo.min(reference_lo);
+        let frame_extent = (candidate_hi.max(reference_hi) - origin_x).max(1.0);
+        let a = rasterize_with_origin(
             &candidate_norm,
             candidate.1,
             view,
             SILHOUETTE_RESOLUTION,
             frame_extent,
+            [origin_x, 0.0],
         );
-        let b = rasterize(
+        let b = rasterize_with_origin(
             &reference_norm,
             reference.1,
             view,
             SILHOUETTE_RESOLUTION,
             frame_extent,
+            [origin_x, 0.0],
         );
         silhouette_iou(&a, &b)
     };
@@ -458,7 +499,9 @@ fn band_max(profile: &[f32], low: f32, high: f32) -> f32 {
     let n = profile.len();
     let a = (low.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
     let b = (high.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
-    profile[a..=b.min(n - 1)].iter().fold(0.0f32, |m, v| m.max(*v))
+    profile[a..=b.min(n - 1)]
+        .iter()
+        .fold(0.0f32, |m, v| m.max(*v))
 }
 
 fn band_argmin_fraction(profile: &[f32], low: f32, high: f32) -> f32 {
@@ -509,12 +552,7 @@ pub struct FailureSite {
     pub band: [f32; 2],
 }
 
-fn failure_site(
-    reference: &[f32],
-    candidate: &[f32],
-    low: f32,
-    high: f32,
-) -> FailureSite {
+fn failure_site(reference: &[f32], candidate: &[f32], low: f32, high: f32) -> FailureSite {
     let n = reference.len().min(candidate.len());
     let a = (low.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
     let b = (high.clamp(0.0, 1.0) * (n - 1) as f32).round() as usize;
@@ -582,29 +620,47 @@ pub fn measure_proportions(
     let head_units = |profile: &[f32]| 1.0 / (1.0 - neckline(profile)).max(1e-6);
     ProportionMeasurement {
         shoulder_width: proportion(
-            band_max(&reference_profile, fractions.shoulder - 0.02, fractions.shoulder + 0.02),
-            band_max(&candidate_profile, fractions.shoulder - 0.02, fractions.shoulder + 0.02),
+            band_max(
+                &reference_profile,
+                fractions.shoulder - 0.02,
+                fractions.shoulder + 0.02,
+            ),
+            band_max(
+                &candidate_profile,
+                fractions.shoulder - 0.02,
+                fractions.shoulder + 0.02,
+            ),
         ),
         hip_width: proportion(
-            band_max(&reference_profile, fractions.hip - 0.03, fractions.hip + 0.03),
-            band_max(&candidate_profile, fractions.hip - 0.03, fractions.hip + 0.03),
+            band_max(
+                &reference_profile,
+                fractions.hip - 0.03,
+                fractions.hip + 0.03,
+            ),
+            band_max(
+                &candidate_profile,
+                fractions.hip - 0.03,
+                fractions.hip + 0.03,
+            ),
         ),
         bust_width: proportion(
-            band_max(&reference_profile, fractions.bust - 0.04, fractions.bust + 0.04),
-            band_max(&candidate_profile, fractions.bust - 0.04, fractions.bust + 0.04),
+            band_max(
+                &reference_profile,
+                fractions.bust - 0.04,
+                fractions.bust + 0.04,
+            ),
+            band_max(
+                &candidate_profile,
+                fractions.bust - 0.04,
+                fractions.bust + 0.04,
+            ),
         ),
-        waist_height_fraction: proportion(
-            waist(&reference_profile),
-            waist(&candidate_profile),
-        ),
+        waist_height_fraction: proportion(waist(&reference_profile), waist(&candidate_profile)),
         total_height_head_units: proportion(
             head_units(&reference_profile),
             head_units(&candidate_profile),
         ),
-        neckline_fraction: proportion(
-            neckline(&reference_profile),
-            neckline(&candidate_profile),
-        ),
+        neckline_fraction: proportion(neckline(&reference_profile), neckline(&candidate_profile)),
         hair_mass: failure_site(&reference_profile, &candidate_profile, 0.90, 1.00),
         bust_site: failure_site(
             &reference_profile,
@@ -656,6 +712,30 @@ mod tests {
     }
 
     #[test]
+    fn back_view_is_a_real_measurement_not_a_frame_artefact() {
+        // Regression control for the mirrored-axis frame bug:
+        // a candidate widened in X must lose back IoU by the
+        // same planted amount as front IoU (mirror symmetry),
+        // and a shifted candidate must read back < 1. Before
+        // the shared-origin fix the back grid silently emptied
+        // and read 1.0 (both empty) or 0.0 (one empty).
+        let (reference, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let (candidate, _) = box_mesh([0.55, 1.75, 0.3]);
+        let identity = measure_identity((&candidate, &indices), (&reference, &indices), &[]);
+        assert!(
+            (identity.back_iou - identity.front_iou).abs() < 0.02,
+            "back {} vs front {} must agree under mirroring",
+            identity.back_iou,
+            identity.front_iou
+        );
+        assert!(
+            identity.back_iou < 0.99,
+            "back {} must register the widening",
+            identity.back_iou
+        );
+    }
+
+    #[test]
     fn planted_translation_is_recovered_by_chamfer() {
         // Positive control: a rigid 0.02-unit shift must read
         // back as a Chamfer mean of ~0.02 (point-sampled surfaces
@@ -685,7 +765,8 @@ mod tests {
             bust: 0.72,
             hand: 0.51,
         };
-        let measured = measure_proportions((&positions, &indices), (&positions, &indices), &fractions);
+        let measured =
+            measure_proportions((&positions, &indices), (&positions, &indices), &fractions);
         assert_eq!(measured.shoulder_width.delta, 0.0);
         assert_eq!(measured.hip_width.delta, 0.0);
         assert_eq!(measured.bust_width.delta, 0.0);
@@ -707,7 +788,8 @@ mod tests {
             bust: 0.72,
             hand: 0.51,
         };
-        let measured = measure_proportions((&candidate, &indices), (&reference, &indices), &fractions);
+        let measured =
+            measure_proportions((&candidate, &indices), (&reference, &indices), &fractions);
         // Planted: +0.10 width on 1.75 height = +0.057 of height.
         assert!(
             (measured.shoulder_width.delta - 0.057).abs() < 0.01,

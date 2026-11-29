@@ -331,9 +331,7 @@ impl GlbDocument {
             }
             None => {
                 return Err(MeshfitError::GlbStructure {
-                    detail: format!(
-                        "accessor {index} has no bufferView and is not sparse"
-                    ),
+                    detail: format!("accessor {index} has no bufferView and is not sparse"),
                 });
             }
         };
@@ -455,14 +453,16 @@ impl GlbDocument {
                 "accessor {index} sparse count {sparse_count} outside 1..={count}"
             )));
         }
-        let indices_spec = sparse.get("indices").ok_or_else(|| {
-            refuse(format!("accessor {index} sparse has no indices"))
-        })?;
+        let indices_spec = sparse
+            .get("indices")
+            .ok_or_else(|| refuse(format!("accessor {index} sparse has no indices")))?;
         let index_type = indices_spec
             .get("componentType")
             .and_then(Value::as_u64)
             .ok_or_else(|| {
-                refuse(format!("accessor {index} sparse indices have no componentType"))
+                refuse(format!(
+                    "accessor {index} sparse indices have no componentType"
+                ))
             })?;
         if !matches!(index_type, 5121 | 5123 | 5125) {
             return Err(refuse(format!(
@@ -474,7 +474,9 @@ impl GlbDocument {
             .get("bufferView")
             .and_then(Value::as_u64)
             .ok_or_else(|| {
-                refuse(format!("accessor {index} sparse indices have no bufferView"))
+                refuse(format!(
+                    "accessor {index} sparse indices have no bufferView"
+                ))
             })? as usize;
         let indices_offset = indices_spec
             .get("byteOffset")
@@ -489,15 +491,14 @@ impl GlbDocument {
             sparse_count,
             false,
         )?;
-        let values_spec = sparse.get("values").ok_or_else(|| {
-            refuse(format!("accessor {index} sparse has no values"))
-        })?;
+        let values_spec = sparse
+            .get("values")
+            .ok_or_else(|| refuse(format!("accessor {index} sparse has no values")))?;
         let values_view = values_spec
             .get("bufferView")
             .and_then(Value::as_u64)
-            .ok_or_else(|| {
-                refuse(format!("accessor {index} sparse values have no bufferView"))
-            })? as usize;
+            .ok_or_else(|| refuse(format!("accessor {index} sparse values have no bufferView")))?
+            as usize;
         let values_offset = values_spec
             .get("byteOffset")
             .and_then(Value::as_u64)
@@ -695,10 +696,8 @@ mod tests {
     fn sparse_only_accessor_decodes_its_overrides() {
         // The estate admitted-rig encoding: morph deltas live in
         // a sparse-only accessor over an all-zeros dense base.
-        let bytes = crate::test_fixtures::sparse_morph_glb(
-            &[1, 3],
-            &[[0.0, 0.5, 0.0], [0.25, 0.0, 0.0]],
-        );
+        let bytes =
+            crate::test_fixtures::sparse_morph_glb(&[1, 3], &[[0.0, 0.5, 0.0], [0.25, 0.0, 0.0]]);
         let doc = GlbDocument::parse(&bytes).expect("parses");
         let deltas = doc.accessor_vec3(2).expect("sparse accessor decodes");
         assert_eq!(deltas.len(), 5);
@@ -725,10 +724,8 @@ mod tests {
     fn sparse_indices_not_increasing_are_refused() {
         // Positive control: the spec requires strictly
         // increasing sparse indices; a repeated index refuses.
-        let bytes = crate::test_fixtures::sparse_morph_glb(
-            &[2, 2],
-            &[[0.0, 0.5, 0.0], [0.0, 0.25, 0.0]],
-        );
+        let bytes =
+            crate::test_fixtures::sparse_morph_glb(&[2, 2], &[[0.0, 0.5, 0.0], [0.0, 0.25, 0.0]]);
         let doc = GlbDocument::parse(&bytes).expect("parses");
         assert!(matches!(
             doc.accessor_vec3(2),

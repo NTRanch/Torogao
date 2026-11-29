@@ -101,7 +101,7 @@ def main():
 
     ensure_camera_and_light()
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = RENDER_SIZE
     scene.render.resolution_y = RENDER_SIZE
     scene.render.image_settings.file_format = "PNG"

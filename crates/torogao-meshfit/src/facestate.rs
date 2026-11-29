@@ -128,7 +128,11 @@ pub fn measure_facestate(input: &FrozenInput, set: &TargetSet) -> FacestateRepor
             .iter()
             .find(|part| &part.name == part_name)
             .expect("part recorded above exists");
-        let Some(slot) = part.data.morph_names.iter().position(|morph_name| morph_name == name)
+        let Some(slot) = part
+            .data
+            .morph_names
+            .iter()
+            .position(|morph_name| morph_name == name)
         else {
             continue;
         };
