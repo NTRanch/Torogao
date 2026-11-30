@@ -103,6 +103,7 @@ fn base_puppet(nodes: Vec<Node>, params: Vec<Param>, constraints: Vec<Constraint
         extensions: Vec::new(),
         swap_groups: Vec::new(),
         constraints,
+        softbody: None,
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,
