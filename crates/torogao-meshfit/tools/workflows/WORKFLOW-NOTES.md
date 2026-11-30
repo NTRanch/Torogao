@@ -1,8 +1,16 @@
 # TRELLIS.2 generation workflow — provenance and status
 
 Asset: `trellis2_image_to_glb.workflow.json`, version
-`trellis2-image-to-glb/2` (constant in `src/generate.rs`; the
+`trellis2-image-to-glb/3` (constant in `src/generate.rs`; the
 driver records the asset's SHA-256 in every generation record).
+v3 pinned 2026-11-29 by the Umbra RRS lane (first live
+exercise; see the live-verification section below): the v2
+graph's eight invented mega-node class types were diffed
+against primo's ComfyUI 0.42.0 `/object_info` and the shipped
+template and replaced with the native node wiring. v2 asset
+sha256 `e6f650212fa9c332c7cb2c22c41555bbecb964e081c03859e1cdd17453651a7b`;
+v3 asset sha256 `924d92de6e8c467aa35aadcbc82f3eb89d268643d61841986358869e5b0ed6f1`.
+**Landed in-tree 2026-11-30** on branch `pax/trellis-graph-v3-20261130` (local commit only; merge is the Owner's act) and re-verified live the same day — see the landing note at the end of the live-verification section.
 
 **Ownership (Owner ruling, Matt, 2026-11-29 14:05 PT).** Any
 workflow handled by ComfyUI for NSFW media is handled by
@@ -46,6 +54,49 @@ placeholder contract, and the freeze path do not change. A
 server refusal of the graph is a recorded generation failure
 (`node_errors` surface verbatim in the driver's error), never
 a silent fallback to another workflow.
+
+**Live verification — EXECUTED 2026-11-29 (Umbra RRS lane,
+working clone). LANDED in-tree 2026-11-30.** Diff sources: primo
+ComfyUI 0.42.0 `/object_info` (1,099 node types) and the
+shipped template
+`comfyui_workflow_templates_json/templates/3d_pixal3d_trellis2_image_to_model.json`
+(its TRELLIS.2 branch), cross-checked against the
+asset-factory lane's executed `wf_trellis` API graph. Result:
+all eight v2 mega-node class types (`BiRefNetRMBG`,
+`Trellis2StructureKSampler`, `Trellis2StructureVAEDecode`,
+`Trellis2ShapeKSampler`, `Trellis2Upsample`,
+`Trellis2ShapeKSamplerRefine`, `Trellis2ShapeVAEDecode`,
+`Trellis2SaveGLB`) are ABSENT from the server — v2 could
+never have run. Graph v3 expresses the identical stage shape
+with the native wiring: LoadImage →
+LoadBackgroundRemovalModel (`birefnet.safetensors`) →
+RemoveBackground → ImageCropToMask (1024², pad_factor 1.0 —
+the proven value of record; the shipped template's widget
+reads 1.1) → Trellis2Conditioning (CLIPVisionLoader
+`dino_v3_vit_l.safetensors`, the server enum's name) →
+structure KSampler (12 steps, seed placeholder; model chain
+UNETLoader `trellis_2_bf16.safetensors` → CFGOverride
+(1, 0.667, 1) → RescaleCFG 0.7 → ModelSamplingSD3 shift 5) →
+VaeDecodeStructureTrellis2 (resolution "32", shape VAE) →
+Trellis2ShapeStage → shape KSampler (20 steps, seed
+placeholder; model chain CFGOverride (1, 0.769, 1) →
+RescaleCFG 0.5) → Trellis2UpsampleStage (1536) → refine
+KSampler (12 steps, seed placeholder, scheduler `simple`) →
+VaeDecodeShapeTrellis → SaveGLB (filename_prefix
+placeholder). Shape only, no texture stage, exactly one GLB
+output (the template's structure-voxel save is excluded so
+the driver's first-.glb rule cannot fetch the wrong mesh).
+The Pixal3D switch branches in the template are wired
+directly to the TRELLIS.2 side. This correction is recorded
+in the Umbra run record. **Landing note (2026-11-30):** the
+pipeline lane has now landed this asset in-tree on branch
+`pax/trellis-graph-v3-20261130` (local commit only; merge is
+the Owner's act) and re-ran the live exercise from the landed
+tree: the v3-pinned driver generated a donor GLB end-to-end
+through primo's ComfyUI 0.42.0, and the same invocation with
+the v2 asset fails against the same server
+(`missing_node_type`, HTTP 400). Landing record:
+`~/workspace/trellis-graph-v3-20261130/RECORD.md`.
 
 **Determinism.** Seeds are request parameters, recorded in
 the run manifest; the proven run's values (structure 56,
