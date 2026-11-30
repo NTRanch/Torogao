@@ -1,0 +1,20 @@
+[package]
+name = "torogao-gen-broker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The gen-seat broker: one primo service fronting both generation seats — wai origination (the torogao-gen seat) and the Qwen edit route (by wrapping the torogao-edit-broker, the edit engine of record). Jobs declare size + VRAM class and carry a canon pin; the broker probes GPU headroom and picks the largest size that fits instead of letting lanes discover OOM empirically, runs the queue FIFO under per-job deadlines with cancel, and writes every artefact's sha256 and full sidecar itself."
+
+[dependencies]
+serde_json = { workspace = true }
+torogao-edit-broker = { path = "../torogao-edit-broker" }
+torogao-comfy = { path = "../torogao-comfy" }
+
+[lib]
+name = "torogao_gen_broker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-gen-broker"
+path = "src/main.rs"

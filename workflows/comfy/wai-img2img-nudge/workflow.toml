@@ -1,0 +1,56 @@
+# wai-img2img-nudge/1 — wai img2img nudge route (R-2).
+name = "wai-img2img-nudge"
+version = "1"
+lane = "nsfw"
+class = "production"
+purpose = "Global texture/finish nudges ONLY. Failed its edit proof (suspender widening); labelled nudge-only, explicitly NOT an edit route and NOT brokered by T2 (DESIGN 1.3 R-2)."
+driver = "edit-local.py wai_graph(...) — primo ~/.local/share/pax/primo-local-edit-route-20261127/edit-local.py"
+driver_sha256 = "c478ca6e5bf60f8134957fa0cb640be26d9436de9f468d9afb7cd5e6dfc7f6bc"
+capture = "builder capture, tools/capture_graphs.py, reference inputs in tools/capture_reference.json [wai_img2img] (seed 2701, denoise 0.5 — the driver defaults)"
+graph = "graph.json"
+graph_sha256 = "2e2b51a4897e5621ab042f82047e92e019073daea131eea839b924be0e9b87fc"
+requires_canvas = true
+
+[[parameters]]
+name = "canvas"
+node = "5"
+input = "image"
+kind = "canvas"
+required = true
+note = "img2img source artefact, bound by hash"
+
+[[parameters]]
+name = "prompt"
+node = "7"
+input = "text"
+kind = "text"
+required = true
+
+[[parameters]]
+name = "seed"
+node = "9"
+input = "seed"
+kind = "int"
+required = true
+
+[[parameters]]
+name = "denoise"
+node = "9"
+input = "denoise"
+kind = "float"
+required = false
+note = "range 0.0-1.0; the nudge lever; driver default 0.5"
+
+[[parameters]]
+name = "filename_prefix"
+node = "11"
+input = "filename_prefix"
+kind = "string"
+required = true
+
+[[artefacts]]
+role = "checkpoint"
+file = "waiIllustriousSDXL_v170.safetensors"
+sha256 = "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04"
+bytes = 6938040682
+path = "~/.HF/models/strobe-gen/waiIllustriousSDXL_v170.safetensors"
