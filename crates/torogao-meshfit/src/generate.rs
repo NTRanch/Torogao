@@ -32,7 +32,7 @@ pub const TRELLIS2_WORKFLOW_JSON: &str =
 
 /// Workflow asset version, bumped whenever the pinned graph
 /// changes.
-pub const TRELLIS2_WORKFLOW_VERSION: &str = "trellis2-image-to-glb/2";
+pub const TRELLIS2_WORKFLOW_VERSION: &str = "trellis2-image-to-glb/3";
 
 /// Whole-generation deadline (queue + execution + fetch).
 pub const GENERATION_DEADLINE_MS: u64 = 15 * 60 * 1000;
