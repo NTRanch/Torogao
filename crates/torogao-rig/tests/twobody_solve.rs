@@ -92,6 +92,8 @@ fn base_puppet(nodes: Vec<Node>, softbody: Option<SoftbodyDecl>) -> Puppet {
         swap_groups: Vec::new(),
         constraints: Vec::new(),
         softbody,
+        skin: None,
+        part_sets: Vec::new(),
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,
