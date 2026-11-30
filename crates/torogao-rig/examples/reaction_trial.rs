@@ -150,7 +150,7 @@ struct Profile {
 const PROFILE_PRIMARY: Profile = Profile {
     sensitivity: 1.0,
     event_gain: 0.55,
-    decay_tau_s: 2.8,
+    decay_tau_s: 1.4,
     face_gain: 1.0,
     body_gain: 1.0,
     tremor_scale: 1.0,
