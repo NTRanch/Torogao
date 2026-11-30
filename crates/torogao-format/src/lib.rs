@@ -44,7 +44,7 @@ pub use facecurves::{FACECURVES_FORMAT, FaceError, FaceReport, FaceResult, valid
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
-    freeze_hash, validate_clip, validate_document,
+    freeze_hash, shader_spirv_sha256, validate_clip, validate_document,
 };
 pub use motion_clip_eval::{
     Channel as Clip2Channel, Clip2, ClipEvalError, ClipEvalResult, FrameRange as Clip2FrameRange,
