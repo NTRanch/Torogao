@@ -58,6 +58,19 @@
 //! the viewer reader carrying the same minimal morph
 //! change.
 //!
+//! A third deliberate difference, under the same day's
+//! Decision 23: this evaluator accepts `part_set` as the
+//! fourth kind. A part-set channel's keys carry set
+//! NAMES, not numbers; the channel is sampled by key
+//! lookup on the resolved frame (the last key at or
+//! before it; the end keys hold) and its sampled output
+//! is carried as a name map alongside the numeric pose
+//! output — never folded into it, whose consumers are
+//! entitled to assume numbers. A reader that does not
+//! know the kind refuses the whole clip, as it refuses
+//! every unknown kind: a skipped part-set channel would
+//! play the wrong parts and call it the clip.
+//!
 //! The quaternion arithmetic is replicated
 //! operation-for-operation from `torogao-render3d`'s
 //! `math::Quat` (the source module's dependency for `slerp`
@@ -68,7 +81,8 @@ use serde::Deserialize;
 
 use crate::error::{FormatResult, TorogaoError};
 use crate::limits::{
-    CLIP_EVAL_BYTES_MAX, CLIP_EVAL_CHANNELS_MAX, CLIP_EVAL_COMPONENTS_MAX, CLIP_EVAL_KEYS_TOTAL_MAX,
+    CLIP_EVAL_BYTES_MAX, CLIP_EVAL_CHANNELS_MAX, CLIP_EVAL_COMPONENTS_MAX,
+    CLIP_EVAL_KEYS_TOTAL_MAX, CLIP_NAME_BYTES_MAX,
 };
 use crate::motion_clip::MOTION_CLIP_FORMAT;
 
@@ -116,16 +130,19 @@ pub enum TargetKind {
     Morph,
     /// A scalar grammar parameter.
     Parameter,
+    /// A part-set collection of the rig.
+    PartSet,
 }
 
 /// One channel's target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// Joint, morph, or parameter.
+    /// Joint, morph, parameter, or part-set.
     pub kind: TargetKind,
-    /// Joint node name, morph target name, or parameter name.
+    /// Joint node name, morph target name, parameter name,
+    /// or part-set collection name.
     pub name: String,
-    /// `rotation` | `translation` | `scale` | `weight` | `value`.
+    /// `rotation` | `translation` | `scale` | `weight` | `value` | `set`.
     pub property: String,
 }
 
@@ -209,6 +226,56 @@ impl Channel {
             // mode is visible, never silent.
             _ => sample_linear(a, b, t),
         }
+    }
+}
+
+/// One key of a part-set channel: the named set that
+/// becomes active at `frame`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartSetKey {
+    /// Frame the key sits on.
+    pub frame: i64,
+    /// The set's name, exactly as declared in the model's
+    /// part-set collection.
+    pub name: String,
+}
+
+/// One part-set channel of a /2 clip: a discrete selection
+/// over time. Its keys carry set names, not numbers, so it
+/// does NOT flow through [`Channel::sample`]'s numeric
+/// interpolation — there is no interpolation, at any
+/// `interp` spelling (the validator admits `step` only).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartSetChannel {
+    /// What the channel drives (a part-set collection).
+    pub target: Target,
+    /// Keys in ascending frame order (parse enforces this).
+    pub keys: Vec<PartSetKey>,
+}
+
+impl PartSetChannel {
+    /// The active set name at frame `t` (already resolved
+    /// through the clip's loop semantics by the caller):
+    /// the value of the last key at or before `t`. Before
+    /// the first key, the first key's name holds; after
+    /// the last key, the last key's name holds — the
+    /// standing end-hold behaviour, extended to the one
+    /// kind whose values cannot be interpolated. A sampled
+    /// value is therefore always a name the author
+    /// actually keyed.
+    #[must_use]
+    pub fn sample(&self, t: f64) -> &str {
+        let keys = &self.keys;
+        assert!(!keys.is_empty(), "a parsed channel always has keys");
+        let mut active = &keys[0];
+        for key in keys {
+            if (key.frame as f64) <= t {
+                active = key;
+            } else {
+                break;
+            }
+        }
+        &active.name
     }
 }
 
@@ -376,6 +443,10 @@ pub struct Clip2 {
     pub rig: String,
     /// Channels in file order.
     pub channels: Vec<Channel>,
+    /// Part-set channels in file order, carried separately
+    /// from the numeric channels: their sampled output is
+    /// a name map, not numbers (Decision 23).
+    pub part_set_channels: Vec<PartSetChannel>,
 }
 
 impl Clip2 {
@@ -412,6 +483,12 @@ impl Clip2 {
             .count()
     }
 
+    /// Count of part-set channels.
+    #[must_use]
+    pub fn part_set_count(&self) -> usize {
+        self.part_set_channels.len()
+    }
+
     /// The frame a playhead at fractional frame `t`
     /// evaluates: with a loop range, a playhead past the
     /// loop end wraps back into the loop; without one, the
@@ -432,6 +509,21 @@ impl Clip2 {
             }
         }
         t.clamp(self.range.start as f64, self.range.end as f64)
+    }
+
+    /// The part-set selections at fractional frame `t`:
+    /// one `(collection name, active set name)` pair per
+    /// part-set channel, in file order. Time resolves
+    /// through [`Clip2::effective_frame`] exactly as for
+    /// the numeric channels — the key lookup runs on the
+    /// resolved frame (Decision 23, section 3.1).
+    #[must_use]
+    pub fn part_set_selections(&self, t: f64) -> Vec<(&str, &str)> {
+        let resolved = self.effective_frame(t);
+        self.part_set_channels
+            .iter()
+            .map(|channel| (channel.target.name.as_str(), channel.sample(resolved)))
+            .collect()
     }
 }
 
@@ -585,6 +677,71 @@ fn parse_channel(doc: ChannelDoc, index: usize) -> ClipEvalResult<Channel> {
     })
 }
 
+/// Parse one part-set channel: its keys carry set names,
+/// so the numeric value path does not apply. The shape
+/// rules mirror the validator's V3 (a non-empty string of
+/// at most the name bound) in this module's vocabulary;
+/// frame order is enforced exactly as for numeric
+/// channels. The `interp` spelling is not consulted —
+/// sampling this kind is a key lookup regardless (the
+/// validator admits `step` only).
+fn parse_part_set_channel(doc: ChannelDoc, index: usize) -> ClipEvalResult<PartSetChannel> {
+    if doc.keys.is_empty() {
+        return refuse(
+            "TG-CLIP-EVAL-KEYS-EMPTY",
+            format!("channel {index}: no keys"),
+        );
+    }
+    let mut keys = Vec::with_capacity(doc.keys.len());
+    for (ki, kd) in doc.keys.into_iter().enumerate() {
+        let what = format!("channel {index} key {ki}");
+        let name = match kd.value.as_str() {
+            Some("") => {
+                return refuse(
+                    "TG-CLIP-EVAL-VALUE-SHAPE",
+                    format!("{what}: empty set name"),
+                );
+            }
+            Some(name) if name.len() > CLIP_NAME_BYTES_MAX => {
+                return refuse(
+                    "TG-CLIP-EVAL-VALUE-SHAPE",
+                    format!(
+                        "{what}: set name is {} bytes, over the {CLIP_NAME_BYTES_MAX}-byte bound",
+                        name.len()
+                    ),
+                );
+            }
+            Some(name) => name.to_string(),
+            None => {
+                return refuse(
+                    "TG-CLIP-EVAL-VALUE-SHAPE",
+                    format!("{what}: value is not a set name string"),
+                );
+            }
+        };
+        keys.push(PartSetKey {
+            frame: kd.frame,
+            name,
+        });
+    }
+    for pair in keys.windows(2) {
+        if pair[1].frame <= pair[0].frame {
+            return refuse(
+                "TG-CLIP-EVAL-FRAME-ORDER",
+                format!("channel {index}: key frames not strictly ascending"),
+            );
+        }
+    }
+    Ok(PartSetChannel {
+        target: Target {
+            kind: TargetKind::PartSet,
+            name: doc.target.name,
+            property: doc.target.property,
+        },
+        keys,
+    })
+}
+
 /// Resolve a document's staged `loop` field: absent or
 /// `null` names a non-looping clip (`Ok(None)`); an object
 /// names the loop range, which must be a non-empty
@@ -667,8 +824,13 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         );
     }
     let mut channels = Vec::with_capacity(doc.channels.len());
+    let mut part_set_channels = Vec::new();
     for (i, c) in doc.channels.into_iter().enumerate() {
-        channels.push(parse_channel(c, i)?);
+        if c.target.kind == "part_set" {
+            part_set_channels.push(parse_part_set_channel(c, i)?);
+        } else {
+            channels.push(parse_channel(c, i)?);
+        }
     }
     Ok(Clip2 {
         format: doc.format,
@@ -684,6 +846,7 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         loop_range,
         rig: doc.rig,
         channels,
+        part_set_channels,
     })
 }
 
@@ -920,6 +1083,93 @@ mod tests {
         );
         let err = parse_clip2(text.as_bytes()).expect_err("must refuse");
         assert_eq!(err.code(), "TG-CLIP-EVAL-RANGE");
+    }
+
+    fn part_set_chan_json(keys_json: &str) -> String {
+        format!(
+            "{{\"target\":{{\"kind\":\"part_set\",\"name\":\"face\",\"property\":\"set\"}},\
+             \"keys\":[{keys_json}]}}"
+        )
+    }
+
+    #[test]
+    fn parse_reads_a_part_set_channel() {
+        let keys = "{\"frame\":0,\"interp\":\"step\",\"value\":\"face02\"},\
+                    {\"frame\":10,\"interp\":\"step\",\"value\":\"face01\"}";
+        let clip = parse_clip2(&doc(&part_set_chan_json(keys))).expect("parse");
+        assert_eq!(clip.joint_count(), 0);
+        assert_eq!(clip.morph_count(), 0);
+        assert_eq!(clip.parameter_count(), 0);
+        assert_eq!(clip.part_set_count(), 1);
+        assert!(clip.channels.is_empty());
+        let channel = &clip.part_set_channels[0];
+        assert_eq!(channel.sample(0.0), "face02");
+        assert_eq!(channel.sample(9.5), "face02");
+        assert_eq!(channel.sample(10.0), "face01");
+        assert_eq!(clip.part_set_selections(5.0), vec![("face", "face02")]);
+    }
+
+    #[test]
+    fn part_set_step_changes_the_emitted_selection() {
+        // Gate positive control: two documents differing
+        // ONLY in one key's set name emit different
+        // selections at the pinned frame — a build that
+        // dropped or defaulted part-set channels fails it.
+        let keys_a = "{\"frame\":0,\"interp\":\"step\",\"value\":\"face02\"}";
+        let keys_b = "{\"frame\":0,\"interp\":\"step\",\"value\":\"face01\"}";
+        let a = parse_clip2(&doc(&part_set_chan_json(keys_a))).expect("parse a");
+        let b = parse_clip2(&doc(&part_set_chan_json(keys_b))).expect("parse b");
+        assert_eq!(a.part_set_selections(0.0), vec![("face", "face02")]);
+        assert_eq!(b.part_set_selections(0.0), vec![("face", "face01")]);
+        assert_ne!(a.part_set_selections(0.0), b.part_set_selections(0.0));
+    }
+
+    #[test]
+    fn refuse_misspelled_part_set_kind() {
+        let text = part_set_chan_json("{\"frame\":0,\"interp\":\"step\",\"value\":\"face01\"}")
+            .replace("\"kind\":\"part_set\"", "\"kind\":\"partsett\"");
+        let err = parse_clip2(&doc(&text)).expect_err("must refuse");
+        assert_eq!(err.code(), "TG-CLIP-EVAL-TARGET-KIND");
+    }
+
+    #[test]
+    fn refuse_numeric_part_set_value() {
+        let keys = "{\"frame\":0,\"interp\":\"step\",\"value\":1.0}";
+        let err = parse_clip2(&doc(&part_set_chan_json(keys))).expect_err("must refuse");
+        assert_eq!(err.code(), "TG-CLIP-EVAL-VALUE-SHAPE");
+    }
+
+    #[test]
+    fn part_set_holds_first_key_before_it_and_last_after_it() {
+        let keys = "{\"frame\":3,\"interp\":\"step\",\"value\":\"face02\"},\
+                    {\"frame\":8,\"interp\":\"step\",\"value\":\"face01\"}";
+        let text = String::from_utf8(doc(&part_set_chan_json(keys)))
+            .expect("utf8")
+            .replace("\"loop\":{\"start\":0,\"end\":10}", "\"loop\":null");
+        let clip = parse_clip2(text.as_bytes()).expect("parse");
+        assert_eq!(clip.part_set_selections(0.0), vec![("face", "face02")]);
+        assert_eq!(clip.part_set_selections(2.5), vec![("face", "face02")]);
+        assert_eq!(clip.part_set_selections(3.0), vec![("face", "face02")]);
+        assert_eq!(clip.part_set_selections(8.0), vec![("face", "face01")]);
+        assert_eq!(clip.part_set_selections(10.0), vec![("face", "face01")]);
+        // Past the end the clamp-and-hold resolution keeps
+        // the last key's set.
+        assert_eq!(clip.part_set_selections(250.0), vec![("face", "face01")]);
+    }
+
+    #[test]
+    fn part_set_wraps_with_loop_range() {
+        // The lookup runs on the resolved frame: inside a
+        // loop, sampling wraps exactly as the numeric
+        // kinds do (Decision 23, section 3.1).
+        let keys = "{\"frame\":0,\"interp\":\"step\",\"value\":\"face02\"},\
+                    {\"frame\":5,\"interp\":\"step\",\"value\":\"face01\"}";
+        let clip = parse_clip2(&doc(&part_set_chan_json(keys))).expect("parse");
+        assert_eq!(clip.part_set_selections(3.0), vec![("face", "face02")]);
+        assert_eq!(clip.part_set_selections(7.0), vec![("face", "face01")]);
+        assert_eq!(clip.part_set_selections(13.0), vec![("face", "face02")]);
+        assert_eq!(clip.part_set_selections(17.0), vec![("face", "face01")]);
+        assert_eq!(clip.part_set_selections(23.0), vec![("face", "face02")]);
     }
 
     fn morph_chan_json(keys_json: &str) -> String {

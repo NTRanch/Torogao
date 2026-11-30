@@ -767,6 +767,33 @@ fn validate_value(value: &Value, property: &str, context: &str) -> ClipResult<()
     Ok(())
 }
 
+/// Checks one part-set key value (Decision 23, rule V3):
+/// the active set's NAME as a string — non-empty, at most
+/// 128 bytes (the format's standing name bound, the same
+/// bound the clip's own `name` field carries). A numeric,
+/// boolean, array, object, or null value refuses: a part
+/// set is addressed by name, never by position.
+fn validate_part_set_value(value: &Value, context: &str) -> ClipResult<()> {
+    match value.as_str() {
+        Some("") => Err(ClipError::new(
+            "TG-CLIP-VALUE-SHAPE",
+            format!("{context} carries an empty set name"),
+        )),
+        Some(name) if name.len() > CLIP_NAME_BYTES_MAX => Err(ClipError::new(
+            "TG-CLIP-FIELD-TOO-LONG",
+            format!(
+                "{context} set name is {} bytes, over the {CLIP_NAME_BYTES_MAX}-byte bound",
+                name.len()
+            ),
+        )),
+        Some(_) => Ok(()),
+        None => Err(ClipError::new(
+            "TG-CLIP-VALUE-SHAPE",
+            format!("{context} is not a set name string"),
+        )),
+    }
+}
+
 fn validate_channel(
     channel: &Value,
     index: usize,
@@ -790,10 +817,13 @@ fn validate_channel(
         "joint" => matches!(property.as_str(), "translation" | "rotation" | "scale"),
         "morph" => property == "weight",
         "parameter" => property == "value",
+        "part_set" => property == "set",
         _ => {
             return Err(ClipError::new(
                 "TG-CLIP-TARGET",
-                format!("{context} target kind {kind:?} is not joint, morph, or parameter"),
+                format!(
+                    "{context} target kind {kind:?} is not joint, morph, parameter, or part_set"
+                ),
             ));
         }
     };
@@ -843,7 +873,17 @@ fn validate_channel(
             )
         })?;
         match key.get("interp").and_then(Value::as_str) {
-            Some(mode @ ("step" | "linear" | "cubic")) => interps.push(mode),
+            Some(mode @ ("step" | "linear" | "cubic")) => {
+                if kind == "part_set" && mode != "step" {
+                    return Err(ClipError::new(
+                        "TG-CLIP-INTERP",
+                        format!(
+                            "{context} key {key_index} interp {mode:?} blends; part-set keys step only"
+                        ),
+                    ));
+                }
+                interps.push(mode);
+            }
             Some(other) => {
                 return Err(ClipError::new(
                     "TG-CLIP-INTERP",
@@ -897,7 +937,11 @@ fn validate_channel(
                 format!("{key_context} carries no value"),
             )
         })?;
-        validate_value(value, &property, &key_context)?;
+        if kind == "part_set" {
+            validate_part_set_value(value, &key_context)?;
+        } else {
+            validate_value(value, &property, &key_context)?;
+        }
 
         // Tangent obligations: a key's out-tangent belongs to
         // the segment it opens; its in-tangent to the segment

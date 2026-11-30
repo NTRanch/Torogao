@@ -114,6 +114,57 @@ fn golden_fac_samples_match_the_reference_reader() {
     );
 }
 
+/// Selection digest spec (shared with the `motion-clip-eval`
+/// tool): SHA-256 over frames in ascending order; per frame,
+/// per part-set channel in file order, the bytes of
+/// `{collection}={set}` plus a newline.
+fn selection_digest(bytes: &[u8]) -> String {
+    let clip = parse_clip2(bytes).expect("golden parses");
+    let mut hasher = Sha256::new();
+    for frame in clip.range.start..=clip.range.end {
+        for (collection, set) in clip.part_set_selections(frame as f64) {
+            hasher.update(format!("{collection}={set}\n").as_bytes());
+        }
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(64);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    hex
+}
+
+#[test]
+fn golden_partset_samples_and_selections_are_pinned() {
+    // The part-set golden (Decision 23, 2026-11-30): one
+    // joint channel plus one part-set channel stepping
+    // face02 -> face01 -> face02 (the settle pattern and
+    // the step back). No second reader knows the kind —
+    // readers that do not refuse it whole (the format's
+    // standing unknown-kind behaviour) — so the pins are
+    // against the spec's stated sampling rules, computed
+    // by this evaluator; the cross-implementation
+    // agreement gate is the rig-side bridge regression
+    // (torogao-rig's part_set_bridge test), where the same
+    // selections drive the same visibility as the
+    // parameter encoding they replace.
+    let bytes = read(&format!("{}/partset.clip.json", golden_dir()));
+    assert_eq!(
+        sample_digest(&bytes),
+        "538e0af4d1a74a75010a521f04b75f74c0757f32298f41809a95cb8279bd1c80"
+    );
+    assert_eq!(
+        selection_digest(&bytes),
+        "471453b1a4fc8c0e1b4f6085538c9d6ffc5e92919b99c2f6376cc027ade89716"
+    );
+    let clip = parse_clip2(&bytes).expect("golden parses");
+    assert_eq!(clip.part_set_selections(0.0), vec![("face", "face02")]);
+    assert_eq!(clip.part_set_selections(44.0), vec![("face", "face02")]);
+    assert_eq!(clip.part_set_selections(45.0), vec![("face", "face01")]);
+    assert_eq!(clip.part_set_selections(89.0), vec![("face", "face01")]);
+    assert_eq!(clip.part_set_selections(90.0), vec![("face", "face02")]);
+}
+
 #[test]
 fn golden_pose_samples_match_the_reference_reader() {
     // Same closure as fac: pose's morph channel
