@@ -401,7 +401,11 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
 
 /// Freezes a working document: validates it, refuses anything
 /// the freeze must resolve (edit-time tangent modes, per
-/// DESIGN.md section 3.3), and returns the document with its
+/// DESIGN.md section 3.3), renormalises rotation key values to
+/// unit norm (the format law ruled 2026-11-30: a frozen clip is
+/// normalised by construction, so the freeze never certifies a
+/// key the canonical parser refuses with
+/// TG-CLIP-QUATERNION-NORM), and returns the document with its
 /// freeze block inserted. The input is not mutated.
 pub fn freeze_document(doc: &Value, compiler: &str, band: &str) -> ClipResult<Value> {
     let root = doc.as_object().ok_or_else(|| {
@@ -434,7 +438,17 @@ pub fn freeze_document(doc: &Value, compiler: &str, band: &str) -> ClipResult<Va
             }
         }
     }
+    // Freeze-time renormalisation: scale every rotation key
+    // value to unit norm before the hash is taken. Tangents are
+    // derivatives, not rotations, and are never scaled. When
+    // the step changes any key it records itself in the op log,
+    // so the frozen document carries the provenance of its own
+    // normalisation.
     let mut frozen_doc = doc.clone();
+    let (renormalised, worst_deviation) = renormalise_rotation_keys(&mut frozen_doc);
+    if renormalised > 0 {
+        append_freeze_renormalisation_op(&mut frozen_doc, compiler, renormalised, worst_deviation)?;
+    }
     let hash = freeze_hash(&frozen_doc);
     let mut freeze = serde_json::json!({
         "band": band,
@@ -459,6 +473,90 @@ pub fn freeze_document(doc: &Value, compiler: &str, band: &str) -> ClipResult<Va
     // The frozen form must pass its own validation.
     validate_document(&frozen_doc)?;
     Ok(frozen_doc)
+}
+
+/// The deviation from unit norm beyond which the freeze
+/// treats a rotation key value as unnormalised and scales it.
+/// Far inside the canonical parser's 1e-3 tolerance: a key
+/// within this epsilon is already unit for every consumer, and
+/// a key beyond it is scaled to within float precision of 1.
+const QUAT_FREEZE_NORM_EPSILON: f64 = 1e-9;
+
+/// Scales every rotation key value in the document to unit
+/// norm, in place. Returns the number of keys changed and the
+/// worst deviation seen. Zero and non-finite values are left
+/// alone: validation has already refused them by name.
+fn renormalise_rotation_keys(doc: &mut Value) -> (usize, f64) {
+    let mut changed = 0usize;
+    let mut worst = 0.0f64;
+    let Some(channels) = doc.get_mut("channels").and_then(Value::as_array_mut) else {
+        return (changed, worst);
+    };
+    for channel in channels.iter_mut() {
+        let is_rotation = channel
+            .get("target")
+            .and_then(|target| target.get("property"))
+            .and_then(Value::as_str)
+            == Some("rotation");
+        if !is_rotation {
+            continue;
+        }
+        let Some(keys) = channel.get_mut("keys").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for key in keys.iter_mut() {
+            let Some(value) = key.get_mut("value").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            if value.len() != 4 {
+                continue;
+            }
+            let components: Vec<f64> = value.iter().filter_map(Value::as_f64).collect();
+            if components.len() != 4 {
+                continue;
+            }
+            let norm = components.iter().map(|c| c * c).sum::<f64>().sqrt();
+            if norm == 0.0 || !norm.is_finite() {
+                continue;
+            }
+            let deviation = (norm - 1.0).abs();
+            if deviation <= QUAT_FREEZE_NORM_EPSILON {
+                continue;
+            }
+            worst = worst.max(deviation);
+            for (slot, component) in value.iter_mut().zip(components.iter()) {
+                *slot = serde_json::json!(component / norm);
+            }
+            changed += 1;
+        }
+    }
+    (changed, worst)
+}
+
+/// Appends the freeze renormalisation's op-log entry: the
+/// freeze is a compiler act, and the frozen document names
+/// what it did to the authored keys.
+fn append_freeze_renormalisation_op(
+    doc: &mut Value,
+    compiler: &str,
+    renormalised: usize,
+    worst_deviation: f64,
+) -> ClipResult<()> {
+    let op_log = doc
+        .get_mut("op_log")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| ClipError::new("TG-CLIP-WRONG-TYPE", "op_log is not an array"))?;
+    let seq = op_log.len() as i64;
+    op_log.push(serde_json::json!({
+        "actor": "agent",
+        "op": format!(
+            "freeze renormalised {renormalised} rotation keys to unit norm \
+             (worst dev {worst_deviation:.6})"
+        ),
+        "seq": seq,
+        "session": compiler,
+    }));
+    Ok(())
 }
 
 fn prefix(error: ClipError, context: &str) -> ClipError {
@@ -1295,6 +1393,104 @@ mod tests {
                 .expect_err("a tampered SPIR-V hash must refuse")
                 .code(),
             "TG-CLIP-FREEZE-SPIRV-MISMATCH"
+        );
+    }
+
+    /// A working document with a rotation channel whose keys
+    /// were stored unnormalised (per-frame nlerp samples, the
+    /// defect of record): two linear keys at norm 2 and 0.5.
+    fn unnormalised_rotation_working() -> Value {
+        serde_json::json!({
+            "format": MOTION_CLIP_FORMAT,
+            "name": "unnormalised",
+            "rig": "a".repeat(64),
+            "rate": {"num": 24, "den": 1},
+            "range": {"start": 0, "end": 24},
+            "loop": null,
+            "channels": [{
+                "target": {"kind": "joint", "name": "Spine", "property": "rotation"},
+                "keys": [
+                    {"frame": 0, "value": [0.0, 0.0, 0.0, 2.0], "interp": "linear"},
+                    {"frame": 24, "value": [0.25, 0.25, 0.25, 0.25], "interp": "step"}
+                ]
+            }],
+            "op_log": [{"seq": 0, "actor": "converter", "session": "test", "op": "author"}]
+        })
+    }
+
+    fn key_norm(key: &Value) -> f64 {
+        key["value"]
+            .as_array()
+            .expect("array value")
+            .iter()
+            .map(|c| c.as_f64().expect("number"))
+            .map(|c| c * c)
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    #[test]
+    fn freeze_renormalises_unnormalised_rotation_keys() {
+        let frozen = freeze_document(
+            &unnormalised_rotation_working(),
+            "test-compiler 0",
+            "tier2-1e-6",
+        )
+        .expect("the unnormalised document freezes");
+        // Every rotation key is unit norm to float precision,
+        // directions unchanged (values only scaled).
+        let keys = frozen["channels"][0]["keys"].as_array().expect("keys");
+        for key in keys {
+            assert!((key_norm(key) - 1.0).abs() <= 1e-12, "key unit: {key}");
+        }
+        assert_eq!(keys[0]["value"], serde_json::json!([0.0, 0.0, 0.0, 1.0]));
+        assert_eq!(keys[1]["value"], serde_json::json!([0.5, 0.5, 0.5, 0.5]));
+        // The renormalisation is in the op log, at the next seq.
+        let op_log = frozen["op_log"].as_array().expect("op log");
+        assert_eq!(op_log.len(), 2);
+        assert_eq!(op_log[1]["seq"], serde_json::json!(1));
+        let op = op_log[1]["op"].as_str().expect("op text");
+        assert!(op.contains("renormalised 2 rotation keys"), "op: {op}");
+        // The frozen document validates under its own hash.
+        validate_document(&frozen).expect("the frozen document validates");
+        // Twin-freeze: freezing the same source again is
+        // byte-identical.
+        let frozen_again = freeze_document(
+            &unnormalised_rotation_working(),
+            "test-compiler 0",
+            "tier2-1e-6",
+        )
+        .expect("second freeze");
+        assert_eq!(to_d_json(&frozen_again), to_d_json(&frozen));
+    }
+
+    #[test]
+    fn freeze_of_a_unit_norm_document_appends_no_op() {
+        let frozen = freeze_document(&minimal_working(), "test-compiler 0", "tier2-1e-6")
+            .expect("the minimal document freezes");
+        assert_eq!(frozen["op_log"].as_array().expect("op log").len(), 1);
+    }
+
+    #[test]
+    fn freeze_renormalises_cubic_values_but_never_tangents() {
+        let mut doc = unnormalised_rotation_working();
+        // Make the first segment cubic: tangents are
+        // derivatives (never unit, never scaled by the freeze).
+        doc["channels"][0]["keys"][0]["interp"] = Value::String("cubic".to_string());
+        doc["channels"][0]["keys"][0]["out_tangent"] = serde_json::json!([0.0, 0.0, 0.0, 0.3]);
+        doc["channels"][0]["keys"][1]["in_tangent"] = serde_json::json!([0.0, 0.0, 0.0, -0.3]);
+        let frozen = freeze_document(&doc, "test-compiler 0", "tier2-1e-6")
+            .expect("the cubic document freezes");
+        let keys = frozen["channels"][0]["keys"].as_array().expect("keys");
+        assert!((key_norm(&keys[0]) - 1.0).abs() <= 1e-12);
+        assert_eq!(
+            keys[0]["out_tangent"],
+            serde_json::json!([0.0, 0.0, 0.0, 0.3]),
+            "tangents are not rotations and are never scaled"
+        );
+        assert_eq!(
+            keys[1]["in_tangent"],
+            serde_json::json!([0.0, 0.0, 0.0, -0.3])
         );
     }
 
