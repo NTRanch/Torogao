@@ -40,9 +40,9 @@ use serde_json::Value;
 use crate::error::RigError;
 use crate::math::{Mat4, Quat, Vec3};
 use crate::model::{
-    ColliderGroup, DentSpec, GarmentEnvelope, GarmentSet, ImpulseProfile, ImpulseTarget,
-    LactationDecl, ReactionDecl, RegionKind, RegionParams, SoftbodyChain, SoftbodyCollider,
-    SoftbodyDecl, SoftbodyRegion, SwapGroup,
+    ColliderGroup, DentSpec, FluidParams, GarmentEnvelope, GarmentSet, ImpulseProfile,
+    ImpulseTarget, LactationDecl, PsdLink, ReactionDecl, ReactionProfile, RegionKind, RegionParams,
+    SoftbodyChain, SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, SwapGroup,
 };
 
 /// The estate softbody extension section name, in the same
@@ -115,6 +115,8 @@ pub struct RegionNames {
     pub size_norm: f32,
     /// Firmness scalar in [0, 1].
     pub firmness: f32,
+    /// PSD links (tranche 2), when the region declares them.
+    pub psd: Option<PsdLink>,
 }
 
 /// One chain at the name stage.
@@ -251,6 +253,8 @@ pub struct LactationNames {
     pub droplet_morph: String,
     /// Wetness channel name.
     pub wetness_channel: String,
+    /// Fluid parameters (defaults filled).
+    pub fluid: FluidParams,
 }
 
 // ---------------------------------------------------------------------
@@ -560,6 +564,7 @@ fn parse_regions(doc: &serde_json::Map<String, Value>) -> Result<Vec<RegionNames
             Some(v) => check_range(v, 0.0, 1.0, &what, "firmness")?,
             None => 0.5,
         };
+        let psd = parse_psd(obj, &what)?;
         regions.push(RegionNames {
             name,
             kind,
@@ -570,9 +575,103 @@ fn parse_regions(doc: &serde_json::Map<String, Value>) -> Result<Vec<RegionNames
             collider_groups,
             size_norm,
             firmness,
+            psd,
         });
     }
     Ok(regions)
+}
+
+/// Parse one region's optional `psd` block (tranche 2, additive
+/// inside version 1: payloads without it parse exactly as
+/// before). A present block must name at least one morph;
+/// envelopes are metres in (0, 0.2] and default to the fleet
+/// starting envelopes (press 40 mm, seat 30 mm) when a family
+/// names a morph without stating its envelope.
+fn parse_psd(
+    obj: &serde_json::Map<String, Value>,
+    what: &str,
+) -> Result<Option<PsdLink>, RigError> {
+    let Some(value) = obj.get("psd") else {
+        return Ok(None);
+    };
+    let pobj = as_object(value, "region psd")?;
+    let press_morph = opt_str(pobj, "press_morph", what)?;
+    let seat_morph = opt_str(pobj, "seat_morph", what)?;
+    if press_morph.is_none() && seat_morph.is_none() {
+        return Err(malformed(format!(
+            "{what} \"psd\" block names no morph (press_morph / seat_morph)"
+        )));
+    }
+    let press_max_depth_m = match opt_f32(pobj, "press_max_depth_m", what)? {
+        Some(v) => check_range(v, 0.001, 0.2, what, "press_max_depth_m")?,
+        None => 0.04,
+    };
+    let seat_max_depth_m = match opt_f32(pobj, "seat_max_depth_m", what)? {
+        Some(v) => check_range(v, 0.001, 0.2, what, "seat_max_depth_m")?,
+        None => 0.03,
+    };
+    Ok(Some(PsdLink {
+        press_morph,
+        seat_morph,
+        press_max_depth_m,
+        seat_max_depth_m,
+    }))
+}
+
+/// The PSD weight law (PLAN SS9.2 as adopted, tranche-2 binding):
+/// per family, `weight = clamp(measured_depth / max_depth)`;
+/// the envelope excess is the largest per-family overshoot in
+/// millimetres, 0 when in envelope. Pure and deterministic;
+/// the sim's region state and the proof gates share it. A
+/// region without a PSD link (or without a morph for the
+/// family) reads weight 0 and contributes no excess.
+pub fn psd_weights(
+    link: Option<&PsdLink>,
+    press_depth_m: f32,
+    seat_depth_m: f32,
+) -> (f32, f32, f32) {
+    let Some(link) = link else {
+        return (0.0, 0.0, 0.0);
+    };
+    let mut excess_m = 0.0f32;
+    let press_weight = if link.press_morph.is_some() {
+        excess_m = excess_m.max(press_depth_m - link.press_max_depth_m);
+        (press_depth_m / link.press_max_depth_m).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let seat_weight = if link.seat_morph.is_some() {
+        excess_m = excess_m.max(seat_depth_m - link.seat_max_depth_m);
+        (seat_depth_m / link.seat_max_depth_m).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (press_weight, seat_weight, excess_m.max(0.0) * 1000.0)
+}
+
+/// Resolve a declaration's PSD morph names against a GLB
+/// carrier's morph target names (the GLB-side reference rule of
+/// PLAN SS3: morph names are carried in the declaration and
+/// resolved by the GLB runtime). An unresolvable name refuses
+/// as TRG-EXT-002, naming the region and the morph.
+pub fn validate_psd_morphs(decl: &SoftbodyDeclNames, morph_names: &[&str]) -> Result<(), RigError> {
+    for region in &decl.regions {
+        let Some(link) = &region.psd else {
+            continue;
+        };
+        for morph in [&link.press_morph, &link.seat_morph].into_iter().flatten() {
+            if !morph_names.contains(&morph.as_str()) {
+                return Err(RigError::new(
+                    "TRG-EXT-002",
+                    format!(
+                        "softbody region '{}' PSD morph '{morph}' not found in carrier morph targets",
+                        region.name
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn parse_collider_groups(
@@ -863,7 +962,105 @@ fn parse_lactation(
         letdown_morph: req_str(morphs, "letdown", "lactation morphs")?,
         droplet_morph: req_str(morphs, "droplet", "lactation morphs")?,
         wetness_channel: req_str(obj, "wetness_channel", "lactation")?,
+        fluid: parse_fluid_params(obj)?,
     }))
+}
+
+fn parse_fluid_params(
+    lactation_obj: &serde_json::Map<String, Value>,
+) -> Result<FluidParams, RigError> {
+    let mut fluid = FluidParams::default();
+    let Some(value) = lactation_obj.get("fluid") else {
+        return Ok(fluid);
+    };
+    let obj = as_object(value, "lactation fluid")?;
+    if let Some(v) = obj.get("pool_capacity") {
+        let n = v.as_u64().ok_or_else(|| {
+            malformed("lactation fluid \"pool_capacity\" must be an integer".to_owned())
+        })?;
+        if !(1..=16_384).contains(&n) {
+            return Err(malformed(format!(
+                "lactation fluid \"pool_capacity\" {n} outside [1, 16384]"
+            )));
+        }
+        fluid.pool_capacity = n as usize;
+    }
+    if let Some(v) = opt_f32(obj, "fullness_threshold", "lactation fluid")? {
+        fluid.fullness_threshold =
+            check_range(v, 0.0, 1.0, "lactation fluid", "fullness_threshold")?;
+    }
+    if let Some(v) = opt_f32(obj, "depletion_per_particle", "lactation fluid")? {
+        fluid.depletion_per_particle =
+            check_range(v, 0.0, 0.1, "lactation fluid", "depletion_per_particle")?;
+    }
+    if let Some(v) = opt_f32(obj, "gravity_mps2", "lactation fluid")? {
+        fluid.gravity_mps2 = check_range(v, -30.0, 0.0, "lactation fluid", "gravity_mps2")?;
+    }
+    if let Some(v) = opt_f32(obj, "drag_per_s", "lactation fluid")? {
+        fluid.drag_per_s = check_range(v, 0.0, 10.0, "lactation fluid", "drag_per_s")?;
+    }
+    if let Some(v) = opt_f32(obj, "wetness_decay_per_tick", "lactation fluid")? {
+        fluid.wetness_decay_per_tick =
+            check_range(v, 0.5, 1.0, "lactation fluid", "wetness_decay_per_tick")?;
+    }
+    if let Some(v) = opt_f32(obj, "wetness_per_landing", "lactation fluid")? {
+        fluid.wetness_per_landing =
+            check_range(v, 0.0, 1.0, "lactation fluid", "wetness_per_landing")?;
+    }
+    if let Some(v) = opt_f32(obj, "patch_size_m", "lactation fluid")? {
+        fluid.patch_size_m = check_range(v, 0.1, 10.0, "lactation fluid", "patch_size_m")?;
+    }
+    Ok(fluid)
+}
+
+/// One optional f64 key of the reaction `"profile"` object,
+/// range-checked as TRG-EXT-001 (the reaction engine is f64;
+/// see `ReactionProfile`).
+fn profile_f64(
+    obj: &serde_json::Map<String, Value>,
+    key: &str,
+    min: f64,
+    max: f64,
+    default: f64,
+) -> Result<f64, RigError> {
+    match obj.get(key) {
+        None => Ok(default),
+        Some(value) => {
+            let v = value
+                .as_f64()
+                .ok_or_else(|| malformed(format!("reaction profile \"{key}\" is not a number")))?;
+            if !(min..=max).contains(&v) {
+                return Err(malformed(format!(
+                    "reaction profile \"{key}\" {v} outside [{min}, {max}]"
+                )));
+            }
+            Ok(v)
+        }
+    }
+}
+
+/// Parse the additive `"profile"` object of a reaction block.
+/// Absent object or absent keys take the fleet defaults
+/// (`ReactionProfile::default`); unknown keys are ignored.
+fn parse_reaction_profile(
+    obj: &serde_json::Map<String, Value>,
+) -> Result<ReactionProfile, RigError> {
+    let defaults = ReactionProfile::default();
+    let Some(value) = obj.get("profile") else {
+        return Ok(defaults);
+    };
+    let p = as_object(value, "reaction profile")?;
+    Ok(ReactionProfile {
+        sensitivity: profile_f64(p, "sensitivity", 0.0, 4.0, defaults.sensitivity)?,
+        event_gain: profile_f64(p, "event_gain", 0.0, 4.0, defaults.event_gain)?,
+        decay_tau_s: profile_f64(p, "decay_tau_s", 0.05, 10.0, defaults.decay_tau_s)?,
+        face_gain: profile_f64(p, "face_gain", 0.0, 4.0, defaults.face_gain)?,
+        body_gain: profile_f64(p, "body_gain", 0.0, 4.0, defaults.body_gain)?,
+        tremor_scale: profile_f64(p, "tremor_scale", 0.0, 4.0, defaults.tremor_scale)?,
+        arch_gain: profile_f64(p, "arch_gain", 0.0, 4.0, defaults.arch_gain)?,
+        recoil_gain: profile_f64(p, "recoil_gain", 0.0, 4.0, defaults.recoil_gain)?,
+        material_gain: profile_f64(p, "material_gain", 0.0, 4.0, defaults.material_gain)?,
+    })
 }
 
 fn parse_reaction(doc: &serde_json::Map<String, Value>) -> Result<Option<ReactionDecl>, RigError> {
@@ -921,6 +1118,7 @@ fn parse_reaction(doc: &serde_json::Map<String, Value>) -> Result<Option<Reactio
         arch_gain: opt_f32(arch, "gain", "reaction arch")?.unwrap_or(1.0),
         recoil_profile: req_str(recoil, "profile", "reaction recoil")?,
         recoil_gain: opt_f32(recoil, "gain", "reaction recoil")?.unwrap_or(0.6),
+        profile: parse_reaction_profile(obj)?,
     }))
 }
 
@@ -1082,6 +1280,7 @@ pub fn resolve_softbody(
             collider_groups: groups,
             size_norm: region.size_norm,
             firmness: region.firmness,
+            psd: region.psd.clone(),
         });
     }
     // Ancestor cross-check between chains (within one chain the
@@ -1213,6 +1412,7 @@ pub fn resolve_softbody(
             letdown_morph: lact.letdown_morph.clone(),
             droplet_morph: lact.droplet_morph.clone(),
             wetness_channel: lact.wetness_channel.clone(),
+            fluid: lact.fluid,
         }),
         None => None,
     };
@@ -1317,6 +1517,16 @@ pub struct RegionState {
     /// The live dent's axis (the impulse direction); zero when
     /// no dent is live.
     pub dent_axis: Vec3,
+    /// PSD press weight in [0, 1] for the latest step:
+    /// `clamp(measured press depth / press envelope)`.
+    pub press_weight: f32,
+    /// PSD seat weight in [0, 1] for the latest step.
+    pub seat_weight: f32,
+    /// Envelope excess for the latest step, millimetres: how
+    /// far the measured contact depth ran past the region's
+    /// PSD envelope (0 in envelope). Deformation clamps at
+    /// weight 1; the excess is reported, never silent.
+    pub envelope_excess_mm: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1350,6 +1560,12 @@ struct RegionRt {
     dent_axis: Vec3,
     dent_age: f32,
     dent_tau: f32,
+    /// Latest step's measured press depth (sphere/capsule
+    /// push-out), metres.
+    press_depth: f32,
+    /// Latest step's measured seat depth (plane push-out),
+    /// metres.
+    seat_depth: f32,
 }
 
 /// The softbody simulation: declaration + per-joint Verlet
@@ -1591,8 +1807,12 @@ impl SoftbodySim {
         self.tick += 1;
         self.deliver_impulses();
         let dt = FIXED_STEP;
-        // Per-region contact depth measured this step.
+        // Per-region contact depth measured this step, split
+        // by family: plane push-out is seat depth, sphere and
+        // capsule push-out is press depth.
         let mut contact_depth = vec![0.0f32; self.decl.regions.len()];
+        let mut press_depth = vec![0.0f32; self.decl.regions.len()];
+        let mut seat_depth = vec![0.0f32; self.decl.regions.len()];
         for chain_index in 0..self.chains.len() {
             let region_index = self.chains[chain_index].region;
             let region = &self.decl.regions[region_index];
@@ -1649,6 +1869,11 @@ impl SoftbodySim {
                         let (pushed, depth) = push_out(next, collider, world, joint.hit_radius);
                         if depth > 0.0 {
                             contact_depth[region_index] = contact_depth[region_index].max(depth);
+                            if matches!(collider, SoftbodyCollider::Plane { .. }) {
+                                seat_depth[region_index] = seat_depth[region_index].max(depth);
+                            } else {
+                                press_depth[region_index] = press_depth[region_index].max(depth);
+                            }
                             next = pushed;
                         }
                     }
@@ -1677,6 +1902,8 @@ impl SoftbodySim {
         // Region runtime: contact factor chases the measured
         // depth; dent ages.
         for (index, rt) in self.regions.iter_mut().enumerate() {
+            rt.press_depth = press_depth[index];
+            rt.seat_depth = seat_depth[index];
             let target = (contact_depth[index] / CONTACT_DEPTH_REF).clamp(0.0, 1.0);
             let rate = (dt * 18.0).min(1.0);
             rt.contact_factor += (target - rt.contact_factor) * rate;
@@ -1709,6 +1936,11 @@ impl SoftbodySim {
         } else {
             0.0
         };
+        let (press_weight, seat_weight, envelope_excess_mm) = psd_weights(
+            self.decl.regions[region].psd.as_ref(),
+            rt.press_depth,
+            rt.seat_depth,
+        );
         RegionState {
             contact_factor: rt.contact_factor,
             dent_weight: if dent_weight > 0.001 {
@@ -1721,6 +1953,9 @@ impl SoftbodySim {
             } else {
                 Vec3::ZERO
             },
+            press_weight,
+            seat_weight,
+            envelope_excess_mm,
         }
     }
 

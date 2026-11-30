@@ -56,6 +56,7 @@ use crate::model::{
     Binding, BindingKind, BindingValues, Constraint, IkTarget, InterpolateMode, NodeKind, Param,
     PhysicsNode, Puppet, TransformOffset,
 };
+use crate::reaction::{CHANNEL_COUNT, ReactionEngine, ReactionSignal, SignalExtractor};
 use crate::softbody::{FIXED_STEP, JointRest, NodeInfo, RegionState, SoftbodySim};
 
 /// One deform contribution on a part: per-vertex offsets pushed by
@@ -137,6 +138,27 @@ pub struct Evaluator {
     /// from the rest pose; stepped in `end_frame` after the
     /// final constraint pass.
     softbody: Option<SoftbodySim>,
+    /// The §9.3 hybrid reaction engine, when the model
+    /// declares both a softbody system and a reaction block.
+    /// Stepped once per softbody step from the sim's signal
+    /// stream; its latest composed output is readable via
+    /// [`Evaluator::reaction_output`]. The rest baseline is
+    /// the zero baseline until the driver calibrates it
+    /// ([`Evaluator::calibrate_reaction`]); models without a
+    /// reaction block never build one, so their evaluation is
+    /// unchanged.
+    reaction: Option<ReactionEngine>,
+    /// Signal extraction state for the reaction engine
+    /// (rest tips + resting contact baseline), built with
+    /// the sim.
+    reaction_signals: Option<SignalExtractor>,
+    /// Reaction tick counter (one per softbody step).
+    reaction_tick: usize,
+    /// Impulse magnitude delivered at the latest softbody
+    /// step (the reaction signal's event term).
+    reaction_event_magnitude: f64,
+    /// The reaction engine's latest composed output frame.
+    reaction_output: Option<[f64; CHANNEL_COUNT]>,
 }
 
 impl Evaluator {
@@ -187,6 +209,11 @@ impl Evaluator {
             draw_root: Vec::new(),
             draw_children: Vec::new(),
             softbody: None,
+            reaction: None,
+            reaction_signals: None,
+            reaction_tick: 0,
+            reaction_event_magnitude: 0.0,
+            reaction_output: None,
         };
         evaluator.apply_all_params();
         evaluator.update_transforms();
@@ -195,6 +222,22 @@ impl Evaluator {
         // (post-constraint, so its rest state is the pose the
         // frame pipeline actually starts from).
         evaluator.softbody = evaluator.build_softbody();
+        let (reaction, reaction_signals) =
+            match (&evaluator.softbody, evaluator.model.softbody.as_ref()) {
+                (Some(sim), Some(decl)) => match &decl.reaction {
+                    Some(reaction_decl) => (
+                        Some(ReactionEngine::from_decl(
+                            reaction_decl,
+                            crate::reaction::RestBaseline::default(),
+                        )),
+                        Some(SignalExtractor::new(sim)),
+                    ),
+                    None => (None, None),
+                },
+                _ => (None, None),
+            };
+        evaluator.reaction = reaction;
+        evaluator.reaction_signals = reaction_signals;
         evaluator.refresh_visibility();
         evaluator.update_draw_lists();
         evaluator
@@ -341,6 +384,27 @@ impl Evaluator {
             };
             for _ in 0..steps {
                 sim.step(&self.absolute);
+                if self.reaction.is_some() {
+                    let amplitude = crate::reaction::garment_amplitude_of(sim);
+                    if let Some(extractor) = &mut self.reaction_signals {
+                        extractor.set_garment_amplitude(amplitude);
+                    }
+                    let event_magnitude = self.reaction_event_magnitude;
+                    let signal: Option<ReactionSignal> = self
+                        .reaction_signals
+                        .as_ref()
+                        .map(|extractor| extractor.extract(sim, event_magnitude, false));
+                    let tick = self.reaction_tick;
+                    let output = match (&mut self.reaction, signal) {
+                        (Some(engine), Some(signal)) => Some(engine.step(tick, &signal)),
+                        _ => None,
+                    };
+                    if let Some(output) = output {
+                        self.reaction_output = Some(output);
+                        self.reaction_tick += 1;
+                        self.reaction_event_magnitude = 0.0;
+                    }
+                }
             }
             sim.joint_outputs().collect::<Vec<_>>()
         };
@@ -389,6 +453,7 @@ impl Evaluator {
         if let Some(sim) = &mut self.softbody {
             sim.queue_impulse(index, direction, magnitude);
         }
+        self.reaction_event_magnitude = self.reaction_event_magnitude.max(f64::from(magnitude));
         Ok(())
     }
 
@@ -403,6 +468,41 @@ impl Evaluator {
     /// The softbody simulation, when the model declares one.
     pub fn softbody(&self) -> Option<&SoftbodySim> {
         self.softbody.as_ref()
+    }
+
+    /// The §9.3 reaction engine's latest composed output
+    /// frame (22 channels, [`crate::reaction::CHANNEL_NAMES`]
+    /// order), when the model declares a reaction block and at
+    /// least one softbody step has run.
+    pub fn reaction_output(&self) -> Option<[f64; CHANNEL_COUNT]> {
+        self.reaction_output
+    }
+
+    /// The reaction engine, when the model declares one.
+    pub fn reaction(&self) -> Option<&ReactionEngine> {
+        self.reaction.as_ref()
+    }
+
+    /// Calibrate the reaction engine's rest baseline from a
+    /// no-event signal run the driver collected on this model
+    /// (the deadband calibration of record: settled-window
+    /// maxima; see [`crate::reaction::calibrate_rest`]).
+    /// Rebuilds the engine around the baseline, preserving
+    /// its profile and any scheduled spine clips' state is
+    /// reset — calibration is a scene-setup act, done before
+    /// the scene's first reaction step. Returns the measured
+    /// calibration, or `None` when the model declares no
+    /// reaction block.
+    pub fn calibrate_reaction(
+        &mut self,
+        signals: &[ReactionSignal],
+    ) -> Option<crate::reaction::Calibration> {
+        let decl = self.model.softbody.as_ref()?.reaction.as_ref()?;
+        let calibration = crate::reaction::calibrate_rest(signals);
+        self.reaction = Some(ReactionEngine::from_decl(decl, calibration.baseline));
+        self.reaction_tick = 0;
+        self.reaction_output = None;
+        Some(calibration)
     }
 
     /// The node's absolute matrix from the latest evaluation.

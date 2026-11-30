@@ -1,0 +1,340 @@
+//! §9.3 hybrid reaction engine tests (tranche-2 stage T2-C):
+//! profile declaration parsing (defaults / override /
+//! refusal), rest-baseline deadband calibration with its
+//! planted control, and the hybrid composition rule (spine
+//! wins covered intent, arm B fills uncovered, surface
+//! always additive).
+
+use torogao_rig::model::{ReactionDecl, ReactionProfile};
+use torogao_rig::reaction::{
+    CH_ARCH, CH_EYE_CLOSE, CHANNEL_COUNT, ProceduralEngine, ReactionEngine, ReactionSignal,
+    RestBaseline, SpineClip, SurfaceEngine, calibrate_rest, rest_max_abs_output,
+    surface_rest_max_abs_output,
+};
+use torogao_rig::softbody::parse_softbody_payload;
+
+const TIERS: [f64; 3] = [0.25, 0.55, 0.8];
+
+fn payload_with_reaction(reaction_extra: &str) -> Vec<u8> {
+    format!(
+        r#"{{"version":1,
+        "regions":[{{"name":"breast_l","kind":"breast",
+          "chains":[{{"name":"c","joints":["J1","J2"],"end_offset":[0,-0.04,0]}}]}}],
+        "impulse_profiles":[{{"name":"spank","targets":[{{"region_kind":"buttock","scale":1.0}}]}}],
+        "reaction":{{"state_param":"arousal","tiers":[0.25,0.55,0.8],
+          "tremor":{{"channel":"tremor"}},
+          "arch":{{"channel":"spine_arch"}},
+          "recoil":{{"profile":"spank","gain":0.6}}{reaction_extra}}}}}"#
+    )
+    .into_bytes()
+}
+
+fn rest_signals(tip: f64, dent: f64, ticks: usize) -> Vec<ReactionSignal> {
+    (0..ticks)
+        .map(|_| ReactionSignal {
+            dent_weight: dent,
+            tip_disp_m: tip,
+            event_magnitude: 0.0,
+            garment_amplitude: 1.0,
+            contact_state: false,
+        })
+        .collect()
+}
+
+fn event_signal(magnitude: f64) -> ReactionSignal {
+    ReactionSignal {
+        dent_weight: 0.9,
+        tip_disp_m: 0.05,
+        event_magnitude: magnitude,
+        garment_amplitude: 1.0,
+        contact_state: false,
+    }
+}
+
+#[test]
+fn profile_defaults_when_block_says_nothing() {
+    let names = parse_softbody_payload(&payload_with_reaction("")).unwrap();
+    let reaction = names.reaction.as_ref().unwrap();
+    let profile = reaction.profile;
+    assert_eq!(profile, ReactionProfile::default());
+    // The Owner-adopted arm-B default (2026-11-29 18:38 PT).
+    assert_eq!(profile.decay_tau_s, 1.4);
+    assert_eq!(profile.event_gain, 0.55);
+}
+
+#[test]
+fn profile_override_parses_per_character() {
+    let names = parse_softbody_payload(&payload_with_reaction(
+        r#","profile":{"sensitivity":0.62,"decay_tau_s":2.0,"material_gain":0.55}"#,
+    ))
+    .unwrap();
+    let profile = names.reaction.as_ref().unwrap().profile;
+    assert_eq!(profile.sensitivity, 0.62);
+    assert_eq!(profile.decay_tau_s, 2.0);
+    assert_eq!(profile.material_gain, 0.55);
+    // Untouched keys keep the fleet defaults.
+    assert_eq!(profile.face_gain, 1.0);
+    assert_eq!(profile.event_gain, 0.55);
+}
+
+#[test]
+fn profile_out_of_range_refuses_trg_ext_001() {
+    let err = parse_softbody_payload(&payload_with_reaction(r#","profile":{"decay_tau_s":99.0}"#))
+        .unwrap_err();
+    assert_eq!(err.code, "TRG-EXT-001", "{err}");
+    let err = parse_softbody_payload(&payload_with_reaction(r#","profile":{"face_gain":9.0}"#))
+        .unwrap_err();
+    assert_eq!(err.code, "TRG-EXT-001", "{err}");
+}
+
+#[test]
+fn calibration_certifies_rest_exactly_zero() {
+    // A carrier whose rest signals carry the measured sag:
+    // tip 13.88 mm, dent 0 (the trial carrier's readings).
+    let signals = rest_signals(0.013877153396606445, 0.0, 240);
+    let calibration = calibrate_rest(&signals);
+    assert_eq!(calibration.baseline.tip_disp_m, 0.013877153396606445);
+    assert_eq!(calibration.baseline.dent_weight, 0.0);
+    let settled = &signals[240 - 60..];
+    let max_abs = rest_max_abs_output(
+        calibration.baseline,
+        settled,
+        &TIERS,
+        &ReactionProfile::default(),
+    );
+    assert_eq!(max_abs, 0.0, "deadband must silence rest exactly");
+}
+
+#[test]
+fn control_zero_baseline_leaves_rest_floor() {
+    // Planted control for the test above: with NO deadband
+    // (zero baseline), the same resting sag MUST drive a
+    // positive output — otherwise the zero above is vacuous.
+    let signals = rest_signals(0.013877153396606445, 0.0, 240);
+    let settled = &signals[240 - 60..];
+    let max_abs = rest_max_abs_output(
+        RestBaseline::default(),
+        settled,
+        &TIERS,
+        &ReactionProfile::default(),
+    );
+    assert!(max_abs > 0.0, "sag without deadband must drive output");
+}
+
+#[test]
+fn surface_calibration_certifies_rest_exactly_zero() {
+    // T2-C2 fix A self-certification: a carrier whose rest
+    // signals carry a resting dent (0.4) — calibrate, and the
+    // surface ALONE over the settled rest signals must be
+    // exactly silent, as arm B is over its deadbanded inputs.
+    let signals = rest_signals(0.0, 0.4, 240);
+    let calibration = calibrate_rest(&signals);
+    assert_eq!(calibration.baseline.dent_weight, 0.4);
+    let settled = &signals[240 - 60..];
+    let max_abs = surface_rest_max_abs_output(
+        calibration.baseline,
+        settled,
+        0.6,
+        &ReactionProfile::default(),
+    );
+    assert_eq!(max_abs, 0.0, "deadbanded surface must be silent at rest");
+}
+
+#[test]
+fn control_surface_zero_baseline_leaves_rest_floor() {
+    // Planted control for the test above: with NO deadband
+    // the same resting dent MUST drive the surface positive
+    // (the pre-cure behaviour) — otherwise the zero is vacuous.
+    let signals = rest_signals(0.0, 0.4, 240);
+    let settled = &signals[240 - 60..];
+    let max_abs = surface_rest_max_abs_output(
+        RestBaseline::default(),
+        settled,
+        0.6,
+        &ReactionProfile::default(),
+    );
+    assert!(
+        max_abs > 0.0,
+        "rest dent without deadband must drive surface"
+    );
+}
+
+#[test]
+fn surface_decay_follows_profile_tau() {
+    // T2-C2 fix B: one drive tick, then silence. The surface
+    // tail under tau 1.4 must sit strictly below the tail
+    // under tau 2.8 at a late tick — the decay reads the
+    // profile, not a fixed constant.
+    let drive_then_rest = |tau: f64| -> f64 {
+        let profile = ReactionProfile {
+            decay_tau_s: tau,
+            ..ReactionProfile::default()
+        };
+        let mut surface = SurfaceEngine::new(0.6, RestBaseline::default());
+        let mut last = [0.0; CHANNEL_COUNT];
+        for tick in 0..200 {
+            let sig = if tick == 0 {
+                event_signal(3.5)
+            } else {
+                ReactionSignal::default()
+            };
+            last = surface.step(tick, &sig, &profile);
+        }
+        last.iter().map(|v| v * v).sum::<f64>().sqrt()
+    };
+    let fast = drive_then_rest(1.4);
+    let slow = drive_then_rest(2.8);
+    assert!(
+        fast > 0.0 && fast < slow,
+        "tau 1.4 tail {fast} !< tau 2.8 tail {slow}"
+    );
+}
+
+#[test]
+fn procedural_engine_reacts_at_latency_zero() {
+    let mut engine = ProceduralEngine::new(&TIERS, RestBaseline::default());
+    let out = engine.step(0, &event_signal(3.7), &ReactionProfile::default());
+    assert!(
+        out[CH_EYE_CLOSE] > 0.02,
+        "intent must move on the event tick"
+    );
+    assert!(engine.arousal() > 0.0);
+    assert!(engine.shock() > 0.0);
+}
+
+#[test]
+fn tau_override_changes_decay_tail() {
+    let signals = rest_signals(0.013877153396606445, 0.0, 240);
+    let baseline = calibrate_rest(&signals).baseline;
+    let fast = ReactionProfile {
+        decay_tau_s: 0.7,
+        ..ReactionProfile::default()
+    };
+    let slow = ReactionProfile {
+        decay_tau_s: 2.8,
+        ..ReactionProfile::default()
+    };
+    let run = |profile: &ReactionProfile| {
+        let mut engine = ProceduralEngine::new(&TIERS, baseline);
+        engine.step(0, &event_signal(2.5), profile);
+        for tick in 1..180 {
+            engine.step(
+                tick,
+                &rest_signals(0.013877153396606445, 0.0, 1)[0],
+                profile,
+            );
+        }
+        engine.arousal()
+    };
+    assert!(run(&fast) < run(&slow), "shorter tau must decay further");
+}
+
+#[test]
+fn hybrid_fills_uncovered_event_at_latency_zero() {
+    // No spine clips at all: the unscripted case. Arm B must
+    // still produce a performed intent reaction on the tick.
+    let mut engine = ReactionEngine::with_profile(
+        &TIERS,
+        0.6,
+        RestBaseline::default(),
+        ReactionProfile::default(),
+    );
+    let out = engine.step(173, &event_signal(3.7));
+    assert!(out[CH_EYE_CLOSE] > 0.02);
+}
+
+#[test]
+fn hybrid_spine_wins_covered_intent() {
+    let mut engine = ReactionEngine::with_profile(
+        &TIERS,
+        0.6,
+        RestBaseline::default(),
+        ReactionProfile::default(),
+    );
+    engine.spine_mut().schedule(SpineClip::flinch(10));
+    // Tick 10: flinch envelope at local 0 is (0+1)/4 = 0.25,
+    // so the covered intent channel is exactly the spine's
+    // 0.85 * 0.25 — the procedural value is suppressed.
+    let out = engine.step(10, &event_signal(3.7));
+    assert!((out[CH_EYE_CLOSE] - 0.85 * 0.25).abs() < 1e-12);
+    // Before the clip starts the channel is arm B's.
+    let mut engine2 = ReactionEngine::with_profile(
+        &TIERS,
+        0.6,
+        RestBaseline::default(),
+        ReactionProfile::default(),
+    );
+    engine2.spine_mut().schedule(SpineClip::flinch(10));
+    let out2 = engine2.step(9, &event_signal(3.7));
+    assert!((out2[CH_EYE_CLOSE] - 0.85 * 0.25).abs() > 1e-6);
+}
+
+#[test]
+fn hybrid_surface_is_additive_on_covered_surface_channels() {
+    // Arch is a surface channel: output must equal
+    // clamp01(surface + spine) even while a clip covers it.
+    let profile = ReactionProfile::default();
+    let sig = event_signal(2.5);
+    let mut surface = SurfaceEngine::new(0.6, RestBaseline::default());
+    let surf = surface.step(10, &sig, &profile);
+    let clip = SpineClip::flinch(10);
+    let spine_arch = clip.targets[CH_ARCH] * clip.envelope_at(10);
+    let mut engine = ReactionEngine::with_profile(&TIERS, 0.6, RestBaseline::default(), profile);
+    engine.spine_mut().schedule(SpineClip::flinch(10));
+    let out = engine.step(10, &sig);
+    let expected = (surf[CH_ARCH] + spine_arch).clamp(0.0, 1.0);
+    assert!((out[CH_ARCH] - expected).abs() < 1e-12);
+    assert_eq!(out.len(), CHANNEL_COUNT);
+}
+
+#[test]
+fn engine_from_decl_carries_declaration_profile() {
+    let profile = ReactionProfile {
+        decay_tau_s: 2.0,
+        sensitivity: 0.62,
+        ..ReactionProfile::default()
+    };
+    let decl = ReactionDecl {
+        state_param: "arousal".to_owned(),
+        tiers: vec![0.25, 0.55, 0.8],
+        tremor_channel: "tremor".to_owned(),
+        tremor_max_amplitude: 0.01,
+        tremor_frequency_hz: 9.0,
+        arch_channel: "spine_arch".to_owned(),
+        arch_gain: 1.0,
+        recoil_profile: "spank".to_owned(),
+        recoil_gain: 0.6,
+        profile,
+    };
+    let engine = ReactionEngine::from_decl(&decl, RestBaseline::default());
+    assert_eq!(engine.profile().decay_tau_s, 2.0);
+    assert_eq!(engine.profile().sensitivity, 0.62);
+}
+
+#[test]
+fn alternate_profile_changes_hybrid_output() {
+    let run = |profile: ReactionProfile| {
+        let mut engine =
+            ReactionEngine::with_profile(&TIERS, 0.6, RestBaseline::default(), profile);
+        let mut frames = Vec::new();
+        for tick in 0..120 {
+            let sig = if tick == 20 {
+                event_signal(2.5)
+            } else {
+                rest_signals(0.0, 0.0, 1)[0]
+            };
+            frames.push(engine.step(tick, &sig));
+        }
+        frames
+    };
+    let alt = ReactionProfile {
+        sensitivity: 0.62,
+        event_gain: 0.38,
+        face_gain: 0.7,
+        material_gain: 0.55,
+        ..ReactionProfile::default()
+    };
+    let base = run(ReactionProfile::default());
+    let alt_frames = run(alt);
+    assert_ne!(base, alt_frames, "a different girl must react differently");
+}

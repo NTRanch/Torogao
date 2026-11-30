@@ -675,6 +675,33 @@ pub struct SoftbodyRegion {
     /// The region's firmness scalar in [0, 1] (authored per
     /// character; the firmness-preset surface).
     pub firmness: f32,
+    /// The region's PSD (pose-space deformation) links: the
+    /// tranche-2 contact-morph binding (PLAN SS9.2, adopted).
+    /// Additive inside declaration version 1; absent means the
+    /// region has no contact morphs and its PSD weights read 0.
+    pub psd: Option<PsdLink>,
+}
+
+/// One region's PSD links (tranche 2): the authored morphs the
+/// measured contact depth drives, per contact family, and the
+/// per-family depth envelope each morph was authored at.
+/// `weight = clamp(measured_depth / max_depth)` per family;
+/// depth beyond the envelope clamps the weight at 1 and the
+/// excess is reported, never silently absorbed (see
+/// `softbody::psd_weights`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PsdLink {
+    /// Press-family morph name (sphere/capsule contact), as
+    /// named in the carrier's morph target list.
+    pub press_morph: Option<String>,
+    /// Seat-family morph name (plane contact).
+    pub seat_morph: Option<String>,
+    /// Press envelope: the indentation depth, metres, the
+    /// press morph was authored at (weight 1).
+    pub press_max_depth_m: f32,
+    /// Seat envelope: the plane penetration depth, metres,
+    /// the seat morph was authored at (weight 1).
+    pub seat_max_depth_m: f32,
 }
 
 /// One collider in a collider group. Colliders ride posed
@@ -850,6 +877,95 @@ pub struct LactationDecl {
     pub droplet_morph: String,
     /// Wetness scalar channel name.
     pub wetness_channel: String,
+    /// Fluid parameters (PLAN §9.1; additive v1 keys under
+    /// `lactation.fluid`, defaults when absent).
+    pub fluid: FluidParams,
+}
+
+/// Fluid-system parameters for the lactation emitter (PLAN
+/// §9.1). All fields carry fleet defaults; a declaration may
+/// override any subset additively inside version 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FluidParams {
+    /// Fixed particle pool capacity per emitter.
+    pub pool_capacity: usize,
+    /// Fullness at/below which the emitter is not ready.
+    pub fullness_threshold: f32,
+    /// Fullness drained per spawned particle.
+    pub depletion_per_particle: f32,
+    /// Gravity, m/s^2 (signed, world Y).
+    pub gravity_mps2: f32,
+    /// Linear drag coefficient, per second.
+    pub drag_per_s: f32,
+    /// Wetness decay multiplier applied per tick.
+    pub wetness_decay_per_tick: f32,
+    /// Wetness added to a grid cell per landing particle.
+    pub wetness_per_landing: f32,
+    /// Wetness target patch size, metres (square, XZ plane).
+    pub patch_size_m: f32,
+}
+
+impl Default for FluidParams {
+    fn default() -> Self {
+        FluidParams {
+            pool_capacity: 512,
+            fullness_threshold: 0.2,
+            depletion_per_particle: 0.0005,
+            gravity_mps2: -9.8,
+            drag_per_s: 0.5,
+            wetness_decay_per_tick: 0.99,
+            wetness_per_landing: 0.2,
+            patch_size_m: 2.0,
+        }
+    }
+}
+
+/// The per-character reaction profile (PLAN §9.3 hybrid,
+/// tranche-2 stage T2-C): the nine arm-B scalars that bind the
+/// procedural reaction engine to one girl, carried additively
+/// inside the reaction block's `"profile"` object. Values are
+/// f64: the reaction engine is the trial-of-record's f64 engine
+/// promoted unchanged, and its trajectories are hash-gated
+/// against the trial record, so the profile must not round
+/// through f32. A profile that says nothing gets the fleet
+/// defaults — `decay_tau_s` 1.4 s is the Owner-adopted arm-B
+/// profile default (2026-11-29 18:38 PT, confirmed 18:46 PT).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReactionProfile {
+    /// Event sensitivity multiplier.
+    pub sensitivity: f64,
+    /// Arousal rise gain from events.
+    pub event_gain: f64,
+    /// Arousal exponential decay time constant, seconds.
+    pub decay_tau_s: f64,
+    /// Face-channel gain.
+    pub face_gain: f64,
+    /// Body-channel gain.
+    pub body_gain: f64,
+    /// Tremor amplitude scale.
+    pub tremor_scale: f64,
+    /// Arch-channel gain.
+    pub arch_gain: f64,
+    /// Recoil-channel gain.
+    pub recoil_gain: f64,
+    /// Material-channel gain.
+    pub material_gain: f64,
+}
+
+impl Default for ReactionProfile {
+    fn default() -> Self {
+        ReactionProfile {
+            sensitivity: 1.0,
+            event_gain: 0.55,
+            decay_tau_s: 1.4,
+            face_gain: 1.0,
+            body_gain: 1.0,
+            tremor_scale: 1.0,
+            arch_gain: 1.0,
+            recoil_gain: 1.0,
+            material_gain: 1.0,
+        }
+    }
 }
 
 /// The reaction profile declaration: how the girl's reaction
@@ -878,6 +994,9 @@ pub struct ReactionDecl {
     pub recoil_profile: String,
     /// Recoil gain.
     pub recoil_gain: f32,
+    /// The per-character reaction profile (additive v1 key
+    /// `"profile"`); defaults when the block says nothing.
+    pub profile: ReactionProfile,
 }
 
 /// The model's softbody declaration, whole: regions, collider
