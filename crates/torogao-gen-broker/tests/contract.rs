@@ -858,3 +858,354 @@ fn unknown_jobs_are_not_found() {
         request(fixture.port, "POST", "/jobs/job-99/interrupt", None).expect("interrupt");
     assert_eq!(status, 404);
 }
+
+// -- The comfy route (M2) ------------------------------------------------------
+//
+// The driver runs against a stub ComfyUI (the C1 HTTP shape:
+// /system_stats, /prompt, /history/<id>, /view) with custody
+// external — the same stub-backend discipline as the driver's
+// own conformance harness, one level up. The registry fixture
+// is a one-workflow registry built in the test; approvals are
+// the driver's standing-approval list, as a JSON file.
+
+const COMFY_STUB: &str = r#"
+import json, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = int(sys.argv[1])
+OUT = b"comfy-stub-output-bytes"
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, data, ctype="application/json"):
+        self.send_response(code)
+        self.send_header("content-type", ctype)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/system_stats":
+            self.reply(200, json.dumps({"system": {"os": "stub"}}).encode())
+            return
+        if self.path.startswith("/history/"):
+            pid = self.path[len("/history/"):]
+            body = {pid: {"status": {"status_str": "success", "completed": True},
+                          "outputs": {"2": {"images": [{"filename": "stub_00001_.png",
+                                                         "subfolder": "",
+                                                         "type": "output"}]}}}}
+            self.reply(200, json.dumps(body).encode())
+            return
+        if self.path.startswith("/view"):
+            self.reply(200, OUT, "application/octet-stream")
+            return
+        self.reply(404, json.dumps({"error": "not found"}).encode())
+
+    def do_POST(self):
+        if self.path == "/prompt":
+            n = int(self.headers.get("content-length") or 0)
+            self.rfile.read(n)
+            self.reply(200, json.dumps({"prompt_id": "stub-prompt-1",
+                                        "number": 1, "node_errors": {}}).encode())
+            return
+        self.reply(404, json.dumps({"error": "not found"}).encode())
+
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+"#;
+
+const COMFY_OUTPUT: &[u8] = b"comfy-stub-output-bytes";
+
+/// Build the one-workflow registry fixture; returns the
+/// registry dir, the graph hash, and the artefact/canvas
+/// paths with their hashes.
+fn write_comfy_registry(root: &Path) -> (PathBuf, String, PathBuf, String, PathBuf, String) {
+    let registry = root.join("registry");
+    let wf = registry.join("stub-stills");
+    std::fs::create_dir_all(&wf).expect("workflow dir");
+    let graph = json!({
+        "1": {"class_type": "LoadImage", "inputs": {"image": "canvas.png"}},
+        "2": {"class_type": "SaveImage", "inputs": {"filename_prefix": "stub", "images": ["1", 0]}}
+    });
+    let graph_bytes = torogao_comfy::canonical_bytes(&graph);
+    let graph_hash = torogao_comfy::sha256_hex(&graph_bytes);
+    std::fs::write(wf.join("graph.json"), &graph_bytes).expect("graph");
+    let artefact = root.join("stub-model.safetensors");
+    std::fs::write(&artefact, b"fixture model bytes").expect("artefact");
+    let artefact_sha = torogao_comfy::sha256_hex(b"fixture model bytes");
+    let canvas = root.join("canvas.png");
+    std::fs::write(&canvas, b"fixture canvas bytes").expect("canvas");
+    let canvas_sha = torogao_comfy::sha256_hex(b"fixture canvas bytes");
+    std::fs::write(
+        wf.join("workflow.toml"),
+        format!(
+            "name = \"stub-stills\"\nversion = \"1\"\nlane = \"nsfw\"\n\
+             class = \"production\"\ngraph = \"graph.json\"\n\
+             graph_sha256 = \"{graph_hash}\"\nrequires_canvas = true\n\n\
+             [[parameters]]\nname = \"canvas\"\nnode = \"1\"\ninput = \"image\"\n\
+             kind = \"canvas\"\nrequired = true\n\n\
+             [[parameters]]\nname = \"filename_prefix\"\nnode = \"2\"\n\
+             input = \"filename_prefix\"\nkind = \"string\"\nrequired = true\n\n\
+             [[artefacts]]\nrole = \"checkpoint\"\nfile = \"stub-model.safetensors\"\n\
+             sha256 = \"{artefact_sha}\"\nbytes = {}\npath = {:?}\n",
+            b"fixture model bytes".len(),
+            artefact.to_string_lossy(),
+        ),
+    )
+    .expect("workflow.toml");
+    std::fs::write(wf.join("nodes.toml"), "core_only = true\n").expect("nodes.toml");
+    let allowlist =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflows/comfy/tools/allowlist.toml");
+    std::fs::create_dir_all(registry.join("tools")).expect("tools dir");
+    std::fs::copy(&allowlist, registry.join("tools/allowlist.toml")).expect("allowlist copy");
+    std::fs::write(
+        registry.join("REGISTRY.toml"),
+        format!(
+            "[registry]\nversion = \"1\"\n\n[[workflow]]\nname = \"stub-stills\"\n\
+             version = \"1\"\nclass = \"production\"\ndir = \"stub-stills\"\n\
+             graph = \"graph.json\"\ngraph_sha256 = \"{graph_hash}\"\n"
+        ),
+    )
+    .expect("REGISTRY.toml");
+    (
+        registry,
+        graph_hash,
+        artefact,
+        artefact_sha,
+        canvas,
+        canvas_sha,
+    )
+}
+
+fn start_comfy_fixture(test_name: &str, approvals_json: &str) -> (Fixture, String) {
+    let root = std::env::temp_dir().join(format!(
+        "torogao-gen-broker-contract-{test_name}-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("fixture root");
+    std::fs::write(root.join("stub.py"), STUB_SERVER).expect("stub script");
+    std::fs::write(root.join("comfy_stub.py"), COMFY_STUB).expect("comfy stub script");
+    let work_dir = root.join("work");
+    std::fs::create_dir_all(&work_dir).expect("work dir");
+    let headroom_path = root.join("headroom.json");
+    set_headroom(&headroom_path, 45_507, 46_068);
+    let (registry, graph_hash, ..) = write_comfy_registry(&root);
+    let records = root.join("c1-records");
+    let approvals = root.join("approvals.json");
+    // "{HASH}" in the approvals text stands for the fixture's
+    // graph hash, known only once the registry is built.
+    let approvals_text = approvals_json.replace("{HASH}", &graph_hash);
+    std::fs::write(&approvals, approvals_text).expect("approvals file");
+
+    let seat_port = free_port();
+    let edit_port = free_port();
+    let comfy_port = free_port();
+    let mut children = Vec::new();
+    children.push(spawn_stub(&root, "seat", seat_port));
+    children.push(spawn_stub(&root, "edit", edit_port));
+    let comfy_stub = Command::new("python3")
+        .args([
+            root.join("comfy_stub.py")
+                .to_str()
+                .expect("comfy stub path"),
+            &comfy_port.to_string(),
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("comfy stub spawns");
+    children.push(comfy_stub);
+    let port = free_port();
+    let stderr_path = root.join("broker.stderr.log");
+    let stderr_file = std::fs::File::create(&stderr_path).expect("stderr log");
+    let broker = Command::new(env!("CARGO_BIN_EXE_torogao-gen-broker"))
+        .args([
+            "--port",
+            &port.to_string(),
+            "--work-dir",
+            work_dir.to_str().expect("work path"),
+            "--seat-url",
+            &format!("http://127.0.0.1:{seat_port}"),
+            "--edit-broker-url",
+            &format!("http://127.0.0.1:{edit_port}"),
+            "--comfy-url",
+            &format!("http://127.0.0.1:{comfy_port}"),
+            "--headroom-file",
+            headroom_path.to_str().expect("headroom path"),
+            "--deadline-secs",
+            "1800",
+            "--comfy-registry",
+            registry.to_str().expect("registry path"),
+            "--comfy-records",
+            records.to_str().expect("records path"),
+            "--comfy-approvals",
+            approvals.to_str().expect("approvals path"),
+            "--comfy-external",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(stderr_file))
+        .spawn()
+        .expect("broker spawns");
+    children.push(broker);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let broker_up = request(port, "GET", "/health", None).is_ok();
+        let seat_up = request(seat_port, "GET", "/health", None).is_ok();
+        let edit_up = request(edit_port, "GET", "/health", None).is_ok();
+        // The comfy stub must be serving too: the driver
+        // probes /system_stats the moment a job executes,
+        // and a still-starting stub reads as an unreachable
+        // backend — a fixture race, not a broker failure.
+        let comfy_up = request(comfy_port, "GET", "/system_stats", None).is_ok();
+        if broker_up && seat_up && edit_up && comfy_up {
+            break;
+        }
+        assert!(Instant::now() < deadline, "comfy fixture did not come up");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    (
+        Fixture {
+            children,
+            port,
+            root,
+            headroom_path,
+        },
+        graph_hash,
+    )
+}
+
+fn comfy_body(graph_hash: &str, artefact_sha: &str, canvas: &Path, canvas_sha: &str) -> Value {
+    json!({
+        "route": "comfy",
+        "canon_pin": PIN,
+        "comfy": {
+            "workflow": graph_hash,
+            "lane": "nsfw",
+            "requester": "contract-test",
+            "canon_pin": PIN,
+            "idempotency_key": "contract-comfy-1",
+            "seeds": [7],
+            "round_budget": 2,
+            "parameters": {
+                "canvas": {"sha256": canvas_sha, "path": canvas.to_string_lossy()},
+                "filename_prefix": "contract"
+            },
+            "models": [{
+                "sha256": artefact_sha,
+                "role": "checkpoint",
+                "source": "contract-fixture"
+            }]
+        }
+    })
+}
+
+fn comfy_fixture_parts(fixture: &Fixture) -> (PathBuf, String, PathBuf, String) {
+    // Rebuild the hashes from the fixture's own files: the
+    // registry builder is deterministic, so a second call
+    // into a scratch root reproduces the same graph hash;
+    // the artefact/canvas paths are the fixture's own.
+    let artefact = fixture.root.join("stub-model.safetensors");
+    let artefact_sha = torogao_comfy::sha256_hex(b"fixture model bytes");
+    let canvas = fixture.root.join("canvas.png");
+    let canvas_sha = torogao_comfy::sha256_hex(b"fixture canvas bytes");
+    (artefact, artefact_sha, canvas, canvas_sha)
+}
+
+#[test]
+fn a_comfy_job_runs_through_the_driver_and_records() {
+    let approvals = json!([{
+        "approver": "owner",
+        "requester": "contract-test",
+        "workflow_hashes": ["{HASH}"],
+        "expires_unix": 4_102_444_800u64
+    }])
+    .to_string();
+    let (fixture, graph_hash) = start_comfy_fixture("comfy-happy", &approvals);
+    let (_artefact, artefact_sha, canvas, canvas_sha) = comfy_fixture_parts(&fixture);
+    let (status, submitted) = submit(
+        fixture.port,
+        &comfy_body(&graph_hash, &artefact_sha, &canvas, &canvas_sha),
+    );
+    assert_eq!(status, 202, "{submitted}");
+    let id = submitted["id"].as_str().expect("job id").to_string();
+    let done = wait_state(fixture.port, &id, "done", 30);
+    assert_eq!(done["route"], "comfy");
+    let job_hash = done["comfy_job_hash"].as_str().expect("comfy job hash");
+    assert_eq!(job_hash.len(), 64);
+    let artefact_b64 = done["artefacts"][0]["image_png_base64"]
+        .as_str()
+        .expect("artefact bytes");
+    assert_eq!(
+        base64_decode(artefact_b64).expect("base64"),
+        COMFY_OUTPUT,
+        "the delivered artefact is the stub's frozen output"
+    );
+    let sidecar = sidecar_on_disk(&fixture, &id);
+    assert_eq!(sidecar["route"], "comfy");
+    assert_eq!(sidecar["comfy_job_hash"], job_hash);
+    assert_eq!(sidecar["upstream_engine"], "torogao-comfy");
+    // The C1 record stands on disk, in the lane's storage,
+    // at its terminal state.
+    let record_path = fixture
+        .root
+        .join(format!("c1-records/nsfw/{job_hash}/record.json"));
+    let record_text = std::fs::read_to_string(&record_path).expect("C1 record written");
+    assert!(
+        record_text.contains("\"state\": \"recorded\""),
+        "C1 record is recorded: {record_text:.200}"
+    );
+}
+
+#[test]
+fn a_comfy_job_naming_an_unregistered_workflow_fails_by_name() {
+    let (fixture, _hash) = start_comfy_fixture("comfy-unregistered", "[]");
+    let (_artefact, artefact_sha, canvas, canvas_sha) = comfy_fixture_parts(&fixture);
+    let unknown = "f".repeat(64);
+    let (status, submitted) = submit(
+        fixture.port,
+        &comfy_body(&unknown, &artefact_sha, &canvas, &canvas_sha),
+    );
+    assert_eq!(status, 202, "{submitted}");
+    let id = submitted["id"].as_str().expect("job id").to_string();
+    let errored = wait_state(fixture.port, &id, "error", 30);
+    let message = errored["error"].as_str().unwrap_or("");
+    assert!(
+        message.contains("unregistered_workflow"),
+        "fails by name: {message}"
+    );
+}
+
+#[test]
+fn a_comfy_declaration_without_an_idempotency_key_is_refused_at_submit() {
+    let (fixture, graph_hash) = start_comfy_fixture("comfy-nokey", "[]");
+    let (_artefact, artefact_sha, canvas, canvas_sha) = comfy_fixture_parts(&fixture);
+    let mut body = comfy_body(&graph_hash, &artefact_sha, &canvas, &canvas_sha);
+    body["comfy"]
+        .as_object_mut()
+        .expect("comfy object")
+        .remove("idempotency_key");
+    let (status, refused) = submit(fixture.port, &body);
+    assert_eq!(status, 400, "{refused}");
+    let message = refused["error"].as_str().unwrap_or("");
+    assert!(message.contains("idempotency_key"), "{message}");
+}
+
+#[test]
+fn a_comfy_job_without_a_standing_approval_fails_by_name() {
+    let (fixture, graph_hash) = start_comfy_fixture("comfy-unapproved", "[]");
+    let (_artefact, artefact_sha, canvas, canvas_sha) = comfy_fixture_parts(&fixture);
+    let (status, submitted) = submit(
+        fixture.port,
+        &comfy_body(&graph_hash, &artefact_sha, &canvas, &canvas_sha),
+    );
+    assert_eq!(status, 202, "{submitted}");
+    let id = submitted["id"].as_str().expect("job id").to_string();
+    let errored = wait_state(fixture.port, &id, "error", 30);
+    let message = errored["error"].as_str().unwrap_or("");
+    assert!(
+        message.contains("unapproved_execution"),
+        "fails by name: {message}"
+    );
+}

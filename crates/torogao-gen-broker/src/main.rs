@@ -11,6 +11,15 @@
 //!   the torogao-edit-broker — the edit engine of record —
 //!   and its artefacts are re-hashed by this broker before
 //!   they are delivered under this broker's sidecar.
+//! - `route: "comfy"` jobs run through the torogao-comfy
+//!   driver (the C1 contract's engine): the driver owns the
+//!   lifecycle, the approvals, the instance custody, and
+//!   the C1 job record; the broker delivers the frozen
+//!   outputs after re-hashing them, like the edit route's.
+//!   `--comfy-external` declares the clone already running
+//!   at `--comfy-url` (custody external; the stub harness's
+//!   mode) — otherwise the driver launches and stops the
+//!   per-class instances itself.
 //!
 //! Surface — the facade engine contract, shaped exactly as
 //! the seat and the T2 broker implement it:
@@ -58,7 +67,10 @@
 //!   [--work-dir <dir>] [--seat-url <url>]
 //!   [--edit-broker-url <url>] [--comfy-url <url>]
 //!   [--gpu-index <n>] [--headroom-file <json>]
-//!   [--deadline-secs 1800]`
+//!   [--deadline-secs 1800]
+//!   [--comfy-registry <dir>] [--comfy-records <dir>]
+//!   [--comfy-approvals <json>] [--comfy-home <dir>]
+//!   [--comfy-external]`
 
 #![forbid(unsafe_code)]
 
@@ -73,9 +85,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 use torogao_gen_broker::{
-    ArtefactRecord, BODY_BYTES_MAX, GenJobDocument, OriginationDocument, Route, Sidecar, VramClass,
-    base64_decode, base64_encode, can_never_fit, check_edit_fits, parse_job_document, pick_size,
-    png_dimensions, sha256_hex, write_sidecar,
+    ArtefactRecord, BODY_BYTES_MAX, ComfyDocument, GenJobDocument, OriginationDocument, Route,
+    Sidecar, VramClass, base64_decode, base64_encode, can_never_fit, check_edit_fits, fits,
+    parse_job_document, pick_size, png_dimensions, sha256_hex, write_sidecar,
 };
 
 /// The engine id reported on `/health`.
@@ -131,6 +143,7 @@ struct JobMeta {
     canon_pin: String,
     vram_class: Option<VramClass>,
     origination: Option<OriginationDocument>,
+    comfy: Option<ComfyDocument>,
     edit_seed: Option<u64>,
     edit_config: Option<String>,
     edit_config_label: Option<String>,
@@ -188,6 +201,11 @@ struct Broker {
     comfy: Endpoint,
     headroom: HeadroomSource,
     deadline: Duration,
+    comfy_registry: Option<PathBuf>,
+    comfy_records: Option<PathBuf>,
+    comfy_approvals: Option<PathBuf>,
+    comfy_home: PathBuf,
+    comfy_external: bool,
 }
 
 fn main() {
@@ -229,6 +247,13 @@ fn main() {
             gpu_index: arg("--gpu-index").and_then(|p| p.parse().ok()),
         },
     };
+    let comfy_registry = arg("--comfy-registry").map(PathBuf::from);
+    let comfy_records = arg("--comfy-records").map(PathBuf::from);
+    let comfy_approvals = arg("--comfy-approvals").map(PathBuf::from);
+    let comfy_home = arg("--comfy-home")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share/pax/comfyui-clone"));
+    let comfy_external = args.iter().any(|a| a == "--comfy-external");
     if let Err(e) = std::fs::create_dir_all(&work_dir) {
         eprintln!(
             "torogao-gen-broker: cannot create work dir {}: {e}",
@@ -246,6 +271,11 @@ fn main() {
         comfy,
         headroom,
         deadline,
+        comfy_registry,
+        comfy_records,
+        comfy_approvals,
+        comfy_home,
+        comfy_external,
     });
 
     // The worker thread owns the queue: one job at a time,
@@ -506,6 +536,7 @@ fn run_one(broker: &Broker, id: &str) {
     let outcome = match meta.route {
         Route::Origination => run_origination(broker, id, &meta, &dir, &cancel, started),
         Route::Edit => run_edit(broker, id, &meta, &dir, &cancel, started),
+        Route::Comfy => run_comfy(broker, id, &meta, &dir, &cancel, started),
     };
     finish(broker, id, outcome, Some(started));
 }
@@ -518,6 +549,7 @@ struct JobSnapshot {
     route: Route,
     origination: Option<OriginationDocument>,
     canvas_dimensions: Option<(u32, u32)>,
+    comfy: Option<ComfyDocument>,
 }
 
 impl From<&JobMeta> for JobSnapshot {
@@ -526,6 +558,7 @@ impl From<&JobMeta> for JobSnapshot {
             route: meta.route,
             origination: meta.origination.clone(),
             canvas_dimensions: meta.canvas_dimensions,
+            comfy: meta.comfy.clone(),
         }
     }
 }
@@ -751,6 +784,220 @@ fn run_origination(
     }
 }
 
+/// The comfy route (M2): one C1 job through the torogao-comfy
+/// driver. The broker owns the HTTP surface and the job
+/// directory; the driver owns the lifecycle, the approvals,
+/// the custody, and the C1 record. The broker never
+/// self-approves: a job no standing approval covers fails by
+/// name. Frozen outputs are copied into the job directory
+/// and RE-HASHED here before delivery, the edit route's
+/// discipline: a mismatch against the C1 record fails the
+/// job by name. The broker deadline bounds the driver's
+/// polling; a cancel lands between rounds (a round in flight
+/// is the driver's own poll, bounded by the same deadline).
+#[allow(clippy::too_many_lines)]
+fn run_comfy(
+    broker: &Broker,
+    id: &str,
+    meta: &JobSnapshot,
+    dir: &std::path::Path,
+    cancel: &AtomicBool,
+    _started: Instant,
+) -> RunOutcome {
+    let comfy = meta.comfy.as_ref().expect("comfy snapshot");
+    let (Some(registry_dir), Some(records_dir)) =
+        (broker.comfy_registry.clone(), broker.comfy_records.clone())
+    else {
+        return RunOutcome::Failed(
+            "comfy route is not configured on this broker (start it with \
+             --comfy-registry and --comfy-records)"
+                .to_string(),
+        );
+    };
+    let registry = match torogao_comfy::registry::Registry::load(&registry_dir) {
+        Ok(registry) => registry,
+        Err(error) => {
+            return RunOutcome::Failed(format!("comfy registry refused: {error}"));
+        }
+    };
+    let workflow = match registry.lookup(&comfy.declaration.workflow_sha256) {
+        Some(workflow) => workflow.clone(),
+        None => {
+            return RunOutcome::Failed(format!(
+                "unregistered_workflow: {} is not in the registry",
+                comfy.declaration.workflow_sha256
+            ));
+        }
+    };
+    let class = torogao_comfy::custody::class_for_workflow(&workflow.name);
+    let headroom = match probe_headroom(&broker.headroom) {
+        Ok(headroom) => headroom,
+        Err(message) => {
+            return RunOutcome::Failed(format!(
+                "headroom probe failed: {message} — the broker never guesses VRAM"
+            ));
+        }
+    };
+    if !fits(class.cold_need_mib(), headroom.free_mib) {
+        return RunOutcome::Failed(format!(
+            "headroom: the {} class needs {} MiB cold, {} MiB free ({} MiB margin \
+             held) — refused by name rather than OOMing the clone",
+            class.name(),
+            class.cold_need_mib(),
+            headroom.free_mib,
+            torogao_gen_broker::HEADROOM_MARGIN_MIB,
+        ));
+    }
+    let mut config =
+        torogao_comfy::DriverConfig::new(records_dir.clone(), broker.comfy_home.clone());
+    config.poll_deadline = broker.deadline;
+    let mode = if broker.comfy_external {
+        torogao_comfy::custody::CustodyMode::External {
+            endpoint: broker.comfy.addr.to_string(),
+        }
+    } else {
+        torogao_comfy::custody::CustodyMode::Managed
+    };
+    let backend_port = broker.comfy.addr.port();
+    let external = broker.comfy_external;
+    let factory: torogao_comfy::driver::BackendFactory =
+        Box::new(move |class: torogao_comfy::custody::RouteClass| {
+            let port = if external { backend_port } else { class.port() };
+            Box::new(torogao_comfy::backend::HttpBackend::new(
+                port,
+                Duration::from_secs(120),
+            )) as Box<dyn torogao_comfy::backend::Backend>
+        });
+    let launcher: Box<dyn torogao_comfy::custody::Launcher> = if broker.comfy_external {
+        Box::new(torogao_comfy::custody::FakeLauncher::default())
+    } else {
+        Box::new(torogao_comfy::custody::ProcessLauncher::default())
+    };
+    let mut driver = torogao_comfy::Driver::new(
+        registry,
+        config,
+        factory,
+        launcher,
+        Box::new(torogao_comfy::driver::LocalFetcher),
+        mode,
+    );
+    if let Some(path) = &broker.comfy_approvals {
+        match std::fs::read_to_string(path) {
+            Ok(approvals_text) => {
+                match serde_json::from_str::<Vec<torogao_comfy::driver::StandingApproval>>(
+                    &approvals_text,
+                ) {
+                    Ok(approvals) => {
+                        for approval in approvals {
+                            driver.add_standing_approval(approval);
+                        }
+                    }
+                    Err(error) => {
+                        return RunOutcome::Failed(format!(
+                            "standing approvals file {} is not a standing-approval \
+                             list: {error}",
+                            path.display()
+                        ));
+                    }
+                }
+            }
+            Err(error) => {
+                return RunOutcome::Failed(format!(
+                    "standing approvals file {} unreadable: {error}",
+                    path.display()
+                ));
+            }
+        }
+    }
+    let job_hash = match driver.submit(&comfy.body, unix_now()) {
+        Ok(job_hash) => job_hash,
+        Err(error) => return RunOutcome::Failed(error.to_string()),
+    };
+    set_upstream(broker, id, "torogao-comfy", &job_hash);
+    let Some(submitted) = driver.record(&job_hash) else {
+        return RunOutcome::Failed(format!(
+            "the C1 record for job {job_hash} vanished after submit"
+        ));
+    };
+    if submitted.state != torogao_comfy::driver::JobState::Approved {
+        return RunOutcome::Failed(format!(
+            "unapproved_execution: job {} is {} and holds no approval (no standing \
+             approval covers it and the broker never self-approves)",
+            job_hash,
+            submitted.state.name()
+        ));
+    }
+    if cancel.load(Ordering::SeqCst) {
+        return RunOutcome::Cancelled;
+    }
+    // One round per broker job: a failed attempt fails the
+    // job by name (the attempt stands in the C1 record, and
+    // the declaration's idempotency key makes a lane's
+    // resubmission safe). More rounds are the lane's call,
+    // declared in the next submission.
+    let (retained_round, retained_outputs) = match driver.execute_round(&job_hash, unix_now()) {
+        Ok(torogao_comfy::driver::RoundReport::Retained { round, outputs }) => (round, outputs),
+        Ok(torogao_comfy::driver::RoundReport::AttemptFailed { message }) => {
+            return RunOutcome::Failed(format!(
+                "the comfy backend failed job {job_hash}: {message} (the attempt \
+                     is recorded in the C1 record)"
+            ));
+        }
+        Err(error) => return RunOutcome::Failed(error.to_string()),
+    };
+    if let Err(error) = driver.close(&job_hash, unix_now()) {
+        return RunOutcome::Failed(error.to_string());
+    }
+    let mut records: Vec<(ArtefactRecord, PathBuf)> = Vec::new();
+    for output in &retained_outputs {
+        let source = records_dir
+            .join(&submitted.lane)
+            .join(&job_hash)
+            .join(&output.path);
+        let name = format!("comfy-round{retained_round}-{}", output.filename);
+        let dest = dir.join(&name);
+        let bytes = match std::fs::read(&source) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return RunOutcome::Failed(format!(
+                    "frozen output {} unreadable: {error}",
+                    source.display()
+                ));
+            }
+        };
+        let actual = sha256_hex(&bytes);
+        if actual != output.sha256 {
+            return RunOutcome::Failed(format!(
+                "frozen output {name} sha mismatch: the C1 record froze {}, \
+                 the bytes hash to {actual} — delivered nothing",
+                output.sha256
+            ));
+        }
+        if let Err(error) = std::fs::write(&dest, &bytes) {
+            return RunOutcome::Failed(format!("cannot write artefact {name}: {error}"));
+        }
+        records.push((
+            ArtefactRecord {
+                name,
+                kind: output.kind.clone(),
+                sha256: actual,
+                bytes: bytes.len() as u64,
+            },
+            dest,
+        ));
+    }
+    if records.is_empty() {
+        return RunOutcome::Failed("the comfy job retained no outputs".to_string());
+    }
+    let delivered_kind = records[0].0.kind.clone();
+    let mut jobs = broker.jobs.lock().unwrap();
+    if let Some(job) = jobs.get_mut(id) {
+        job.artefacts = records;
+        job.delivered_kind = Some(delivered_kind);
+    }
+    RunOutcome::Done
+}
+
 fn run_edit(
     broker: &Broker,
     id: &str,
@@ -921,6 +1168,11 @@ fn finish(broker: &Broker, id: &str, outcome: RunOutcome, started: Option<Instan
         seed: match job.meta.route {
             Route::Origination => job.meta.origination.as_ref().map(|d| d.seed),
             Route::Edit => job.meta.edit_seed,
+            Route::Comfy => job
+                .meta
+                .comfy
+                .as_ref()
+                .and_then(|d| d.declaration.seeds.first().copied()),
         },
         sampler: job.meta.origination.as_ref().map(|d| d.sampler.clone()),
         scheduler: job.meta.origination.as_ref().map(|d| d.scheduler.clone()),
@@ -934,6 +1186,11 @@ fn finish(broker: &Broker, id: &str, outcome: RunOutcome, started: Option<Instan
         upstream_engine: job.upstream_engine.clone(),
         upstream_job_id: job.upstream_job_id.clone(),
         noise_sha256: job.noise_sha256.clone(),
+        comfy_job_hash: job
+            .meta
+            .comfy
+            .as_ref()
+            .map(|d| torogao_comfy::declaration::job_hash(&d.declaration)),
         artefacts: job.artefacts.iter().map(|(r, _)| r.clone()).collect(),
         delivered_kind: job.delivered_kind.clone(),
         error: job.error.clone(),
@@ -1179,6 +1436,7 @@ fn meta_of(document: &GenJobDocument) -> JobMeta {
         canon_pin: document.canon_pin.clone(),
         vram_class: document.vram_class,
         origination: document.origination.clone(),
+        comfy: document.comfy.clone(),
         edit_seed,
         edit_config,
         edit_config_label,
@@ -1226,6 +1484,12 @@ fn poll(stream: &mut TcpStream, broker: &Broker, id: &str) -> std::io::Result<()
             out["seed"] = json!(job.meta.edit_seed);
             out["config"] = json!(job.meta.edit_config);
             out["config_label"] = json!(job.meta.edit_config_label);
+        }
+        Route::Comfy => {
+            let doc = job.meta.comfy.as_ref().expect("comfy meta");
+            out["seed"] = json!(doc.declaration.seeds.first().copied());
+            out["workflow_sha256"] = json!(doc.declaration.workflow_sha256);
+            out["comfy_job_hash"] = json!(torogao_comfy::declaration::job_hash(&doc.declaration));
         }
     }
     if job.sidecar.is_some() {

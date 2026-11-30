@@ -9,6 +9,7 @@ description = "The gen-seat broker: one primo service fronting both generation s
 [dependencies]
 serde_json = { workspace = true }
 torogao-edit-broker = { path = "../torogao-edit-broker" }
+torogao-comfy = { path = "../torogao-comfy" }
 
 [lib]
 name = "torogao_gen_broker"
