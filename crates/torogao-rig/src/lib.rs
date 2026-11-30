@@ -55,9 +55,11 @@
 
 pub mod error;
 pub mod eval;
+pub mod fluid;
 pub mod inp;
 pub mod math;
 pub mod model;
+pub mod reaction;
 pub mod render;
 pub mod scene;
 pub mod softbody;
@@ -67,6 +69,7 @@ pub use error::RigError;
 pub use eval::Evaluator;
 pub use inp::load_inp;
 pub use model::{
-    Constraint, IkConstraint, IkTarget, Puppet, RideConstraint, SoftbodyDecl, SwapGroup,
+    Constraint, FluidParams, IkConstraint, IkTarget, LactationDecl, Puppet, ReactionProfile,
+    RideConstraint, SoftbodyDecl, SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
