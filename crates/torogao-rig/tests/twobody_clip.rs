@@ -626,7 +626,7 @@ fn proof_configuration_rerun_72_ticks() {
             assert!(!pair_gate.contact_mean_ok, "{label}: {pair_gate:?}");
             assert!(!pair_gate.contact_max_ok, "{label}: {pair_gate:?}");
             assert!(!pair_gate.penetration_ok, "{label}: {pair_gate:?}");
-            assert_eq!(pair_gate.penetration_status, ToleranceStatus::Proposed);
+            assert_eq!(pair_gate.penetration_status, ToleranceStatus::Ratified);
         }
     }
 }

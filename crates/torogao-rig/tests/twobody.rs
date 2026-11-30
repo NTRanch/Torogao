@@ -362,13 +362,60 @@ fn proof_scene_instance_resolves_against_substitute_puppets() {
         assert_eq!(pair.pair.target_offset_mm, 15.0);
         assert_eq!(pair.pair.contact_band_mm, 5.0);
         assert_eq!(
-            pair.pair.penetration.status,
-            torogao_rig::twobody::ToleranceStatus::Proposed,
-            "the 2 mm penetration tolerance is PROPOSED, never ratified here"
+            pair.pair.penetration,
+            torogao_rig::twobody::PenetrationTolerance::estate_default(),
+            "the shipped 2 mm tolerance is the ratified estate default"
         );
     }
     // Determinism twin on the shipped instance.
     let bytes1 = scene.to_bytes();
     let scene2 = TwoBodyScene::parse(&bytes1).expect("re-parse");
     assert_eq!(bytes1, scene2.to_bytes());
+}
+
+#[test]
+fn estate_default_tolerance_is_ratified_2mm_and_declared_data_wins() {
+    // The ratified estate default (Owner ruling 2026-11-30):
+    // 2.0 mm at status Ratified.
+    let default = torogao_rig::twobody::PenetrationTolerance::estate_default();
+    assert_eq!(
+        default.value_mm,
+        torogao_rig::twobody::ESTATE_DEFAULT_PENETRATION_TOLERANCE_MM
+    );
+    assert_eq!(default.value_mm, 2.0);
+    assert_eq!(
+        default.status,
+        torogao_rig::twobody::ToleranceStatus::Ratified
+    );
+
+    // Control: a scene declaring its own tolerance keeps it
+    // verbatim -- the ratified default never overwrites
+    // declared data -- and the declaration round-trips
+    // byte-identically through the serializer.
+    let pair = r##"{
+      "name": "palm-on-shoulder",
+      "source": {"node": "PalmL", "offset_mm": [0, 0, 0]},
+      "receiving": {"node": "ShoulderR", "offset_mm": [0, 0, 0], "band_half_extents_mm": [40, 15]},
+      "psd": null,
+      "target_offset_mm": 15,
+      "contact_band_mm": 5,
+      "penetration": {"value_mm": 3.5, "status": "proposed"}
+    }"##;
+    let scene = TwoBodyScene::parse(scene_json(pair).as_bytes()).expect("scene parses");
+    let declared = scene.pairs[0].penetration;
+    assert_eq!(declared.value_mm, 3.5);
+    assert_eq!(
+        declared.status,
+        torogao_rig::twobody::ToleranceStatus::Proposed
+    );
+    assert_ne!(declared, default);
+    let bytes = scene.to_bytes();
+    let text = String::from_utf8(bytes.clone()).expect("serialized scene is utf8");
+    assert!(
+        text.contains("\"value_mm\": 3.5") && text.contains("\"status\": \"proposed\""),
+        "declared tolerance must serialize verbatim: {text}"
+    );
+    let reparsed = TwoBodyScene::parse(&bytes).expect("serialized scene re-parses");
+    assert_eq!(reparsed.pairs[0].penetration, declared);
+    assert_eq!(reparsed.to_bytes(), bytes);
 }

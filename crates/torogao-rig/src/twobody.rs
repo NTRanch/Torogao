@@ -116,6 +116,27 @@ pub struct PenetrationTolerance {
     pub status: ToleranceStatus,
 }
 
+/// The estate-default penetration tolerance, millimetres:
+/// proposed by the runtime two-body lane 2026-11-29 and
+/// RATIFIED by the Owner 2026-11-30 as the default for
+/// two-body contact of this class (derivation and the
+/// ratification record: the lane's BUILD-LOG.md).
+pub const ESTATE_DEFAULT_PENETRATION_TOLERANCE_MM: f32 = 2.0;
+
+impl PenetrationTolerance {
+    /// The estate default:
+    /// [`ESTATE_DEFAULT_PENETRATION_TOLERANCE_MM`] at
+    /// [`ToleranceStatus::Ratified`]. For authors adopting the
+    /// default explicitly; a scene's declared tolerance is
+    /// data and is never replaced by this value.
+    pub fn estate_default() -> Self {
+        Self {
+            value_mm: ESTATE_DEFAULT_PENETRATION_TOLERANCE_MM,
+            status: ToleranceStatus::Ratified,
+        }
+    }
+}
+
 /// One surface anchor: a node/joint name in one model's node
 /// table plus a local offset from that node, millimetres.
 #[derive(Debug, Clone, PartialEq)]
