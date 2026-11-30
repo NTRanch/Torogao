@@ -51,3 +51,13 @@ pub const CLIP_SHADER_SOURCE_BYTES_MAX: usize = 262_144;
 pub const CLIP_UNIFORMS_PER_MODULE_MAX: usize = 64;
 /// Maximum op log entries in one clip.
 pub const CLIP_OP_LOG_MAX: usize = 100_000;
+
+// Facecurves bounds (torogao-facecurves/1, FORMATS.md).
+/// Maximum facecurves document size, in bytes (64 MiB).
+pub const FACE_BYTES_MAX: usize = 67_108_864;
+/// Maximum channels in one facecurves document.
+pub const FACE_CHANNELS_MAX: usize = 1024;
+/// Maximum frames in one facecurves document.
+pub const FACE_FRAMES_MAX: u64 = 1_000_000;
+/// Maximum channel name length, in bytes.
+pub const FACE_NAME_BYTES_MAX: usize = 128;

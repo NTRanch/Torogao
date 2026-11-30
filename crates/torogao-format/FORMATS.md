@@ -271,3 +271,118 @@ A future `torogao-motion-clip/3` is a deliberate, gated act,
 like every entry here: new entry, new goldens, and a stated
 migration for clips frozen under `/2`. The `/2` meaning
 above never changes.
+
+## torogao-facecurves/1 — per-frame facial blendshape curves
+
+Status: **adopted 2026-11-29**. The format itself predates
+this entry: the HV proof scene's face tracks (Prima, Lux)
+and the lip-sync bridge's output are `/1` documents, read
+at runtime by the permissive reader in `torogao-trial-ui`
+(`src/face.rs` — JSON shape, non-zero fps, count bounds).
+What lands with this entry is the strict gate the
+FORMAT-PASS findings named, and the format's freeze scheme,
+which it previously lacked entirely: first as the Python
+gate tooling of record (small-instruments-20261129
+build1-facecurves, gates 22/22, controls 12/12), then —
+same day, under the tree's Rust-pure ruling — as this
+in-tree port, whose verdicts the golden suite proves
+identical on the same corpus. The Python tooling remains
+the interim record; this port is the shipped form.
+
+Owner of record: `torogao-format` (`src/facecurves.rs`:
+`validate_facecurves`, `validate_document`,
+`freeze_document`; gate tool `src/bin/facecurves-check.rs`,
+at CLI parity with `motion-clip-check`). Checks run in
+specification order and stop at the first failure; invalid
+input is a typed `TG-FACE-*` refusal, never a repair.
+
+### Specification
+
+A facecurves document is one JSON document:
+
+- `format`: the exact token `torogao-facecurves/1`
+  (`TG-FACE-FORMAT`).
+- `fps`: an integer frame rate — zero refuses
+  (`TG-FACE-FPS-ZERO`), negative refuses
+  (`TG-FACE-FPS-NEGATIVE`), a non-integer (including a
+  float with an integral value) refuses
+  (`TG-FACE-WRONG-TYPE`).
+- `frame_count`: an integer in `1..=1_000_000`
+  (`TG-FACE-FRAME-COUNT` outside it).
+- `provenance` (optional): an object whose values are all
+  strings (`TG-FACE-WRONG-TYPE` otherwise — an
+  integer-provenance document is refused, never coerced;
+  a JSON null is absence).
+- `channels`: a non-empty array of at most 1024 channels
+  (`TG-FACE-TOO-MANY-CHANNELS`). Each channel is an object
+  with a `name` (non-empty, at most 128 bytes, unique —
+  `TG-FACE-CHANNEL-NAME`, `TG-FACE-DUPLICATE-CHANNEL`), a
+  `kind` of exactly `blendshape` (`TG-FACE-CHANNEL-KIND`),
+  and `values`: exactly `frame_count` entries
+  (`TG-FACE-LENGTH-MISMATCH`), each a finite JSON number
+  in `[0, 1]` — booleans refuse (`TG-FACE-WRONG-TYPE`),
+  non-finite values refuse (`TG-FACE-NONFINITE`), values
+  outside the range refuse (`TG-FACE-VALUE-RANGE`).
+- The document is at most 64 MiB (`TG-FACE-TOO-LARGE`);
+  text that is not JSON refuses (`TG-FACE-NOT-JSON`), and
+  a bare `NaN`/`Infinity` literal refuses at load as
+  `TG-FACE-NONFINITE`, not as a syntax error.
+
+The reader's evaluation semantics are per-frame direct
+values with the index clamped; equivalence between two
+forms of a document is therefore exact equality of every
+channel value at every frame.
+
+### The freeze
+
+The canonical form is this crate's canonical JSON writer
+(`jsonfmt::to_d_json`) over the document with the freeze
+block removed; the freeze hash is the lowercase hex
+SHA-256 of those bytes. A frozen document carries
+`freeze`: `{sha256, compiler, band}` — the hash, the
+freezing tool's stamp, and the recorded evaluation band
+class. Validation of a frozen document recomputes the
+hash (`TG-FACE-FREEZE-MISMATCH`); a malformed recorded
+hash refuses first (`TG-FACE-FREEZE-FORMAT`). Freezing an
+already-frozen document refuses (`TG-FACE-ALREADY-FROZEN`)
+— edit a thawed copy and re-freeze. A document may also
+be frozen by hash record alone, without an in-document
+block, where an external record carries the canonical
+hash and the twin-run discipline (the lip-sync track
+below is frozen in that form).
+
+### Golden vectors
+
+Goldens live in `tests/golden/facecurves-1/`, gated by
+`tests/facecurves_golden.rs`:
+
+- The HV face tracks (working documents, no freeze
+  block): Prima (`468e51547d11ac36919bbe51dcf6f21927f1c4e17d81d89373443a2ce09eb509`
+  when frozen with compiler `facecurves-check 1
+  (2026-11-29)`, band `exact-f32-values`) and Lux
+  (`d2aa5d0183595022a34f584c9ef0de474838a733bc57bc7c90b47c23cd7037be`).
+  36 channels, 64,800 values each; the committed frozen
+  forms are the Python tooling's output, and this port's
+  frozen forms are byte-identical to them.
+- The Wrenna lip-sync track (`wrenna-line1.facecurves.json`,
+  13 channels, 4,186 values, frozen by hash record):
+  canonical-form hash
+  `5cc083954ebd60837ca71f09611c6fdf60b6c34609875b0b673af4f5f3a9795c`.
+  Its superseded integer-provenance form is retained in
+  the golden set as a refusal case (`TG-FACE-WRONG-TYPE`).
+
+The deliberately malformed set is generated from the
+Prima golden by the test suite, mirroring the Python
+gate run: a wrong format token, a zero fps, a float fps,
+a frame-count mismatch, a truncated channel, weights
+above 1 and below 0, a `NaN` literal, a duplicate channel
+name, a non-blendshape kind, a boolean value, and a
+freeze-hash mismatch — twelve controls, each refused
+with its typed code.
+
+### Successors
+
+A future `torogao-facecurves/2` is a deliberate, gated
+act, like every entry here: new entry, new goldens, and a
+stated migration for tracks frozen under `/1`. The `/1`
+meaning above never changes.
