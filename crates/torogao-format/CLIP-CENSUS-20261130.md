@@ -156,3 +156,120 @@ that lane's planted negative control (TG-CLIP-TANGENT-STRAY)
   shared record: artefacts frozen through the defective
   parser (the VMD lane's renormalize_clip output) carry
   hashes only the defective parser reproduces.
+
+### N1 resolution — executed 2026-11-30 (Owner ruling 09:00 PT)
+
+The Owner ruled the two-body rig-identity convention: **bind rig
+identity to the canonical rig hash**. The set is repaired as
+follows; the shared record carries the summary
+(`CLIP-CENSUS-REPAIR-RECORD.md` §8), this entry is the torogao-lane
+detail.
+
+**Derivation (rule 4).** The estate convention: `rig` = SHA-256
+of the hierarchy definition document's bytes (single-body
+precedent: `moondeep-rig-hierarchy.json` → `eac603dd…`, the hash
+every MoonDeep clip carries; combat lane: skeleton file bytes).
+Evidence chain, each link mechanical:
+
+1. The prose string in all nine clips — "solenne
+   dd93ae6c60c6ff7d + wrenna 242469920bd5d49a (LIP-cured GLBs,
+   lip-cure evidence/cured)" — names the authoring GLBs by
+   truncated file hash. Measured: `solenne.glb` sha256 =
+   `dd93ae6c60c6ff7d550645e3e6c18fccb8a7e63c0e82c00efdd83686e6763b88`,
+   `wrenna.glb` sha256 =
+   `242469920bd5d49ac7ff4d91fc2964401458e3dd451b82b62b9b3ccf2a9328b2`;
+   the lane's `build_scene.py` imports exactly those two files
+   from `moondeep-lip-cure-20261127/evidence/cured/`.
+2. Independent cross-check on the GLBs: both skins have 54
+   joints, name lists equal; rest proportions differ (hips/head
+   chain-translation heights 0.9411/1.5179 m vs 0.9189/1.4821 m)
+   — two distinct bodies sharing one namespace.
+3. Every channel target in all nine clips lies in the
+   `moondeep-rig-hierarchy/1` namespace or its `partner:` image
+   (zero exceptions, counted mechanically).
+
+**The definition.** `moondeep-rig-hierarchy-2body.json` (in the
+skel3d lane dir beside the clips): the /1 document's joints and
+parameters, primary unprefixed + `partner:`-prefixed, with the
+base hash and both GLB hashes recorded in-document. Its
+serializer was first proven to reproduce the /1 file's hash
+byte-exactly (`eac603dd…` from a re-serialisation of the parsed
+/1 document + trailing newline) — the extension is written in
+the same bytes discipline. **Canonical rig hash:
+`8e63d7b3a588951af635495e626a8b14d5205cede6d817b0135a7481967ca243`**
+(sha256 of the definition file, 3,829 B).
+
+**Stacked defects the compiler's refusal chain surfaced behind
+the rig refusal** (all repaired in the same act; channel values
+never touched):
+
+- Final-key `interp` `linear` → `step` on every channel of every
+  clip (10–22 per clip) — the prima/lux defect class (shared
+  record §3).
+- `loop {start:0,end:0}` → `null` on m2_surrender and m6_climax:
+  the authoring script `author2.py` `base(name, n, loop)` writes
+  `{0,0}` exactly when called with `loop=False` (m2 line 78, m6
+  line 201) — the determined reading, not a guess.
+- m1_embrace op `seq` 90 → 3 (its position; format law counts
+  seq from 0 by ones; the 90 is recorded here and in the sidecar).
+- 16 op texts over the 128-byte limit (132–345 B) compressed to
+  ≤128 B. All numeric tokens of each original survive in the
+  compression except m6_climax seq 2, whose ten per-girl values
+  (840->180, ->620, 700, 400, 500 / ->420, ->260, 350, 350 +
+  tear 400) are carried by the verbatim sidecar instead.
+  **All 16 original texts are preserved verbatim** in
+  `skel3d/op-log-originals.json` (sha256
+  `a9ccf054578e81744280aa8de4a722c44649892a9d0a57d87c35a6984b752320`),
+  keyed by clip + original seq, and each repaired clip's appended
+  op entry names the compression and the sidecar. (Contrast N5:
+  those are another lane's working intake documents and stay
+  that lane's editorial act; this set was under an explicit
+  repair ruling.)
+
+**Re-freeze** with the torogao compiler of record
+(`motion-clip-check --freeze`, this branch's build):
+compiler stamp `torogao-format motion_clip h0 (2026-11-30)`,
+band `tier2-1e-6`. The freeze renormalised rotation keys per
+the 2026-11-30 format law and appended its own op entry per
+clip (renormalised keys: m0 964, m1 2,626, m2 773, m3 4,217,
+m4 4,221, m5 3,558, m6 2,998, m7 1,446 — the census had
+measured worst norm deviation 0.000001 for this set; direction
+deviation after repair ≤ 2.2e-16, so the perturbation is
+0.0000° to four places). Freeze map (local-freeze → compiler):
+
+- m0_register `424f62dd…` → `978c87931eb11d61db71935702d68981bb5181cf74a4ac7f847890a24779611d`
+- m1_embrace `04b22737…` → `08b3c2a66202ff741cc770278884f174acb7cbde3277d9cf4d4321505c821bf7`
+- m2_surrender `bd57218d…` → `43eebd556e68cb88282143a9540123887c5eb7110f41266aa6d3a8245180db96`
+- m3_suckling `e8e2eabc…` → `1d5fcc9c2dece820e33f83a4e6ebfa42f763755cb861c8d8a0f19520cb7e52dd`
+- m4_milking `ca769e22…` → `bcb57c1ea9181bcc67ada5a9315f9062a62bda13a2b05719158cf9289a2574e4`
+- m5_abandon `2b5789aa…` → `461527822e83d81301f821003d47c00b8853ecf6b0c7a8f7dfec0bc5b06a9586`
+- m6_climax `9444be48…` → `b3a1ad9d34ff03d841c7404609f2927dbed5071fa736be1e03d21ae4f431fb38`
+- m7_spent_drink `2a76672f…` → `ad113dc231ac0cb6297bcf61b176d18e1cee55c2574276c36b2205c65b4e1145`
+
+**Verifier record.** Twin-freeze byte-identity ×8;
+torogao-format validator OK ×8 (freeze hashes reproduce);
+shared-core parser (`lumen_engine::clip::parse_clip`) OK ×8;
+channel census identical to the originals (same targets,
+frames, interps after the final-key form fix; every key
+byte-exact or a direction-preserving renormalisation);
+binding checker `verify_rig_binding.py` (kept beside the clips
+and in the gate dir): BOUND ×8. Planted controls — all
+REFUSED: (1) m0 frozen against the single-body hash
+`eac603dd…`: the formal freeze succeeds (any 64-hex passes the
+shape check), the binding checker refuses on hash mismatch —
+a wrong-rig binding is exactly what the checker exists to
+catch; (2) the original prose-rig m0: refused; (3) repaired m1
+checked against the single-body definition: refused on hash
+and on all nine `partner:` joint targets lying outside that
+namespace. Gate artefacts (originals at census hashes, thawed
+documents, frozen outputs, controls, scripts): primo
+`~/.local/share/pax/clip-census-repair-20261130/gate/skel3d-rig/`.
+
+**Remainder — the struck ninth.** `work/STRUCK_m5_outcome_
+superseded_by_M7.json` is NOT rewritten: it is a struck
+artefact retained as evidence (rule 13; superseded by M7 under
+the lane's Correction #3), file sha256 unchanged
+(`8464e691…`). Its rig derivation is the same as the eight
+above; binding it is a follow-on act if the Owner wants the
+struck copy annotated rather than pristine. The gap-closure
+lane's staged m3 copy likewise takes the repair by merge.
