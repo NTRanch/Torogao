@@ -41,8 +41,8 @@ use crate::error::RigError;
 use crate::math::{Mat4, Quat, Vec3};
 use crate::model::{
     ColliderGroup, DentSpec, FluidParams, GarmentEnvelope, GarmentSet, ImpulseProfile,
-    ImpulseTarget, LactationDecl, PsdLink, ReactionDecl, RegionKind, RegionParams, SoftbodyChain,
-    SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, SwapGroup,
+    ImpulseTarget, LactationDecl, PsdLink, ReactionDecl, ReactionProfile, RegionKind, RegionParams,
+    SoftbodyChain, SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, SwapGroup,
 };
 
 /// The estate softbody extension section name, in the same
@@ -1013,6 +1013,56 @@ fn parse_fluid_params(
     Ok(fluid)
 }
 
+/// One optional f64 key of the reaction `"profile"` object,
+/// range-checked as TRG-EXT-001 (the reaction engine is f64;
+/// see `ReactionProfile`).
+fn profile_f64(
+    obj: &serde_json::Map<String, Value>,
+    key: &str,
+    min: f64,
+    max: f64,
+    default: f64,
+) -> Result<f64, RigError> {
+    match obj.get(key) {
+        None => Ok(default),
+        Some(value) => {
+            let v = value
+                .as_f64()
+                .ok_or_else(|| malformed(format!("reaction profile \"{key}\" is not a number")))?;
+            if !(min..=max).contains(&v) {
+                return Err(malformed(format!(
+                    "reaction profile \"{key}\" {v} outside [{min}, {max}]"
+                )));
+            }
+            Ok(v)
+        }
+    }
+}
+
+/// Parse the additive `"profile"` object of a reaction block.
+/// Absent object or absent keys take the fleet defaults
+/// (`ReactionProfile::default`); unknown keys are ignored.
+fn parse_reaction_profile(
+    obj: &serde_json::Map<String, Value>,
+) -> Result<ReactionProfile, RigError> {
+    let defaults = ReactionProfile::default();
+    let Some(value) = obj.get("profile") else {
+        return Ok(defaults);
+    };
+    let p = as_object(value, "reaction profile")?;
+    Ok(ReactionProfile {
+        sensitivity: profile_f64(p, "sensitivity", 0.0, 4.0, defaults.sensitivity)?,
+        event_gain: profile_f64(p, "event_gain", 0.0, 4.0, defaults.event_gain)?,
+        decay_tau_s: profile_f64(p, "decay_tau_s", 0.05, 10.0, defaults.decay_tau_s)?,
+        face_gain: profile_f64(p, "face_gain", 0.0, 4.0, defaults.face_gain)?,
+        body_gain: profile_f64(p, "body_gain", 0.0, 4.0, defaults.body_gain)?,
+        tremor_scale: profile_f64(p, "tremor_scale", 0.0, 4.0, defaults.tremor_scale)?,
+        arch_gain: profile_f64(p, "arch_gain", 0.0, 4.0, defaults.arch_gain)?,
+        recoil_gain: profile_f64(p, "recoil_gain", 0.0, 4.0, defaults.recoil_gain)?,
+        material_gain: profile_f64(p, "material_gain", 0.0, 4.0, defaults.material_gain)?,
+    })
+}
+
 fn parse_reaction(doc: &serde_json::Map<String, Value>) -> Result<Option<ReactionDecl>, RigError> {
     let Some(value) = doc.get("reaction") else {
         return Ok(None);
@@ -1068,6 +1118,7 @@ fn parse_reaction(doc: &serde_json::Map<String, Value>) -> Result<Option<Reactio
         arch_gain: opt_f32(arch, "gain", "reaction arch")?.unwrap_or(1.0),
         recoil_profile: req_str(recoil, "profile", "reaction recoil")?,
         recoil_gain: opt_f32(recoil, "gain", "reaction recoil")?.unwrap_or(0.6),
+        profile: parse_reaction_profile(obj)?,
     }))
 }
 

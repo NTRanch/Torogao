@@ -920,6 +920,54 @@ impl Default for FluidParams {
     }
 }
 
+/// The per-character reaction profile (PLAN §9.3 hybrid,
+/// tranche-2 stage T2-C): the nine arm-B scalars that bind the
+/// procedural reaction engine to one girl, carried additively
+/// inside the reaction block's `"profile"` object. Values are
+/// f64: the reaction engine is the trial-of-record's f64 engine
+/// promoted unchanged, and its trajectories are hash-gated
+/// against the trial record, so the profile must not round
+/// through f32. A profile that says nothing gets the fleet
+/// defaults — `decay_tau_s` 1.4 s is the Owner-adopted arm-B
+/// profile default (2026-11-29 18:38 PT, confirmed 18:46 PT).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReactionProfile {
+    /// Event sensitivity multiplier.
+    pub sensitivity: f64,
+    /// Arousal rise gain from events.
+    pub event_gain: f64,
+    /// Arousal exponential decay time constant, seconds.
+    pub decay_tau_s: f64,
+    /// Face-channel gain.
+    pub face_gain: f64,
+    /// Body-channel gain.
+    pub body_gain: f64,
+    /// Tremor amplitude scale.
+    pub tremor_scale: f64,
+    /// Arch-channel gain.
+    pub arch_gain: f64,
+    /// Recoil-channel gain.
+    pub recoil_gain: f64,
+    /// Material-channel gain.
+    pub material_gain: f64,
+}
+
+impl Default for ReactionProfile {
+    fn default() -> Self {
+        ReactionProfile {
+            sensitivity: 1.0,
+            event_gain: 0.55,
+            decay_tau_s: 1.4,
+            face_gain: 1.0,
+            body_gain: 1.0,
+            tremor_scale: 1.0,
+            arch_gain: 1.0,
+            recoil_gain: 1.0,
+            material_gain: 1.0,
+        }
+    }
+}
+
 /// The reaction profile declaration: how the girl's reaction
 /// modulation binds to state (PLAN §9.3 — the runtime driver is
 /// a later tranche gated on the Owner's decision; v1 validates
@@ -946,6 +994,9 @@ pub struct ReactionDecl {
     pub recoil_profile: String,
     /// Recoil gain.
     pub recoil_gain: f32,
+    /// The per-character reaction profile (additive v1 key
+    /// `"profile"`); defaults when the block says nothing.
+    pub profile: ReactionProfile,
 }
 
 /// The model's softbody declaration, whole: regions, collider
