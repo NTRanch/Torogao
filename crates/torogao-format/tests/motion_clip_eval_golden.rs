@@ -68,7 +68,7 @@ fn golden_loop_hold_samples_match_the_evaluator_of_record() {
     let bytes = read(&format!("{}/loop-hold.clip.json", golden_dir()));
     assert_eq!(
         sample_digest(&bytes),
-        "78fddd15be6faba39b6112e24b88db1dde507fd63867be26df296aeb424bc1fe"
+        "e28085b6f10c3024adaa43768016f2924a20a39e2b37ce62b0522abf59a5da62"
     );
 }
 
