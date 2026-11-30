@@ -47,7 +47,17 @@
 //! Usage: `torogao-edit-broker [--port 8193]
 //!   [--driver <edit-local.py>] [--work-dir <dir>]
 //!   [--output-dir <route output dir>] [--comfy-url <url>]
-//!   [--python <python3>]`
+//!   [--python <python3>] [--native-driver]`
+//!
+//! With `--native-driver` the driver is a native binary
+//! spawned directly, not through the python interpreter:
+//! that is the sd.cpp seat, `torogao-edit-sd-driver`, which
+//! accepts the same driver argv, produces the same
+//! artefacts, and runs no ComfyUI at all. The broker passes
+//! it `TOROGAO_EDIT_SD_OUTPUT_DIR` pointing at the broker's
+//! own output dir, so artefact collection is unchanged.
+//! Callers keep the contract either way; only the engine
+//! seat behind it changes.
 
 #![forbid(unsafe_code)]
 
@@ -141,6 +151,10 @@ struct Broker {
     work_dir: PathBuf,
     comfy: ComfyEndpoint,
     python: String,
+    /// True when the driver is a native binary spawned
+    /// directly (the sd.cpp seat), false for the python
+    /// driver of record (edit-local.py over ComfyUI).
+    native_driver: bool,
 }
 
 /// The ComfyUI endpoint, reduced to a socket address at
@@ -195,6 +209,7 @@ fn main() {
         work_dir,
         comfy,
         python: arg("--python").unwrap_or_else(|| "python3".to_string()),
+        native_driver: args.iter().any(|a| a == "--native-driver"),
     });
 
     // The worker thread owns the queue: it runs one driver
@@ -361,9 +376,20 @@ fn run_driver(
         Ok(file) => file,
         Err(e) => return DriverOutcome::Failed(format!("cannot clone driver log: {e}")),
     };
-    let mut child = match Command::new(&broker.python)
-        .arg(&broker.driver)
-        .args(&argv)
+    let mut command = if broker.native_driver {
+        // The sd.cpp seat: a native driver binary, spawned
+        // directly, told where the broker collects artefacts.
+        let mut command = Command::new(&broker.driver);
+        command
+            .args(&argv)
+            .env("TOROGAO_EDIT_SD_OUTPUT_DIR", &broker.output_dir);
+        command
+    } else {
+        let mut command = Command::new(&broker.python);
+        command.arg(&broker.driver).args(&argv);
+        command
+    };
+    let mut child = match command
         .stdin(Stdio::null())
         .stdout(Stdio::from(log_file))
         .stderr(Stdio::from(log_stderr))
@@ -373,7 +399,11 @@ fn run_driver(
         Err(e) => {
             return DriverOutcome::Failed(format!(
                 "cannot spawn driver {} {}: {e}",
-                broker.python,
+                if broker.native_driver {
+                    "native"
+                } else {
+                    &broker.python
+                },
                 broker.driver.display()
             ));
         }
@@ -437,7 +467,9 @@ fn run_driver(
 /// the kill below is the guarantee; a wedged server cannot
 /// be allowed to veto a cancel.
 fn stop_child(broker: &Broker, child: &mut Child) {
-    comfy_post_interrupt(&broker.comfy);
+    if !broker.native_driver {
+        comfy_post_interrupt(&broker.comfy);
+    }
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -579,7 +611,8 @@ fn handle(
                     // facts are also reported separately.
                     "model_loaded": driver_present,
                     "driver_present": driver_present,
-                    "comfyui_alive": comfy_alive(&broker.comfy),
+                    "driver_native": broker.native_driver,
+                    "comfyui_alive": !broker.native_driver && comfy_alive(&broker.comfy),
                     "comfyui_url": broker.comfy.url,
                     "queue_depth": queue_depth,
                 }),
