@@ -37,3 +37,9 @@ pub const LORA_RANK_MAX: usize = 512;
 pub const CONTEXT_BLOCKS_MAX: usize = 32;
 /// The SDXL discrete noise schedule length.
 pub const SCHEDULE_LEN: usize = 1000;
+/// Maximum ladder length an img2img run may build before
+/// truncation (Lane A, R-2): the oracle builds its ladder
+/// at `int(steps / strength)` steps, so a tiny strength
+/// would otherwise allocate an unbounded ladder. A request
+/// whose implied ladder exceeds this is refused by name.
+pub const IMG2IMG_TOTAL_STEPS_MAX: usize = 10_000;

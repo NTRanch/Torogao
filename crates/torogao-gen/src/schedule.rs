@@ -175,6 +175,31 @@ impl SchedulerKind {
             Self::Normal => schedule.normal(steps),
         }
     }
+
+    /// The img2img ladder and the full ladder length it
+    /// was cut from (Lane A, R-2). The oracle's rule
+    /// (ComfyUI `KSampler.set_steps`, read from the oracle
+    /// source as spec): at strength above 0.9999 the ladder
+    /// is the plain `steps` ladder; below it, the ladder
+    /// is built at `total = int(steps / strength)` steps
+    /// and truncated to its last `steps + 1` sigmas, so the
+    /// run walks `steps` steps starting partway down. The
+    /// caller validates `strength` and bounds `total`
+    /// (`limits::IMG2IMG_TOTAL_STEPS_MAX`) before calling.
+    pub fn ladder_img2img(
+        self,
+        schedule: &Schedule,
+        steps: usize,
+        strength: f64,
+    ) -> (Vec<f64>, usize) {
+        if strength > 0.9999 {
+            return (self.ladder(schedule, steps), steps);
+        }
+        let total = (steps as f64 / strength) as usize;
+        let full = self.ladder(schedule, total);
+        let tail = full[full.len() - (steps + 1)..].to_vec();
+        (tail, total)
+    }
 }
 
 /// The sinusoidal embedding ComfyUI's `Timestep(dim)` builds:
@@ -281,6 +306,40 @@ mod tests {
         // Clamps at both ends.
         assert!((s.sigma_at(-5.0) - s.sigma_min()).abs() < 1e-12);
         assert!((s.sigma_at(5000.0) - s.sigma_max()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn img2img_ladder_full_strength_is_the_plain_ladder() {
+        let s = Schedule::sdxl();
+        let (ladder, total) = SchedulerKind::Karras.ladder_img2img(&s, 28, 1.0);
+        assert_eq!(total, 28);
+        assert_eq!(ladder, s.karras(28));
+    }
+
+    #[test]
+    fn img2img_ladder_is_the_tail_of_the_longer_ladder() {
+        // Oracle rule: strength 0.5 at 28 steps builds the
+        // 56-step ladder and walks its last 29 sigmas.
+        let s = Schedule::sdxl();
+        let (ladder, total) = SchedulerKind::Karras.ladder_img2img(&s, 28, 0.5);
+        assert_eq!(total, 56);
+        assert_eq!(ladder.len(), 29);
+        assert_eq!(ladder, s.karras(56)[28..].to_vec());
+        assert_eq!(ladder[28], 0.0);
+    }
+
+    #[test]
+    fn img2img_start_sigma_decreases_as_strength_decreases() {
+        // The nudge lever, mechanically: weaker strength
+        // starts further down the ladder (smaller sigma),
+        // so less noise is added to the init latent.
+        let s = Schedule::sdxl();
+        let start = |strength: f64| {
+            SchedulerKind::Karras.ladder_img2img(&s, 28, strength).0[0]
+        };
+        assert!(start(0.75) > start(0.5));
+        assert!(start(0.5) > start(0.25));
+        assert!(start(0.25) > 0.0);
     }
 
     #[test]
