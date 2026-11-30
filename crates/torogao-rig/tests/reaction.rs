@@ -5,13 +5,20 @@
 //! wins covered intent, arm B fills uncovered, surface
 //! always additive).
 
-use torogao_rig::model::{ReactionDecl, ReactionProfile};
-use torogao_rig::reaction::{
-    CH_ARCH, CH_EYE_CLOSE, CHANNEL_COUNT, ProceduralEngine, ReactionEngine, ReactionSignal,
-    RestBaseline, SpineClip, SurfaceEngine, calibrate_rest, rest_max_abs_output,
-    surface_rest_max_abs_output,
+use torogao_rig::eval::Evaluator;
+use torogao_rig::math::{Mat4, Quat, Vec3};
+use torogao_rig::model::{
+    ColliderGroup, Node, NodeKind, Puppet, ReactionDecl, ReactionProfile, RegionKind,
+    SoftbodyChain, SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, TransformOffset,
 };
-use torogao_rig::softbody::parse_softbody_payload;
+use torogao_rig::reaction::{
+    CALIBRATION_TICKS, CH_ARCH, CH_EYE_CLOSE, CHANNEL_COUNT, ProceduralEngine, ReactionEngine,
+    ReactionSignal, RestBaseline, SignalExtractor, SpineClip, SurfaceEngine, calibrate_rest,
+    fk_tips_of, rest_max_abs_output, surface_rest_max_abs_output,
+};
+use torogao_rig::softbody::{
+    JointRest, NodeInfo, SoftbodySim, parse_softbody_payload, resolve_softbody,
+};
 
 const TIERS: [f64; 3] = [0.25, 0.55, 0.8];
 
@@ -337,4 +344,400 @@ fn alternate_profile_changes_hybrid_output() {
     let base = run(ReactionProfile::default());
     let alt_frames = run(alt);
     assert_ne!(base, alt_frames, "a different girl must react differently");
+}
+
+// ----------------------------------------------------------------
+// F2: extractor calibration lifecycle (2026-11-30)
+// ----------------------------------------------------------------
+
+/// Root (0) at the origin, J1 (1) at the origin, J2 (2)
+/// hanging 50 mm below J1 — the softbody tests' skeleton.
+fn f2_skeleton() -> (Vec<NodeInfo>, Vec<JointRest>) {
+    let infos = vec![
+        NodeInfo {
+            name: "Root".to_owned(),
+            parent: None,
+            rest_translation: Vec3::ZERO,
+        },
+        NodeInfo {
+            name: "J1".to_owned(),
+            parent: Some(0),
+            rest_translation: Vec3::ZERO,
+        },
+        NodeInfo {
+            name: "J2".to_owned(),
+            parent: Some(1),
+            rest_translation: Vec3::new(0.0, -0.05, 0.0),
+        },
+    ];
+    let rests = vec![
+        JointRest {
+            local_translation: Vec3::ZERO,
+            local_rotation: Quat::IDENTITY,
+            world_position: Vec3::ZERO,
+            world_rotation: Quat::IDENTITY,
+        },
+        JointRest {
+            local_translation: Vec3::ZERO,
+            local_rotation: Quat::IDENTITY,
+            world_position: Vec3::ZERO,
+            world_rotation: Quat::IDENTITY,
+        },
+        JointRest {
+            local_translation: Vec3::new(0.0, -0.05, 0.0),
+            local_rotation: Quat::IDENTITY,
+            world_position: Vec3::new(0.0, -0.05, 0.0),
+            world_rotation: Quat::IDENTITY,
+        },
+    ];
+    (infos, rests)
+}
+
+fn f2_world() -> Vec<Mat4> {
+    vec![Mat4::IDENTITY, Mat4::IDENTITY, Mat4::IDENTITY]
+}
+
+/// One thigh region; with `guard_radius` set, a body-guard
+/// sphere on Root overlaps the chain at rest (the F1 shape:
+/// the region rests in saturated contact).
+fn f2_sim(guard_radius: Option<f32>) -> SoftbodySim {
+    let region = SoftbodyRegion {
+        name: "thigh_l".to_owned(),
+        kind: RegionKind::Thigh,
+        chains: vec![SoftbodyChain {
+            name: "thigh_l_chain".to_owned(),
+            joints: vec![1, 2],
+            end_offset: Vec3::new(0.0, -0.04, 0.0),
+        }],
+        params: RegionKind::Thigh.default_params(),
+        stiffness_curve: None,
+        drag_curve: None,
+        collider_groups: if guard_radius.is_some() {
+            vec![0]
+        } else {
+            Vec::new()
+        },
+        size_norm: 0.5,
+        firmness: 0.5,
+        psd: None,
+    };
+    let mut decl = SoftbodyDecl {
+        regions: vec![region],
+        collider_groups: Vec::new(),
+        garments: Vec::new(),
+        impulse_profiles: Vec::new(),
+        lactation: None,
+        reaction: None,
+    };
+    if let Some(radius) = guard_radius {
+        decl.collider_groups = vec![ColliderGroup {
+            name: "body_guard".to_owned(),
+            colliders: vec![SoftbodyCollider::Sphere {
+                node: 0,
+                offset: Vec3::ZERO,
+                radius,
+            }],
+        }];
+    }
+    let (infos, rests) = f2_skeleton();
+    SoftbodySim::new(decl, &infos, &|node| rests[node])
+}
+
+#[test]
+fn extractor_resting_contact_needs_depth_growth() {
+    // The F2 defect shape: the region rests in contact, its
+    // factor saturated at 1.0. Under the pre-F2 extractor
+    // (baseline captured from an unstepped sim = 0) the rest
+    // state itself reported contact on every tick.
+    let mut sim = f2_sim(Some(0.11));
+    let mut extractor = SignalExtractor::new(&sim);
+    assert!(extractor.calibrating());
+    assert!(extractor.calibration().is_none());
+    let world = f2_world();
+    for _ in 0..CALIBRATION_TICKS {
+        sim.step(&world);
+        extractor.observe(&sim);
+    }
+    extractor.finish_calibration();
+    assert!(!extractor.calibrating());
+    let calibration = extractor.calibration().expect("frozen calibration");
+    assert_eq!(calibration.regions.len(), 1);
+    assert!(
+        calibration.regions[0].contact_factor > 0.99,
+        "the region rests in saturated contact: {}",
+        calibration.regions[0].contact_factor
+    );
+    assert!(
+        calibration.regions[0].press_depth_m > 0.03,
+        "rest depth is real: {}",
+        calibration.regions[0].press_depth_m
+    );
+    // At rest the calibrated extractor is silent: resting
+    // contact is not a stimulus.
+    let at_rest = extractor.extract(&sim, 0.0, false);
+    assert!(
+        !at_rest.contact_state,
+        "resting contact must not self-report after calibration"
+    );
+    // Grow the press depth ~25 mm past the baseline (a
+    // larger guard on the same skeleton): contact fires.
+    let mut pressed = f2_sim(Some(0.135));
+    for _ in 0..CALIBRATION_TICKS {
+        pressed.step(&world);
+    }
+    let grown = extractor.extract(&pressed, 0.0, false);
+    assert!(
+        grown.contact_state,
+        "depth growth past baseline + 5 mm must report contact"
+    );
+}
+
+#[test]
+fn extractor_free_region_keeps_factor_test() {
+    // No colliders: nothing rests in contact, baselines stay
+    // zero, and the factor law (baseline + 0.2) governs.
+    let mut sim = f2_sim(None);
+    let mut extractor = SignalExtractor::new(&sim);
+    let world = f2_world();
+    for _ in 0..CALIBRATION_TICKS {
+        sim.step(&world);
+        extractor.observe(&sim);
+    }
+    extractor.finish_calibration();
+    let calibration = extractor.calibration().expect("frozen calibration");
+    assert_eq!(calibration.regions[0].contact_factor, 0.0);
+    assert!(!extractor.extract(&sim, 0.0, false).contact_state);
+    // The same extractor over a penetrating sim: the factor
+    // saturates and the factor test fires.
+    let mut pressed = f2_sim(Some(0.11));
+    for _ in 0..60 {
+        pressed.step(&world);
+    }
+    assert!(extractor.extract(&pressed, 0.0, false).contact_state);
+}
+
+#[test]
+#[should_panic(expected = "extractor calibration needs at least 60 observations")]
+fn extractor_finish_requires_settled_window() {
+    let sim = f2_sim(None);
+    let mut extractor = SignalExtractor::new(&sim);
+    extractor.finish_calibration();
+}
+
+#[test]
+fn evaluator_reaction_waits_for_calibration() {
+    // A puppet whose softbody declaration carries a reaction
+    // block (resolved from the payload of record).
+    let names = parse_softbody_payload(&payload_with_reaction("")).unwrap();
+    let (infos, _) = f2_skeleton();
+    let decl = resolve_softbody(names, &infos, &[]).unwrap();
+    let group_node = |uuid: u32, name: &str, parent: Option<usize>, t: Vec3| Node {
+        uuid,
+        name: name.to_owned(),
+        enabled: true,
+        zsort: 0.0,
+        offset: TransformOffset {
+            translation: t,
+            ..TransformOffset::default()
+        },
+        lock_to_root: false,
+        parent,
+        children: Vec::new(),
+        kind: NodeKind::Group,
+    };
+    let puppet = Puppet {
+        name: None,
+        version: String::new(),
+        pixels_per_meter: 100.0,
+        gravity: 1.0,
+        nodes: vec![
+            group_node(1, "Root", None, Vec3::ZERO),
+            group_node(2, "J1", Some(0), Vec3::ZERO),
+            group_node(3, "J2", Some(1), Vec3::new(0.0, -0.05, 0.0)),
+        ],
+        params: Vec::new(),
+        textures: Vec::new(),
+        extensions: Vec::new(),
+        swap_groups: Vec::new(),
+        constraints: Vec::new(),
+        softbody: Some(decl),
+        dropped_texture_slots: 0,
+        dropped_unsupported_bindings: 0,
+        skipped_bindings: 0,
+        tga_rle_line_crossings: 0,
+    };
+    let mut ev = Evaluator::new(puppet);
+    assert!(ev.reaction().is_some());
+    assert!(!ev.reaction_calibrated());
+    assert!(ev.reaction_extractor_calibration().is_none());
+    // Before calibration the output is the rest output.
+    ev.begin_frame();
+    ev.end_frame(1.0 / 60.0);
+    assert_eq!(ev.reaction_output(), Some([0.0; CHANNEL_COUNT]));
+    // Calibrate: the evaluator drives the extractor's
+    // settle window itself as part of the same call.
+    let calibration = ev
+        .calibrate_reaction(&rest_signals(0.0, 0.0, CALIBRATION_TICKS))
+        .expect("calibration");
+    assert_eq!(calibration.baseline.tip_disp_m, 0.0);
+    assert!(ev.reaction_calibrated());
+    let extractor_cal = ev
+        .reaction_extractor_calibration()
+        .expect("extractor calibration frozen");
+    assert_eq!(extractor_cal.regions.len(), 1);
+    // Live stepping resumes after calibration.
+    ev.begin_frame();
+    ev.end_frame(1.0 / 60.0);
+    assert!(ev.reaction_output().is_some());
+}
+
+// ----------------------------------------------------------------
+// F4: transport-compensated extraction (adoption, 2026-11-30)
+// ----------------------------------------------------------------
+
+#[test]
+fn compensated_extraction_is_bit_identical_on_a_static_pose() {
+    // The F4 no-op property the static-carrier records gate
+    // on: FK tips at the rest pose are the rest tips, so the
+    // compensated and rest-relative signals agree bit-for-bit
+    // through a stepped run with an impulse.
+    let (infos, rests) = f2_skeleton();
+    let mut region = SoftbodyRegion {
+        name: "breast_l".to_owned(),
+        kind: RegionKind::Breast,
+        chains: vec![SoftbodyChain {
+            name: "breast_l_chain".to_owned(),
+            joints: vec![1, 2],
+            end_offset: Vec3::new(0.0, -0.04, 0.0),
+        }],
+        params: RegionKind::Breast.default_params(),
+        stiffness_curve: None,
+        drag_curve: None,
+        collider_groups: Vec::new(),
+        size_norm: 0.5,
+        firmness: 0.5,
+        psd: None,
+    };
+    region.collider_groups = Vec::new();
+    let mut decl = SoftbodyDecl {
+        regions: vec![region],
+        collider_groups: Vec::new(),
+        garments: Vec::new(),
+        impulse_profiles: vec![torogao_rig::model::ImpulseProfile {
+            name: "spank".to_owned(),
+            targets: vec![torogao_rig::model::ImpulseTarget {
+                region: Some(0),
+                region_kind: None,
+                scale: 1.0,
+            }],
+            dent: Vec::new(),
+        }],
+        lactation: None,
+        reaction: None,
+    };
+    decl.impulse_profiles.shrink_to_fit();
+    let mut sim = SoftbodySim::new(decl.clone(), &infos, &|node| rests[node]);
+    let extractor = SignalExtractor::new(&sim);
+    let world = f2_world();
+    // fk_tips_of takes FULL per-node world matrices (the
+    // sim's step takes parent matrices and FKs the chain
+    // itself; the two conventions meet in the sim's rest
+    // data). J2's full rest world carries its -0.05 offset.
+    let full_world = vec![
+        Mat4::IDENTITY,
+        Mat4::IDENTITY,
+        Mat4::from_translation(Vec3::new(0.0, -0.05, 0.0)),
+    ];
+    let fk = fk_tips_of(&decl, &full_world);
+    for tick in 0..240 {
+        if tick == 60 {
+            sim.queue_impulse(0, Vec3::new(0.0, 0.35, 0.94), 2.5);
+        }
+        sim.step(&world);
+        let control = extractor.extract(&sim, 0.0, false);
+        let compensated = extractor.extract_with_fk_tips(&sim, 0.0, false, &fk);
+        assert_eq!(
+            control, compensated,
+            "static-pose extractions diverged at tick {tick}"
+        );
+    }
+}
+
+#[test]
+fn compensated_extraction_ignores_skeletal_transport() {
+    // Pose the whole skeleton 0.5 m to the side: the
+    // rest-relative signal reads the transport (~0.5 m);
+    // the compensated signal reads only tissue lag (the
+    // chain's own dynamics, an order of magnitude smaller).
+    let (infos, rests) = f2_skeleton();
+    let region = SoftbodyRegion {
+        name: "breast_l".to_owned(),
+        kind: RegionKind::Breast,
+        chains: vec![SoftbodyChain {
+            name: "breast_l_chain".to_owned(),
+            joints: vec![1, 2],
+            end_offset: Vec3::new(0.0, -0.04, 0.0),
+        }],
+        params: RegionKind::Breast.default_params(),
+        stiffness_curve: None,
+        drag_curve: None,
+        collider_groups: Vec::new(),
+        size_norm: 0.5,
+        firmness: 0.5,
+        psd: None,
+    };
+    let decl = SoftbodyDecl {
+        regions: vec![region],
+        collider_groups: Vec::new(),
+        garments: Vec::new(),
+        impulse_profiles: Vec::new(),
+        lactation: None,
+        reaction: None,
+    };
+    let mut sim = SoftbodySim::new(decl.clone(), &infos, &|node| rests[node]);
+    let extractor = SignalExtractor::new(&sim);
+    let moved = vec![
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::IDENTITY,
+        Mat4::IDENTITY,
+    ];
+    // Full per-node worlds under the same transport (see
+    // the static test's note on the two conventions).
+    let full_moved = vec![
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::from_translation(Vec3::new(0.5, -0.05, 0.0)),
+    ];
+    let fk = fk_tips_of(&decl, &full_moved);
+    let mut control_max = 0.0f64;
+    let mut compensated_max = 0.0f64;
+    let mut compensated_settled = 0.0f64;
+    for tick in 0..240 {
+        sim.step(&moved);
+        control_max = control_max.max(extractor.extract(&sim, 0.0, false).tip_disp_m);
+        let compensated = extractor
+            .extract_with_fk_tips(&sim, 0.0, false, &fk)
+            .tip_disp_m;
+        compensated_max = compensated_max.max(compensated);
+        if tick >= 180 {
+            compensated_settled = compensated_settled.max(compensated);
+        }
+    }
+    assert!(
+        control_max > 0.45,
+        "control path must read the transport: {control_max}"
+    );
+    // The compensated path reads only the step transient's
+    // genuine lag (the tip really is displaced from the
+    // posed skeleton while it catches up — a fraction of
+    // the transport, decaying), and once settled it reads
+    // no transport at all.
+    assert!(
+        compensated_max < control_max / 4.0,
+        "compensated peak {compensated_max} vs control {control_max}"
+    );
+    assert!(
+        compensated_settled < 0.005,
+        "settled compensated signal must be transport-free: {compensated_settled}"
+    );
 }

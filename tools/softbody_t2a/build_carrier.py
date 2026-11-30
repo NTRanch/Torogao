@@ -459,8 +459,22 @@ declaration = {
         {"name": "body_guard", "colliders": [
             {"kind": "sphere", "node": "mixamorig:Spine2",
              "offset": [0, 0, 0], "radius": 0.10},
+            # F1 cure (2026-11-30): the capsule as first authored
+            # (r 0.11, reach 0.14 with hit radius) swallowed the
+            # thigh and belly chains' REST geometry -- their
+            # points sit 82-92 mm from the spine axis, inside the
+            # reach, so both regions rested at press weight
+            # 1.000 with 7.51 / 10.33 mm envelope excess. The
+            # guard must sit INSIDE the body volume it guards
+            # (the tranche-1 lesson): mesh cross-sections at
+            # capsule heights measure z half-depth <= 0.045, so
+            # r 0.04 centred on the axis is inside the torso
+            # core, and the segment is lifted (+0.02..+0.13)
+            # clear of the hip-level chain roots. Verified by
+            # the --rest-census authoring gate: zero excess,
+            # zero rest press/seat weight, all nine regions.
             {"kind": "capsule", "node": "mixamorig:Spine",
-             "offset": [0, 0, 0], "tail": [0, 0.12, 0], "radius": 0.11}]},
+             "offset": [0, 0.02, 0], "tail": [0, 0.13, 0], "radius": 0.04}]},
         {"name": "seat", "colliders": [
             {"kind": "plane", "node": "SeatAnchor",
              "offset": [0, 0, 0], "normal": [0, 1, 0]}]},

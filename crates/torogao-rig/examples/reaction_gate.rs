@@ -6,12 +6,21 @@
 //! hybrid is measured, this driver runs the library's
 //! procedural engine and surface+spine composition as the
 //! trial's arms B and C and compares every trajectory hash
-//! against the trial record at the adopted profile (the
+//! against the record at the adopted profile (the
 //! deadband + decay tau 1.4 s record, file
 //! `metrics-tau14.json` in the trial's results directory).
 //! Any mismatch aborts the gate with a failure exit — the
 //! hybrid numbers are only meaningful on a library that
-//! reproduces the trial of record.
+//! reproduces the record.
+//!
+//! Record history: the trial-era arm B hashes were
+//! superseded 2026-11-30 by the Owner's firmness ruling
+//! (the sim's derivation law changed under an unchanged
+//! arm B; see EXPECTED_B), exactly as the trial's arm C
+//! hashes were superseded at T2-C2. The gating control is
+//! the post-firmness arm B set, the tau-corruption
+//! sensitivity control, and the F4 extraction no-op gate
+//! (compensated vs control extraction, identical hashes).
 //!
 //! A second control corrupts the profile tau to 2.8 s and
 //! requires the scripted hash to CHANGE (hash sensitivity).
@@ -39,9 +48,38 @@ const VISIBLE_THRESHOLD: f64 = 0.02;
 const RECOVERY_RMS: f64 = 0.02;
 const RECOVERY_SUSTAIN_TICKS: usize = 30;
 
-/// The trial record at tau 1.4 (metrics-tau14.json): arm B
-/// and arm C trajectory hashes per scenario, plus the probe.
+/// Arm B trajectory hashes per scenario, plus the probe —
+/// the GATING positive control. The supersession chain
+/// (both steps Owner-ruled 2026-11-30, attribution
+/// measured at each step, per the arm-C precedent at
+/// T2-C2):
+///
+/// 1. TRIAL_B (the trial record at tau 1.4) was superseded
+///    by the firmness ruling: the widened stiffness factor
+///    (0.5 + 1.0 * f) changed the SIM's derivation law, so
+///    the substrate signals on this carrier (breast
+///    firmness 0.55, belly 0.45) changed under an unchanged
+///    arm B. Measured: the gate passes at the F2 commit
+///    (3e19703, pre-firmness) against TRIAL_B.
+/// 2. The post-firmness set at the historical 0.06 tip
+///    full scale (recorded in the fix record, not gated)
+///    was superseded by the F4 adoption ruling: the tip
+///    full scale moved to TIP_FULL_SCALE_M (0.087), which
+///    binds in these scenarios. The F4 signal change
+///    itself is a proven no-op here (the
+///    f4_extraction_noop gate below); only the scale
+///    moved these hashes.
 const EXPECTED_B: [(&str, &str); 4] = [
+    ("scripted_spank", "b2e218d5b7da31b2"),
+    ("sustained", "d0a003ec6c172382"),
+    ("unscripted", "b259bc573705e168"),
+    ("low_magnitude_probe", "d6f03a599aec6a8d"),
+];
+
+/// The trial record at tau 1.4 (metrics-tau14.json),
+/// superseded 2026-11-30 (see EXPECTED_B). Recorded, not
+/// gated.
+const TRIAL_B: [(&str, &str); 4] = [
     ("scripted_spank", "2c87cb819fefd912"),
     ("sustained", "abff6b1c47cde856"),
     ("unscripted", "7dbc0786af7c1b1b"),
@@ -196,10 +234,20 @@ fn run_substrate(
     garment_at: &[(usize, &'static str)],
     events: &[(usize, f64)],
     contact_window: Option<(usize, usize)>,
+    use_fk: bool,
 ) -> Scenario {
     let decl = &carrier.decl;
     let mut sim = SoftbodySim::new(decl.clone(), &carrier.infos, &|node| carrier.rests[node]);
     let mut extractor = SignalExtractor::new(&sim);
+    // F4 production extraction (transport-compensated).
+    // Every scenario here steps the sim at the rest world,
+    // so the FK tips are the construction-time rest tips
+    // exactly — the compensated and rest-relative signals
+    // are bit-identical on this static carrier, which is
+    // the F4 no-op property the T2-C2 control gates on.
+    let rest_fk: Vec<Vec<torogao_rig::math::Vec3>> = (0..decl.regions.len())
+        .map(|r| sim.region_tips(r))
+        .collect();
     let spank = decl.profile_index("spank").expect("spank profile declared");
     let direction = Vec3::new(0.0, 0.35, 0.94);
     let mut signals = Vec::with_capacity(ticks);
@@ -235,7 +283,11 @@ fn run_substrate(
         }
         sim.step(&carrier.rest_world);
         let in_window = contact_window.is_some_and(|(a, b)| tick >= a && tick < b);
-        signals.push(extractor.extract(&sim, event_magnitude, in_window));
+        signals.push(if use_fk {
+            extractor.extract_with_fk_tips(&sim, event_magnitude, in_window, &rest_fk)
+        } else {
+            extractor.extract(&sim, event_magnitude, in_window)
+        });
     }
     Scenario {
         name,
@@ -245,7 +297,7 @@ fn run_substrate(
     }
 }
 
-fn build_scenarios(carrier: &Carrier) -> Vec<Scenario> {
+fn build_scenarios(carrier: &Carrier, use_fk: bool) -> Vec<Scenario> {
     vec![
         run_substrate(
             carrier,
@@ -254,6 +306,7 @@ fn build_scenarios(carrier: &Carrier) -> Vec<Scenario> {
             &[(0, "nude"), (180, "skirt_loose"), (360, "leather_pants")],
             &[(20, 2.5), (200, 2.5), (380, 2.5)],
             None,
+            use_fk,
         ),
         run_substrate(
             carrier,
@@ -262,6 +315,7 @@ fn build_scenarios(carrier: &Carrier) -> Vec<Scenario> {
             &[(0, "skirt_loose")],
             &[(173, 3.7)],
             None,
+            use_fk,
         ),
         run_substrate(
             carrier,
@@ -283,6 +337,7 @@ fn build_scenarios(carrier: &Carrier) -> Vec<Scenario> {
                 (555, 1.2),
             ],
             Some((120, 600)),
+            use_fk,
         ),
     ]
 }
@@ -599,15 +654,49 @@ fn main() -> ExitCode {
         }
     };
     let primary = carrier.profile;
-    let scenarios = build_scenarios(&carrier);
+    let scenarios = build_scenarios(&carrier, true);
     // Rest calibration: 240 ticks, no events (the trial's).
-    let rest_run = run_substrate(&carrier, "rest_calibration", 240, &[], &[], None);
+    let rest_run = run_substrate(&carrier, "rest_calibration", 240, &[], &[], None, true);
     let calibration = calibrate_rest(&rest_run.signals);
     let baseline = calibration.baseline;
     let settled = &rest_run.signals[240 - 60..];
     let rest_max = rest_max_abs_output(baseline, settled, &carrier.tiers, &primary);
     let surface_rest_max =
         surface_rest_max_abs_output(baseline, settled, carrier.recoil_gain, &primary);
+    // F2 extractor lifecycle on this carrier (2026-11-30):
+    // a fresh sim + extractor run the observe/finish
+    // lifecycle over the same 240-tick no-event rest run the
+    // deadband calibration uses, then extraction over 60
+    // further rest ticks must report no measured contact —
+    // the calibrated contact test is silent at rest. (The
+    // scenario substrates above keep their own extractors;
+    // this block changes no gated signal.)
+    let extractor_block = {
+        let mut sim = SoftbodySim::new(carrier.decl.clone(), &carrier.infos, &|node| {
+            carrier.rests[node]
+        });
+        let mut extractor = SignalExtractor::new(&sim);
+        for _ in 0..240 {
+            sim.step(&carrier.rest_world);
+            extractor.observe(&sim);
+        }
+        extractor.finish_calibration();
+        let frozen = extractor.calibration().expect("extractor calibrated");
+        let mut rest_contact_seen = false;
+        for _ in 0..60 {
+            sim.step(&carrier.rest_world);
+            rest_contact_seen |= extractor.extract(&sim, 0.0, false).contact_state;
+        }
+        serde_json::json!({
+            "calibrated": !extractor.calibrating(),
+            "regions": frozen.regions.iter().map(|b| serde_json::json!({
+                "contact_factor": b.contact_factor,
+                "press_depth_m": b.press_depth_m,
+                "seat_depth_m": b.seat_depth_m,
+            })).collect::<Vec<_>>(),
+            "rest_contact_state_seen_after_calibration": rest_contact_seen,
+        })
+    };
     // Probe scenario (arm B + hybrid): 1.0 m/s at tick 60.
     let probe = run_substrate(
         &carrier,
@@ -616,9 +705,40 @@ fn main() -> ExitCode {
         &[(0, "skirt_loose")],
         &[(60, 1.0)],
         None,
+        true,
     );
 
-    // ---- Positive control: reproduce the trial record. ----
+    // F4 no-op gate (2026-11-30): the same substrates built
+    // with the rest-relative CONTROL extraction must produce
+    // identical arm B hashes — on this static carrier the
+    // compensated production extraction is a bit-exact
+    // no-op, gated here so it can never silently stop
+    // being one.
+    let control_scenarios = build_scenarios(&carrier, false);
+    let control_probe = run_substrate(
+        &carrier,
+        "low_magnitude_probe",
+        240,
+        &[(0, "skirt_loose")],
+        &[(60, 1.0)],
+        None,
+        false,
+    );
+    let mut f4_noop: BTreeMap<&str, bool> = BTreeMap::new();
+    let mut f4_noop_ok = true;
+    for (compensated, control) in scenarios.iter().chain(std::iter::once(&probe)).zip(
+        control_scenarios
+            .iter()
+            .chain(std::iter::once(&control_probe)),
+    ) {
+        let h_comp = fnv_hash(&run_arm_b(compensated, &carrier.tiers, baseline, &primary));
+        let h_ctrl = fnv_hash(&run_arm_b(control, &carrier.tiers, baseline, &primary));
+        let identical = h_comp == h_ctrl;
+        f4_noop_ok &= identical;
+        f4_noop.insert(compensated.name, identical);
+    }
+
+    // ---- Positive control: reproduce the record. ----
     let mut control_b: BTreeMap<&str, serde_json::Value> = BTreeMap::new();
     let mut control_ok = true;
     for scenario in scenarios.iter().chain(std::iter::once(&probe)) {
@@ -670,16 +790,26 @@ fn main() -> ExitCode {
     ));
     let sensitivity_tripped = corrupted_hash != EXPECTED_B[0].1;
     control_ok &= sensitivity_tripped;
+    control_ok &= f4_noop_ok;
 
     let mut report = serde_json::json!({
         "carrier": glb_path,
-        "stage": "T2-C2 curative fix (surface deadband + profile tau)",
+        "stage": "F4 adoption + firmness supersession (2026-11-30): compensated production extraction, post-firmness arm B control",
+        "f4_extraction_noop": {
+            "arm_b_hash_identical_per_scenario": f4_noop,
+            "all_identical": f4_noop_ok,
+        },
+        "trial_arm_b_superseded_by_firmness_ruling_20261130": TRIAL_B
+            .iter()
+            .map(|(n, h)| (n.to_string(), serde_json::json!(h)))
+            .collect::<serde_json::Map<String, serde_json::Value>>(),
         "positive_control_trial_reproduction": {
             "arm_b": control_b,
             "arm_c": control_c,
             "tau_corruption_sensitivity_tripped": sensitivity_tripped,
             "all_matched": control_ok,
         },
+        "extractor_calibration_f2": extractor_block,
         "rest_baseline": {
             "calibration_ticks": 240,
             "settled_window_ticks": 60,

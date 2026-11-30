@@ -13,12 +13,12 @@
 use torogao_rig::eval::Evaluator;
 use torogao_rig::math::{Mat4, Quat, Vec3};
 use torogao_rig::model::{
-    Node, NodeKind, Puppet, RegionKind, RegionParams, SoftbodyChain, SoftbodyCollider,
-    SoftbodyDecl, SoftbodyRegion, TransformOffset,
+    ColliderGroup, Node, NodeKind, Puppet, RegionKind, RegionParams, SoftbodyChain,
+    SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, TransformOffset,
 };
 use torogao_rig::softbody::{
     JointRest, NodeInfo, SoftbodySim, derive_region_params, measure_step_response,
-    parse_softbody_payload, resolve_softbody,
+    parse_softbody_payload, resolve_softbody, step_response_band,
 };
 
 // ----------------------------------------------------------------
@@ -256,10 +256,10 @@ fn per_region_step_response_settles_with_bounded_overshoot() {
     ] {
         let step = 0.02f32;
         let trace = step_response(decl_with(one_chain_region("r", kind)), 720, step);
-        // Post-step rest tip: root moved +step in X.
-        let rest = Vec3::new(step, -0.09, 0.0);
-        let (overshoot, settle) =
-            measure_step_response(&trace, rest, Vec3::new(1.0, 0.0, 0.0), step);
+        // F3 instrument: measured against the trace's own
+        // equilibrium, not the authored rest position.
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        let (overshoot, settle) = (resp.overshoot_pct, resp.settle_steps);
         assert!(
             overshoot > 0.5 && overshoot < 60.0,
             "{kind:?}: overshoot {overshoot}% outside the declared band (0.5, 60)"
@@ -268,13 +268,66 @@ fn per_region_step_response_settles_with_bounded_overshoot() {
             settle < 720,
             "{kind:?}: did not settle within 6 s (settle index {settle})"
         );
-        // Settled means settled: the last sample is at rest.
-        let axial = (trace[719].x - rest.x).abs();
         assert!(
-            axial <= 0.02 * step + 1e-6,
+            resp.equilibrium_stable,
+            "{kind:?}: equilibrium must read stable (tail std {} mm)",
+            resp.tail_std_mm
+        );
+        // Settled means settled: the last sample sits at the
+        // measured equilibrium within the instrument band.
+        let axial = (trace[719].x - resp.equilibrium.x).abs();
+        assert!(
+            axial <= step_response_band(step) + 1e-6,
             "{kind:?}: residual axial error {axial}"
         );
     }
+}
+
+#[test]
+fn firmness_dial_moves_the_step_response() {
+    // Standing sensitivity control (2026-11-30, firmness
+    // fix): the firmness dial must be VISIBLE in a named
+    // measurement. Firmness 0.1 vs 0.9 on a breast region
+    // must move the F3 step response by >= 1.5 pt of
+    // overshoot OR >= 2 settle steps OR >= 3 mm of peak tip
+    // lag. On the pre-fix (0.75 + 0.5 * f) stiffness factor
+    // the dial was effectively decorative (a 5x mis-authoring
+    // moved the admitted breast overshoot by 0.67 pt against
+    // a 1.0 pt bar); this control exists so the dial can
+    // never silently go dead again.
+    let step = 0.02f32;
+    let run = |firmness: f32| {
+        let mut region = one_chain_region("r", RegionKind::Breast);
+        region.firmness = firmness;
+        let trace = step_response(decl_with(region), 720, step);
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        let rest_tip = Vec3::new(0.0, -0.09, 0.0);
+        let peak_lag_mm = trace
+            .iter()
+            .map(|tip| (*tip - rest_tip).length() * 1000.0)
+            .fold(0.0f32, f32::max);
+        (resp, peak_lag_mm)
+    };
+    let (soft, soft_lag) = run(0.1);
+    let (firm, firm_lag) = run(0.9);
+    let d_overshoot = (soft.overshoot_pct - firm.overshoot_pct).abs();
+    let d_settle = (soft.settle_steps as i64 - firm.settle_steps as i64).abs();
+    let d_lag = (soft_lag - firm_lag).abs();
+    assert!(
+        d_overshoot >= 1.5 || d_settle >= 2 || d_lag >= 3.0,
+        "firmness dial is dead: overshoot {d_overshoot:.2} pt, settle {d_settle} steps, peak lag {d_lag:.2} mm (bars: 1.5 pt / 2 steps / 3 mm)"
+    );
+}
+
+#[test]
+fn firmness_default_factor_is_unity_on_both_curves() {
+    // At the fleet default f = 0.5 the widened factor
+    // (0.5 + 1.0 * f) and the superseded factor
+    // (0.75 + 0.5 * f) are both exactly 1.0 — the arithmetic
+    // reason published default-firmness numbers are
+    // bit-identical across the firmness fix.
+    assert_eq!(0.5 + 1.0 * 0.5f32, 1.0);
+    assert_eq!(0.75 + 0.5 * 0.5f32, 1.0);
 }
 
 // ----------------------------------------------------------------
@@ -571,8 +624,8 @@ fn larger_size_norm_overshoots_less_and_settles_later() {
         region.size_norm = size_norm;
         let step = 0.02f32;
         let trace = step_response(decl_with(region), 720, step);
-        let rest = Vec3::new(step, -0.09, 0.0);
-        measure_step_response(&trace, rest, Vec3::new(1.0, 0.0, 0.0), step)
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        (resp.overshoot_pct, resp.settle_steps)
     };
     let (over_small, settle_small) = measure(0.2);
     let (over_large, settle_large) = measure(1.0);
@@ -586,6 +639,116 @@ fn larger_size_norm_overshoots_less_and_settles_later() {
         settle_large >= settle_small,
         "settle must not shorten with size: {settle_large} !>= {settle_small}"
     );
+}
+
+// ----------------------------------------------------------------
+// F1: rest penetration is measurable (the census gate's input)
+// ----------------------------------------------------------------
+
+#[test]
+fn rest_penetration_is_measurable_and_clearance_reads_zero() {
+    // The F1 defect shape in miniature: a guard sphere centred
+    // on the chain's root swallows the chain's rest tails (the
+    // r 0.14 tranche-1 configuration). After a 240-tick settle
+    // the region must read contact/press saturation -- the
+    // numbers the --rest-census authoring gate refuses on.
+    let mut region = one_chain_region("r", RegionKind::Thigh);
+    region.collider_groups = vec![0];
+    region.psd = Some(PsdLink {
+        press_morph: Some("SB_Thigh_Press".to_owned()),
+        seat_morph: None,
+        press_max_depth_m: 0.035,
+        seat_max_depth_m: 0.0,
+    });
+    let world = world_mats(Vec3::ZERO);
+    let run = |radius: f32| {
+        let mut decl = decl_with(region.clone());
+        decl.collider_groups = vec![ColliderGroup {
+            name: "guard".to_owned(),
+            colliders: vec![SoftbodyCollider::Sphere {
+                node: 0,
+                offset: Vec3::ZERO,
+                radius,
+            }],
+        }];
+        let mut sim = make_sim(decl);
+        for _ in 0..240 {
+            sim.step(&world);
+        }
+        sim.region_state(0)
+    };
+    let swallowed = run(0.11);
+    assert!(
+        swallowed.contact_factor > 0.99 && swallowed.press_weight >= 1.0,
+        "resting penetration must saturate: {swallowed:?}"
+    );
+    assert!(
+        swallowed.envelope_excess_mm > 0.0,
+        "resting penetration must report excess: {swallowed:?}"
+    );
+    // The same chain with the guard shrunk inside the body
+    // volume reads a clean rest: exactly zero everywhere.
+    let clear = run(0.01);
+    assert_eq!(clear.contact_factor, 0.0);
+    assert_eq!(clear.press_weight, 0.0);
+    assert_eq!(clear.seat_weight, 0.0);
+    assert_eq!(clear.envelope_excess_mm, 0.0);
+}
+
+// ----------------------------------------------------------------
+// F3 instrument: equilibrium-referenced step response
+// ----------------------------------------------------------------
+
+#[test]
+fn step_response_measures_displaced_equilibrium() {
+    // A trace that converges to a point displaced 80 mm from the
+    // stepped kinematic target (the F1/F3 admitted-rig shape):
+    // the historical instrument read settle = trace length
+    // ("never"); the equilibrium-referenced instrument must
+    // report a stable equilibrium and a finite settle.
+    let axis = Vec3::new(1.0, 0.0, 0.0);
+    let step = 0.02f32;
+    let target = Vec3::new(step, -0.09, 0.0);
+    let eq = Vec3::new(step + 0.08, -0.09, 0.0);
+    let mut trace = Vec::new();
+    for i in 0..360 {
+        let t = i as f32 / 40.0;
+        // Exponential approach with a small overshoot hump;
+        // fully converged well before the equilibrium window.
+        let x = eq.x - (eq.x - target.x) * (-3.0f32 * t).exp()
+            + 0.004 * (t * 9.42).sin() * (-2.0f32 * t).exp();
+        trace.push(Vec3::new(x, eq.y, eq.z));
+    }
+    let resp = measure_step_response(&trace, axis, step);
+    assert!(resp.equilibrium_stable, "tail std {} mm", resp.tail_std_mm);
+    assert!(
+        resp.settle_steps < 360,
+        "displaced-equilibrium trace must settle, got {}",
+        resp.settle_steps
+    );
+    assert!(
+        (resp.equilibrium.x - eq.x).abs() < 0.001,
+        "equilibrium {} vs authored {}",
+        resp.equilibrium.x,
+        eq.x
+    );
+}
+
+#[test]
+fn step_response_flags_unstable_equilibrium() {
+    // A sustained oscillation never settles: the honesty field
+    // must fire and settle must read as the trace length.
+    let axis = Vec3::new(1.0, 0.0, 0.0);
+    let trace: Vec<Vec3> = (0..360)
+        .map(|i| Vec3::new(0.02 + 0.01 * (i as f32 * 0.35).sin(), -0.09, 0.0))
+        .collect();
+    let resp = measure_step_response(&trace, axis, 0.02);
+    assert!(
+        !resp.equilibrium_stable,
+        "oscillating trace must not certify a stable equilibrium (tail std {} mm)",
+        resp.tail_std_mm
+    );
+    assert_eq!(resp.settle_steps, 360);
 }
 
 // ----------------------------------------------------------------
