@@ -397,6 +397,92 @@ pub struct SwapGroup {
     pub members: Vec<Option<usize>>,
 }
 
+/// One per-vertex bone influence for weighted skinning: the
+/// bone node's arena index and its blend weight in [0, 1].
+/// A vertex carries 1..=4 influences whose weights sum to 1
+/// (within 1e-4, checked at import; never renormalized).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoneWeight {
+    /// Bone node arena index (an entry of `SkinDecl::bones`).
+    pub bone: usize,
+    /// Blend weight in [0, 1].
+    pub weight: f32,
+}
+
+/// The skinning binding of one part: per-vertex influences,
+/// parallel to the part's `mesh.verts`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartSkin {
+    /// Part node arena index.
+    pub part: usize,
+    /// Per-vertex influences, parallel to the part's mesh verts.
+    pub influences: Vec<Vec<BoneWeight>>,
+}
+
+/// The model's weighted-skinning declaration, whole. Declared
+/// by the estate `EXT_SECT` extension
+/// (`ai.qompass.torogao.skinning`) and resolved to arena
+/// indices at import. Bones are ordinary group nodes in the
+/// existing tree — FK is the existing absolute-transform
+/// accumulation and ride/IK are the existing constraints; there
+/// is no parallel skeleton type. See `crate::skin` for the
+/// evaluation contract.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SkinDecl {
+    /// Bone node arena indices, in declaration order.
+    pub bones: Vec<usize>,
+    /// Skinned parts, in declaration order.
+    pub parts: Vec<PartSkin>,
+}
+
+impl SkinDecl {
+    /// The skin binding for a part node, when the part is skinned.
+    pub fn skin_for_part(&self, part: usize) -> Option<&PartSkin> {
+        self.parts.iter().find(|p| p.part == part)
+    }
+
+    /// Declaration-order position of a bone node, when declared.
+    pub fn bone_position(&self, bone: usize) -> Option<usize> {
+        self.bones.iter().position(|&b| b == bone)
+    }
+}
+
+/// One named part set: a complete, coordinated selection of
+/// one member position per swap group its collection claims.
+/// Member position indexes the group's `members` vec; selecting
+/// the position of the declared empty member means the part is
+/// absent (the tear-piece case).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartSet {
+    /// Set name (unique within its collection), e.g. `face01`.
+    pub name: String,
+    /// `(swap group arena index, member position)` pairs, one
+    /// per group the owning collection claims, in the order the
+    /// declaration's `select` object listed them (sorted by
+    /// group index at import for a canonical in-memory order).
+    pub selections: Vec<(usize, usize)>,
+}
+
+/// A named collection of part sets over a fixed claim of swap
+/// groups, selected as one thing by a scalar parameter. The
+/// collection's selector value chooses the active set with the
+/// same value-to-member semantics as a swap-group selector;
+/// the active set then drives every group the collection
+/// claims. Declared by the estate `EXT_SECT` extension
+/// (`ai.qompass.torogao.part-sets`) and resolved to arena
+/// indices at import. Every set selects every claimed group
+/// (import refuses a partial set), so runtime semantics are
+/// total.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartSetCollection {
+    /// Collection name (unique per model), e.g. `face`.
+    pub name: String,
+    /// Arena index of the scalar selector parameter.
+    pub selector: usize,
+    /// The sets, in declaration order.
+    pub sets: Vec<PartSet>,
+}
+
 /// What a two-bone IK chain reaches for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IkTarget {
@@ -1085,6 +1171,18 @@ pub struct Puppet {
     /// indices at import. `None` for records without the
     /// section; such a model evaluates exactly as before.
     pub softbody: Option<SoftbodyDecl>,
+    /// Model-declared weighted skinning from the estate
+    /// `EXT_SECT` extension (`ai.qompass.torogao.skinning`),
+    /// resolved to arena indices at import. `None` for records
+    /// without the section; such a model evaluates exactly as
+    /// before.
+    pub skin: Option<SkinDecl>,
+    /// Model-declared part-set collections from the estate
+    /// `EXT_SECT` extension (`ai.qompass.torogao.part-sets`),
+    /// resolved to arena indices at import. Empty for records
+    /// without the section; groups no collection claims behave
+    /// exactly as before.
+    pub part_sets: Vec<PartSetCollection>,
     /// Import accounting: texture slots beyond albedo that carried
     /// the null marker (u32::MAX) and were dropped (albedo is the
     /// only slot the evaluator samples).
@@ -1123,6 +1221,13 @@ impl Puppet {
             bindings: self.params.iter().map(|p| p.bindings.len()).sum(),
             ..Census::default()
         };
+        if let Some(skin) = &self.skin {
+            census.bones = skin.bones.len();
+            census.skinned_parts = skin.parts.len();
+            census.skinned_vertices = skin.parts.iter().map(|p| p.influences.len()).sum();
+        }
+        census.part_set_collections = self.part_sets.len();
+        census.part_sets = self.part_sets.iter().map(|c| c.sets.len()).sum();
         for node in &self.nodes {
             match &node.kind {
                 NodeKind::Group => census.groups += 1,
@@ -1165,6 +1270,16 @@ pub struct Census {
     pub bindings: usize,
     /// Textures.
     pub textures: usize,
+    /// Declared skinning bones.
+    pub bones: usize,
+    /// Parts carrying a skin binding.
+    pub skinned_parts: usize,
+    /// Vertices carrying skin influences, across skinned parts.
+    pub skinned_vertices: usize,
+    /// Part-set collections.
+    pub part_set_collections: usize,
+    /// Part sets across all collections.
+    pub part_sets: usize,
 }
 
 impl Census {

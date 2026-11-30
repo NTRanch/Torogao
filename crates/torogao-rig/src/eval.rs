@@ -36,6 +36,21 @@
 //! state is carried between frames, so a fresh evaluator given
 //! one frame's inputs reproduces that frame's matrices exactly
 //! (seek-safety), which physics by design does not promise.
+//! Part-set collections (the estate `EXT_SECT` extension
+//! `ai.qompass.torogao.part-sets`) drive the swap groups they
+//! claim inside the same visibility computation: the
+//! collection's selector chooses the active set with the
+//! swap-group selector's own value-to-member semantics, and
+//! the set's selections replace those groups' member choices
+//! for the frame. Groups no collection claims are untouched.
+//!
+//! Weighted skinning (the estate `EXT_SECT` extension
+//! `ai.qompass.torogao.skinning`; contract in `crate::skin`)
+//! changes only `world_vertices` for skinned parts, blending
+//! bind-space verts over the bones' post-constraint skin
+//! matrices; bind inverses are captured once at construction
+//! from the rest evaluation.
+//!
 //! Constraints apply in declaration order, each reading the
 //! matrices the ones before it left; moving a node re-derives
 //! its subtree's transforms from the working state, so a
@@ -57,6 +72,7 @@ use crate::model::{
     PhysicsNode, Puppet, TransformOffset,
 };
 use crate::reaction::{CHANNEL_COUNT, ReactionEngine, ReactionSignal, SignalExtractor};
+use crate::skin::{blend_point, skin_matrix};
 use crate::softbody::{FIXED_STEP, JointRest, NodeInfo, RegionState, SoftbodySim};
 
 /// One deform contribution on a part: per-vertex offsets pushed by
@@ -152,6 +168,12 @@ pub struct Evaluator {
     /// (rest tips + resting contact baseline), built with
     /// the sim.
     reaction_signals: Option<SignalExtractor>,
+    /// Inverse bind matrices for the model's skinning bones,
+    /// parallel to `SkinDecl::bones`: captured once at
+    /// construction from the rest evaluation (defaults applied,
+    /// post-constraint), so skinning is deterministic and
+    /// seek-safe. Empty when the model declares no skinning.
+    inv_bind: Vec<Mat4>,
     /// Reaction tick counter (one per softbody step).
     reaction_tick: usize,
     /// Impulse magnitude delivered at the latest softbody
@@ -208,6 +230,7 @@ impl Evaluator {
             model,
             draw_root: Vec::new(),
             draw_children: Vec::new(),
+            inv_bind: Vec::new(),
             softbody: None,
             reaction: None,
             reaction_signals: None,
@@ -218,6 +241,19 @@ impl Evaluator {
         evaluator.apply_all_params();
         evaluator.update_transforms();
         evaluator.apply_constraints();
+        // Skinning bind pose: capture each declared bone's
+        // inverse rest absolute matrix now — parameters at
+        // defaults, post-constraint, no physics — exactly once.
+        // A singular rest matrix (authored zero scale) falls
+        // back to the identity inverse; see `crate::skin`.
+        evaluator.inv_bind = match &evaluator.model.skin {
+            Some(skin) => skin
+                .bones
+                .iter()
+                .map(|&bone| evaluator.absolute[bone].inverse().unwrap_or(Mat4::IDENTITY))
+                .collect(),
+            None => Vec::new(),
+        };
         // The softbody simulation seeds from the rest pose
         // (post-constraint, so its rest state is the pose the
         // frame pipeline actually starts from).
@@ -536,15 +572,81 @@ impl Evaluator {
         out
     }
 
+    /// The captured inverse bind matrix for a skinning bone
+    /// (bone node arena index), when the model declares
+    /// skinning and the node is a declared bone.
+    pub fn bind_inverse(&self, bone: usize) -> Option<Mat4> {
+        let skin = self.model.skin.as_ref()?;
+        let position = skin.bone_position(bone)?;
+        self.inv_bind.get(position).copied()
+    }
+
+    /// The active set index of a part-set collection (arena
+    /// index into `Puppet::part_sets`) for the current frame's
+    /// parameter values: the collection's selector value mapped
+    /// through the same value-to-member semantics as a
+    /// swap-group selector. A one-set collection always selects
+    /// set 0.
+    pub fn active_part_set(&self, collection: usize) -> usize {
+        let collection = &self.model.part_sets[collection];
+        if collection.sets.len() <= 1 {
+            return 0;
+        }
+        selected_member(
+            &self.model.params[collection.selector],
+            self.values[collection.selector],
+            collection.sets.len(),
+        )
+    }
+
     /// World-space vertices of a part: local verts plus combined
     /// deform, transformed by the absolute matrix. The authored mesh
     /// origin is not subtracted (the reference route's `offset`
     /// uniform is never set).
+    ///
+    /// Skinned parts (the model declares skinning and this part
+    /// carries influences) take the skinning path instead: the
+    /// part node's own absolute matrix is NOT applied — verts
+    /// are authored in model/bind space and blended over the
+    /// bones' final post-constraint skin matrices
+    /// (`abs_bone · inv_bind_bone`); see `crate::skin`.
     pub fn world_vertices(&self, node: usize) -> Vec<Vec2> {
         let NodeKind::Part(part) = &self.model.nodes[node].kind else {
             return Vec::new();
         };
         let deform = self.combined_deform(node);
+        if let Some(skin) = &self.model.skin {
+            if let Some(part_skin) = skin.skin_for_part(node) {
+                let skin_matrices: Vec<Mat4> = skin
+                    .bones
+                    .iter()
+                    .enumerate()
+                    .map(|(position, &bone)| {
+                        skin_matrix(
+                            self.absolute[bone],
+                            self.inv_bind
+                                .get(position)
+                                .copied()
+                                .unwrap_or(Mat4::IDENTITY),
+                        )
+                    })
+                    .collect();
+                return part
+                    .mesh
+                    .verts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        blend_point(
+                            &part_skin.influences[i],
+                            &skin.bones,
+                            &skin_matrices,
+                            v.add(deform[i]),
+                        )
+                    })
+                    .collect();
+            }
+        }
         let matrix = self.absolute[node];
         part.mesh
             .verts
@@ -612,13 +714,29 @@ impl Evaluator {
     /// pass consults the same computation to decide which
     /// constraints are live for the frame's inputs.
     fn compute_visibility(&self) -> Vec<bool> {
+        // Part-set override: a group claimed by a collection is
+        // driven by the collection — its selector chooses the
+        // active set (same value-to-member semantics as a
+        // swap-group selector, via `active_part_set`'s rule),
+        // and the set's selection for the group replaces the
+        // group's own selector choice. Unclaimed groups keep
+        // the swap-group behaviour exactly.
+        let mut claimed_selected: Vec<Option<usize>> = vec![None; self.model.swap_groups.len()];
+        for (index, collection) in self.model.part_sets.iter().enumerate() {
+            let active = self.active_part_set(index);
+            for &(group, position) in &collection.sets[active].selections {
+                claimed_selected[group] = Some(position);
+            }
+        }
         let mut group_ok = vec![true; self.model.nodes.len()];
-        for group in &self.model.swap_groups {
-            let selected = selected_member(
-                &self.model.params[group.selector],
-                self.values[group.selector],
-                group.members.len(),
-            );
+        for (group_index, group) in self.model.swap_groups.iter().enumerate() {
+            let selected = claimed_selected[group_index].unwrap_or_else(|| {
+                selected_member(
+                    &self.model.params[group.selector],
+                    self.values[group.selector],
+                    group.members.len(),
+                )
+            });
             for (i, member) in group.members.iter().enumerate() {
                 if i != selected {
                     if let Some(node) = member {
@@ -627,6 +745,19 @@ impl Evaluator {
                 }
             }
         }
+        // Exactly-one-visible per group holds by construction:
+        // every selection path above names exactly one member
+        // position per group (the position of the declared
+        // empty member selects no node, which is the group's
+        // declared absent state, not a second visible member).
+        debug_assert!(self.model.swap_groups.iter().all(|group| {
+            let visible_members = group
+                .members
+                .iter()
+                .filter(|member| member.is_some_and(|node| group_ok[node]))
+                .count();
+            visible_members <= 1
+        }));
         let mut visible = vec![true; self.model.nodes.len()];
         for index in 0..self.model.nodes.len() {
             let parent = self.model.nodes[index].parent;
@@ -1430,6 +1561,8 @@ mod tests {
             swap_groups: Vec::new(),
             constraints: Vec::new(),
             softbody: None,
+            skin: None,
+            part_sets: Vec::new(),
             dropped_texture_slots: 0,
             dropped_unsupported_bindings: 0,
             skipped_bindings: 0,
