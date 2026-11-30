@@ -11,14 +11,17 @@
 //! event loop that survives pause/resume are this spike's
 //! route evidence.
 //!
-//! Safety discipline: `#![forbid(unsafe_code)]` holds for
-//! everything this crate writes. The single exception point
-//! is the `android_main` entry below: the symbol export the
+//! Safety discipline: `#![deny(unsafe_code)]` holds for
+//! everything this crate writes. (`forbid` cannot be
+//! overridden by an inner `allow`, so the crate root denies
+//! and the one exception point carries its own item-scoped
+//! `#[allow(unsafe_code)]`.) That exception is the
+//! `android_main` entry below: the symbol export the
 //! android-activity runtime calls by name, written with the
 //! edition-2024 `#[unsafe(no_mangle)]` attribute. No unsafe
 //! block, function, or impl exists in this crate.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 use torogao_coin::run_measured_fixture;
 
@@ -60,8 +63,12 @@ use winit::platform::android::activity::AndroidApp;
 
 /// The Android entry point. The android-activity runtime
 /// calls this symbol by name; it is the crate's single
-/// `#[unsafe(no_mangle)]` point (see the crate docs).
+/// `#[unsafe(no_mangle)]` point and carries the crate's
+/// single `#[allow(unsafe_code)]`, scoped to this item so
+/// the export compiles under the crate-root deny (see the
+/// crate docs).
 #[cfg(target_os = "android")]
+#[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     use winit::platform::android::EventLoopBuilderExtAndroid;
