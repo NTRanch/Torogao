@@ -20,9 +20,11 @@
 //! - **S4** morph carry-over ([`morphs`]): the 28 canonical
 //!   expressions re-derived as shape keys — blend, don't swap.
 //! - **S5/S6** gate battery & gated export ([`gates`],
-//!   [`pipeline`]): M1 identity, M2 shape fidelity, M3
-//!   deformation (Blender-stage), M4 export census, M5
-//!   twin-run determinism. No gate, no ship.
+//!   [`pipeline`]): M1-C donor ceiling (pre-conform,
+//!   mandatory — [`ceiling`]), M1-F identity fidelity,
+//!   M2-Cov coverage / M2-Pose pose residual, M3 deformation
+//!   (Blender-stage), M4 export census, M5 twin-run
+//!   determinism. No gate, no ship.
 //!
 //! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
 //! driven through ComfyUI's API per the Owner's 2026-11-29
@@ -44,6 +46,7 @@
 
 pub mod battery;
 pub mod blender;
+pub mod ceiling;
 pub mod census;
 pub mod conform;
 pub mod disposition;
