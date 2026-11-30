@@ -1458,7 +1458,17 @@ pub fn derive_region_params(
     firmness: f32,
 ) -> (f32, f32, f32) {
     let mass_proxy = 0.4 + 1.1 * size_norm;
-    let stiffness = params.stiffness / mass_proxy * (0.75 + 0.5 * firmness);
+    // Firmness factor (0.5 + 1.0 * firmness), widened
+    // 2026-11-30 (fix design: firmness sensitivity): the
+    // earlier (0.75 + 0.5 * f) span compressed the dial's
+    // whole range into a 1.29x stiffness ratio, and a 5x
+    // mis-authoring (x0.2) moved the breast step response by
+    // 0.67 pt against a 1.0 pt visibility bar — firmness was
+    // effectively decorative. The widened span is a 2.33x
+    // ratio; at the fleet default f = 0.5 both factors are
+    // exactly 1.0, so default-firmness numbers are
+    // bit-identical across the change.
+    let stiffness = params.stiffness / mass_proxy * (0.5 + 1.0 * firmness);
     let drag = (params.drag + 0.08 * size_norm + 0.05 * firmness).clamp(0.0, 0.95);
     let gravity = params.gravity_power * (0.7 + 0.6 * size_norm);
     (stiffness, drag, gravity)
