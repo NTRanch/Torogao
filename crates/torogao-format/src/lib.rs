@@ -28,6 +28,7 @@ pub mod limits;
 pub mod mmd_ingest;
 pub mod model;
 pub mod motion_clip;
+pub mod motion_clip_eval;
 pub mod parse_error;
 pub mod payload;
 pub mod raw;
@@ -44,6 +45,11 @@ pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Mo
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
     freeze_hash, validate_clip, validate_document,
+};
+pub use motion_clip_eval::{
+    Channel as Clip2Channel, Clip2, ClipEvalError, ClipEvalResult, FrameRange as Clip2FrameRange,
+    Key as Clip2Key, Rate as Clip2Rate, Target as Clip2Target, TargetKind as Clip2TargetKind,
+    parse_clip2,
 };
 pub use parse_error::ParseError;
 pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_payload};
