@@ -9,6 +9,7 @@ use torogao_rig::model::{ReactionDecl, ReactionProfile};
 use torogao_rig::reaction::{
     CH_ARCH, CH_EYE_CLOSE, CHANNEL_COUNT, ProceduralEngine, ReactionEngine, ReactionSignal,
     RestBaseline, SpineClip, SurfaceEngine, calibrate_rest, rest_max_abs_output,
+    surface_rest_max_abs_output,
 };
 use torogao_rig::softbody::parse_softbody_payload;
 
@@ -121,6 +122,75 @@ fn control_zero_baseline_leaves_rest_floor() {
 }
 
 #[test]
+fn surface_calibration_certifies_rest_exactly_zero() {
+    // T2-C2 fix A self-certification: a carrier whose rest
+    // signals carry a resting dent (0.4) — calibrate, and the
+    // surface ALONE over the settled rest signals must be
+    // exactly silent, as arm B is over its deadbanded inputs.
+    let signals = rest_signals(0.0, 0.4, 240);
+    let calibration = calibrate_rest(&signals);
+    assert_eq!(calibration.baseline.dent_weight, 0.4);
+    let settled = &signals[240 - 60..];
+    let max_abs = surface_rest_max_abs_output(
+        calibration.baseline,
+        settled,
+        0.6,
+        &ReactionProfile::default(),
+    );
+    assert_eq!(max_abs, 0.0, "deadbanded surface must be silent at rest");
+}
+
+#[test]
+fn control_surface_zero_baseline_leaves_rest_floor() {
+    // Planted control for the test above: with NO deadband
+    // the same resting dent MUST drive the surface positive
+    // (the pre-cure behaviour) — otherwise the zero is vacuous.
+    let signals = rest_signals(0.0, 0.4, 240);
+    let settled = &signals[240 - 60..];
+    let max_abs = surface_rest_max_abs_output(
+        RestBaseline::default(),
+        settled,
+        0.6,
+        &ReactionProfile::default(),
+    );
+    assert!(
+        max_abs > 0.0,
+        "rest dent without deadband must drive surface"
+    );
+}
+
+#[test]
+fn surface_decay_follows_profile_tau() {
+    // T2-C2 fix B: one drive tick, then silence. The surface
+    // tail under tau 1.4 must sit strictly below the tail
+    // under tau 2.8 at a late tick — the decay reads the
+    // profile, not a fixed constant.
+    let drive_then_rest = |tau: f64| -> f64 {
+        let profile = ReactionProfile {
+            decay_tau_s: tau,
+            ..ReactionProfile::default()
+        };
+        let mut surface = SurfaceEngine::new(0.6, RestBaseline::default());
+        let mut last = [0.0; CHANNEL_COUNT];
+        for tick in 0..200 {
+            let sig = if tick == 0 {
+                event_signal(3.5)
+            } else {
+                ReactionSignal::default()
+            };
+            last = surface.step(tick, &sig, &profile);
+        }
+        last.iter().map(|v| v * v).sum::<f64>().sqrt()
+    };
+    let fast = drive_then_rest(1.4);
+    let slow = drive_then_rest(2.8);
+    assert!(
+        fast > 0.0 && fast < slow,
+        "tau 1.4 tail {fast} !< tau 2.8 tail {slow}"
+    );
+}
+
+#[test]
 fn procedural_engine_reacts_at_latency_zero() {
     let mut engine = ProceduralEngine::new(&TIERS, RestBaseline::default());
     let out = engine.step(0, &event_signal(3.7), &ReactionProfile::default());
@@ -205,7 +275,7 @@ fn hybrid_surface_is_additive_on_covered_surface_channels() {
     // clamp01(surface + spine) even while a clip covers it.
     let profile = ReactionProfile::default();
     let sig = event_signal(2.5);
-    let mut surface = SurfaceEngine::new(0.6);
+    let mut surface = SurfaceEngine::new(0.6, RestBaseline::default());
     let surf = surface.step(10, &sig, &profile);
     let clip = SpineClip::flinch(10);
     let spine_arch = clip.targets[CH_ARCH] * clip.envelope_at(10);

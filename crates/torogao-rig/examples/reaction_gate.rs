@@ -29,7 +29,7 @@ use torogao_rig::model::ReactionProfile;
 use torogao_rig::reaction::{
     CHANNEL_COUNT, CHANNEL_NAMES, INTENT_CHANNELS, ProceduralEngine, ReactionEngine,
     ReactionSignal, RestBaseline, SignalExtractor, SpineClip, SurfaceEngine, calibrate_rest,
-    rest_max_abs_output,
+    rest_max_abs_output, surface_rest_max_abs_output,
 };
 use torogao_rig::softbody::{
     JointRest, NodeInfo, SoftbodySim, parse_softbody_payload, resolve_softbody,
@@ -450,9 +450,10 @@ fn schedule_arm_c_spine(engine_spine: &mut torogao_rig::reaction::Spine, scenari
 fn run_arm_c(
     scenario: &Scenario,
     recoil_gain: f64,
+    rest: RestBaseline,
     profile: &ReactionProfile,
 ) -> Vec<[f64; CHANNEL_COUNT]> {
-    let mut surface = SurfaceEngine::new(recoil_gain);
+    let mut surface = SurfaceEngine::new(recoil_gain, rest);
     let mut spine = torogao_rig::reaction::Spine::new();
     schedule_arm_c_spine(&mut spine, scenario);
     scenario
@@ -605,6 +606,8 @@ fn main() -> ExitCode {
     let baseline = calibration.baseline;
     let settled = &rest_run.signals[240 - 60..];
     let rest_max = rest_max_abs_output(baseline, settled, &carrier.tiers, &primary);
+    let surface_rest_max =
+        surface_rest_max_abs_output(baseline, settled, carrier.recoil_gain, &primary);
     // Probe scenario (arm B + hybrid): 1.0 m/s at tick 60.
     let probe = run_substrate(
         &carrier,
@@ -633,9 +636,16 @@ fn main() -> ExitCode {
             serde_json::json!({"hash": hash, "expected": expected, "matched": matched}),
         );
     }
+    // T2-C2: the trial's arm-C hashes are SUPERSEDED, not a
+    // control — the cure deliberately changes the surface
+    // layer's conditioning (shared deadband + profile tau),
+    // so arm C composed from the cured surface cannot and
+    // must not reproduce them. They are recorded beside the
+    // new hashes for the record; the gating positive control
+    // is arm B alone (its arithmetic is untouched).
     let mut control_c: BTreeMap<&str, serde_json::Value> = BTreeMap::new();
     for scenario in &scenarios {
-        let traj = run_arm_c(scenario, carrier.recoil_gain, &primary);
+        let traj = run_arm_c(scenario, carrier.recoil_gain, baseline, &primary);
         let hash = fnv_hash(&traj);
         let expected = EXPECTED_C
             .iter()
@@ -643,10 +653,9 @@ fn main() -> ExitCode {
             .map(|(_, h)| *h)
             .unwrap_or("");
         let matched = hash == expected;
-        control_ok &= matched;
         control_c.insert(
             scenario.name,
-            serde_json::json!({"hash": hash, "expected": expected, "matched": matched}),
+            serde_json::json!({"hash": hash, "trial_expected_superseded": expected, "matched_trial": matched}),
         );
     }
     // Sensitivity control: tau corrupted to 2.8 must change
@@ -664,7 +673,7 @@ fn main() -> ExitCode {
 
     let mut report = serde_json::json!({
         "carrier": glb_path,
-        "stage": "T2-C hybrid reaction integration",
+        "stage": "T2-C2 curative fix (surface deadband + profile tau)",
         "positive_control_trial_reproduction": {
             "arm_b": control_b,
             "arm_c": control_c,
@@ -684,6 +693,7 @@ fn main() -> ExitCode {
             },
             "contact_state_seen_in_settled_window": calibration.contact_seen_in_settled,
             "arm_b_max_abs_output_at_rest": rest_max,
+            "surface_max_abs_output_at_rest": surface_rest_max,
         },
         "profile_primary": {
             "sensitivity": primary.sensitivity,
@@ -732,6 +742,12 @@ fn main() -> ExitCode {
     }
     if rest_max != 0.0 {
         eprintln!("REST CERTIFICATION FAILED: max-abs output at rest = {rest_max}");
+        return ExitCode::FAILURE;
+    }
+    if surface_rest_max != 0.0 {
+        eprintln!(
+            "SURFACE REST CERTIFICATION FAILED: surface max-abs at rest = {surface_rest_max}"
+        );
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
