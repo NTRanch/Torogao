@@ -478,6 +478,458 @@ impl Constraint {
     }
 }
 
+/// The body region a softbody region belongs to. Regions are
+/// the softbody system's unit of authoring: each carries its own
+/// parameter block, and gates measure per region. The vocabulary
+/// is closed; unknown kinds refuse at import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RegionKind {
+    /// Breast tissue chains.
+    Breast,
+    /// Buttock chains.
+    Buttock,
+    /// Thigh soft-tissue chains.
+    Thigh,
+    /// Belly chains.
+    Belly,
+    /// Upper-arm soft-tissue chains.
+    UpperArm,
+    /// Hair chains.
+    Hair,
+    /// Garment cloth chains (skirts, sashes, loose panels).
+    Cloth,
+    /// Anything else (tails, accessories, ears).
+    Other,
+}
+
+impl RegionKind {
+    /// Parse a declaration `kind` string.
+    pub fn from_name(name: &str) -> Option<RegionKind> {
+        Some(match name {
+            "breast" => RegionKind::Breast,
+            "buttock" => RegionKind::Buttock,
+            "thigh" => RegionKind::Thigh,
+            "belly" => RegionKind::Belly,
+            "upper_arm" => RegionKind::UpperArm,
+            "hair" => RegionKind::Hair,
+            "cloth" => RegionKind::Cloth,
+            "other" => RegionKind::Other,
+            _ => return None,
+        })
+    }
+
+    /// The declaration string for this kind.
+    pub fn name(self) -> &'static str {
+        match self {
+            RegionKind::Breast => "breast",
+            RegionKind::Buttock => "buttock",
+            RegionKind::Thigh => "thigh",
+            RegionKind::Belly => "belly",
+            RegionKind::UpperArm => "upper_arm",
+            RegionKind::Hair => "hair",
+            RegionKind::Cloth => "cloth",
+            RegionKind::Other => "other",
+        }
+    }
+
+    /// The fleet default parameter block for this kind (the
+    /// PLAN's §5 table: a synthesis of published preset contrasts
+    /// and the canonical template's measured hair/cloth values;
+    /// starting points for the Owner's eye, not physical claims).
+    pub fn default_params(self) -> RegionParams {
+        let mut p = RegionParams {
+            stiffness: 1.2,
+            drag: 0.5,
+            gravity_power: 0.5,
+            gravity_dir: Vec3::new(0.0, -1.0, 0.0),
+            hit_radius: 0.025,
+            limit_angle_deg: 30.0,
+            inert: 0.2,
+        };
+        match self {
+            RegionKind::Breast => {
+                p.stiffness = 1.4;
+                p.drag = 0.42;
+                p.hit_radius = 0.03;
+                p.limit_angle_deg = 32.0;
+                p.inert = 0.15;
+            }
+            RegionKind::Buttock => {
+                p.stiffness = 1.1;
+                p.drag = 0.48;
+                p.gravity_power = 0.55;
+                p.hit_radius = 0.035;
+                p.limit_angle_deg = 26.0;
+                p.inert = 0.25;
+            }
+            RegionKind::Thigh => {
+                p.stiffness = 1.8;
+                p.drag = 0.55;
+                p.gravity_power = 0.4;
+                p.hit_radius = 0.03;
+                p.limit_angle_deg = 18.0;
+                p.inert = 0.35;
+            }
+            RegionKind::Belly => {
+                p.stiffness = 0.9;
+                p.drag = 0.45;
+                p.hit_radius = 0.03;
+            }
+            RegionKind::UpperArm => {
+                p.stiffness = 1.6;
+                p.gravity_power = 0.45;
+                p.hit_radius = 0.022;
+                p.limit_angle_deg = 20.0;
+                p.inert = 0.3;
+            }
+            RegionKind::Hair => {
+                p.stiffness = 1.0;
+                p.gravity_power = 0.6;
+                p.hit_radius = 0.02;
+                p.limit_angle_deg = 60.0;
+                p.inert = 0.1;
+            }
+            RegionKind::Cloth => {
+                p.stiffness = 0.8;
+                p.drag = 0.4;
+                p.gravity_power = 1.0;
+                p.hit_radius = 0.02;
+                p.limit_angle_deg = 75.0;
+                p.inert = 0.1;
+            }
+            RegionKind::Other => {}
+        }
+        p
+    }
+}
+
+/// One region's physics parameter block, in the VRM SpringBone
+/// vocabulary plus the estate's `limit_angle_deg` clamp and
+/// `inert` root-motion coupling. Values are the *authored* base;
+/// the solver derives effective values from these, the region's
+/// `size_norm`/`firmness`, and the active garment envelope.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RegionParams {
+    /// Stiffness force returning the chain toward its posed
+    /// direction (VRM `stiffness`).
+    pub stiffness: f32,
+    /// Velocity retention loss in [0, 1] (VRM `dragForce`).
+    pub drag: f32,
+    /// Gravitational acceleration strength (VRM `gravityPower`).
+    pub gravity_power: f32,
+    /// Gravity direction, world space (VRM `gravityDir`).
+    pub gravity_dir: Vec3,
+    /// Radius of each joint's collision sphere, metres.
+    pub hit_radius: f32,
+    /// Maximum angle between a bone and its posed direction,
+    /// degrees.
+    pub limit_angle_deg: f32,
+    /// Root-motion coupling in [0, 1]: 0 keeps full world
+    /// inertia, 1 makes the chain ignore root translation
+    /// (DynamicBone's Inert / Kawaii's World Damping).
+    pub inert: f32,
+}
+
+/// One spring-bone chain in a softbody region: an ordered list
+/// of joints (arena indices), each the direct child of the one
+/// before, plus the final joint's tail offset in its own local
+/// space (the VRM dummy-tail rule: the last joint's parameters
+/// are unused, its tail is what simulates).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SoftbodyChain {
+    /// Chain name from the declaration (unique per region).
+    pub name: String,
+    /// Joint node arena indices, root first.
+    pub joints: Vec<usize>,
+    /// The last joint's tail offset in its local space.
+    pub end_offset: Vec3,
+}
+
+/// One softbody region: a named chain set with one parameter
+/// block, declared by the estate `EXT_SECT` extension
+/// (`ai.qompass.torogao.softbody`) and resolved to arena indices
+/// at import.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SoftbodyRegion {
+    /// Region name from the declaration (unique per model).
+    pub name: String,
+    /// The body region this region belongs to.
+    pub kind: RegionKind,
+    /// Chains, in declaration order (the solver's step order).
+    pub chains: Vec<SoftbodyChain>,
+    /// Authored parameter block (defaults filled per kind).
+    pub params: RegionParams,
+    /// Optional per-joint stiffness multipliers, root to tip;
+    /// when present, its length equals every chain's joint
+    /// count in this region.
+    pub stiffness_curve: Option<Vec<f32>>,
+    /// Optional per-joint drag multipliers, root to tip.
+    pub drag_curve: Option<Vec<f32>>,
+    /// Collider groups this region collides with: indices into
+    /// `SoftbodyDecl::collider_groups`.
+    pub collider_groups: Vec<usize>,
+    /// The region's size scalar in [0, 1], written at derivation
+    /// time from the character's proportion dials; drives the
+    /// parameter derivation (PLAN §5).
+    pub size_norm: f32,
+    /// The region's firmness scalar in [0, 1] (authored per
+    /// character; the firmness-preset surface).
+    pub firmness: f32,
+}
+
+/// One collider in a collider group. Colliders ride posed
+/// nodes: each step, the node's posed world matrix places the
+/// shape. Sphere and capsule are the VRM base shapes; plane is
+/// the extended-collider half-space (seat / floor).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SoftbodyCollider {
+    /// A sphere at `offset` in the node's local space.
+    Sphere {
+        /// Node arena index the shape rides.
+        node: usize,
+        /// Centre offset in node-local space.
+        offset: Vec3,
+        /// Radius, metres.
+        radius: f32,
+    },
+    /// A capsule: the segment `offset` to `tail` in the node's
+    /// local space, swept by `radius`.
+    Capsule {
+        /// Node arena index the shape rides.
+        node: usize,
+        /// Segment start in node-local space.
+        offset: Vec3,
+        /// Segment end in node-local space.
+        tail: Vec3,
+        /// Radius, metres.
+        radius: f32,
+    },
+    /// A half-space plane through `offset` with the given
+    /// (normalized at import) normal, in node-local space.
+    /// Joints are kept on the normal's side.
+    Plane {
+        /// Node arena index the shape rides.
+        node: usize,
+        /// A point on the plane, node-local.
+        offset: Vec3,
+        /// Plane normal, node-local (unit length).
+        normal: Vec3,
+    },
+}
+
+impl SoftbodyCollider {
+    /// The node this collider rides.
+    pub fn node(&self) -> usize {
+        match self {
+            SoftbodyCollider::Sphere { node, .. }
+            | SoftbodyCollider::Capsule { node, .. }
+            | SoftbodyCollider::Plane { node, .. } => *node,
+        }
+    }
+}
+
+/// A named set of colliders regions reference by name (the VRM
+/// collider-group indirection: one body guard serves every
+/// region).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColliderGroup {
+    /// Group name from the declaration (unique per model).
+    pub name: String,
+    /// Colliders, in declaration order (the solver's push-out
+    /// order).
+    pub colliders: Vec<SoftbodyCollider>,
+}
+
+/// A garment's modifier envelope over one region or region
+/// kind: multipliers applied to the region's derived parameters
+/// while the garment is active. Amplitude scales the limit
+/// angle (and dent weight); stiffness and damping multiply the
+/// derived stiffness and drag.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GarmentEnvelope {
+    /// Target region (arena-order index into
+    /// `SoftbodyDecl::regions`), when the envelope names one
+    /// region. Exactly one of `region` / `region_kind` is set.
+    pub region: Option<usize>,
+    /// Target region kind, when the envelope covers every
+    /// region of a kind.
+    pub region_kind: Option<RegionKind>,
+    /// Limit-angle multiplier in [0, 4].
+    pub amplitude: f32,
+    /// Stiffness multiplier in [0, 4].
+    pub stiffness: f32,
+    /// Drag multiplier in [0, 4].
+    pub damping: f32,
+}
+
+/// One declared garment: a named parameter context. A garment
+/// bound to a swap group + member activates when the
+/// evaluator's swap selection matches (the outfit swap is the
+/// physics swap); an unbound garment is selectable through the
+/// solver API, and at most one unbound garment may be marked
+/// the default.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GarmentSet {
+    /// Garment name from the declaration (unique per model).
+    pub name: String,
+    /// Swap-group arena index (into `Puppet::swap_groups`) this
+    /// garment binds to, when bound.
+    pub swap_group: Option<usize>,
+    /// The member index within the swap group, when bound.
+    pub member: Option<usize>,
+    /// True for the (at most one) unbound default garment.
+    pub default: bool,
+    /// Modifier envelopes, in declaration order.
+    pub envelopes: Vec<GarmentEnvelope>,
+}
+
+/// One impulse target: the velocity-kick scale for one region
+/// or every region of a kind.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImpulseTarget {
+    /// Target region index, when the target names one region.
+    pub region: Option<usize>,
+    /// Target region kind, when the target covers a kind.
+    pub region_kind: Option<RegionKind>,
+    /// Kick scale (the delivered kick is direction * magnitude
+    /// * scale * depth weight).
+    pub scale: f32,
+}
+
+/// One dent entry: an impulse through a profile raises the
+/// region's transient dent state (weight + axis) with this
+/// scale and decay. The dent morph binding is the GLB
+/// runtime's (tranche 2); the solver owns the weight curve.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DentSpec {
+    /// Target region index, when the entry names one region.
+    pub region: Option<usize>,
+    /// Target region kind, when the entry covers a kind.
+    pub region_kind: Option<RegionKind>,
+    /// Dent weight scale.
+    pub scale: f32,
+    /// Decay span in seconds: the weight falls to ~5% of its
+    /// initial value over this span (exponential, tau =
+    /// decay_s / 3).
+    pub decay_s: f32,
+}
+
+/// A named impulse profile (the spank is the canonical one):
+/// pure data describing how a delivered impulse distributes
+/// across regions. Delivery is tick-tagged through the
+/// evaluator / solver queue; a profile never fires itself.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImpulseProfile {
+    /// Profile name from the declaration (unique per model).
+    pub name: String,
+    /// Kick targets, in declaration order.
+    pub targets: Vec<ImpulseTarget>,
+    /// Dent entries, in declaration order.
+    pub dent: Vec<DentSpec>,
+}
+
+/// The lactation declaration: emitter anchors (nodes, resolved
+/// at import) plus the morph / channel names the GLB runtime
+/// binds (morphs are GLB-side references; INP puppets have no
+/// morphs, so the names are carried, not resolved — the one
+/// place the declaration holds names its carrier may not
+/// resolve). The fluid system itself is a later tranche gated
+/// on the PLAN's §9.1 Owner decision; v1 validates and carries
+/// the declaration only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LactationDecl {
+    /// Left nipple emitter anchor node (arena index).
+    pub anchor_left: usize,
+    /// Right nipple emitter anchor node (arena index).
+    pub anchor_right: usize,
+    /// Fullness / engorgement morph name.
+    pub fullness_morph: String,
+    /// Letdown-state morph name.
+    pub letdown_morph: String,
+    /// Droplet morph name.
+    pub droplet_morph: String,
+    /// Wetness scalar channel name.
+    pub wetness_channel: String,
+}
+
+/// The reaction profile declaration: how the girl's reaction
+/// modulation binds to state (PLAN §9.3 — the runtime driver is
+/// a later tranche gated on the Owner's decision; v1 validates
+/// and carries the declaration only).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReactionDecl {
+    /// The state variable's channel name (e.g. `arousal`).
+    pub state_param: String,
+    /// Ascending tier thresholds in (0, 1) (the jam-laws tier
+    /// shape).
+    pub tiers: Vec<f32>,
+    /// Tremor modulation channel name.
+    pub tremor_channel: String,
+    /// Tremor maximum amplitude, metres.
+    pub tremor_max_amplitude: f32,
+    /// Tremor frequency, Hz.
+    pub tremor_frequency_hz: f32,
+    /// Arch modulation channel name.
+    pub arch_channel: String,
+    /// Arch gain.
+    pub arch_gain: f32,
+    /// The impulse profile a recoil reads (a profile name;
+    /// validated against the declared profiles at import).
+    pub recoil_profile: String,
+    /// Recoil gain.
+    pub recoil_gain: f32,
+}
+
+/// The model's softbody declaration, whole: regions, collider
+/// groups, garments, impulse profiles, and the (later-tranche)
+/// lactation and reaction blocks. Declared by the estate
+/// `EXT_SECT` extension (`ai.qompass.torogao.softbody`) in INP
+/// models, and carried by the identical payload in a GLB's
+/// `extensions` object; resolved to arena indices at import.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SoftbodyDecl {
+    /// Regions, in declaration order (the solver's step order).
+    pub regions: Vec<SoftbodyRegion>,
+    /// Collider groups, in declaration order.
+    pub collider_groups: Vec<ColliderGroup>,
+    /// Garments, in declaration order.
+    pub garments: Vec<GarmentSet>,
+    /// Impulse profiles, in declaration order.
+    pub impulse_profiles: Vec<ImpulseProfile>,
+    /// The lactation declaration, when present.
+    pub lactation: Option<LactationDecl>,
+    /// The reaction profile declaration, when present.
+    pub reaction: Option<ReactionDecl>,
+}
+
+impl SoftbodyDecl {
+    /// True when the declaration carries no regions (the solver
+    /// does not exist for such a model).
+    pub fn is_empty(&self) -> bool {
+        self.regions.is_empty()
+    }
+
+    /// Region index by declaration name.
+    pub fn region_index(&self, name: &str) -> Option<usize> {
+        self.regions.iter().position(|r| r.name == name)
+    }
+
+    /// Impulse profile index by declaration name.
+    pub fn profile_index(&self, name: &str) -> Option<usize> {
+        self.impulse_profiles.iter().position(|p| p.name == name)
+    }
+
+    /// The default garment's index: the unbound garment marked
+    /// default, else the first unbound garment, else `None`
+    /// (no garment context; all envelopes are 1.0).
+    pub fn default_garment(&self) -> Option<usize> {
+        self.garments
+            .iter()
+            .position(|g| g.swap_group.is_none() && g.default)
+            .or_else(|| self.garments.iter().position(|g| g.swap_group.is_none()))
+    }
+}
+
 /// A fully parsed puppet record.
 #[derive(Debug, Clone)]
 pub struct Puppet {
@@ -507,6 +959,13 @@ pub struct Puppet {
     /// without the section; a model with no constraints
     /// evaluates exactly as before.
     pub constraints: Vec<Constraint>,
+    /// Model-declared softbody system (spring-bone regions,
+    /// colliders, garments, impulse profiles, lactation and
+    /// reaction blocks) from the estate `EXT_SECT` extension
+    /// (`ai.qompass.torogao.softbody`), resolved to arena
+    /// indices at import. `None` for records without the
+    /// section; such a model evaluates exactly as before.
+    pub softbody: Option<SoftbodyDecl>,
     /// Import accounting: texture slots beyond albedo that carried
     /// the null marker (u32::MAX) and were dropped (albedo is the
     /// only slot the evaluator samples).
