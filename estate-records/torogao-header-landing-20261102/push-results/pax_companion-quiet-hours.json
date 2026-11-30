@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit c09e10a6 -> c09e10a6 [EXACT] companion: quiet hours \u2014 persisted toggle, reduced salience, suppresse",
+  "BRANCH pax/companion-quiet-hours: local c09e10a6 -> remote c09e10a6 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/companion-quiet-hours",
+   "local_tip": "c09e10a61538c8708ab42e24513bdd02a7ec007e",
+   "remote_tip": "c09e10a61538c8708ab42e24513bdd02a7ec007e",
+   "exact": true
+  }
+ ]
+}

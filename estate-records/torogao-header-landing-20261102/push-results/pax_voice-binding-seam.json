@@ -1,0 +1,16 @@
+{
+ "log": [
+  "commit 03bffb13 -> 03bffb13 [EXACT] Voice seam (D-483): audio-binding rows with kind: voice in torogao-aut",
+  "commit 10ffb964 -> 10ffb964 [EXACT] Voice seam (D-483): registry snapshots + the shippable voice sweep",
+  "commit 391f1d8f -> 391f1d8f [EXACT] Voice seam (D-483): fixture project + gate tests (17, half adversarial",
+  "BRANCH pax/voice-binding-seam: local 391f1d8f -> remote 391f1d8f [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/voice-binding-seam",
+   "local_tip": "391f1d8f888df38dea772510bc6b40b9a2b4d594",
+   "remote_tip": "391f1d8f888df38dea772510bc6b40b9a2b4d594",
+   "exact": true
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "log": [
+  "commit bd5c33e6 -> bd5c33e6 [EXACT] T1 Stage 1.1: the desktop companion window slice",
+  "commit 29a1cbc7 -> 29a1cbc7 [EXACT] T1 1.1 fix: dispatch pending Wayland events in the calloop callback",
+  "commit 012141d2 -> 012141d2 [EXACT] T1 1.1 fix: configure the surface as Rgba8UnormSrgb when offered",
+  "commit 66a43a5a -> 66a43a5a [EXACT] T1 1.1 fix: segment-accumulated drag, release-time placement, clamped ",
+  "BRANCH pax/t1-companion-slice: local 66a43a5a -> remote 66a43a5a [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t1-companion-slice",
+   "local_tip": "66a43a5a939bfb2900337c1bacfb4d4dbc2601c3",
+   "remote_tip": "66a43a5a939bfb2900337c1bacfb4d4dbc2601c3",
+   "exact": true
+  }
+ ]
+}

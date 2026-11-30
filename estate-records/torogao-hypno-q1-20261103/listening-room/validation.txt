@@ -1,0 +1,26 @@
+Validation - The Listening Room (stage 7b)
+
+project_validate (author session verb):
+{
+  "findings": [],
+  "result": "clean",
+  "sha256": "28cce709c9baf1887ee2578487046340916304050763e11ce83d22dce41b4db0"
+}
+
+Counts: 42 spec dialogue/message lines + 12 choice-label carrier lines = 54 dialogue records;
+6 choices (C1, C2, TC1, C3, C5, C4); 55 content entries (1 name + 42 lines + 12 labels);
+9 scenes, 2 endings (priorities 10/20, unique), 3 gallery entries, 1 thread (4 messages).
+
+Graph sweep (record level; the crate's validate carries no reachability/dead-end
+sweep - SURFACE-GAPS.md gap 3):
+- scenes reachable from s0: 9/9 (unreachable: none)
+- dead-end scenes (no outgoing edge, not an ending epilogue): none
+- both endings graph-reachable via s4: ending_a -> ea, ending_b -> eb
+- ending reachability by state rule is proven by the playthroughs (engaged -> A,
+gentle -> B, week -> B over identical project bytes).
+
+Appearance (P2-6): baseline face 'guarded'; sway-t1 'softened'; sway-t2 'lidded';
+sway-t3 'devoted'; sway-reset 'uneasy' - all resolve.
+
+Interpreter negative: TC1 attempted at tick 6 with the thread reply delay standing
+refuses TG-GAME-GRAPH: input picks choice 'TC1', but the thread reply delay has 1000 ms left on the step clock

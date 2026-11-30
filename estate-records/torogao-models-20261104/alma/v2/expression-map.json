@@ -1,0 +1,97 @@
+{
+ "character": "Alma",
+ "expressions": {
+  "arousal": {
+   "morphs": {
+    "Fac_Ebr_Sad": 0.25,
+    "Fac_Eye_HalfClose": 0.85,
+    "Fac_Mth_Aa": 0.55,
+    "Fac_Mth_L_Down": 0.3,
+    "Fac_Mth_R_Down": 0.3,
+    "Fac_Pupil_Heart": 0.8
+   }
+  },
+  "bliss": {
+   "morphs": {
+    "Fac_Ebr_Relax": 0.6,
+    "Fac_Eye_Close": 0.9,
+    "Fac_Eye_LowlidUp": 0.5,
+    "Fac_Mth_Aa": 0.35,
+    "Fac_Mth_Smile": 0.45,
+    "Fac_Pupil_Heart": 1.0
+   }
+  },
+  "desire": {
+   "morphs": {
+    "Fac_Ebr_Relax": 0.4,
+    "Fac_Eye_HalfClose": 0.75,
+    "Fac_Mth_Aa": 0.3,
+    "Fac_Mth_Oo": 0.35,
+    "Fac_Pupil_Heart": 0.5
+   }
+  },
+  "joy": {
+   "morphs": {
+    "Fac_Ebr_Up": 0.35,
+    "Fac_Eye_LowlidUp": 0.6,
+    "Fac_Mth_Laugh": 0.7,
+    "Fac_Mth_Smile": 0.4
+   }
+  },
+  "longing": {
+   "morphs": {
+    "Fac_Ebr_Sad": 0.45,
+    "Fac_Eye_HalfClose": 0.55,
+    "Fac_Eye_MidDown": 0.3,
+    "Fac_Mth_Aa": 0.25
+   }
+  },
+  "neutral": {
+   "morphs": {
+    "Fac_Ebr_Relax": 0.0,
+    "Fac_Eye_Close": 0.0,
+    "Fac_Eye_HalfClose": 0.0,
+    "Fac_Mth_Smile": 0.0,
+    "Fac_Pupil_Heart": 0.0
+   }
+  },
+  "overwhelmed": {
+   "morphs": {
+    "Fac_Ebr_Up": 0.6,
+    "Fac_Eye_Close": 0.7,
+    "Fac_Mth_Aa": 0.5,
+    "Fac_Mth_Shout": 0.55,
+    "Fac_Pupil_Heart": 1.0
+   }
+  },
+  "playful": {
+   "morphs": {
+    "Fac_Ebr_Up": 0.3,
+    "Fac_Eye_L_Wink": 0.9,
+    "Fac_Mth_L_Up": 0.5,
+    "Fac_Mth_Smile": 0.6
+   }
+  },
+  "smile": {
+   "morphs": {
+    "Fac_Ebr_Relax": 0.3,
+    "Fac_Eye_LowlidUp": 0.35,
+    "Fac_Mth_Smile": 0.85
+   }
+  },
+  "trance": {
+   "morphs": {
+    "Fac_Ebr_Relax": 0.7,
+    "Fac_Eye_Close": 0.35,
+    "Fac_Eye_HalfClose": 0.9,
+    "Fac_Eye_MidDown": 0.5,
+    "Fac_Mth_L_Down": 0.5,
+    "Fac_Mth_Open": 0.6,
+    "Fac_Mth_R_Down": 0.5,
+    "Fac_Pupil_Heart": 1.0
+   }
+  }
+ },
+ "format": "torogao-expression-map-3d/1",
+ "note": "Governed-expression map for the adult pack. neutral is the explicit rest-state vector: the principal channels named at weight 0.0 (never an empty map). Heart pupils are a parameter state (Fac_Pupil_Heart), never baked. MouthForm-negative (slack) lands as corner-Down + Open composites; EyeOpen is aperture, so aperture = 1 - Fac_Eye_Close weight."
+}

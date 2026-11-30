@@ -1,0 +1,62 @@
+{
+  "choice_log": [
+    {
+      "id": "C1",
+      "kind": "choice",
+      "option": "door",
+      "tick": 1
+    },
+    {
+      "id": "s0_close",
+      "kind": "event",
+      "tick": 2
+    },
+    {
+      "id": "C2",
+      "kind": "choice",
+      "option": "follow",
+      "tick": 3
+    },
+    {
+      "id": "s1_close",
+      "kind": "event",
+      "tick": 4
+    },
+    {
+      "id": "TC1",
+      "kind": "choice",
+      "option": "stay",
+      "tick": 8
+    },
+    {
+      "id": "C3",
+      "kind": "choice",
+      "option": "quiet",
+      "tick": 9
+    },
+    {
+      "id": "C5",
+      "kind": "choice",
+      "option": "week",
+      "tick": 10
+    },
+    {
+      "id": "s3_begin",
+      "kind": "event",
+      "tick": 42
+    },
+    {
+      "id": "C4",
+      "kind": "choice",
+      "option": "deep",
+      "tick": 43
+    },
+    {
+      "id": "s3_close",
+      "kind": "event",
+      "tick": 44
+    }
+  ],
+  "run_seed": 7,
+  "ticks": 44
+}

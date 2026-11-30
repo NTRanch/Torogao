@@ -1,0 +1,84 @@
+Playthrough 'week' - checkpoint trace (spec: PROOF-GAME-SPEC.md S5)
+run_seed 7, 44 ticks, ending ending_b
+
+tick  9 | day 2 | C3 'quiet' (+2): sway 7 by Day 2                     | sway  7 | T2 Yielding | scene s2      | lifetime 3 day(s) left
+tick 10 | day 2 | C5 'in a week' -> interim                            | sway  7 | T2 Yielding | scene interim | lifetime 3 day(s) left
+tick 24 | day 5 | Day-5 rollover: lifetime expiry hard-resets sway     | sway  0 | T0 Guarded | scene interim | lifetime disarmed
+tick 42 | day 8 | S3 entry - SAVE POINT (Day 8)                        | sway  0 | T0 Guarded | scene s3      | lifetime disarmed
+tick 43 | day 8 | C4 'deep' (+3)                                       | sway  3 | T1 Softened | scene s3      | lifetime 3 day(s) left
+tick 44 | day 8 | finale: ending check                                 | sway  3 | T1 Softened | scene s4      | lifetime 3 day(s) left
+
+Events:
+  tick 1: choice 'C1' presented [sit, door]
+  tick 1: choice 'C1' option 'door' applied effect set 'sway_p2'
+  tick 2: trigger 'flow_s0_close' fired effect set 'to_s1'
+  tick 2: entered scene 's1'
+  tick 3: choice 'C2' presented [follow, letgo]
+  tick 3: choice 'C2' option 'follow' applied effect set 'sway_p2'
+  tick 4: trigger 'flow_s1_close' fired effect set 'to_t1'
+  tick 4: entered scene 't1'
+  tick 4: thread 'night_thread' delivered [msg_1, msg_2, msg_3, msg_4]
+  tick 4: thread 'night_thread' reply delay 3000 ms pending
+  tick 7: thread reply delay elapsed
+  tick 8: choice 'TC1' presented [stay, fade]
+  tick 8: choice 'TC1' option 'stay' applied effect set 'tc1_stay'
+  tick 8: entered scene 's2'
+  tick 9: choice 'C3' presented [quiet, decided]
+  tick 9: choice 'C3' option 'quiet' applied effect set 'sway_p2'
+  tick 10: choice 'C5' presented [tomorrow, week]
+  tick 10: entered scene 'interim'
+  tick 24: stat 'sway' lifetime expired; reset to 0
+  tick 42: trigger 'flow_s3_begin' fired effect set 'to_s3'
+  tick 42: entered scene 's3'
+  tick 43: choice 'C4' presented [deep, pace]
+  tick 43: choice 'C4' option 'deep' applied effect set 'sway_p3'
+  tick 44: trigger 'flow_s3_close' fired effect set 'to_s4'
+  tick 44: entered scene 's4'
+  tick 44: scene 's4' entry applied effect set 'finale_mark'
+  tick 44: ending 'ending_b' reached
+
+State-hash chain:
+  tick  1: 2cbfba672b06ab389ca99392b257e7f779e253f059f1e4d5d75d3ef1e158cd2f
+  tick  2: 290dd9e8f455e4dcbfba5b3b6c3e062612b3af83abb9e446cda577e507241c24
+  tick  3: 5a059753ec208f20cd71be60120bcb5a3c794c355750bcbf0feae2542b9f757f
+  tick  4: dc3acf8245ced5552b7005448cd1aa921f95e94a4f1b9face9fa5c2337021118
+  tick  5: 4ebaa433c322c80f79ae76d210e403bc782897763e31e5359d9ef5281c880506
+  tick  6: f3c71221fd936f42cfe70f525c2d9184f04e7567289cc12123fdef2aa4ab773c
+  tick  7: c2e340eec0b6e0fad8460f080a86c506af0ad0d3c3ee3565dc272691fc44a424
+  tick  8: e615c7b357f6412151fcaaa0d7998e4491056c364e1f85c51fd69eabbb072152
+  tick  9: f91510662a649595e7a3a42529ce54d45407b653032a2a220100156987cbb6b6
+  tick 10: 4fe4e195b3fa8bd3e57ace700da74a9c34d80778ba65ce7416b3c52ab31691ef
+  tick 11: e62a72391b079c9d38f9d6ce2309eeb41185011750010972da1fc7a931e4c8cf
+  tick 12: a5b2281bf5e655797f10eda032d8ea770c27beebcd24838acdcb506c5e7722a7
+  tick 13: 0353ce61b00cfea84dcdcf97e67c3f9100da099bf39cb53daa2e552e2671c25c
+  tick 14: 87cc38ebaffd23499e71459ae49af07bb3c4137e842c5087de1eeba389ea65cc
+  tick 15: 44d2a8fcfbd1737670c7f7ff8a1039b72feca8d8e5ed33310339af046e5c7516
+  tick 16: 37a0a65860e3a69086ad5e0dc3a4799f70f82d12e5aedc24a78383cad945ba18
+  tick 17: c79c2b63f3f1231d2acf29ac3c1ec3eefc330bdd307e62d96e3ce79dd7db0a68
+  tick 18: a573a30de8442f994818ec601a5f6353896ee10e7b5b06e7bb42730ca7e9ea89
+  tick 19: 93a251577860fd8218e11bf85ab963a704a0369bda0dc8d6dc3a3e9f7e9cfb73
+  tick 20: 5847a9c84722141bd8548d9395bb0264ff634a2055da8dfd01f7e8a930069d36
+  tick 21: 3716a0365343ad60322d2cc5dc51ae7731d9fbcc2cfdd948e78ec39bb1ab0698
+  tick 22: ab12cab83970242cb5cbbf984be635d2fb8042ecc47ca6b0646f6c6b656541ae
+  tick 23: 274c100af24c3781ae845645866ffebbcddf79c3e6397102efeb5240b1ea1509
+  tick 24: 157aec7ef95b87a7966c6490ff9350b54ca08835c5aeb8925324d3d56eb165aa
+  tick 25: 372b2f13d2b1399c5642d65af4494ab9752b87adc22b91cb9caff739f87f9402
+  tick 26: 72adc9396d56839ef0e7f42bc15c151ae7ba8c54b2d89fadd2b0980c51b24fe0
+  tick 27: 37ffa3e35b1e0a6bdc0253206d7fc07192f6e3a3083158d021477e88a9d3d105
+  tick 28: d37532023dd5bae32688901a7498042e84a342580ed07fa85cfdccb84bf2b84c
+  tick 29: b56681db18ccec7dfd0705af38e3e693744ef9810ec7bc6c95df89ca41d17371
+  tick 30: 2d68e75ac4f5b356e6491e9183b9122853989a09b77829057b8f7fbdcf851b58
+  tick 31: 1ccb32e904214ae9003ffcb29996445a549a20af91829ef1e00d6d659c539856
+  tick 32: ee77c6a57bdb42a0d30599ab94993252ae25938fa37b96ea2afd7012ffd994cf
+  tick 33: 1b783378c9186d3063be95aa87f1760b74bc252613b0e4041467481948b64863
+  tick 34: bc7d30c84090dbcbe7b32f976575a413bea764786bc5a8b77886e0ecf1ee134f
+  tick 35: 64c4f91b3cc822d1834c79cd873310f08b4856219a57b73601f7da1213571c17
+  tick 36: 1bf39b9a735e840b7a3a58720294f6bd5b5f741d134f95dbfd9d864727381e3b
+  tick 37: 7365411f9ea8fe0c199bc9b7763ac68131ad3f949377310095c9aea71c6819ef
+  tick 38: eb65eb23e1a33bc00c88741eb20167b1bd5e696d8e2c76bf3e0d8d5a41dfeaa5
+  tick 39: edb14418f53d2bd9530cc2eee4750222ac6066ee5eba07072c01014acfd955cf
+  tick 40: 6806cc45529020f417d297edd48b98187b323de360557462ce92cb0582089917
+  tick 41: 5bfa7519722681e1c8cac5830ffe8767b27753819a1b023b108391eafe715d25
+  tick 42: 8bc37bda52fc2d92700c7a9884e0829ec3f83592b906d8782273e82a0a7548c0
+  tick 43: 7289efe0aa740f5dc984db0b91c80acb92fca48eb45a97dcc6b39b8086fc2435
+  tick 44: d79509b07ddbf71001dc18c03148b25e1ac65efb58a18a86ddb3194cc22c8c01

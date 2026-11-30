@@ -1,0 +1,15 @@
+{
+ "log": [
+  "commit 908a4af1 -> 908a4af1 [EXACT] T4.2: arousal engine (arousal-engine/1) with D-211 constants + \u00a78 gate",
+  "commit 5ff3d7e3 -> 5ff3d7e3 [EXACT] T4.2: Playroom arousal dashboard bound to the real engine",
+  "BRANCH pax/t4-engine: local 5ff3d7e3 -> remote 5ff3d7e3 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t4-engine",
+   "local_tip": "5ff3d7e32e4cfc93e893fde183d335d9a2aebd55",
+   "remote_tip": "5ff3d7e32e4cfc93e893fde183d335d9a2aebd55",
+   "exact": true
+  }
+ ]
+}

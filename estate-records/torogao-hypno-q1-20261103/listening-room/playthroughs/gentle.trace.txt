@@ -1,0 +1,60 @@
+Playthrough 'gentle' - checkpoint trace (spec: PROOF-GAME-SPEC.md S5)
+run_seed 7, 20 ticks, ending ending_b
+
+tick  1 | day 1 | C1 'sit' (+1)                                        | sway  1 | T0 Guarded | scene s0      | lifetime 3 day(s) left
+tick  3 | day 1 | C2 'letgo' (+1)                                      | sway  2 | T0 Guarded | scene s1      | lifetime 3 day(s) left
+tick  8 | day 2 | TC1 'fade' (+0)                                      | sway  2 | T0 Guarded | scene s2      | lifetime 2 day(s) left
+tick  9 | day 2 | C3 'decided' (+1)                                    | sway  3 | T1 Softened | scene s2      | lifetime 3 day(s) left
+tick 18 | day 4 | S3 entry - SAVE POINT (Day 4)                        | sway  3 | T1 Softened | scene s3      | lifetime 1 day(s) left
+tick 19 | day 4 | C4 'pace' (+1)                                       | sway  4 | T1 Softened | scene s3      | lifetime 3 day(s) left
+tick 20 | day 4 | finale: ending check                                 | sway  4 | T1 Softened | scene s4      | lifetime 3 day(s) left
+
+Events:
+  tick 1: choice 'C1' presented [sit, door]
+  tick 1: choice 'C1' option 'sit' applied effect set 'sway_p1'
+  tick 2: trigger 'flow_s0_close' fired effect set 'to_s1'
+  tick 2: entered scene 's1'
+  tick 3: choice 'C2' presented [follow, letgo]
+  tick 3: choice 'C2' option 'letgo' applied effect set 'sway_p1'
+  tick 4: trigger 'flow_s1_close' fired effect set 'to_t1'
+  tick 4: entered scene 't1'
+  tick 4: thread 'night_thread' delivered [msg_1, msg_2, msg_3, msg_4]
+  tick 4: thread 'night_thread' reply delay 3000 ms pending
+  tick 7: thread reply delay elapsed
+  tick 8: choice 'TC1' presented [stay, fade]
+  tick 8: choice 'TC1' option 'fade' applied effect set 'tc1_fade'
+  tick 8: entered scene 's2'
+  tick 9: choice 'C3' presented [quiet, decided]
+  tick 9: choice 'C3' option 'decided' applied effect set 'sway_p1'
+  tick 10: choice 'C5' presented [tomorrow, week]
+  tick 10: entered scene 'interim'
+  tick 18: trigger 'flow_s3_begin' fired effect set 'to_s3'
+  tick 18: entered scene 's3'
+  tick 19: choice 'C4' presented [deep, pace]
+  tick 19: choice 'C4' option 'pace' applied effect set 'sway_p1'
+  tick 20: trigger 'flow_s3_close' fired effect set 'to_s4'
+  tick 20: entered scene 's4'
+  tick 20: scene 's4' entry applied effect set 'finale_mark'
+  tick 20: ending 'ending_b' reached
+
+State-hash chain:
+  tick  1: b29bde9d51280ef29f7971ac4efb292880cdc723a54fe22cdc827ae6d0816247
+  tick  2: ccd2fa8e4accb750c70cf02926ee996017a5b2afa933394519e5a2cac2b07d03
+  tick  3: e140bb693d601d822f1d3858d2ac3144693d6fe77134073f56f23fd0769c38c3
+  tick  4: 77fac92897bbd49a13057ecbea5b0e9330a25e391569e438a477b2fdd22710c6
+  tick  5: b377519740cfdc7a1a68abb8ab3697181702776680fafe387d2c615f6ff9c1a7
+  tick  6: aab89f7d862ee1dfc1fd45a9dbbeb97444b878dfff219a74f812ac6d627238fb
+  tick  7: f9c79613d18ecb92772da550c7ded3647699c7938dac1efb14e71ecd4278d956
+  tick  8: 8a67cd2c930a1acfa11177eba8b93761e47594d3c7a94ff12b776f445cc0e966
+  tick  9: ad30e68d802dec9c1b8d2ef5d862199e06fda61ac469ba579bf1c6b3d4409779
+  tick 10: 34aba5de2b04ad78e39f8e7a64ae8be4a597d5e9b74ec04ef8bfdaba03be6dbe
+  tick 11: e8b57767967ad8558686fbf0a6f06adb885350179e3573ed56f67c7f6d1ea00f
+  tick 12: bbe4962bcb2aede2adba3093c0b4cf84ebb38b90ecb4b8113e0c47ab1db125f5
+  tick 13: f368bdb182d7f5c26d5ace046f43267bf52c4ad2c7034e035ee188af7ece44c7
+  tick 14: 7a86cdc3ca343f36ee35398e5cd86d44f21080928f35e6c40ac7befb422d5a03
+  tick 15: 95b7e2d663ed2f627530e343c1dbda630f307c7405839c622ccbb70a1be7e9cc
+  tick 16: 6342677af16fa37446806a75c137f656e6efdaacead082e5d288c4b6ec25097e
+  tick 17: 027120eb0b251a56e13542cadecdf841ebac0b6b8772ee1c85e34b562579bcd8
+  tick 18: 0b7eab8389114d412505526510c2da97ccd6bcdf82c029629a0ae69638bbc303
+  tick 19: 136948d38a51136134cffc99d13728a198fbefe3a8adbf9ca190e037a23a7283
+  tick 20: 5182c84cbd2c3dd3d486c9307e6520bc0eb039c6a379b269b610bf2f06e8c785

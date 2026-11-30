@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit d5270251 -> d5270251 [EXACT] AUTH-G convergence: the six deferred flow verbs (G2.4/G2.6)",
+  "BRANCH pax/auth-g-convergence: local d5270251 -> remote d5270251 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/auth-g-convergence",
+   "local_tip": "d52702510d1a40a94e3e3049cfe98208c2f26922",
+   "remote_tip": "d52702510d1a40a94e3e3049cfe98208c2f26922",
+   "exact": true
+  }
+ ]
+}

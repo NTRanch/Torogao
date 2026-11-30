@@ -1,0 +1,13 @@
+{
+ "log": [
+  "BRANCH pax/bind1-bridge: ref created at existing remote commit 06503691"
+ ],
+ "results": [
+  {
+   "branch": "pax/bind1-bridge",
+   "local_tip": "06503691148b44e41e7bd98224957541bc735ca7",
+   "remote_tip": "06503691148b44e41e7bd98224957541bc735ca7",
+   "exact": true
+  }
+ ]
+}

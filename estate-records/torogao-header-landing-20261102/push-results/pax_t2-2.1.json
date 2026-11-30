@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 302a2908 -> 302a2908 [EXACT] Stage 2.1: the wave \u2014 body cycle, REPLICA jitter, lag instrument",
+  "BRANCH pax/t2-2.1: local 302a2908 -> remote 302a2908 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-2.1",
+   "local_tip": "302a29087f44538b12a522f3d1900ce3ead3541e",
+   "remote_tip": "302a29087f44538b12a522f3d1900ce3ead3541e",
+   "exact": true
+  }
+ ]
+}

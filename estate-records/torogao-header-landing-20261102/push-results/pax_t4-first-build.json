@@ -1,0 +1,13 @@
+{
+ "log": [
+  "BRANCH pax/t4-first-build: ref created at existing remote commit b63dba2c"
+ ],
+ "results": [
+  {
+   "branch": "pax/t4-first-build",
+   "local_tip": "b63dba2c3e809092d23329b9b7e9acf515437b49",
+   "remote_tip": "b63dba2c3e809092d23329b9b7e9acf515437b49",
+   "exact": true
+  }
+ ]
+}

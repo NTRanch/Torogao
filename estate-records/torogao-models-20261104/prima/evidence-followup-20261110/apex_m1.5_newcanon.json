@@ -1,0 +1,19 @@
+{
+ "C": {
+  "body_y": -0.147,
+  "margin_mm": 18.4,
+  "outfit_y": -0.1654
+ },
+ "L": {
+  "body_y": -0.13678,
+  "margin_mm": 17.67,
+  "outfit_y": -0.15445
+ },
+ "R": {
+  "body_y": -0.13678,
+  "margin_mm": 17.67,
+  "outfit_y": -0.15445
+ },
+ "girl": "Prima",
+ "m": 1.5
+}

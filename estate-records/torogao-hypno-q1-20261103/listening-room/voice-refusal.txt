@@ -1,0 +1,15 @@
+Voice refusal evidence - The Listening Room (stage 7b, D-483/D-481)
+
+Lines s1_06 (spec s1.06), s2_08 (spec s2.08), s3_06 (spec s3.06) bind identity
+'voice.cast.noor-1' in the voiced variant. No voice was generated (D-481).
+The identity is below EarAdmitted (snapshot states it Designed; it is equally
+refused with no snapshot at all - the sweep refuses closed).
+
+Shippable sweep over the voiced variant, snapshot lock_state = Designed:
+- TG-AUTH-VOICE-UNADMITTED: voice binding 'voice_noor_s1_06' cannot ship: identity 'voice.cast.noor-1' is designed in the supplied registry snapshot, below ear-admitted
+- TG-AUTH-VOICE-UNADMITTED: voice binding 'voice_noor_s2_08' cannot ship: identity 'voice.cast.noor-1' is designed in the supplied registry snapshot, below ear-admitted
+- TG-AUTH-VOICE-UNADMITTED: voice binding 'voice_noor_s3_06' cannot ship: identity 'voice.cast.noor-1' is designed in the supplied registry snapshot, below ear-admitted
+
+Shippable sweep over the voiced variant, no snapshot: 3 findings, all TG-AUTH-VOICE-UNADMITTED.
+Shipped edition: the silent project (0 voice bindings); sweep clean under no snapshot.
+NOTE: no authoring verb creates a voice binding row - see SURFACE-GAPS.md gap 1.

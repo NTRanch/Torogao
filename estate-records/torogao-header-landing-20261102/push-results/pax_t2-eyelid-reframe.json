@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit bb4101ce -> bb4101ce [EXACT] Stage 2.2/2.3: the eyelid re-frame gates (D-511)",
+  "BRANCH pax/t2-eyelid-reframe: local bb4101ce -> remote bb4101ce [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-eyelid-reframe",
+   "local_tip": "bb4101cef0b5a358322c11266fb88b494eb050cb",
+   "remote_tip": "bb4101cef0b5a358322c11266fb88b494eb050cb",
+   "exact": true
+  }
+ ]
+}

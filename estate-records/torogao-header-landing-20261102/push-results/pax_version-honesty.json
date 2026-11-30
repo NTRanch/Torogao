@@ -1,0 +1,15 @@
+{
+ "log": [
+  "commit 46c09f8a -> 46c09f8a [EXACT] Version correction: 1.0.0 -> 0.4.0 (workspace, torogao-accel, content ",
+  "commit 4918dd2e -> 4918dd2e [EXACT] CHANGELOG + roadmap: correct audited figures, record the version corre",
+  "BRANCH pax/version-honesty: local 4918dd2e -> remote 4918dd2e [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/version-honesty",
+   "local_tip": "4918dd2edede004a024ea9ca10e03f76551a656b",
+   "remote_tip": "4918dd2edede004a024ea9ca10e03f76551a656b",
+   "exact": true
+  }
+ ]
+}

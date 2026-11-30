@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 34fa74ed -> 34fa74ed [EXACT] Stage 1.2: full companion behaviours \u2014 cast, gaze, quiet hours, parity",
+  "BRANCH pax/t2-1.2: local 34fa74ed -> remote 34fa74ed [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-1.2",
+   "local_tip": "34fa74ede5f4624c04cf9a77028b21937b4701d1",
+   "remote_tip": "34fa74ede5f4624c04cf9a77028b21937b4701d1",
+   "exact": true
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "log": [
+  "commit 3ee80d82 -> 3ee80d82 [EXACT] D-4 E1: gaze-ball + cheek rig-template extension and bridge exporter s",
+  "commit 49214edb -> 49214edb [EXACT] fmt: rustfmt rigexport.rs \u2014 gate correction",
+  "BRANCH pax/d4-e1-extension: local 49214edb -> remote 49214edb [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/d4-e1-extension",
+   "local_tip": "49214edbe83c159371e7d1db6cf8f96af8220fab",
+   "remote_tip": "49214edbe83c159371e7d1db6cf8f96af8220fab",
+   "exact": true
+  }
+ ]
+}

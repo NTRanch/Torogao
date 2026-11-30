@@ -1,0 +1,9 @@
+build rc=0
+gatea rc=0
+gatec rc=0
+anim-neutral rc=0
+ffmpeg-neutral rc=0
+replay-neutral rc=0
+anim-arc rc=0
+ffmpeg-arc rc=0
+replay-arc rc=0

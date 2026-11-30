@@ -1,0 +1,47 @@
+{
+ "character": "Yui",
+ "format": "d654-param-map/1",
+ "mappings": [
+  {
+   "note": "Aperture is carried by the travelling lid morph; the corpus construction has no lid bones.",
+   "register": "ParamEyeLOpen / ParamEyeROpen (aperture 0..1)",
+   "rig": "Fac_Eye_Close weight = 1 - aperture (per side via Fac_Eye_L_Wink / Fac_Eye_R_Wink for single-eye states)"
+  },
+  {
+   "note": "Gaze is bone-driven per the corpus construction (eye bones do gaze only); the closed-lid shape is sculpted into the morphs.",
+   "register": "ParamEyeBallX / ParamEyeBallY (gaze)",
+   "rig": "mixamorig:LeftEye / mixamorig:RightEye bone yaw/pitch; Fac_Eye_MidUp / Fac_Eye_MidDown cover the register's whole-eye vertical offsets"
+  },
+  {
+   "note": "BQ-6 sign law preserved exactly.",
+   "register": "ParamBrowLY / ParamBrowRY (positive = raised, negative = lowered)",
+   "rig": "positive -> Fac_Ebr_Up weight = value; negative -> Fac_Ebr_Down weight = -value"
+  },
+  {
+   "note": "Form axis split across the attested Fac_ brow vocabulary.",
+   "register": "ParamBrowLForm / ParamBrowRForm",
+   "rig": "positive -> Fac_Ebr_Sad; negative -> Fac_Ebr_Angry; Fac_Ebr_Relax at register rest"
+  },
+  {
+   "note": "BQ-6: MouthForm negative = slack. The slack composite is named as such in the expression map (trance).",
+   "register": "ParamMouthForm (positive = smile, negative = slack)",
+   "rig": "positive -> Fac_Mth_Smile weight = value; negative -> composite slack: Fac_Mth_L_Down + Fac_Mth_R_Down at -value * 0.7 with Fac_Mth_Open at -value * 0.5"
+  },
+  {
+   "note": "Jaw opening is morph-carried; there is no jaw bone in the canonical base.",
+   "register": "ParamMouthOpenY",
+   "rig": "Fac_Mth_Open weight, with Fac_Mth_Aa as the open-vowel shape at high values"
+  },
+  {
+   "note": "Declared gap, not faked: cheek response is a material/texture concern outside this build's flat palette.",
+   "register": "ParamCheek / blush-class params",
+   "rig": "no morph (flat material palette; no texture to modulate)"
+  },
+  {
+   "note": "A parameter state per cast law; natural iris colour always shows through; never baked into any texture (this build has no textures).",
+   "register": "heart-pupil state (Strobe End-state register)",
+   "rig": "Fac_Pupil_Heart weight 0..1: pupil disc scales to 0.12 while the heart outline expands from the pupil centre"
+  }
+ ],
+ "purpose": "How the estate 25-parameter face register (the 2D runtime's per-frame [value, 0.0] convention, BQ-6) drives this 3D rig honestly. Semantics per BQ-6: EyeOpen IS aperture (not 1 - aperture); brow negative = lowered; MouthForm negative = slack."
+}

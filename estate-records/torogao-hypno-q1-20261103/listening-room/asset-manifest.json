@@ -1,0 +1,36 @@
+{
+  "consent": {
+    "adult": true,
+    "schema": "torogao-consent/1",
+    "wants_selected_scenes": true
+  },
+  "counts": {
+    "assets": 1,
+    "audio_bindings": 0,
+    "audio_tracks": 0,
+    "deformers": 0,
+    "expressions": 6,
+    "motions": 0,
+    "parameters": 1,
+    "parts": 1,
+    "physics_groups": 0,
+    "variant_sets": 0
+  },
+  "evaluation": "rust-lane-only",
+  "model_format": "torogao-rig-model",
+  "name": "the-listening-room",
+  "required_constructs": [
+    "assets",
+    "expressions",
+    "game",
+    "parameters",
+    "parts"
+  ],
+  "result": "ok",
+  "stamp": {
+    "basis": "PROOF-GAME-SPEC.md D-486 criterion 5",
+    "lane": "adult",
+    "pack": "ntranch-proof",
+    "rating": "adult"
+  }
+}

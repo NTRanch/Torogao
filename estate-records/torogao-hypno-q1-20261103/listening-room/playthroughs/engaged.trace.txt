@@ -1,0 +1,62 @@
+Playthrough 'engaged' - checkpoint trace (spec: PROOF-GAME-SPEC.md S5)
+run_seed 7, 20 ticks, ending ending_a
+
+tick  1 | day 1 | C1 'door' (+2)                                       | sway  2 | T0 Guarded | scene s0      | lifetime 3 day(s) left
+tick  3 | day 1 | C2 'follow' (+2)                                     | sway  4 | T1 Softened | scene s1      | lifetime 3 day(s) left
+tick  4 | day 1 | T1 entry: batch delivered, 3000 ms delay armed       | sway  4 | T1 Softened | scene t1      | lifetime 3 day(s) left
+tick  8 | day 2 | TC1 'stay' (+1)                                      | sway  5 | T1 Softened | scene s2      | lifetime 3 day(s) left
+tick  9 | day 2 | C3 'quiet' (+2)                                      | sway  7 | T2 Yielding | scene s2      | lifetime 3 day(s) left
+tick 10 | day 2 | C5 'tomorrow' -> interim                             | sway  7 | T2 Yielding | scene interim | lifetime 3 day(s) left
+tick 18 | day 4 | S3 entry - SAVE POINT (Day 4)                        | sway  7 | T2 Yielding | scene s3      | lifetime 1 day(s) left
+tick 19 | day 4 | C4 'deep' (+3)                                       | sway 10 | T3 Devoted | scene s3      | lifetime 3 day(s) left
+tick 20 | day 4 | finale: ending check                                 | sway 10 | T3 Devoted | scene s4      | lifetime 3 day(s) left
+
+Events:
+  tick 1: choice 'C1' presented [sit, door]
+  tick 1: choice 'C1' option 'door' applied effect set 'sway_p2'
+  tick 2: trigger 'flow_s0_close' fired effect set 'to_s1'
+  tick 2: entered scene 's1'
+  tick 3: choice 'C2' presented [follow, letgo]
+  tick 3: choice 'C2' option 'follow' applied effect set 'sway_p2'
+  tick 4: trigger 'flow_s1_close' fired effect set 'to_t1'
+  tick 4: entered scene 't1'
+  tick 4: thread 'night_thread' delivered [msg_1, msg_2, msg_3, msg_4]
+  tick 4: thread 'night_thread' reply delay 3000 ms pending
+  tick 7: thread reply delay elapsed
+  tick 8: choice 'TC1' presented [stay, fade]
+  tick 8: choice 'TC1' option 'stay' applied effect set 'tc1_stay'
+  tick 8: entered scene 's2'
+  tick 9: choice 'C3' presented [quiet, decided]
+  tick 9: choice 'C3' option 'quiet' applied effect set 'sway_p2'
+  tick 10: choice 'C5' presented [tomorrow, week]
+  tick 10: entered scene 'interim'
+  tick 18: trigger 'flow_s3_begin' fired effect set 'to_s3'
+  tick 18: entered scene 's3'
+  tick 19: choice 'C4' presented [deep, pace]
+  tick 19: choice 'C4' option 'deep' applied effect set 'sway_p3'
+  tick 20: trigger 'flow_s3_close' fired effect set 'to_s4'
+  tick 20: entered scene 's4'
+  tick 20: scene 's4' entry applied effect set 'finale_mark'
+  tick 20: ending 'ending_a' reached
+
+State-hash chain:
+  tick  1: 2cbfba672b06ab389ca99392b257e7f779e253f059f1e4d5d75d3ef1e158cd2f
+  tick  2: 290dd9e8f455e4dcbfba5b3b6c3e062612b3af83abb9e446cda577e507241c24
+  tick  3: 5a059753ec208f20cd71be60120bcb5a3c794c355750bcbf0feae2542b9f757f
+  tick  4: dc3acf8245ced5552b7005448cd1aa921f95e94a4f1b9face9fa5c2337021118
+  tick  5: 4ebaa433c322c80f79ae76d210e403bc782897763e31e5359d9ef5281c880506
+  tick  6: f3c71221fd936f42cfe70f525c2d9184f04e7567289cc12123fdef2aa4ab773c
+  tick  7: c2e340eec0b6e0fad8460f080a86c506af0ad0d3c3ee3565dc272691fc44a424
+  tick  8: e615c7b357f6412151fcaaa0d7998e4491056c364e1f85c51fd69eabbb072152
+  tick  9: f91510662a649595e7a3a42529ce54d45407b653032a2a220100156987cbb6b6
+  tick 10: 4fe4e195b3fa8bd3e57ace700da74a9c34d80778ba65ce7416b3c52ab31691ef
+  tick 11: e62a72391b079c9d38f9d6ce2309eeb41185011750010972da1fc7a931e4c8cf
+  tick 12: a5b2281bf5e655797f10eda032d8ea770c27beebcd24838acdcb506c5e7722a7
+  tick 13: 0353ce61b00cfea84dcdcf97e67c3f9100da099bf39cb53daa2e552e2671c25c
+  tick 14: 87cc38ebaffd23499e71459ae49af07bb3c4137e842c5087de1eeba389ea65cc
+  tick 15: 44d2a8fcfbd1737670c7f7ff8a1039b72feca8d8e5ed33310339af046e5c7516
+  tick 16: 37a0a65860e3a69086ad5e0dc3a4799f70f82d12e5aedc24a78383cad945ba18
+  tick 17: c79c2b63f3f1231d2acf29ac3c1ec3eefc330bdd307e62d96e3ce79dd7db0a68
+  tick 18: f42f401adfd45eec77776b8bcdb41bf5f11551031b084e2e094f1ed1f5650221
+  tick 19: 825282dae0e804d69d4fcdf8039c0534524d3980111ebec03322628e3d8d40b8
+  tick 20: e585ede194dc18738869c589cbfb78bdc61588ced2dfc5096890405dcca5566b

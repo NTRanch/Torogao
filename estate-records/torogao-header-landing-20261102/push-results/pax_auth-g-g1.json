@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit ed1f6a41 -> ed1f6a41 [EXACT] AUTH-G G1: game core verbs, tick skeleton, TG-GAME refusal classes",
+  "BRANCH pax/auth-g-g1: local ed1f6a41 -> remote ed1f6a41 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/auth-g-g1",
+   "local_tip": "ed1f6a4129fde38cdd8433ef480eddb2cdbe49cc",
+   "remote_tip": "ed1f6a4129fde38cdd8433ef480eddb2cdbe49cc",
+   "exact": true
+  }
+ ]
+}

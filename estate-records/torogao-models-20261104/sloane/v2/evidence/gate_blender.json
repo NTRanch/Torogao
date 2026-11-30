@@ -1,0 +1,339 @@
+{
+ "agreement": {
+  "blend_bones": 54,
+  "glb_body_match": false,
+  "glb_bones": 54,
+  "record_body_faces": 4302,
+  "record_body_verts": 3084,
+  "record_bones": 54
+ },
+ "blend_census": {
+  "objects": {
+   "Armature": {
+    "bone_names": [
+     "mixamorig:Hips",
+     "mixamorig:Spine",
+     "mixamorig:Spine1",
+     "mixamorig:Spine2",
+     "mixamorig:Neck",
+     "mixamorig:Head",
+     "mixamorig:LeftEye",
+     "mixamorig:RightEye",
+     "mixamorig:LeftShoulder",
+     "mixamorig:LeftArm",
+     "mixamorig:LeftForeArm",
+     "mixamorig:LeftHand",
+     "mixamorig:LeftHandThumb1",
+     "mixamorig:LeftHandThumb2",
+     "mixamorig:LeftHandThumb3",
+     "mixamorig:LeftHandIndex1",
+     "mixamorig:LeftHandIndex2",
+     "mixamorig:LeftHandIndex3",
+     "mixamorig:LeftHandMiddle1",
+     "mixamorig:LeftHandMiddle2",
+     "mixamorig:LeftHandMiddle3",
+     "mixamorig:LeftHandRing1",
+     "mixamorig:LeftHandRing2",
+     "mixamorig:LeftHandRing3",
+     "mixamorig:LeftHandPinky1",
+     "mixamorig:LeftHandPinky2",
+     "mixamorig:LeftHandPinky3",
+     "mixamorig:RightShoulder",
+     "mixamorig:RightArm",
+     "mixamorig:RightForeArm",
+     "mixamorig:RightHand",
+     "mixamorig:RightHandThumb1",
+     "mixamorig:RightHandThumb2",
+     "mixamorig:RightHandThumb3",
+     "mixamorig:RightHandIndex1",
+     "mixamorig:RightHandIndex2",
+     "mixamorig:RightHandIndex3",
+     "mixamorig:RightHandMiddle1",
+     "mixamorig:RightHandMiddle2",
+     "mixamorig:RightHandMiddle3",
+     "mixamorig:RightHandRing1",
+     "mixamorig:RightHandRing2",
+     "mixamorig:RightHandRing3",
+     "mixamorig:RightHandPinky1",
+     "mixamorig:RightHandPinky2",
+     "mixamorig:RightHandPinky3",
+     "mixamorig:LeftUpLeg",
+     "mixamorig:LeftLeg",
+     "mixamorig:LeftFoot",
+     "mixamorig:LeftToeBase",
+     "mixamorig:RightUpLeg",
+     "mixamorig:RightLeg",
+     "mixamorig:RightFoot",
+     "mixamorig:RightToeBase"
+    ],
+    "bones": 54
+   },
+   "Sloane_Body": {
+    "materials": [
+     "Skin",
+     "Lip",
+     "Sclera",
+     "Iris",
+     "Pupil",
+     "Heart",
+     "Lash",
+     "Brow",
+     "Teeth",
+     "Mouth",
+     "Shoe"
+    ],
+    "polys": 4302,
+    "shape_keys": [
+     "Basis",
+     "Fac_Eye_Close",
+     "Fac_Eye_L_Open",
+     "Fac_Eye_R_Open",
+     "Fac_Eye_L_Wink",
+     "Fac_Eye_R_Wink",
+     "Fac_Eye_HalfClose",
+     "Fac_Eye_Sad",
+     "Fac_Eye_Angry",
+     "Fac_Eye_MidUp",
+     "Fac_Eye_MidDown",
+     "Fac_Eye_LowlidUp",
+     "Fac_Ebr_Up",
+     "Fac_Ebr_Down",
+     "Fac_Ebr_Angry",
+     "Fac_Ebr_Sad",
+     "Fac_Ebr_Relax",
+     "Fac_Mth_Aa",
+     "Fac_Mth_Ii",
+     "Fac_Mth_Uu",
+     "Fac_Mth_Ee",
+     "Fac_Mth_Oo",
+     "Fac_Mth_Talk",
+     "Fac_Mth_Laugh",
+     "Fac_Mth_Shout",
+     "Fac_Mth_Triangle",
+     "Fac_Mth_Smile",
+     "Fac_Mth_Open",
+     "Fac_Mth_L_Up",
+     "Fac_Mth_L_Down",
+     "Fac_Mth_L_In",
+     "Fac_Mth_L_Out",
+     "Fac_Mth_R_Up",
+     "Fac_Mth_R_Down",
+     "Fac_Mth_R_In",
+     "Fac_Mth_R_Out",
+     "Fac_Pupil_Heart"
+    ],
+    "vertex_groups": 54,
+    "verts": 3084
+   },
+   "Sloane_Hair": {
+    "materials": [
+     "Hair"
+    ],
+    "polys": 580,
+    "shape_keys": [],
+    "vertex_groups": 2,
+    "verts": 605
+   },
+   "Sloane_Outfit": {
+    "materials": [
+     "Cream",
+     "Jacket",
+     "Collar",
+     "Mala"
+    ],
+    "polys": 746,
+    "shape_keys": [],
+    "vertex_groups": 13,
+    "verts": 691
+   },
+   "Sloane_OutfitEnd": {
+    "materials": [
+     "DressS",
+     "Collar",
+     "Mala"
+    ],
+    "polys": 1154,
+    "shape_keys": [],
+    "vertex_groups": 7,
+    "verts": 833
+   }
+  },
+  "total_polys": 6782,
+  "total_verts": 5213
+ },
+ "bust_face_frac_est": 0.325,
+ "channel_depth": {
+  "blink_crop_diff_frac": 0.747,
+  "eye_crops": [
+   [
+    592,
+    688,
+    979,
+    1075
+   ],
+   [
+    335,
+    431,
+    979,
+    1075
+   ]
+  ],
+  "gaze_centroid_shift_px": 27.72,
+  "headturn_changed_px_frac": 0.2266,
+  "iris_occlusion_ratio": 0.8961,
+  "iris_px_blink": 175,
+  "iris_px_neutral": 1684,
+  "lash_row_blink": 1031.2025272241626,
+  "lash_row_neutral": 1027.157894736842,
+  "lash_travel_px": 4.04,
+  "white_occlusion_ratio": 1.0,
+  "white_px_blink": 0,
+  "white_px_neutral": 3308
+ },
+ "glb_census": {
+  "objects": {
+   "Armature": {
+    "bone_names": [
+     "mixamorig:Hips",
+     "mixamorig:LeftUpLeg",
+     "mixamorig:LeftLeg",
+     "mixamorig:LeftFoot",
+     "mixamorig:LeftToeBase",
+     "mixamorig:RightUpLeg",
+     "mixamorig:RightLeg",
+     "mixamorig:RightFoot",
+     "mixamorig:RightToeBase",
+     "mixamorig:Spine",
+     "mixamorig:Spine1",
+     "mixamorig:Spine2",
+     "mixamorig:LeftShoulder",
+     "mixamorig:LeftArm",
+     "mixamorig:LeftForeArm",
+     "mixamorig:LeftHand",
+     "mixamorig:LeftHandIndex1",
+     "mixamorig:LeftHandIndex2",
+     "mixamorig:LeftHandIndex3",
+     "mixamorig:LeftHandMiddle1",
+     "mixamorig:LeftHandMiddle2",
+     "mixamorig:LeftHandMiddle3",
+     "mixamorig:LeftHandPinky1",
+     "mixamorig:LeftHandPinky2",
+     "mixamorig:LeftHandPinky3",
+     "mixamorig:LeftHandRing1",
+     "mixamorig:LeftHandRing2",
+     "mixamorig:LeftHandRing3",
+     "mixamorig:LeftHandThumb1",
+     "mixamorig:LeftHandThumb2",
+     "mixamorig:LeftHandThumb3",
+     "mixamorig:Neck",
+     "mixamorig:Head",
+     "mixamorig:LeftEye",
+     "mixamorig:RightEye",
+     "mixamorig:RightShoulder",
+     "mixamorig:RightArm",
+     "mixamorig:RightForeArm",
+     "mixamorig:RightHand",
+     "mixamorig:RightHandIndex1",
+     "mixamorig:RightHandIndex2",
+     "mixamorig:RightHandIndex3",
+     "mixamorig:RightHandMiddle1",
+     "mixamorig:RightHandMiddle2",
+     "mixamorig:RightHandMiddle3",
+     "mixamorig:RightHandPinky1",
+     "mixamorig:RightHandPinky2",
+     "mixamorig:RightHandPinky3",
+     "mixamorig:RightHandRing1",
+     "mixamorig:RightHandRing2",
+     "mixamorig:RightHandRing3",
+     "mixamorig:RightHandThumb1",
+     "mixamorig:RightHandThumb2",
+     "mixamorig:RightHandThumb3"
+    ],
+    "bones": 54
+   },
+   "Icosphere": {
+    "materials": [],
+    "polys": 80,
+    "shape_keys": [],
+    "vertex_groups": 0,
+    "verts": 42
+   },
+   "Sloane_Body": {
+    "materials": [
+     "ExportVC"
+    ],
+    "polys": 5604,
+    "shape_keys": [
+     "Basis",
+     "Fac_Eye_Close",
+     "Fac_Eye_L_Open",
+     "Fac_Eye_R_Open",
+     "Fac_Eye_L_Wink",
+     "Fac_Eye_R_Wink",
+     "Fac_Eye_HalfClose",
+     "Fac_Eye_Sad",
+     "Fac_Eye_Angry",
+     "Fac_Eye_MidUp",
+     "Fac_Eye_MidDown",
+     "Fac_Eye_LowlidUp",
+     "Fac_Ebr_Up",
+     "Fac_Ebr_Down",
+     "Fac_Ebr_Angry",
+     "Fac_Ebr_Sad",
+     "Fac_Ebr_Relax",
+     "Fac_Mth_Aa",
+     "Fac_Mth_Ii",
+     "Fac_Mth_Uu",
+     "Fac_Mth_Ee",
+     "Fac_Mth_Oo",
+     "Fac_Mth_Talk",
+     "Fac_Mth_Laugh",
+     "Fac_Mth_Shout",
+     "Fac_Mth_Triangle",
+     "Fac_Mth_Smile",
+     "Fac_Mth_Open",
+     "Fac_Mth_L_Up",
+     "Fac_Mth_L_Down",
+     "Fac_Mth_L_In",
+     "Fac_Mth_L_Out",
+     "Fac_Mth_R_Up",
+     "Fac_Mth_R_Down",
+     "Fac_Mth_R_In",
+     "Fac_Mth_R_Out",
+     "Fac_Pupil_Heart"
+    ],
+    "vertex_groups": 54,
+    "verts": 13903
+   },
+   "Sloane_Hair": {
+    "materials": [
+     "Hair"
+    ],
+    "polys": 1072,
+    "shape_keys": [],
+    "vertex_groups": 54,
+    "verts": 2032
+   },
+   "Sloane_Outfit": {
+    "materials": [
+     "ExportVC"
+    ],
+    "polys": 1108,
+    "shape_keys": [],
+    "vertex_groups": 54,
+    "verts": 2596
+   },
+   "Sloane_OutfitEnd": {
+    "materials": [
+     "ExportVC"
+    ],
+    "polys": 1420,
+    "shape_keys": [],
+    "vertex_groups": 54,
+    "verts": 3628
+   }
+  },
+  "total_polys": 9284,
+  "total_verts": 22201
+ }
+}
