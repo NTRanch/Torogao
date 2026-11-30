@@ -16,6 +16,12 @@
 //! failure, so the reported error is deterministic. Nothing is
 //! repaired, dropped, or clamped here — invalid input is a
 //! typed [`ClipError`], per the loud-error law.
+//!
+//! Rung H6 (2026-11-29): shader sources are additionally
+//! parsed and validated by Naga in the validation path, and
+//! a frozen document whose clip carries shaders records each
+//! module's SPIR-V hash in its freeze block (`shader_spirv`),
+//! compiled by the pinned Naga SPIR-V writer.
 
 use std::fmt;
 
@@ -358,6 +364,21 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
                 ),
             ));
         }
+        // Rung H6: a freeze block that carries a `shader_spirv`
+        // list holds it to exact reproduction from the shader
+        // sources (module names and SPIR-V hashes, in document
+        // order), recomputed through Naga end to end. A missing
+        // list is a legacy (pre-H6) freeze and reads as before;
+        // a present one that does not reproduce refuses.
+        if let Some(recorded_spirv) = freeze.get("shader_spirv") {
+            let expected = shader_spirv_field(doc)?;
+            if expected.as_ref() != Some(recorded_spirv) {
+                return Err(ClipError::new(
+                    "TG-CLIP-FREEZE-SPIRV-MISMATCH",
+                    "freeze.shader_spirv does not reproduce from the shader sources",
+                ));
+            }
+        }
         Some(recorded)
     } else {
         None
@@ -415,11 +436,22 @@ pub fn freeze_document(doc: &Value, compiler: &str, band: &str) -> ClipResult<Va
     }
     let mut frozen_doc = doc.clone();
     let hash = freeze_hash(&frozen_doc);
-    let freeze = serde_json::json!({
+    let mut freeze = serde_json::json!({
         "band": band,
         "compiler": compiler,
         "sha256": hash,
     });
+    // Rung H6: a clip carrying shaders freezes with each
+    // module's SPIR-V hash recorded in the freeze block. The
+    // field is additive — the freeze hash does not cover the
+    // freeze block, and shader-less freezes are byte-identical
+    // to the pre-H6 form.
+    if let Some(entries) = shader_spirv_field(&frozen_doc)? {
+        freeze
+            .as_object_mut()
+            .expect("the freeze block is an object")
+            .insert("shader_spirv".to_string(), entries);
+    }
     frozen_doc
         .as_object_mut()
         .expect("validated as an object")
@@ -891,6 +923,105 @@ fn wgsl_uniform_identifiers(source: &str) -> Vec<String> {
     found
 }
 
+/// Parses WGSL source with Naga and validates the module
+/// (Rung H6). The pre-H6 validator read shader source only
+/// through the `var<uniform>` substring scan, so WGSL that
+/// declared the right uniforms but did not parse — or did
+/// not type-check — passed. A Naga refusal is the typed
+/// refusal `TG-CLIP-SHADER-NAGA`, carrying Naga's diagnostic.
+fn naga_validate(source: &str) -> ClipResult<(naga::Module, naga::valid::ModuleInfo)> {
+    let module = naga::front::wgsl::parse_str(source).map_err(|error| {
+        ClipError::new(
+            "TG-CLIP-SHADER-NAGA",
+            format!("shader source does not parse as WGSL: {error}"),
+        )
+    })?;
+    // The validator runs with every flag except BINDINGS and
+    // STRUCT_LAYOUTS. Those two measure deployment properties
+    // this format deliberately does not carry in source: a
+    // module's uniforms are bound by name under the closed
+    // contract (the renderer assigns groups and bindings at
+    // composition), and host-shareable buffer layout is a
+    // property of the composed pipeline, not of a source
+    // fragment. Measured on the golden module (2026-11-29):
+    // under all() the golden itself refuses — `tick` has no
+    // binding (BINDINGS) and `array<f32, 32>` is not a
+    // host-shareable uniform stride (STRUCT_LAYOUTS) — while
+    // the semantic flags (expressions, blocks, control-flow
+    // uniformity, constants) accept it and the SPIR-V writer
+    // emits deterministically. Deviation from the H6 design
+    // note, which named all(): recorded in FORMATS.md.
+    let flags = naga::valid::ValidationFlags::all()
+        - naga::valid::ValidationFlags::BINDINGS
+        - naga::valid::ValidationFlags::STRUCT_LAYOUTS;
+    let info = naga::valid::Validator::new(flags, naga::valid::Capabilities::all())
+        .validate(&module)
+        .map_err(|error| {
+            ClipError::new(
+                "TG-CLIP-SHADER-NAGA",
+                format!("shader source fails Naga validation: {error}"),
+            )
+        })?;
+    Ok((module, info))
+}
+
+/// The SPIR-V hash of one shader module's source: Naga parse
+/// and validation, SPIR-V emission by the pinned writer
+/// (naga 30.0.2, default options), and the SHA-256 of the
+/// emitted words as a little-endian u32 byte stream. The
+/// hash is defined only across that pinned writer version;
+/// a Naga upgrade is a format event (FORMATS.md,
+/// torogao-motion-clip/2).
+pub fn shader_spirv_sha256(source: &str) -> ClipResult<String> {
+    let (module, info) = naga_validate(source)?;
+    let words =
+        naga::back::spv::write_vec(&module, &info, &naga::back::spv::Options::default(), None)
+            .map_err(|error| {
+                ClipError::new(
+                    "TG-CLIP-SHADER-NAGA",
+                    format!("SPIR-V emission failed: {error}"),
+                )
+            })?;
+    let mut bytes = Vec::with_capacity(words.len() * 4);
+    for word in words {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    let digest = Sha256::digest(&bytes);
+    let mut hex = String::with_capacity(64);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    Ok(hex)
+}
+
+/// The `shader_spirv` freeze field for a document: one
+/// `{module, sha256}` record per shader module, in document
+/// order, or `None` when the clip carries no shader modules.
+fn shader_spirv_field(doc: &Value) -> ClipResult<Option<Value>> {
+    let Some(modules) = doc.get("shaders").and_then(Value::as_array) else {
+        return Ok(None);
+    };
+    if modules.is_empty() {
+        return Ok(None);
+    }
+    let mut entries = Vec::with_capacity(modules.len());
+    for (index, module) in modules.iter().enumerate() {
+        let context = format!("shader module {index}");
+        let module = module.as_object().ok_or_else(|| {
+            ClipError::new("TG-CLIP-WRONG-TYPE", format!("{context} is not an object"))
+        })?;
+        let name = required_string(module, "name", CLIP_NAME_BYTES_MAX)
+            .map_err(|error| prefix(error, &context))?;
+        let source = required_string(module, "source", CLIP_SHADER_SOURCE_BYTES_MAX)
+            .map_err(|error| prefix(error, &context))?;
+        entries.push(serde_json::json!({
+            "module": name,
+            "sha256": shader_spirv_sha256(&source)?,
+        }));
+    }
+    Ok(Some(Value::Array(entries)))
+}
+
 fn validate_shader_module(
     module: &Value,
     index: usize,
@@ -1004,6 +1135,13 @@ fn validate_shader_module(
             ));
         }
     }
+
+    // Rung H6, after every contract check above (contract
+    // errors keep their codes and precedence): Naga parses
+    // and validates the source itself, so WGSL that merely
+    // declares the right uniforms but does not parse or
+    // type-check refuses here.
+    naga_validate(&source).map_err(|error| prefix(error, &context))?;
     Ok(name)
 }
 
@@ -1066,6 +1204,97 @@ mod tests {
         assert_eq!(
             refused.expect_err("auto must refuse").code(),
             "TG-CLIP-UNRESOLVED-TANGENT"
+        );
+    }
+
+    fn shader_working() -> Value {
+        let mut doc = minimal_working();
+        doc["channels"]
+            .as_array_mut()
+            .expect("channels is an array")
+            .push(serde_json::json!({
+                "target": {"kind": "parameter", "name": "Flutter", "property": "value"},
+                "keys": [
+                    {"frame": 0, "value": 0.25, "interp": "linear"},
+                    {"frame": 24, "value": 0.25, "interp": "step"}
+                ]
+            }));
+        doc["shaders"] = serde_json::json!([{
+            "name": "hair_flutter",
+            "hook": "post_skin_displacement",
+            "uniforms": [
+                {"name": "tick", "type": "u32"},
+                {"name": "param:Flutter", "type": "f32"}
+            ],
+            "source": "var<uniform> tick: u32;\nvar<uniform> param_Flutter: f32;\nfn flutter_phase() -> f32 {\n  return f32(tick % 48u) / 48.0 * param_Flutter;\n}\n"
+        }]);
+        doc
+    }
+
+    #[test]
+    fn naga_refuses_wgsl_that_only_declares_the_right_uniforms() {
+        // The planted-bad control at unit scale: every
+        // `var<uniform>` declaration matches the contract, but
+        // the function body reads an identifier that does not
+        // exist. The pre-H6 substring scan passed this shape.
+        let mut doc = shader_working();
+        doc["shaders"][0]["source"] = serde_json::json!(
+            "var<uniform> tick: u32;\nvar<uniform> param_Flutter: f32;\nfn flutter_phase() -> f32 {\n  return f32(tick % 48u) / 48.0 * param_Fluter;\n}\n"
+        );
+        let refused = validate_document(&doc);
+        assert_eq!(
+            refused
+                .expect_err("undeclared identifier must refuse")
+                .code(),
+            "TG-CLIP-SHADER-NAGA"
+        );
+    }
+
+    #[test]
+    fn freeze_records_the_spirv_hash_and_it_reproduces() {
+        let frozen = freeze_document(&shader_working(), "test-compiler 0", "tier2-1e-6")
+            .expect("the shader document freezes");
+        let entries = frozen["freeze"]["shader_spirv"]
+            .as_array()
+            .expect("the freeze carries the SPIR-V list");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["module"], "hair_flutter");
+        let hash = entries[0]["sha256"].as_str().expect("hash is a string");
+        assert_eq!(hash.len(), 64);
+        assert!(
+            hash.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        );
+        // Deterministic: a second freeze is byte-identical.
+        let refrozen = freeze_document(&shader_working(), "test-compiler 0", "tier2-1e-6")
+            .expect("freezes again");
+        assert_eq!(to_d_json(&frozen), to_d_json(&refrozen));
+        // And the frozen document validates against itself.
+        validate_document(&frozen).expect("the frozen document validates");
+    }
+
+    #[test]
+    fn a_legacy_freeze_without_spirv_still_validates() {
+        let mut frozen =
+            freeze_document(&shader_working(), "test-compiler 0", "tier2-1e-6").expect("freezes");
+        frozen["freeze"]
+            .as_object_mut()
+            .expect("the freeze block is an object")
+            .remove("shader_spirv");
+        validate_document(&frozen).expect("the legacy freeze validates");
+    }
+
+    #[test]
+    fn a_tampered_spirv_hash_refuses() {
+        let mut frozen =
+            freeze_document(&shader_working(), "test-compiler 0", "tier2-1e-6").expect("freezes");
+        frozen["freeze"]["shader_spirv"][0]["sha256"] = serde_json::json!("0".repeat(64));
+        let refused = validate_document(&frozen);
+        assert_eq!(
+            refused
+                .expect_err("a tampered SPIR-V hash must refuse")
+                .code(),
+            "TG-CLIP-FREEZE-SPIRV-MISMATCH"
         );
     }
 
