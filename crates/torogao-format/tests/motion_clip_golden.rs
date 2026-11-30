@@ -144,7 +144,7 @@ fn loop_golden_carries_its_loop_range() {
 }
 
 /// The deliberately malformed set: (stem, expected code).
-const MALFORMED: [(&str, &str); 12] = [
+const MALFORMED: [(&str, &str); 13] = [
     ("float-frame", "TG-CLIP-FLOAT-FRAME"),
     ("frame-order", "TG-CLIP-FRAME-ORDER"),
     ("stray-tangent", "TG-CLIP-TANGENT-STRAY"),
@@ -157,6 +157,7 @@ const MALFORMED: [(&str, &str); 12] = [
     ("source-undeclared", "TG-CLIP-UNDECLARED-UNIFORM"),
     ("unresolved-tangent", "TG-CLIP-UNRESOLVED-TANGENT"),
     ("freeze-mismatch", "TG-CLIP-FREEZE-MISMATCH"),
+    ("naga-invalid", "TG-CLIP-SHADER-NAGA"),
 ];
 
 #[test]
