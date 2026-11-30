@@ -673,8 +673,7 @@ fn parse_skinning(
             "duplicate ai.qompass.torogao.skinning section",
         ));
     }
-    let malformed =
-        |why: String| RigError::new("TRG-EXT-001", format!("skinning payload: {why}"));
+    let malformed = |why: String| RigError::new("TRG-EXT-001", format!("skinning payload: {why}"));
     let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
     let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
     let doc = doc
@@ -804,13 +803,11 @@ fn parse_skinning(
                         "part '{part_name}' vertex {vertex} names bone '{bone_name}' twice"
                     )));
                 }
-                let weight = pair[1]
-                    .as_f64()
-                    .ok_or_else(|| {
-                        malformed(format!(
-                            "part '{part_name}' vertex {vertex} weight is not a number"
-                        ))
-                    })? as f32;
+                let weight = pair[1].as_f64().ok_or_else(|| {
+                    malformed(format!(
+                        "part '{part_name}' vertex {vertex} weight is not a number"
+                    ))
+                })? as f32;
                 if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
                     return Err(malformed(format!(
                         "part '{part_name}' vertex {vertex} weight {weight} is outside [0, 1]"
@@ -909,8 +906,7 @@ fn parse_part_sets(
             "duplicate ai.qompass.torogao.part-sets section",
         ));
     }
-    let malformed =
-        |why: String| RigError::new("TRG-EXT-001", format!("part-sets payload: {why}"));
+    let malformed = |why: String| RigError::new("TRG-EXT-001", format!("part-sets payload: {why}"));
     let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
     if let Some(group) = duplicate_select_key(text) {
         return Err(RigError::new(
@@ -960,7 +956,9 @@ fn parse_part_sets(
             .ok_or_else(|| {
                 RigError::new(
                     "TRG-EXT-002",
-                    format!("part-set collection '{name}' selector param '{selector_name}' not found"),
+                    format!(
+                        "part-set collection '{name}' selector param '{selector_name}' not found"
+                    ),
                 )
             })?;
         if params[selector].is_vec2 {
@@ -1121,9 +1119,9 @@ fn parse_part_sets(
 fn duplicate_select_key(text: &str) -> Option<String> {
     #[derive(PartialEq)]
     enum ObjState {
-        AwaitingKey,
-        AwaitingValue,
-        AwaitingComma,
+        Key,
+        Value,
+        Comma,
     }
     struct ObjFrame {
         select: bool,
@@ -1161,18 +1159,18 @@ fn duplicate_select_key(text: &str) -> Option<String> {
                 let token = read_string(&mut i);
                 if let Some(Frame::Obj(frame)) = stack.last_mut() {
                     match frame.state {
-                        ObjState::AwaitingKey => {
+                        ObjState::Key => {
                             if frame.select && frame.keys.contains(&token) {
                                 return Some(token);
                             }
                             frame.keys.push(token.clone());
                             frame.current_key = Some(token);
-                            frame.state = ObjState::AwaitingValue;
+                            frame.state = ObjState::Value;
                         }
-                        ObjState::AwaitingValue => {
-                            frame.state = ObjState::AwaitingComma;
+                        ObjState::Value => {
+                            frame.state = ObjState::Comma;
                         }
-                        ObjState::AwaitingComma => {}
+                        ObjState::Comma => {}
                     }
                 }
             }
@@ -1180,12 +1178,12 @@ fn duplicate_select_key(text: &str) -> Option<String> {
                 let select = matches!(
                     stack.last(),
                     Some(Frame::Obj(frame))
-                        if frame.state == ObjState::AwaitingValue
+                        if frame.state == ObjState::Value
                             && frame.current_key.as_deref() == Some("select")
                 );
                 stack.push(Frame::Obj(ObjFrame {
                     select,
-                    state: ObjState::AwaitingKey,
+                    state: ObjState::Key,
                     keys: Vec::new(),
                     current_key: None,
                 }));
@@ -1198,28 +1196,30 @@ fn duplicate_select_key(text: &str) -> Option<String> {
             b'}' | b']' => {
                 stack.pop();
                 if let Some(Frame::Obj(frame)) = stack.last_mut() {
-                    if frame.state == ObjState::AwaitingValue {
-                        frame.state = ObjState::AwaitingComma;
+                    if frame.state == ObjState::Value {
+                        frame.state = ObjState::Comma;
                     }
                 }
                 i += 1;
             }
             b',' => {
                 if let Some(Frame::Obj(frame)) = stack.last_mut() {
-                    if frame.state == ObjState::AwaitingComma {
-                        frame.state = ObjState::AwaitingKey;
+                    if frame.state == ObjState::Comma {
+                        frame.state = ObjState::Key;
                     }
                 }
                 i += 1;
             }
             b'0'..=b'9' | b'-' | b't' | b'f' | b'n' => {
                 // A scalar value token: consume to a delimiter.
-                while i < bytes.len() && !matches!(bytes[i], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+                while i < bytes.len()
+                    && !matches!(bytes[i], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r')
+                {
                     i += 1;
                 }
                 if let Some(Frame::Obj(frame)) = stack.last_mut() {
-                    if frame.state == ObjState::AwaitingValue {
-                        frame.state = ObjState::AwaitingComma;
+                    if frame.state == ObjState::Value {
+                        frame.state = ObjState::Comma;
                     }
                 }
             }

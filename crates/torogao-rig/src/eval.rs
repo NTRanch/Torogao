@@ -250,11 +250,7 @@ impl Evaluator {
             Some(skin) => skin
                 .bones
                 .iter()
-                .map(|&bone| {
-                    evaluator.absolute[bone]
-                        .inverse()
-                        .unwrap_or(Mat4::IDENTITY)
-                })
+                .map(|&bone| evaluator.absolute[bone].inverse().unwrap_or(Mat4::IDENTITY))
                 .collect(),
             None => Vec::new(),
         };
