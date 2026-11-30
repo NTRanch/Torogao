@@ -126,6 +126,78 @@ pub fn ring_box(width: f32, height: f32, depth: f32, rings: usize) -> (Vec<[f32;
     (positions, indices)
 }
 
+/// A pair of vertical open tubes — two legs — with authored
+/// radial normals. Stands in for thin limbs in transfer
+/// controls: a stance offset between base and donor larger
+/// than the tube diameter is the case that collapses
+/// nearest-vertex transfer. Vertex layout is tube-major,
+/// then ring, then segment: vertex (tube, ring, segment) is
+/// at index `((tube * rings) + ring) * segments + segment`.
+/// Tube 0 is centred at x = -centre_x, tube 1 at +centre_x.
+pub fn tube_pair(
+    centre_x: f32,
+    radius: f32,
+    height: f32,
+    rings: usize,
+    segments: usize,
+) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
+    assert!(
+        rings >= 2 && segments >= 3,
+        "a tube pair needs rings >= 2 and segments >= 3"
+    );
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut indices = Vec::new();
+    for tube in 0..2 {
+        let cx = if tube == 0 { -centre_x } else { centre_x };
+        let base = positions.len() as u32;
+        for ring in 0..rings {
+            let y = height * ring as f32 / (rings - 1) as f32;
+            for segment in 0..segments {
+                let angle = std::f32::consts::TAU * segment as f32 / segments as f32;
+                let (sin, cos) = angle.sin_cos();
+                positions.push([cx + radius * cos, y, radius * sin]);
+                normals.push([cos, 0.0, sin]);
+            }
+        }
+        for ring in 0..rings - 1 {
+            for segment in 0..segments {
+                let next = (segment + 1) % segments;
+                let a = base + (ring * segments + segment) as u32;
+                let b = base + (ring * segments + next) as u32;
+                let c = base + ((ring + 1) * segments + segment) as u32;
+                let d = base + ((ring + 1) * segments + next) as u32;
+                indices.extend_from_slice(&[a, c, b, b, c, d]);
+            }
+        }
+    }
+    (positions, normals, indices)
+}
+
+/// Cross-section of one tube ring in the x–z plane: shoelace
+/// area (absolute) and the x/z extents, over the ring's
+/// vertices in segment order starting at `ring_start`.
+pub fn ring_cross_section(
+    positions: &[[f32; 3]],
+    ring_start: usize,
+    segments: usize,
+) -> (f32, f32, f32) {
+    let ring = &positions[ring_start..ring_start + segments];
+    let mut twice_area = 0.0f32;
+    let (mut min_x, mut max_x) = (f32::INFINITY, f32::NEG_INFINITY);
+    let (mut min_z, mut max_z) = (f32::INFINITY, f32::NEG_INFINITY);
+    for i in 0..segments {
+        let p = ring[i];
+        let q = ring[(i + 1) % segments];
+        twice_area += p[0] * q[2] - q[0] * p[2];
+        min_x = min_x.min(p[0]);
+        max_x = max_x.max(p[0]);
+        min_z = min_z.min(p[2]);
+        max_z = max_z.max(p[2]);
+    }
+    (0.5 * twice_area.abs(), max_x - min_x, max_z - min_z)
+}
+
 fn joint_direction(name: &str) -> [f32; 3] {
     let left = name.starts_with("Left");
     let sign: f32 = if left { 1.0 } else { -1.0 };
