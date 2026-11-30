@@ -675,6 +675,33 @@ pub struct SoftbodyRegion {
     /// The region's firmness scalar in [0, 1] (authored per
     /// character; the firmness-preset surface).
     pub firmness: f32,
+    /// The region's PSD (pose-space deformation) links: the
+    /// tranche-2 contact-morph binding (PLAN SS9.2, adopted).
+    /// Additive inside declaration version 1; absent means the
+    /// region has no contact morphs and its PSD weights read 0.
+    pub psd: Option<PsdLink>,
+}
+
+/// One region's PSD links (tranche 2): the authored morphs the
+/// measured contact depth drives, per contact family, and the
+/// per-family depth envelope each morph was authored at.
+/// `weight = clamp(measured_depth / max_depth)` per family;
+/// depth beyond the envelope clamps the weight at 1 and the
+/// excess is reported, never silently absorbed (see
+/// `softbody::psd_weights`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PsdLink {
+    /// Press-family morph name (sphere/capsule contact), as
+    /// named in the carrier's morph target list.
+    pub press_morph: Option<String>,
+    /// Seat-family morph name (plane contact).
+    pub seat_morph: Option<String>,
+    /// Press envelope: the indentation depth, metres, the
+    /// press morph was authored at (weight 1).
+    pub press_max_depth_m: f32,
+    /// Seat envelope: the plane penetration depth, metres,
+    /// the seat morph was authored at (weight 1).
+    pub seat_max_depth_m: f32,
 }
 
 /// One collider in a collider group. Colliders ride posed
