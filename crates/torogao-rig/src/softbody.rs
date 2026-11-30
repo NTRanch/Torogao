@@ -2083,38 +2083,110 @@ fn push_out_of_sphere(point: Vec3, center: Vec3, radius: f32) -> (Vec3, f32) {
     (center.add(d.normalize().mul(radius)), radius - dist)
 }
 
+/// A step-response measurement against the trace's own measured
+/// equilibrium (F3 instrument, 2026-11-30). The historical
+/// instrument measured axial error against the authored kinematic
+/// rest position, which a chain whose equilibrium is displaced
+/// (gravity sag, collider push-out) can never reach: such traces
+/// read "never settles" while sitting at a constant offset with
+/// zero tail variance. This instrument generalises the settled-
+/// window convention already used by `calibrate_rest` and by the
+/// admitted-rig clip harness.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StepResponse {
+    /// Largest excursion past the equilibrium along the step
+    /// axis, as a percentage of the step size.
+    pub overshoot_pct: f32,
+    /// First index after which the axial error vs equilibrium
+    /// stays within the band for the remainder of the trace
+    /// (the trace length when it never settles).
+    pub settle_steps: usize,
+    /// Component-wise mean of the trace over its final
+    /// `STEP_RESPONSE_WINDOW` ticks.
+    pub equilibrium: Vec3,
+    /// Standard deviation (mm) of the axial coordinate over the
+    /// equilibrium window.
+    pub tail_std_mm: f32,
+    /// Honesty field: the equilibrium window is actually settled
+    /// (tail std within half the settle band). When false,
+    /// `settle_steps` is the trace length and the trace was
+    /// still moving — distinguishable from a wrong target.
+    pub equilibrium_stable: bool,
+}
+
+/// Settled-window length (ticks) for the step-response
+/// equilibrium, matching the `calibrate_rest` convention.
+pub const STEP_RESPONSE_WINDOW: usize = 60;
+
+/// Settle band for the step-response instrument: the larger of
+/// 2% of the step (continuity with the historical instrument)
+/// and an absolute 0.5 mm floor, so small steps do not demand
+/// sub-noise precision from an f32 solver.
+pub fn step_response_band(step_size: f32) -> f32 {
+    (0.02 * step_size).max(0.0005)
+}
+
 /// Measure a step response: given a tip position trace after a
-/// step displacement of `step_size` along `axis`, with the tip
-/// settling at `rest` (its post-step rest position), returns
-/// (overshoot_percent, settle_steps): overshoot is the largest
-/// excursion *past* rest along the axis, as a percentage of the
-/// step; settle is the first index after which the axial error
-/// stays within 2% of the step (the trace length when it never
-/// settles).
-pub fn measure_step_response(
-    trace: &[Vec3],
-    rest: Vec3,
-    axis: Vec3,
-    step_size: f32,
-) -> (f32, usize) {
+/// step displacement of `step_size` along `axis`, measure
+/// overshoot and settle against the trace's own equilibrium
+/// (mean of the final `STEP_RESPONSE_WINDOW` ticks) rather than
+/// an authored rest position. Pure function of the trace.
+pub fn measure_step_response(trace: &[Vec3], axis: Vec3, step_size: f32) -> StepResponse {
     if trace.is_empty() || step_size <= 0.0 {
-        return (0.0, 0);
+        return StepResponse {
+            overshoot_pct: 0.0,
+            settle_steps: 0,
+            equilibrium: Vec3::new(0.0, 0.0, 0.0),
+            tail_std_mm: 0.0,
+            equilibrium_stable: false,
+        };
     }
+    let window = STEP_RESPONSE_WINDOW.min(trace.len());
+    let tail = &trace[trace.len() - window..];
+    let mut equilibrium = Vec3::new(0.0, 0.0, 0.0);
+    for point in tail {
+        equilibrium = equilibrium.add(*point);
+    }
+    equilibrium = equilibrium.mul(1.0 / window as f32);
+    let eq_axial = equilibrium.dot(axis);
+    let mean_dev: f32 = tail.iter().map(|p| p.dot(axis) - eq_axial).sum::<f32>() / window as f32;
+    let var: f32 = tail
+        .iter()
+        .map(|p| {
+            let d = p.dot(axis) - eq_axial - mean_dev;
+            d * d
+        })
+        .sum::<f32>()
+        / window as f32;
+    let tail_std_mm = var.sqrt() * 1000.0;
+    let band = step_response_band(step_size);
+    let equilibrium_stable = tail_std_mm <= band * 500.0;
     let mut overshoot = 0.0f32;
     let mut settle = trace.len();
-    for (i, point) in trace.iter().enumerate() {
-        let axial = point.sub(rest).dot(axis);
-        overshoot = overshoot.max(axial);
-        if axial.abs() <= 0.02 * step_size {
-            // Candidate settle point: confirm the tail stays in.
-            let tail_ok = trace[i..]
-                .iter()
-                .all(|p| p.sub(rest).dot(axis).abs() <= 0.02 * step_size);
-            if tail_ok {
-                settle = i;
-                break;
+    if equilibrium_stable {
+        for (i, point) in trace.iter().enumerate() {
+            let axial = point.dot(axis) - eq_axial;
+            overshoot = overshoot.max(axial);
+            if axial.abs() <= band {
+                let tail_ok = trace[i..]
+                    .iter()
+                    .all(|p| (p.dot(axis) - eq_axial).abs() <= band);
+                if tail_ok {
+                    settle = i;
+                    break;
+                }
             }
         }
+    } else {
+        for point in trace {
+            overshoot = overshoot.max(point.dot(axis) - eq_axial);
+        }
     }
-    (overshoot / step_size * 100.0, settle)
+    StepResponse {
+        overshoot_pct: overshoot / step_size * 100.0,
+        settle_steps: settle,
+        equilibrium,
+        tail_std_mm,
+        equilibrium_stable,
+    }
 }

@@ -200,15 +200,17 @@ fn main() -> ExitCode {
         }
         for (r, region) in decl.regions.iter().enumerate() {
             // A freshly built sim's outputs are the rest pose.
-            let rest_tip = make_sim(&decl).region_tips(r)[0];
-            let rest_after = Vec3::new(rest_tip.x + step, rest_tip.y, rest_tip.z);
-            let (overshoot, settle) =
-                measure_step_response(&traces[r], rest_after, Vec3::new(1.0, 0.0, 0.0), step);
+            // F3 instrument (2026-11-30): equilibrium-referenced;
+            // no authored rest position is consulted.
+            let resp = measure_step_response(&traces[r], Vec3::new(1.0, 0.0, 0.0), step);
             region_reports.push(serde_json::json!({
                 "region": region.name,
                 "kind": format!("{:?}", region.kind),
-                "overshoot_pct": overshoot,
-                "settle_steps": settle,
+                "overshoot_pct": resp.overshoot_pct,
+                "settle_steps": resp.settle_steps,
+                "equilibrium": [resp.equilibrium.x, resp.equilibrium.y, resp.equilibrium.z],
+                "tail_std_mm": resp.tail_std_mm,
+                "equilibrium_stable": resp.equilibrium_stable,
             }));
         }
     }
