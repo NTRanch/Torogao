@@ -91,6 +91,7 @@ fn one_chain_region(name: &str, kind: RegionKind) -> SoftbodyRegion {
         collider_groups: Vec::new(),
         size_norm: 0.5,
         firmness: 0.5,
+        psd: None,
     }
 }
 
@@ -687,4 +688,145 @@ fn evaluator_impulse_api_refuses_by_name() {
     assert_eq!(err.code, "TRG-EVAL-003", "{err}");
     assert!(ev.softbody_region_state("buttock").is_some());
     assert!(ev.softbody_region_state("nope").is_none());
+}
+// ----------------------------------------------------------------
+// PSD links (tranche 2, PLAN SS9.2 binding)
+// ----------------------------------------------------------------
+
+use torogao_rig::model::PsdLink;
+use torogao_rig::softbody::{psd_weights, validate_psd_morphs};
+
+fn psd_payload() -> Vec<u8> {
+    br#"{"version":1,"regions":[
+        {"name":"breast_l","kind":"breast",
+         "chains":[{"name":"c","joints":["Breast_L_1"],"end_offset":[0,-0.04,0.015]}],
+         "psd":{"press_morph":"SB_Breast_L_Press","press_max_depth_m":0.045,
+                "seat_morph":"SB_Breast_L_Seat","seat_max_depth_m":0.03}}]}"#
+        .to_vec()
+}
+
+#[test]
+fn psd_block_parses_and_absent_block_stays_none() {
+    let decl = parse_softbody_payload(&psd_payload()).expect("psd payload parses");
+    let link = decl.regions[0].psd.as_ref().expect("psd link present");
+    assert_eq!(link.press_morph.as_deref(), Some("SB_Breast_L_Press"));
+    assert_eq!(link.seat_morph.as_deref(), Some("SB_Breast_L_Seat"));
+    assert_eq!(link.press_max_depth_m, 0.045);
+    assert_eq!(link.seat_max_depth_m, 0.03);
+
+    // Additivity: a tranche-1 payload without the block parses
+    // exactly as before, with no link.
+    let plain = br#"{"version":1,"regions":[
+        {"name":"breast_l","kind":"breast",
+         "chains":[{"name":"c","joints":["Breast_L_1"],"end_offset":[0,-0.04,0.015]}]}]}"#;
+    let decl = parse_softbody_payload(plain).expect("plain payload parses");
+    assert!(decl.regions[0].psd.is_none());
+}
+
+#[test]
+fn psd_block_refuses_bad_envelope_and_empty_block() {
+    let bad_depth = br#"{"version":1,"regions":[
+        {"name":"breast_l","kind":"breast",
+         "chains":[{"name":"c","joints":["Breast_L_1"],"end_offset":[0,-0.04,0.015]}],
+         "psd":{"press_morph":"SB_Breast_L_Press","press_max_depth_m":0.5}}]}"#;
+    let err = parse_softbody_payload(bad_depth).unwrap_err();
+    assert_eq!(err.code, "TRG-EXT-001", "{err}");
+
+    let empty = br#"{"version":1,"regions":[
+        {"name":"breast_l","kind":"breast",
+         "chains":[{"name":"c","joints":["Breast_L_1"],"end_offset":[0,-0.04,0.015]}],
+         "psd":{}}]}"#;
+    let err = parse_softbody_payload(empty).unwrap_err();
+    assert_eq!(err.code, "TRG-EXT-001", "{err}");
+}
+
+#[test]
+fn psd_morph_validation_refuses_unresolvable_name() {
+    // Positive control (i): a declaration naming a morph the
+    // carrier does not carry must refuse, typed, by name.
+    let decl = parse_softbody_payload(&psd_payload()).expect("psd payload parses");
+    let err = validate_psd_morphs(&decl, &["SB_Breast_L_Press"]).unwrap_err();
+    assert_eq!(err.code, "TRG-EXT-002", "{err}");
+    assert!(format!("{err}").contains("SB_Breast_L_Seat"), "{err}");
+    validate_psd_morphs(&decl, &["SB_Breast_L_Press", "SB_Breast_L_Seat"])
+        .expect("resolvable morphs validate");
+}
+
+#[test]
+fn psd_weight_law_clamps_and_reports_excess() {
+    let link = PsdLink {
+        press_morph: Some("P".to_owned()),
+        seat_morph: Some("S".to_owned()),
+        press_max_depth_m: 0.025,
+        seat_max_depth_m: 0.03,
+    };
+    // Zero depth: exactly zero weights and zero excess
+    // (positive control iii, law level).
+    assert_eq!(psd_weights(Some(&link), 0.0, 0.0), (0.0, 0.0, 0.0));
+    // In envelope: linear weights, no excess.
+    let (pw, sw, ex) = psd_weights(Some(&link), 0.0125, 0.015);
+    assert_eq!((pw, sw), (0.5, 0.5));
+    assert_eq!(ex, 0.0);
+    // Out of envelope (the trial's 40 mm probe against a 25 mm
+    // envelope): weight clamps at 1, excess is the overshoot.
+    let (pw, _, ex) = psd_weights(Some(&link), 0.04, 0.0);
+    assert_eq!(pw, 1.0);
+    assert!((ex - 15.0).abs() < 1e-3, "excess {ex}");
+    // No link: no weights, no excess, whatever the depth.
+    assert_eq!(psd_weights(None, 0.04, 0.04), (0.0, 0.0, 0.0));
+    // A family without a morph contributes neither weight nor
+    // excess.
+    let press_only = PsdLink {
+        seat_morph: None,
+        ..link.clone()
+    };
+    assert_eq!(psd_weights(Some(&press_only), 0.0, 0.09), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn sim_psd_state_splits_families_and_zero_is_exact() {
+    // Seat family: plane contact drives seat_weight only.
+    let mut region = one_chain_region("buttock_l", RegionKind::Buttock);
+    region.collider_groups = vec![0];
+    region.psd = Some(PsdLink {
+        press_morph: Some("SB_Buttock_L_Press".to_owned()),
+        seat_morph: Some("SB_Buttock_L_Seat".to_owned()),
+        press_max_depth_m: 0.04,
+        seat_max_depth_m: 0.03,
+    });
+    let mut decl = decl_with(region);
+    decl.collider_groups = vec![torogao_rig::model::ColliderGroup {
+        name: "seat".to_owned(),
+        colliders: vec![SoftbodyCollider::Plane {
+            node: 0,
+            offset: Vec3::ZERO,
+            normal: Vec3::new(0.0, 1.0, 0.0),
+        }],
+    }];
+    let mut sim = make_sim(decl);
+    let world = world_mats(Vec3::ZERO);
+    for _ in 0..120 {
+        sim.step(&world);
+    }
+    let state = sim.region_state(0);
+    assert!(state.seat_weight > 0.0, "seat weight {state:?}");
+    assert_eq!(state.press_weight, 0.0, "no press collider: {state:?}");
+
+    // Zero-depth control (iii): a linked region with no
+    // colliders measures no depth and reads exactly 0.
+    let mut region = one_chain_region("breast_l", RegionKind::Breast);
+    region.psd = Some(PsdLink {
+        press_morph: Some("SB_Breast_L_Press".to_owned()),
+        seat_morph: None,
+        press_max_depth_m: 0.045,
+        seat_max_depth_m: 0.03,
+    });
+    let mut sim = make_sim(decl_with(region));
+    for _ in 0..30 {
+        sim.step(&world);
+    }
+    let state = sim.region_state(0);
+    assert_eq!(state.press_weight, 0.0);
+    assert_eq!(state.seat_weight, 0.0);
+    assert_eq!(state.envelope_excess_mm, 0.0);
 }
