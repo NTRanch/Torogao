@@ -1451,7 +1451,8 @@ pub fn resolve_softbody(
 /// Returns (stiffness, drag, gravity_power). The mapping is
 /// the PLAN's §5 derivation, identical everywhere it runs:
 /// larger regions are heavier (lower stiffness, more gravity),
-/// firmer regions stiffer and more damped.
+/// firmer regions stiffer (firmness acts through the
+/// stiffness channel alone; drag does not see it).
 pub fn derive_region_params(
     params: &RegionParams,
     size_norm: f32,
@@ -1469,7 +1470,7 @@ pub fn derive_region_params(
     // exactly 1.0, so default-firmness numbers are
     // bit-identical across the change.
     let stiffness = params.stiffness / mass_proxy * (0.5 + 1.0 * firmness);
-    let drag = (params.drag + 0.08 * size_norm + 0.05 * firmness).clamp(0.0, 0.95);
+    let drag = (params.drag + 0.08 * size_norm).clamp(0.0, 0.95);
     let gravity = params.gravity_power * (0.7 + 0.6 * size_norm);
     (stiffness, drag, gravity)
 }
