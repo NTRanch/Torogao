@@ -47,6 +47,15 @@
 //!   are queued by profile name. Models without the section
 //!   evaluate on the identical code path as before.
 //!
+//! - Cross-model two-body contact (runtime two-body lane A):
+//!   `twobody` declares contact pairs between two models
+//!   (anchors resolved against both node tables, compliance
+//!   bound to the tranche-2 PSD machinery) and freezes them in
+//!   the versioned `two-body-scene/1` artefact — deterministic
+//!   serialization, content hash, refusal discipline
+//!   TRG-TWB-001/002/003. Declaration only: no cross-model
+//!   solve, drive, or measurement is claimed there.
+//!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
 //! violations are typed errors, never panics or truncation.
@@ -64,6 +73,7 @@ pub mod render;
 pub mod scene;
 pub mod softbody;
 pub mod texture;
+pub mod twobody;
 
 pub use error::RigError;
 pub use eval::Evaluator;
@@ -73,3 +83,4 @@ pub use model::{
     RideConstraint, SoftbodyDecl, SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
+pub use twobody::{ContactPair, ModelRef, TwoBodyScene};

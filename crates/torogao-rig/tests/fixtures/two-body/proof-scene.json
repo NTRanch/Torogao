@@ -1,0 +1,41 @@
+{
+  "format": "two-body-scene/1",
+  "name": "solenne-palms-on-lana-shoulders-proof",
+  "models": [
+    {"slot": "a", "reference": "fixtures/example-models/aka/Aka.inx", "sha256": "dbf82ffb86d1c761bca883ad37ec1c47487a447f8104290b459ce60aaee81e0f"},
+    {"slot": "b", "reference": "fixtures/example-models/midori/Midori.inx", "sha256": "bfa33997dad3b7b94bca3a0dc61241fd5f2464ed9e3d28381bafc8ad5fcc870a"}
+  ],
+  "placements": [
+    {"translation": [0, 0], "rotation": 0},
+    {"translation": [100, 0], "rotation": 0}
+  ],
+  "pairs": [
+    {
+      "name": "left-palm-on-right-shoulder",
+      "source": {"node": "Hand:: Left", "offset_mm": [0, 0, 0]},
+      "receiving": {"node": "Arm:: Right", "offset_mm": [0, 0, 0], "band_half_extents_mm": null},
+      "psd": null,
+      "target_offset_mm": 15,
+      "contact_band_mm": 5,
+      "penetration": {"value_mm": 2, "status": "proposed"}
+    },
+    {
+      "name": "right-palm-on-left-shoulder",
+      "source": {"node": "Hand:: Right", "offset_mm": [0, 0, 0]},
+      "receiving": {"node": "Arm:: Left\u0000\u0000", "offset_mm": [0, 0, 0], "band_half_extents_mm": null},
+      "psd": null,
+      "target_offset_mm": 15,
+      "contact_band_mm": 5,
+      "penetration": {"value_mm": 2, "status": "proposed"}
+    }
+  ],
+  "drive_clip_pair": "two-body-contact-clip/1:solenne-lana-palm-shoulder:23f34cff605e8dee5007c01b5ec89914acdd571344ab6053771cceca99bd4149",
+  "notes": [
+    "SUBSTITUTION (named, never silent): the proof rigs solenne.glb (sha256 dd93ae6c60c6ff7d550645e3e6c18fccb8a7e63c0e82c00efdd83686e6763b88) and lana.glb (sha256 f0310295ac1ffa1836e7ef8698e47753a74aff9a8c1dba0a424ffea116113cac) are GLB files with no INP puppet payload and no EXT_SECT data (extensionsUsed absent, verified by GLB census 2026-11-29); torogao-rig loads INP1 .inx records only, so the proof rigs are NOT loadable in this model space. This instance is therefore declared against the closest loadable Fleet-A INP puppets in the tree: Aka (source) and Midori (receiving).",
+    "Anchor mapping: proof mixamorig:LeftHand -> Aka 'Hand:: Left'; mixamorig:RightHand -> Aka 'Hand:: Right'; Lana shoulder -> Midori 'Arm:: Right' / 'Arm:: Left' (the INP arm nodes are the shoulder-equivalent anchors in this model space; there is no shoulder node). Midori's left arm node name carries two trailing NUL characters in its INP payload and is named exactly as in the model table.",
+    "Pairing, target offset and bands are the proof's (RECORD 2026-11-29): anatomical facing pairing, palm proxy target offset 15 mm, contact band 5 mm (SHOULD gate 1 max), penetration tolerance 2 mm carried as PROPOSED - it is the SHOULD band the proof FAILED at 14.97 mm max, not a ratified floor.",
+    "Anchor local offsets are [0, 0, 0] (node origin): the proof's palm proxy centroid is GLB hand-bone-local data and does not transfer into INP node space; re-deriving it on the substitute puppets is lane-B work, per hero-review rule 4.",
+    "No PSD binding: neither substitute puppet declares softbody regions, so no region can govern compliance here. The binding is validated when present (see the twobody gates); declaring one against these models refuses by name.",
+    "Drive is format support only: the identifier names the proof's frozen channel data (two-body-contact-clip/1, freeze 23f34cff...). That data is Blender pose-bone quaternions for mixamorig joints and cannot drive the INP parameter evaluator; a runtime drive is a later lane."
+  ]
+}
