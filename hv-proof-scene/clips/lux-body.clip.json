@@ -9,7 +9,7 @@
   "start": 0,
   "end": 1799
  },
- "loop": false,
+ "loop": null,
  "rig": "3c9893134441df51fb1bd7eff417dfe546c379d2807ae2926ea6bf5fb89b80df",
  "channels": [
   {
@@ -31,7 +31,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -1550,7 +1550,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.017452,
       0.0,
@@ -3069,7 +3069,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.011834,
       0.0,
@@ -4588,7 +4588,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.006214,
       0.0,
@@ -6107,7 +6107,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.008727,
       0.0,
@@ -9126,7 +9126,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.018244,
       0.139029,
@@ -12145,7 +12145,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       -0.034899,
@@ -15164,7 +15164,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       -0.034899,
@@ -15193,7 +15193,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -15222,7 +15222,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -16741,7 +16741,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.034834,
       -0.002131,
@@ -18260,7 +18260,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.121494,
       0.009562,
@@ -19779,7 +19779,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.121869,
       0.0,
@@ -21298,7 +21298,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.138982,
       -0.051827,
@@ -21327,7 +21327,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.034899,
       0.0,
@@ -21356,7 +21356,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       -0.104528,
       0.0,
@@ -21385,7 +21385,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21414,7 +21414,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21443,7 +21443,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21472,7 +21472,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21501,7 +21501,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21530,7 +21530,7 @@
     },
     {
      "frame": 1799,
-     "interp": "linear",
+     "interp": "step",
      "value": [
       0.0,
       0.0,
@@ -21542,6 +21542,23 @@
   }
  ],
  "op_log": [
-  "authored by hv-proof-scene/src/author.py from F-code state segments + pose functions; linear interp; scene freeze hash recorded in BUILD-LOG (format freeze compiler not run \u2014 named gap)"
+  {
+   "actor": "agent",
+   "op": "authored by hv-proof-scene/src/author.py from F-code state segments + pose functions; linear interp",
+   "seq": 0,
+   "session": "hv-proof-scene-20261129 author.py run (primo)"
+  },
+  {
+   "actor": "agent",
+   "op": "scene freeze hash recorded in BUILD-LOG (format freeze compiler not run \u2014 named gap)",
+   "seq": 1,
+   "session": "hv-proof-scene-20261129 author.py run (primo)"
+  },
+  {
+   "actor": "agent",
+   "op": "repair: loop false -> null, final-key interp -> step x22, op_log string -> entries (clip census)",
+   "seq": 2,
+   "session": "clip-census-repair-20261130"
+  }
  ]
 }
