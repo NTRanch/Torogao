@@ -1,0 +1,91 @@
+# qwen-edit/1 — Qwen-Image-2.1 instruction edit route (R-1).
+name = "qwen-edit"
+version = "1"
+lane = "nsfw"
+class = "production"
+purpose = "Instruction edits of an existing canvas (MoonDeep cast strikes, Solenne/Maren chains). Faithful is the default and the chain-safe path; turbo is a labelled, non-chain-safe parameter set. The omni adapter has NO binding in this registry — refused by construction (carrying the T2 broker refusal into the registry, DESIGN 2.2)."
+driver = "edit-local.py qwen_graph(...) — primo ~/.local/share/pax/primo-local-edit-route-20261127/edit-local.py"
+driver_sha256 = "c478ca6e5bf60f8134957fa0cb640be26d9436de9f468d9afb7cd5e6dfc7f6bc"
+capture = "builder capture, tools/capture_graphs.py, reference inputs in tools/capture_reference.json [qwen_edit] (seed 2701, the driver default and the Phase-0 gate job seed)"
+graph = "graph.json"
+graph_sha256 = "75a650b4fa648eb4efbb77bb607c9a62009b1227fb0d198361289b823283ead5"
+requires_canvas = true
+
+[[parameters]]
+name = "canvas"
+node = "5"
+input = "image"
+kind = "canvas"
+required = true
+note = "the canvas artefact, bound by hash in the job declaration (C1 section 3); the graph slot holds the staged filename"
+
+[[parameters]]
+name = "prompt"
+node = "6"
+input = "prompt"
+kind = "text"
+required = true
+
+[[parameters]]
+name = "negative_prompt"
+node = "6"
+input = "negative_prompt"
+kind = "text"
+required = false
+note = "driver fixes the empty string"
+
+[[parameters]]
+name = "seed"
+node = "7"
+input = "seed"
+kind = "int"
+required = true
+
+[[parameters]]
+name = "filename_prefix"
+node = "9"
+input = "filename_prefix"
+kind = "string"
+required = true
+
+[[parameters]]
+name = "adapter"
+node = ""
+input = ""
+kind = "enum"
+required = false
+note = "parameter set selector: faithful (graph.json, default) | turbo (variants/turbo.json). omni is not a value."
+
+[[variants]]
+name = "turbo"
+file = "variants/turbo.json"
+sha256 = "1b3bc0319a50d36e1ea3f43f4ed55272a0fec8ce3bdec69042f335056a86f3e7"
+note = "chatrlabs omni-turbo LoRA, 8 steps, cfg 1.0; NOT chain-safe (turbo outputs are not chain bases); Qwen Research License fence travels with every record"
+
+[[artefacts]]
+role = "checkpoint"
+file = "qwen-image-2.1-step90000-FP8-comfy.safetensors"
+sha256 = "ff341f9485d8f8e57ea4dbb4817eac5f8fddfd3c95299b20b66e691732cd698e"
+bytes = 7116789419
+path = "~/ComfyUI/models/diffusion_models/qwen-image-2.1-step90000-FP8-comfy.safetensors"
+
+[[artefacts]]
+role = "text_encoder"
+file = "qwen3vl_8b_int8_convrot.safetensors"
+sha256 = "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f"
+bytes = 9350798360
+path = "~/ComfyUI/models/text_encoders/qwen3vl_8b_int8_convrot.safetensors"
+
+[[artefacts]]
+role = "vae"
+file = "qwen_image_2.1_vae_bf16.safetensors"
+sha256 = "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+bytes = 675509688
+path = "~/ComfyUI/models/vae/qwen_image_2.1_vae_bf16.safetensors"
+
+[[artefacts]]
+role = "lora_adapter_turbo"
+file = "chatrlabs-omni-turbo-8step-fp32.safetensors"
+sha256 = "77e8863bed85e7baebd31e242810a708e11071674e42b7c21b0ff9c88cd94b43"
+bytes = 671148320
+path = "~/ComfyUI/models/loras/chatrlabs-omni-turbo-8step-fp32.safetensors"

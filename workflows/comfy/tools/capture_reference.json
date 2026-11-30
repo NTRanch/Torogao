@@ -1,0 +1,77 @@
+{
+ "sources": {
+  "edit-local.py": {
+   "sha256": "c478ca6e5bf60f8134957fa0cb640be26d9436de9f468d9afb7cd5e6dfc7f6bc",
+   "note": "primo ~/.local/share/pax/primo-local-edit-route-20261127/edit-local.py; workspace copy byte-identical (M0 item 1)"
+  },
+  "generate_panels.py": {
+   "sha256": "3a1636a0d671e53d9dc7c18a9c3fad0a5c51f72c6df281398c50a842eb240d8a",
+   "note": "local-manga-pages skill pipeline; primo moondeep-doujin-proof-20261128 copy byte-identical (verified 2026-11-29)"
+  },
+  "build_submit.py": {
+   "sha256": "d8948f356acdae7d3a8a82da35090d71cefea3579d974663d0e3bdc3645926b9",
+   "note": "primo ~/.local/share/pax/img2-3d-blockout-proof-20261129/work/build_submit.py (blockout proof lane)"
+  },
+  "page-001.json": {
+   "sha256": "c8a7fe2333fd1945afc319aeaef6c3f1d6f60574bf33910f13279e0262a9ba93",
+   "note": "MoonDeep doujin proof page 1 SPEC, primo ~/.local/share/pax/moondeep-doujin-proof-20261128/specs/page-001.json"
+  }
+ },
+ "qwen_edit": {
+  "image": "canvas.png",
+  "prompt": "REGISTRY-CAPTURE-REFERENCE",
+  "prefix": "registry/qwen-edit",
+  "seed": 2701
+ },
+ "wai_img2img": {
+  "image": "canvas.png",
+  "prompt": "REGISTRY-CAPTURE-REFERENCE",
+  "prefix": "registry/wai-img2img-nudge",
+  "seed": 2701,
+  "denoise": 0.5
+ },
+ "manga": {
+  "txt2img": {
+   "gen": {
+    "mode": "txt2img",
+    "width": 1472,
+    "height": 640,
+    "seed": 2026112802,
+    "prompt": "masterpiece, best quality, amazing quality, very aesthetic, painterly anime illustration, rich volumetric painterly shading, soft airbrushed gradients, deep tonal depth, matte skin with soft light falloff, finely detailed hair strands, deep cloth folds, atmospheric depth, detailed eyes, glossy luminous irises, clean eyelash line, heavy eyelashes, night, small inn bedroom, moonlight through one window, silver moonlight, wide shot, a woman asleep in a wooden bed, blankets pulled to her chin, a white hooded dress folded on a chair beside the bed, quiet stillness, adult woman, chestnut brown hair, a thick braid over one shoulder, sleeping",
+    "negative": "worst quality, low quality, lowres, blurry, jpeg artifacts, text, watermark, signature, username, error, bad anatomy, bad hands, deformed hands, extra fingers, missing fingers, extra limbs, missing limbs, cropped, out of frame, multiple views, character sheet, collage, chibi, loli, child, teenager, young, flat cel shading, flat colors, plain background, white background, grey background, photorealistic, realistic, 3d, cgi, semi-realistic, spiked eyelashes, messy eyelash fringe, glossy skin, shiny skin, oily skin, wet skin, plastic skin, latex shine, glossy fabric, multiple girls, 2girls, multiple people, armour, armor, weapon, glasses, short hair, black hair, staff, blonde hair, lavender hair, purple hair, dark purple hair",
+    "panel_id": "p1"
+   },
+   "ref_name": null
+  },
+  "img2img": {
+   "gen": {
+    "mode": "img2img",
+    "width": 768,
+    "height": 1024,
+    "seed": 2026112803,
+    "denoise": 0.52,
+    "ref": "/home/phaedrus/.local/share/pax/moondeep-doujin-proof-20261128/refs/wrenna-face.png",
+    "prompt": "masterpiece, best quality, amazing quality, very aesthetic, painterly anime illustration, rich volumetric painterly shading, soft airbrushed gradients, deep tonal depth, matte skin with soft light falloff, finely detailed hair strands, deep cloth folds, atmospheric depth, detailed eyes, glossy luminous irises, clean eyelash line, heavy eyelashes, extreme close-up, a woman's face on a white pillow, sleeping, eyes closed, uneasy sleep, furrowed brow, lips slightly parted, chestnut brown hair spread across the pillow, pale moonlight on skin, dark bedroom, adult woman, mid twenties, round face, soft cheeks, chestnut brown hair, a thick braid over one shoulder",
+    "negative": "worst quality, low quality, lowres, blurry, jpeg artifacts, text, watermark, signature, username, error, bad anatomy, bad hands, deformed hands, extra fingers, missing fingers, extra limbs, missing limbs, cropped, out of frame, multiple views, character sheet, collage, chibi, loli, child, teenager, young, flat cel shading, flat colors, plain background, white background, grey background, photorealistic, realistic, 3d, cgi, semi-realistic, spiked eyelashes, messy eyelash fringe, glossy skin, shiny skin, oily skin, wet skin, plastic skin, latex shine, glossy fabric, multiple girls, 2girls, multiple people, armour, armor, weapon, glasses, short hair, black hair, staff, blonde hair, lavender hair, purple hair, dark purple hair, open eyes, looking at viewer, smiling",
+    "panel_id": "p2"
+   },
+   "ref_name": "wrenna-face.png"
+  },
+  "ipadapter": {
+   "gen": {
+    "mode": "img2img",
+    "width": 768,
+    "height": 1024,
+    "seed": 2026112803,
+    "denoise": 0.52,
+    "ref": "/home/phaedrus/.local/share/pax/moondeep-doujin-proof-20261128/refs/wrenna-face.png",
+    "prompt": "masterpiece, best quality, amazing quality, very aesthetic, painterly anime illustration, rich volumetric painterly shading, soft airbrushed gradients, deep tonal depth, matte skin with soft light falloff, finely detailed hair strands, deep cloth folds, atmospheric depth, detailed eyes, glossy luminous irises, clean eyelash line, heavy eyelashes, extreme close-up, a woman's face on a white pillow, sleeping, eyes closed, uneasy sleep, furrowed brow, lips slightly parted, chestnut brown hair spread across the pillow, pale moonlight on skin, dark bedroom, adult woman, mid twenties, round face, soft cheeks, chestnut brown hair, a thick braid over one shoulder",
+    "negative": "worst quality, low quality, lowres, blurry, jpeg artifacts, text, watermark, signature, username, error, bad anatomy, bad hands, deformed hands, extra fingers, missing fingers, extra limbs, missing limbs, cropped, out of frame, multiple views, character sheet, collage, chibi, loli, child, teenager, young, flat cel shading, flat colors, plain background, white background, grey background, photorealistic, realistic, 3d, cgi, semi-realistic, spiked eyelashes, messy eyelash fringe, glossy skin, shiny skin, oily skin, wet skin, plastic skin, latex shine, glossy fabric, multiple girls, 2girls, multiple people, armour, armor, weapon, glasses, short hair, black hair, staff, blonde hair, lavender hair, purple hair, dark purple hair, open eyes, looking at viewer, smiling",
+    "panel_id": "p2",
+    "use_ipadapter": true
+   },
+   "ref_name": "wrenna-face.png",
+   "note": "builder capture: proof panel p2 gen plus use_ipadapter at builder defaults (preset 'PLUS (high strength)', weight 0.75); no surviving proof SPEC exercises the ipadapter mode (M1 census)"
+  }
+ }
+}

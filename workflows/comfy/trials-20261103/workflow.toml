@@ -1,0 +1,104 @@
+# trials-20261103/* — D-675 conditioning trial graphs (evidence class).
+name = "trials-20261103"
+version = "1"
+lane = "nsfw"
+class = "evidence"
+purpose = "The D-675 trial graphs of 2026-11-03, frozen so their hashes stay citable (DESIGN 2.2). Evidence class: registered for identity, NOT for production submission; no job may bind parameters against them."
+driver = "none — the graphs as filed in ~/workspace/comfyui-trials-20261103/workflows/ (provenance: that tree MANIFEST.json, commission D-675)"
+capture = "canonicalised as found by tools/capture_graphs.py; 15 graphs (the design text says 14; the tree holds 15 — the census records what is on disk)"
+requires_canvas = false
+
+[[graphs]]
+file = "A2_w05.json"
+sha256 = "810b98e2e9f628c320a63ac7566b83f84c2f9c82863acb9dfa23279e7df9a527"
+
+[[graphs]]
+file = "A2_w07.json"
+sha256 = "ccea70481e287e6663bbfe0dde1457c6e5588dd81b3f98f5b6f91eabc9faf8e9"
+
+[[graphs]]
+file = "A2_w085.json"
+sha256 = "52f2ec08ce56a49f876699a1b15790cb050ffb96b657a9c855f3a7778ccf9c8a"
+
+[[graphs]]
+file = "A_control.json"
+sha256 = "a8b262306f98f3b836fb9008c724840b5457005dc258767ec3b1e7e441a56f7e"
+
+[[graphs]]
+file = "A_diagD1.json"
+sha256 = "239ea5d7bee83a799324aa569fcc5d9a15d060795eb43b4a44f997a596fba29d"
+
+[[graphs]]
+file = "A_diagD2.json"
+sha256 = "ef6529bb0c1d74dcfee7895b303197bb9b1f18da7f009d9e05bb43ae2754e930"
+
+[[graphs]]
+file = "A_diagD3.json"
+sha256 = "d40fc6272f912c30cbfb91b0f64cb118fb5d7ec186b7aa3fd128b47295163950"
+
+[[graphs]]
+file = "A_w05.json"
+sha256 = "593486dbe1dc20e23b43fdbdc8fcda31e601432cdaba45028997ad48b41a06f5"
+
+[[graphs]]
+file = "A_w07.json"
+sha256 = "33ff097631b087cb1d9d117e3a0c123b12f4aaac730b4a0a25e4ba9a0db3ea44"
+
+[[graphs]]
+file = "A_w085.json"
+sha256 = "2860946c16a77c6bf365390fdccf7d96b75fd43fc2d22f7d64c195b58b9192e4"
+
+[[graphs]]
+file = "B_control.json"
+sha256 = "8d920578df626753e9bbb5f4659c3df8168d0003d4a51a28e3ccdfd8b69fccc5"
+
+[[graphs]]
+file = "B_openpose.json"
+sha256 = "360f0f308c155ceadfb8b83798ab5d18de4ab67e8a001f9b74e4b10005c9e6a1"
+
+[[graphs]]
+file = "B_posemap.json"
+sha256 = "9fd8153cec82875597e0733ef28fa9f30fdaa8d1a577b677a09324865f6a9508"
+
+[[graphs]]
+file = "C_plain.json"
+sha256 = "5accb8beb1325cddf2554c709ca33dc30462ae5b1b9761bb6a97e2e9e899179c"
+
+[[graphs]]
+file = "C_tile.json"
+sha256 = "16787f4612986d2bad121bfc9bdb1d6b2cad99f1bb54a2c3d6fda90b16cfd670"
+
+[[artefacts]]
+role = "checkpoint"
+file = "waiIllustriousSDXL_v170.safetensors"
+sha256 = "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04"
+bytes = 6938040682
+path = "~/.HF/models/strobe-gen/waiIllustriousSDXL_v170.safetensors"
+
+[[artefacts]]
+role = "controlnet"
+file = "controlnet-union-sdxl-promax.safetensors"
+sha256 = "9fae2e50cb431bfcbe05822b59ec2228df545ef27f711dea8949e9f4ed9f4cdc"
+bytes = 2513342408
+path = "~/.HF/models/conditioning/controlnet/controlnet-union-sdxl-promax.safetensors"
+
+[[artefacts]]
+role = "ipadapter_model"
+file = "ip-adapter-plus_sdxl_vit-h.safetensors"
+sha256 = "3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581"
+bytes = 847517512
+path = "~/.HF/models/conditioning/ipadapter/ip-adapter-plus_sdxl_vit-h.safetensors"
+
+[[artefacts]]
+role = "clip_vision"
+file = "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+sha256 = "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030"
+bytes = 2528373448
+path = "~/.HF/models/conditioning/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+
+[[artefacts]]
+role = "upscale_model"
+file = "4x-AnimeSharp.pth"
+sha256 = "e7a7de2dafd7331c1992862bbbcd9e9712a9f9f8e6303f0aaa59b4341d359bab"
+bytes = 67010245
+path = "~/.HF/models/upscale/4x-AnimeSharp.pth"

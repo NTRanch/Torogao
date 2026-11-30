@@ -1,0 +1,17 @@
+[Unit]
+Description=Torogao gen-seat broker (facade engine: origination + edit queue owner)
+After=network.target
+
+[Service]
+# The broker is an engine behind the governed facade, not a
+# public surface: loopback only. It owns no GPU work itself;
+# it places jobs on the gen seat (:8192) and wraps the edit
+# broker (:8194 — the port the T2 broker runs on when
+# deployed for this broker; its own packaged unit's 8193 is
+# held by the rig engine). Port 8195 is this broker.
+ExecStart=%h/.local/bin/torogao-gen-broker --port 8195 --seat-url http://127.0.0.1:8192 --edit-broker-url http://127.0.0.1:8194 --comfy-url http://127.0.0.1:8189 --work-dir %h/.local/share/torogao-gen-broker
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
