@@ -3,7 +3,7 @@
 //! `ai.qompass.torogao.softbody` declaration (the GLB carrier
 //! route of PLAN §3).
 //!
-//! Usage: softbody_proof --glb FILE
+//! Usage: softbody_proof --glb FILE [--firmness-gate]
 //!
 //! Scenarios (all deterministic, fixed-step):
 //! - A: a 20 mm root step along +X, held 6 s — per-region
@@ -51,16 +51,19 @@ fn quat_of(value: Option<&serde_json::Value>) -> Quat {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut glb_path: Option<String> = None;
+    let mut firmness_gate = false;
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--glb" {
             i += 1;
             glb_path = args.get(i).cloned();
+        } else if args[i] == "--firmness-gate" {
+            firmness_gate = true;
         }
         i += 1;
     }
     let Some(glb_path) = glb_path else {
-        eprintln!("usage: softbody_proof --glb FILE");
+        eprintln!("usage: softbody_proof --glb FILE [--firmness-gate]");
         return ExitCode::FAILURE;
     };
     let bytes = match std::fs::read(&glb_path) {
@@ -188,9 +191,11 @@ fn main() -> ExitCode {
         .iter()
         .map(|m| Mat4::from_translation(Vec3::new(step, 0.0, 0.0)).mul_mat(*m))
         .collect();
-    let mut region_reports = Vec::new();
-    {
-        let mut sim = make_sim(&decl);
+    let run_scenario_a = |decl: &torogao_rig::model::SoftbodyDecl| -> Vec<serde_json::Value> {
+        let mut sim = make_sim(decl);
+        let rest_tips: Vec<Vec3> = (0..decl.regions.len())
+            .map(|r| sim.region_tips(r)[0])
+            .collect();
         let mut traces: Vec<Vec<Vec3>> = vec![Vec::new(); decl.regions.len()];
         for _ in 0..360 {
             sim.step(&shifted);
@@ -198,21 +203,72 @@ fn main() -> ExitCode {
                 trace.push(sim.region_tips(r)[0]);
             }
         }
-        for (r, region) in decl.regions.iter().enumerate() {
-            // A freshly built sim's outputs are the rest pose.
-            // F3 instrument (2026-11-30): equilibrium-referenced;
-            // no authored rest position is consulted.
-            let resp = measure_step_response(&traces[r], Vec3::new(1.0, 0.0, 0.0), step);
-            region_reports.push(serde_json::json!({
-                "region": region.name,
-                "kind": format!("{:?}", region.kind),
-                "overshoot_pct": resp.overshoot_pct,
-                "settle_steps": resp.settle_steps,
-                "equilibrium": [resp.equilibrium.x, resp.equilibrium.y, resp.equilibrium.z],
-                "tail_std_mm": resp.tail_std_mm,
-                "equilibrium_stable": resp.equilibrium_stable,
-            }));
+        decl.regions
+            .iter()
+            .enumerate()
+            .map(|(r, region)| {
+                // F3 instrument (2026-11-30): equilibrium-
+                // referenced; no authored rest position is
+                // consulted.
+                let resp = measure_step_response(&traces[r], Vec3::new(1.0, 0.0, 0.0), step);
+                let peak_lag_mm = traces[r]
+                    .iter()
+                    .map(|tip| (*tip - rest_tips[r]).length() * 1000.0)
+                    .fold(0.0f32, f32::max);
+                serde_json::json!({
+                    "region": region.name,
+                    "kind": format!("{:?}", region.kind),
+                    "overshoot_pct": resp.overshoot_pct,
+                    "settle_steps": resp.settle_steps,
+                    "peak_tip_lag_mm": peak_lag_mm,
+                    "equilibrium": [resp.equilibrium.x, resp.equilibrium.y, resp.equilibrium.z],
+                    "tail_std_mm": resp.tail_std_mm,
+                    "equilibrium_stable": resp.equilibrium_stable,
+                })
+            })
+            .collect()
+    };
+    let region_reports = run_scenario_a(&decl);
+
+    // -- Firmness gate (2026-11-30): the x0.2 degraded variant
+    // must move breast_l overshoot by >= 1.0 pt under the F3
+    // instrument, or the firmness dial is decorative and the
+    // gate refuses (exit 4). Measured on the widened
+    // (0.5 + 1.0 * f) stiffness factor; on the superseded
+    // (0.75 + 0.5 * f) factor this same carrier measured
+    // 0.67 pt — the failure this gate exists to catch.
+    let mut firmness_block: Option<serde_json::Value> = None;
+    let mut firmness_ok = true;
+    if firmness_gate {
+        let mut degraded = decl.clone();
+        for region in &mut degraded.regions {
+            region.firmness *= 0.2;
         }
+        let degraded_reports = run_scenario_a(&degraded);
+        let field_of = |reports: &[serde_json::Value], field: &str| -> f64 {
+            reports
+                .iter()
+                .find(|r| r["region"] == "breast_l")
+                .and_then(|r| r[field].as_f64())
+                .expect("breast_l reported")
+        };
+        let production = field_of(&region_reports, "overshoot_pct");
+        let degraded_o = field_of(&degraded_reports, "overshoot_pct");
+        let delta = (degraded_o - production).abs();
+        firmness_ok = delta >= 1.0;
+        firmness_block = Some(serde_json::json!({
+            "region": "breast_l",
+            "firmness_scale": 0.2,
+            "production_overshoot_pct": production,
+            "degraded_overshoot_pct": degraded_o,
+            "delta_pt": delta,
+            "bar_pt": 1.0,
+            "pass": firmness_ok,
+            "production_settle_steps": field_of(&region_reports, "settle_steps"),
+            "degraded_settle_steps": field_of(&degraded_reports, "settle_steps"),
+            "production_peak_tip_lag_mm": field_of(&region_reports, "peak_tip_lag_mm"),
+            "degraded_peak_tip_lag_mm": field_of(&degraded_reports, "peak_tip_lag_mm"),
+        }));
     }
 
     // -- Scenario B: spank under each garment ------------------
@@ -285,17 +341,24 @@ fn main() -> ExitCode {
     let (_, _, _, hash_b) = run_spank(default);
     let twin_identical = hash_a == hash_b;
 
-    let report = serde_json::json!({
+    let mut report = serde_json::json!({
         "carrier": glb_path,
         "regions": region_reports,
         "garments": garment_reports,
         "twin_run_identical": twin_identical,
         "twin_run_hash": format!("{hash_a:016x}"),
     });
+    if let Some(block) = firmness_block {
+        report["firmness_gate"] = block;
+    }
     println!(
         "{}",
         serde_json::to_string_pretty(&report).expect("report json")
     );
+    if !firmness_ok {
+        eprintln!("FIRMNESS GATE FAILED: x0.2 firmness moved breast_l overshoot by < 1.0 pt");
+        return ExitCode::from(4);
+    }
     if twin_identical {
         ExitCode::SUCCESS
     } else {

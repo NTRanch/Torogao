@@ -283,6 +283,53 @@ fn per_region_step_response_settles_with_bounded_overshoot() {
     }
 }
 
+#[test]
+fn firmness_dial_moves_the_step_response() {
+    // Standing sensitivity control (2026-11-30, firmness
+    // fix): the firmness dial must be VISIBLE in a named
+    // measurement. Firmness 0.1 vs 0.9 on a breast region
+    // must move the F3 step response by >= 1.5 pt of
+    // overshoot OR >= 2 settle steps OR >= 3 mm of peak tip
+    // lag. On the pre-fix (0.75 + 0.5 * f) stiffness factor
+    // the dial was effectively decorative (a 5x mis-authoring
+    // moved the admitted breast overshoot by 0.67 pt against
+    // a 1.0 pt bar); this control exists so the dial can
+    // never silently go dead again.
+    let step = 0.02f32;
+    let run = |firmness: f32| {
+        let mut region = one_chain_region("r", RegionKind::Breast);
+        region.firmness = firmness;
+        let trace = step_response(decl_with(region), 720, step);
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        let rest_tip = Vec3::new(0.0, -0.09, 0.0);
+        let peak_lag_mm = trace
+            .iter()
+            .map(|tip| (*tip - rest_tip).length() * 1000.0)
+            .fold(0.0f32, f32::max);
+        (resp, peak_lag_mm)
+    };
+    let (soft, soft_lag) = run(0.1);
+    let (firm, firm_lag) = run(0.9);
+    let d_overshoot = (soft.overshoot_pct - firm.overshoot_pct).abs();
+    let d_settle = (soft.settle_steps as i64 - firm.settle_steps as i64).abs();
+    let d_lag = (soft_lag - firm_lag).abs();
+    assert!(
+        d_overshoot >= 1.5 || d_settle >= 2 || d_lag >= 3.0,
+        "firmness dial is dead: overshoot {d_overshoot:.2} pt, settle {d_settle} steps, peak lag {d_lag:.2} mm (bars: 1.5 pt / 2 steps / 3 mm)"
+    );
+}
+
+#[test]
+fn firmness_default_factor_is_unity_on_both_curves() {
+    // At the fleet default f = 0.5 the widened factor
+    // (0.5 + 1.0 * f) and the superseded factor
+    // (0.75 + 0.5 * f) are both exactly 1.0 — the arithmetic
+    // reason published default-firmness numbers are
+    // bit-identical across the firmness fix.
+    assert_eq!(0.5 + 1.0 * 0.5f32, 1.0);
+    assert_eq!(0.75 + 0.5 * 0.5f32, 1.0);
+}
+
 // ----------------------------------------------------------------
 // Determinism
 // ----------------------------------------------------------------
