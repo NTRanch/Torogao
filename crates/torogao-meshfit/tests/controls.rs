@@ -103,6 +103,30 @@ fn multi_primitive_mesh_names_bind_to_the_target_carrying_primitive() {
 }
 
 #[test]
+fn single_mesh_fragmented_rig_merges_its_body_reference() {
+    // Factory-line Vela control (2026-11-29): the canonical
+    // base's shape — one mesh, skinned primitives that are
+    // segments of one figure. RigPartRoles must resolve the
+    // body reference to the merged mesh (both primitives'
+    // vertices), or registration band reads refuse on the
+    // missing bands. Multi-mesh rigs keep per-part roles;
+    // that path is covered by the Phase 4 controls.
+    let bytes = torogao_meshfit::test_fixtures::single_mesh_fragmented_rig_glb();
+    let frozen = intake(&bytes, "fragmented rig", "not a generator output")
+        .expect("fragmented rig must intake");
+    let roles = torogao_meshfit::separate::RigPartRoles::from_rig(&frozen)
+        .expect("roles resolve");
+    assert_eq!(roles.body.positions.len(), 8);
+    assert_eq!(roles.body.indices.len(), 12);
+    assert!(
+        roles.body_name.contains("merged"),
+        "body name must record the merge, got {}",
+        roles.body_name
+    );
+    assert!(roles.hair.is_none());
+}
+
+#[test]
 fn mesh_level_target_names_without_any_targets_are_refused() {
     // The adversarial twin: names no primitive answers to stay
     // a fail-closed refusal, exactly as before the fix.
