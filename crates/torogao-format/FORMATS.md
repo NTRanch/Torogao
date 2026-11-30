@@ -166,6 +166,16 @@ The trial viewer's own copy still requires the object. The
 evaluator's parse bounds are the `CLIP_EVAL_*` constants in
 `limits.rs` and differ from the validator's on purpose — the
 evaluator reads documents the strict validator may refuse.
+Divergence closed by Owner ruling, 2026-11-30: the ported
+reader accepted only joint and parameter targets and
+refused the morph channels the Specification below
+admits; the evaluator now accepts `morph` as the third
+kind — a morph target's scalar `weight` evaluates through
+the same interpolation as a parameter `value`, and the
+two morph goldens (fac, pose) are pinned by sample digest
+against the viewer reader carrying the same minimal
+change. The trial viewer's own copy still refuses morph
+documents.
 
 ### Specification
 
