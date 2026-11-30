@@ -225,6 +225,15 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   clip means thawing it (removing the block) and re-freezing
   as a new revision with a new hash.
 
+  The freeze renormalises rotation key values to unit norm
+  before hashing (format law, Owner ruling 2026-11-30): a
+  frozen clip is normalised by construction, so the freeze
+  never certifies a key the canonical parser refuses with
+  TG-CLIP-QUATERNION-NORM. Tangents are derivatives, not
+  rotations, and are never scaled. When the step changes any
+  key it appends its own op-log entry naming the count and
+  the worst deviation corrected.
+
 A pose record (DESIGN.md section 4) is a `/2` document whose
 range is a single frame; the golden set carries one.
 
@@ -247,14 +256,14 @@ Freeze hashes (compiler `torogao-format motion_clip h0
   `816dc894f59f69d0419157a5b07e6ffc2b4c018054ece4df4dab062571a436eb`
 - `loop-hold` (a looping clip; a cubic rotation channel with
   a moving hold):
-  `6c55d19dabdd1c999ea81025e375728172f103a2b28522b27ba06ee300e96696`
+  `9b12c965f9d14026540064e12a0cecbbd8316b6cea7b8ac9671643355e2fbbc8`
 - `fac` (Fac_ morph channels, a scalar parameter, pose and
   easing provenance):
   `54ea6b4610f89d26f8aab67ef775b4a1e9c76e94a1cb2d8d5550bd4105d8b199`
 - `shader` (a clip carrying one shader module):
   `c56665d1db41173391277ee0bbbe6e11d8c514bd83c8eec4b95607c4b3832272`
 - `pose` (a one-frame pose record):
-  `a18821cf5f464690310d9232d94433edb6536739230621d67f49567837d5f3d8`
+  `a19d2cb4eace34e2c2867b2e6e10e82d0cbd1127c0f361e2403b12777f3adb25`
 
 The deliberately malformed set (same directory, `malformed/`)
 refuses with its typed codes: a float frame
