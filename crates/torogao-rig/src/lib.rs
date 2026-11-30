@@ -70,6 +70,31 @@
 //!   are queued by profile name. Models without the section
 //!   evaluate on the identical code path as before.
 //!
+//! - Cross-model two-body contact (runtime two-body lane A):
+//!   `twobody` declares contact pairs between two models
+//!   (anchors resolved against both node tables, compliance
+//!   bound to the tranche-2 PSD machinery) and freezes them in
+//!   the versioned `two-body-scene/1` artefact — deterministic
+//!   serialization, content hash, refusal discipline
+//!   TRG-TWB-001/002/003. Lane B adds the inter-rig contact
+//!   instrument (`measure_frame`: per-pair contact error and
+//!   C2-style signed penetration over two posed evaluators,
+//!   callable with the solve off or on) and the scene-level
+//!   two-body solve (`TwoBodySim`: one fixed-step tick drives
+//!   both evaluators, then resolves contacts in declaration
+//!   order - PSD compliance dent from the tranche-2
+//!   `psd_weights` law, then bounded residual push-out of the
+//!   source rig's placement - and re-measures in the same
+//!   tick, recording the dent/push-out split per pair). Lane C
+//!   adds the frozen drive format (`two-body-clip-pair/1`: two
+//!   synchronized per-rig INP parameter tracks plus an optional
+//!   per-tick source placement track at the fixed step, played
+//!   into `TwoBodySim` tick by tick) and the runtime contact
+//!   gate (`contact_gate`: a run report judged per pair against
+//!   the proof's SHOULD contact bands and the scene's declared
+//!   penetration tolerance, whose ratification status is
+//!   carried into the verdict).
+//!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
 //! violations are typed errors, never panics or truncation.
@@ -88,6 +113,7 @@ pub mod scene;
 pub mod skin;
 pub mod softbody;
 pub mod texture;
+pub mod twobody;
 
 pub use error::RigError;
 pub use eval::Evaluator;
@@ -98,3 +124,8 @@ pub use model::{
     SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
+pub use twobody::{
+    ContactGateReport, ContactPair, FrameRead, GateStatus, ModelRef, PairCorrection, PairGate,
+    PairRead, RunReport, TickReport, TwoBodyClipPair, TwoBodyScene, TwoBodySim, contact_gate,
+    measure_frame,
+};
