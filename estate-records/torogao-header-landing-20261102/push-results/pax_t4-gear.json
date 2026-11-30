@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit da886731 -> da886731 [EXACT] T4.1: torogao-gear \u2014 gear document model, \u00a72.7 validator, .tgearpack, ",
+  "BRANCH pax/t4-gear: local da886731 -> remote da886731 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t4-gear",
+   "local_tip": "da8867319735883b12bfd537fae086e05c71549f",
+   "remote_tip": "da8867319735883b12bfd537fae086e05c71549f",
+   "exact": true
+  }
+ ]
+}

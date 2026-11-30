@@ -1,0 +1,326 @@
+{
+ "check": {
+  "id": 3,
+  "jsonrpc": "2.0",
+  "result": {
+   "content": [
+    {
+     "text": "{\"governed\":10,\"problems\":[],\"result\":\"complete\"}",
+     "type": "text"
+    }
+   ],
+   "isError": false,
+   "resultType": "complete",
+   "structuredContent": {
+    "governed": 10,
+    "problems": [],
+    "result": "complete"
+   }
+  }
+ },
+ "glb_tools_present": [
+  "glb-expression-check",
+  "glb-info",
+  "glb-resolve-expression"
+ ],
+ "info": {
+  "id": 2,
+  "jsonrpc": "2.0",
+  "result": {
+   "content": [
+    {
+     "text": "{\"animations\":0,\"file\":\"\\/home\\/phaedrus\\/.local\\/share\\/pax\\/torogao-models-20261104-r3\\/piper\\/piper.glb\",\"meshes\":4,\"morphPairs\":36,\"morphTargetCount\":36,\"morphTargets\":[\"Fac_Eye_Close\",\"Fac_Eye_L_Open\",\"Fac_Eye_R_Open\",\"Fac_Eye_L_Wink\",\"Fac_Eye_R_Wink\",\"Fac_Eye_HalfClose\",\"Fac_Eye_Sad\",\"Fac_Eye_Angry\",\"Fac_Eye_MidUp\",\"Fac_Eye_MidDown\",\"Fac_Eye_LowlidUp\",\"Fac_Ebr_Up\",\"Fac_Ebr_Down\",\"Fac_Ebr_Angry\",\"Fac_Ebr_Sad\",\"Fac_Ebr_Relax\",\"Fac_Mth_Aa\",\"Fac_Mth_Ii\",\"Fac_Mth_Uu\",\"Fac_Mth_Ee\",\"Fac_Mth_Oo\",\"Fac_Mth_Talk\",\"Fac_Mth_Laugh\",\"Fac_Mth_Shout\",\"Fac_Mth_Triangle\",\"Fac_Mth_Smile\",\"Fac_Mth_Open\",\"Fac_Mth_L_Up\",\"Fac_Mth_L_Down\",\"Fac_Mth_L_In\",\"Fac_Mth_L_Out\",\"Fac_Mth_R_Up\",\"Fac_Mth_R_Down\",\"Fac_Mth_R_In\",\"Fac_Mth_R_Out\",\"Fac_Pupil_Heart\"],\"nodeNames\":[\"mixamorig:LeftToeBase\",\"mixamorig:LeftFoot\",\"mixamorig:LeftLeg\",\"mixamorig:LeftUpLeg\",\"mixamorig:RightToeBase\",\"mixamorig:RightFoot\",\"mixamorig:RightLeg\",\"mixamorig:RightUpLeg\",\"mixamorig:LeftHandIndex3\",\"mixamorig:LeftHandIndex2\",\"mixamorig:LeftHandIndex1\",\"mixamorig:LeftHandMiddle3\",\"mixamorig:LeftHandMiddle2\",\"mixamorig:LeftHandMiddle1\",\"mixamorig:LeftHandPinky3\",\"mixamorig:LeftHandPinky2\",\"mixamorig:LeftHandPinky1\",\"mixamorig:LeftHandRing3\",\"mixamorig:LeftHandRing2\",\"mixamorig:LeftHandRing1\",\"mixamorig:LeftHandThumb3\",\"mixamorig:LeftHandThumb2\",\"mixamorig:LeftHandThumb1\",\"mixamorig:LeftHand\",\"mixamorig:LeftForeArm\",\"mixamorig:LeftArm\",\"mixamorig:LeftShoulder\",\"mixamorig:LeftEye\",\"mixamorig:RightEye\",\"mixamorig:Head\",\"mixamorig:Neck\",\"mixamorig:RightHandIndex3\",\"mixamorig:RightHandIndex2\",\"mixamorig:RightHandIndex1\",\"mixamorig:RightHandMiddle3\",\"mixamorig:RightHandMiddle2\",\"mixamorig:RightHandMiddle1\",\"mixamorig:RightHandPinky3\",\"mixamorig:RightHandPinky2\",\"mixamorig:RightHandPinky1\",\"mixamorig:RightHandRing3\",\"mixamorig:RightHandRing2\",\"mixamorig:RightHandRing1\",\"mixamorig:RightHandThumb3\",\"mixamorig:RightHandThumb2\",\"mixamorig:RightHandThumb1\",\"mixamorig:RightHand\",\"mixamorig:RightForeArm\",\"mixamorig:RightArm\",\"mixamorig:RightShoulder\",\"mixamorig:Spine2\",\"mixamorig:Spine1\",\"mixamorig:Spine\",\"mixamorig:Hips\",\"Piper_Body\",\"Piper_Hair\",\"Piper_Outfit\",\"Piper_OutfitEnd\",\"Armature\"],\"nodes\":59,\"result\":\"ok\",\"skins\":[\"Armature\"]}",
+     "type": "text"
+    }
+   ],
+   "isError": false,
+   "resultType": "complete",
+   "structuredContent": {
+    "animations": 0,
+    "file": "/home/phaedrus/.local/share/pax/torogao-models-20261104-r3/piper/piper.glb",
+    "meshes": 4,
+    "morphPairs": 36,
+    "morphTargetCount": 36,
+    "morphTargets": [
+     "Fac_Eye_Close",
+     "Fac_Eye_L_Open",
+     "Fac_Eye_R_Open",
+     "Fac_Eye_L_Wink",
+     "Fac_Eye_R_Wink",
+     "Fac_Eye_HalfClose",
+     "Fac_Eye_Sad",
+     "Fac_Eye_Angry",
+     "Fac_Eye_MidUp",
+     "Fac_Eye_MidDown",
+     "Fac_Eye_LowlidUp",
+     "Fac_Ebr_Up",
+     "Fac_Ebr_Down",
+     "Fac_Ebr_Angry",
+     "Fac_Ebr_Sad",
+     "Fac_Ebr_Relax",
+     "Fac_Mth_Aa",
+     "Fac_Mth_Ii",
+     "Fac_Mth_Uu",
+     "Fac_Mth_Ee",
+     "Fac_Mth_Oo",
+     "Fac_Mth_Talk",
+     "Fac_Mth_Laugh",
+     "Fac_Mth_Shout",
+     "Fac_Mth_Triangle",
+     "Fac_Mth_Smile",
+     "Fac_Mth_Open",
+     "Fac_Mth_L_Up",
+     "Fac_Mth_L_Down",
+     "Fac_Mth_L_In",
+     "Fac_Mth_L_Out",
+     "Fac_Mth_R_Up",
+     "Fac_Mth_R_Down",
+     "Fac_Mth_R_In",
+     "Fac_Mth_R_Out",
+     "Fac_Pupil_Heart"
+    ],
+    "nodeNames": [
+     "mixamorig:LeftToeBase",
+     "mixamorig:LeftFoot",
+     "mixamorig:LeftLeg",
+     "mixamorig:LeftUpLeg",
+     "mixamorig:RightToeBase",
+     "mixamorig:RightFoot",
+     "mixamorig:RightLeg",
+     "mixamorig:RightUpLeg",
+     "mixamorig:LeftHandIndex3",
+     "mixamorig:LeftHandIndex2",
+     "mixamorig:LeftHandIndex1",
+     "mixamorig:LeftHandMiddle3",
+     "mixamorig:LeftHandMiddle2",
+     "mixamorig:LeftHandMiddle1",
+     "mixamorig:LeftHandPinky3",
+     "mixamorig:LeftHandPinky2",
+     "mixamorig:LeftHandPinky1",
+     "mixamorig:LeftHandRing3",
+     "mixamorig:LeftHandRing2",
+     "mixamorig:LeftHandRing1",
+     "mixamorig:LeftHandThumb3",
+     "mixamorig:LeftHandThumb2",
+     "mixamorig:LeftHandThumb1",
+     "mixamorig:LeftHand",
+     "mixamorig:LeftForeArm",
+     "mixamorig:LeftArm",
+     "mixamorig:LeftShoulder",
+     "mixamorig:LeftEye",
+     "mixamorig:RightEye",
+     "mixamorig:Head",
+     "mixamorig:Neck",
+     "mixamorig:RightHandIndex3",
+     "mixamorig:RightHandIndex2",
+     "mixamorig:RightHandIndex1",
+     "mixamorig:RightHandMiddle3",
+     "mixamorig:RightHandMiddle2",
+     "mixamorig:RightHandMiddle1",
+     "mixamorig:RightHandPinky3",
+     "mixamorig:RightHandPinky2",
+     "mixamorig:RightHandPinky1",
+     "mixamorig:RightHandRing3",
+     "mixamorig:RightHandRing2",
+     "mixamorig:RightHandRing1",
+     "mixamorig:RightHandThumb3",
+     "mixamorig:RightHandThumb2",
+     "mixamorig:RightHandThumb1",
+     "mixamorig:RightHand",
+     "mixamorig:RightForeArm",
+     "mixamorig:RightArm",
+     "mixamorig:RightShoulder",
+     "mixamorig:Spine2",
+     "mixamorig:Spine1",
+     "mixamorig:Spine",
+     "mixamorig:Hips",
+     "Piper_Body",
+     "Piper_Hair",
+     "Piper_Outfit",
+     "Piper_OutfitEnd",
+     "Armature"
+    ],
+    "nodes": 59,
+    "result": "ok",
+    "skins": [
+     "Armature"
+    ]
+   }
+  }
+ },
+ "performance": {
+  "arousal": {
+   "id": 7,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"arousal\",\"morphs\":{\"Fac_Ebr_Sad\":0.25,\"Fac_Eye_HalfClose\":0.849999999999999978,\"Fac_Mth_Aa\":0.550000000000000044,\"Fac_Mth_L_Down\":0.299999999999999989,\"Fac_Mth_R_Down\":0.299999999999999989},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "arousal",
+     "morphs": {
+      "Fac_Ebr_Sad": 0.25,
+      "Fac_Eye_HalfClose": 0.85,
+      "Fac_Mth_Aa": 0.55,
+      "Fac_Mth_L_Down": 0.3,
+      "Fac_Mth_R_Down": 0.3
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "bliss": {
+   "id": 10,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"bliss\",\"morphs\":{\"Fac_Ebr_Relax\":0.599999999999999978,\"Fac_Eye_Close\":0.900000000000000022,\"Fac_Eye_LowlidUp\":0.5,\"Fac_Mth_Aa\":0.349999999999999978,\"Fac_Mth_Smile\":0.450000000000000011},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "bliss",
+     "morphs": {
+      "Fac_Ebr_Relax": 0.6,
+      "Fac_Eye_Close": 0.9,
+      "Fac_Eye_LowlidUp": 0.5,
+      "Fac_Mth_Aa": 0.35,
+      "Fac_Mth_Smile": 0.45
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "desire": {
+   "id": 6,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"desire\",\"morphs\":{\"Fac_Ebr_Relax\":0.400000000000000022,\"Fac_Eye_HalfClose\":0.75,\"Fac_Mth_Aa\":0.299999999999999989,\"Fac_Mth_Oo\":0.349999999999999978},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "desire",
+     "morphs": {
+      "Fac_Ebr_Relax": 0.4,
+      "Fac_Eye_HalfClose": 0.75,
+      "Fac_Mth_Aa": 0.3,
+      "Fac_Mth_Oo": 0.35
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "longing": {
+   "id": 5,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"longing\",\"morphs\":{\"Fac_Ebr_Sad\":0.450000000000000011,\"Fac_Eye_HalfClose\":0.550000000000000044,\"Fac_Eye_MidDown\":0.299999999999999989,\"Fac_Mth_Aa\":0.25},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "longing",
+     "morphs": {
+      "Fac_Ebr_Sad": 0.45,
+      "Fac_Eye_HalfClose": 0.55,
+      "Fac_Eye_MidDown": 0.3,
+      "Fac_Mth_Aa": 0.25
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "neutral": {
+   "id": 4,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"neutral\",\"morphs\":{\"Fac_Ebr_Relax\":0.0,\"Fac_Eye_Close\":0.0,\"Fac_Eye_HalfClose\":0.0,\"Fac_Mth_Smile\":0.0},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "neutral",
+     "morphs": {
+      "Fac_Ebr_Relax": 0.0,
+      "Fac_Eye_Close": 0.0,
+      "Fac_Eye_HalfClose": 0.0,
+      "Fac_Mth_Smile": 0.0
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "overwhelmed": {
+   "id": 9,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"overwhelmed\",\"morphs\":{\"Fac_Ebr_Up\":0.599999999999999978,\"Fac_Eye_Close\":0.699999999999999956,\"Fac_Mth_Aa\":0.5,\"Fac_Mth_Shout\":0.550000000000000044},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "overwhelmed",
+     "morphs": {
+      "Fac_Ebr_Up": 0.6,
+      "Fac_Eye_Close": 0.7,
+      "Fac_Mth_Aa": 0.5,
+      "Fac_Mth_Shout": 0.55
+     },
+     "result": "resolved"
+    }
+   }
+  },
+  "trance": {
+   "id": 8,
+   "jsonrpc": "2.0",
+   "result": {
+    "content": [
+     {
+      "text": "{\"expression\":\"trance\",\"morphs\":{\"Fac_Ebr_Relax\":0.699999999999999956,\"Fac_Eye_Close\":0.349999999999999978,\"Fac_Eye_HalfClose\":0.900000000000000022,\"Fac_Eye_MidDown\":0.5,\"Fac_Mth_L_Down\":0.5,\"Fac_Mth_Open\":0.599999999999999978,\"Fac_Mth_R_Down\":0.5},\"result\":\"resolved\"}",
+      "type": "text"
+     }
+    ],
+    "isError": false,
+    "resultType": "complete",
+    "structuredContent": {
+     "expression": "trance",
+     "morphs": {
+      "Fac_Ebr_Relax": 0.7,
+      "Fac_Eye_Close": 0.35,
+      "Fac_Eye_HalfClose": 0.9,
+      "Fac_Eye_MidDown": 0.5,
+      "Fac_Mth_L_Down": 0.5,
+      "Fac_Mth_Open": 0.6,
+      "Fac_Mth_R_Down": 0.5
+     },
+     "result": "resolved"
+    }
+   }
+  }
+ }
+}

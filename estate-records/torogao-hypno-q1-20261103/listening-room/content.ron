@@ -1,0 +1,225 @@
+Content(
+    entries: [
+        Entry(
+            id: "c1_opt_door",
+            text: "Quiet is a door. You open it.",
+        ),
+        Entry(
+            id: "c1_opt_sit",
+            text: "Sit. Breathe with me.",
+        ),
+        Entry(
+            id: "c2_opt_follow",
+            text: "Follow the count down.",
+        ),
+        Entry(
+            id: "c2_opt_letgo",
+            text: "Let the numbers go.",
+        ),
+        Entry(
+            id: "c3_opt_decided",
+            text: "Because you decided to.",
+        ),
+        Entry(
+            id: "c3_opt_quiet",
+            text: "Because arguing is loud. You prefer the quiet.",
+        ),
+        Entry(
+            id: "c4_opt_deep",
+            text: "Then we go all the way down.",
+        ),
+        Entry(
+            id: "c4_opt_pace",
+            text: "We go at your pace.",
+        ),
+        Entry(
+            id: "c5_opt_tomorrow",
+            text: "Tomorrow, then.",
+        ),
+        Entry(
+            id: "c5_opt_week",
+            text: "Give yourself a week.",
+        ),
+        Entry(
+            id: "ea_01",
+            text: "I'm not booking next week.",
+        ),
+        Entry(
+            id: "ea_02",
+            text: "A pause, weighted.",
+        ),
+        Entry(
+            id: "ea_03",
+            text: "I'm asking if I can just... keep coming. Without the card. Without pretending it's about sleep.",
+        ),
+        Entry(
+            id: "ea_04",
+            text: "Ending A — The Open Door.",
+        ),
+        Entry(
+            id: "eb_01",
+            text: "I slept last night. On my own. Whatever you did, it... let go properly.",
+        ),
+        Entry(
+            id: "eb_02",
+            text: "That's what I paid for, isn't it? So why does goodbye feel like the loud option?",
+        ),
+        Entry(
+            id: "eb_03",
+            text: "She leaves with her quiet in her own keeping. Ending B — The Quiet Goodbye.",
+        ),
+        Entry(
+            id: "name_noor",
+            text: "Noor Ellison",
+        ),
+        Entry(
+            id: "s0_01",
+            text: "The listening room keeps one rule: nothing here is taken. Everything is offered, and everything can be refused.",
+        ),
+        Entry(
+            id: "s0_02",
+            text: "She arrives at eleven, coat still damp from the rain, holding the appointment card like it might change its mind.",
+        ),
+        Entry(
+            id: "s0_03",
+            text: "You're the one they call when sleep won't come. That's what the card says, anyway.",
+        ),
+        Entry(
+            id: "s0_04",
+            text: "Noor Ellison. Archivist. Awake for the better part of three days, by her own cheerful confession.",
+        ),
+        Entry(
+            id: "s0_05",
+            text: "I don't want pills. I don't want advice. I just want one hour where my head is quiet.",
+        ),
+        Entry(
+            id: "s0_06",
+            text: "Can you do that? Just... quiet?",
+        ),
+        Entry(
+            id: "s0_07",
+            text: "Huh. Your voice does something strange to the room.",
+        ),
+        Entry(
+            id: "s1_01",
+            text: "The lamps go down to amber. The metronome on the shelf keeps its slow, patient count.",
+        ),
+        Entry(
+            id: "s1_02",
+            text: "Sixty beats a minute. You set it to a heartbeat, didn't you.",
+        ),
+        Entry(
+            id: "s1_03",
+            text: "Mine's been racing for days. It's... slowing down to match. That's rude of it.",
+        ),
+        Entry(
+            id: "s1_04",
+            text: "Her shoulders drop a fraction — the first honest thing her body has said all night.",
+        ),
+        Entry(
+            id: "s1_05",
+            text: "When you count, the numbers stop arguing. Did you know they argue? Mine do.",
+        ),
+        Entry(
+            id: "s1_06",
+            text: "Down is easy. Down is... oh. Oh, that's the quiet.",
+        ),
+        Entry(
+            id: "s1_07",
+            text: "I almost fell asleep sitting up. Nobody's managed that since I was small.",
+        ),
+        Entry(
+            id: "s1_08",
+            text: "Session's end. She blinks like someone surfacing from warm water.",
+        ),
+        Entry(
+            id: "s2_01",
+            text: "She comes early. No coat this time, no card. She knows where the chair is.",
+        ),
+        Entry(
+            id: "s2_02",
+            text: "I slept four hours. Four. I nearly wrote you a thank-you letter at dawn.",
+        ),
+        Entry(
+            id: "s2_03",
+            text: "Instead I brought questions. When you count down, why do I stop wanting to argue?",
+        ),
+        Entry(
+            id: "s2_04",
+            text: "Her gaze keeps drifting to the metronome, the way other people's drift to a window.",
+        ),
+        Entry(
+            id: "s2_05",
+            text: "Careful. If the quiet is mine, I might start keeping it in your room on purpose.",
+        ),
+        Entry(
+            id: "s2_06",
+            text: "Count, then. Let's see how far down goes today.",
+        ),
+        Entry(
+            id: "s2_07",
+            text: "Deeper this time — her answers come slower, wrapped in that amber calm.",
+        ),
+        Entry(
+            id: "s2_08",
+            text: "If you told me to stay in this chair all night, I think part of me would just... agree.",
+        ),
+        Entry(
+            id: "s2_09",
+            text: "She says it lightly. Neither of you believes it was light.",
+        ),
+        Entry(
+            id: "s3_01",
+            text: "Time apart has thinned the quiet — she arrives with her arguing head back on.",
+        ),
+        Entry(
+            id: "s3_02",
+            text: "The loud days were awful. I hated knowing the difference.",
+        ),
+        Entry(
+            id: "s3_03",
+            text: "So fix it. Please. Whatever you did, do the longer version.",
+        ),
+        Entry(
+            id: "s3_04",
+            text: "All the way sounds... yes. Yes, that's the one my shoulders picked.",
+        ),
+        Entry(
+            id: "s3_05",
+            text: "The count takes her down past arguing, past bargaining, to the warm floor of it.",
+        ),
+        Entry(
+            id: "s3_06",
+            text: "You could ask me anything right now. That's not a complaint. It's barely even a warning.",
+        ),
+        Entry(
+            id: "s4_01",
+            text: "The hour ends. The metronome stops. The quiet stays — the question is whether she will.",
+        ),
+        Entry(
+            id: "t1_01",
+            text: "awake. obviously. but it's a different awake",
+        ),
+        Entry(
+            id: "t1_02",
+            text: "the quiet followed me home. is it supposed to do that",
+        ),
+        Entry(
+            id: "t1_03",
+            text: "then i'm letting it. don't tell my insomnia, she'll be furious",
+        ),
+        Entry(
+            id: "t1_04",
+            text: "tomorrow. same time. i'm booking before i can argue with myself",
+        ),
+        Entry(
+            id: "tc1_opt_fade",
+            text: "It fades. That's normal.",
+        ),
+        Entry(
+            id: "tc1_opt_stay",
+            text: "It's yours now. It stays if you let it.",
+        ),
+    ],
+    locale: "en",
+)

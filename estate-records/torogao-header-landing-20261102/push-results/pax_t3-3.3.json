@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 1eedcd9c -> 1eedcd9c [EXACT] feat(t3): Stage 3.3 VMC/OSC transport, ARKit governed mapping, live tr",
+  "BRANCH pax/t3-3.3: local 1eedcd9c -> remote 1eedcd9c [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t3-3.3",
+   "local_tip": "1eedcd9c6e9135f095efdb58efba03348131846a",
+   "remote_tip": "1eedcd9c6e9135f095efdb58efba03348131846a",
+   "exact": true
+  }
+ ]
+}

@@ -1,0 +1,144 @@
+{
+ "body": {
+  "faces": 4302,
+  "verts": 3084
+ },
+ "bones": 54,
+ "conforming_fix": {
+  "anchors": [
+   "Anchor_Fluid_Chest",
+   "Anchor_Fluid_Hand.L",
+   "Anchor_Fluid_Hand.R",
+   "Anchor_Fluid_Mouth",
+   "Anchor_Fluid_Nipple.L",
+   "Anchor_Fluid_Nipple.R",
+   "Anchor_Fluid_Pelvis"
+  ],
+  "bust_key": "Body_Bust_Size",
+  "bust_param": {
+   "amp_canon": 0.018,
+   "m_max": 1.5,
+   "m_min": 0.5
+  },
+  "cages": [
+   "YuiCage.L",
+   "YuiCage.R"
+  ],
+  "date": "2026-11-06",
+  "lid_scale": 1.3,
+  "lid_scaled_keys_max_displacement_m": {
+   "Fac_Eye_Close": 0.059731,
+   "Fac_Eye_HalfClose": 0.029866,
+   "Fac_Eye_L_Wink": 0.059731,
+   "Fac_Eye_R_Wink": 0.059731
+  },
+  "run_dir": "night-school-20261105/runs/d1-conforming-fixes",
+  "step": "D-1 conforming fix (SIX-GIRL-STANDARD S4/S5/S6) + S3 lid fix"
+ },
+ "morph_max_displacement_m": {
+  "Fac_Ebr_Angry": 0.0075,
+  "Fac_Ebr_Down": 0.00526,
+  "Fac_Ebr_Relax": 0.0018,
+  "Fac_Ebr_Sad": 0.0062,
+  "Fac_Ebr_Up": 0.006,
+  "Fac_Eye_Angry": 0.00539,
+  "Fac_Eye_Close": 0.04595,
+  "Fac_Eye_HalfClose": 0.02297,
+  "Fac_Eye_L_Open": 0.00435,
+  "Fac_Eye_L_Wink": 0.04595,
+  "Fac_Eye_LowlidUp": 0.00484,
+  "Fac_Eye_MidDown": 0.0034,
+  "Fac_Eye_MidUp": 0.0034,
+  "Fac_Eye_R_Open": 0.00435,
+  "Fac_Eye_R_Wink": 0.04595,
+  "Fac_Eye_Sad": 0.00349,
+  "Fac_Mth_Aa": 0.00143,
+  "Fac_Mth_Ee": 0.00115,
+  "Fac_Mth_Ii": 0.00106,
+  "Fac_Mth_L_Down": 0.00045,
+  "Fac_Mth_L_In": 0.00036,
+  "Fac_Mth_L_Out": 0.00036,
+  "Fac_Mth_L_Up": 0.00045,
+  "Fac_Mth_Laugh": 0.0017,
+  "Fac_Mth_Oo": 0.00333,
+  "Fac_Mth_Open": 0.0011,
+  "Fac_Mth_R_Down": 0.00045,
+  "Fac_Mth_R_In": 0.00036,
+  "Fac_Mth_R_Out": 0.00036,
+  "Fac_Mth_R_Up": 0.00045,
+  "Fac_Mth_Shout": 0.00232,
+  "Fac_Mth_Smile": 0.00057,
+  "Fac_Mth_Talk": 0.00082,
+  "Fac_Mth_Triangle": 0.00121,
+  "Fac_Mth_Uu": 0.00253,
+  "Fac_Pupil_Heart": 0.00357
+ },
+ "outputs": {
+  "blend": "/home/phaedrus/.local/share/pax/torogao-models-20261104-r3/yui/yui.blend",
+  "glb": "/home/phaedrus/.local/share/pax/torogao-models-20261104-r3/yui/yui.glb",
+  "glb_materials": "one ExportVC + COLOR_0 per skinned mesh"
+ },
+ "parts": {
+  "arm_Left": {
+   "faces": 96,
+   "verts": 97
+  },
+  "arm_Right": {
+   "faces": 96,
+   "verts": 97
+  },
+  "hair": {
+   "faces": 252,
+   "verts": 310
+  },
+  "head": {
+   "faces": 1210,
+   "verts": 946
+  },
+  "outfit": {
+   "faces": 264,
+   "verts": 145
+  },
+  "pelvis_legs": {
+   "faces": 1112,
+   "verts": 587
+  },
+  "torso": {
+   "faces": 552,
+   "verts": 289
+  }
+ },
+ "posed_strain_max": {
+  "hip_L": 0.1226,
+  "neck_weld": 0.0,
+  "wrist_weld_L": 0.0838
+ },
+ "radial_scale": 0.94,
+ "uv_protection": {
+  "head_post": "4921824c7f8d257de78febad1af2b6bf5927855b973cc2d787e48b6f3a07cfdd",
+  "head_pre": "4921824c7f8d257de78febad1af2b6bf5927855b973cc2d787e48b6f3a07cfdd",
+  "head_unchanged": true,
+  "torso_post": "2d182d9de972f4a54d148c6a004a400d4c42bc08cbe9bced41bfea9a6a57e298",
+  "torso_pre": "2d182d9de972f4a54d148c6a004a400d4c42bc08cbe9bced41bfea9a6a57e298",
+  "torso_unchanged": true
+ },
+ "webbing_tris": 12,
+ "weld_rings": {
+  "neck_body_ring_verts": 24,
+  "neck_head_ring_verts": 24
+ },
+ "welds": {
+  "neck_bridge_tris": 48,
+  "wrist_Left_bridge_tris": 24,
+  "wrist_Left_ring_verts": [
+   12,
+   12
+  ],
+  "wrist_Right_bridge_tris": 24,
+  "wrist_Right_ring_verts": [
+   12,
+   12
+  ]
+ },
+ "z_scale": 0.89286
+}

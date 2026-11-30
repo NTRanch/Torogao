@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 1d2cc049 -> 1d2cc049 [EXACT] Stage 2.2: the roll \u2014 ganged eye-roll performance, afterglow, face geo",
+  "BRANCH pax/t2-2.2: local 1d2cc049 -> remote 1d2cc049 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-2.2",
+   "local_tip": "1d2cc0497e58d5eeb793fe327f0a0dac83085398",
+   "remote_tip": "1d2cc0497e58d5eeb793fe327f0a0dac83085398",
+   "exact": true
+  }
+ ]
+}

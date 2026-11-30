@@ -1,0 +1,13 @@
+Save round-trip - The Listening Room (stage 7b)
+
+Save point: S3 entry, engaged path, tick 18 (Day 4), sway 7 (T2 Yielding), lifetime 1 day left.
+Authored schema: version 1, policy safe_scenes_only [s3]; the save was taken in s3.
+save -> load: state equality: true; migrations applied: none.
+Resumed chain == uninterrupted chain (20 hashes): true; final states equal: true.
+Day-tick leg: save point + 6 ticks crosses the Day-5 rollover; lifetime expiry fires (sway 7 -> 0);
+load + identical re-run reproduces the state and chain exactly: true.
+
+Adversarial saves (all refused typed, nothing loaded):
+- schema_version mutated 1 -> 9: TG-GAME-SAVE-SCHEMA (save schema_version 9 is newer than the project's authored 1)
+- unknown field 'bogus_field' added to the Save record: TG-AUTH-MALFORMED (Save record has unknown field 'bogus_field')
+- state bit-flip (day 4 -> 5, hash mismatch): TG-GAME-SAVE-SCHEMA (save state_hash f42f401adfd45eec77776b8bcdb41bf5f11551031b084e2e094f1ed1f5650221 does not recompute (1ae5d10dd8feaa30a9b64990a7ec4dd12449f3980a5e227bbc4a98464d8800ca); the save is corrupt or hand-edited)

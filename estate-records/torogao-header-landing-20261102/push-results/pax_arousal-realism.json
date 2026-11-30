@@ -1,0 +1,16 @@
+{
+ "log": [
+  "commit 71e2f8bd -> 71e2f8bd [EXACT] D-237/D-238: arousal-engine/2 \u2014 realism revision + individuality layer",
+  "commit 873b1a02 -> 873b1a02 [EXACT] D-273: arousal profiles re-mapped to the locked kink sets; troupe prof",
+  "commit e0e66b23 -> e0e66b23 [EXACT] D-275: freeze charge while latched (GAP-D273-5 fix) \u2014 R-G14 sustained-",
+  "BRANCH pax/arousal-realism: local e0e66b23 -> remote e0e66b23 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/arousal-realism",
+   "local_tip": "e0e66b23a01c001e2c1339a582348d33f786eb2f",
+   "remote_tip": "e0e66b23a01c001e2c1339a582348d33f786eb2f",
+   "exact": true
+  }
+ ]
+}

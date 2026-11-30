@@ -1,0 +1,7 @@
+build rc=0
+gatea rc=0
+gatec rc=0
+hairline-v3 rc=0
+hairline-v2 rc=0
+anim-neutral rc=0
+ffmpeg-neutral rc=0

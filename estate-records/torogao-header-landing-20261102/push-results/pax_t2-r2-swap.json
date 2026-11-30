@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 67c251be -> 67c251be [EXACT] test(cli): Stage 1.0 Torogao half \u2014 R2 consumption gate (G-07/G-11 rem",
+  "BRANCH pax/t2-r2-swap: local 67c251be -> remote 67c251be [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-r2-swap",
+   "local_tip": "67c251be02d5ab23137f259df27bc6ae5da16a06",
+   "remote_tip": "67c251be02d5ab23137f259df27bc6ae5da16a06",
+   "exact": true
+  }
+ ]
+}

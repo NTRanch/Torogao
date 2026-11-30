@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit e557ee56 -> e557ee56 [EXACT] Stage 2.3: the duo \u2014 two companions, one clock, turn-taking",
+  "BRANCH pax/t2-2.3: local e557ee56 -> remote e557ee56 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/t2-2.3",
+   "local_tip": "e557ee563e83df98582983994a5ddedfefc75f67",
+   "remote_tip": "e557ee563e83df98582983994a5ddedfefc75f67",
+   "exact": true
+  }
+ ]
+}

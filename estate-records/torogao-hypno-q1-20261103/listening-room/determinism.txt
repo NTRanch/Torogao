@@ -1,0 +1,14 @@
+Determinism evidence - The Listening Room (stage 7b)
+Each playthrough: direct interpreter run (checkpointed) + game_simulate x3.
+
+engaged: ticks 20, chain 20 hashes, x3 identical: true
+  first 2cbfba672b06ab389ca99392b257e7f779e253f059f1e4d5d75d3ef1e158cd2f
+  last  e585ede194dc18738869c589cbfb78bdc61588ced2dfc5096890405dcca5566b
+gentle: ticks 20, chain 20 hashes, x3 identical: true
+  first b29bde9d51280ef29f7971ac4efb292880cdc723a54fe22cdc827ae6d0816247
+  last  5182c84cbd2c3dd3d486c9307e6520bc0eb039c6a379b269b610bf2f06e8c785
+week: ticks 44, chain 44 hashes, x3 identical: true
+  first 2cbfba672b06ab389ca99392b257e7f779e253f059f1e4d5d75d3ef1e158cd2f
+  last  d79509b07ddbf71001dc18c03148b25e1ac65efb58a18a86ddb3194cc22c8c01
+
+Op-log replay (project_replay) x3: sha256 28cce709c9baf1887ee2578487046340916304050763e11ce83d22dce41b4db0 == on-disk project.ron: true

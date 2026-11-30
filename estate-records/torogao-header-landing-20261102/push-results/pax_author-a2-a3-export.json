@@ -1,0 +1,14 @@
+{
+ "log": [
+  "commit 9834eaaa -> 9834eaaa [EXACT] AUTH-G G-10: A2/A3 authoring completion \u2014 9 verbs in, 8 descoped by ru",
+  "BRANCH pax/author-a2-a3-export: local 9834eaaa -> remote 9834eaaa [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/author-a2-a3-export",
+   "local_tip": "9834eaaad8ed51353fef49622ec2831ca41e505d",
+   "remote_tip": "9834eaaad8ed51353fef49622ec2831ca41e505d",
+   "exact": true
+  }
+ ]
+}

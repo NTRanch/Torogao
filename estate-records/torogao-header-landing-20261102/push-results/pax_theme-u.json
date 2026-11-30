@@ -1,0 +1,48 @@
+{
+ "log": [
+  "commit 4e52e4e5 -> 4e52e4e5 [EXACT] Vendor i2d-imgui 0.8.1 with submodules pinned in-tree",
+  "commit 456325b7 -> 456325b7 [EXACT] Torogao rename, hermetic lib pinning, release-time versioning",
+  "commit e13f446a -> e13f446a [EXACT] Pin dependency selections; work around LDC 1.43 cast ICE",
+  "commit 5b21cce2 -> 5b21cce2 [EXACT] Commit dub.selections.json (un-ignore it)",
+  "commit 7b04a137 -> 7b04a137 [EXACT] README: correct the pin mechanism description (add-local binding)",
+  "commit f55e7e44 -> f55e7e44 [EXACT] i2d-imgui (vendored): CMake policy floor for CMake >= 4",
+  "commit 10339078 -> 10339078 [EXACT] lib: guard Composite mask path so the renderless configuration compile",
+  "commit fab684da -> fab684da [EXACT] tools: torogao-cli headless core (inspect, validate, export-rig)",
+  "commit 5975ca1a -> 5975ca1a [EXACT] creator: window title is exactly the product name",
+  "commit f1e6a365 -> f1e6a365 [EXACT] creator: native Wayland works regardless of launch environment",
+  "commit f119aed0 -> f119aed0 [EXACT] docs: correct the wayland.md findings after primo verification",
+  "commit 6202f0bf -> 6202f0bf [EXACT] build: Nix flake dev shell + shell.nix shim (Addition F)",
+  "commit 22df3103 -> 22df3103 [EXACT] build: flake dev shell also provides dbus (editor link input)",
+  "commit 7e625ca1 -> 7e625ca1 [EXACT] build: commit flake.lock (nixpkgs ac62194c, nixos-25.05 tip 2026-01-02",
+  "commit 8dcc5afa -> 8dcc5afa [EXACT] build: note the legacy nix-shell quirk in the shim",
+  "commit b0ccbd8f -> b0ccbd8f [EXACT] docs: README points at the nix develop build",
+  "commit 15c7a189 -> 15c7a189 [EXACT] tools: single agent tool registry with the v1 core tools",
+  "commit 216514c9 -> 216514c9 [EXACT] cli: MCP server mode (torogao-cli mcp)",
+  "commit 1343ea7f -> 1343ea7f [EXACT] cli: A2A surface (torogao-cli a2a)",
+  "commit 6627a78b -> 6627a78b [EXACT] cli: dispatch the agent-surface modes in torogao-cli",
+  "commit a65c2094 -> a65c2094 [EXACT] creator: agent assist \u2014 validate the open project via the MCP surface",
+  "commit 122741ad -> 122741ad [EXACT] docs: agent surfaces consumer documentation",
+  "commit bc280799 -> bc280799 [EXACT] lib: fixed-step physics stepping mode (carried patch D15)",
+  "commit 85bbd1c0 -> 85bbd1c0 [EXACT] tools: canonical curve documents + deterministic physics preview",
+  "commit bcd96396 -> bcd96396 [EXACT] templates: base humanoid template + six physics-chain presets",
+  "commit 6ca88ec8 -> 6ca88ec8 [EXACT] audio: deterministic procedural core + envelope baking",
+  "commit 6e3d0cb6 -> 6e3d0cb6 [EXACT] visemes: mouth contract, coverage gate, curve baker",
+  "commit 49ea9dbd -> 49ea9dbd [EXACT] docs: agent tool surface v2 (registry version 2.0.0)",
+  "commit edf05efc -> edf05efc [EXACT] packs: lane packs v1 (adult, all-ages) \u2014 ratings, consent model, gover",
+  "commit b3d0663b -> b3d0663b [EXACT] states: vendor-extension data \u2014 states, variants, blend shapes, rating",
+  "commit 077e6bdc -> 077e6bdc [EXACT] preview: state/variant composition + ambient drivers (named contract, ",
+  "commit 2884c742 -> 2884c742 [EXACT] creator: character creator (headless) + canon-grounded writer core + S",
+  "commit a6be9cfa -> a6be9cfa [EXACT] tools: P3 registry family (12 tools, registry v3.0.0); validate/inspec",
+  "commit c46e21bf -> c46e21bf [EXACT] docs: governed expressions, ambient driver contract, agents v3, format",
+  "commit d85da7ca -> d85da7ca [EXACT] gui: Addition U theme \u2014 black ground, hot pink borders and text; light",
+  "BRANCH pax/theme-u: local d85da7ca -> remote d85da7ca [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/theme-u",
+   "local_tip": "d85da7ca3930a198bd79bee008c5b157a9416a07",
+   "remote_tip": "d85da7ca3930a198bd79bee008c5b157a9416a07",
+   "exact": true
+  }
+ ]
+}

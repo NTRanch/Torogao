@@ -1,0 +1,13 @@
+{
+ "log": [
+  "BRANCH pax/t4-composed: ref created at existing remote commit 9822cc08"
+ ],
+ "results": [
+  {
+   "branch": "pax/t4-composed",
+   "local_tip": "9822cc08247e96a82ea2d9c919015eb28f940d11",
+   "remote_tip": "9822cc08247e96a82ea2d9c919015eb28f940d11",
+   "exact": true
+  }
+ ]
+}

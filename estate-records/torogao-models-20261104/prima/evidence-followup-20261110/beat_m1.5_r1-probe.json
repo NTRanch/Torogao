@@ -1,0 +1,108 @@
+{
+ "beat_displacement": {
+  "band_verts": 236,
+  "max_m": 0.01636,
+  "mean_m": 0.00538,
+  "verts_over_5mm": 101
+ },
+ "cage_info": {
+  "band": [
+   1.1030218210816385,
+   1.3958102631568907
+  ],
+  "band_centre": [
+   8.902812709266072e-09,
+   -0.0015932893147692084,
+   1.2728155851364136
+  ],
+  "band_verts_body": 236,
+  "cages": {
+   "PrimaCage.L": {
+    "centre": [
+     0.15287084877490997,
+     -0.0013081893557682633,
+     1.272121787071228
+    ],
+    "size": [
+     0.3163582682609558,
+     0.30569738149642944,
+     0.3578433394432068
+    ],
+    "verts": 56
+   },
+   "PrimaCage.R": {
+    "centre": [
+     -0.13807690143585205,
+     -0.0018507970962673426,
+     1.2734436988830566
+    ],
+    "size": [
+     0.36682796478271484,
+     0.32190001010894775,
+     0.3578433394432068
+    ],
+    "verts": 56
+   }
+  },
+  "targets": {
+   "Prima_Body": {
+    "L": {
+     "is_bound": true,
+     "mask_verts": 112
+    },
+    "R": {
+     "is_bound": true,
+     "mask_verts": 124
+    }
+   },
+   "Prima_Outfit": {
+    "L": {
+     "is_bound": true,
+     "mask_verts": 85
+    },
+    "R": {
+     "is_bound": true,
+     "mask_verts": 95
+    }
+   },
+   "Prima_OutfitEnd": {
+    "L": {
+     "is_bound": true,
+     "mask_verts": 33
+    },
+    "R": {
+     "is_bound": true,
+     "mask_verts": 39
+    }
+   }
+  }
+ },
+ "girl": "Prima",
+ "hashes": {
+  "f01": "d4ca9c40cf824ef854bd60f35b84dd517f4c731f7d6196db10528be4e9287bd3",
+  "f07": "a1e80f631eb537f648ab4ec878af0ddea8b84c103515978fa9b74804e083a551",
+  "f13": "1b6e5a715eba43f9938452ac30cd2dcfde52c47ab3f43d8ca577c6a32985a855",
+  "f19": "d4ca9c40cf824ef854bd60f35b84dd517f4c731f7d6196db10528be4e9287bd3"
+ },
+ "m": 1.5,
+ "measures_f1": {
+  "chest": [
+   -0.0,
+   -0.147,
+   1.21294
+  ],
+  "nipple_L": [
+   0.04219,
+   -0.13678,
+   1.21294
+  ],
+  "nipple_R": [
+   -0.0,
+   -0.147,
+   1.21294
+  ],
+  "outfit_clearance_min_m": 0.00695,
+  "outfit_clearance_pairs": 25
+ },
+ "mode": "beat"
+}

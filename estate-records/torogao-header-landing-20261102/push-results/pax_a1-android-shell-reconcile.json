@@ -1,0 +1,17 @@
+{
+ "log": [
+  "commit 32ac6ea0 -> 32ac6ea0 [EXACT] ANDR-REQ-12 cure: deterministic transcendental math on the simulation ",
+  "commit 1ffbbefd -> 1ffbbefd [EXACT] A-1 cure round: stage-header budget fix (B1 defect) + adversarial adds",
+  "commit 173d719b -> 173d719b [EXACT] A-1 cure round: clippy fixes for the new budget tests (const assertion",
+  "commit e83aa6e3 -> e83aa6e3 [EXACT] Restore crates/torogao-android/packaging/.gitignore dropped by the pre",
+  "BRANCH pax/a1-android-shell: local e83aa6e3 -> remote e83aa6e3 [SHA-EXACT]"
+ ],
+ "results": [
+  {
+   "branch": "pax/a1-android-shell",
+   "local_tip": "e83aa6e3fae3480466bfc8b770deb566d1348943",
+   "remote_tip": "e83aa6e3fae3480466bfc8b770deb566d1348943",
+   "exact": true
+  }
+ ]
+}
