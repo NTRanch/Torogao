@@ -123,6 +123,7 @@ fn main() -> ExitCode {
             if dump.is_some() {
                 let kind = match channel.target.kind {
                     torogao_format::motion_clip_eval::TargetKind::Joint => "joint",
+                    torogao_format::motion_clip_eval::TargetKind::Morph => "morph",
                     torogao_format::motion_clip_eval::TargetKind::Parameter => "parameter",
                 };
                 dump_text.push_str(&format!(
