@@ -1971,3 +1971,495 @@ impl TwoBodySim {
         sha256_hex(&self.history_bytes())
     }
 }
+
+// ---------------------------------------------------------------------
+// Lane C: two-body clip pair (piece 5a) + runtime contact gate
+// (piece 5b).
+//
+// Clip pair format (`two-body-clip-pair/1`): two synchronized
+// per-rig INP parameter tracks plus an optional per-tick source
+// placement track (the staging / sway carrier). A tick's param
+// list is that tick's COMPLETE non-default drive for its rig
+// (`TwoBodySim::tick` resets to defaults first); names are the
+// model's own INP parameter names and an unknown name refuses
+// with the evaluator's TRG-EVAL-001 at play time. The step rate
+// is fixed at `TWO_BODY_FIXED_STEP` (1/60 s, 60 Hz) — the format
+// carries the rate as data and refuses any other value, so a
+// clip pair can never silently run on a different clock than
+// the solve it drives.
+//
+// Serialization follows the lane-A artefact discipline:
+// hand-written deterministic writer (fixed field order,
+// shortest-round-trip f32, -0.0 normalized), save -> load ->
+// save byte-identical, content hash = SHA-256 of the bytes.
+// Refusals stay in the TRG-TWB family: 001 for structure
+// (version, track-length mismatch, malformed entries), 003 for
+// semantic violations (non-finite values, duplicate parameter
+// in one tick).
+//
+// The contact gate is a pure library function over a
+// `RunReport` plus the scene's declared bands: per pair,
+// contact mean <= 2 mm AND contact max <= 5 mm (the two-body
+// proof's SHOULD gate-1 bands), and penetration max <= the
+// pair's declared `PenetrationTolerance` value. The tolerance's
+// ratification status is carried into the verdict: a run that
+// passes every criterion against a PROPOSED tolerance reports
+// `PassAgainstProposed`, never a ratified `Pass`.
+// ---------------------------------------------------------------------
+
+/// The clip-pair artefact format identifier, version 1.
+pub const TWO_BODY_CLIP_PAIR_FORMAT: &str = "two-body-clip-pair/1";
+/// The clip pair's fixed step rate, Hz (the step is
+/// `TWO_BODY_FIXED_STEP` = 1/60 s).
+pub const CLIP_PAIR_STEP_RATE_HZ: u32 = 60;
+/// Cap on ticks in one clip pair (bounded work).
+pub const MAX_CLIP_PAIR_TICKS: usize = 10_000;
+/// Cap on driven parameters for one rig in one tick.
+pub const MAX_CLIP_PARAMS_PER_TICK: usize = 256;
+/// Gate band: maximum allowed mean contact error, mm (the
+/// proof's SHOULD gate-1 mean band).
+pub const GATE_CONTACT_MEAN_MAX_MM: f32 = 2.0;
+/// Gate band: maximum allowed maximum contact error, mm (the
+/// proof's SHOULD gate-1 max band).
+pub const GATE_CONTACT_MAX_MAX_MM: f32 = 5.0;
+
+/// One tick's drive for one rig: ordered (parameter name,
+/// value) pairs — exactly the `TwoBodySim::tick` slice content.
+pub type ClipTickParams = Vec<(String, Vec2)>;
+
+/// A frozen two-body clip pair (`two-body-clip-pair/1`): two
+/// synchronized per-rig INP parameter tracks of equal length,
+/// plus an optional per-tick source placement track.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TwoBodyClipPair {
+    /// Clip-pair name.
+    pub name: String,
+    /// Source rig's per-tick parameter drive.
+    pub source_track: Vec<ClipTickParams>,
+    /// Receiving rig's per-tick parameter drive (same length
+    /// as `source_track`; a mismatch refuses at parse).
+    pub receiving_track: Vec<ClipTickParams>,
+    /// Optional per-tick source placement track (the staging /
+    /// sway carrier): one entry per tick, `None` entries leave
+    /// the source placement as the previous tick left it.
+    pub source_placements: Option<Vec<Option<Placement>>>,
+}
+
+impl TwoBodyClipPair {
+    /// Number of ticks in the clip pair (the loop length).
+    pub fn tick_count(&self) -> usize {
+        self.source_track.len()
+    }
+
+    /// Parse and validate a clip-pair artefact.
+    pub fn parse(bytes: &[u8]) -> Result<Self, RigError> {
+        let text =
+            std::str::from_utf8(bytes).map_err(|_| structural("clip pair is not valid UTF-8"))?;
+        let doc: Value = serde_json::from_str(text)
+            .map_err(|e| structural(format!("clip pair JSON invalid: {e}")))?;
+        let root = doc
+            .as_object()
+            .ok_or_else(|| structural("clip pair root is not an object"))?;
+        let format = req_str(root, "format")?;
+        if format != TWO_BODY_CLIP_PAIR_FORMAT {
+            return Err(structural(format!(
+                "format '{format}' is not '{TWO_BODY_CLIP_PAIR_FORMAT}' (version mismatch)"
+            )));
+        }
+        let name = req_str(root, "name")?.to_owned();
+        if name.is_empty() {
+            return Err(structural("clip pair name is empty"));
+        }
+        let rate = root
+            .get("step_rate_hz")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| structural("clip pair step_rate_hz missing or not an integer"))?;
+        if rate != u64::from(CLIP_PAIR_STEP_RATE_HZ) {
+            return Err(structural(format!(
+                "clip pair step_rate_hz {rate} is not {CLIP_PAIR_STEP_RATE_HZ} (the fixed step)"
+            )));
+        }
+        let ticks = root
+            .get("ticks")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| structural("clip pair ticks missing or not an integer"))?
+            as usize;
+        if ticks == 0 || ticks > MAX_CLIP_PAIR_TICKS {
+            return Err(structural(format!(
+                "clip pair tick count {ticks} outside 1..={MAX_CLIP_PAIR_TICKS}"
+            )));
+        }
+        let source_track = parse_param_track(root, "source_track", ticks)?;
+        let receiving_track = parse_param_track(root, "receiving_track", ticks)?;
+        let source_placements = match root.get("source_placements") {
+            None | Some(Value::Null) => None,
+            Some(v) => {
+                let arr = v.as_array().ok_or_else(|| {
+                    structural("clip pair source_placements is not an array or null")
+                })?;
+                if arr.len() != ticks {
+                    return Err(structural(format!(
+                        "clip pair source_placements length {} does not match tick count {ticks} (track-length mismatch)",
+                        arr.len()
+                    )));
+                }
+                let mut out = Vec::with_capacity(ticks);
+                for value in arr {
+                    if value.is_null() {
+                        out.push(None);
+                        continue;
+                    }
+                    let obj = value.as_object().ok_or_else(|| {
+                        structural("clip pair placement entry is not an object or null")
+                    })?;
+                    let translation = req_vec2(obj, "translation")?;
+                    let rotation = finite(req_f32(obj, "rotation")?, "placement rotation")?;
+                    finite(translation.x, "placement translation x")?;
+                    finite(translation.y, "placement translation y")?;
+                    out.push(Some(Placement {
+                        rotation,
+                        translation,
+                    }));
+                }
+                Some(out)
+            }
+        };
+        Ok(Self {
+            name,
+            source_track,
+            receiving_track,
+            source_placements,
+        })
+    }
+
+    /// Serialize deterministically: fixed field order, floats
+    /// in Rust's shortest-round-trip form. `parse(to_bytes())`
+    /// returns an equal clip pair and a second `to_bytes()` is
+    /// byte-identical to the first.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = String::new();
+        out.push_str("{\n");
+        field_str(&mut out, 1, "format", TWO_BODY_CLIP_PAIR_FORMAT, true);
+        field_str(&mut out, 1, "name", &self.name, true);
+        indent(&mut out, 1);
+        out.push_str(&format!("\"step_rate_hz\": {CLIP_PAIR_STEP_RATE_HZ},\n"));
+        indent(&mut out, 1);
+        out.push_str(&format!("\"ticks\": {},\n", self.tick_count()));
+        push_param_track(&mut out, "source_track", &self.source_track, true);
+        push_param_track(&mut out, "receiving_track", &self.receiving_track, true);
+        indent(&mut out, 1);
+        out.push_str("\"source_placements\": ");
+        match &self.source_placements {
+            None => out.push_str("null\n"),
+            Some(placements) => {
+                out.push_str("[\n");
+                for (i, entry) in placements.iter().enumerate() {
+                    indent(&mut out, 2);
+                    match entry {
+                        None => out.push_str("null"),
+                        Some(p) => out.push_str(&format!(
+                            "{{\"translation\": [{}, {}], \"rotation\": {}}}",
+                            fmt_f32(p.translation.x),
+                            fmt_f32(p.translation.y),
+                            fmt_f32(p.rotation)
+                        )),
+                    }
+                    if i + 1 < placements.len() {
+                        out.push(',');
+                    }
+                    out.push('\n');
+                }
+                indent(&mut out, 1);
+                out.push_str("]\n");
+            }
+        }
+        out.push_str("}\n");
+        out.into_bytes()
+    }
+
+    /// Content hash of the clip pair: SHA-256 hex of the
+    /// deterministic serialized bytes.
+    pub fn content_hash(&self) -> String {
+        sha256_hex(&self.to_bytes())
+    }
+
+    /// Play the clip pair into a sim, tick by tick: stage the
+    /// tick's source placement (when the placement track
+    /// carries one), then tick the sim with the tick's two
+    /// parameter slices. Returns the sim's tick reports for
+    /// this play (also retained in `sim.history()`).
+    pub fn play(&self, sim: &mut TwoBodySim) -> Result<Vec<TickReport>, RigError> {
+        let mut reports = Vec::with_capacity(self.tick_count());
+        for tick in 0..self.tick_count() {
+            if let Some(placements) = &self.source_placements {
+                if let Some(placement) = placements[tick] {
+                    sim.set_source_placement(placement);
+                }
+            }
+            let source_params: Vec<(&str, Vec2)> = self.source_track[tick]
+                .iter()
+                .map(|(name, value)| (name.as_str(), *value))
+                .collect();
+            let receiving_params: Vec<(&str, Vec2)> = self.receiving_track[tick]
+                .iter()
+                .map(|(name, value)| (name.as_str(), *value))
+                .collect();
+            reports.push(sim.tick(&source_params, &receiving_params)?);
+        }
+        Ok(reports)
+    }
+}
+
+fn parse_param_track(
+    root: &serde_json::Map<String, Value>,
+    key: &str,
+    ticks: usize,
+) -> Result<Vec<ClipTickParams>, RigError> {
+    let arr = req_array(root, key)?;
+    if arr.len() != ticks {
+        return Err(structural(format!(
+            "clip pair {key} length {} does not match tick count {ticks} (track-length mismatch)",
+            arr.len()
+        )));
+    }
+    let mut out = Vec::with_capacity(ticks);
+    for (tick, value) in arr.iter().enumerate() {
+        let entries = value
+            .as_array()
+            .ok_or_else(|| structural(format!("clip pair {key} tick {tick} is not an array")))?;
+        if entries.len() > MAX_CLIP_PARAMS_PER_TICK {
+            return Err(structural(format!(
+                "clip pair {key} tick {tick} drives {} parameters, over the cap {MAX_CLIP_PARAMS_PER_TICK}",
+                entries.len()
+            )));
+        }
+        let mut params: ClipTickParams = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let pair = entry.as_array().ok_or_else(|| {
+                structural(format!(
+                    "clip pair {key} tick {tick} parameter entry is not a [name, [x, y]] pair"
+                ))
+            })?;
+            if pair.len() != 2 {
+                return Err(structural(format!(
+                    "clip pair {key} tick {tick} parameter entry must have 2 components"
+                )));
+            }
+            let name = pair[0].as_str().ok_or_else(|| {
+                structural(format!(
+                    "clip pair {key} tick {tick} parameter name is not a string"
+                ))
+            })?;
+            if name.is_empty() {
+                return Err(structural(format!(
+                    "clip pair {key} tick {tick} parameter name is empty"
+                )));
+            }
+            let components = pair[1].as_array().ok_or_else(|| {
+                structural(format!(
+                    "clip pair {key} tick {tick} parameter '{name}' value is not a [x, y] pair"
+                ))
+            })?;
+            if components.len() != 2 {
+                return Err(structural(format!(
+                    "clip pair {key} tick {tick} parameter '{name}' value must have 2 components"
+                )));
+            }
+            let x = finite(
+                as_f32(&components[0], "parameter value x")?,
+                "parameter value x",
+            )?;
+            let y = finite(
+                as_f32(&components[1], "parameter value y")?,
+                "parameter value y",
+            )?;
+            if params.iter().any(|(n, _)| n == name) {
+                return Err(semantic(format!(
+                    "clip pair {key} tick {tick} drives parameter '{name}' twice"
+                )));
+            }
+            params.push((name.to_owned(), Vec2::new(x, y)));
+        }
+        out.push(params);
+    }
+    Ok(out)
+}
+
+fn push_param_track(out: &mut String, key: &str, track: &[ClipTickParams], comma: bool) {
+    indent(out, 1);
+    out.push_str(&format!("\"{key}\": [\n"));
+    for (tick, params) in track.iter().enumerate() {
+        indent(out, 2);
+        out.push('[');
+        for (i, (name, value)) in params.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            out.push('[');
+            push_json_string(out, name);
+            out.push_str(&format!(", [{}, {}]]", fmt_f32(value.x), fmt_f32(value.y)));
+        }
+        out.push(']');
+        if tick + 1 < track.len() {
+            out.push(',');
+        }
+        out.push('\n');
+    }
+    indent(out, 1);
+    out.push(']');
+    if comma {
+        out.push(',');
+    }
+    out.push('\n');
+}
+
+/// The contact gate's overall verdict. `PassAgainstProposed`
+/// is a pass in every criterion whose penetration leg was
+/// judged against a PROPOSED (unratified) tolerance — reported
+/// distinctly, never as a ratified pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GateStatus {
+    /// Every criterion passed and every penetration tolerance
+    /// consulted was ratified.
+    Pass,
+    /// Every criterion passed, but at least one pair's
+    /// penetration tolerance is merely proposed.
+    PassAgainstProposed,
+    /// At least one criterion failed.
+    Fail,
+}
+
+impl GateStatus {
+    /// The verdict's record spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GateStatus::Pass => "PASS",
+            GateStatus::PassAgainstProposed => "PASS-AGAINST-PROPOSED",
+            GateStatus::Fail => "FAIL",
+        }
+    }
+}
+
+/// One pair's gate outcome: the measured aggregates, the band
+/// each was judged against, and the per-criterion results.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairGate {
+    /// Pair name (declaration order).
+    pub name: String,
+    /// Measured mean contact error, mm.
+    pub contact_mean_mm: f32,
+    /// Measured maximum contact error, mm.
+    pub contact_max_mm: f32,
+    /// Measured maximum penetration depth, mm.
+    pub penetration_max_mm: f32,
+    /// Contact-mean criterion (<= `GATE_CONTACT_MEAN_MAX_MM`).
+    pub contact_mean_ok: bool,
+    /// Contact-max criterion (<= `GATE_CONTACT_MAX_MAX_MM`).
+    pub contact_max_ok: bool,
+    /// Penetration criterion (<= the pair's declared tolerance
+    /// value).
+    pub penetration_ok: bool,
+    /// The penetration tolerance value judged against, mm.
+    pub penetration_limit_mm: f32,
+    /// The tolerance's ratification status, carried into the
+    /// verdict.
+    pub penetration_status: ToleranceStatus,
+    /// First frame holding this pair's maximum contact error.
+    pub worst_contact_frame: Option<usize>,
+    /// First frame holding this pair's maximum penetration.
+    pub worst_penetration_frame: Option<usize>,
+    /// True when every criterion for this pair passed.
+    pub passed: bool,
+}
+
+/// The contact gate's report over one run: per-pair outcomes
+/// plus the overall verdict and the run's worst frame (the
+/// frame holding the maximum penetration, from the run
+/// report).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ContactGateReport {
+    /// Per-pair outcomes, in declaration order.
+    pub pairs: Vec<PairGate>,
+    /// Overall verdict (see `GateStatus`).
+    pub status: GateStatus,
+    /// The run's worst frame (maximum penetration; first such
+    /// frame on a tie), or `None` for an empty run.
+    pub worst_frame: Option<usize>,
+}
+
+/// The runtime contact gate: judge a run report against the
+/// scene's declared bands. Per pair — contact mean <=
+/// `GATE_CONTACT_MEAN_MAX_MM` and contact max <=
+/// `GATE_CONTACT_MAX_MAX_MM` (the proof's SHOULD gate-1
+/// bands), and penetration max <= the pair's declared
+/// `PenetrationTolerance` value, whose status is carried into
+/// the verdict. Pure: reads the report and the scene, mutates
+/// nothing, and applies to any run report — a solve-OFF
+/// before-read series or a solve-ON after-read series alike.
+pub fn contact_gate(report: &RunReport, scene: &TwoBodyScene) -> ContactGateReport {
+    let mut pairs = Vec::with_capacity(report.pairs.len());
+    let mut any_fail = false;
+    let mut any_proposed = false;
+    for (i, summary) in report.pairs.iter().enumerate() {
+        let declared = scene.pairs.iter().find(|p| p.name == summary.name);
+        let (limit, status) = match declared {
+            Some(pair) => (pair.penetration.value_mm, pair.penetration.status),
+            // A summary with no matching declaration cannot be
+            // judged against a declared tolerance: fail closed
+            // with a zero limit rather than inventing one.
+            None => (0.0, ToleranceStatus::Proposed),
+        };
+        if status == ToleranceStatus::Proposed {
+            any_proposed = true;
+        }
+        let contact_mean_ok = summary.contact_mean_mm <= GATE_CONTACT_MEAN_MAX_MM;
+        let contact_max_ok = summary.contact_max_mm <= GATE_CONTACT_MAX_MAX_MM;
+        let penetration_ok = summary.penetration_max_mm <= limit;
+        let passed = contact_mean_ok && contact_max_ok && penetration_ok;
+        if !passed {
+            any_fail = true;
+        }
+        let mut worst_contact_frame = None;
+        let mut worst_penetration_frame = None;
+        for (fi, frame) in report.frames.iter().enumerate() {
+            if let Some(read) = frame.pairs.get(i) {
+                if read.contact_error_mm >= summary.contact_max_mm && worst_contact_frame.is_none()
+                {
+                    worst_contact_frame = Some(fi);
+                }
+                if read.penetration_depth_mm >= summary.penetration_max_mm
+                    && summary.penetration_max_mm > 0.0
+                    && worst_penetration_frame.is_none()
+                {
+                    worst_penetration_frame = Some(fi);
+                }
+            }
+        }
+        pairs.push(PairGate {
+            name: summary.name.clone(),
+            contact_mean_mm: summary.contact_mean_mm,
+            contact_max_mm: summary.contact_max_mm,
+            penetration_max_mm: summary.penetration_max_mm,
+            contact_mean_ok,
+            contact_max_ok,
+            penetration_ok,
+            penetration_limit_mm: limit,
+            penetration_status: status,
+            worst_contact_frame,
+            worst_penetration_frame,
+            passed,
+        });
+    }
+    let status = if any_fail {
+        GateStatus::Fail
+    } else if any_proposed {
+        GateStatus::PassAgainstProposed
+    } else {
+        GateStatus::Pass
+    };
+    ContactGateReport {
+        pairs,
+        status,
+        worst_frame: report.worst_frame,
+    }
+}
