@@ -62,7 +62,15 @@
 //!   order - PSD compliance dent from the tranche-2
 //!   `psd_weights` law, then bounded residual push-out of the
 //!   source rig's placement - and re-measures in the same
-//!   tick, recording the dent/push-out split per pair).
+//!   tick, recording the dent/push-out split per pair). Lane C
+//!   adds the frozen drive format (`two-body-clip-pair/1`: two
+//!   synchronized per-rig INP parameter tracks plus an optional
+//!   per-tick source placement track at the fixed step, played
+//!   into `TwoBodySim` tick by tick) and the runtime contact
+//!   gate (`contact_gate`: a run report judged per pair against
+//!   the proof's SHOULD contact bands and the scene's declared
+//!   penetration tolerance, whose ratification status is
+//!   carried into the verdict).
 //!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
@@ -92,6 +100,7 @@ pub use model::{
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
 pub use twobody::{
-    ContactPair, FrameRead, ModelRef, PairCorrection, PairRead, RunReport, TickReport,
-    TwoBodyScene, TwoBodySim, measure_frame,
+    ContactGateReport, ContactPair, FrameRead, GateStatus, ModelRef, PairCorrection, PairGate,
+    PairRead, RunReport, TickReport, TwoBodyClipPair, TwoBodyScene, TwoBodySim, contact_gate,
+    measure_frame,
 };
