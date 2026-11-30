@@ -25,6 +25,8 @@ use crate::glb_build::BinSink;
 use crate::hash::{geometry_hash, sha256_hex};
 use crate::measure::{self, proposed_thresholds};
 use crate::morphs::{CarriedMorph, MorphRecord, carry_morphs, carry_morphs_for_set};
+use crate::register::RegistrationRecord;
+use crate::separate::SeparationSummary;
 use crate::skeleton::{AnchorSet, FitResult, fit_skeleton, place_target_skeleton};
 use crate::targetset::TargetSet;
 use crate::transfer::{TransferResult, build_correspondence, transfer_weights};
@@ -131,6 +133,16 @@ pub struct RunManifest {
     /// Target-set summary for Phase 2 (per-character) runs;
     /// `None` for canonical-default runs.
     pub target_set: Option<TargetSummary>,
+    /// The Phase 4 body-composition registration, when the
+    /// run consumed a separated donor body. Absent (not null)
+    /// on runs that did not — the manifest shape of earlier
+    /// phases is preserved byte for byte.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registration: Option<RegistrationRecord>,
+    /// The Phase 4 part-separation summary, when the run
+    /// consumed a separated donor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub separation: Option<SeparationSummary>,
     /// SHA-256 of the exported GLB.
     pub export_sha256: String,
     /// Export length in bytes.
@@ -433,6 +445,8 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         notes,
         stage_timings_ms: timings,
         target_set: None,
+        registration: None,
+        separation: None,
         export_sha256,
         export_bytes: export_bytes.len(),
     };
@@ -461,6 +475,17 @@ pub struct TargetPipelineInputs {
     pub conformed: Option<FrozenInput>,
     /// Donor units per metre, for the M2 millimetre conversion.
     pub units_per_metre: f32,
+    /// Phase 4: the separated donor BODY part (frozen), when
+    /// the donor arrived through part separation. With
+    /// `registration`, M2's shape reference is this body under
+    /// the body-composition registration instead of the merged
+    /// donor under bounds-min.
+    pub donor_body: Option<FrozenInput>,
+    /// Phase 4: the body-composition registration of the
+    /// separated donor body (see [`crate::register`]).
+    pub registration: Option<RegistrationRecord>,
+    /// Phase 4: the separation summary for the manifest.
+    pub separation: Option<SeparationSummary>,
 }
 
 /// Run the middle against a per-character target set (Phase 2).
@@ -571,32 +596,61 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     );
     timer.stop(&mut timings, "M1");
 
-    // M2 compares shape in a shared space: the donor body is
+    // M2 compares shape in a shared space. Phase 4 path: the
+    // reference is the separated donor BODY under its
+    // body-composition registration — the same registration
+    // the conform applied. Legacy path: the merged donor body
     // pre-aligned onto the rig body's bounds (W-2: bounds-min
-    // translation + uniform height scale — the same numeric
-    // registration the conform applied) before the Chamfer is
-    // sampled. Without it the distance would measure the
-    // donor's native frame, not its shape.
+    // translation + uniform height scale). Without a shared
+    // space the distance would measure the donor's native
+    // frame, not its shape.
     let timer = StageTimer::start();
-    let (rig_bounds_min, rig_bounds_max) = crate::geom::bounds(&rig_body.data.positions);
-    let (donor_bounds_min, donor_bounds_max) = crate::geom::bounds(&donor_body.data.positions);
-    let donor_scale = (rig_bounds_max[1] - rig_bounds_min[1]).max(1e-9)
-        / (donor_bounds_max[1] - donor_bounds_min[1]).max(1e-9);
-    let donor_aligned: Vec<[f32; 3]> = donor_body
-        .data
-        .positions
-        .iter()
-        .map(|point| {
-            [
-                rig_bounds_min[0] + (point[0] - donor_bounds_min[0]) * donor_scale,
-                rig_bounds_min[1] + (point[1] - donor_bounds_min[1]) * donor_scale,
-                rig_bounds_min[2] + (point[2] - donor_bounds_min[2]) * donor_scale,
-            ]
-        })
-        .collect();
+    let (donor_aligned, donor_aligned_indices): (Vec<[f32; 3]>, Vec<u32>) =
+        match (&inputs.donor_body, &inputs.registration) {
+            (Some(body_input), Some(registration)) => {
+                let body_part = largest_part(&body_input.parts);
+                notes.push(format!(
+                    "M2 reference: the separated donor body under the {} registration \
+                     (scale {:.6}) — not the merged donor under bounds-min.",
+                    registration.method, registration.scale
+                ));
+                (
+                    body_part
+                        .data
+                        .positions
+                        .iter()
+                        .map(|point| registration.apply(*point))
+                        .collect(),
+                    body_part.data.indices.clone(),
+                )
+            }
+            _ => {
+                let (rig_bounds_min, rig_bounds_max) =
+                    crate::geom::bounds(&rig_body.data.positions);
+                let (donor_bounds_min, donor_bounds_max) =
+                    crate::geom::bounds(&donor_body.data.positions);
+                let donor_scale = (rig_bounds_max[1] - rig_bounds_min[1]).max(1e-9)
+                    / (donor_bounds_max[1] - donor_bounds_min[1]).max(1e-9);
+                (
+                    donor_body
+                        .data
+                        .positions
+                        .iter()
+                        .map(|point| {
+                            [
+                                rig_bounds_min[0] + (point[0] - donor_bounds_min[0]) * donor_scale,
+                                rig_bounds_min[1] + (point[1] - donor_bounds_min[1]) * donor_scale,
+                                rig_bounds_min[2] + (point[2] - donor_bounds_min[2]) * donor_scale,
+                            ]
+                        })
+                        .collect(),
+                    donor_body.data.indices.clone(),
+                )
+            }
+        };
     let m2_measurement = measure::measure_chamfer(
         (&conformed_body.data.positions, &conformed_body.data.indices),
-        (&donor_aligned, &donor_body.data.indices),
+        (&donor_aligned, &donor_aligned_indices),
     );
     let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
     timer.stop(&mut timings, "M2");
@@ -634,6 +688,8 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
             morph_instance_count: set.morph_instance_count(),
             morphs_carried: expected_morphs.len(),
         }),
+        registration: inputs.registration.clone(),
+        separation: inputs.separation.clone(),
         export_sha256,
         export_bytes: export_bytes.len(),
     };

@@ -371,6 +371,82 @@ impl SurfaceIndex {
         self.excluded_triangles
     }
 
+    /// The closest point on the surface to `query`, with no
+    /// orientation test — the plain distance query the part
+    /// separation classifier (Phase 4) reads. Same best-first
+    /// discipline and determinism as
+    /// [`SurfaceIndex::closest_compatible`]: candidates are
+    /// tested in best-first AABB order and the result is the
+    /// lexicographic (distance, triangle) minimum among
+    /// triangles inside `max_distance`; `test_budget` bounds
+    /// the search and its exhaustion is returned, never
+    /// silent. Returns the hit, the number of triangles
+    /// tested, and whether the budget stopped the search.
+    pub fn closest_point(
+        &self,
+        query: [f32; 3],
+        max_distance: f32,
+        test_budget: usize,
+    ) -> (Option<SurfaceHit>, usize, bool) {
+        if self.nodes.is_empty() {
+            return (None, 0, false);
+        }
+        let mut best: Option<SurfaceHit> = None;
+        let mut tested = 0usize;
+        let mut heap: BinaryHeap<Reverse<(u32, u32)>> = BinaryHeap::new();
+        let root_distance = point_aabb_distance(query, self.nodes[0].min, self.nodes[0].max);
+        heap.push(Reverse((root_distance.to_bits(), 0)));
+        while let Some(Reverse((_, node_idx))) = heap.pop() {
+            let node = self.nodes[node_idx as usize];
+            let node_distance = point_aabb_distance(query, node.min, node.max);
+            let limit = best.map_or(max_distance, |hit| hit.distance);
+            if node_distance > limit {
+                break;
+            }
+            if node.left == u32::MAX {
+                for &tri_idx in &self.order[node.start as usize..(node.start + node.count) as usize]
+                {
+                    if tested >= test_budget {
+                        return (best, tested, true);
+                    }
+                    tested += 1;
+                    let tri = self.triangles[tri_idx as usize];
+                    let (a, b, c) = (
+                        self.positions[tri[0] as usize],
+                        self.positions[tri[1] as usize],
+                        self.positions[tri[2] as usize],
+                    );
+                    let (point, _) = closest_point_on_triangle(query, a, b, c);
+                    let distance = dot(sub(point, query), sub(point, query)).sqrt();
+                    if distance > max_distance {
+                        continue;
+                    }
+                    if let Some(hit) = best
+                        && (distance > hit.distance
+                            || (distance == hit.distance && tri_idx >= hit.triangle))
+                    {
+                        continue;
+                    }
+                    best = Some(SurfaceHit {
+                        point,
+                        distance,
+                        triangle: tri_idx,
+                        field_defined: false,
+                    });
+                }
+            } else {
+                for child in [node.left, node.left + 1] {
+                    let child_node = self.nodes[child as usize];
+                    let child_distance = point_aabb_distance(query, child_node.min, child_node.max);
+                    if child_distance <= max_distance {
+                        heap.push(Reverse((child_distance.to_bits(), child)));
+                    }
+                }
+            }
+        }
+        (best, tested, false)
+    }
+
     /// The closest point on the surface to `query` whose
     /// patch normal is compatible with `query_normal`
     /// (`field_normal · query_normal >= min_normal_dot`), or

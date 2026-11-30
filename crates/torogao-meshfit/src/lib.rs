@@ -62,6 +62,8 @@ pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
 pub mod regions;
+pub mod register;
+pub mod separate;
 pub mod skeleton;
 pub mod spatial;
 pub mod surface;

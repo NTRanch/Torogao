@@ -105,7 +105,13 @@ pub struct FrozenInput {
 }
 
 fn census_part(part: &MeshPart) -> PartCensus {
-    let data = &part.data;
+    census_primitive(&part.name, &part.data)
+}
+
+/// The per-part census over raw primitive data (the shape
+/// [`census_part`] returns, for callers — part separation —
+/// that hold geometry without a document part).
+pub fn census_primitive(name: &str, data: &crate::geom::PrimitiveData) -> PartCensus {
     let mut edge_incidents: HashMap<(u32, u32), u32> = HashMap::new();
     let mut degenerate_faces = 0usize;
     for face in data.indices.chunks_exact(3) {
@@ -136,7 +142,7 @@ fn census_part(part: &MeshPart) -> PartCensus {
     let boundary_edges = edge_incidents.values().filter(|count| **count == 1).count();
     let nonmanifold_edges = edge_incidents.values().filter(|count| **count > 2).count();
     PartCensus {
-        name: part.name.clone(),
+        name: name.to_string(),
         vertex_count: data.positions.len(),
         face_count: data.indices.len() / 3,
         boundary_edges,

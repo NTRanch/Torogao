@@ -198,6 +198,140 @@ pub fn ring_cross_section(
     (0.5 * twice_area.abs(), max_x - min_x, max_z - min_z)
 }
 
+/// Perimeter points of an axis-aligned rectangle (half
+/// extents `half_w` × `half_d`), counterclockwise from
+/// (-half_w, -half_d), spaced about `step` apart. Corners
+/// appear once; the loop closes implicitly.
+fn rect_outline(half_w: f32, half_d: f32, step: f32) -> Vec<[f32; 2]> {
+    let mut points = Vec::new();
+    let sides = [
+        ([-half_w, -half_d], [half_w, -half_d]),
+        ([half_w, -half_d], [half_w, half_d]),
+        ([half_w, half_d], [-half_w, half_d]),
+        ([-half_w, half_d], [-half_w, -half_d]),
+    ];
+    for (from, to) in sides {
+        let length = ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2)).sqrt();
+        let count = ((length / step).round() as usize).max(1);
+        for i in 0..count {
+            let t = i as f32 / count as f32;
+            points.push([
+                from[0] + (to[0] - from[0]) * t,
+                from[1] + (to[1] - from[1]) * t,
+            ]);
+        }
+    }
+    points
+}
+
+/// A closed box shell: `rect_outline` rings from `y0` to
+/// `y1` (inclusive), centred at (`centre_x`, `centre_z`),
+/// with triangle-fan caps. Surface-only vertices at fixture
+/// density (~`step` spacing) — the density the band and
+/// field instruments need to see a genuine 2-D patch.
+#[allow(clippy::too_many_arguments)]
+pub fn box_shell(
+    half_w: f32,
+    half_d: f32,
+    centre_x: f32,
+    centre_z: f32,
+    y0: f32,
+    y1: f32,
+    rings: usize,
+    step: f32,
+) -> (Vec<[f32; 3]>, Vec<u32>) {
+    let outline = rect_outline(half_w, half_d, step);
+    let per_ring = outline.len();
+    let mut positions = Vec::new();
+    for ring in 0..rings {
+        let y = y0 + (y1 - y0) * ring as f32 / (rings - 1) as f32;
+        for point in &outline {
+            positions.push([centre_x + point[0], y, centre_z + point[1]]);
+        }
+    }
+    let mut indices = Vec::new();
+    for ring in 0..rings - 1 {
+        for i in 0..per_ring {
+            let next = (i + 1) % per_ring;
+            let a = (ring * per_ring + i) as u32;
+            let b = (ring * per_ring + next) as u32;
+            let c = ((ring + 1) * per_ring + i) as u32;
+            let d = ((ring + 1) * per_ring + next) as u32;
+            indices.extend_from_slice(&[a, c, b, b, c, d]);
+        }
+    }
+    // Caps: fans around the outline centroid at each end.
+    let bottom_centre = positions.len() as u32;
+    positions.push([centre_x, y0, centre_z]);
+    let top_centre = positions.len() as u32;
+    positions.push([centre_x, y1, centre_z]);
+    let top_ring = (rings - 1) * per_ring;
+    for i in 0..per_ring {
+        let next = (i + 1) % per_ring;
+        indices.extend_from_slice(&[bottom_centre, next as u32, i as u32]);
+        indices.extend_from_slice(&[top_centre, (top_ring + i) as u32, (top_ring + next) as u32]);
+    }
+    (positions, indices)
+}
+
+/// The Phase 4 positive-control fixture: a TRELLIS-style
+/// merged donor — a body shell fused with a hair mass behind
+/// it in ONE position/index set, no part metadata. The hair
+/// sets the merged bounds' back plane (z = −0.32 against the
+/// body's −0.12), so bounds-min (W-2) alignment seats the
+/// body +0.20 forward in z — the planted mis-seat the Phase 3
+/// record measured on the real donor class. The body's own
+/// placement is the identity: the true registration is
+/// scale 1, translation 0, so both registration methods'
+/// errors are read against a known answer.
+pub struct MergedFigure {
+    /// The merged donor (body faces first, then hair faces).
+    pub donor_positions: Vec<[f32; 3]>,
+    /// Donor triangle indices.
+    pub donor_indices: Vec<u32>,
+    /// Faces [0, body_faces) are the planted body.
+    pub body_faces: usize,
+    /// Faces [body_faces, total) are the planted hair.
+    pub hair_faces: usize,
+    /// The body shell alone (the rig body part stand-in).
+    pub body_positions: Vec<[f32; 3]>,
+    /// Body shell indices.
+    pub body_indices: Vec<u32>,
+    /// The hair shell alone (the rig hair part stand-in).
+    pub hair_positions: Vec<[f32; 3]>,
+    /// Hair shell indices.
+    pub hair_indices: Vec<u32>,
+}
+
+/// Build the merged-figure fixture (see [`MergedFigure`]).
+pub fn merged_figure() -> MergedFigure {
+    // Body: 0.40 wide, 0.24 deep, full height, centred at the
+    // origin in x/z — the rig's own placement.
+    let (body_positions, body_indices) = box_shell(0.20, 0.12, 0.0, 0.0, 0.0, 1.75, 36, 0.03);
+    // Hair: 0.30 wide, 0.185 deep, hanging behind the body
+    // from y 0.45 to 1.70, its front wall 15 mm behind the
+    // body's back plane, its back plane at z = −0.32.
+    let (hair_positions, hair_indices) =
+        box_shell(0.15, 0.0925, 0.0, -0.2275, 0.45, 1.70, 26, 0.03);
+    let body_faces = body_indices.len() / 3;
+    let hair_faces = hair_indices.len() / 3;
+    let offset = body_positions.len() as u32;
+    let mut donor_positions = body_positions.clone();
+    donor_positions.extend_from_slice(&hair_positions);
+    let mut donor_indices = body_indices.clone();
+    donor_indices.extend(hair_indices.iter().map(|index| index + offset));
+    MergedFigure {
+        donor_positions,
+        donor_indices,
+        body_faces,
+        hair_faces,
+        body_positions,
+        body_indices,
+        hair_positions,
+        hair_indices,
+    }
+}
+
 fn joint_direction(name: &str) -> [f32; 3] {
     let left = name.starts_with("Left");
     let sign: f32 = if left { 1.0 } else { -1.0 };

@@ -23,7 +23,7 @@
 //! second donor distribution exists. A region with no stage-1
 //! evidence is LockOnly — absence of evidence is not a pass.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::measure::ProportionMeasurement;
 
@@ -42,7 +42,7 @@ pub const SHOULDER_FLOOR_H: f32 = 0.05;
 pub const BUST_FLOOR_H: f32 = 0.04;
 
 /// A body region the disposition rules on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Region {
     /// Shoulder width band.
@@ -58,7 +58,7 @@ pub enum Region {
 }
 
 /// Whether a region's dimensions may come from the donor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RegionSource {
     /// The donor passed both stages: its dimensions at this
@@ -73,7 +73,7 @@ pub enum RegionSource {
 }
 
 /// One region's disposition, with its evidence.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RegionDisposition {
     /// The region.
     pub region: Region,

@@ -102,8 +102,13 @@ pub struct RegionCount {
 pub struct ConformRecord {
     /// Transfer mechanism identifier.
     pub transfer: String,
-    /// W-2 pre-alignment scale applied to the donor.
+    /// Pre-alignment scale applied to the donor.
     pub applied_scale: f32,
+    /// Registration that produced the pre-alignment:
+    /// "bounds-min (Wrap W-2)" on the legacy path, or the
+    /// body-composition method identifier (Phase 4) when the
+    /// donor body arrived separated with its registration.
+    pub registration_method: String,
     /// Donor vertices (the full set feeds the surface index
     /// and the normal field; nothing is decimated).
     pub donor_vertices: usize,
@@ -311,6 +316,61 @@ pub fn proportion_locked_conform(
             ]
         })
         .collect();
+    conform_aligned(
+        rig_body,
+        donor,
+        aligned,
+        set,
+        regions,
+        applied_scale,
+        "bounds-min (Wrap W-2)",
+    )
+}
+
+/// The Phase 4 conform: the donor body arrives separated
+/// ([`crate::separate`]) with its body-composition
+/// registration ([`crate::register`]); the pre-alignment is
+/// that registration, not bounds-min. Everything downstream
+/// of the alignment — the lock, the surface projection, the
+/// record — is the same core as the legacy path, so the two
+/// paths differ in exactly the registration and nothing else.
+pub fn proportion_locked_conform_registered(
+    rig_body: &PrimitiveData,
+    donor_body: &PrimitiveData,
+    set: &TargetSet,
+    regions: &[RegionDisposition],
+    registration: &crate::register::RegistrationRecord,
+) -> (PrimitiveData, ConformRecord) {
+    let aligned: Vec<[f32; 3]> = donor_body
+        .positions
+        .iter()
+        .map(|point| registration.apply(*point))
+        .collect();
+    conform_aligned(
+        rig_body,
+        donor_body,
+        aligned,
+        set,
+        regions,
+        registration.scale,
+        &registration.method.clone(),
+    )
+}
+
+/// The conform core over an already-aligned donor: rig body
+/// topology and locked dimensions, donor surface where the
+/// disposition permits.
+fn conform_aligned(
+    rig_body: &PrimitiveData,
+    donor: &PrimitiveData,
+    aligned: Vec<[f32; 3]>,
+    set: &TargetSet,
+    regions: &[RegionDisposition],
+    applied_scale: f32,
+    registration_method: &str,
+) -> (PrimitiveData, ConformRecord) {
+    let (rig_min, rig_max) = geom::bounds(&rig_body.positions);
+    let rig_height = (rig_max[1] - rig_min[1]).max(1e-9);
     // The full donor surface is indexed — no decimation.
     // The normal field aggregates the same aligned points.
     let field = NormalField::new(&aligned, FIELD_CELL_M);
@@ -396,6 +456,7 @@ pub fn proportion_locked_conform(
     let record = ConformRecord {
         transfer: "surface-projection/1".to_string(),
         applied_scale,
+        registration_method: registration_method.to_string(),
         donor_vertices: donor.positions.len(),
         surface_triangles: surface.triangle_count(),
         surface_triangles_excluded: surface.excluded_triangles(),
