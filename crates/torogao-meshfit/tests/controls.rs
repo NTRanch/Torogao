@@ -114,8 +114,7 @@ fn single_mesh_fragmented_rig_merges_its_body_reference() {
     let bytes = torogao_meshfit::test_fixtures::single_mesh_fragmented_rig_glb();
     let frozen = intake(&bytes, "fragmented rig", "not a generator output")
         .expect("fragmented rig must intake");
-    let roles = torogao_meshfit::separate::RigPartRoles::from_rig(&frozen)
-        .expect("roles resolve");
+    let roles = torogao_meshfit::separate::RigPartRoles::from_rig(&frozen).expect("roles resolve");
     assert_eq!(roles.body.positions.len(), 8);
     assert_eq!(roles.body.indices.len(), 12);
     assert!(

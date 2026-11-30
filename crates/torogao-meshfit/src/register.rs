@@ -74,6 +74,16 @@ pub const FRONT_MIN_MASS_FRAC: f32 = 0.005;
 /// centre; it is reported, not estimated.
 pub const MIN_BAND_POINTS: usize = 64;
 
+/// The triangle-centroid read's floor. Centroids are surface
+/// samples, not vertices: a coarse segment-built figure (the
+/// canonical base is 1,370 vertices in total) puts only a few
+/// dozen centroids in a spanned band — 41 in its shin band,
+/// measured — so the vertex floor would refuse a readable
+/// surface. 16 still demands a population, and the median
+/// vote over bands plus the recorded per-region residuals
+/// remain the robustness layer.
+pub const MIN_CENTROID_BAND_POINTS: usize = 16;
+
 /// One registration band's reading, on both meshes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BandRow {
@@ -96,6 +106,16 @@ pub struct BandRow {
     /// window — the contamination readout: what the window
     /// excluded was behind the body's back plane.
     pub donor_window_mass_fraction: Option<f32>,
+    /// How the rig band was read: "vertices", or
+    /// "triangle-centroids" when the band holds too few
+    /// vertices to read (a segment-built rig whose surfaces
+    /// span the band without vertices inside it — the
+    /// canonical base's legs). None when unread.
+    #[serde(default)]
+    pub rig_read_source: Option<String>,
+    /// How the donor band was read (same vocabulary).
+    #[serde(default)]
+    pub donor_read_source: Option<String>,
 }
 
 /// Post-registration residual for one region: how far the
@@ -256,12 +276,13 @@ fn band_centre(
     y_hi: f32,
     height: f32,
     window_depth: f32,
+    min_points: usize,
 ) -> Option<([f32; 3], f32)> {
     let band: Vec<&[f32; 3]> = positions
         .iter()
         .filter(|point| point[1] >= y_lo && point[1] <= y_hi)
         .collect();
-    if band.len() < MIN_BAND_POINTS {
+    if band.len() < min_points {
         return None;
     }
     let (mut z_min, mut z_max) = (f32::INFINITY, f32::NEG_INFINITY);
@@ -298,7 +319,7 @@ fn band_centre(
             inside += 1;
         }
     }
-    if inside < MIN_BAND_POINTS {
+    if inside < min_points {
         return None;
     }
     let centre = [
@@ -307,6 +328,89 @@ fn band_centre(
         (sum[2] / inside as f64) as f32,
     ];
     Some((centre, inside as f32 / band.len() as f32))
+}
+
+/// The band's triangle centroids lying inside the band: the
+/// surface read for a band whose vertices cannot answer. A
+/// segment-built figure (the canonical base: foot cluster,
+/// knee ring, hip ring, nothing between) has no vertices in
+/// its shin/thigh bands, but its triangles span them, and a
+/// spanning triangle's centroid sits inside the band it
+/// crosses. Deterministic (document order).
+fn band_centroid_points(data: &crate::geom::PrimitiveData, y_lo: f32, y_hi: f32) -> Vec<[f32; 3]> {
+    let mut points = Vec::new();
+    for triangle in data.indices.chunks_exact(3) {
+        let (a, b, c) = (
+            data.positions[triangle[0] as usize],
+            data.positions[triangle[1] as usize],
+            data.positions[triangle[2] as usize],
+        );
+        let centroid = [
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        ];
+        if centroid[1] >= y_lo && centroid[1] <= y_hi {
+            points.push(centroid);
+        }
+    }
+    points
+}
+
+/// One band's reading on one mesh.
+struct BandRead {
+    /// The band's body centre.
+    centre: [f32; 3],
+    /// Fraction of the reading set inside the front window.
+    window_mass_fraction: f32,
+    /// The reading set's z range (the window depth source).
+    z_range: (f32, f32),
+    /// "vertices" or "triangle-centroids".
+    source: &'static str,
+}
+
+/// Read one band on one mesh: vertices first (the proven
+/// read); when the band holds too few vertices, the
+/// triangle-centroid surface read.
+fn read_band(
+    data: &crate::geom::PrimitiveData,
+    y_lo: f32,
+    y_hi: f32,
+    height: f32,
+) -> Option<BandRead> {
+    if let Some(range) = band_points_range(&data.positions, y_lo, y_hi) {
+        if let Some((centre, frac)) = band_centre(
+            &data.positions,
+            y_lo,
+            y_hi,
+            height,
+            range.1 - range.0,
+            MIN_BAND_POINTS,
+        ) {
+            return Some(BandRead {
+                centre,
+                window_mass_fraction: frac,
+                z_range: range,
+                source: "vertices",
+            });
+        }
+    }
+    let centroids = band_centroid_points(data, y_lo, y_hi);
+    let range = band_points_range(&centroids, y_lo, y_hi)?;
+    let (centre, frac) = band_centre(
+        &centroids,
+        y_lo,
+        y_hi,
+        height,
+        range.1 - range.0,
+        MIN_CENTROID_BAND_POINTS,
+    )?;
+    Some(BandRead {
+        centre,
+        window_mass_fraction: frac,
+        z_range: range,
+        source: "triangle-centroids",
+    })
 }
 
 fn band_points_range(positions: &[[f32; 3]], y_lo: f32, y_hi: f32) -> Option<(f32, f32)> {
@@ -359,32 +463,53 @@ pub fn register_body(
         let donor_hi = donor_min[1] + (spec.fraction + BAND_HALF_H) * donor_height;
         // The window depth is the rig band's own z-extent:
         // the body's depth at that height, by definition.
-        let rig_read =
-            band_points_range(&rig_body.positions, rig_lo, rig_hi).and_then(|(z_min, z_max)| {
-                band_centre(
-                    &rig_body.positions,
-                    rig_lo,
-                    rig_hi,
-                    rig_height,
-                    z_max - z_min,
-                )
-            });
-        let donor_read = match rig_read {
-            Some((_, _)) => {
-                let depth = band_points_range(&rig_body.positions, rig_lo, rig_hi)
-                    .map(|(z_min, z_max)| (z_max - z_min) / scale)
-                    .unwrap_or(0.0);
-                band_centre(&donor.positions, donor_lo, donor_hi, donor_height, depth)
+        let rig_read = read_band(rig_body, rig_lo, rig_hi, rig_height);
+        let (donor_read, donor_source) = match &rig_read {
+            Some(rig_band) => {
+                let depth = (rig_band.z_range.1 - rig_band.z_range.0) / scale;
+                match band_centre(
+                    &donor.positions,
+                    donor_lo,
+                    donor_hi,
+                    donor_height,
+                    depth,
+                    MIN_BAND_POINTS,
+                ) {
+                    Some(read) => (Some(read), Some("vertices")),
+                    None => {
+                        let centroids = band_centroid_points(donor, donor_lo, donor_hi);
+                        (
+                            band_centre(
+                                &centroids,
+                                donor_lo,
+                                donor_hi,
+                                donor_height,
+                                depth,
+                                MIN_CENTROID_BAND_POINTS,
+                            ),
+                            Some("triangle-centroids"),
+                        )
+                    }
+                }
             }
-            None => None,
-        };
-        let (rig_centre, rig_frac) = match rig_read {
-            Some((centre, frac)) => (Some(centre), Some(frac)),
             None => (None, None),
+        };
+        let (rig_centre, rig_frac, rig_source) = match rig_read {
+            Some(band) => (
+                Some(band.centre),
+                Some(band.window_mass_fraction),
+                Some(band.source),
+            ),
+            None => (None, None, None),
         };
         let (donor_centre, donor_frac) = match donor_read {
             Some((centre, frac)) => (Some(centre), Some(frac)),
             None => (None, None),
+        };
+        let donor_source = if donor_centre.is_some() {
+            donor_source.map(str::to_string)
+        } else {
+            None
         };
         if let (Some(rig_c), Some(donor_c)) = (rig_centre, donor_centre) {
             dxs.push(rig_c[0] - scale * donor_c[0]);
@@ -416,6 +541,8 @@ pub fn register_body(
             donor_centre,
             rig_window_mass_fraction: rig_frac,
             donor_window_mass_fraction: donor_frac,
+            rig_read_source: rig_source.map(str::to_string),
+            donor_read_source: donor_source,
         });
     }
     if dxs.len() < 3 {
@@ -527,6 +654,40 @@ mod tests {
             height: 1.75,
             bounds_min: [0.0, 0.0, 0.0],
         }
+    }
+
+    #[test]
+    fn band_with_no_vertices_reads_from_triangle_centroids() {
+        // Factory-line Vela control (2026-11-29): a segment-
+        // built figure's band can hold zero vertices while its
+        // triangles span the band (the canonical base's legs:
+        // foot cluster, knee ring, hip ring, nothing between).
+        // 200 triangles spanning y 0..1, no vertex inside the
+        // 0.3..0.7 band; centroids sit at y 2/3, inside it.
+        let mut positions = Vec::new();
+        let mut indices = Vec::new();
+        for i in 0..200u32 {
+            let x = -0.1 + 0.002 * f32::from(i as u16);
+            let base = positions.len() as u32;
+            let z = 0.04 * f32::from((i % 7) as u16) / 6.0;
+            positions.push([x, 0.0, -0.04]);
+            positions.push([x + 0.001, 1.0, z]);
+            positions.push([x, 1.0, -0.04]);
+            indices.extend_from_slice(&[base, base + 1, base + 2]);
+        }
+        let data = primitive(positions, indices);
+        let read = read_band(&data, 0.3, 0.7, 1.0).expect("centroid read answers");
+        assert_eq!(read.source, "triangle-centroids");
+        assert!(
+            (read.centre[1] - 2.0 / 3.0).abs() < 0.01,
+            "centroid band centre y {}, expected ~2/3",
+            read.centre[1]
+        );
+        // And the vertex read still wins when vertices exist:
+        // the same data read over the full height reads
+        // vertices, not centroids.
+        let read = read_band(&data, -0.1, 1.1, 1.0).expect("vertex read answers");
+        assert_eq!(read.source, "vertices");
     }
 
     fn primitive(positions: Vec<[f32; 3]>, indices: Vec<u32>) -> PrimitiveData {
