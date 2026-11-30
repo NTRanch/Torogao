@@ -227,6 +227,64 @@ pub fn measure_identity(
 ) -> IdentityMeasurement {
     let candidate_norm = rigid_normalize(candidate.0);
     let reference_norm = rigid_normalize(reference.0);
+    let candidate_height = {
+        let (min, max) = crate::geom::bounds(candidate.0);
+        (max[1] - min[1]).max(1e-9)
+    };
+    identity_from_normalized(
+        (&candidate_norm, candidate.1),
+        (&reference_norm, reference.1),
+        landmarks,
+        candidate_height,
+    )
+}
+
+/// The Phase 4 ceiling diagnostic: the candidate already
+/// stands in the reference's frame (a registered donor
+/// body), so the normalisation derives from the REFERENCE
+/// only and the candidate is mapped through it unchanged in
+/// shape and placement. Unlike [`measure_identity`] this
+/// does not re-seat the candidate onto the reference's
+/// bounds — a mis-seated candidate reads as mis-seated,
+/// which is exactly what the diagnostic exists to show.
+pub fn measure_identity_aligned(
+    candidate: (&[[f32; 3]], &[u32]),
+    reference: (&[[f32; 3]], &[u32]),
+    landmarks: &[(&str, [f32; 3], [f32; 3])],
+) -> IdentityMeasurement {
+    let (ref_min, ref_max) = crate::geom::bounds(reference.0);
+    let ref_height = (ref_max[1] - ref_min[1]).max(1e-9);
+    let reference_norm = rigid_normalize(reference.0);
+    let candidate_norm: Vec<[f32; 3]> = candidate
+        .0
+        .iter()
+        .map(|point| {
+            [
+                (point[0] - ref_min[0]) / ref_height,
+                (point[1] - ref_min[1]) / ref_height,
+                (point[2] - ref_min[2]) / ref_height,
+            ]
+        })
+        .collect();
+    identity_from_normalized(
+        (&candidate_norm, candidate.1),
+        (&reference_norm, reference.1),
+        landmarks,
+        ref_height,
+    )
+}
+
+/// The shared IoU + landmark read over two normalised
+/// position sets; landmark deltas are computed on the raw
+/// model-space points against `landmark_height`.
+fn identity_from_normalized(
+    candidate: (&[[f32; 3]], &[u32]),
+    reference: (&[[f32; 3]], &[u32]),
+    landmarks: &[(&str, [f32; 3], [f32; 3])],
+    landmark_height: f32,
+) -> IdentityMeasurement {
+    let candidate_norm = candidate.0;
+    let reference_norm = reference.0;
     let iou_for = |view: View| {
         // Shared frame: extent spans the projected range of
         // BOTH geometries (the Back view's mirrored axis runs
@@ -240,12 +298,12 @@ pub fn measure_identity(
                     (lo.min(value), hi.max(value))
                 })
         };
-        let (candidate_lo, candidate_hi) = range_for(&candidate_norm);
-        let (reference_lo, reference_hi) = range_for(&reference_norm);
+        let (candidate_lo, candidate_hi) = range_for(candidate_norm);
+        let (reference_lo, reference_hi) = range_for(reference_norm);
         let origin_x = candidate_lo.min(reference_lo);
         let frame_extent = (candidate_hi.max(reference_hi) - origin_x).max(1.0);
         let a = rasterize_with_origin(
-            &candidate_norm,
+            candidate_norm,
             candidate.1,
             view,
             SILHOUETTE_RESOLUTION,
@@ -253,7 +311,7 @@ pub fn measure_identity(
             [origin_x, 0.0],
         );
         let b = rasterize_with_origin(
-            &reference_norm,
+            reference_norm,
             reference.1,
             view,
             SILHOUETTE_RESOLUTION,
@@ -262,15 +320,11 @@ pub fn measure_identity(
         );
         silhouette_iou(&a, &b)
     };
-    let candidate_height = {
-        let (min, max) = crate::geom::bounds(candidate.0);
-        (max[1] - min[1]).max(1e-9)
-    };
     let landmark_deltas = landmarks
         .iter()
         .map(|(name, candidate_point, reference_point)| LandmarkDelta {
             name: name.to_string(),
-            delta_frac_of_height: distance(*candidate_point, *reference_point) / candidate_height,
+            delta_frac_of_height: distance(*candidate_point, *reference_point) / landmark_height,
         })
         .collect();
     IdentityMeasurement {
@@ -693,6 +747,38 @@ mod tests {
         let chamfer = measure_chamfer((&positions, &indices), (&positions, &indices));
         assert!(chamfer.mean < 1e-4, "mean {}", chamfer.mean);
         assert!(chamfer.p95 < 1e-3, "p95 {}", chamfer.p95);
+    }
+
+    #[test]
+    fn aligned_measurement_does_not_reseat_the_candidate() {
+        // The ceiling diagnostic's defining property: a
+        // candidate translated within the reference frame
+        // reads as displaced under the aligned read, while
+        // the independent-normalisation read (measure_identity)
+        // re-seats it and reads ~1. A +z shift of half the
+        // depth must cost the side view ~1/3 of its IoU.
+        let (reference, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let candidate = translate(&reference, [0.0, 0.0, 0.15]);
+        let aligned = measure_identity_aligned((&candidate, &indices), (&reference, &indices), &[]);
+        assert!(
+            aligned.side_iou < 0.75,
+            "aligned side {} must register the shift",
+            aligned.side_iou
+        );
+        assert!(
+            aligned.front_iou > 0.99,
+            "front {} unaffected by a z shift",
+            aligned.front_iou
+        );
+        let reseated = measure_identity((&candidate, &indices), (&reference, &indices), &[]);
+        assert!(
+            reseated.side_iou > 0.99,
+            "independent read re-seats: side {}",
+            reseated.side_iou
+        );
+        let identical =
+            measure_identity_aligned((&reference, &indices), (&reference, &indices), &[]);
+        assert!(identical.side_iou > 0.999 && identical.front_iou > 0.999);
     }
 
     #[test]

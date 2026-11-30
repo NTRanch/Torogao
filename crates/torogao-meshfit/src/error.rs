@@ -41,6 +41,16 @@ pub enum MeshfitError {
     /// it attempts a silent whole-mesh keep, which is not an
     /// available outcome under the pipeline design.
     InvalidDisposition { detail: String },
+    /// Body-composition registration (Phase 4) could not read the
+    /// donor body's band centres — the donor is unregistrable and
+    /// the stage refuses by name rather than falling back to a
+    /// bounds seat it has measured to be wrong.
+    Unregistrable { detail: String },
+    /// Part separation (Phase 4) produced no usable body part —
+    /// the donor is inseparable at the stated cap and the stage
+    /// refuses by name rather than silently bounds-aligning the
+    /// merged mesh.
+    Inseparable { detail: String },
     /// An anchor set does not cover the required joint subset, or
     /// names a joint outside the canonical skeleton.
     InvalidAnchorSet { detail: String },
@@ -92,6 +102,12 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::InvalidDisposition { detail } => {
                 write!(f, "invalid disposition plan: {detail}")
+            }
+            MeshfitError::Unregistrable { detail } => {
+                write!(f, "donor unregistrable: {detail}")
+            }
+            MeshfitError::Inseparable { detail } => {
+                write!(f, "donor inseparable: {detail}")
             }
             MeshfitError::InvalidAnchorSet { detail } => {
                 write!(f, "invalid anchor set: {detail}")

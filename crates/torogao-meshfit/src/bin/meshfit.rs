@@ -9,6 +9,12 @@
 //!   full S0–S6 pass; writes the export, manifest, and gate
 //!   record. Exit code 2 when any gate FAILs (the artefacts are
 //!   still written — a failed gate is a record, not a crash).
+//! - `separate --donor D --rig R --out-dir DIR` — Phase 4
+//!   part separation + body-composition registration: writes
+//!   the separated part GLBs (donor native space), the
+//!   registered full donor, the W-2-seated full donor (the
+//!   before/after evidence pair), separation.json,
+//!   separation-summary.json, and registration.json.
 //! - `frames <dir> --select N` — video route 1 frame census +
 //!   selection record as JSON.
 //! - `meshroom-probe` — video route 2 install state as JSON.
@@ -163,6 +169,64 @@ fn merged_geometry(frozen: &torogao_meshfit::census::FrozenInput) -> (Vec<[f32; 
     (positions, indices)
 }
 
+/// The reference geometry for region/proportion reads: the
+/// merged rig, or — with `--rig-body-only` (Phase 4) — the
+/// rig's body part alone, so merged-artefact geometry (hair
+/// mass, garment shells) never enters a body measurement.
+fn reference_geometry(
+    frozen: &torogao_meshfit::census::FrozenInput,
+    body_only: bool,
+) -> CliResult<(Vec<[f32; 3]>, Vec<u32>)> {
+    if !body_only {
+        return Ok(merged_geometry(frozen));
+    }
+    let roles =
+        torogao_meshfit::separate::RigPartRoles::from_rig(frozen).map_err(|err| err.to_string())?;
+    Ok((roles.body.positions.clone(), roles.body.indices.clone()))
+}
+
+/// Serialize one part's geometry as a single-part GLB.
+fn write_part_glb(
+    path: &str,
+    name: &str,
+    data: &torogao_meshfit::geom::PrimitiveData,
+) -> CliResult<()> {
+    let mut sink = torogao_meshfit::glb_build::BinSink::new();
+    let position_accessor = sink.accessor_vec3(&data.positions);
+    let normal_accessor = data
+        .normals
+        .as_ref()
+        .map(|normals| sink.accessor_vec3(normals));
+    let uv_accessor = data.uvs.as_ref().map(|uvs| sink.accessor_vec2(uvs));
+    let index_accessor = sink.accessor_indices(&data.indices);
+    let mut attributes = serde_json::json!({ "POSITION": position_accessor });
+    if let Some(accessor) = normal_accessor {
+        attributes["NORMAL"] = serde_json::json!(accessor);
+    }
+    if let Some(accessor) = uv_accessor {
+        attributes["TEXCOORD_0"] = serde_json::json!(accessor);
+    }
+    let bin_length = sink.bin().len();
+    let document = serde_json::json!({
+        "asset": { "version": "2.0", "generator": "torogao-meshfit" },
+        "scene": 0,
+        "scenes": [{ "nodes": [0] }],
+        "nodes": [{ "name": name, "mesh": 0 }],
+        "meshes": [{
+            "name": name,
+            "primitives": [{ "attributes": attributes, "indices": index_accessor }],
+        }],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors(),
+    });
+    let glb = torogao_meshfit::glb::GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    };
+    io_write(path, &glb.to_bytes())
+}
+
 fn cmd_proportions(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
@@ -185,23 +249,36 @@ fn cmd_proportions(args: &[String]) -> CliResult<()> {
         bust: fraction("Spine2")?,
         hand: (fraction("LeftHand")? + fraction("RightHand")?) / 2.0,
     };
-    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (rig_positions, rig_indices) =
+        reference_geometry(&rig, flags.contains_key("--rig-body-only"))?;
     let (donor_positions, donor_indices) = merged_geometry(&donor);
     let proportions = torogao_meshfit::measure::measure_proportions(
         (&donor_positions, &donor_indices),
         (&rig_positions, &rig_indices),
         &fractions,
     );
-    let identity = torogao_meshfit::measure::measure_identity(
-        (&donor_positions, &donor_indices),
-        (&rig_positions, &rig_indices),
-        &[],
-    );
+    // --aligned: the donor already stands in the rig's frame
+    // (a registered donor body); the identity read must not
+    // re-seat it (the Phase 4 ceiling diagnostic).
+    let identity = if flags.contains_key("--aligned") {
+        torogao_meshfit::measure::measure_identity_aligned(
+            (&donor_positions, &donor_indices),
+            (&rig_positions, &rig_indices),
+            &[],
+        )
+    } else {
+        torogao_meshfit::measure::measure_identity(
+            (&donor_positions, &donor_indices),
+            (&rig_positions, &rig_indices),
+            &[],
+        )
+    };
     print_json(&serde_json::json!({
         "joint_fractions_used": {
             "shoulder": fractions.shoulder, "hip": fractions.hip,
             "bust": fractions.bust, "hand": fractions.hand,
         },
+        "identity_mode": if flags.contains_key("--aligned") { "aligned" } else { "independent" },
         "identity_iou": {
             "front": identity.front_iou, "side": identity.side_iou, "back": identity.back_iou,
         },
@@ -269,7 +346,8 @@ fn cmd_regions(args: &[String]) -> CliResult<()> {
     let set =
         torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let fractions = joint_fractions(&set)?;
-    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (rig_positions, rig_indices) =
+        reference_geometry(&rig, flags.contains_key("--rig-body-only"))?;
     let (donor_positions, donor_indices) = merged_geometry(&donor);
     let proportions = torogao_meshfit::measure::measure_proportions(
         (&donor_positions, &donor_indices),
@@ -314,15 +392,43 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
     let set =
         torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
     let fractions = joint_fractions(&set)?;
-    let (rig_positions, rig_indices) = merged_geometry(&rig);
+    let (rig_positions, rig_indices) =
+        reference_geometry(&rig, flags.contains_key("--rig-body-only"))?;
     let (donor_positions, donor_indices) = merged_geometry(&donor);
     let proportions = torogao_meshfit::measure::measure_proportions(
         (&donor_positions, &donor_indices),
         (&rig_positions, &rig_indices),
         &fractions,
     );
-    let regions =
-        torogao_meshfit::regions::disposition_regions(&proportions, &stage1_from_flags(&flags)?);
+    // --regions (Phase 4): take the dispositions from a
+    // record of record instead of deriving them from this
+    // donor read. The separated body part's own proportions
+    // read is cap-clipped by construction (its surface is
+    // the within-cap subset, so its widths regress to the
+    // rig's and every region reads lock-only — an instrument
+    // artefact, measured in the Phase 4 record); the D-1
+    // dispositions of record for a donor are not re-derived
+    // from the clipped subset.
+    let (regions, regions_source) = match flags.get("--regions") {
+        Some(path) => {
+            let value: serde_json::Value = serde_json::from_slice(&io_read(path)?)
+                .map_err(|err| format!("regions JSON: {err}"))?;
+            let rows = value
+                .get("regions")
+                .cloned()
+                .ok_or("regions file carries no \"regions\" array")?;
+            let parsed: Vec<torogao_meshfit::regions::RegionDisposition> =
+                serde_json::from_value(rows).map_err(|err| format!("regions rows: {err}"))?;
+            (parsed, format!("record of record: {path}"))
+        }
+        None => (
+            torogao_meshfit::regions::disposition_regions(
+                &proportions,
+                &stage1_from_flags(&flags)?,
+            ),
+            "derived from this donor read".to_string(),
+        ),
+    };
     let rig_body = rig
         .parts
         .iter()
@@ -334,58 +440,160 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
         .iter()
         .max_by_key(|part| part.data.positions.len())
         .ok_or("donor has no parts")?;
-    let (conformed, record) = torogao_meshfit::conform::proportion_locked_conform(
-        &rig_body.data,
-        &donor_body.data,
-        &set,
-        &regions,
-    );
-    // Serialize the conformed body as a single-part GLB.
-    let mut sink = torogao_meshfit::glb_build::BinSink::new();
-    let position_accessor = sink.accessor_vec3(&conformed.positions);
-    let normal_accessor = conformed
-        .normals
-        .as_ref()
-        .map(|normals| sink.accessor_vec3(normals));
-    let uv_accessor = conformed.uvs.as_ref().map(|uvs| sink.accessor_vec2(uvs));
-    let index_accessor = sink.accessor_indices(&conformed.indices);
-    let mut attributes = serde_json::json!({ "POSITION": position_accessor });
-    if let Some(accessor) = normal_accessor {
-        attributes["NORMAL"] = serde_json::json!(accessor);
-    }
-    if let Some(accessor) = uv_accessor {
-        attributes["TEXCOORD_0"] = serde_json::json!(accessor);
-    }
-    let bin_length = sink.bin().len();
-    let document = serde_json::json!({
-        "asset": { "version": "2.0", "generator": "torogao-meshfit conform" },
-        "scene": 0,
-        "scenes": [{ "nodes": [0] }],
-        "nodes": [{ "name": "conformed-body", "mesh": 0 }],
-        "meshes": [{
-            "name": "conformed-body",
-            "primitives": [{ "attributes": attributes, "indices": index_accessor }],
-        }],
-        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
-        "bufferViews": sink.buffer_views(),
-        "accessors": sink.accessors(),
-    });
-    let glb = torogao_meshfit::glb::GlbDocument {
-        json: document,
-        bin: sink.bin().to_vec(),
+    // --registration (Phase 4): the donor input is the
+    // separated body part and the pre-alignment is its
+    // body-composition registration, not bounds-min.
+    let (conformed, record) = match flags.get("--registration") {
+        Some(path) => {
+            let registration: torogao_meshfit::register::RegistrationRecord =
+                serde_json::from_slice(&io_read(path)?)
+                    .map_err(|err| format!("registration JSON: {err}"))?;
+            torogao_meshfit::conform::proportion_locked_conform_registered(
+                &rig_body.data,
+                &donor_body.data,
+                &set,
+                &regions,
+                &registration,
+            )
+        }
+        None => torogao_meshfit::conform::proportion_locked_conform(
+            &rig_body.data,
+            &donor_body.data,
+            &set,
+            &regions,
+        ),
     };
-    io_write(flag(&flags, "out")?, &glb.to_bytes())?;
+    write_part_glb(flag(&flags, "out")?, "conformed-body", &conformed)?;
     io_write(
         flag(&flags, "record-out")?,
         serde_json::to_string_pretty(&serde_json::json!({
             "conform": record,
             "regions": regions,
+            "regions_source": regions_source,
             "proportions": proportions,
         }))
         .map_err(|err| err.to_string())?
         .as_bytes(),
     )?;
     print_json(&record)
+}
+
+fn cmd_separate(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let donor = intake_file(
+        flag(&flags, "donor")?,
+        "generator output (frozen at intake)",
+    )?;
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let out_dir = flag(&flags, "out-dir")?;
+    std::fs::create_dir_all(out_dir).map_err(|err| format!("create {out_dir}: {err}"))?;
+    let set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).map_err(|err| err.to_string())?;
+    let roles =
+        torogao_meshfit::separate::RigPartRoles::from_rig(&rig).map_err(|err| err.to_string())?;
+    let donor_part = donor
+        .parts
+        .iter()
+        .max_by_key(|part| part.data.positions.len())
+        .ok_or("donor has no parts")?;
+    let (mut record, parts) = torogao_meshfit::separate::separate_donor(donor_part, &roles, &set)
+        .map_err(|err| err.to_string())?;
+    if donor.parts.len() > 1 {
+        record.notes.push(format!(
+            "donor carries {} parts; separation ran on the largest ({}); the remaining \
+             parts are outside this tranche's single-part donor contract",
+            donor.parts.len(),
+            donor_part.name
+        ));
+    }
+    let registration = record.registration.clone();
+    for part in &parts {
+        let filename = match part.label {
+            "body" => "donor-body.glb",
+            "hair" => "donor-hair.glb",
+            _ => "donor-unassigned.glb",
+        };
+        if !part.data.indices.is_empty() {
+            write_part_glb(&format!("{out_dir}/{filename}"), &part.name, &part.data)?;
+        }
+    }
+    // The registered body part alone (rig space) — the
+    // ceiling diagnostic's input.
+    if let Some(body) = parts.iter().find(|part| part.label == "body") {
+        let registered = torogao_meshfit::geom::PrimitiveData {
+            positions: body
+                .data
+                .positions
+                .iter()
+                .map(|point| registration.apply(*point))
+                .collect(),
+            ..body.data.clone()
+        };
+        write_part_glb(
+            &format!("{out_dir}/donor-body-registered.glb"),
+            &body.name,
+            &registered,
+        )?;
+    }
+    // The full donor under both registrations (the
+    // before/after evidence pair): body-composition and the
+    // legacy W-2 bounds-min seating onto the rig body.
+    let full_registered = torogao_meshfit::geom::PrimitiveData {
+        positions: donor_part
+            .data
+            .positions
+            .iter()
+            .map(|point| registration.apply(*point))
+            .collect(),
+        ..donor_part.data.clone()
+    };
+    write_part_glb(
+        &format!("{out_dir}/donor-registered.glb"),
+        &donor_part.name,
+        &full_registered,
+    )?;
+    let (rig_min, rig_max) = torogao_meshfit::geom::bounds(&roles.body.positions);
+    let (donor_min, donor_max) = torogao_meshfit::geom::bounds(&donor_part.data.positions);
+    let w2_scale = (rig_max[1] - rig_min[1]).max(1e-9) / (donor_max[1] - donor_min[1]).max(1e-9);
+    let full_w2 = torogao_meshfit::geom::PrimitiveData {
+        positions: donor_part
+            .data
+            .positions
+            .iter()
+            .map(|point| {
+                [
+                    rig_min[0] + (point[0] - donor_min[0]) * w2_scale,
+                    rig_min[1] + (point[1] - donor_min[1]) * w2_scale,
+                    rig_min[2] + (point[2] - donor_min[2]) * w2_scale,
+                ]
+            })
+            .collect(),
+        ..donor_part.data.clone()
+    };
+    write_part_glb(
+        &format!("{out_dir}/donor-w2.glb"),
+        &donor_part.name,
+        &full_w2,
+    )?;
+    io_write(
+        &format!("{out_dir}/separation.json"),
+        serde_json::to_string_pretty(&record)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    io_write(
+        &format!("{out_dir}/separation-summary.json"),
+        serde_json::to_string_pretty(&record.summary())
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    io_write(
+        &format!("{out_dir}/registration.json"),
+        serde_json::to_string_pretty(&registration)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    print_json(&record.summary())
 }
 
 fn cmd_run_target(args: &[String]) -> CliResult<u8> {
@@ -397,6 +605,26 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
     let conformed = match flags.get("--conformed") {
         Some(path) => Some(intake_file(path, "proportion-locked conform output")?),
+        None => None,
+    };
+    let donor_body = match flags.get("--donor-body") {
+        Some(path) => Some(intake_file(path, "separated donor body (Phase 4)")?),
+        None => None,
+    };
+    let registration = match flags.get("--registration") {
+        Some(path) => Some(
+            serde_json::from_slice::<torogao_meshfit::register::RegistrationRecord>(&io_read(
+                path,
+            )?)
+            .map_err(|err| format!("registration JSON: {err}"))?,
+        ),
+        None => None,
+    };
+    let separation = match flags.get("--separation") {
+        Some(path) => Some(
+            serde_json::from_slice::<torogao_meshfit::separate::SeparationSummary>(&io_read(path)?)
+                .map_err(|err| format!("separation summary JSON: {err}"))?,
+        ),
         None => None,
     };
     let plan: DispositionPlan = serde_json::from_slice(&io_read(flag(&flags, "plan")?)?)
@@ -416,6 +644,9 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
         plan,
         conformed,
         units_per_metre,
+        donor_body,
+        registration,
+        separation,
     };
     let output = if flags.contains_key("--twin") {
         torogao_meshfit::pipeline::twin_check_target(&inputs)
@@ -546,7 +777,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|conform|battery|facestate|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|conform|separate|battery|facestate|frames|meshroom-probe|generate> ..."
         );
         return ExitCode::from(1);
     };
@@ -557,6 +788,7 @@ fn main() -> ExitCode {
         "proportions" => cmd_proportions(rest).map(|()| 0),
         "regions" => cmd_regions(rest).map(|()| 0),
         "conform" => cmd_conform(rest).map(|()| 0),
+        "separate" => cmd_separate(rest).map(|()| 0),
         "run-target" => cmd_run_target(rest),
         "battery" => cmd_battery(rest).map(|()| 0),
         "facestate" => cmd_facestate(rest).map(|()| 0),
