@@ -36,6 +36,16 @@
 //!   transform update: a pure function of the frame's inputs, so
 //!   seeking reproduces a frame exactly. With no constraints
 //!   declared, evaluation is unchanged.
+//! - The softbody declaration (`ai.qompass.torogao.softbody`,
+//!   JSON version 1) declares spring-bone regions — per-region
+//!   physics parameters, chains, colliders, garment envelopes,
+//!   impulse profiles, lactation and reaction blocks — resolved
+//!   at import under the same TRG-EXT-001/002/003 discipline. A
+//!   fixed-step Verlet solver runs in the post-pose stage (after
+//!   the final constraint pass) and writes the simulated joint
+//!   rotations back into the absolute transforms; impulse events
+//!   are queued by profile name. Models without the section
+//!   evaluate on the identical code path as before.
 //!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
@@ -50,10 +60,13 @@ pub mod math;
 pub mod model;
 pub mod render;
 pub mod scene;
+pub mod softbody;
 pub mod texture;
 
 pub use error::RigError;
 pub use eval::Evaluator;
 pub use inp::load_inp;
-pub use model::{Constraint, IkConstraint, IkTarget, Puppet, RideConstraint, SwapGroup};
+pub use model::{
+    Constraint, IkConstraint, IkTarget, Puppet, RideConstraint, SoftbodyDecl, SwapGroup,
+};
 pub use render::{Canvas, Placement, render_frame, render_onto};
