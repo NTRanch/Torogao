@@ -1,5 +1,8 @@
-//! Measurement instruments M1 (identity/silhouette) and M2
-//! (shape fidelity to donor), per PIPELINE-DESIGN §6.
+//! Measurement instruments M1 (identity/silhouette — the
+//! aligned read is the M1-C ceiling diagnostic's instrument;
+//! the independent read is M1-F's) and M2 (shape fidelity to
+//! donor, split into coverage and pose components since the
+//! 2026-11-30 gate split), per PIPELINE-DESIGN §6.
 //!
 //! Both instruments are pure functions of decoded geometry —
 //! deterministic, GPU-free, and validated by synthetic positive
@@ -484,9 +487,369 @@ pub fn measure_chamfer(
     }
 }
 
-/// Joint height fractions the proportion instrument reads its
-/// landmark bands at (from the destination rig's target set —
-/// never from the candidate).
+/// One candidate part for the M2 split measurement: geometry
+/// plus, when the part is skinned, each vertex's dominant
+/// joint (the joint with the largest skinning weight) — the
+/// segmentation the pose fit works over. `None` = the part
+/// is one segment.
+#[derive(Debug, Clone, Copy)]
+pub struct CandidatePart<'a> {
+    /// Vertex positions.
+    pub positions: &'a [[f32; 3]],
+    /// Triangle indices into `positions`.
+    pub indices: &'a [u32],
+    /// Dominant joint per vertex, parallel to `positions`.
+    pub dominant_joint: Option<&'a [u16]>,
+}
+
+/// One segment's fitted pose displacement (M2-Pose).
+#[derive(Debug, Clone, Serialize)]
+pub struct SegmentPose {
+    /// Candidate part index (into the caller's part list).
+    pub part_index: usize,
+    /// The segment's dominant joint; `None` for an unskinned
+    /// part's single segment.
+    pub joint: Option<u16>,
+    /// Vertices in the segment.
+    pub vertex_count: usize,
+    /// RMS displacement of the segment's vertices under the
+    /// fitted rigid transform, in mesh units.
+    pub rms_displacement: f32,
+    /// Largest single-vertex displacement, in mesh units.
+    pub max_displacement: f32,
+}
+
+/// The M2 split measurement (Owner ruling, 2026-11-30): the
+/// single Chamfer number conflated two quantities, so they
+/// are measured separately.
+///
+/// - **Coverage** is the symmetric sampled Chamfer between
+///   the reference and the candidate AFTER each candidate
+///   segment has been rigidly pose-corrected onto the
+///   reference (see [`measure_chamfer_split`]). What a rigid
+///   per-segment motion cannot explain is shape/coverage
+///   error: surface that is missing, extra, or the wrong
+///   shape. This is the component the ratified 5 mm p95 bar
+///   judges (M2-Cov).
+/// - **Pose** is the size of those fitted corrections
+///   themselves: how far each segment's surface sits from
+///   where the reference has it, in bulk. Reported as its
+///   own number (M2-Pose) — a ratified report-only
+///   diagnostic (Owner ruling 2026-11-30): measured and
+///   recorded always, never judged against a bar.
+///
+/// Known limit, stated plainly: an extra candidate part that
+/// happens to coincide with displaced real surface is
+/// indistinguishable from pose by any purely geometric
+/// instrument. It is not silent here — the segment table
+/// names every part and its fitted displacement, and the
+/// part inventory itself is M4's census.
+#[derive(Debug, Clone, Serialize)]
+pub struct ChamferSplitMeasurement {
+    /// Pose-corrected symmetric Chamfer (the M2-Cov read).
+    pub coverage: ChamferMeasurement,
+    /// Vertex-weighted RMS segment displacement, mesh units
+    /// (the M2-Pose read).
+    pub pose_rms: f32,
+    /// Largest per-segment RMS displacement, mesh units.
+    pub pose_max_segment_rms: f32,
+    /// Per-segment pose table, in (part, joint) order.
+    pub segments: Vec<SegmentPose>,
+}
+
+/// ICP iterations of the per-segment pose fit. Bounded and
+/// fixed: the fit is a pure function of the geometry, so the
+/// iteration count is a constant of the instrument.
+pub const POSE_ICP_ITERATIONS: usize = 4;
+
+/// Correspondence-pair budget per segment for the pose fit
+/// (vertices beyond the budget are stride-sampled,
+/// deterministically; every vertex is still corrected and
+/// counted in the segment's displacement statistics).
+pub const POSE_PAIR_COUNT_MAX: usize = 4096;
+
+/// Jacobi sweep bound for the 4×4 eigenproblem in the
+/// quaternion fit. Fixed for determinism; 4×4 cyclic Jacobi
+/// converges well inside this.
+const JACOBI_SWEEP_MAX: usize = 30;
+
+fn centroid(points: &[[f32; 3]]) -> [f32; 3] {
+    let mut sum = [0.0f32; 3];
+    for point in points {
+        sum = [sum[0] + point[0], sum[1] + point[1], sum[2] + point[2]];
+    }
+    let n = points.len().max(1) as f32;
+    [sum[0] / n, sum[1] / n, sum[2] / n]
+}
+
+fn apply_rigid(rotation: &[[f32; 3]; 3], translation: [f32; 3], point: [f32; 3]) -> [f32; 3] {
+    [
+        rotation[0][0] * point[0]
+            + rotation[0][1] * point[1]
+            + rotation[0][2] * point[2]
+            + translation[0],
+        rotation[1][0] * point[0]
+            + rotation[1][1] * point[1]
+            + rotation[1][2] * point[2]
+            + translation[1],
+        rotation[2][0] * point[0]
+            + rotation[2][1] * point[1]
+            + rotation[2][2] * point[2]
+            + translation[2],
+    ]
+}
+
+/// Largest-eigenvalue eigenvector of a symmetric 4×4 matrix,
+/// by cyclic Jacobi sweeps (fixed sweep bound, deterministic
+/// pivot order). Matrix sweeps index by construction — the
+/// range loops are the algorithm, not an iterator-shaped
+/// traversal.
+#[allow(clippy::needless_range_loop)]
+fn jacobi_largest_eigenvector(mut a: [[f32; 4]; 4]) -> [f32; 4] {
+    let mut v = [[0.0f32; 4]; 4];
+    for (i, row) in v.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    for _sweep in 0..JACOBI_SWEEP_MAX {
+        // Largest off-diagonal pivot, in fixed scan order.
+        let (mut p, mut q, mut largest) = (0usize, 1usize, 0.0f32);
+        for i in 0..4 {
+            for j in (i + 1)..4 {
+                if a[i][j].abs() > largest {
+                    largest = a[i][j].abs();
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+        if largest < 1e-12 {
+            break;
+        }
+        let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+        let t = tau.signum() / (tau.abs() + (1.0 + tau * tau).sqrt());
+        let c = 1.0 / (1.0 + t * t).sqrt();
+        let s = t * c;
+        for k in 0..4 {
+            let (akp, akq) = (a[k][p], a[k][q]);
+            a[k][p] = c * akp - s * akq;
+            a[k][q] = s * akp + c * akq;
+        }
+        for k in 0..4 {
+            let (apk, aqk) = (a[p][k], a[q][k]);
+            a[p][k] = c * apk - s * aqk;
+            a[q][k] = s * apk + c * aqk;
+        }
+        for k in 0..4 {
+            let (vkp, vkq) = (v[k][p], v[k][q]);
+            v[k][p] = c * vkp - s * vkq;
+            v[k][q] = s * vkp + c * vkq;
+        }
+    }
+    let mut best = 0usize;
+    for i in 1..4 {
+        if a[i][i] > a[best][best] {
+            best = i;
+        }
+    }
+    let eigenvector = [v[0][best], v[1][best], v[2][best], v[3][best]];
+    let norm = (eigenvector.iter().map(|x| x * x).sum::<f32>()).sqrt();
+    if norm > 1e-12 {
+        [
+            eigenvector[0] / norm,
+            eigenvector[1] / norm,
+            eigenvector[2] / norm,
+            eigenvector[3] / norm,
+        ]
+    } else {
+        [1.0, 0.0, 0.0, 0.0]
+    }
+}
+
+/// Fit the rigid transform taking `source` onto `target`
+/// (paired points, equal length): returns (rotation,
+/// translation) with target ≈ R·source + t. Horn's
+/// closed-form quaternion solution over the cross-covariance.
+/// Fewer than 3 pairs — or a degenerate covariance — falls
+/// back to the centroid translation, the only rigid motion
+/// such a segment can evidence.
+fn fit_rigid(source: &[[f32; 3]], target: &[[f32; 3]]) -> ([[f32; 3]; 3], [f32; 3]) {
+    assert_eq!(
+        source.len(),
+        target.len(),
+        "rigid fit pairs must be parallel"
+    );
+    let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    if source.is_empty() {
+        return (identity, [0.0, 0.0, 0.0]);
+    }
+    let source_centroid = centroid(source);
+    let target_centroid = centroid(target);
+    let translation_only = [
+        target_centroid[0] - source_centroid[0],
+        target_centroid[1] - source_centroid[1],
+        target_centroid[2] - source_centroid[2],
+    ];
+    if source.len() < 3 {
+        return (identity, translation_only);
+    }
+    // Cross-covariance H[a][b] = Σ (s − cs)[a] · (t − ct)[b].
+    let mut h = [[0.0f32; 3]; 3];
+    for (s, t) in source.iter().zip(target.iter()) {
+        let ds = [
+            s[0] - source_centroid[0],
+            s[1] - source_centroid[1],
+            s[2] - source_centroid[2],
+        ];
+        let dt = [
+            t[0] - target_centroid[0],
+            t[1] - target_centroid[1],
+            t[2] - target_centroid[2],
+        ];
+        for a in 0..3 {
+            for b in 0..3 {
+                h[a][b] += ds[a] * dt[b];
+            }
+        }
+    }
+    let (sxx, sxy, sxz) = (h[0][0], h[0][1], h[0][2]);
+    let (syx, syy, syz) = (h[1][0], h[1][1], h[1][2]);
+    let (szx, szy, szz) = (h[2][0], h[2][1], h[2][2]);
+    // Horn's N matrix over the cross-covariance.
+    let n = [
+        [sxx + syy + szz, syz - szy, szx - sxz, sxy - syx],
+        [syz - szy, sxx - syy - szz, sxy + syx, szx + sxz],
+        [szx - sxz, sxy + syx, -sxx + syy - szz, syz + szy],
+        [sxy - syx, szx + sxz, syz + szy, -sxx - syy + szz],
+    ];
+    let quat = jacobi_largest_eigenvector(n);
+    let (w, x, y, z) = (quat[0], quat[1], quat[2], quat[3]);
+    let rotation = [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - w * z),
+            2.0 * (x * z + w * y),
+        ],
+        [
+            2.0 * (x * y + w * z),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - w * x),
+        ],
+        [
+            2.0 * (x * z - w * y),
+            2.0 * (y * z + w * x),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+    ];
+    let rotated_centroid = apply_rigid(&rotation, [0.0, 0.0, 0.0], source_centroid);
+    let translation = [
+        target_centroid[0] - rotated_centroid[0],
+        target_centroid[1] - rotated_centroid[1],
+        target_centroid[2] - rotated_centroid[2],
+    ];
+    (rotation, translation)
+}
+
+/// Measure the M2 split between a segmented candidate and a
+/// reference surface. Per segment, a bounded ICP fit
+/// ([`POSE_ICP_ITERATIONS`] rounds of nearest-sample
+/// correspondences + closed-form rigid fit) finds the rigid
+/// motion that best seats the segment on the reference; the
+/// coverage read is the ordinary symmetric Chamfer of the
+/// pose-corrected candidate, and the pose read is the fitted
+/// motions' size. A pure function of the geometry (fixed
+/// sampling seed, fixed iteration bounds).
+pub fn measure_chamfer_split(
+    candidate_parts: &[CandidatePart],
+    reference: (&[[f32; 3]], &[u32]),
+) -> ChamferSplitMeasurement {
+    let reference_samples = sample_surface(
+        reference.0,
+        reference.1,
+        CHAMFER_SAMPLE_COUNT,
+        MEASUREMENT_SEED,
+    );
+    let reference_grid = PointGrid::new(&reference_samples);
+    let mut segments: Vec<SegmentPose> = Vec::new();
+    let mut corrected_positions: Vec<[f32; 3]> = Vec::new();
+    let mut corrected_indices: Vec<u32> = Vec::new();
+    let mut displacement_sq_total = 0.0f32;
+    let mut vertex_total = 0usize;
+    let mut pose_max_segment_rms = 0.0f32;
+    for (part_index, part) in candidate_parts.iter().enumerate() {
+        if let Some(dominant) = part.dominant_joint {
+            assert_eq!(
+                dominant.len(),
+                part.positions.len(),
+                "dominant-joint rows must parallel the part's positions"
+            );
+        }
+        // Group vertex indices by segment key, in sorted-key
+        // order (determinism: no hash-map iteration).
+        let mut groups: Vec<(Option<u16>, Vec<usize>)> = Vec::new();
+        for vertex in 0..part.positions.len() {
+            let key = part.dominant_joint.map(|rows| rows[vertex]);
+            match groups.iter_mut().find(|(existing, _)| *existing == key) {
+                Some((_, members)) => members.push(vertex),
+                None => groups.push((key, vec![vertex])),
+            }
+        }
+        groups.sort_by_key(|(key, _)| *key);
+        let mut corrected = part.positions.to_vec();
+        for (joint, members) in &groups {
+            // Correspondence pairs: every vertex, or a
+            // deterministic stride under the pair budget.
+            // Slots index into `members`/`current` in parallel.
+            let stride = (members.len() / POSE_PAIR_COUNT_MAX).max(1);
+            let pair_slots: Vec<usize> = (0..members.len())
+                .filter(|slot| slot % stride == 0)
+                .collect();
+            let mut current: Vec<[f32; 3]> = members
+                .iter()
+                .map(|vertex| part.positions[*vertex])
+                .collect();
+            for _round in 0..POSE_ICP_ITERATIONS {
+                let sources: Vec<[f32; 3]> = pair_slots.iter().map(|slot| current[*slot]).collect();
+                let targets: Vec<[f32; 3]> = sources
+                    .iter()
+                    .map(|point| reference_samples[reference_grid.nearest(*point).0 as usize])
+                    .collect();
+                let (rotation, translation) = fit_rigid(&sources, &targets);
+                for point in current.iter_mut() {
+                    *point = apply_rigid(&rotation, translation, *point);
+                }
+            }
+            let mut displacement_sq = 0.0f32;
+            let mut displacement_max = 0.0f32;
+            for (slot, vertex) in members.iter().enumerate() {
+                let displacement = distance(current[slot], part.positions[*vertex]);
+                displacement_sq += displacement * displacement;
+                displacement_max = displacement_max.max(displacement);
+                corrected[*vertex] = current[slot];
+            }
+            let rms = (displacement_sq / members.len() as f32).sqrt();
+            displacement_sq_total += displacement_sq;
+            vertex_total += members.len();
+            pose_max_segment_rms = pose_max_segment_rms.max(rms);
+            segments.push(SegmentPose {
+                part_index,
+                joint: *joint,
+                vertex_count: members.len(),
+                rms_displacement: rms,
+                max_displacement: displacement_max,
+            });
+        }
+        let offset = corrected_positions.len() as u32;
+        corrected_positions.extend_from_slice(&corrected);
+        corrected_indices.extend(part.indices.iter().map(|index| index + offset));
+    }
+    let coverage = measure_chamfer((&corrected_positions, &corrected_indices), reference);
+    ChamferSplitMeasurement {
+        coverage,
+        pose_rms: (displacement_sq_total / vertex_total.max(1) as f32).sqrt(),
+        pose_max_segment_rms,
+        segments,
+    }
+}
 #[derive(Debug, Clone, Copy)]
 pub struct JointFractions {
     /// Mean of the two shoulder joints' height fractions.
@@ -892,5 +1255,174 @@ mod tests {
         let identity = measure_identity((&positions, &indices), (&positions, &indices), &landmarks);
         assert_eq!(identity.landmark_deltas.len(), 1);
         assert!((identity.landmark_deltas[0].delta_frac_of_height - 0.05 / 1.75).abs() < 1e-5);
+    }
+
+    /// Two boxes side by side (A at the origin, B at +0.6 x),
+    /// merged into one position/index set.
+    fn two_boxes() -> (Vec<[f32; 3]>, Vec<u32>) {
+        let (a_positions, a_indices) = box_mesh([0.3, 1.0, 0.3]);
+        let (b_positions, b_indices) = box_mesh([0.3, 1.0, 0.3]);
+        let b_positions = translate(&b_positions, [0.6, 0.0, 0.0]);
+        let mut positions = a_positions;
+        positions.extend_from_slice(&b_positions);
+        let mut indices = a_indices;
+        indices.extend(b_indices.iter().map(|index| index + 8));
+        (positions, indices)
+    }
+
+    #[test]
+    fn rigid_fit_recovers_a_planted_rotation() {
+        // Positive control for the pose fit's core: a known
+        // rotation (25° about Y through the centroid) plus a
+        // translation, applied to a box's corners, must be
+        // recovered to numerical precision.
+        let (positions, _indices) = box_mesh([0.3, 1.0, 0.3]);
+        let centre = centroid(&positions);
+        let (sin, cos) = (25.0f32.to_radians().sin(), 25.0f32.to_radians().cos());
+        let target: Vec<[f32; 3]> = positions
+            .iter()
+            .map(|point| {
+                let d = [
+                    point[0] - centre[0],
+                    point[1] - centre[1],
+                    point[2] - centre[2],
+                ];
+                [
+                    centre[0] + cos * d[0] + sin * d[2] + 0.1,
+                    centre[1] + d[1] - 0.05,
+                    centre[2] - sin * d[0] + cos * d[2] + 0.02,
+                ]
+            })
+            .collect();
+        let (rotation, translation) = fit_rigid(&positions, &target);
+        for (source, expected) in positions.iter().zip(target.iter()) {
+            let fitted = apply_rigid(&rotation, translation, *source);
+            assert!(
+                distance(fitted, *expected) < 2e-3,
+                "fitted {fitted:?} vs planted {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn split_of_identical_mesh_reads_zero_pose_and_coverage() {
+        let (positions, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let parts = [CandidatePart {
+            positions: &positions,
+            indices: &indices,
+            dominant_joint: None,
+        }];
+        let split = measure_chamfer_split(&parts, (&positions, &indices));
+        assert_eq!(split.segments.len(), 1);
+        // Baseline = the pose fit's sampling noise (the
+        // reference is read through 8,192 surface samples);
+        // an order below every planted signal in this module.
+        assert!(split.pose_rms < 0.01, "pose {}", split.pose_rms);
+        assert!(
+            split.coverage.p95 < 0.01,
+            "coverage p95 {}",
+            split.coverage.p95
+        );
+    }
+
+    #[test]
+    fn split_planted_segment_translation_moves_pose_not_coverage() {
+        // Independence control, pose side: segment B (joint 1)
+        // of the candidate is translated +0.06 x with its
+        // shape untouched. The pose read must recover ~the
+        // planted displacement on that segment and ~zero on
+        // segment A; the coverage read — measured after the
+        // pose correction seats B back — must stay at the
+        // identical-mesh baseline.
+        let (reference, indices) = two_boxes();
+        let mut candidate = reference.clone();
+        for point in candidate.iter_mut().skip(8) {
+            point[0] += 0.06;
+        }
+        let dominant: Vec<u16> = (0..16).map(|vertex| (vertex >= 8) as u16).collect();
+        let parts = [CandidatePart {
+            positions: &candidate,
+            indices: &indices,
+            dominant_joint: Some(&dominant),
+        }];
+        let split = measure_chamfer_split(&parts, (&reference, &indices));
+        assert_eq!(split.segments.len(), 2);
+        let segment_a = split
+            .segments
+            .iter()
+            .find(|segment| segment.joint == Some(0))
+            .expect("segment A");
+        let segment_b = split
+            .segments
+            .iter()
+            .find(|segment| segment.joint == Some(1))
+            .expect("segment B");
+        assert!(
+            segment_a.rms_displacement < 0.01,
+            "segment A must not move: {}",
+            segment_a.rms_displacement
+        );
+        assert!(
+            (segment_b.rms_displacement - 0.06).abs() < 0.02,
+            "segment B pose {} vs planted 0.06",
+            segment_b.rms_displacement
+        );
+        assert!(
+            split.coverage.p95 < 0.01,
+            "coverage must stay at baseline once pose is corrected: {}",
+            split.coverage.p95
+        );
+    }
+
+    #[test]
+    fn split_missing_part_moves_coverage_not_pose() {
+        // Independence control, coverage side: the candidate
+        // is the reference with box B absent entirely — no
+        // displacement anywhere. The pose read must stay ~0
+        // (the surviving segment fits with the identity), and
+        // the coverage read must explode: B's surface has no
+        // corrected candidate surface anywhere near it.
+        let (reference, reference_indices) = two_boxes();
+        let (candidate, candidate_indices) = box_mesh([0.3, 1.0, 0.3]);
+        let parts = [CandidatePart {
+            positions: &candidate,
+            indices: &candidate_indices,
+            dominant_joint: None,
+        }];
+        let split = measure_chamfer_split(&parts, (&reference, &reference_indices));
+        assert!(
+            split.pose_rms < 0.01,
+            "pose must stay at baseline: {}",
+            split.pose_rms
+        );
+        assert!(
+            split.coverage.p95 > 0.15,
+            "coverage must register the missing box: {}",
+            split.coverage.p95
+        );
+    }
+
+    #[test]
+    fn split_whole_figure_translation_reads_as_pose() {
+        // A rigid displacement of the whole candidate is
+        // pose, not coverage: the fit absorbs it entirely.
+        let (reference, indices) = box_mesh([0.5, 1.75, 0.3]);
+        let candidate = translate(&reference, [0.04, 0.0, 0.0]);
+        let parts = [CandidatePart {
+            positions: &candidate,
+            indices: &indices,
+            dominant_joint: None,
+        }];
+        let split = measure_chamfer_split(&parts, (&reference, &indices));
+        assert!(
+            (split.pose_rms - 0.04).abs() < 0.015,
+            "pose {} vs planted 0.04",
+            split.pose_rms
+        );
+        assert!(
+            split.coverage.p95 < 0.01,
+            "coverage {} must stay at baseline",
+            split.coverage.p95
+        );
     }
 }

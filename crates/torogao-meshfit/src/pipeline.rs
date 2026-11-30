@@ -6,25 +6,29 @@
 //! Blender stage's (tools/blender/conform.py); when no conformed
 //! artefact is supplied, the donor stands in as the conform
 //! input and the manifest says so — the machinery still runs
-//! end to end, and the gate record's M2 reads 0 for exactly the
-//! reason the manifest names. Nothing about that substitution
-//! is silent.
+//! end to end, and the gate record measures the exported figure
+//! (donor body plus carried parts) for exactly the reason the
+//! manifest names. Nothing about that substitution is silent.
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::ceiling::CeilingRecord;
 use crate::census::{FreezeRecord, FrozenInput};
 use crate::disposition::DispositionPlan;
 use crate::error::{MeshfitError, Result};
 use crate::gates::{
-    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1, judge_m2,
+    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1_ceiling,
+    judge_m1_fidelity, judge_m2_coverage, judge_m2_pose,
 };
-use crate::geom::{self, MeshPart};
+use crate::geom::{self, MeshPart, PrimitiveData};
 use crate::glb::GlbDocument;
 use crate::glb_build::BinSink;
 use crate::hash::{geometry_hash, sha256_hex};
 use crate::measure::{self, proposed_thresholds};
-use crate::morphs::{CarriedMorph, MorphRecord, carry_morphs, carry_morphs_for_set};
+use crate::morphs::{
+    CANONICAL_EXPRESSIONS, CarriedMorph, MorphRecord, carry_morphs_for_set, carry_morphs_verbatim,
+};
 use crate::register::RegistrationRecord;
 use crate::separate::SeparationSummary;
 use crate::skeleton::{AnchorSet, FitResult, fit_skeleton, place_target_skeleton};
@@ -58,8 +62,10 @@ pub struct TargetSummary {
     pub joint_count: usize,
     /// Morph instances across all parts of the set.
     pub morph_instance_count: usize,
-    /// Morph instances carried into this export (the source
-    /// morph part's set).
+    /// Morph instances carried into this export, across all
+    /// of its parts (TG-3: each part carries its own morphs;
+    /// for a single-part rig this is the morph part's set,
+    /// exactly as before).
     pub morphs_carried: usize,
 }
 
@@ -99,6 +105,22 @@ pub struct PipelineInputs {
     /// The Blender conform stage's output, when it has run.
     /// None = the donor stands in (recorded in the manifest).
     pub conformed: Option<FrozenInput>,
+    /// Optional M2 reference: a donor-derived surface already in
+    /// the rig's frame (the registered donor body the conform
+    /// consumed). When supplied, M2 measures the conformed body
+    /// against it instead of the raw donor part, whose frame the
+    /// Phase 1 path never registers. The substitution is named
+    /// in the manifest notes either way it is used.
+    pub m2_reference: Option<FrozenInput>,
+    /// The M1-C ceiling record for this donor, when the run's
+    /// provenance carries one. When supplied it is verified
+    /// at entry (it must name this donor and base, and have
+    /// accepted — a screen-rejected donor refuses here too)
+    /// and carried into the gate record. When absent the
+    /// gate record's M1-C entry is `not-run` with the reason;
+    /// the enforcement point is the conform stage, which
+    /// refuses outright without a binding record.
+    pub ceiling: Option<CeilingRecord>,
     /// Donor units per metre, for the M2 millimetre conversion
     /// (1.0 when the donor is authored in metres).
     pub units_per_metre: f32,
@@ -190,36 +212,124 @@ fn part_hash(part: &MeshPart) -> String {
     geometry_hash(&part.data.positions, &part.data.indices)
 }
 
-/// Assemble the S6 export GLB from the conformed body part, the
-/// fitted skeleton, transferred skinning, and carried morphs.
+/// Two parts are the same part when their (mesh, primitive)
+/// slots in the source document agree.
+fn same_part(a: &MeshPart, b: &MeshPart) -> bool {
+    (a.mesh_index, a.primitive_index) == (b.mesh_index, b.primitive_index)
+}
+
+/// The parts the S6 export carries beside the conformed body
+/// (TG-3): every skinned part of the base/rig except the body
+/// part the conformed geometry replaces, in source order.
+/// Non-skinned parts are not carried — the export is one
+/// skinned figure under one skin, and a part without skinning
+/// has no place in it; the run paths name any such part in the
+/// manifest notes rather than dropping it silently.
+fn carried_parts<'a>(base: &'a FrozenInput, body: &MeshPart) -> Vec<&'a MeshPart> {
+    base.parts
+        .iter()
+        .filter(|part| part.data.joints.is_some() && part.data.weights.is_some())
+        .filter(|part| !same_part(part, body))
+        .collect()
+}
+
+/// One part of the S6 export: geometry plus the skinning and
+/// morphs it carries, bound to the fitted skeleton's skin.
+/// The first part is always the conformed body; any further
+/// parts are the base's remaining skinned parts, carried with
+/// their own geometry, skinning, and morphs (TG-3).
+struct AssembledPart<'a> {
+    /// Mesh name in the export document. The conformed body
+    /// keeps the historical "conformed-body"; a carried part is
+    /// named after its source part, so its extracted part name
+    /// is `<source part name>#0` and the manifest note records
+    /// the mapping.
+    mesh_name: String,
+    /// Node name in the export document ("meshfit-export" for
+    /// the conformed body, the source part name for carried
+    /// parts).
+    node_name: String,
+    /// The part's geometry.
+    data: &'a PrimitiveData,
+    /// JOINTS_0 rows, parallel to `data.positions` (the S3
+    /// transfer's rows for the conformed body; the source
+    /// part's own rows for carried parts — one skin index
+    /// space, the base's, which is the fitted skeleton's).
+    joints: &'a [[u16; 4]],
+    /// WEIGHTS_0 rows, parallel to `data.positions`.
+    weights: &'a [[f32; 4]],
+    /// Morph targets this part carries, in order.
+    morphs: Vec<CarriedMorph>,
+}
+
+/// Assemble the S6 export GLB from the export parts, the
+/// fitted skeleton, and each part's skinning and morphs.
 /// `joint_parents` is parallel to `fit.joints` (the canonical
 /// table for canonical runs, the target set's for Phase 2 runs).
+///
+/// With exactly one part this produces the pre-TG-3 export byte
+/// for byte: same accessor order (the part's payloads, then the
+/// inverse bind matrices), same node/mesh/scene shape.
 fn build_export(
-    body: &MeshPart,
+    parts: &[AssembledPart],
     fit: &FitResult,
     joint_parents: &[Option<usize>],
-    transfer: &TransferResult,
-    morphs: &[CarriedMorph],
 ) -> GlbDocument {
+    assert!(
+        !parts.is_empty(),
+        "an export carries at least the conformed body"
+    );
     assert_eq!(
         joint_parents.len(),
         fit.joints.len(),
         "joint parent table must parallel the fit"
     );
-    let data = &body.data;
     let mut sink = BinSink::new();
-    let position_accessor = sink.accessor_vec3(&data.positions);
-    let normal_accessor = data
-        .normals
-        .as_ref()
-        .map(|normals| sink.accessor_vec3(normals));
-    let uv_accessor = data.uvs.as_ref().map(|uvs| sink.accessor_vec2(uvs));
-    let joints_accessor = sink.accessor_vec4_u16(&transfer.joints);
-    let weights_accessor = sink.accessor_vec4_f32(&transfer.weights);
-    let index_accessor = sink.accessor_indices(&data.indices);
-    let mut target_accessors = Vec::with_capacity(morphs.len());
-    for morph in morphs {
-        target_accessors.push(sink.accessor_vec3(&morph.deltas));
+    let mut meshes: Vec<Value> = Vec::with_capacity(parts.len());
+    for part in parts {
+        let data = part.data;
+        let position_accessor = sink.accessor_vec3(&data.positions);
+        let normal_accessor = data
+            .normals
+            .as_ref()
+            .map(|normals| sink.accessor_vec3(normals));
+        let uv_accessor = data.uvs.as_ref().map(|uvs| sink.accessor_vec2(uvs));
+        let joints_accessor = sink.accessor_vec4_u16(part.joints);
+        let weights_accessor = sink.accessor_vec4_f32(part.weights);
+        let index_accessor = sink.accessor_indices(&data.indices);
+        let mut target_accessors = Vec::with_capacity(part.morphs.len());
+        for morph in &part.morphs {
+            target_accessors.push(sink.accessor_vec3(&morph.deltas));
+        }
+        let mut attributes = json!({
+            "POSITION": position_accessor,
+            "JOINTS_0": joints_accessor,
+            "WEIGHTS_0": weights_accessor,
+        });
+        if let Some(accessor) = normal_accessor {
+            attributes["NORMAL"] = json!(accessor);
+        }
+        if let Some(accessor) = uv_accessor {
+            attributes["TEXCOORD_0"] = json!(accessor);
+        }
+        let targets: Vec<Value> = target_accessors
+            .iter()
+            .map(|accessor| json!({ "POSITION": accessor }))
+            .collect();
+        let target_names: Vec<&str> = part
+            .morphs
+            .iter()
+            .map(|morph| morph.name.as_str())
+            .collect();
+        meshes.push(json!({
+            "name": part.mesh_name,
+            "primitives": [{
+                "attributes": attributes,
+                "indices": index_accessor,
+                "targets": targets,
+            }],
+            "extras": { "targetNames": target_names },
+        }));
     }
     let inverse_bind: Vec<[f32; 16]> = fit
         .joints
@@ -236,24 +346,7 @@ fn build_export(
         .collect();
     let ibm_accessor = sink.accessor_mat4(&inverse_bind);
 
-    let mut attributes = json!({
-        "POSITION": position_accessor,
-        "JOINTS_0": joints_accessor,
-        "WEIGHTS_0": weights_accessor,
-    });
-    if let Some(accessor) = normal_accessor {
-        attributes["NORMAL"] = json!(accessor);
-    }
-    if let Some(accessor) = uv_accessor {
-        attributes["TEXCOORD_0"] = json!(accessor);
-    }
-    let targets: Vec<Value> = target_accessors
-        .iter()
-        .map(|accessor| json!({ "POSITION": accessor }))
-        .collect();
-    let target_names: Vec<&str> = morphs.iter().map(|morph| morph.name.as_str()).collect();
-
-    let mut nodes: Vec<Value> = Vec::with_capacity(fit.joints.len() + 1);
+    let mut nodes: Vec<Value> = Vec::with_capacity(fit.joints.len() + parts.len());
     for (index, joint) in fit.joints.iter().enumerate() {
         let local = match joint_parents[index] {
             Some(parent) => {
@@ -278,25 +371,21 @@ fn build_export(
         }
         nodes.push(node);
     }
-    let mesh_node_index = nodes.len();
-    nodes.push(json!({ "name": "meshfit-export", "mesh": 0, "skin": 0 }));
+    let mut scene_nodes: Vec<usize> = vec![0];
+    for (index, part) in parts.iter().enumerate() {
+        let mesh_node_index = nodes.len();
+        nodes.push(json!({ "name": part.node_name, "mesh": index, "skin": 0 }));
+        scene_nodes.push(mesh_node_index);
+    }
 
     let bin_length = sink.bin().len();
     let padded_length = bin_length.div_ceil(4) * 4;
     let document = json!({
         "asset": { "version": "2.0", "generator": "torogao-meshfit" },
         "scene": 0,
-        "scenes": [{ "nodes": [0, mesh_node_index] }],
+        "scenes": [{ "nodes": scene_nodes }],
         "nodes": nodes,
-        "meshes": [{
-            "name": "conformed-body",
-            "primitives": [{
-                "attributes": attributes,
-                "indices": index_accessor,
-                "targets": targets,
-            }],
-            "extras": { "targetNames": target_names },
-        }],
+        "meshes": meshes,
         "skins": [{
             "joints": (0..fit.joints.len()).collect::<Vec<usize>>(),
             "inverseBindMatrices": ibm_accessor,
@@ -312,12 +401,207 @@ fn build_export(
     }
 }
 
+/// The S4 + S6 assembly shared by both run paths: split the
+/// morph carry by where the morphs live (TG-3), build the
+/// export parts, and return them with the morph records and
+/// the manifest notes the assembly owes.
+///
+/// The split, plainly: when the morph part IS the body part,
+/// its set is carried onto the conformed body through the
+/// correspondence — the pre-TG-3 behaviour, unchanged. When
+/// the morph part is its own part, it ships in the export and
+/// carries its morphs verbatim; the conformed body then
+/// receives only the morphs the body part itself carries,
+/// through the same correspondence machinery. A morph part
+/// that is not skinned cannot ship and cannot be stamped onto
+/// another part (that stamping was the TG-3 defect), so it
+/// refuses by name.
+fn assemble_export_parts<'a>(
+    base: &'a FrozenInput,
+    base_body: &'a MeshPart,
+    base_face: &'a MeshPart,
+    conformed_body: &'a MeshPart,
+    transfer: &'a TransferResult,
+    expected_face_names: &[&str],
+) -> Result<(Vec<AssembledPart<'a>>, Vec<MorphRecord>, Vec<String>)> {
+    let extras = carried_parts(base, base_body);
+    let face_is_body = same_part(base_face, base_body);
+    if !face_is_body
+        && !extras.iter().any(|part| same_part(part, base_face))
+        && !base_face.data.morph_positions.is_empty()
+    {
+        return Err(MeshfitError::GlbStructure {
+            detail: format!(
+                "morph part {} is not skinned: the multi-part export cannot carry it, \
+                 and stamping its morphs onto the body part is the TG-3 defect",
+                base_face.name
+            ),
+        });
+    }
+    let (body_morphs, mut morph_records) = if face_is_body {
+        let morph_correspondence =
+            build_correspondence(&base_face.data, &conformed_body.data, &part_hash(base_face))?;
+        carry_morphs_for_set(&base_face.data, &morph_correspondence, expected_face_names)?
+    } else if base_body.data.morph_names.is_empty() {
+        (Vec::new(), Vec::new())
+    } else {
+        let body_correspondence =
+            build_correspondence(&base_body.data, &conformed_body.data, &part_hash(base_body))?;
+        let names: Vec<&str> = base_body
+            .data
+            .morph_names
+            .iter()
+            .map(String::as_str)
+            .collect();
+        carry_morphs_for_set(&base_body.data, &body_correspondence, &names)?
+    };
+    let mut parts: Vec<AssembledPart> = Vec::with_capacity(1 + extras.len());
+    parts.push(AssembledPart {
+        mesh_name: "conformed-body".to_string(),
+        node_name: "meshfit-export".to_string(),
+        data: &conformed_body.data,
+        joints: &transfer.joints,
+        weights: &transfer.weights,
+        morphs: body_morphs,
+    });
+    for part in &extras {
+        let morphs = if part.data.morph_names.is_empty() {
+            Vec::new()
+        } else if same_part(part, base_face) {
+            let (carried, records) = carry_morphs_verbatim(&part.data, expected_face_names)?;
+            morph_records.extend(records);
+            carried
+        } else {
+            let names: Vec<&str> = part.data.morph_names.iter().map(String::as_str).collect();
+            let (carried, records) = carry_morphs_verbatim(&part.data, &names)?;
+            morph_records.extend(records);
+            carried
+        };
+        parts.push(AssembledPart {
+            mesh_name: part.name.clone(),
+            node_name: part.name.clone(),
+            data: &part.data,
+            joints: part
+                .data
+                .joints
+                .as_deref()
+                .expect("carried parts are skinned (carried_parts filters)"),
+            weights: part
+                .data
+                .weights
+                .as_deref()
+                .expect("carried parts are skinned (carried_parts filters)"),
+            morphs,
+        });
+    }
+    let mut notes: Vec<String> = Vec::new();
+    if !extras.is_empty() {
+        let mapping: Vec<String> = extras
+            .iter()
+            .map(|part| {
+                format!(
+                    "{}#0 <- {} ({} verts, {} morphs, verbatim)",
+                    part.name,
+                    part.name,
+                    part.data.positions.len(),
+                    part.data.morph_names.len()
+                )
+            })
+            .collect();
+        notes.push(format!(
+            "S6 multi-part export (TG-3): the export carries the conformed body \
+             (conformed-body#0 <- base part {}) plus {} carried skinned part(s): {}. \
+             Carried parts keep their own geometry, skinning, and morphs under the \
+             fitted skeleton; morphs are no longer stamped across parts.",
+            base_body.name,
+            extras.len(),
+            mapping.join("; ")
+        ));
+        notes.push(
+            "M2 scope (TG-3): the Chamfer candidate is the exported figure — the \
+             conformed body plus the carried parts above. Before the fix the export \
+             was the conformed body alone, so the candidate was the body alone and \
+             the reference's uncovered surface read as reverse blow-up."
+                .to_string(),
+        );
+    }
+    let unskinned: Vec<&str> = base
+        .parts
+        .iter()
+        .filter(|part| part.data.joints.is_none() || part.data.weights.is_none())
+        .filter(|part| !same_part(part, base_body))
+        .map(|part| part.name.as_str())
+        .collect();
+    if !unskinned.is_empty() {
+        notes.push(format!(
+            "S6 (TG-3): base part(s) {} carry no skinning and are not in the export; \
+             the export is the skinned figure only.",
+            unskinned.join(", ")
+        ));
+    }
+    Ok((parts, morph_records, notes))
+}
+
+/// Each export part's per-vertex dominant joint (the skinning
+/// row's largest weight; ties resolve to the earliest slot —
+/// deterministic). The M2 split's pose fit segments on these.
+fn dominant_joints(parts: &[AssembledPart]) -> Vec<Vec<u16>> {
+    parts
+        .iter()
+        .map(|part| {
+            part.joints
+                .iter()
+                .zip(part.weights.iter())
+                .map(|(joints, weights)| {
+                    let mut best = 0usize;
+                    for slot in 1..4 {
+                        if weights[slot] > weights[best] {
+                            best = slot;
+                        }
+                    }
+                    joints[best]
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// The M2 split's view of the export parts: geometry plus
+/// dominant-joint rows (which live in `storage` for the
+/// measurement's duration).
+fn candidate_parts<'a>(
+    parts: &[AssembledPart<'a>],
+    storage: &'a [Vec<u16>],
+) -> Vec<measure::CandidatePart<'a>> {
+    parts
+        .iter()
+        .zip(storage.iter())
+        .map(|(part, dominant)| measure::CandidatePart {
+            positions: &part.data.positions,
+            indices: &part.data.indices,
+            dominant_joint: Some(dominant.as_slice()),
+        })
+        .collect()
+}
+
+/// The manifest note both run paths record for the M2 split,
+/// so a reader of any post-split run knows why M2 is two
+/// numbers where it was one.
+const M2_SPLIT_NOTE: &str = "M2 split (2026-11-30 ruling): the exported figure is measured as \
+     M2-Cov (per-segment pose-corrected Chamfer p95 against the 5.00 mm bar) \
+     plus M2-Pose (per-segment rigid pose RMS — report-only diagnostic, \
+     ratified 2026-11-30: measured and recorded, never judged). The pre-split single Chamfer number is superseded; \
+     the gate record carries the two entries.";
+
 /// Run the full middle once. See the module docs for stage
 /// ownership and the conformed-input substitution rule.
 pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let mut notes: Vec<String> = Vec::new();
     let mut timings: Vec<StageTiming> = Vec::new();
     inputs.plan.validate(&inputs.donor.record.census)?;
+    if let Some(ceiling) = &inputs.ceiling {
+        ceiling.verify_for_run(&inputs.donor.record.sha256, &inputs.base.record.sha256)?;
+    }
     let conformed = match &inputs.conformed {
         Some(conformed) => conformed,
         None => {
@@ -357,9 +641,15 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     timer.stop(&mut timings, "S3");
 
     let timer = StageTimer::start();
-    let morph_correspondence =
-        build_correspondence(&base_face.data, &conformed_body.data, &part_hash(base_face))?;
-    let (carried, morph_records) = carry_morphs(&base_face.data, &morph_correspondence)?;
+    let (export_parts, morph_records, assembly_notes) = assemble_export_parts(
+        &inputs.base,
+        base_body,
+        base_face,
+        conformed_body,
+        &transfer,
+        CANONICAL_EXPRESSIONS,
+    )?;
+    notes.extend(assembly_notes);
     timer.stop(&mut timings, "S4");
 
     let canonical_parents: Vec<Option<usize>> = crate::skeleton::CANONICAL_JOINTS
@@ -367,19 +657,16 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         .map(|(_, parent)| *parent)
         .collect();
     let timer = StageTimer::start();
-    let export_doc = build_export(
-        conformed_body,
-        &fit,
-        &canonical_parents,
-        &transfer,
-        &carried,
-    );
+    let export_doc = build_export(&export_parts, &fit, &canonical_parents);
     let export_bytes = export_doc.to_bytes();
     let export_sha256 = sha256_hex(&export_bytes);
     timer.stop(&mut timings, "S6");
 
-    // M1: export geometry (== conformed body) vs the base body,
-    // landmarks = anchored joints vs the base's joint positions.
+    // M1-F: export geometry (== conformed body) vs the base
+    // body, landmarks = anchored joints vs the base's joint
+    // positions. (M1-C, the donor ceiling, was judged before
+    // the conform; its entry is carried from the run's
+    // ceiling record at gate assembly below.)
     let timer = StageTimer::start();
     let m1 = {
         let base_skin = geom::extract_skin(&inputs.base.doc, 0)?;
@@ -410,20 +697,46 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         )
     };
     timer.stop(&mut timings, "M1");
-    // M2: conformed body vs the donor body it was conformed from.
+    // M2 (split, 2026-11-30): the exported figure vs the donor
+    // body it was conformed from, measured as M2-Cov +
+    // M2-Pose. With an M2 reference supplied (the registered
+    // donor body, already in the rig's frame), the reference
+    // part stands in for the raw donor part; without one the
+    // Phase 1 raw-donor read stands, and the note says which
+    // happened.
     let timer = StageTimer::start();
-    let m2_measurement = measure::measure_chamfer(
-        (&conformed_body.data.positions, &conformed_body.data.indices),
-        (&donor_body.data.positions, &donor_body.data.indices),
-    );
-    let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    let m2_reference_part = inputs
+        .m2_reference
+        .as_ref()
+        .map(|frozen| largest_part(&frozen.parts));
+    let (m2_reference_positions, m2_reference_indices) = match &m2_reference_part {
+        Some(part) => {
+            notes.push(format!(
+                "M2 reference substitution: the conformed body is measured against                  part {} of the supplied M2 reference (the registered donor body,                  freeze {}), not the raw donor part — the raw donor lives in the                  generator's frame, which this path does not register.",
+                part.name, inputs.m2_reference.as_ref().expect("reference checked").record.sha256
+            ));
+            (&part.data.positions, &part.data.indices)
+        }
+        None => (&donor_body.data.positions, &donor_body.data.indices),
+    };
+    let dominant = dominant_joints(&export_parts);
+    let candidate = candidate_parts(&export_parts, &dominant);
+    let m2_split =
+        measure::measure_chamfer_split(&candidate, (m2_reference_positions, m2_reference_indices));
+    let mm_per_unit = 1000.0 / inputs.units_per_metre.max(1e-9);
+    let cov_p95_mm = m2_split.coverage.p95 * mm_per_unit;
+    let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
+    let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
+    notes.push(M2_SPLIT_NOTE.to_string());
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
-        m1_identity: judge_m1(&m1),
-        m2_shape: judge_m2(&m2_measurement, p95_mm),
+        m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
+        m1_fidelity: judge_m1_fidelity(&m1),
+        m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
+        m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery runs in the Blender stage on the batteried rig \
              (tools/blender/bend_battery.py); it gates the Phase 2 claim, and \
@@ -486,6 +799,12 @@ pub struct TargetPipelineInputs {
     pub registration: Option<RegistrationRecord>,
     /// Phase 4: the separation summary for the manifest.
     pub separation: Option<SeparationSummary>,
+    /// The M1-C ceiling record for this donor, when the run's
+    /// provenance carries one. Verified at entry when supplied
+    /// (must name this donor and rig, and have accepted) and
+    /// carried into the gate record; see
+    /// [`PipelineInputs::ceiling`] for the enforcement split.
+    pub ceiling: Option<CeilingRecord>,
 }
 
 /// Run the middle against a per-character target set (Phase 2).
@@ -500,6 +819,9 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
             expected: set.source_sha256.clone(),
             actual: inputs.rig.record.sha256.clone(),
         });
+    }
+    if let Some(ceiling) = &inputs.ceiling {
+        ceiling.verify_for_run(&inputs.donor.record.sha256, &inputs.rig.record.sha256)?;
     }
     let mut notes: Vec<String> = Vec::new();
     let mut timings: Vec<StageTiming> = Vec::new();
@@ -558,21 +880,34 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     timer.stop(&mut timings, "S3");
 
     let timer = StageTimer::start();
-    let morph_correspondence =
-        build_correspondence(&rig_face.data, &conformed_body.data, &part_hash(rig_face))?;
     let expected_refs: Vec<&str> = expected_morphs.iter().map(String::as_str).collect();
-    let (carried, morph_records) =
-        carry_morphs_for_set(&rig_face.data, &morph_correspondence, &expected_refs)?;
+    let (export_parts, morph_records, assembly_notes) = assemble_export_parts(
+        &inputs.rig,
+        rig_body,
+        rig_face,
+        conformed_body,
+        &transfer,
+        &expected_refs,
+    )?;
+    notes.extend(assembly_notes);
     timer.stop(&mut timings, "S4");
+    // The export's morph census, in export order: the body's
+    // carried morphs, then each carried part's own. For a
+    // single-part rig this is exactly the morph part's set,
+    // as before TG-3.
+    let export_morph_names: Vec<String> = export_parts
+        .iter()
+        .flat_map(|part| part.morphs.iter().map(|morph| morph.name.clone()))
+        .collect();
 
     let parents: Vec<Option<usize>> = set.joints.iter().map(|joint| joint.parent).collect();
     let timer = StageTimer::start();
-    let export_doc = build_export(conformed_body, &fit, &parents, &transfer, &carried);
+    let export_doc = build_export(&export_parts, &fit, &parents);
     let export_bytes = export_doc.to_bytes();
     let export_sha256 = sha256_hex(&export_bytes);
     timer.stop(&mut timings, "S6");
 
-    // M1: conformed body vs the rig body; landmarks = every
+    // M1-F: conformed body vs the rig body; landmarks = every
     // target joint, placed position vs the rig's measured bind
     // position (both in rig space when the conform honoured the
     // proportion lock; honestly large when it did not).
@@ -596,7 +931,8 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     );
     timer.stop(&mut timings, "M1");
 
-    // M2 compares shape in a shared space. Phase 4 path: the
+    // M2 (split, 2026-11-30) compares shape in a shared space.
+    // Phase 4 path: the
     // reference is the separated donor BODY under its
     // body-composition registration — the same registration
     // the conform applied. Legacy path: the merged donor body
@@ -648,25 +984,31 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
                 )
             }
         };
-    let m2_measurement = measure::measure_chamfer(
-        (&conformed_body.data.positions, &conformed_body.data.indices),
-        (&donor_aligned, &donor_aligned_indices),
-    );
-    let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    let dominant = dominant_joints(&export_parts);
+    let candidate = candidate_parts(&export_parts, &dominant);
+    let m2_split =
+        measure::measure_chamfer_split(&candidate, (&donor_aligned, &donor_aligned_indices));
+    let mm_per_unit = 1000.0 / inputs.units_per_metre.max(1e-9);
+    let cov_p95_mm = m2_split.coverage.p95 * mm_per_unit;
+    let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
+    let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
+    notes.push(M2_SPLIT_NOTE.to_string());
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
-        m1_identity: judge_m1(&m1),
-        m2_shape: judge_m2(&m2_measurement, p95_mm),
+        m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
+        m1_fidelity: judge_m1_fidelity(&m1),
+        m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
+        m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery evidence is produced by the battery module \
              (torogao-meshfit::battery) on the exported rig and patched into \
              this record by the proof driver; the pipeline itself does not \
              render",
         ),
-        m4_export_census: census_export_for_set(&export_doc, set, &expected_morphs),
+        m4_export_census: census_export_for_set(&export_doc, set, &export_morph_names),
         m5_determinism: GateEntry::not_run("single run; twin_check_target fills this gate"),
     };
     let manifest = RunManifest {
@@ -686,7 +1028,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
             source_sha256: set.source_sha256.clone(),
             joint_count: set.joint_count(),
             morph_instance_count: set.morph_instance_count(),
-            morphs_carried: expected_morphs.len(),
+            morphs_carried: export_morph_names.len(),
         }),
         registration: inputs.registration.clone(),
         separation: inputs.separation.clone(),
@@ -750,4 +1092,121 @@ pub fn twin_check(inputs: &PipelineInputs) -> Result<RunOutput> {
         )
     };
     Ok(first)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::census::intake;
+    use crate::skeleton::FittedJoint;
+
+    fn tiny_part(morph_name: &str, delta: [f32; 3]) -> PrimitiveData {
+        PrimitiveData {
+            positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            normals: None,
+            uvs: None,
+            indices: vec![0, 1, 2],
+            joints: Some(vec![[0, 0, 0, 0]; 3]),
+            weights: Some(vec![[1.0, 0.0, 0.0, 0.0]; 3]),
+            morph_names: vec![morph_name.to_string()],
+            morph_positions: vec![vec![delta; 3]],
+        }
+    }
+
+    fn tiny_fit() -> FitResult {
+        FitResult {
+            joints: vec![
+                FittedJoint {
+                    name: "Hips".to_string(),
+                    position: [0.0, 1.0, 0.0],
+                    anchored: true,
+                },
+                FittedJoint {
+                    name: "Head".to_string(),
+                    position: [0.0, 1.7, 0.0],
+                    anchored: true,
+                },
+            ],
+            residuals: Vec::new(),
+            max_residual_frac: 0.0,
+        }
+    }
+
+    #[test]
+    fn legacy_body_only_selection_truncates_the_export() {
+        // The planted TG-3 control: force the pre-fix selection
+        // (the conformed body alone) through the same assembly,
+        // and the truncation is visible in the artefact census —
+        // one part, the second part's geometry and morphs gone.
+        // The full selection carries both parts, each with its
+        // own morphs, and the two exports differ.
+        let body_data = tiny_part("BodyMorph", [0.0, 0.01, 0.0]);
+        let face_data = tiny_part("FaceMorph", [0.0, 0.02, 0.0]);
+        let joints: Vec<[u16; 4]> = vec![[0, 0, 0, 0]; 3];
+        let weights: Vec<[f32; 4]> = vec![[1.0, 0.0, 0.0, 0.0]; 3];
+        let fit = tiny_fit();
+        let parents: Vec<Option<usize>> = vec![None, Some(0)];
+        let body_part = |morphs: Vec<CarriedMorph>| AssembledPart {
+            mesh_name: "conformed-body".to_string(),
+            node_name: "meshfit-export".to_string(),
+            data: &body_data,
+            joints: &joints,
+            weights: &weights,
+            morphs,
+        };
+        let body_morphs = vec![CarriedMorph {
+            name: "BodyMorph".to_string(),
+            deltas: vec![[0.0, 0.01, 0.0]; 3],
+        }];
+
+        let legacy = build_export(&[body_part(body_morphs.clone())], &fit, &parents).to_bytes();
+        let legacy_frozen = intake(&legacy, "legacy export", "control").expect("intake legacy");
+        assert_eq!(
+            legacy_frozen.parts.len(),
+            1,
+            "the old selection exports exactly one part"
+        );
+        assert_eq!(legacy_frozen.parts[0].name, "conformed-body#0");
+
+        let full = build_export(
+            &[
+                body_part(body_morphs),
+                AssembledPart {
+                    mesh_name: "face#0".to_string(),
+                    node_name: "face#0".to_string(),
+                    data: &face_data,
+                    joints: &joints,
+                    weights: &weights,
+                    morphs: vec![CarriedMorph {
+                        name: "FaceMorph".to_string(),
+                        deltas: vec![[0.0, 0.02, 0.0]; 3],
+                    }],
+                },
+            ],
+            &fit,
+            &parents,
+        )
+        .to_bytes();
+        assert_ne!(
+            sha256_hex(&full),
+            sha256_hex(&legacy),
+            "the multi-part export must differ from the truncated one"
+        );
+        let frozen = intake(&full, "multi-part export", "control").expect("intake full");
+        assert_eq!(frozen.parts.len(), 2);
+        assert_eq!(
+            frozen.parts[0].data.morph_names,
+            vec!["BodyMorph".to_string()]
+        );
+        assert_eq!(frozen.parts[1].name, "face#0#0");
+        assert_eq!(
+            frozen.parts[1].data.morph_names,
+            vec!["FaceMorph".to_string()]
+        );
+        assert_eq!(
+            frozen.parts[1].data.morph_positions[0],
+            vec![[0.0, 0.02, 0.0]; 3],
+            "the carried part's morph deltas are its own, verbatim"
+        );
+    }
 }

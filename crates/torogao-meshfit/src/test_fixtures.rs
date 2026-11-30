@@ -614,10 +614,280 @@ pub fn synthetic_base_glb() -> Vec<u8> {
     .to_bytes()
 }
 
+/// A single-part canonical base (TG-3 regression control,
+/// 2026-11-29): the same 65-joint skeleton and ring-box body as
+/// [`synthetic_base_glb`], but the figure is ONE skinned part
+/// and the 28 canonical expressions live on that part itself.
+/// A pipeline run on this base must produce exactly the export
+/// the pre-TG-3 single-part code produced — byte for byte —
+/// because there is no second part for the multi-part export
+/// to carry.
+pub fn synthetic_single_part_base_glb() -> Vec<u8> {
+    let height = 1.75f32;
+    let joint_positions = canonical_joint_positions(height);
+    let (body_positions, body_indices) = ring_box(0.40, height, 0.25, 9);
+    let body_joints: Vec<[u16; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).0)
+        .collect();
+    let body_weights: Vec<[f32; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).1)
+        .collect();
+    let body_morphs: Vec<Vec<[f32; 3]>> = CANONICAL_EXPRESSIONS
+        .iter()
+        .enumerate()
+        .map(|(slot, _)| vec![[0.0, 0.002 * (slot as f32 + 1.0), 0.0]; body_positions.len()])
+        .collect();
+
+    let mut sink = BinSink::new();
+    let body_pos = sink.accessor_vec3(&body_positions);
+    let body_joints_acc = sink.accessor_vec4_u16(&body_joints);
+    let body_weights_acc = sink.accessor_vec4_f32(&body_weights);
+    let body_idx = sink.accessor_indices(&body_indices);
+    let mut body_targets = Vec::new();
+    for deltas in &body_morphs {
+        body_targets.push(json!({ "POSITION": sink.accessor_vec3(deltas) }));
+    }
+    let ibm = sink.accessor_mat4(&inverse_bind(&joint_positions));
+
+    let mut nodes = joint_nodes(&joint_positions);
+    let body_node = nodes.len();
+    nodes.push(json!({ "name": "body", "mesh": 0, "skin": 0 }));
+
+    let bin_length = sink.bin().len();
+    let document = json!({
+        "asset": {"version": "2.0", "generator": "torogao-meshfit fixtures"},
+        "scene": 0,
+        "scenes": [{ "nodes": [0, body_node] }],
+        "nodes": nodes,
+        "meshes": [
+            { "name": "body", "primitives": [{
+                "attributes": {
+                    "POSITION": body_pos, "JOINTS_0": body_joints_acc, "WEIGHTS_0": body_weights_acc
+                },
+                "indices": body_idx,
+                "targets": body_targets
+            }], "extras": { "targetNames": CANONICAL_EXPRESSIONS } }
+        ],
+        "skins": [{
+            "joints": (0..CANONICAL_JOINTS.len()).collect::<Vec<usize>>(),
+            "inverseBindMatrices": ibm,
+            "skeleton": 0
+        }],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors()
+    });
+    GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    }
+    .to_bytes()
+}
+
 /// The synthetic donor GLB: generator-style output — unskinned,
 /// two parts (body ring-box, hair box), no skeleton, no morphs.
 /// Slightly larger than the synthetic base, as a generator's
 /// take on the same character would be.
+/// A miniature of the canonical base's encoding (lumen-factory
+/// base_blended.glb, factory-line Vela S0, 2026-11-29): ONE mesh
+/// with several primitives, the morph targets living on the
+/// LAST primitive only, and the names carried once at mesh
+/// level in extras.targetNames. `with_targets` false plants the
+/// adversarial twin: names at mesh level that no primitive's
+/// targets answer to, which intake must still refuse.
+/// A miniature of the canonical base's rig shape (factory-line
+/// Vela, 2026-11-29): ONE mesh with two skinned primitives —
+/// a torso block (y 0.92..1.50) and a leg segment (foot ring,
+/// knee ring, hip ring; no shin-interior vertices) — under one
+/// 2-joint skin. No single primitive spans the figure, so the
+/// separation/registration body reference must be the merged
+/// mesh or the shin band read refuses.
+pub fn single_mesh_fragmented_rig_glb() -> Vec<u8> {
+    fn push(
+        bin: &mut Vec<u8>,
+        views: &mut Vec<Value>,
+        accessors: &mut Vec<Value>,
+        bytes: &[u8],
+        component: u32,
+        count: usize,
+        kind: &str,
+    ) -> usize {
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let offset = bin.len();
+        bin.extend_from_slice(bytes);
+        views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": bytes.len()}));
+        accessors.push(json!({
+            "bufferView": views.len() - 1, "componentType": component,
+            "count": count, "type": kind
+        }));
+        accessors.len() - 1
+    }
+    fn prim(
+        bin: &mut Vec<u8>,
+        views: &mut Vec<Value>,
+        accessors: &mut Vec<Value>,
+        verts: &[[f32; 3]],
+    ) -> Value {
+        let mut pos_bytes = Vec::new();
+        for vertex in verts {
+            for component in vertex {
+                pos_bytes.extend_from_slice(&component.to_le_bytes());
+            }
+        }
+        let pos = push(bin, views, accessors, &pos_bytes, 5126, verts.len(), "VEC3");
+        let mut joint_bytes = Vec::new();
+        for _ in verts {
+            for v in [0u16, 0, 0, 0] {
+                joint_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let joints = push(
+            bin,
+            views,
+            accessors,
+            &joint_bytes,
+            5123,
+            verts.len(),
+            "VEC4",
+        );
+        let mut weight_bytes = Vec::new();
+        for _ in verts {
+            for v in [1.0f32, 0.0, 0.0, 0.0] {
+                weight_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let weights = push(
+            bin,
+            views,
+            accessors,
+            &weight_bytes,
+            5126,
+            verts.len(),
+            "VEC4",
+        );
+        let mut index_bytes = Vec::new();
+        for index in [0u16, 1, 2, 0, 2, 3] {
+            index_bytes.extend_from_slice(&index.to_le_bytes());
+        }
+        let idx = push(bin, views, accessors, &index_bytes, 5123, 6, "SCALAR");
+        json!({
+            "attributes": {"POSITION": pos, "JOINTS_0": joints, "WEIGHTS_0": weights},
+            "indices": idx
+        })
+    }
+    let torso: [[f32; 3]; 4] = [
+        [-0.2, 0.92, -0.1],
+        [0.2, 0.92, -0.1],
+        [0.2, 1.50, -0.1],
+        [-0.2, 1.50, -0.1],
+    ];
+    let leg: [[f32; 3]; 4] = [
+        [-0.08, 0.01, -0.05],
+        [0.08, 0.01, -0.05],
+        [0.08, 0.98, -0.05],
+        [-0.08, 0.98, -0.05],
+    ];
+    let mut bin = Vec::new();
+    let mut views = Vec::new();
+    let mut accessors = Vec::new();
+    let prim0 = prim(&mut bin, &mut views, &mut accessors, &torso);
+    let prim1 = prim(&mut bin, &mut views, &mut accessors, &leg);
+    let mut ibm_bytes = Vec::new();
+    for _ in 0..2 {
+        for v in [
+            1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ] {
+            ibm_bytes.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    let ibm = push(
+        &mut bin,
+        &mut views,
+        &mut accessors,
+        &ibm_bytes,
+        5126,
+        2,
+        "MAT4",
+    );
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": views,
+            "accessors": accessors,
+            "meshes": [{"name": "BaseMesh", "primitives": [prim0, prim1]}],
+            "skins": [{"joints": [0, 1], "inverseBindMatrices": ibm, "skeleton": 0}],
+            "nodes": [
+                {"name": "Hips", "children": [1]},
+                {"name": "Spine"},
+                {"name": "BaseMesh", "mesh": 0, "skin": 0}
+            ],
+            "scenes": [{"nodes": [0, 2]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
+pub fn multi_primitive_morph_glb(with_targets: bool) -> Vec<u8> {
+    let positions: [[f32; 3]; 4] = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ];
+    let deltas: [[f32; 3]; 4] = [[0.0, 0.25, 0.0]; 4];
+    let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+    let mut bin = Vec::new();
+    for vertex in positions.iter().chain(deltas.iter()) {
+        for component in vertex {
+            bin.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let indices_offset = bin.len();
+    for index in &indices {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    let morph_primitive = if with_targets {
+        json!({
+            "attributes": {"POSITION": 0}, "indices": 2,
+            "targets": [{"POSITION": 1}]
+        })
+    } else {
+        json!({"attributes": {"POSITION": 0}, "indices": 2})
+    };
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 48},
+                {"buffer": 0, "byteOffset": 48, "byteLength": 48},
+                {"buffer": 0, "byteOffset": indices_offset, "byteLength": 12}
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"},
+                {"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"},
+                {"bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"}
+            ],
+            "meshes": [{"name": "BaseMesh", "primitives": [
+                {"attributes": {"POSITION": 0}, "indices": 2},
+                morph_primitive
+            ], "extras": {"targetNames": ["Fac_Test"]}}],
+            "nodes": [{"mesh": 0}],
+            "scenes": [{"nodes": [0]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
 pub fn synthetic_donor_glb() -> Vec<u8> {
     let (body_positions, body_indices) = ring_box(0.42, 1.76, 0.26, 9);
     let (hair_positions, hair_indices) = box_mesh([0.24, 0.16, 0.24]);

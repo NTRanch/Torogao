@@ -45,6 +45,8 @@
 
 use serde::Serialize;
 
+use crate::ceiling::CeilingRecord;
+use crate::error::Result;
 use crate::geom::{self, PrimitiveData};
 use crate::regions::{Region, RegionDisposition, RegionSource};
 use crate::surface::{FIELD_CELL_M, NormalField, SurfaceIndex};
@@ -109,6 +111,15 @@ pub struct ConformRecord {
     /// body-composition method identifier (Phase 4) when the
     /// donor body arrived separated with its registration.
     pub registration_method: String,
+    /// The M1-C ceiling reads this conform was gated on
+    /// (front aligned IoU of the donor body vs the rig body).
+    /// The conform ran only because the record carrying
+    /// these reads accepted and bound to this donor.
+    pub ceiling_front_iou: f32,
+    /// M1-C ceiling side read (see `ceiling_front_iou`).
+    pub ceiling_side_iou: f32,
+    /// M1-C ceiling back read (see `ceiling_front_iou`).
+    pub ceiling_back_iou: f32,
     /// Donor vertices (the full set feeds the surface index
     /// and the normal field; nothing is decimated).
     pub donor_vertices: usize,
@@ -294,29 +305,26 @@ fn query_normals(rig_body: &PrimitiveData) -> (Vec<Option<[f32; 3]>>, usize) {
 /// `donor` is the donor's body part in its native space; it
 /// is pre-aligned onto the rig's bounds internally (W-2) and
 /// the applied scale is returned in the record.
+///
+/// M1-C gate (mandatory, 2026-11-30): the conform refuses to
+/// run without a [`CeilingRecord`] that binds to this donor's
+/// aligned geometry and accepted — a screen-rejected donor
+/// is never conformed, and the refusal is typed
+/// ([`crate::error::MeshfitError::CeilingRefused`] /
+/// `CeilingMismatch`).
 pub fn proportion_locked_conform(
     rig_body: &PrimitiveData,
     donor: &PrimitiveData,
     set: &TargetSet,
     regions: &[RegionDisposition],
-) -> (PrimitiveData, ConformRecord) {
-    let (rig_min, rig_max) = geom::bounds(&rig_body.positions);
-    let rig_height = (rig_max[1] - rig_min[1]).max(1e-9);
-    let (donor_min, donor_max) = geom::bounds(&donor.positions);
-    let donor_height = (donor_max[1] - donor_min[1]).max(1e-9);
-    let applied_scale = rig_height / donor_height;
-    let aligned: Vec<[f32; 3]> = donor
-        .positions
-        .iter()
-        .map(|point| {
-            [
-                rig_min[0] + (point[0] - donor_min[0]) * applied_scale,
-                rig_min[1] + (point[1] - donor_min[1]) * applied_scale,
-                rig_min[2] + (point[2] - donor_min[2]) * applied_scale,
-            ]
-        })
-        .collect();
-    conform_aligned(
+    ceiling: &CeilingRecord,
+) -> Result<(PrimitiveData, ConformRecord)> {
+    let (aligned, applied_scale) = crate::ceiling::align_bounds_min(
+        (&rig_body.positions, &rig_body.indices),
+        (&donor.positions, &donor.indices),
+    );
+    ceiling.verify_for_conform((&aligned, &donor.indices))?;
+    let (data, mut record) = conform_aligned(
         rig_body,
         donor,
         aligned,
@@ -324,7 +332,11 @@ pub fn proportion_locked_conform(
         regions,
         applied_scale,
         "bounds-min (Wrap W-2)",
-    )
+    );
+    record.ceiling_front_iou = ceiling.front_iou;
+    record.ceiling_side_iou = ceiling.side_iou;
+    record.ceiling_back_iou = ceiling.back_iou;
+    Ok((data, record))
 }
 
 /// The Phase 4 conform: the donor body arrives separated
@@ -334,19 +346,25 @@ pub fn proportion_locked_conform(
 /// of the alignment — the lock, the surface projection, the
 /// record — is the same core as the legacy path, so the two
 /// paths differ in exactly the registration and nothing else.
+///
+/// M1-C gate (mandatory, 2026-11-30): as the legacy path —
+/// `ceiling` must bind to this donor body under this
+/// registration and have accepted, or the conform refuses.
 pub fn proportion_locked_conform_registered(
     rig_body: &PrimitiveData,
     donor_body: &PrimitiveData,
     set: &TargetSet,
     regions: &[RegionDisposition],
     registration: &crate::register::RegistrationRecord,
-) -> (PrimitiveData, ConformRecord) {
+    ceiling: &CeilingRecord,
+) -> Result<(PrimitiveData, ConformRecord)> {
     let aligned: Vec<[f32; 3]> = donor_body
         .positions
         .iter()
         .map(|point| registration.apply(*point))
         .collect();
-    conform_aligned(
+    ceiling.verify_for_conform((&aligned, &donor_body.indices))?;
+    let (data, mut record) = conform_aligned(
         rig_body,
         donor_body,
         aligned,
@@ -354,7 +372,11 @@ pub fn proportion_locked_conform_registered(
         regions,
         registration.scale,
         &registration.method.clone(),
-    )
+    );
+    record.ceiling_front_iou = ceiling.front_iou;
+    record.ceiling_side_iou = ceiling.side_iou;
+    record.ceiling_back_iou = ceiling.back_iou;
+    Ok((data, record))
 }
 
 /// The conform core over an already-aligned donor: rig body
@@ -457,6 +479,12 @@ fn conform_aligned(
         transfer: "surface-projection/1".to_string(),
         applied_scale,
         registration_method: registration_method.to_string(),
+        // The M1-C ceiling reads stay at their defaults in
+        // this core; the entry points fill them from the
+        // verified ceiling record after the core returns.
+        ceiling_front_iou: 0.0,
+        ceiling_side_iou: 0.0,
+        ceiling_back_iou: 0.0,
         donor_vertices: donor.positions.len(),
         surface_triangles: surface.triangle_count(),
         surface_triangles_excluded: surface.excluded_triangles(),
@@ -544,6 +572,84 @@ mod tests {
         }
     }
 
+    /// Bind a ceiling record to a fixture donor by its REAL
+    /// aligned-geometry hash, with the verdict bit set. The
+    /// mechanics tests below isolate the conform core, so the
+    /// record's hash binding is genuinely exercised while its
+    /// verdict is fixture data; the screen's own verdicts are
+    /// gated in `ceiling.rs`'s tests and in
+    /// `conform_refuses_a_screen_rejected_donor` below.
+    fn ceiling_for(rig: &PrimitiveData, donor: &PrimitiveData) -> CeilingRecord {
+        let (aligned, _scale) = crate::ceiling::align_bounds_min(
+            (&rig.positions, &rig.indices),
+            (&donor.positions, &donor.indices),
+        );
+        CeilingRecord {
+            format: crate::ceiling::CEILING_FORMAT.to_string(),
+            donor_sha256: "sha256:test-donor".to_string(),
+            rig_sha256: "sha256:test-rig".to_string(),
+            donor_body_geometry_hash: crate::hash::geometry_hash(&aligned, &donor.indices),
+            basis: "test fixture (bounds-min frame)".to_string(),
+            front_iou: 1.0,
+            side_iou: 1.0,
+            back_iou: 1.0,
+            floor_front: crate::regions::SCREEN_IOU_FRONT_MIN,
+            floor_side: crate::regions::SCREEN_IOU_SIDE_MIN,
+            floor_back: crate::regions::SCREEN_IOU_BACK_MIN,
+            accepted: true,
+        }
+    }
+
+    #[test]
+    fn conform_refuses_a_screen_rejected_donor() {
+        // The M1-C gate at the conform entry point, with a
+        // MEASURED record: a donor at ~52% of the rig's width
+        // (the Umbra donor's shape of failure) reads a ceiling
+        // below the screen floors, and the conform refuses by
+        // name before any vertex moves.
+        let (rig_positions, rig_indices) = ring_box(0.40, 1.75, 0.25, 9);
+        let (donor_positions, donor_indices) = ring_box(0.21, 1.75, 0.13, 9);
+        let rig = PrimitiveData {
+            positions: rig_positions,
+            normals: None,
+            uvs: None,
+            indices: rig_indices,
+            joints: None,
+            weights: None,
+            morph_names: Vec::new(),
+            morph_positions: Vec::new(),
+        };
+        let donor = PrimitiveData {
+            positions: donor_positions,
+            normals: None,
+            uvs: None,
+            indices: donor_indices,
+            joints: None,
+            weights: None,
+            morph_names: Vec::new(),
+            morph_positions: Vec::new(),
+        };
+        let ceiling = CeilingRecord::measure_bounds_min(
+            (&rig.positions, &rig.indices),
+            (&donor.positions, &donor.indices),
+            "sha256:test-donor",
+            "sha256:test-rig",
+        );
+        assert!(
+            !ceiling.accepted,
+            "the narrow donor's ceiling must fail the screen: {ceiling:?}"
+        );
+        let refused =
+            proportion_locked_conform(&rig, &donor, &set_with_bands(), &[], &ceiling).err();
+        assert!(
+            matches!(
+                refused,
+                Some(crate::error::MeshfitError::CeilingRefused { .. })
+            ),
+            "the conform must refuse by name, got {refused:?}"
+        );
+    }
+
     #[test]
     fn locked_regions_hold_and_source_regions_move() {
         // Rig: narrow ring box. Donor: same height, 50%
@@ -580,8 +686,14 @@ mod tests {
             disposition(Region::WaistHeight, RegionSource::LockOnly),
             disposition(Region::Head, RegionSource::LockOnly),
         ];
-        let (conformed, record) =
-            proportion_locked_conform(&rig, &donor, &set_with_bands(), &regions);
+        let (conformed, record) = proportion_locked_conform(
+            &rig,
+            &donor,
+            &set_with_bands(),
+            &regions,
+            &ceiling_for(&rig, &donor),
+        )
+        .expect("ceiling-bound conform runs");
         assert!(
             record.projected_vertices > 0,
             "some vertices must follow the donor"
@@ -686,7 +798,9 @@ mod tests {
             tube_pair(0.15, 0.05, 1.0, rings, segments);
         let rig = tube_primitive(rig_positions, Some(rig_normals), rig_indices);
         let donor = tube_primitive(donor_positions.clone(), None, donor_indices);
-        let (conformed, record) = proportion_locked_conform(&rig, &donor, &high_set(), &[]);
+        let (conformed, record) =
+            proportion_locked_conform(&rig, &donor, &high_set(), &[], &ceiling_for(&rig, &donor))
+                .expect("ceiling-bound conform runs");
         assert_eq!(record.unprojected_vertices, 0, "every tube vertex projects");
         // Right tube (tube 1), mid-height ring.
         let start = (rings + rings / 2) * segments;
@@ -733,7 +847,9 @@ mod tests {
             tube_pair(0.15, 0.05, 1.0, rings, segments);
         let rig = tube_primitive(rig_positions.clone(), Some(rig_normals), rig_indices);
         let donor = tube_primitive(donor_positions, None, Vec::new());
-        let (conformed, record) = proportion_locked_conform(&rig, &donor, &high_set(), &[]);
+        let (conformed, record) =
+            proportion_locked_conform(&rig, &donor, &high_set(), &[], &ceiling_for(&rig, &donor))
+                .expect("ceiling-bound conform runs");
         assert_eq!(record.projected_vertices, 0);
         assert_eq!(record.surface_triangles, 0);
         assert_eq!(

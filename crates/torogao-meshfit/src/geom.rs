@@ -155,9 +155,19 @@ pub fn extract_parts(doc: &GlbDocument) -> Result<Vec<MeshPart>> {
             .ok_or_else(|| MeshfitError::GlbStructure {
                 detail: format!("mesh {mesh_index} has no primitives"),
             })?;
+        // Mesh-level targetNames name the mesh's morph targets
+        // as a whole. In a multi-primitive mesh the targets may
+        // live on one primitive only (the canonical base's
+        // encoding: 9 primitives, targets on the last), so the
+        // names bind to the primitives that actually carry
+        // targets; a primitive without targets takes no names.
+        // Fail-closed is preserved: a target-carrying primitive
+        // whose count disagrees with the names refuses, and
+        // names that no primitive's targets answer to refuse.
+        let mut names_bound = false;
         for (primitive_index, primitive) in primitives.iter().enumerate() {
             let mut data = decode_primitive(doc, primitive)?;
-            if !target_names.is_empty() {
+            if !target_names.is_empty() && !data.morph_positions.is_empty() {
                 if target_names.len() != data.morph_positions.len() {
                     return Err(MeshfitError::GlbStructure {
                         detail: format!(
@@ -168,12 +178,21 @@ pub fn extract_parts(doc: &GlbDocument) -> Result<Vec<MeshPart>> {
                     });
                 }
                 data.morph_names = target_names.clone();
+                names_bound = true;
             }
             parts.push(MeshPart {
                 name: format!("{mesh_name}#{primitive_index}"),
                 mesh_index,
                 primitive_index,
                 data,
+            });
+        }
+        if !target_names.is_empty() && !names_bound {
+            return Err(MeshfitError::GlbStructure {
+                detail: format!(
+                    "mesh {mesh_name}: {} targetNames for 0 morph targets",
+                    target_names.len()
+                ),
             });
         }
     }
