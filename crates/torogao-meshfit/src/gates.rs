@@ -12,11 +12,12 @@
 //! post-conform fidelity read against the admitted target.
 //! M2 is two components — M2-Cov, pose-corrected coverage
 //! against the ratified Chamfer bar, and M2-Pose, the pose
-//! residual, measured and reported with NO ratified bar yet
-//! (BAR-PROPOSED): its entry is `not-run` carrying the
-//! measurement, because the record's three statuses have no
-//! honest fourth for "measured, unbarred" and inventing one
-//! silently would be worse.
+//! residual: a ratified report-only diagnostic (Owner ruling
+//! 2026-11-30), measured and recorded always, never judged.
+//! Its entry is `not-run` carrying the measurement, because
+//! the record's three statuses have no honest fourth for
+//! "measured, not judged" and inventing one silently would
+//! be worse.
 //!
 //! M6 (the Owner's eye) is deliberately absent: no numeric gate
 //! substitutes for it, and the verdict pack is a Phase 2
@@ -89,7 +90,8 @@ pub struct GateRecord {
     pub m1_fidelity: GateEntry,
     /// M2-Cov — pose-corrected coverage vs the donor.
     pub m2_coverage: GateEntry,
-    /// M2-Pose — pose residual (measured, BAR-PROPOSED).
+    /// M2-Pose — pose residual (report-only diagnostic,
+    /// ratified 2026-11-30: measured always, never judged).
     pub m2_pose: GateEntry,
     /// M3 — deformation (A10.1 bend battery).
     pub m3_deformation: GateEntry,
@@ -214,22 +216,24 @@ pub fn judge_m2_coverage(measurement: &ChamferSplitMeasurement, cov_p95_mm: f32)
     }
 }
 
-/// Report the M2-Pose component. BAR-PROPOSED (2026-11-30):
-/// no bar is ratified for the pose residual, so no verdict
-/// is taken — the entry is `not-run` and carries the measured
-/// numbers (the record's statuses are pass/fail/not-run;
-/// "measured, unbarred" is stated in the detail rather than
-/// given an invented fourth status). The millimetre values
-/// are the caller's conversions, as in [`judge_m2_coverage`].
+/// Report the M2-Pose component. Report-only by ratified
+/// design (Owner ruling 2026-11-30): the pose residual is a
+/// mandatory diagnostic, never a verdict gate — no bar
+/// applies at any magnitude, so the entry is `not-run` and
+/// carries the measured numbers (the record's statuses are
+/// pass/fail/not-run; "measured, not judged" is stated in
+/// the detail rather than given an invented fourth status).
+/// The millimetre values are the caller's conversions, as
+/// in [`judge_m2_coverage`].
 pub fn judge_m2_pose(
     measurement: &ChamferSplitMeasurement,
     pose_rms_mm: f32,
     pose_max_segment_rms_mm: f32,
 ) -> GateEntry {
     let detail = format!(
-        "BAR-PROPOSED — no ratified bar: pose residual RMS {pose_rms_mm:.2} mm \
+        "REPORT-ONLY (ratified 2026-11-30) — pose residual RMS {pose_rms_mm:.2} mm \
          (largest segment {pose_max_segment_rms_mm:.2} mm, {} segment(s)); \
-         measured and reported, no verdict taken",
+         measured and recorded as a diagnostic, no verdict taken by design",
         measurement.segments.len(),
     );
     let measurements = json!({
@@ -355,5 +359,71 @@ fn census_export_against(
         )
     } else {
         GateEntry::fail(problems.join("; "), measurements)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::measure::{ChamferMeasurement, SegmentPose};
+
+    /// Report-only control (Owner ruling 2026-11-30): an
+    /// extreme pose read — far beyond any bar one might have
+    /// proposed — still takes no verdict. The entry is
+    /// `not-run`, its detail states the ratified report-only
+    /// design (and never the superseded BAR-PROPOSED framing),
+    /// and a record whose every judged gate passed still
+    /// reads `no_failures` with this entry in it: the
+    /// diagnostic never contributes a verdict at any
+    /// magnitude.
+    #[test]
+    fn m2_pose_report_only_at_any_magnitude() {
+        let measurement = ChamferSplitMeasurement {
+            coverage: ChamferMeasurement {
+                mean: 0.0,
+                p95: 0.0,
+                forward_mean: 0.0,
+                reverse_mean: 0.0,
+                sample_count: 0,
+            },
+            pose_rms: 10.0,
+            pose_max_segment_rms: 10.0,
+            segments: vec![SegmentPose {
+                part_index: 0,
+                joint: Some(0),
+                vertex_count: 8,
+                rms_displacement: 10.0,
+                max_displacement: 10.0,
+            }],
+        };
+        // 10,000 mm RMS — metres of pose error, deliberately
+        // absurd: report-only must hold at ANY magnitude.
+        let entry = judge_m2_pose(&measurement, 10_000.0, 10_000.0);
+        assert_eq!(entry.status, "not-run");
+        assert!(
+            entry.detail.contains("REPORT-ONLY (ratified 2026-11-30)"),
+            "detail must state the ratified design: {}",
+            entry.detail
+        );
+        assert!(
+            !entry.detail.contains("BAR-PROPOSED"),
+            "detail must not read as pending: {}",
+            entry.detail
+        );
+        let record = GateRecord {
+            artefact_sha256: "control".to_string(),
+            thresholds_from_measured_distribution: true,
+            m1_ceiling: GateEntry::pass("control".to_string(), json!({})),
+            m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
+            m2_coverage: GateEntry::pass("control".to_string(), json!({})),
+            m2_pose: entry,
+            m3_deformation: GateEntry::pass("control".to_string(), json!({})),
+            m4_export_census: GateEntry::pass("control".to_string(), json!({})),
+            m5_determinism: GateEntry::pass("control".to_string(), json!({})),
+        };
+        assert!(
+            record.no_failures(),
+            "a huge M2-Pose read must never trip no_failures"
+        );
     }
 }

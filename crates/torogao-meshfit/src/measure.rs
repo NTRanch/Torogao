@@ -534,7 +534,9 @@ pub struct SegmentPose {
 /// - **Pose** is the size of those fitted corrections
 ///   themselves: how far each segment's surface sits from
 ///   where the reference has it, in bulk. Reported as its
-///   own number (M2-Pose); no bar is ratified for it yet.
+///   own number (M2-Pose) — a ratified report-only
+///   diagnostic (Owner ruling 2026-11-30): measured and
+///   recorded always, never judged against a bar.
 ///
 /// Known limit, stated plainly: an extra candidate part that
 /// happens to coincide with displaced real surface is
