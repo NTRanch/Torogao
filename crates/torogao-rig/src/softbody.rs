@@ -40,9 +40,9 @@ use serde_json::Value;
 use crate::error::RigError;
 use crate::math::{Mat4, Quat, Vec3};
 use crate::model::{
-    ColliderGroup, DentSpec, GarmentEnvelope, GarmentSet, ImpulseProfile, ImpulseTarget,
-    LactationDecl, ReactionDecl, RegionKind, RegionParams, SoftbodyChain, SoftbodyCollider,
-    SoftbodyDecl, SoftbodyRegion, SwapGroup,
+    ColliderGroup, DentSpec, FluidParams, GarmentEnvelope, GarmentSet, ImpulseProfile,
+    ImpulseTarget, LactationDecl, ReactionDecl, RegionKind, RegionParams, SoftbodyChain,
+    SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, SwapGroup,
 };
 
 /// The estate softbody extension section name, in the same
@@ -251,6 +251,8 @@ pub struct LactationNames {
     pub droplet_morph: String,
     /// Wetness channel name.
     pub wetness_channel: String,
+    /// Fluid parameters (defaults filled).
+    pub fluid: FluidParams,
 }
 
 // ---------------------------------------------------------------------
@@ -863,7 +865,55 @@ fn parse_lactation(
         letdown_morph: req_str(morphs, "letdown", "lactation morphs")?,
         droplet_morph: req_str(morphs, "droplet", "lactation morphs")?,
         wetness_channel: req_str(obj, "wetness_channel", "lactation")?,
+        fluid: parse_fluid_params(obj)?,
     }))
+}
+
+fn parse_fluid_params(
+    lactation_obj: &serde_json::Map<String, Value>,
+) -> Result<FluidParams, RigError> {
+    let mut fluid = FluidParams::default();
+    let Some(value) = lactation_obj.get("fluid") else {
+        return Ok(fluid);
+    };
+    let obj = as_object(value, "lactation fluid")?;
+    if let Some(v) = obj.get("pool_capacity") {
+        let n = v.as_u64().ok_or_else(|| {
+            malformed("lactation fluid \"pool_capacity\" must be an integer".to_owned())
+        })?;
+        if !(1..=16_384).contains(&n) {
+            return Err(malformed(format!(
+                "lactation fluid \"pool_capacity\" {n} outside [1, 16384]"
+            )));
+        }
+        fluid.pool_capacity = n as usize;
+    }
+    if let Some(v) = opt_f32(obj, "fullness_threshold", "lactation fluid")? {
+        fluid.fullness_threshold =
+            check_range(v, 0.0, 1.0, "lactation fluid", "fullness_threshold")?;
+    }
+    if let Some(v) = opt_f32(obj, "depletion_per_particle", "lactation fluid")? {
+        fluid.depletion_per_particle =
+            check_range(v, 0.0, 0.1, "lactation fluid", "depletion_per_particle")?;
+    }
+    if let Some(v) = opt_f32(obj, "gravity_mps2", "lactation fluid")? {
+        fluid.gravity_mps2 = check_range(v, -30.0, 0.0, "lactation fluid", "gravity_mps2")?;
+    }
+    if let Some(v) = opt_f32(obj, "drag_per_s", "lactation fluid")? {
+        fluid.drag_per_s = check_range(v, 0.0, 10.0, "lactation fluid", "drag_per_s")?;
+    }
+    if let Some(v) = opt_f32(obj, "wetness_decay_per_tick", "lactation fluid")? {
+        fluid.wetness_decay_per_tick =
+            check_range(v, 0.5, 1.0, "lactation fluid", "wetness_decay_per_tick")?;
+    }
+    if let Some(v) = opt_f32(obj, "wetness_per_landing", "lactation fluid")? {
+        fluid.wetness_per_landing =
+            check_range(v, 0.0, 1.0, "lactation fluid", "wetness_per_landing")?;
+    }
+    if let Some(v) = opt_f32(obj, "patch_size_m", "lactation fluid")? {
+        fluid.patch_size_m = check_range(v, 0.1, 10.0, "lactation fluid", "patch_size_m")?;
+    }
+    Ok(fluid)
 }
 
 fn parse_reaction(doc: &serde_json::Map<String, Value>) -> Result<Option<ReactionDecl>, RigError> {
@@ -1213,6 +1263,7 @@ pub fn resolve_softbody(
             letdown_morph: lact.letdown_morph.clone(),
             droplet_morph: lact.droplet_morph.clone(),
             wetness_channel: lact.wetness_channel.clone(),
+            fluid: lact.fluid,
         }),
         None => None,
     };
