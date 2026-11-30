@@ -10,7 +10,8 @@
 # stops and reports instead of silently taking another.
 #
 # Pipeline: cargo-ndk builds libtorogao_coin_android.so -> aapt2
-# links the manifest (+ a generated launcher icon) against
+# links the manifest (+ the committed launcher icon under
+# packaging/res) against
 # android.jar -> the .so is added under lib/arm64-v8a/ stored
 # (uncompressed, page-aligned via zipalign -p) -> apksigner signs
 # with a DEBUG keystore. Debug signing is for the spike's
@@ -50,7 +51,7 @@ echo "ndk: $NDK ($(grep '^Pkg.Revision' "$NDK/source.properties"))"
 echo "== cargo-ndk build (arm64-v8a, release) =="
 cargo ndk -t arm64-v8a build --release -p torogao-coin-android
 
-mkdir -p "$OUT/lib/arm64-v8a" "$OUT/res/mipmap-hdpi"
+mkdir -p "$OUT/lib/arm64-v8a" "$OUT/res"
 cp target/aarch64-linux-android/release/libtorogao_coin_android.so "$OUT/lib/arm64-v8a/"
 
 # A C++ runtime ships only if the NDK sysroot offers it AND a
@@ -63,36 +64,13 @@ if [ -f "$CXXLIB" ] && grep -q 'libc++_shared' "$OUT/lib/arm64-v8a/libtorogao_co
     echo "bundled libc++_shared.so (linked by the shell)"
 fi
 
-echo "== launcher icon (generated placeholder art) =="
-python3 - "$OUT/res/mipmap-hdpi/ic_launcher.png" <<'PY'
-import struct, sys, zlib
-
-w = h = 72
-rows = []
-for y in range(h):
-    row = bytearray([0])
-    for x in range(w):
-        # amber disc on near-black — the studio accent
-        dx, dy = x - w / 2, y - h / 2
-        inside = dx * dx + dy * dy < (w * 0.36) ** 2
-        row += bytes((224, 169, 46, 255) if inside else (26, 20, 16, 255))
-    rows.append(bytes(row))
-raw = b"".join(rows)
-
-
-def chunk(tag, data):
-    c = struct.pack(">I", len(data)) + tag + data
-    return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-
-
-png = (
-    b"\x89PNG\r\n\x1a\n"
-    + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-    + chunk(b"IDAT", zlib.compress(raw))
-    + chunk(b"IEND", b"")
-)
-open(sys.argv[1], "wb").write(png)
-PY
+echo "== launcher icon (committed artwork: packaging/res) =="
+# The launcher icon is committed source, not build-time art: the
+# eyes-band icon (Owner pick, 2026-11-29) lives under packaging/res
+# as legacy mipmaps (48-192), adaptive foregrounds (108-432), the
+# anydpi-v26 adaptive-icon XML, and its black background color.
+# Copy the whole res tree into the aapt2 input dir.
+cp -r "$PKG/res/." "$OUT/res/"
 
 echo "== aapt2 compile + link =="
 "$BT/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"

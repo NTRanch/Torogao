@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive launcher icon (API 26+; minSdk is 26, so this is the
+     icon every supported device resolves for @mipmap/ic_launcher).
+     The artwork is a full-bleed eyes band on black, so the
+     background layer is solid black and the foreground carries the
+     whole image: any launcher mask shape keeps the look. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
