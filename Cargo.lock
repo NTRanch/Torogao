@@ -10092,6 +10092,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-comfy"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "torogao-companion"
 version = "0.5.0"
 dependencies = [
@@ -10156,6 +10166,7 @@ name = "torogao-gen-broker"
 version = "0.5.0"
 dependencies = [
  "serde_json",
+ "torogao-comfy",
  "torogao-edit-broker",
 ]
 

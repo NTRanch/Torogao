@@ -28,7 +28,7 @@
 //!
 //! ```json
 //! {
-//!   "route": "origination" | "edit",
+//!   "route": "origination" | "edit" | "comfy",
 //!   "canon_pin": "<64 hex chars — the canon snapshot hash>",
 //!   "vram_class": "standard" | "large",
 //!   "origination": {
@@ -68,6 +68,13 @@
 //!   the wrap is literal. Its refusals — Omni by name with
 //!   its proof verdict, unknown fields, mask discipline —
 //!   are this broker's refusals, unchanged.
+//! - The comfy block is validated by the C1 driver's own
+//!   parser (`torogao_comfy::parse_declaration`) — the
+//!   same wrap shape as the edit route's. Its refusals
+//!   (the C1 contract's §8 vocabulary) are this broker's
+//!   refusals, unchanged. The declaration's own canon pin,
+//!   when it carries one, must agree with the document's:
+//!   one job, one pin.
 //!
 //! Bounds are named constants below; every one is enforced
 //! at submit, before any file is written or any job queued.
@@ -193,6 +200,9 @@ pub enum Route {
     /// A Qwen instruction edit, wrapped through the T2
     /// broker.
     Edit,
+    /// A C1 ComfyUI job, driven by the torogao-comfy
+    /// driver (M2 of the ComfyUI→torogao migration).
+    Comfy,
 }
 
 impl Route {
@@ -202,6 +212,7 @@ impl Route {
         match self {
             Self::Origination => "origination",
             Self::Edit => "edit",
+            Self::Comfy => "comfy",
         }
     }
 }
@@ -291,6 +302,19 @@ impl OriginationDocument {
     }
 }
 
+/// A validated comfy request: the C1 declaration as the
+/// torogao-comfy parser produced it, plus the block exactly
+/// as submitted — the driver re-parses it at submit time
+/// against the live registry, so the broker forwards the
+/// lane's own bytes, mirroring the edit route's `edit_body`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComfyDocument {
+    /// The parsed C1 declaration.
+    pub declaration: torogao_comfy::Declaration,
+    /// The comfy block exactly as submitted.
+    pub body: Value,
+}
+
 /// A validated gen-broker job: one route block, the canon
 /// pin, and the declared VRAM class. Produced only by
 /// [`parse_job_document`].
@@ -312,6 +336,8 @@ pub struct GenJobDocument {
     /// lane wrote — byte for byte — rather than a
     /// re-serialisation of the parsed form.
     pub edit_body: Option<Value>,
+    /// The comfy request (route = Comfy).
+    pub comfy: Option<ComfyDocument>,
 }
 
 impl GenJobDocument {
@@ -329,6 +355,12 @@ impl GenJobDocument {
                 let (w, h) = png_dimensions(&doc.canvas_png).unwrap_or((0, 0));
                 edit_need_mib(u64::from(w) * u64::from(h), false)
             }
+            // The comfy cold need is class-shaped and the
+            // class is the registry's to name, so submit
+            // judges the conservative maximum over classes;
+            // the worker re-checks the job's own class
+            // against the live probe before placing it.
+            Route::Comfy => torogao_comfy::custody::comfy_cold_need_max_mib(),
         }
     }
 }
@@ -533,16 +565,24 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
         .ok_or_else(|| refuse("job body must be a JSON object"))?;
     refuse_unknown_fields(
         object.keys().map(String::as_str),
-        &["route", "canon_pin", "vram_class", "origination", "edit"],
+        &[
+            "route",
+            "canon_pin",
+            "vram_class",
+            "origination",
+            "edit",
+            "comfy",
+        ],
         "job",
     )?;
     let route = match object.get("route") {
         Some(Value::String(name)) => match name.as_str() {
             "origination" => Route::Origination,
             "edit" => Route::Edit,
+            "comfy" => Route::Comfy,
             other => {
                 return Err(refuse(format!(
-                    "unknown route {other:?}: this broker fronts \"origination\" and \"edit\""
+                    "unknown route {other:?}: this broker fronts \"origination\", \"edit\" and \"comfy\""
                 )));
             }
         },
@@ -564,7 +604,7 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
         Some(_) => return Err(refuse("vram_class must be a string")),
     };
 
-    let (origination, edit, edit_body) = match route {
+    let (origination, edit, edit_body, comfy) = match route {
         Route::Origination => {
             if object.contains_key("edit") {
                 return Err(refuse(
@@ -572,15 +612,27 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
                      block is refused, not silently ignored",
                 ));
             }
+            if object.contains_key("comfy") {
+                return Err(refuse(
+                    "an origination job carries no comfy block: the other route's \
+                     block is refused, not silently ignored",
+                ));
+            }
             let Some(block) = object.get("origination") else {
                 return Err(refuse("missing object field origination"));
             };
-            (Some(parse_origination(block)?), None, None)
+            (Some(parse_origination(block)?), None, None, None)
         }
         Route::Edit => {
             if object.contains_key("origination") {
                 return Err(refuse(
                     "an edit job carries no origination block: the other route's \
+                     block is refused, not silently ignored",
+                ));
+            }
+            if object.contains_key("comfy") {
+                return Err(refuse(
+                    "an edit job carries no comfy block: the other route's \
                      block is refused, not silently ignored",
                 ));
             }
@@ -591,7 +643,41 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
             // is the edit document's validator, and its
             // refusals are this broker's refusals, unchanged.
             let parsed = parse_edit_document(block).map_err(|e| refuse(e.to_string()))?;
-            (None, Some(parsed), Some(block.clone()))
+            (None, Some(parsed), Some(block.clone()), None)
+        }
+        Route::Comfy => {
+            if object.contains_key("origination") || object.contains_key("edit") {
+                return Err(refuse(
+                    "a comfy job carries no origination or edit block: the other \
+                     routes' blocks are refused, not silently ignored",
+                ));
+            }
+            let Some(block) = object.get("comfy") else {
+                return Err(refuse("missing object field comfy"));
+            };
+            // The wrap mirrors the edit route's: the C1
+            // driver's own parser validates the declaration,
+            // and its refusals are this broker's refusals,
+            // unchanged.
+            let declaration =
+                torogao_comfy::parse_declaration(block).map_err(|e| refuse(e.to_string()))?;
+            if let Some(declared_pin) = &declaration.canon_pin {
+                if !declared_pin.eq_ignore_ascii_case(&canon_pin) {
+                    return Err(refuse(format!(
+                        "canon_pin mismatch: the job document pins {canon_pin} but \
+                         the comfy declaration pins {declared_pin} — one job, one pin"
+                    )));
+                }
+            }
+            (
+                None,
+                None,
+                None,
+                Some(ComfyDocument {
+                    declaration,
+                    body: block.clone(),
+                }),
+            )
         }
     };
 
@@ -602,6 +688,7 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
         origination,
         edit,
         edit_body,
+        comfy,
     };
     if let Some(class) = vram_class {
         let need = document.cold_need_mib();
@@ -872,6 +959,9 @@ pub struct Sidecar {
     pub upstream_job_id: Option<String>,
     /// Origination: the seat's noise hash for the frame.
     pub noise_sha256: Option<String>,
+    /// Comfy: the C1 job hash — the id of the driver's
+    /// frozen job record for this broker job.
+    pub comfy_job_hash: Option<String>,
     /// The artefacts the broker holds, with their hashes.
     pub artefacts: Vec<ArtefactRecord>,
     /// The kind of the delivered artefact, if any.
@@ -915,6 +1005,7 @@ impl Sidecar {
             "upstream_engine": self.upstream_engine,
             "upstream_job_id": self.upstream_job_id,
             "noise_sha256": self.noise_sha256,
+            "comfy_job_hash": self.comfy_job_hash,
             "artefacts": self.artefacts.iter().map(|a| json!({
                 "name": a.name,
                 "kind": a.kind,
@@ -1260,6 +1351,63 @@ mod tests {
 
     // -- The sidecar -----------------------------------------------------------------
 
+    // -- The comfy wrap -------------------------------------------------------
+
+    fn comfy_body() -> Value {
+        json!({
+            "route": "comfy",
+            "canon_pin": PIN,
+            "comfy": {
+                "workflow": "a".repeat(64),
+                "lane": "nsfw",
+                "requester": "test-suite",
+                "idempotency_key": "comfy-1",
+                "seeds": [7],
+                "round_budget": 1,
+                "models": [],
+                "parameters": {}
+            },
+        })
+    }
+
+    #[test]
+    fn a_comfy_document_parses_through_the_c1_parser() {
+        let doc = parse_job_document(&comfy_body()).expect("parses");
+        assert_eq!(doc.route, Route::Comfy);
+        let comfy = doc.comfy.as_ref().expect("comfy block");
+        assert_eq!(comfy.declaration.workflow_sha256, "a".repeat(64));
+        assert_eq!(doc.cold_need_mib(), 20_480);
+    }
+
+    #[test]
+    fn a_comfy_document_refuses_the_other_routes_blocks() {
+        let mut body = comfy_body();
+        body["edit"] = json!({});
+        assert!(parse_job_document(&body).is_err());
+        let mut body = origination_body();
+        body["comfy"] = json!({});
+        assert!(parse_job_document(&body).is_err());
+    }
+
+    #[test]
+    fn a_comfy_declaration_refusal_passes_through_verbatim() {
+        let mut body = comfy_body();
+        body["comfy"]
+            .as_object_mut()
+            .unwrap()
+            .remove("idempotency_key");
+        let refusal = parse_job_document(&body).expect_err("missing key refused");
+        assert!(refusal.0.contains("idempotency_key"), "{refusal}");
+    }
+
+    #[test]
+    fn a_comfy_pin_mismatch_is_refused() {
+        let mut body = comfy_body();
+        body["comfy"]["canon_pin"] = json!("f".repeat(64));
+        let refusal = parse_job_document(&body).expect_err("pin mismatch refused");
+        assert!(refusal.0.contains("canon_pin mismatch"), "{refusal}");
+    }
+
     #[test]
     fn a_sidecar_round_trips_with_every_field_of_record() {
         let sidecar = Sidecar {
@@ -1283,6 +1431,7 @@ mod tests {
             upstream_engine: Some("torogao-gen".to_string()),
             upstream_job_id: Some("job-9".to_string()),
             noise_sha256: Some("ab".repeat(32)),
+            comfy_job_hash: None,
             artefacts: vec![ArtefactRecord {
                 name: "frame.png".to_string(),
                 kind: "origination".to_string(),
