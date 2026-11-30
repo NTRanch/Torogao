@@ -618,6 +618,67 @@ pub fn synthetic_base_glb() -> Vec<u8> {
 /// two parts (body ring-box, hair box), no skeleton, no morphs.
 /// Slightly larger than the synthetic base, as a generator's
 /// take on the same character would be.
+/// A miniature of the canonical base's encoding (lumen-factory
+/// base_blended.glb, factory-line Vela S0, 2026-11-29): ONE mesh
+/// with several primitives, the morph targets living on the
+/// LAST primitive only, and the names carried once at mesh
+/// level in extras.targetNames. `with_targets` false plants the
+/// adversarial twin: names at mesh level that no primitive's
+/// targets answer to, which intake must still refuse.
+pub fn multi_primitive_morph_glb(with_targets: bool) -> Vec<u8> {
+    let positions: [[f32; 3]; 4] = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ];
+    let deltas: [[f32; 3]; 4] = [[0.0, 0.25, 0.0]; 4];
+    let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+    let mut bin = Vec::new();
+    for vertex in positions.iter().chain(deltas.iter()) {
+        for component in vertex {
+            bin.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let indices_offset = bin.len();
+    for index in &indices {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    let morph_primitive = if with_targets {
+        json!({
+            "attributes": {"POSITION": 0}, "indices": 2,
+            "targets": [{"POSITION": 1}]
+        })
+    } else {
+        json!({"attributes": {"POSITION": 0}, "indices": 2})
+    };
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 48},
+                {"buffer": 0, "byteOffset": 48, "byteLength": 48},
+                {"buffer": 0, "byteOffset": indices_offset, "byteLength": 12}
+            ],
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"},
+                {"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"},
+                {"bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"}
+            ],
+            "meshes": [{"name": "BaseMesh", "primitives": [
+                {"attributes": {"POSITION": 0}, "indices": 2},
+                morph_primitive
+            ], "extras": {"targetNames": ["Fac_Test"]}}],
+            "nodes": [{"mesh": 0}],
+            "scenes": [{"nodes": [0]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
 pub fn synthetic_donor_glb() -> Vec<u8> {
     let (body_positions, body_indices) = ring_box(0.42, 1.76, 0.26, 9);
     let (hair_positions, hair_indices) = box_mesh([0.24, 0.16, 0.24]);
