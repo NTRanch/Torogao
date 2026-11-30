@@ -18,9 +18,9 @@ use serde_json::{Map, Value};
 use crate::error::RigError;
 use crate::math::{Vec2, Vec3};
 use crate::model::{
-    Binding, BindingKind, BindingValues, Composite, Drawable, InterpolateMode, Mask, MaskMode,
-    Mesh, Node, NodeKind, Param, Part, PhysicsMapMode, PhysicsNode, Puppet, SwapGroup,
-    TransformOffset,
+    Binding, BindingKind, BindingValues, Composite, Constraint, Drawable, IkConstraint, IkTarget,
+    InterpolateMode, Mask, MaskMode, Mesh, Node, NodeKind, Param, Part, PhysicsMapMode,
+    PhysicsNode, Puppet, RideConstraint, SwapGroup, TransformOffset,
 };
 use crate::texture::{DecodeStats, decode_texture};
 
@@ -77,6 +77,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
     let params = builder.parse_params(root, &nodes)?;
     builder.apply_pending(&mut nodes, &params)?;
     let swap_groups = parse_swap_groups(&extension_data, &nodes, &params)?;
+    let constraints = parse_constraints(&extension_data, &nodes, &params)?;
 
     let (name, version) = parse_meta(root);
     let (pixels_per_meter, gravity) = parse_physics_globals(root);
@@ -90,6 +91,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
         textures,
         extensions,
         swap_groups,
+        constraints,
         dropped_texture_slots: builder.dropped_texture_slots,
         dropped_unsupported_bindings: builder.dropped_unsupported_bindings,
         skipped_bindings: builder.skipped_bindings,
@@ -144,8 +146,8 @@ fn read_textures(
 
 /// Read the optional EXT_SECT section, returning (name,
 /// payload) pairs in file order. Vendor payloads are carried
-/// verbatim; only the estate swap-group section is interpreted
-/// (see `parse_swap_groups`).
+/// verbatim; only the estate sections are interpreted (see
+/// `parse_swap_groups` and `parse_constraints`).
 fn read_extensions(bytes: &[u8], cursor: &mut usize) -> Result<Vec<(String, Vec<u8>)>, RigError> {
     if bytes.get(*cursor..*cursor + 8) != Some(b"EXT_SECT") {
         return Ok(Vec::new());
@@ -327,6 +329,344 @@ fn parse_swap_groups(
         });
     }
     Ok(groups)
+}
+
+/// The estate constraints extension section name, in the same
+/// `EXT_SECT` namespace as the swap-group section:
+/// `ai.qompass.torogao.constraints`.
+pub const CONSTRAINTS_EXTENSION: &str = "ai.qompass.torogao.constraints";
+/// Constraint count cap (rides + IK chains together).
+const CONSTRAINTS_MAX: usize = 1024;
+
+/// Parse and validate the estate constraint declarations,
+/// resolving node and parameter names to arena indices. The
+/// payload is JSON, one ordered list for both kinds:
+///
+/// ```json
+/// {"version": 1, "constraints": [
+///   {"kind": "ride", "name": "mouth-ride", "node": "mouth",
+///    "source": "face_center", "translate": 1.0, "rotate": 1.0,
+///    "scale": 1.0},
+///   {"kind": "ik", "name": "arm-l", "root": "arm_L_U",
+///    "mid": "arm_L_D", "end": "hand_L",
+///    "target_param": "ParamArmTarget", "pole": [0.0, -1.0]}]}
+/// ```
+///
+/// A ride's mix weights default to 1.0 (full copy) when absent.
+/// An IK entry carries exactly one of `target_param` /
+/// `target_node`. Unknown JSON keys are ignored, so the payload
+/// can grow additively inside version 1. Validation is loud,
+/// in the swap-group error family: malformed payloads and
+/// out-of-range values (TRG-EXT-001), unresolved references
+/// (TRG-EXT-002), and semantic violations (TRG-EXT-003) — a
+/// node claimed as the subject of two constraints, a ride of a
+/// node onto itself, a scalar IK target parameter, an IK chain
+/// whose joints are not direct parent/child, coincident rest
+/// joint origins (a zero-length bone), a zero pole vector, and
+/// any dependency cycle through the constraint graph (a rider
+/// may not ride its own descendant, directly or through other
+/// constraints: file-order evaluation must never resolve a
+/// cycle by ordering luck).
+fn parse_constraints(
+    extension_data: &[(String, Vec<u8>)],
+    nodes: &[Node],
+    params: &[Param],
+) -> Result<Vec<Constraint>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == CONSTRAINTS_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(Vec::new());
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.constraints section",
+        ));
+    }
+    let malformed =
+        |why: String| RigError::new("TRG-EXT-001", format!("constraints payload: {why}"));
+    let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
+    let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
+    let doc = doc
+        .as_object()
+        .ok_or_else(|| malformed("root is not an object".to_owned()))?;
+    match doc.get("version").and_then(Value::as_u64) {
+        Some(1) => {}
+        _ => return Err(malformed("\"version\" must be 1".to_owned())),
+    }
+    let entries = doc
+        .get("constraints")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"constraints\" must be an array".to_owned()))?;
+    if entries.len() > CONSTRAINTS_MAX {
+        return Err(malformed("constraint count exceeds cap".to_owned()));
+    }
+    let resolve_node = |name: &str, what: &str| -> Result<usize, RigError> {
+        nodes.iter().position(|n| n.name == name).ok_or_else(|| {
+            RigError::new(
+                "TRG-EXT-002",
+                format!("constraint {what} node '{name}' not found"),
+            )
+        })
+    };
+    // Node arena index -> claiming constraint index. A node may
+    // be the *subject* of at most one constraint (a ride's rider,
+    // or one IK chain's root/mid/end); sources and targets are
+    // shared freely.
+    let mut claimed: Vec<Option<usize>> = vec![None; nodes.len()];
+    let claim = |claimed: &mut Vec<Option<usize>>,
+                 node: usize,
+                 constraint_index: usize,
+                 name: &str|
+     -> Result<(), RigError> {
+        if claimed[node].is_some() {
+            return Err(RigError::new(
+                "TRG-EXT-003",
+                format!(
+                    "node '{}' is the subject of more than one constraint \
+                     (constraint '{name}')",
+                    nodes[node].name
+                ),
+            ));
+        }
+        claimed[node] = Some(constraint_index);
+        Ok(())
+    };
+    let mut constraints: Vec<Constraint> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let index = constraints.len();
+        let obj = entry
+            .as_object()
+            .ok_or_else(|| malformed("constraint is not an object".to_owned()))?;
+        let name = obj
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| malformed("constraint without a non-empty \"name\"".to_owned()))?;
+        if constraints.iter().any(|c| c.name() == name) {
+            return Err(malformed(format!("duplicate constraint name '{name}'")));
+        }
+        let name = name.to_owned();
+        match obj.get("kind").and_then(Value::as_str) {
+            Some("ride") => {
+                let node_name = obj
+                    .get("node")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| malformed(format!("ride '{name}' without a \"node\"")))?;
+                let source_name = obj
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| malformed(format!("ride '{name}' without a \"source\"")))?;
+                let node = resolve_node(node_name, "ride")?;
+                let source = resolve_node(source_name, "ride source")?;
+                if node == source {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!("ride '{name}' rides node '{node_name}' onto itself"),
+                    ));
+                }
+                let mix = |key: &str| -> Result<f32, RigError> {
+                    match obj.get(key) {
+                        None => Ok(1.0),
+                        Some(value) => {
+                            let v = value.as_f64().ok_or_else(|| {
+                                malformed(format!("ride '{name}' mix \"{key}\" is not a number"))
+                            })? as f32;
+                            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                                return Err(malformed(format!(
+                                    "ride '{name}' mix \"{key}\" is outside [0, 1]"
+                                )));
+                            }
+                            Ok(v)
+                        }
+                    }
+                };
+                let translate = mix("translate")?;
+                let rotate = mix("rotate")?;
+                let scale = mix("scale")?;
+                claim(&mut claimed, node, index, &name)?;
+                constraints.push(Constraint::Ride(RideConstraint {
+                    name,
+                    node,
+                    source,
+                    translate,
+                    rotate,
+                    scale,
+                }));
+            }
+            Some("ik") => {
+                let joint = |key: &str| -> Result<usize, RigError> {
+                    let joint_name = obj
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| malformed(format!("ik '{name}' without a \"{key}\"")))?;
+                    resolve_node(joint_name, "ik")
+                };
+                let root = joint("root")?;
+                let mid = joint("mid")?;
+                let end = joint("end")?;
+                let target = match (obj.get("target_param"), obj.get("target_node")) {
+                    (Some(param_value), None) => {
+                        let param_name = param_value.as_str().ok_or_else(|| {
+                            malformed(format!("ik '{name}' \"target_param\" is not a name"))
+                        })?;
+                        let param = params
+                            .iter()
+                            .position(|p| p.name == param_name)
+                            .ok_or_else(|| {
+                                RigError::new(
+                                    "TRG-EXT-002",
+                                    format!("ik '{name}' target param '{param_name}' not found"),
+                                )
+                            })?;
+                        if !params[param].is_vec2 {
+                            return Err(RigError::new(
+                                "TRG-EXT-003",
+                                format!(
+                                    "ik '{name}' target param '{param_name}' is scalar; \
+                                     IK targets are vec2 (a position in model space)"
+                                ),
+                            ));
+                        }
+                        IkTarget::Param(param)
+                    }
+                    (None, Some(node_value)) => {
+                        let node_name = node_value.as_str().ok_or_else(|| {
+                            malformed(format!("ik '{name}' \"target_node\" is not a name"))
+                        })?;
+                        IkTarget::Node(resolve_node(node_name, "ik target")?)
+                    }
+                    _ => {
+                        return Err(malformed(format!(
+                            "ik '{name}' must carry exactly one of \
+                             \"target_param\" / \"target_node\""
+                        )));
+                    }
+                };
+                let pole_raw = obj
+                    .get("pole")
+                    .and_then(Value::as_array)
+                    .filter(|items| items.len() == 2)
+                    .ok_or_else(|| {
+                        malformed(format!("ik '{name}' without a \"pole\" [x, y] pair"))
+                    })?;
+                let pole = Vec2::new(
+                    pole_raw[0].as_f64().unwrap_or(f64::NAN) as f32,
+                    pole_raw[1].as_f64().unwrap_or(f64::NAN) as f32,
+                );
+                if !pole.x.is_finite() || !pole.y.is_finite() {
+                    return Err(malformed(format!(
+                        "ik '{name}' pole components must be finite numbers"
+                    )));
+                }
+                if pole == Vec2::ZERO {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "ik '{name}' pole is the zero vector; the bend side must be authored"
+                        ),
+                    ));
+                }
+                if nodes[mid].parent != Some(root) || nodes[end].parent != Some(mid) {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "ik '{name}' chain is not root -> mid -> end in direct \
+                             parent/child steps"
+                        ),
+                    ));
+                }
+                if nodes[mid].offset.translation.xy().length() == 0.0
+                    || nodes[end].offset.translation.xy().length() == 0.0
+                {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "ik '{name}' has a zero-length bone at rest \
+                             (coincident joint origins)"
+                        ),
+                    ));
+                }
+                claim(&mut claimed, root, index, &name)?;
+                claim(&mut claimed, mid, index, &name)?;
+                claim(&mut claimed, end, index, &name)?;
+                constraints.push(Constraint::Ik(IkConstraint {
+                    name,
+                    root,
+                    mid,
+                    end,
+                    target,
+                    pole,
+                }));
+            }
+            _ => {
+                return Err(malformed(format!(
+                    "constraint '{name}' has a missing or unknown \"kind\" \
+                     (want \"ride\" or \"ik\")"
+                )));
+            }
+        }
+    }
+    check_constraint_cycles(nodes, &constraints)?;
+    Ok(constraints)
+}
+
+/// Refuse dependency cycles through the constraint graph. The
+/// graph's edges are: every node depends on its parent (the
+/// structural transform dependency), a ride's rider depends on
+/// its source, and an IK chain's joints depend on a node
+/// target. Any cycle — a rider riding its own descendant, two
+/// rides chasing each other, a chain targeting a node inside
+/// itself — is a TRG-EXT-003 refusal: the pass evaluates in
+/// declaration order and must never resolve a cycle by luck.
+/// Kahn elimination, iterative (tree depth and constraint
+/// chains are both bounded, but neither bounds a DFS stack).
+fn check_constraint_cycles(nodes: &[Node], constraints: &[Constraint]) -> Result<(), RigError> {
+    // dependents[d] = nodes that depend on d; open[x] = how
+    // many dependencies of x are not yet eliminated.
+    let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+    let mut open = vec![0usize; nodes.len()];
+    let edge = |dependents: &mut Vec<Vec<usize>>, open: &mut [usize], from: usize, to: usize| {
+        dependents[to].push(from);
+        open[from] += 1;
+    };
+    for (index, node) in nodes.iter().enumerate() {
+        if let Some(parent) = node.parent {
+            edge(&mut dependents, &mut open, index, parent);
+        }
+    }
+    for constraint in constraints {
+        match constraint {
+            Constraint::Ride(ride) => edge(&mut dependents, &mut open, ride.node, ride.source),
+            Constraint::Ik(ik) => {
+                if let IkTarget::Node(target) = ik.target {
+                    edge(&mut dependents, &mut open, ik.root, target);
+                    edge(&mut dependents, &mut open, ik.mid, target);
+                    edge(&mut dependents, &mut open, ik.end, target);
+                }
+            }
+        }
+    }
+    let mut queue: Vec<usize> = (0..nodes.len()).filter(|&i| open[i] == 0).collect();
+    let mut eliminated = 0usize;
+    while let Some(node) = queue.pop() {
+        eliminated += 1;
+        for &dependent in &dependents[node] {
+            open[dependent] -= 1;
+            if open[dependent] == 0 {
+                queue.push(dependent);
+            }
+        }
+    }
+    if eliminated != nodes.len() {
+        return Err(RigError::new(
+            "TRG-EXT-003",
+            "constraint declarations form a dependency cycle \
+             (a rider or chain depends on its own descendant)",
+        ));
+    }
+    Ok(())
 }
 
 /// Meta fields: (name, version), both tolerant of absence.
