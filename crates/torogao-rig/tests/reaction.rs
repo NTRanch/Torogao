@@ -561,6 +561,8 @@ fn evaluator_reaction_waits_for_calibration() {
         swap_groups: Vec::new(),
         constraints: Vec::new(),
         softbody: Some(decl),
+        skin: None,
+        part_sets: Vec::new(),
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,
