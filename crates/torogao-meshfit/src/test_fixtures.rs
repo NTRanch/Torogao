@@ -673,14 +673,30 @@ pub fn single_mesh_fragmented_rig_glb() -> Vec<u8> {
                 joint_bytes.extend_from_slice(&v.to_le_bytes());
             }
         }
-        let joints = push(bin, views, accessors, &joint_bytes, 5123, verts.len(), "VEC4");
+        let joints = push(
+            bin,
+            views,
+            accessors,
+            &joint_bytes,
+            5123,
+            verts.len(),
+            "VEC4",
+        );
         let mut weight_bytes = Vec::new();
         for _ in verts {
             for v in [1.0f32, 0.0, 0.0, 0.0] {
                 weight_bytes.extend_from_slice(&v.to_le_bytes());
             }
         }
-        let weights = push(bin, views, accessors, &weight_bytes, 5126, verts.len(), "VEC4");
+        let weights = push(
+            bin,
+            views,
+            accessors,
+            &weight_bytes,
+            5126,
+            verts.len(),
+            "VEC4",
+        );
         let mut index_bytes = Vec::new();
         for index in [0u16, 1, 2, 0, 2, 3] {
             index_bytes.extend_from_slice(&index.to_le_bytes());
@@ -716,7 +732,15 @@ pub fn single_mesh_fragmented_rig_glb() -> Vec<u8> {
             ibm_bytes.extend_from_slice(&v.to_le_bytes());
         }
     }
-    let ibm = push(&mut bin, &mut views, &mut accessors, &ibm_bytes, 5126, 2, "MAT4");
+    let ibm = push(
+        &mut bin,
+        &mut views,
+        &mut accessors,
+        &ibm_bytes,
+        5126,
+        2,
+        "MAT4",
+    );
     GlbDocument {
         json: json!({
             "asset": {"version": "2.0"},
