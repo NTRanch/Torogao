@@ -51,11 +51,12 @@ use std::f32::consts::PI;
 use std::ops::{Add, Mul, Sub};
 
 use crate::error::RigError;
-use crate::math::{Mat4, Vec2, Vec3};
+use crate::math::{Mat4, Quat, Vec2, Vec3};
 use crate::model::{
     Binding, BindingKind, BindingValues, Constraint, IkTarget, InterpolateMode, NodeKind, Param,
     PhysicsNode, Puppet, TransformOffset,
 };
+use crate::softbody::{FIXED_STEP, JointRest, NodeInfo, RegionState, SoftbodySim};
 
 /// One deform contribution on a part: per-vertex offsets pushed by
 /// one parameter during the current apply pass.
@@ -131,6 +132,11 @@ pub struct Evaluator {
     /// range; the constraint pass uses it to re-derive a moved
     /// node's descendants.
     subtree_end: Vec<usize>,
+    /// The softbody simulation, when the model declares a
+    /// non-empty softbody system. Built once at construction
+    /// from the rest pose; stepped in `end_frame` after the
+    /// final constraint pass.
+    softbody: Option<SoftbodySim>,
 }
 
 impl Evaluator {
@@ -180,13 +186,48 @@ impl Evaluator {
             model,
             draw_root: Vec::new(),
             draw_children: Vec::new(),
+            softbody: None,
         };
         evaluator.apply_all_params();
         evaluator.update_transforms();
         evaluator.apply_constraints();
+        // The softbody simulation seeds from the rest pose
+        // (post-constraint, so its rest state is the pose the
+        // frame pipeline actually starts from).
+        evaluator.softbody = evaluator.build_softbody();
         evaluator.refresh_visibility();
         evaluator.update_draw_lists();
         evaluator
+    }
+
+    /// Build the softbody simulation from the model's
+    /// declaration and the current (rest) transforms, or `None`
+    /// when the model declares no softbody system.
+    fn build_softbody(&self) -> Option<SoftbodySim> {
+        let decl = self.model.softbody.as_ref()?;
+        if decl.is_empty() {
+            return None;
+        }
+        let node_info: Vec<NodeInfo> = self
+            .model
+            .nodes
+            .iter()
+            .map(|n| NodeInfo {
+                name: n.name.clone(),
+                parent: n.parent,
+                rest_translation: n.offset.translation,
+            })
+            .collect();
+        let absolute = &self.absolute;
+        let nodes = &self.model.nodes;
+        Some(SoftbodySim::new(decl.clone(), &node_info, &|node| {
+            JointRest {
+                local_translation: nodes[node].offset.translation,
+                local_rotation: Quat::from_euler_xyz(nodes[node].offset.rotation),
+                world_position: absolute[node].translation3(),
+                world_rotation: Quat::from_mat4(absolute[node]),
+            }
+        }))
     }
 
     /// The parsed record under evaluation.
@@ -250,8 +291,118 @@ impl Evaluator {
             self.update_transforms();
             self.apply_constraints();
         }
+        // Softbody stage: after the final constraint pass, the
+        // same post-physics slot constraints occupy. The sim
+        // steps against the posed matrices; its rotations are
+        // written back into the absolute transforms (the IK
+        // write-back mechanism) before visibility/draw refresh,
+        // so downstream consumers see the simulated pose.
+        if self.softbody.is_some() && dt > 0.0 {
+            self.step_softbody(dt);
+        }
         self.refresh_visibility();
         self.update_draw_lists();
+    }
+
+    /// Advance the softbody simulation for one frame: sync the
+    /// active garment from the swap-group selections, step the
+    /// fixed-step solver against the posed matrices, and write
+    /// the simulated joint rotations back into the absolute
+    /// transforms.
+    fn step_softbody(&mut self, dt: f32) {
+        // Garment sync: a bound garment is active while its
+        // swap-group member is selected; otherwise the declared
+        // default applies.
+        let mut active: Option<usize> = None;
+        if let Some(decl) = &self.model.softbody {
+            for (index, garment) in decl.garments.iter().enumerate() {
+                if let (Some(group), Some(member)) = (garment.swap_group, garment.member) {
+                    let g = &self.model.swap_groups[group];
+                    let selected = selected_member(
+                        &self.model.params[g.selector],
+                        self.values[g.selector],
+                        g.members.len(),
+                    );
+                    if selected == member {
+                        active = Some(index);
+                        break;
+                    }
+                }
+            }
+            let active = active.or_else(|| decl.default_garment());
+            if let Some(sim) = &mut self.softbody {
+                sim.set_garment(active);
+            }
+        }
+        let steps = (dt / FIXED_STEP).round().max(0.0) as u32;
+        let outputs = {
+            let Some(sim) = &mut self.softbody else {
+                return;
+            };
+            for _ in 0..steps {
+                sim.step(&self.absolute);
+            }
+            sim.joint_outputs().collect::<Vec<_>>()
+        };
+        for out in outputs {
+            let node = out.node;
+            let origin = self.absolute[node].translation3();
+            let current = Quat::from_mat4(self.absolute[node]);
+            let delta = out.world_rotation.compose(current.inverse());
+            // Skip (numerically) identity deltas so untouched
+            // nodes stay bitwise stable.
+            let drift = delta.x.abs() + delta.y.abs() + delta.z.abs() + (delta.w - 1.0).abs();
+            if drift > 1e-7 {
+                let m = Mat4::from_translation(origin)
+                    .mul_mat(delta.to_mat4())
+                    .mul_mat(Mat4::from_translation(origin.mul(-1.0)))
+                    .mul_mat(self.absolute[node]);
+                self.absolute[node] = m;
+                self.repropagate_subtree(node);
+            }
+        }
+    }
+
+    /// Queue an impulse event by profile name for delivery at
+    /// the next softbody step: a velocity kick in the given
+    /// world direction (m/s) through the profile's targets,
+    /// plus its dent state. Unknown profiles and models without
+    /// a softbody system refuse by name (TRG-EVAL-003).
+    pub fn queue_impulse(
+        &mut self,
+        profile: &str,
+        direction: Vec3,
+        magnitude: f32,
+    ) -> Result<(), RigError> {
+        let Some(decl) = &self.model.softbody else {
+            return Err(RigError::new(
+                "TRG-EVAL-003",
+                "model declares no softbody system",
+            ));
+        };
+        let index = decl.profile_index(profile).ok_or_else(|| {
+            RigError::new(
+                "TRG-EVAL-003",
+                format!("unknown impulse profile '{profile}'"),
+            )
+        })?;
+        if let Some(sim) = &mut self.softbody {
+            sim.queue_impulse(index, direction, magnitude);
+        }
+        Ok(())
+    }
+
+    /// A softbody region's runtime state (contact factor, dent)
+    /// by region name, when the model declares the region.
+    pub fn softbody_region_state(&self, region: &str) -> Option<RegionState> {
+        let decl = self.model.softbody.as_ref()?;
+        let index = decl.region_index(region)?;
+        self.softbody.as_ref().map(|sim| sim.region_state(index))
+    }
+
+    /// The softbody simulation, when the model declares one.
+    pub fn softbody(&self) -> Option<&SoftbodySim> {
+        self.softbody.as_ref()
     }
 
     /// The node's absolute matrix from the latest evaluation.
@@ -1178,6 +1329,7 @@ mod tests {
             extensions: Vec::new(),
             swap_groups: Vec::new(),
             constraints: Vec::new(),
+            softbody: None,
             dropped_texture_slots: 0,
             dropped_unsupported_bindings: 0,
             skipped_bindings: 0,
