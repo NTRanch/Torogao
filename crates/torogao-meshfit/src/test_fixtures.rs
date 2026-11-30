@@ -625,6 +625,119 @@ pub fn synthetic_base_glb() -> Vec<u8> {
 /// level in extras.targetNames. `with_targets` false plants the
 /// adversarial twin: names at mesh level that no primitive's
 /// targets answer to, which intake must still refuse.
+/// A miniature of the canonical base's rig shape (factory-line
+/// Vela, 2026-11-29): ONE mesh with two skinned primitives —
+/// a torso block (y 0.92..1.50) and a leg segment (foot ring,
+/// knee ring, hip ring; no shin-interior vertices) — under one
+/// 2-joint skin. No single primitive spans the figure, so the
+/// separation/registration body reference must be the merged
+/// mesh or the shin band read refuses.
+pub fn single_mesh_fragmented_rig_glb() -> Vec<u8> {
+    fn push(
+        bin: &mut Vec<u8>,
+        views: &mut Vec<Value>,
+        accessors: &mut Vec<Value>,
+        bytes: &[u8],
+        component: u32,
+        count: usize,
+        kind: &str,
+    ) -> usize {
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let offset = bin.len();
+        bin.extend_from_slice(bytes);
+        views.push(json!({"buffer": 0, "byteOffset": offset, "byteLength": bytes.len()}));
+        accessors.push(json!({
+            "bufferView": views.len() - 1, "componentType": component,
+            "count": count, "type": kind
+        }));
+        accessors.len() - 1
+    }
+    fn prim(
+        bin: &mut Vec<u8>,
+        views: &mut Vec<Value>,
+        accessors: &mut Vec<Value>,
+        verts: &[[f32; 3]],
+    ) -> Value {
+        let mut pos_bytes = Vec::new();
+        for vertex in verts {
+            for component in vertex {
+                pos_bytes.extend_from_slice(&component.to_le_bytes());
+            }
+        }
+        let pos = push(bin, views, accessors, &pos_bytes, 5126, verts.len(), "VEC3");
+        let mut joint_bytes = Vec::new();
+        for _ in verts {
+            for v in [0u16, 0, 0, 0] {
+                joint_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let joints = push(bin, views, accessors, &joint_bytes, 5123, verts.len(), "VEC4");
+        let mut weight_bytes = Vec::new();
+        for _ in verts {
+            for v in [1.0f32, 0.0, 0.0, 0.0] {
+                weight_bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let weights = push(bin, views, accessors, &weight_bytes, 5126, verts.len(), "VEC4");
+        let mut index_bytes = Vec::new();
+        for index in [0u16, 1, 2, 0, 2, 3] {
+            index_bytes.extend_from_slice(&index.to_le_bytes());
+        }
+        let idx = push(bin, views, accessors, &index_bytes, 5123, 6, "SCALAR");
+        json!({
+            "attributes": {"POSITION": pos, "JOINTS_0": joints, "WEIGHTS_0": weights},
+            "indices": idx
+        })
+    }
+    let torso: [[f32; 3]; 4] = [
+        [-0.2, 0.92, -0.1],
+        [0.2, 0.92, -0.1],
+        [0.2, 1.50, -0.1],
+        [-0.2, 1.50, -0.1],
+    ];
+    let leg: [[f32; 3]; 4] = [
+        [-0.08, 0.01, -0.05],
+        [0.08, 0.01, -0.05],
+        [0.08, 0.98, -0.05],
+        [-0.08, 0.98, -0.05],
+    ];
+    let mut bin = Vec::new();
+    let mut views = Vec::new();
+    let mut accessors = Vec::new();
+    let prim0 = prim(&mut bin, &mut views, &mut accessors, &torso);
+    let prim1 = prim(&mut bin, &mut views, &mut accessors, &leg);
+    let mut ibm_bytes = Vec::new();
+    for _ in 0..2 {
+        for v in [
+            1.0f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ] {
+            ibm_bytes.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    let ibm = push(&mut bin, &mut views, &mut accessors, &ibm_bytes, 5126, 2, "MAT4");
+    GlbDocument {
+        json: json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": bin.len()}],
+            "bufferViews": views,
+            "accessors": accessors,
+            "meshes": [{"name": "BaseMesh", "primitives": [prim0, prim1]}],
+            "skins": [{"joints": [0, 1], "inverseBindMatrices": ibm, "skeleton": 0}],
+            "nodes": [
+                {"name": "Hips", "children": [1]},
+                {"name": "Spine"},
+                {"name": "BaseMesh", "mesh": 0, "skin": 0}
+            ],
+            "scenes": [{"nodes": [0, 2]}],
+            "scene": 0
+        }),
+        bin,
+    }
+    .to_bytes()
+}
+
 pub fn multi_primitive_morph_glb(with_targets: bool) -> Vec<u8> {
     let positions: [[f32; 3]; 4] = [
         [0.0, 0.0, 0.0],
