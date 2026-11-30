@@ -1,0 +1,184 @@
+# Node-type allowlist + D-1525 artefact identity tables for lint_registry.py.
+# Allowlist form (C1 section 6.3): a node type is allowlisted only if it is
+# enumerated here. Providers: ComfyUI 0.42.0 core (incl. comfy_extras) or a
+# pinned custom-node pack. Derived at M1 from the registered graphs; the
+# M2 driver extends it deliberately, never silently.
+
+[banned]
+substrings = ["download", "http", "url", "shell", "exec", "script", "webhook", "socket", "ftp", "curl", "wget"]
+note = "checked case-insensitively against every class_type before the allowlist; a hit refuses registration (node_not_allowlisted)"
+
+[[node_types]]
+name = "CFGOverride"
+provider = "core"
+
+[[node_types]]
+name = "CLIPLoader"
+provider = "core"
+
+[[node_types]]
+name = "CLIPTextEncode"
+provider = "core"
+
+[[node_types]]
+name = "CLIPVisionLoader"
+provider = "core"
+
+[[node_types]]
+name = "CheckpointLoaderSimple"
+provider = "core"
+
+[[node_types]]
+name = "ControlNetApplyAdvanced"
+provider = "core"
+
+[[node_types]]
+name = "ControlNetLoader"
+provider = "core"
+
+[[node_types]]
+name = "DWPreprocessor"
+provider = "comfyui_controlnet_aux"
+
+[[node_types]]
+name = "EmptyLatentImage"
+provider = "core"
+
+[[node_types]]
+name = "EmptyTrellis2LatentStructure"
+provider = "core"
+
+[[node_types]]
+name = "IPAdapter"
+provider = "ComfyUI_IPAdapter_plus"
+
+[[node_types]]
+name = "IPAdapterAdvanced"
+provider = "ComfyUI_IPAdapter_plus"
+
+[[node_types]]
+name = "IPAdapterUnifiedLoader"
+provider = "ComfyUI_IPAdapter_plus"
+
+[[node_types]]
+name = "ImageCropToMask"
+provider = "core"
+
+[[node_types]]
+name = "ImageScale"
+provider = "core"
+
+[[node_types]]
+name = "ImageUpscaleWithModel"
+provider = "core"
+
+[[node_types]]
+name = "KSampler"
+provider = "core"
+
+[[node_types]]
+name = "LoadBackgroundRemovalModel"
+provider = "core"
+
+[[node_types]]
+name = "LoadImage"
+provider = "core"
+
+[[node_types]]
+name = "LoraLoaderModelOnly"
+provider = "core"
+
+[[node_types]]
+name = "MaskPreview"
+provider = "core"
+
+[[node_types]]
+name = "MeshToFile3D"
+provider = "core"
+
+[[node_types]]
+name = "ModelSamplingSD3"
+provider = "core"
+
+[[node_types]]
+name = "PreviewImage"
+provider = "core"
+
+[[node_types]]
+name = "RemoveBackground"
+provider = "core"
+
+[[node_types]]
+name = "RescaleCFG"
+provider = "core"
+
+[[node_types]]
+name = "SaveGLB"
+provider = "core"
+
+[[node_types]]
+name = "SaveImage"
+provider = "core"
+
+[[node_types]]
+name = "SetUnionControlNetType"
+provider = "core"
+
+[[node_types]]
+name = "TextEncodeQwenImage21"
+provider = "core"
+
+[[node_types]]
+name = "Trellis2Conditioning"
+provider = "core"
+
+[[node_types]]
+name = "Trellis2ShapeStage"
+provider = "core"
+
+[[node_types]]
+name = "Trellis2UpsampleStage"
+provider = "core"
+
+[[node_types]]
+name = "UNETLoader"
+provider = "core"
+
+[[node_types]]
+name = "UpscaleModelLoader"
+provider = "core"
+
+[[node_types]]
+name = "VAEDecode"
+provider = "core"
+
+[[node_types]]
+name = "VAEEncode"
+provider = "core"
+
+[[node_types]]
+name = "VAELoader"
+provider = "core"
+
+[[node_types]]
+name = "VaeDecodeShapeTrellis"
+provider = "core"
+
+[[node_types]]
+name = "VaeDecodeStructureTrellis2"
+provider = "core"
+
+[iris]
+note = "D-1525: iris is face/eye unify ONLY. It may appear solely as a lora_name binding; in any checkpoint role (ckpt_name / unet_name) or any other role the lint refuses. Iris.safetensors is the strobe-gen symlink to the file below (M0 correction: the link resolves)."
+files = ["Iris.safetensors", "Illustrious-XL-v1.1.safetensors"]
+sha256 = ["536863e9f0c13b0ce834e2f8a19ada425ee4f722c0ad3d0051ec7e6adaa8156c"]
+
+[qwen_stack]
+note = "The Qwen-Image-2.1 edit stack. Any graph binding it is an edit graph: it must declare requires_canvas and carry a canvas input (no canvas-less origination, DESIGN 2.5)."
+files = ["qwen-image-2.1-step90000-FP8-comfy.safetensors", "qwen3vl_8b_int8_convrot.safetensors", "qwen_image_2.1_vae_bf16.safetensors"]
+sha256 = ["ff341f9485d8f8e57ea4dbb4817eac5f8fddfd3c95299b20b66e691732cd698e", "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f", "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"]
+
+[omni]
+note = "The chatrlabs omni adapter: refused by construction. No registered graph or variant may bind it (DESIGN 2.2: omni has no binding)."
+files = ["chatrlabs-omni-lora-v0.1-bf16.safetensors"]
+sha256 = ["5991a9845bc5251240febf944f653505a00966515b77073f2c639c4dfcba672a"]
