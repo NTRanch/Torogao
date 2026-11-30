@@ -984,3 +984,990 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     }
     out
 }
+
+// ---------------------------------------------------------------------
+// Lane B: inter-rig contact instrument (piece 4) + scene-level
+// two-body solve in one tick (piece 2).
+//
+// Measurement space: the instrument works in millimetres in a
+// shared scene space. Each model's evaluated geometry (model
+// units) is converted with the model's own `pixels_per_meter`
+// (mm = units * 1000 / pixels_per_meter; both Fleet-A fixtures
+// carry 1000, so 1 unit = 1 mm there). Placement translations
+// are millimetres in scene space; placement rotation is applied
+// about the model origin as in `render::Placement`. Anchor
+// local offsets are the artefact's `offset_mm` (x, y used; the
+// INP model space is 2D, so the z component is carried by the
+// declaration but has no component in this space).
+//
+// Surface normal derivation: the normal at a pair is the
+// outward normal of the receiving anchor geometry's closest
+// edge to the source anchor point — the perpendicular of the
+// closest triangle edge, oriented AWAY from that triangle's
+// interior (the sign is fixed by the edge's opposite vertex,
+// never by the source position, so a source already inside the
+// surface still reads the outward normal and push-out exits
+// through the closest face). Fallbacks, in order: when the
+// receiving anchor carries no triangles, the normal is the
+// normalized (source - receiving) direction; when the two
+// anchor points coincide, it is (0, 1). Both fallbacks are
+// deterministic and are the documented degradation for
+// geometry-less anchors (group-only synthetic puppets).
+//
+// Penetration: the C2 instrument of `scene.rs` adapted
+// cross-model — the minimum `tri_signed_distance` over the
+// placed triangle sets of the two anchor subtrees (the anchor
+// node itself when it is a part, else its descendant parts).
+// Negative = penetration; depth = max(0, -margin). When either
+// anchor carries no triangles, the margin degrades to the
+// point-plane signed distance of the source anchor point
+// against the receiving anchor plane (point + normal).
+// ---------------------------------------------------------------------
+
+use std::ops::{Add, Mul, Sub};
+
+use crate::eval::Evaluator;
+use crate::model::NodeKind;
+use crate::softbody::{FIXED_STEP, psd_weights};
+
+/// The two-body solve's fixed step, seconds: the softbody
+/// solver's step (`softbody::FIXED_STEP`, 1/60), so a two-body
+/// tick and a softbody step share one clock.
+pub const TWO_BODY_FIXED_STEP: f32 = FIXED_STEP;
+/// Declared maximum push-out correction applied to the source
+/// rig's placement per pair per tick, millimetres. Residual
+/// penetration beyond dent + this bound is NOT chased: it
+/// remains in the tick's post-correction read, visible.
+pub const MAX_PUSHOUT_MM_PER_TICK: f32 = 50.0;
+/// Declared correction passes per tick: exactly one, in
+/// declaration order. No convergence loop exists, so the tick
+/// count of work is a pure function of the pair count.
+pub const CORRECTION_PASSES: usize = 1;
+
+/// Millimetres per model unit for one puppet.
+fn mm_per_unit(puppet: &Puppet) -> f32 {
+    if puppet.pixels_per_meter.is_finite() && puppet.pixels_per_meter > 0.0 {
+        1000.0 / puppet.pixels_per_meter
+    } else {
+        1.0
+    }
+}
+
+/// One anchor's world point in scene space (millimetres): the
+/// node's absolute matrix applied to the anchor's local offset,
+/// converted to millimetres, then placed.
+fn anchor_point_mm(ev: &Evaluator, node: usize, offset_mm: Vec3, placement: Placement) -> Vec2 {
+    let scale = mm_per_unit(ev.model());
+    let local_units = Vec2::new(offset_mm.x / scale, offset_mm.y / scale);
+    let world_units = ev.absolute_matrix(node).transform_point2(local_units);
+    placement.apply(world_units.mul(scale))
+}
+
+/// Placed triangles of an anchor subtree, in scene space
+/// (millimetres), shifted by `shift_mm` (the dent displacement
+/// of the receiving surface; zero for the source side).
+fn anchor_triangles_mm(
+    ev: &Evaluator,
+    node: usize,
+    placement: Placement,
+    shift_mm: Vec2,
+) -> Vec<[Vec2; 3]> {
+    let scale = mm_per_unit(ev.model());
+    let mut out = Vec::new();
+    let mut stack = vec![node];
+    while let Some(index) = stack.pop() {
+        let model_node = &ev.model().nodes[index];
+        if let NodeKind::Part(part) = &model_node.kind {
+            let world = ev.world_vertices(index);
+            for tri in part.mesh.indices.chunks_exact(3) {
+                out.push([
+                    place(world[tri[0] as usize], scale, placement, shift_mm),
+                    place(world[tri[1] as usize], scale, placement, shift_mm),
+                    place(world[tri[2] as usize], scale, placement, shift_mm),
+                ]);
+            }
+        }
+        for child in model_node.children.iter().rev() {
+            stack.push(*child);
+        }
+    }
+    out
+}
+
+fn place(p: Vec2, scale: f32, placement: Placement, shift_mm: Vec2) -> Vec2 {
+    placement.apply(p.mul(scale)).add(shift_mm)
+}
+
+fn tri_aabb(t: [Vec2; 3]) -> [f32; 4] {
+    let mut aabb = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for v in t {
+        aabb[0] = aabb[0].min(v.x);
+        aabb[1] = aabb[1].min(v.y);
+        aabb[2] = aabb[2].max(v.x);
+        aabb[3] = aabb[3].max(v.y);
+    }
+    aabb
+}
+
+fn aabb_gap(a: &[f32; 4], b: &[f32; 4]) -> f32 {
+    let dx = (a[0] - b[2]).max(b[0] - a[2]).max(0.0);
+    let dy = (a[1] - b[3]).max(b[1] - a[3]).max(0.0);
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// Minimum signed distance over two placed triangle sets (the
+/// `scene.rs` C2 aggregation): the most negative signed
+/// distance when any pair penetrates, else the smallest
+/// positive separation.
+fn sets_signed_margin(source: &[[Vec2; 3]], receiving: &[[Vec2; 3]]) -> f32 {
+    let source_aabbs: Vec<[f32; 4]> = source.iter().map(|t| tri_aabb(*t)).collect();
+    let receiving_aabbs: Vec<[f32; 4]> = receiving.iter().map(|t| tri_aabb(*t)).collect();
+    let mut best_signed = f32::MAX;
+    let mut best_unsigned = f32::MAX;
+    for (i, tri_a) in source.iter().enumerate() {
+        for (j, tri_b) in receiving.iter().enumerate() {
+            let gap = aabb_gap(&source_aabbs[i], &receiving_aabbs[j]);
+            if gap > 0.0 && gap >= best_unsigned {
+                continue;
+            }
+            let d = tri_signed_distance(*tri_a, *tri_b);
+            if d >= 0.0 {
+                best_unsigned = best_unsigned.min(d);
+            } else {
+                best_signed = best_signed.min(d);
+                best_unsigned = 0.0;
+            }
+        }
+    }
+    if best_signed != f32::MAX {
+        best_signed
+    } else {
+        best_unsigned
+    }
+}
+
+/// The receiving surface normal at a pair (see the module
+/// section header for the derivation and fallbacks).
+fn surface_normal(source_point: Vec2, receiving_point: Vec2, receiving_tris: &[[Vec2; 3]]) -> Vec2 {
+    let mut best = f32::MAX;
+    let mut normal = Vec2::ZERO;
+    for tri in receiving_tris {
+        for edge in edges(*tri) {
+            let (d, closest) = point_seg_distance_and_closest(source_point, edge);
+            if d < best {
+                best = d;
+                let dir = edge[1].sub(edge[0]);
+                let mut n = Vec2::new(-dir.y, dir.x);
+                let len = n.length();
+                if len > 0.0 {
+                    n = n.mul(1.0 / len);
+                    // Orient away from the triangle interior:
+                    // the edge's opposite vertex must lie on
+                    // the negative side.
+                    let opposite = tri
+                        .iter()
+                        .copied()
+                        .find(|v| *v != edge[0] && *v != edge[1])
+                        .unwrap_or(tri[0]);
+                    if dot(n, opposite.sub(closest)) > 0.0 {
+                        n = n.mul(-1.0);
+                    }
+                    normal = n;
+                }
+            }
+        }
+    }
+    if best != f32::MAX {
+        return normal;
+    }
+    let radial = source_point.sub(receiving_point);
+    let len = radial.length();
+    if len > 0.0 {
+        radial.mul(1.0 / len)
+    } else {
+        Vec2::new(0.0, 1.0)
+    }
+}
+
+fn dot(a: Vec2, b: Vec2) -> f32 {
+    a.x * b.x + a.y * b.y
+}
+
+// The 2D signed-triangle-distance instrument, adapted from
+// `scene.rs` (whose copies are private to that module).
+
+fn edges(t: [Vec2; 3]) -> [[Vec2; 2]; 3] {
+    [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]
+}
+
+fn cross2(a: Vec2, b: Vec2) -> f32 {
+    a.x * b.y - a.y * b.x
+}
+
+fn point_in_tri(p: Vec2, t: [Vec2; 3]) -> bool {
+    let d0 = cross2(t[1].sub(t[0]), p.sub(t[0]));
+    let d1 = cross2(t[2].sub(t[1]), p.sub(t[1]));
+    let d2 = cross2(t[0].sub(t[2]), p.sub(t[2]));
+    let any_neg = d0 < 0.0 || d1 < 0.0 || d2 < 0.0;
+    let any_pos = d0 > 0.0 || d1 > 0.0 || d2 > 0.0;
+    !(any_neg && any_pos)
+}
+
+fn triangles_overlap(a: [Vec2; 3], b: [Vec2; 3]) -> bool {
+    for ea in edges(a) {
+        for eb in edges(b) {
+            if segments_intersect(ea, eb) {
+                return true;
+            }
+        }
+    }
+    point_in_tri(a[0], b) || point_in_tri(b[0], a)
+}
+
+fn segments_intersect(a: [Vec2; 2], b: [Vec2; 2]) -> bool {
+    let d1 = cross2(b[1].sub(b[0]), a[0].sub(b[0]));
+    let d2 = cross2(b[1].sub(b[0]), a[1].sub(b[0]));
+    let d3 = cross2(a[1].sub(a[0]), b[0].sub(a[0]));
+    let d4 = cross2(a[1].sub(a[0]), b[1].sub(a[0]));
+    ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0))
+        && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
+}
+
+fn point_seg_distance_and_closest(p: Vec2, seg: [Vec2; 2]) -> (f32, Vec2) {
+    let ab = seg[1].sub(seg[0]);
+    let len2 = ab.x * ab.x + ab.y * ab.y;
+    let t = if len2 == 0.0 {
+        0.0
+    } else {
+        ((p.x - seg[0].x) * ab.x + (p.y - seg[0].y) * ab.y) / len2
+    }
+    .clamp(0.0, 1.0);
+    let closest = seg[0].add(ab.mul(t));
+    (p.distance(closest), closest)
+}
+
+fn point_seg_distance(p: Vec2, seg: [Vec2; 2]) -> f32 {
+    point_seg_distance_and_closest(p, seg).0
+}
+
+fn point_tri_boundary_distance(p: Vec2, t: [Vec2; 3]) -> f32 {
+    edges(t)
+        .iter()
+        .map(|e| point_seg_distance(p, *e))
+        .fold(f32::MAX, f32::min)
+}
+
+fn point_tri_distance(p: Vec2, t: [Vec2; 3]) -> f32 {
+    if point_in_tri(p, t) {
+        0.0
+    } else {
+        point_tri_boundary_distance(p, t)
+    }
+}
+
+fn seg_seg_distance(a: [Vec2; 2], b: [Vec2; 2]) -> f32 {
+    if segments_intersect(a, b) {
+        return 0.0;
+    }
+    point_seg_distance(a[0], b)
+        .min(point_seg_distance(a[1], b))
+        .min(point_seg_distance(b[0], a))
+        .min(point_seg_distance(b[1], a))
+}
+
+/// Signed 2D distance between two triangles: the minimum
+/// segment-segment / vertex-triangle distance when disjoint;
+/// when they overlap, the negative of the smallest distance
+/// from an interior vertex of either triangle to the other's
+/// boundary (0 when edges merely cross). The `scene.rs` C2
+/// instrument definition, carried verbatim in meaning.
+fn tri_signed_distance(a: [Vec2; 3], b: [Vec2; 3]) -> f32 {
+    let mut dmin = f32::MAX;
+    for ea in edges(a) {
+        for eb in edges(b) {
+            dmin = dmin.min(seg_seg_distance(ea, eb));
+        }
+    }
+    for v in a {
+        dmin = dmin.min(point_tri_distance(v, b));
+    }
+    for v in b {
+        dmin = dmin.min(point_tri_distance(v, a));
+    }
+    if dmin > 0.0 {
+        return dmin;
+    }
+    if !triangles_overlap(a, b) {
+        return 0.0;
+    }
+    let mut pen = f32::MAX;
+    for v in a {
+        if point_in_tri(v, b) {
+            pen = pen.min(point_tri_boundary_distance(v, b));
+        }
+    }
+    for v in b {
+        if point_in_tri(v, a) {
+            pen = pen.min(point_tri_boundary_distance(v, a));
+        }
+    }
+    if pen == f32::MAX { 0.0 } else { -pen }
+}
+
+/// One pair's instrument read for one frame: the runtime
+/// analogue of the two-body proof's binder measurements.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairRead {
+    /// Pair name (declaration order is the frame's pair order).
+    pub name: String,
+    /// Source anchor world point, scene space, millimetres.
+    pub source_point_mm: Vec2,
+    /// Receiving surface point, scene space, millimetres: the
+    /// receiving anchor world point displaced by the pair's
+    /// dent along -normal (zero dent = the anchor point).
+    pub receiving_point_mm: Vec2,
+    /// Receiving surface normal (unit, scene space).
+    pub normal: Vec2,
+    /// Contact target point: receiving surface point +
+    /// normal * the pair's `target_offset_mm`.
+    pub target_point_mm: Vec2,
+    /// Contact error: |source point - target point|, mm.
+    pub contact_error_mm: f32,
+    /// Signed inter-rig margin at the pair, mm: positive
+    /// separation, negative penetration.
+    pub signed_margin_mm: f32,
+    /// Penetration depth: max(0, -margin), mm.
+    pub penetration_depth_mm: f32,
+}
+
+/// One frame's instrument read over every resolved pair, in
+/// declaration order. Pure measurement: produced from two posed
+/// evaluators, the resolved scene, placements, and per-pair
+/// dent displacements; it mutates nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FrameRead {
+    /// Per-pair reads, parallel to the resolved pair list.
+    pub pairs: Vec<PairRead>,
+}
+
+/// Measure one pair. `dent_mm` displaces the effective
+/// receiving surface along -normal (the PSD compliance leg's
+/// output; 0 when compliance is off or absent).
+fn measure_pair(
+    source: &Evaluator,
+    receiving: &Evaluator,
+    pair: &ResolvedContactPair,
+    placements: [Placement; 2],
+    dent_mm: f32,
+) -> PairRead {
+    let source_point = anchor_point_mm(
+        source,
+        pair.source_node,
+        pair.pair.source.offset_mm,
+        placements[0],
+    );
+    let receiving_point = anchor_point_mm(
+        receiving,
+        pair.receiving_node,
+        pair.pair.receiving.offset_mm,
+        placements[1],
+    );
+    let receiving_tris_raw =
+        anchor_triangles_mm(receiving, pair.receiving_node, placements[1], Vec2::ZERO);
+    let normal = surface_normal(source_point, receiving_point, &receiving_tris_raw);
+    let dent_shift = normal.mul(-dent_mm);
+    let surface_point = receiving_point.add(dent_shift);
+    let target_point = surface_point.add(normal.mul(pair.pair.target_offset_mm));
+    let source_tris = anchor_triangles_mm(source, pair.source_node, placements[0], Vec2::ZERO);
+    let receiving_tris: Vec<[Vec2; 3]> = receiving_tris_raw
+        .iter()
+        .map(|t| {
+            [
+                t[0].add(dent_shift),
+                t[1].add(dent_shift),
+                t[2].add(dent_shift),
+            ]
+        })
+        .collect();
+    let signed_margin_mm = if !source_tris.is_empty() && !receiving_tris.is_empty() {
+        sets_signed_margin(&source_tris, &receiving_tris)
+    } else {
+        // Geometry-less anchor on either side: point-plane
+        // signed distance against the receiving anchor plane.
+        dot(source_point.sub(surface_point), normal)
+    };
+    PairRead {
+        name: pair.pair.name.clone(),
+        source_point_mm: source_point,
+        receiving_point_mm: surface_point,
+        normal,
+        target_point_mm: target_point,
+        contact_error_mm: source_point.distance(target_point),
+        signed_margin_mm,
+        penetration_depth_mm: (-signed_margin_mm).max(0.0),
+    }
+}
+
+/// The inter-rig contact instrument: measure every resolved
+/// pair over two posed evaluators. Callable with the solve OFF
+/// (placements as staged, dents zero — the before-read) and ON
+/// (the sim's post-correction placements and dents — the
+/// after-read). Never mutates pose state.
+pub fn measure_frame(
+    source: &Evaluator,
+    receiving: &Evaluator,
+    resolved: &[ResolvedContactPair],
+    placements: [Placement; 2],
+    dent_mm: &[f32],
+) -> FrameRead {
+    let pairs = resolved
+        .iter()
+        .enumerate()
+        .map(|(i, pair)| {
+            measure_pair(
+                source,
+                receiving,
+                pair,
+                placements,
+                dent_mm.get(i).copied().unwrap_or(0.0),
+            )
+        })
+        .collect();
+    FrameRead { pairs }
+}
+
+/// Per-pair summary over a run of frames.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairSummary {
+    /// Pair name.
+    pub name: String,
+    /// Frames the pair was read in.
+    pub frames: usize,
+    /// Mean contact error, mm.
+    pub contact_mean_mm: f32,
+    /// Maximum contact error, mm.
+    pub contact_max_mm: f32,
+    /// Mean penetration depth, mm.
+    pub penetration_mean_mm: f32,
+    /// Maximum penetration depth, mm.
+    pub penetration_max_mm: f32,
+}
+
+/// A run report: the per-pair per-frame series plus its
+/// summary. Serializable deterministically (`to_bytes` /
+/// `digest`) for a lane record, in the artefact writer's
+/// discipline (fixed field order, shortest-round-trip f32).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunReport {
+    /// The frame series the summary aggregates.
+    pub frames: Vec<FrameRead>,
+    /// Per-pair summaries, in declaration order.
+    pub pairs: Vec<PairSummary>,
+    /// Mean contact error over all pairs and frames, mm.
+    pub contact_mean_mm: f32,
+    /// Maximum contact error over all pairs and frames, mm.
+    pub contact_max_mm: f32,
+    /// Mean penetration depth over all pairs and frames, mm.
+    pub penetration_mean_mm: f32,
+    /// Maximum penetration depth over all pairs and frames, mm.
+    pub penetration_max_mm: f32,
+    /// Index of the worst frame (the frame holding the maximum
+    /// penetration depth; the first such frame on a tie), or
+    /// `None` for an empty run.
+    pub worst_frame: Option<usize>,
+}
+
+impl RunReport {
+    /// Aggregate a frame series into a run report.
+    pub fn from_frames(frames: Vec<FrameRead>) -> RunReport {
+        let pair_count = frames.first().map_or(0, |f| f.pairs.len());
+        let mut pairs: Vec<PairSummary> = Vec::with_capacity(pair_count);
+        for i in 0..pair_count {
+            let mut contact_sum = 0.0f32;
+            let mut contact_max = 0.0f32;
+            let mut pen_sum = 0.0f32;
+            let mut pen_max = 0.0f32;
+            for frame in &frames {
+                let read = &frame.pairs[i];
+                contact_sum += read.contact_error_mm;
+                contact_max = contact_max.max(read.contact_error_mm);
+                pen_sum += read.penetration_depth_mm;
+                pen_max = pen_max.max(read.penetration_depth_mm);
+            }
+            let n = frames.len() as f32;
+            pairs.push(PairSummary {
+                name: frames[0].pairs[i].name.clone(),
+                frames: frames.len(),
+                contact_mean_mm: contact_sum / n,
+                contact_max_mm: contact_max,
+                penetration_mean_mm: pen_sum / n,
+                penetration_max_mm: pen_max,
+            });
+        }
+        let total = (frames.len() * pair_count) as f32;
+        let (mut c_sum, mut c_max, mut p_sum, mut p_max) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let mut worst_frame = None;
+        for (fi, frame) in frames.iter().enumerate() {
+            for read in &frame.pairs {
+                c_sum += read.contact_error_mm;
+                c_max = c_max.max(read.contact_error_mm);
+                p_sum += read.penetration_depth_mm;
+                if read.penetration_depth_mm > p_max {
+                    p_max = read.penetration_depth_mm;
+                    worst_frame = Some(fi);
+                }
+            }
+        }
+        let (contact_mean_mm, penetration_mean_mm) = if total > 0.0 {
+            (c_sum / total, p_sum / total)
+        } else {
+            (0.0, 0.0)
+        };
+        RunReport {
+            frames,
+            pairs,
+            contact_mean_mm,
+            contact_max_mm: c_max,
+            penetration_mean_mm,
+            penetration_max_mm: p_max,
+            worst_frame,
+        }
+    }
+
+    /// Deterministic serialization of the whole report.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = String::new();
+        out.push_str("{\n  \"format\": \"two-body-run-report/1\",\n  \"summary\": {");
+        out.push_str(&format!(
+            "\"contact_mean_mm\": {}, \"contact_max_mm\": {}, \"penetration_mean_mm\": {}, \"penetration_max_mm\": {}, \"worst_frame\": {}",
+            fmt_f32(self.contact_mean_mm),
+            fmt_f32(self.contact_max_mm),
+            fmt_f32(self.penetration_mean_mm),
+            fmt_f32(self.penetration_max_mm),
+            match self.worst_frame {
+                Some(i) => i.to_string(),
+                None => "null".to_owned(),
+            }
+        ));
+        out.push_str("},\n  \"pairs\": [");
+        for (i, pair) in self.pairs.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            out.push_str("{\"name\": ");
+            push_json_string(&mut out, &pair.name);
+            out.push_str(&format!(
+                ", \"frames\": {}, \"contact_mean_mm\": {}, \"contact_max_mm\": {}, \"penetration_mean_mm\": {}, \"penetration_max_mm\": {}}}",
+                pair.frames,
+                fmt_f32(pair.contact_mean_mm),
+                fmt_f32(pair.contact_max_mm),
+                fmt_f32(pair.penetration_mean_mm),
+                fmt_f32(pair.penetration_max_mm)
+            ));
+        }
+        out.push_str("],\n  \"frames\": [\n");
+        for (fi, frame) in self.frames.iter().enumerate() {
+            if fi > 0 {
+                out.push_str(",\n");
+            }
+            out.push_str("    {\"pairs\": [");
+            for (i, read) in frame.pairs.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                push_pair_read(&mut out, read);
+            }
+            out.push_str("]}");
+        }
+        out.push_str("\n  ]\n}\n");
+        out.into_bytes()
+    }
+
+    /// SHA-256 of the deterministic serialization: the run's
+    /// instrument digest.
+    pub fn digest(&self) -> String {
+        sha256_hex(&self.to_bytes())
+    }
+}
+
+fn push_pair_read(out: &mut String, read: &PairRead) {
+    out.push_str("{\"name\": ");
+    push_json_string(out, &read.name);
+    out.push_str(&format!(
+        ", \"source_point_mm\": [{}, {}], \"receiving_point_mm\": [{}, {}], \"normal\": [{}, {}], \"target_point_mm\": [{}, {}], \"contact_error_mm\": {}, \"signed_margin_mm\": {}, \"penetration_depth_mm\": {}}}",
+        fmt_f32(read.source_point_mm.x),
+        fmt_f32(read.source_point_mm.y),
+        fmt_f32(read.receiving_point_mm.x),
+        fmt_f32(read.receiving_point_mm.y),
+        fmt_f32(read.normal.x),
+        fmt_f32(read.normal.y),
+        fmt_f32(read.target_point_mm.x),
+        fmt_f32(read.target_point_mm.y),
+        fmt_f32(read.contact_error_mm),
+        fmt_f32(read.signed_margin_mm),
+        fmt_f32(read.penetration_depth_mm)
+    ));
+}
+
+/// One pair's correction split for one tick: how much of the
+/// measured penetration the PSD compliance leg absorbed as
+/// dent, and how much the residual push-out leg corrected by
+/// translating the source rig. The contact-vs-penetration
+/// tradeoff is these numbers plus the tick's pre/post reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairCorrection {
+    /// Pair name.
+    pub name: String,
+    /// PSD weight in [0, 1] from the `psd_weights` law (0 when
+    /// the pair carries no binding or no depth).
+    pub psd_weight: f32,
+    /// Dent depth, mm: the compliance leg's displacement of
+    /// the effective receiving surface along -normal. Exactly
+    /// 0 when the pair's `psd` is null.
+    pub dent_mm: f32,
+    /// Envelope excess, mm: how far the measured depth ran
+    /// past the PSD envelope (0 in envelope; reported, never
+    /// silent).
+    pub envelope_excess_mm: f32,
+    /// Push-out applied to the source rig's placement along
+    /// the contact normal, mm (bounded by
+    /// `MAX_PUSHOUT_MM_PER_TICK`).
+    pub pushout_mm: f32,
+    /// True when the residual exceeded the push-out bound and
+    /// the uncorrected remainder was left in the post read.
+    pub correction_capped: bool,
+}
+
+/// One tick's full record: the pre-correction instrument read
+/// (solve OFF view of the posed frame), the per-pair
+/// correction split, the post-correction read (re-measured in
+/// the same tick after every correction), and the source
+/// placement the corrections left behind.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TickReport {
+    /// Tick index (0-based, the sim's own counter).
+    pub tick: u64,
+    /// Instrument read before any correction this tick.
+    pub pre: FrameRead,
+    /// Per-pair correction split, declaration order.
+    pub corrections: Vec<PairCorrection>,
+    /// Instrument read after all corrections this tick.
+    pub post: FrameRead,
+    /// Source rig placement after this tick's corrections.
+    pub source_placement: Placement,
+}
+
+impl TickReport {
+    /// Deterministic serialization of the tick record.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = String::new();
+        out.push_str(&format!(
+            "{{\"tick\": {}, \"source_placement\": [{}, {}, {}], \"pre\": [",
+            self.tick,
+            fmt_f32(self.source_placement.translation.x),
+            fmt_f32(self.source_placement.translation.y),
+            fmt_f32(self.source_placement.rotation)
+        ));
+        for (i, read) in self.pre.pairs.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            push_pair_read(&mut out, read);
+        }
+        out.push_str("], \"corrections\": [");
+        for (i, c) in self.corrections.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            out.push_str("{\"name\": ");
+            push_json_string(&mut out, &c.name);
+            out.push_str(&format!(
+                ", \"psd_weight\": {}, \"dent_mm\": {}, \"envelope_excess_mm\": {}, \"pushout_mm\": {}, \"correction_capped\": {}}}",
+                fmt_f32(c.psd_weight),
+                fmt_f32(c.dent_mm),
+                fmt_f32(c.envelope_excess_mm),
+                fmt_f32(c.pushout_mm),
+                c.correction_capped
+            ));
+        }
+        out.push_str("], \"post\": [");
+        for (i, read) in self.post.pairs.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            push_pair_read(&mut out, read);
+        }
+        out.push_str("]}\n");
+        out.into_bytes()
+    }
+}
+
+/// The scene-level two-body solve: two evaluators plus the
+/// resolved scene, stepped on the fixed step. One tick drives
+/// both evaluators' frames from the caller's per-tick parameter
+/// sets, ends both frames, then resolves contacts in
+/// declaration order (PSD compliance, then residual push-out),
+/// then exposes the tick's instrument reads.
+///
+/// Per-tick drive format (the contract lane C's clip pair
+/// targets): for each rig, a slice of `(parameter name,
+/// value)` pairs — exactly the evaluator's `set_param` surface
+/// (`begin_frame` resets to defaults first, so a tick's slice
+/// is the frame's complete non-default drive; an unknown name
+/// refuses with the evaluator's TRG-EVAL-001 and the tick does
+/// not count). Placement staging between ticks is the caller's
+/// through `set_placements` / `set_source_placement`; the solve
+/// itself only ever translates the SOURCE placement.
+pub struct TwoBodySim {
+    source: Evaluator,
+    receiving: Evaluator,
+    resolved: Vec<ResolvedContactPair>,
+    placements: [Placement; 2],
+    tick: u64,
+    history: Vec<TickReport>,
+}
+
+impl TwoBodySim {
+    /// Build the sim: evaluators over the two puppets, the
+    /// scene resolved against them (slot + pinned-hash checks
+    /// as in `TwoBodyScene::resolve`), placements staged from
+    /// the artefact.
+    pub fn new(
+        source: Puppet,
+        receiving: Puppet,
+        scene: &TwoBodyScene,
+        source_sha256: Option<&str>,
+        receiving_sha256: Option<&str>,
+    ) -> Result<TwoBodySim, RigError> {
+        let resolved = scene.resolve(
+            SceneModelInstance {
+                slot: &scene.models[0].slot,
+                puppet: &source,
+                sha256: source_sha256,
+            },
+            SceneModelInstance {
+                slot: &scene.models[1].slot,
+                puppet: &receiving,
+                sha256: receiving_sha256,
+            },
+        )?;
+        Ok(TwoBodySim {
+            source: Evaluator::new(source),
+            receiving: Evaluator::new(receiving),
+            resolved,
+            placements: [scene.placements[0], scene.placements[1]],
+            tick: 0,
+            history: Vec::new(),
+        })
+    }
+
+    /// The resolved pairs the sim solves, declaration order.
+    pub fn resolved(&self) -> &[ResolvedContactPair] {
+        &self.resolved
+    }
+
+    /// Current placements (source first).
+    pub fn placements(&self) -> [Placement; 2] {
+        self.placements
+    }
+
+    /// Stage both placements (caller staging between ticks).
+    pub fn set_placements(&mut self, placements: [Placement; 2]) {
+        self.placements = placements;
+    }
+
+    /// Stage the source placement only.
+    pub fn set_source_placement(&mut self, placement: Placement) {
+        self.placements[0] = placement;
+    }
+
+    /// The source evaluator (posed state of the latest tick).
+    pub fn source(&self) -> &Evaluator {
+        &self.source
+    }
+
+    /// The receiving evaluator (posed state of the latest tick).
+    pub fn receiving(&self) -> &Evaluator {
+        &self.receiving
+    }
+
+    /// Ticks completed.
+    pub fn tick_count(&self) -> u64 {
+        self.tick
+    }
+
+    /// The instrument read of the current posed state with the
+    /// solve OFF (no dent, current placements): the before-read
+    /// a caller takes without stepping the solve.
+    pub fn measure_current(&self) -> FrameRead {
+        measure_frame(
+            &self.source,
+            &self.receiving,
+            &self.resolved,
+            self.placements,
+            &[],
+        )
+    }
+
+    /// One tick: drive both frames, end both frames on the
+    /// fixed step, resolve contacts in declaration order,
+    /// re-measure, and record the tick.
+    pub fn tick(
+        &mut self,
+        source_params: &[(&str, Vec2)],
+        receiving_params: &[(&str, Vec2)],
+    ) -> Result<TickReport, RigError> {
+        self.source.begin_frame();
+        for (name, value) in source_params {
+            self.source.set_param(name, *value)?;
+        }
+        self.receiving.begin_frame();
+        for (name, value) in receiving_params {
+            self.receiving.set_param(name, *value)?;
+        }
+        self.source.end_frame(TWO_BODY_FIXED_STEP);
+        self.receiving.end_frame(TWO_BODY_FIXED_STEP);
+
+        let zeros: Vec<f32> = vec![0.0; self.resolved.len()];
+        let pre = measure_frame(
+            &self.source,
+            &self.receiving,
+            &self.resolved,
+            self.placements,
+            &zeros,
+        );
+
+        // Resolution, declaration order, exactly
+        // CORRECTION_PASSES pass. Each pair reads its current
+        // state (earlier pairs' corrections included), splits
+        // compliance from push-out, and applies its push-out
+        // to the source placement immediately.
+        let mut dents = zeros.clone();
+        let mut corrections = Vec::with_capacity(self.resolved.len());
+        for _pass in 0..CORRECTION_PASSES {
+            for i in 0..self.resolved.len() {
+                let current = measure_pair(
+                    &self.source,
+                    &self.receiving,
+                    &self.resolved[i],
+                    self.placements,
+                    dents[i],
+                );
+                let depth_mm = current.penetration_depth_mm;
+                // (1) PSD compliance on the receiving surface.
+                let (psd_weight, dent_mm, envelope_excess_mm) = self.compliance(i, depth_mm);
+                dents[i] = dent_mm;
+                // (2) Residual push-out of the source rig.
+                let residual_mm = (depth_mm - dent_mm).max(0.0);
+                let pushout_mm = residual_mm.min(MAX_PUSHOUT_MM_PER_TICK);
+                let correction_capped = residual_mm > MAX_PUSHOUT_MM_PER_TICK;
+                if pushout_mm > 0.0 {
+                    let shift = current.normal.mul(pushout_mm);
+                    self.placements[0].translation = self.placements[0].translation.add(shift);
+                }
+                if _pass == CORRECTION_PASSES - 1 {
+                    corrections.push(PairCorrection {
+                        name: self.resolved[i].pair.name.clone(),
+                        psd_weight,
+                        dent_mm,
+                        envelope_excess_mm,
+                        pushout_mm,
+                        correction_capped,
+                    });
+                }
+            }
+        }
+
+        let post = measure_frame(
+            &self.source,
+            &self.receiving,
+            &self.resolved,
+            self.placements,
+            &dents,
+        );
+        let report = TickReport {
+            tick: self.tick,
+            pre,
+            corrections,
+            post,
+            source_placement: self.placements[0],
+        };
+        self.tick += 1;
+        self.history.push(report.clone());
+        Ok(report)
+    }
+
+    /// The PSD compliance leg for one pair at one measured
+    /// depth: (weight, dent mm, envelope excess mm) from the
+    /// tranche-2 `psd_weights` law against the pair's family
+    /// envelope. No binding, no region, or no link reads
+    /// exactly (0, 0, 0) — the whole correction falls to
+    /// push-out and the dent is reported as 0, never an error.
+    fn compliance(&self, pair_index: usize, depth_mm: f32) -> (f32, f32, f32) {
+        let resolved = &self.resolved[pair_index];
+        let Some(region_index) = resolved.psd_region else {
+            return (0.0, 0.0, 0.0);
+        };
+        let Some(decl) = self.receiving.model().softbody.as_ref() else {
+            return (0.0, 0.0, 0.0);
+        };
+        let Some(region) = decl.regions.get(region_index) else {
+            return (0.0, 0.0, 0.0);
+        };
+        let Some(link) = region.psd.as_ref() else {
+            return (0.0, 0.0, 0.0);
+        };
+        let depth_m = depth_mm / 1000.0;
+        let (press_depth_m, seat_depth_m, envelope_mm) =
+            match resolved.pair.psd.as_ref().map(|b| b.family) {
+                Some(PsdFamily::Press) => (depth_m, 0.0, link.press_max_depth_m * 1000.0),
+                Some(PsdFamily::Seat) => (0.0, depth_m, link.seat_max_depth_m * 1000.0),
+                None => return (0.0, 0.0, 0.0),
+            };
+        let (press_weight, seat_weight, excess_mm) =
+            psd_weights(Some(link), press_depth_m, seat_depth_m);
+        let weight = match resolved.pair.psd.as_ref().map(|b| b.family) {
+            Some(PsdFamily::Press) => press_weight,
+            Some(PsdFamily::Seat) => seat_weight,
+            None => 0.0,
+        };
+        // dent = weight * envelope, evaluated in its exact
+        // form: in envelope the weight law gives depth itself,
+        // saturated it gives the envelope. (The literal product
+        // weight * envelope_mm carries a float residue against
+        // depth that would leak into the push-out leg.)
+        let dent_mm = if depth_mm <= envelope_mm {
+            depth_mm
+        } else {
+            envelope_mm
+        };
+        (weight, dent_mm, excess_mm)
+    }
+
+    /// Every tick record so far, in tick order.
+    pub fn history(&self) -> &[TickReport] {
+        &self.history
+    }
+
+    /// The run report over the post-correction reads of every
+    /// tick so far (the after-read series).
+    pub fn run_report(&self) -> RunReport {
+        RunReport::from_frames(self.history.iter().map(|t| t.post.clone()).collect())
+    }
+
+    /// Deterministic bytes of the full tick history: the
+    /// twin-run digest source (byte-identical across twin runs
+    /// of the same drive).
+    pub fn history_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for tick in &self.history {
+            out.extend_from_slice(&tick.to_bytes());
+        }
+        out
+    }
+
+    /// SHA-256 of `history_bytes`.
+    pub fn history_digest(&self) -> String {
+        sha256_hex(&self.history_bytes())
+    }
+}
