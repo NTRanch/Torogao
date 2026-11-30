@@ -153,12 +153,16 @@ frames; a missing or mis-sized tangent reads as zeros);
 quaternion Hermite results are renormalized; linear
 quaternion segments slerp; outside the keyed span the end
 values hold. Refusals are typed `TG-CLIP-EVAL-*`. The viewer
-keeps its own copy until a later adoption ruling. Known
-divergence, recorded 2026-11-29: the ported reader requires
-a `loop` object and refuses the spec-valid `loop: null`
-documents the validator accepts (including the fac, minimal,
-and pose goldens below and the estate's frozen HV and combat
-clips); closing it is a ruling, not a port fix. The
+keeps its own copy until a later adoption ruling.
+Divergence closed by Owner ruling, 2026-11-30: the ported
+reader required a `loop` object and refused the spec-valid
+`loop: null` documents the validator accepts; the evaluator
+now accepts `null` (or an absent `loop`) as a non-looping
+clip — playback clamps into the clip range and holds at
+its end (play-once, clamp-and-hold;
+`Clip2::effective_frame`) — and refuses a non-object `loop`
+or one naming no non-empty sub-range of the clip range.
+The trial viewer's own copy still requires the object. The
 evaluator's parse bounds are the `CLIP_EVAL_*` constants in
 `limits.rs` and differ from the validator's on purpose — the
 evaluator reads documents the strict validator may refuse.

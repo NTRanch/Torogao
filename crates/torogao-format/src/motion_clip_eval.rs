@@ -29,13 +29,22 @@
 //!   behaviour: the census reports the modes present, so an
 //!   unknown mode is visible, never silent).
 //!
-//! The one deliberate difference from the source is the error
-//! surface: refusals are this crate's typed errors
-//! (`TG-CLIP-EVAL-*` codes) instead of the viewer's
-//! `TrialError`, one code per refusal condition the source
-//! checks, in the source's check order. The trial viewer
-//! keeps its own copy of the evaluator until a later adoption
-//! ruling; nothing in the viewer changes here.
+//! The deliberate differences from the source are the error
+//! surface and the loop semantics. Refusals are this crate's
+//! typed errors (`TG-CLIP-EVAL-*` codes) instead of the
+//! viewer's `TrialError`, one code per refusal condition, in
+//! the source's check order. And where the source reader
+//! requires a `loop` object — refusing the spec-valid
+//! `loop: null` documents the validator accepts — this
+//! evaluator, by Owner ruling (2026-11-30), accepts `null`
+//! (or an absent `loop`) as a non-looping clip: the playhead
+//! clamps into the clip range and holds at its end
+//! (play-once, clamp-and-hold), matching the validator,
+//! FORMATS.md, and the lumen SFW sibling's evaluator. A
+//! present loop object must name a non-empty sub-range of
+//! the clip range. The trial viewer keeps its own copy of
+//! the evaluator until a later adoption ruling; nothing in
+//! the viewer changes here.
 //!
 //! The quaternion arithmetic is replicated
 //! operation-for-operation from `torogao-render3d`'s
@@ -345,8 +354,10 @@ pub struct Clip2 {
     pub rate: Rate,
     /// Full frame range.
     pub range: FrameRange,
-    /// Loop range (playback wraps inside it).
-    pub loop_range: FrameRange,
+    /// Loop range when the clip loops (playback wraps
+    /// inside it); `None` plays the range once and holds at
+    /// its end.
+    pub loop_range: Option<FrameRange>,
     /// Rig hierarchy hash the clip was frozen against.
     pub rig: String,
     /// Channels in file order.
@@ -377,6 +388,28 @@ impl Clip2 {
             .filter(|c| c.target.kind == TargetKind::Parameter)
             .count()
     }
+
+    /// The frame a playhead at fractional frame `t`
+    /// evaluates: with a loop range, a playhead past the
+    /// loop end wraps back into the loop; without one, the
+    /// playhead clamps into the clip range and holds at its
+    /// end — play-once, clamp-and-hold (Owner ruling
+    /// 2026-11-30; the lumen sibling's `effective_frame`
+    /// semantics at this module's fractional frames).
+    #[must_use]
+    pub fn effective_frame(&self, t: f64) -> f64 {
+        if let Some(loop_range) = self.loop_range {
+            let start = loop_range.start as f64;
+            let end = loop_range.end as f64;
+            if t > end && end > start {
+                return start + (t - start).rem_euclid(end - start);
+            }
+            if (start..=end).contains(&t) {
+                return t;
+            }
+        }
+        t.clamp(self.range.start as f64, self.range.end as f64)
+    }
 }
 
 #[derive(Deserialize)]
@@ -385,8 +418,13 @@ struct ClipDoc {
     name: String,
     rate: RateDoc,
     range: RangeDoc,
+    /// The `loop` field, staged raw: `null` and absent are
+    /// both legal (a non-looping clip), so resolution waits
+    /// for `parse_loop_range`, which refuses a non-object
+    /// value with its own typed code instead of collapsing
+    /// it into the JSON parse error.
     #[serde(rename = "loop")]
-    loop_range: RangeDoc,
+    loop_raw: Option<serde_json::Value>,
     rig: String,
     channels: Vec<ChannelDoc>,
 }
@@ -523,13 +561,50 @@ fn parse_channel(doc: ChannelDoc, index: usize) -> ClipEvalResult<Channel> {
     })
 }
 
+/// Resolve a document's staged `loop` field: absent or
+/// `null` names a non-looping clip (`Ok(None)`); an object
+/// names the loop range, which must be a non-empty
+/// sub-range of the clip range; any other value refuses.
+/// A malformed loop object collapses to the parse code,
+/// like every other serde shape failure in this reader.
+/// (The validator's codes for these two conditions are
+/// `TG-CLIP-WRONG-TYPE` and `TG-CLIP-LOOP-RANGE`; this
+/// module's vocabulary is the `TG-CLIP-EVAL-*` family.)
+fn parse_loop_range(
+    raw: Option<serde_json::Value>,
+    range: &RangeDoc,
+) -> ClipEvalResult<Option<FrameRange>> {
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    if !raw.is_object() {
+        return refuse(
+            "TG-CLIP-EVAL-LOOP-TYPE",
+            "clip loop is neither an object nor null",
+        );
+    }
+    let parsed: RangeDoc = serde_json::from_value(raw)
+        .map_err(|e| TorogaoError::new("TG-CLIP-EVAL-NOT-JSON", format!("clip JSON: {e}")))?;
+    if parsed.start < range.start || parsed.end > range.end || parsed.start >= parsed.end {
+        return refuse(
+            "TG-CLIP-EVAL-RANGE",
+            "clip loop range is not a non-empty sub-range of the clip range",
+        );
+    }
+    Ok(Some(FrameRange {
+        start: parsed.start,
+        end: parsed.end,
+    }))
+}
+
 /// Parse a /2 clip document from bytes.
 ///
 /// # Errors
 /// Typed [`ClipEvalError`] on oversize input, malformed JSON,
-/// a zero rate denominator, inverted ranges, unknown target
-/// kinds, empty or non-ascending key lists, or counts beyond
-/// the module bounds. The `format` string is NOT refused
+/// a zero rate denominator, inverted ranges, a non-object or
+/// out-of-range `loop`, unknown target kinds, empty or
+/// non-ascending key lists, or counts beyond the module
+/// bounds. The `format` string is NOT refused
 /// here — the census reports it and the binding layer
 /// refuses playback, so a foreign document stays inspectable.
 pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
@@ -547,9 +622,10 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
     if doc.rate.den == 0 {
         return refuse("TG-CLIP-EVAL-RATE", "clip rate denominator is zero");
     }
-    if doc.range.end < doc.range.start || doc.loop_range.end < doc.loop_range.start {
-        return refuse("TG-CLIP-EVAL-RANGE", "clip range or loop range is inverted");
+    if doc.range.end < doc.range.start {
+        return refuse("TG-CLIP-EVAL-RANGE", "clip range is inverted");
     }
+    let loop_range = parse_loop_range(doc.loop_raw, &doc.range)?;
     if doc.channels.len() > CLIP_EVAL_CHANNELS_MAX {
         return refuse(
             "TG-CLIP-EVAL-TOO-MANY-CHANNELS",
@@ -581,10 +657,7 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
             start: doc.range.start,
             end: doc.range.end,
         },
-        loop_range: FrameRange {
-            start: doc.loop_range.start,
-            end: doc.loop_range.end,
-        },
+        loop_range,
         rig: doc.rig,
         channels,
     })
@@ -885,5 +958,123 @@ mod tests {
         }
         let err = parse_clip2(&doc(&chan_json(&keys))).expect_err("must refuse");
         assert_eq!(err.code(), "TG-CLIP-EVAL-TOO-MANY-KEYS");
+    }
+
+    fn doc_with_loop(loop_json: &str) -> Vec<u8> {
+        String::from_utf8(doc(&chan_json(
+            "{\"frame\":0,\"interp\":\"step\",\"value\":1}",
+        )))
+        .expect("utf8")
+        .replace(
+            "\"loop\":{\"start\":0,\"end\":10}",
+            &format!("\"loop\":{loop_json}"),
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn parse_accepts_a_null_loop() {
+        let clip = parse_clip2(&doc_with_loop("null")).expect("null loop parses");
+        assert_eq!(clip.loop_range, None);
+        assert_eq!(clip.range, FrameRange { start: 0, end: 10 });
+        assert_eq!(clip.channels[0].sample(0.0), vec![1.0]);
+    }
+
+    #[test]
+    fn parse_accepts_an_absent_loop() {
+        let text = String::from_utf8(doc(&chan_json(
+            "{\"frame\":0,\"interp\":\"step\",\"value\":1}",
+        )))
+        .expect("utf8")
+        .replace("\"loop\":{\"start\":0,\"end\":10},", "");
+        let clip = parse_clip2(text.as_bytes()).expect("absent loop parses");
+        assert_eq!(clip.loop_range, None);
+    }
+
+    #[test]
+    fn parse_reads_a_loop_object() {
+        let bytes = doc(&chan_json("{\"frame\":0,\"interp\":\"step\",\"value\":1}"));
+        let clip = parse_clip2(&bytes).expect("parse");
+        assert_eq!(clip.loop_range, Some(FrameRange { start: 0, end: 10 }));
+    }
+
+    #[test]
+    fn refuse_non_object_loop_values() {
+        for value in ["5", "\"x\"", "[0,10]", "true"] {
+            let err = parse_clip2(&doc_with_loop(value)).expect_err("must refuse");
+            assert_eq!(err.code(), "TG-CLIP-EVAL-LOOP-TYPE", "loop {value}");
+        }
+    }
+
+    #[test]
+    fn refuse_loop_outside_the_clip_range() {
+        // Past the range end, before the range start, empty,
+        // and inverted: none names a non-empty sub-range.
+        for value in [
+            "{\"start\":0,\"end\":11}",
+            "{\"start\":-1,\"end\":5}",
+            "{\"start\":5,\"end\":5}",
+            "{\"start\":8,\"end\":3}",
+        ] {
+            let err = parse_clip2(&doc_with_loop(value)).expect_err("must refuse");
+            assert_eq!(err.code(), "TG-CLIP-EVAL-RANGE", "loop {value}");
+        }
+    }
+
+    #[test]
+    fn refuse_malformed_loop_object_as_not_json() {
+        for value in ["{\"start\":0}", "{\"start\":\"0\",\"end\":10}"] {
+            let err = parse_clip2(&doc_with_loop(value)).expect_err("must refuse");
+            assert_eq!(err.code(), "TG-CLIP-EVAL-NOT-JSON", "loop {value}");
+        }
+    }
+
+    #[test]
+    fn effective_frame_clamps_and_holds_without_a_loop() {
+        let clip = parse_clip2(&doc_with_loop("null")).expect("parse");
+        assert_eq!(clip.effective_frame(-3.0), 0.0);
+        assert_eq!(clip.effective_frame(4.5), 4.5);
+        assert_eq!(clip.effective_frame(10.0), 10.0);
+        assert_eq!(clip.effective_frame(250.0), 10.0);
+    }
+
+    #[test]
+    fn effective_frame_wraps_inside_a_loop() {
+        let bytes = doc(&chan_json("{\"frame\":0,\"interp\":\"step\",\"value\":1}"));
+        let clip = parse_clip2(&bytes).expect("parse");
+        assert_eq!(clip.effective_frame(7.5), 7.5);
+        assert_eq!(clip.effective_frame(10.0), 10.0);
+        assert_eq!(clip.effective_frame(13.0), 3.0);
+        assert_eq!(clip.effective_frame(25.0), 5.0);
+    }
+
+    #[test]
+    fn null_loop_clip_holds_its_final_pose_past_the_end() {
+        // The 2026-11-30 ruling in gate form: a non-looping
+        // clip evaluated past its end holds the range-end
+        // pose. The looped twin of the same document is the
+        // differing-input control — it wraps instead of
+        // holding, which proves the hold comes from the null
+        // loop's clamp, not from the sampler's end hold.
+        let keys = "{\"frame\":0,\"interp\":\"linear\",\"value\":0},\
+                    {\"frame\":10,\"interp\":\"step\",\"value\":2}";
+        let text = String::from_utf8(doc(&chan_json(keys))).expect("utf8");
+        let null_text = text.replace("\"loop\":{\"start\":0,\"end\":10}", "\"loop\":null");
+        let clip = parse_clip2(null_text.as_bytes()).expect("null loop parses");
+        assert_eq!(clip.loop_range, None);
+        let end_pose = clip.channels[0].sample(clip.effective_frame(10.0));
+        assert_eq!(end_pose, vec![2.0]);
+        for t in [10.5, 37.5, 1000.0] {
+            assert_eq!(
+                clip.channels[0].sample(clip.effective_frame(t)),
+                end_pose,
+                "t={t}"
+            );
+        }
+        let looping = parse_clip2(text.as_bytes()).expect("loop parses");
+        assert_eq!(looping.loop_range, Some(FrameRange { start: 0, end: 10 }));
+        let wrapped = looping.channels[0].sample(looping.effective_frame(37.5));
+        assert_eq!(wrapped, vec![1.5]);
+        assert_ne!(wrapped, end_pose);
     }
 }
