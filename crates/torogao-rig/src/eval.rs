@@ -404,10 +404,21 @@ impl Evaluator {
                         extractor.set_garment_amplitude(amplitude);
                     }
                     let event_magnitude = self.reaction_event_magnitude;
-                    let signal: Option<ReactionSignal> = self
-                        .reaction_signals
+                    // F4 production extraction: transport-
+                    // compensated, against the FK tips of the
+                    // same posed matrices the sim just stepped
+                    // with (self.absolute is that pose).
+                    let fk_tips = self
+                        .model
+                        .softbody
                         .as_ref()
-                        .map(|extractor| extractor.extract(sim, event_magnitude, false));
+                        .map(|decl| crate::reaction::fk_tips_of(decl, &self.absolute));
+                    let signal: Option<ReactionSignal> = match (&self.reaction_signals, &fk_tips) {
+                        (Some(extractor), Some(fk)) => {
+                            Some(extractor.extract_with_fk_tips(sim, event_magnitude, false, fk))
+                        }
+                        _ => None,
+                    };
                     let tick = self.reaction_tick;
                     let output = match (&mut self.reaction, signal) {
                         (Some(engine), Some(signal)) => Some(engine.step(tick, &signal)),

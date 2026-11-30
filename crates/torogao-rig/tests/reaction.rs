@@ -14,7 +14,7 @@ use torogao_rig::model::{
 use torogao_rig::reaction::{
     CALIBRATION_TICKS, CH_ARCH, CH_EYE_CLOSE, CHANNEL_COUNT, ProceduralEngine, ReactionEngine,
     ReactionSignal, RestBaseline, SignalExtractor, SpineClip, SurfaceEngine, calibrate_rest,
-    rest_max_abs_output, surface_rest_max_abs_output,
+    fk_tips_of, rest_max_abs_output, surface_rest_max_abs_output,
 };
 use torogao_rig::softbody::{
     JointRest, NodeInfo, SoftbodySim, parse_softbody_payload, resolve_softbody,
@@ -589,4 +589,155 @@ fn evaluator_reaction_waits_for_calibration() {
     ev.begin_frame();
     ev.end_frame(1.0 / 60.0);
     assert!(ev.reaction_output().is_some());
+}
+
+// ----------------------------------------------------------------
+// F4: transport-compensated extraction (adoption, 2026-11-30)
+// ----------------------------------------------------------------
+
+#[test]
+fn compensated_extraction_is_bit_identical_on_a_static_pose() {
+    // The F4 no-op property the static-carrier records gate
+    // on: FK tips at the rest pose are the rest tips, so the
+    // compensated and rest-relative signals agree bit-for-bit
+    // through a stepped run with an impulse.
+    let (infos, rests) = f2_skeleton();
+    let mut region = SoftbodyRegion {
+        name: "breast_l".to_owned(),
+        kind: RegionKind::Breast,
+        chains: vec![SoftbodyChain {
+            name: "breast_l_chain".to_owned(),
+            joints: vec![1, 2],
+            end_offset: Vec3::new(0.0, -0.04, 0.0),
+        }],
+        params: RegionKind::Breast.default_params(),
+        stiffness_curve: None,
+        drag_curve: None,
+        collider_groups: Vec::new(),
+        size_norm: 0.5,
+        firmness: 0.5,
+        psd: None,
+    };
+    region.collider_groups = Vec::new();
+    let mut decl = SoftbodyDecl {
+        regions: vec![region],
+        collider_groups: Vec::new(),
+        garments: Vec::new(),
+        impulse_profiles: vec![torogao_rig::model::ImpulseProfile {
+            name: "spank".to_owned(),
+            targets: vec![torogao_rig::model::ImpulseTarget {
+                region: Some(0),
+                region_kind: None,
+                scale: 1.0,
+            }],
+            dent: Vec::new(),
+        }],
+        lactation: None,
+        reaction: None,
+    };
+    decl.impulse_profiles.shrink_to_fit();
+    let mut sim = SoftbodySim::new(decl.clone(), &infos, &|node| rests[node]);
+    let extractor = SignalExtractor::new(&sim);
+    let world = f2_world();
+    // fk_tips_of takes FULL per-node world matrices (the
+    // sim's step takes parent matrices and FKs the chain
+    // itself; the two conventions meet in the sim's rest
+    // data). J2's full rest world carries its -0.05 offset.
+    let full_world = vec![
+        Mat4::IDENTITY,
+        Mat4::IDENTITY,
+        Mat4::from_translation(Vec3::new(0.0, -0.05, 0.0)),
+    ];
+    let fk = fk_tips_of(&decl, &full_world);
+    for tick in 0..240 {
+        if tick == 60 {
+            sim.queue_impulse(0, Vec3::new(0.0, 0.35, 0.94), 2.5);
+        }
+        sim.step(&world);
+        let control = extractor.extract(&sim, 0.0, false);
+        let compensated = extractor.extract_with_fk_tips(&sim, 0.0, false, &fk);
+        assert_eq!(
+            control, compensated,
+            "static-pose extractions diverged at tick {tick}"
+        );
+    }
+}
+
+#[test]
+fn compensated_extraction_ignores_skeletal_transport() {
+    // Pose the whole skeleton 0.5 m to the side: the
+    // rest-relative signal reads the transport (~0.5 m);
+    // the compensated signal reads only tissue lag (the
+    // chain's own dynamics, an order of magnitude smaller).
+    let (infos, rests) = f2_skeleton();
+    let region = SoftbodyRegion {
+        name: "breast_l".to_owned(),
+        kind: RegionKind::Breast,
+        chains: vec![SoftbodyChain {
+            name: "breast_l_chain".to_owned(),
+            joints: vec![1, 2],
+            end_offset: Vec3::new(0.0, -0.04, 0.0),
+        }],
+        params: RegionKind::Breast.default_params(),
+        stiffness_curve: None,
+        drag_curve: None,
+        collider_groups: Vec::new(),
+        size_norm: 0.5,
+        firmness: 0.5,
+        psd: None,
+    };
+    let decl = SoftbodyDecl {
+        regions: vec![region],
+        collider_groups: Vec::new(),
+        garments: Vec::new(),
+        impulse_profiles: Vec::new(),
+        lactation: None,
+        reaction: None,
+    };
+    let mut sim = SoftbodySim::new(decl.clone(), &infos, &|node| rests[node]);
+    let extractor = SignalExtractor::new(&sim);
+    let moved = vec![
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::IDENTITY,
+        Mat4::IDENTITY,
+    ];
+    // Full per-node worlds under the same transport (see
+    // the static test's note on the two conventions).
+    let full_moved = vec![
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)),
+        Mat4::from_translation(Vec3::new(0.5, -0.05, 0.0)),
+    ];
+    let fk = fk_tips_of(&decl, &full_moved);
+    let mut control_max = 0.0f64;
+    let mut compensated_max = 0.0f64;
+    let mut compensated_settled = 0.0f64;
+    for tick in 0..240 {
+        sim.step(&moved);
+        control_max = control_max.max(extractor.extract(&sim, 0.0, false).tip_disp_m);
+        let compensated = extractor
+            .extract_with_fk_tips(&sim, 0.0, false, &fk)
+            .tip_disp_m;
+        compensated_max = compensated_max.max(compensated);
+        if tick >= 180 {
+            compensated_settled = compensated_settled.max(compensated);
+        }
+    }
+    assert!(
+        control_max > 0.45,
+        "control path must read the transport: {control_max}"
+    );
+    // The compensated path reads only the step transient's
+    // genuine lag (the tip really is displaced from the
+    // posed skeleton while it catches up — a fraction of
+    // the transport, decaying), and once settled it reads
+    // no transport at all.
+    assert!(
+        compensated_max < control_max / 4.0,
+        "compensated peak {compensated_max} vs control {control_max}"
+    );
+    assert!(
+        compensated_settled < 0.005,
+        "settled compensated signal must be transport-free: {compensated_settled}"
+    );
 }
