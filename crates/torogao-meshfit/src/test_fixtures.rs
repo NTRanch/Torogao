@@ -614,6 +614,78 @@ pub fn synthetic_base_glb() -> Vec<u8> {
     .to_bytes()
 }
 
+/// A single-part canonical base (TG-3 regression control,
+/// 2026-11-29): the same 65-joint skeleton and ring-box body as
+/// [`synthetic_base_glb`], but the figure is ONE skinned part
+/// and the 28 canonical expressions live on that part itself.
+/// A pipeline run on this base must produce exactly the export
+/// the pre-TG-3 single-part code produced — byte for byte —
+/// because there is no second part for the multi-part export
+/// to carry.
+pub fn synthetic_single_part_base_glb() -> Vec<u8> {
+    let height = 1.75f32;
+    let joint_positions = canonical_joint_positions(height);
+    let (body_positions, body_indices) = ring_box(0.40, height, 0.25, 9);
+    let body_joints: Vec<[u16; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).0)
+        .collect();
+    let body_weights: Vec<[f32; 4]> = body_positions
+        .iter()
+        .map(|p| weight_row(p[1], p[0]).1)
+        .collect();
+    let body_morphs: Vec<Vec<[f32; 3]>> = CANONICAL_EXPRESSIONS
+        .iter()
+        .enumerate()
+        .map(|(slot, _)| vec![[0.0, 0.002 * (slot as f32 + 1.0), 0.0]; body_positions.len()])
+        .collect();
+
+    let mut sink = BinSink::new();
+    let body_pos = sink.accessor_vec3(&body_positions);
+    let body_joints_acc = sink.accessor_vec4_u16(&body_joints);
+    let body_weights_acc = sink.accessor_vec4_f32(&body_weights);
+    let body_idx = sink.accessor_indices(&body_indices);
+    let mut body_targets = Vec::new();
+    for deltas in &body_morphs {
+        body_targets.push(json!({ "POSITION": sink.accessor_vec3(deltas) }));
+    }
+    let ibm = sink.accessor_mat4(&inverse_bind(&joint_positions));
+
+    let mut nodes = joint_nodes(&joint_positions);
+    let body_node = nodes.len();
+    nodes.push(json!({ "name": "body", "mesh": 0, "skin": 0 }));
+
+    let bin_length = sink.bin().len();
+    let document = json!({
+        "asset": {"version": "2.0", "generator": "torogao-meshfit fixtures"},
+        "scene": 0,
+        "scenes": [{ "nodes": [0, body_node] }],
+        "nodes": nodes,
+        "meshes": [
+            { "name": "body", "primitives": [{
+                "attributes": {
+                    "POSITION": body_pos, "JOINTS_0": body_joints_acc, "WEIGHTS_0": body_weights_acc
+                },
+                "indices": body_idx,
+                "targets": body_targets
+            }], "extras": { "targetNames": CANONICAL_EXPRESSIONS } }
+        ],
+        "skins": [{
+            "joints": (0..CANONICAL_JOINTS.len()).collect::<Vec<usize>>(),
+            "inverseBindMatrices": ibm,
+            "skeleton": 0
+        }],
+        "buffers": [{ "byteLength": bin_length.div_ceil(4) * 4 }],
+        "bufferViews": sink.buffer_views(),
+        "accessors": sink.accessors()
+    });
+    GlbDocument {
+        json: document,
+        bin: sink.bin().to_vec(),
+    }
+    .to_bytes()
+}
+
 /// The synthetic donor GLB: generator-style output — unskinned,
 /// two parts (body ring-box, hair box), no skeleton, no morphs.
 /// Slightly larger than the synthetic base, as a generator's
