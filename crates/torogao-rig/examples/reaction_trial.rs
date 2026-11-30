@@ -26,6 +26,18 @@
 //! arm/scenario. Deterministic: fixed step, no wall-clock inputs
 //! to the generators; twin runs are byte-compared over the full
 //! f64 channel trajectories.
+//!
+//! Post-trial fix (2026-11-29, Owner: "lets address the fixable
+//! defect"): the trial found arm B never recovering — its drive
+//! read tip displacement with no deadband, so the substrate's
+//! resting gravity sag held a permanent arousal floor. Arm B's
+//! input conditioning now subtracts a per-signal REST BASELINE
+//! before the drive gains: the baseline is measured in-session
+//! from a no-event calibration run of the same substrate on the
+//! same carrier (settled-window maximum per signal), and any
+//! input at or below its rest reading contributes zero drive.
+//! The baseline conditions the signals, not the girl — both
+//! profiles share it. Arm C is untouched.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -172,18 +184,31 @@ fn tier_of(arousal: f64, tiers: &[f64]) -> f64 {
 // Arm B: procedural-first state engine
 // ----------------------------------------------------------------
 
+/// Per-signal rest offsets for arm B's input conditioning,
+/// measured from a no-event calibration run of the substrate on
+/// the same carrier (see `calibrate_rest`). A signal at or below
+/// its rest offset contributes zero drive: the carrier's resting
+/// state (gravity sag, seat-plane rest dent) is not a stimulus.
+#[derive(Clone, Copy, Default)]
+struct RestBaseline {
+    tip_disp_m: f64,
+    dent_weight: f64,
+}
+
 struct EngineB {
     arousal: f64,
     shock: f64,
     tiers: Vec<f64>,
+    rest: RestBaseline,
 }
 
 impl EngineB {
-    fn new(tiers: &[f64]) -> Self {
+    fn new(tiers: &[f64], rest: RestBaseline) -> Self {
         Self {
             arousal: 0.0,
             shock: 0.0,
             tiers: tiers.to_vec(),
+            rest,
         }
     }
 
@@ -191,9 +216,13 @@ impl EngineB {
         let event_norm = clamp01(sig.event_magnitude / 3.5)
             * p.sensitivity
             * (0.45 + 0.55 * sig.garment_amplitude);
+        // Deadband: subtract the measured rest offsets before the
+        // drive gains, so resting sag/dent hold no arousal floor.
+        let dent_excess = (sig.dent_weight - self.rest.dent_weight).max(0.0);
+        let tip_excess_m = (sig.tip_disp_m - self.rest.tip_disp_m).max(0.0);
         let drive = event_norm
-            .max(clamp01(sig.dent_weight * 1.2))
-            .max(clamp01(sig.tip_disp_m / 0.06))
+            .max(clamp01(dent_excess * 1.2))
+            .max(clamp01(tip_excess_m / 0.06))
             .max(if sig.contact_state { 0.25 } else { 0.0 });
         // Shock: instant attack from events, exponential decay.
         let shock_decay = (-DT / 0.45).exp();
@@ -648,6 +677,74 @@ fn build_scenarios(carrier: &Carrier) -> Vec<Scenario> {
     ]
 }
 
+const REST_CALIBRATION_TICKS: usize = 240;
+const REST_SETTLED_WINDOW: usize = 60;
+
+/// Measure the carrier's resting signal state: run the substrate
+/// with no events, no garment changes and no contact window, and
+/// take the settled window's per-signal MAXIMUM as the deadband
+/// offset (maximum, not mean — the offset must cover the whole
+/// settled envelope, or the envelope's peaks still drive).
+/// Deterministic: same sim, same carrier, no wall-clock inputs,
+/// so twin runs calibrate identically.
+fn calibrate_rest(carrier: &Carrier) -> (RestBaseline, serde_json::Value) {
+    let run = run_substrate(
+        carrier,
+        "rest_calibration",
+        REST_CALIBRATION_TICKS,
+        &[],
+        &[],
+        None,
+    );
+    let settled = &run.signals[REST_CALIBRATION_TICKS - REST_SETTLED_WINDOW..];
+    let mut tip_max = 0.0f64;
+    let mut dent_max = 0.0f64;
+    let mut tip_sum = 0.0f64;
+    let mut dent_sum = 0.0f64;
+    let mut contact_seen = false;
+    for sig in settled {
+        tip_max = tip_max.max(sig.tip_disp_m);
+        dent_max = dent_max.max(sig.dent_weight);
+        tip_sum += sig.tip_disp_m;
+        dent_sum += sig.dent_weight;
+        contact_seen |= sig.contact_state;
+    }
+    let n = settled.len() as f64;
+    let rest = RestBaseline {
+        tip_disp_m: tip_max,
+        dent_weight: dent_max,
+    };
+    // Self-check: with this baseline, the settled rest signals
+    // must produce exactly zero output from arm B — the arousal
+    // floor is the defect being cured, so the calibration
+    // certifies its own cure on the signals it measured.
+    let mut engine = EngineB::new(&carrier.tiers, rest);
+    let mut rest_max_abs = 0.0f64;
+    for (tick, sig) in settled.iter().enumerate() {
+        let out = engine.step(tick, sig, &PROFILE_PRIMARY);
+        for value in out {
+            rest_max_abs = rest_max_abs.max(value.abs());
+        }
+    }
+    let report = serde_json::json!({
+        "calibration_ticks": REST_CALIBRATION_TICKS,
+        "settled_window_ticks": REST_SETTLED_WINDOW,
+        "tip_disp_m": {
+            "settled_mean": tip_sum / n,
+            "settled_max_deadband": rest.tip_disp_m,
+        },
+        "dent_weight": {
+            "settled_mean": dent_sum / n,
+            "settled_max_deadband": rest.dent_weight,
+        },
+        "contact_state_seen_in_settled_window": contact_seen,
+        "arm_b_max_abs_output_at_rest": rest_max_abs,
+        "rule": "arm B drive terms use (signal - deadband).max(0) before their gains; \
+                 inputs at or below the resting reading contribute zero drive",
+    });
+    (rest, report)
+}
+
 // ----------------------------------------------------------------
 // Metrics
 // ----------------------------------------------------------------
@@ -741,8 +838,13 @@ fn median(values: &[Option<usize>]) -> Option<f64> {
     }
 }
 
-fn run_arm_b(scenario: &Scenario, tiers: &[f64], profile: &Profile) -> Vec<[f64; CHANNEL_COUNT]> {
-    let mut engine = EngineB::new(tiers);
+fn run_arm_b(
+    scenario: &Scenario,
+    tiers: &[f64],
+    rest: RestBaseline,
+    profile: &Profile,
+) -> Vec<[f64; CHANNEL_COUNT]> {
+    let mut engine = EngineB::new(tiers, rest);
     scenario
         .signals
         .iter()
@@ -907,18 +1009,25 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let scenarios = build_scenarios(&carrier);
+    let (rest_baseline, rest_report) = calibrate_rest(&carrier);
     let mut report = serde_json::json!({
         "carrier": glb_path,
         "dt_s": DT,
         "channels": CHANNEL_NAMES,
+        "rest_baseline": rest_report,
         "scenarios": {},
     });
     for scenario in &scenarios {
-        let traj_b = run_arm_b(scenario, &carrier.tiers, &PROFILE_PRIMARY);
-        let traj_b_twin = run_arm_b(scenario, &carrier.tiers, &PROFILE_PRIMARY);
+        let traj_b = run_arm_b(scenario, &carrier.tiers, rest_baseline, &PROFILE_PRIMARY);
+        let traj_b_twin = run_arm_b(scenario, &carrier.tiers, rest_baseline, &PROFILE_PRIMARY);
         let started_b = Instant::now();
         for _ in 0..BENCH_REPEATS {
-            std::hint::black_box(run_arm_b(scenario, &carrier.tiers, &PROFILE_PRIMARY));
+            std::hint::black_box(run_arm_b(
+                scenario,
+                &carrier.tiers,
+                rest_baseline,
+                &PROFILE_PRIMARY,
+            ));
         }
         let wall_b_ms = started_b.elapsed().as_secs_f64() * 1000.0 / BENCH_REPEATS as f64;
         let traj_c = run_arm_c(scenario, carrier.recoil_gain, &PROFILE_PRIMARY);
@@ -941,7 +1050,7 @@ fn main() -> ExitCode {
                 scenario, &traj_c, serialize(&traj_c) == serialize(&traj_c_twin), wall_c_ms),
         });
         if scenario.name == "scripted_spank" {
-            let alt_b = run_arm_b(scenario, &carrier.tiers, &PROFILE_ALT);
+            let alt_b = run_arm_b(scenario, &carrier.tiers, rest_baseline, &PROFILE_ALT);
             let alt_c = run_arm_c(scenario, carrier.recoil_gain, &PROFILE_ALT);
             entry["differentiation_alt_profile"] = serde_json::json!({
                 "arm_b_procedural_first": differentiation(&traj_b, &alt_b),
@@ -957,6 +1066,49 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
+    }
+    // Low-magnitude probe (arm B only): a single 1.0 m/s impulse —
+    // below the 2.5 m/s spank, above sag noise. Does the deadband
+    // swallow real low-intensity signal? Arm C is not run here:
+    // this probes B's input conditioning, and C's recorded
+    // scenario results stand as they were.
+    let probe = run_substrate(
+        &carrier,
+        "low_magnitude_probe",
+        240,
+        &[(0, "skirt_loose")],
+        &[(60, 1.0)],
+        None,
+    );
+    let probe_b = run_arm_b(&probe, &carrier.tiers, rest_baseline, &PROFILE_PRIMARY);
+    let probe_b_twin = run_arm_b(&probe, &carrier.tiers, rest_baseline, &PROFILE_PRIMARY);
+    let started_probe = Instant::now();
+    for _ in 0..BENCH_REPEATS {
+        std::hint::black_box(run_arm_b(
+            &probe,
+            &carrier.tiers,
+            rest_baseline,
+            &PROFILE_PRIMARY,
+        ));
+    }
+    let wall_probe_ms = started_probe.elapsed().as_secs_f64() * 1000.0 / BENCH_REPEATS as f64;
+    report["low_magnitude_probe"] = serde_json::json!({
+        "arms": "b_only",
+        "ticks": probe.ticks,
+        "events": probe.events,
+        "signal_tip_disp_max_m": probe.signals.iter().map(|s| s.tip_disp_m).fold(0.0f64, f64::max),
+        "tip_excess_over_deadband_max_m": probe
+            .signals
+            .iter()
+            .map(|s| (s.tip_disp_m - rest_baseline.tip_disp_m).max(0.0))
+            .fold(0.0f64, f64::max),
+        "arm_b_procedural_first": arm_metrics(
+            &probe, &probe_b, serialize(&probe_b) == serialize(&probe_b_twin), wall_probe_ms),
+    });
+    let probe_trace = std::path::Path::new(&trace_dir).join("trace_b_low_magnitude_probe.csv");
+    if let Err(e) = write_trace(&probe_trace, &probe_b) {
+        eprintln!("{e}");
+        return ExitCode::FAILURE;
     }
     let text = serde_json::to_string_pretty(&report).expect("serialize report");
     if let Err(e) = std::fs::write(&out_path, text) {
