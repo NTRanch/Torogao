@@ -98,7 +98,10 @@ mod tests {
         let inv = abs.inverse().expect("invertible");
         let m = skin_matrix(abs, inv);
         let p = m.transform_point2(Vec2::new(3.0, 4.0));
-        assert!((p.x - 3.0).abs() < 1e-4 && (p.y - 4.0).abs() < 1e-4, "got {p:?}");
+        assert!(
+            (p.x - 3.0).abs() < 1e-4 && (p.y - 4.0).abs() < 1e-4,
+            "got {p:?}"
+        );
     }
 
     #[test]
@@ -111,8 +114,14 @@ mod tests {
             Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0)),
         ];
         let influences = vec![
-            BoneWeight { bone: 7, weight: 0.5 },
-            BoneWeight { bone: 9, weight: 0.5 },
+            BoneWeight {
+                bone: 7,
+                weight: 0.5,
+            },
+            BoneWeight {
+                bone: 9,
+                weight: 0.5,
+            },
         ];
         let p = blend_point(&influences, &bones, &mats, Vec2::ZERO);
         assert!((p.x - 5.0).abs() < 1e-6 && p.y.abs() < 1e-6, "got {p:?}");
