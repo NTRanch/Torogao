@@ -52,6 +52,21 @@ pub const CLIP_UNIFORMS_PER_MODULE_MAX: usize = 64;
 /// Maximum op log entries in one clip.
 pub const CLIP_OP_LOG_MAX: usize = 100_000;
 
+// Motion-clip evaluator bounds (torogao-motion-clip/2): the
+// evaluator of record's own parse bounds, carried from the
+// trial viewer's clip2 reader. They differ from the
+// validator's bounds above on purpose — the evaluator reads
+// documents the strict validator may refuse, and narrowing
+// these would change which documents evaluate.
+/// Maximum evaluated clip document size, in bytes (64 MiB).
+pub const CLIP_EVAL_BYTES_MAX: usize = 67_108_864;
+/// Maximum channels in one evaluated clip.
+pub const CLIP_EVAL_CHANNELS_MAX: usize = 4096;
+/// Maximum keys across all channels in one evaluated clip.
+pub const CLIP_EVAL_KEYS_TOTAL_MAX: usize = 1_000_000;
+/// Maximum value components in one evaluated key.
+pub const CLIP_EVAL_COMPONENTS_MAX: usize = 4;
+
 // Facecurves bounds (torogao-facecurves/1, FORMATS.md).
 /// Maximum facecurves document size, in bytes (64 MiB).
 pub const FACE_BYTES_MAX: usize = 67_108_864;
