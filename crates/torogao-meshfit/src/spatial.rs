@@ -18,6 +18,19 @@ pub const POINT_COUNT_MAX: usize = 2_000_000;
 /// fallback engages.
 const RING_MAX: i32 = 48;
 
+/// Ring bound after which the search completes by exact scan
+/// instead of expanding further shells. The shell volume grows
+/// with the cube of the ring, so a query whose nearest point is
+/// many cells away — cross-frame measurement, where the query
+/// set and the grid set live in different coordinate frames —
+/// otherwise probes millions of empty cells through the hash
+/// map before the first hit can engage the early exit (the
+/// Vela factory-line M2 stall: ~48^3 shells per query, minutes
+/// per direction). The exact scan is the ground truth the ring
+/// walk approximates, merged under the same win rule, so the
+/// bound changes only the cost, never the answer.
+const RING_FALLBACK: i32 = 8;
+
 /// Nearest-neighbour index over a borrowed point set.
 pub struct PointGrid<'a> {
     points: &'a [[f32; 3]],
@@ -74,22 +87,31 @@ impl<'a> PointGrid<'a> {
                     return best.expect("best is set");
                 }
             }
-        }
-        if let Some(found) = best {
-            return found;
-        }
-        // The set's points all live farther than RING_MAX cells
-        // (sparse outlier geometry): fall back to an exact scan.
-        let mut best_index = 0u32;
-        let mut best_distance = f32::INFINITY;
-        for (index, point) in self.points.iter().enumerate() {
-            let candidate = distance(query, *point);
-            if candidate < best_distance {
-                best_distance = candidate;
-                best_index = index as u32;
+            if ring >= RING_FALLBACK {
+                break;
             }
         }
-        (best_index, best_distance)
+        // Complete by exact scan: either the set's points all
+        // live farther than the scanned rings (sparse outlier
+        // geometry), or the query is far outside the grid's
+        // frame and further shells cost more than the scan.
+        // Merged under the ring walk's win rule (nearer wins,
+        // ties to the lower index), so the answer is the exact
+        // nearest either way.
+        for (index, point) in self.points.iter().enumerate() {
+            let candidate = distance(query, *point);
+            let wins = match best {
+                None => true,
+                Some((best_index, best_distance)) => {
+                    candidate < best_distance
+                        || (candidate == best_distance && (index as u32) < best_index)
+                }
+            };
+            if wins {
+                best = Some((index as u32, candidate));
+            }
+        }
+        best.expect("the set is non-empty")
     }
 
     fn scan_ring(
@@ -138,6 +160,56 @@ mod tests {
         let (index, distance) = grid.nearest([9.0, 1.0, 0.0]);
         assert_eq!(index, 1);
         assert!((distance - std::f32::consts::SQRT_2).abs() < 1e-5);
+    }
+
+    #[test]
+    fn nearest_far_query_matches_brute_force() {
+        // Cross-frame shape (the Vela M2 stall): the query lives
+        // hundreds of cells outside the grid's frame. The answer
+        // must be the exact nearest, not an artefact of the ring
+        // bound.
+        let points: Vec<[f32; 3]> = (0..64)
+            .map(|i| {
+                let f = i as f32;
+                [0.01 * (f % 8.0), 0.01 * ((f / 8.0) % 8.0), 0.01 * (f / 64.0)]
+            })
+            .collect();
+        let grid = PointGrid::new(&points);
+        let query = [40.0, -25.0, 12.0];
+        let (index, dist) = grid.nearest(query);
+        let mut brute: Option<(u32, f32)> = None;
+        for (i, point) in points.iter().enumerate() {
+            let d = distance(query, *point);
+            if brute.is_none_or(|(_, bd)| d < bd) {
+                brute = Some((i as u32, d));
+            }
+        }
+        assert_eq!(Some((index, dist)), brute);
+    }
+
+    #[test]
+    fn nearest_mixed_frame_queries_match_brute_force() {
+        // Two clusters a metre apart; queries from one against
+        // the other's grid — near and far queries alike must
+        // agree with the exact scan.
+        let cluster: Vec<[f32; 3]> = (0..32)
+            .map(|i| {
+                let f = i as f32;
+                [0.02 * (f % 4.0), 0.02 * ((f / 4.0) % 4.0), 0.02 * (f / 16.0)]
+            })
+            .collect();
+        let grid = PointGrid::new(&cluster);
+        for query in [[0.01, 0.03, 0.0], [0.0, 1.4, 0.02], [-0.5, -0.5, 0.9]] {
+            let (index, dist) = grid.nearest(query);
+            let mut brute: Option<(u32, f32)> = None;
+            for (i, point) in cluster.iter().enumerate() {
+                let d = distance(query, *point);
+                if brute.is_none_or(|(_, bd)| d < bd) {
+                    brute = Some((i as u32, d));
+                }
+            }
+            assert_eq!(Some((index, dist)), brute, "query {query:?}");
+        }
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! - `intake <file.glb> [variance-note]` — S0 freeze record as
 //!   JSON on stdout.
 //! - `run --donor D --base B --anchors A.json --plan P.json
-//!   [--conformed C] [--units-per-metre 1.0] [--twin]
+//!   [--conformed C] [--m2-reference R] [--units-per-metre 1.0] [--twin]
 //!   --out export.glb --manifest m.json --gates g.json` — the
 //!   full S0–S6 pass; writes the export, manifest, and gate
 //!   record. Exit code 2 when any gate FAILs (the artefacts are
@@ -109,6 +109,10 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
         Some(path) => Some(intake_file(path, "Blender conform stage output")?),
         None => None,
     };
+    let m2_reference = match flags.get("--m2-reference") {
+        Some(path) => Some(intake_file(path, "registered donor body (M2 reference)")?),
+        None => None,
+    };
     let anchors: AnchorSet = serde_json::from_slice(&io_read(flag(&flags, "anchors")?)?)
         .map_err(|err| format!("anchors JSON: {err}"))?;
     let plan: DispositionPlan = serde_json::from_slice(&io_read(flag(&flags, "plan")?)?)
@@ -125,6 +129,7 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
         plan,
         anchors,
         conformed,
+        m2_reference,
         units_per_metre,
     };
     let output = if flags.contains_key("--twin") {

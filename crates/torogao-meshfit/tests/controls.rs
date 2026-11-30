@@ -206,6 +206,7 @@ fn dry_run_inputs() -> PipelineInputs {
         plan,
         anchors,
         conformed: None,
+        m2_reference: None,
         units_per_metre: 1.0,
     }
 }
