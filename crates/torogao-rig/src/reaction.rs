@@ -9,12 +9,24 @@
 //! the spine envelope clips are the §9.3 trial's arms B and C
 //! (branch `pax/softbody-trial-b-20261129`, tip `af5b77a` —
 //! deadband fix `921c63e`, adopted decay tau 1.4 s `af5b77a`)
-//! promoted from example to library with their arithmetic
-//! unchanged; the gate example (`examples/reaction_gate.rs`)
-//! reproduces the trial's recorded trajectory hashes from this
-//! library code before it measures anything. The trial record
-//! is `trial-b-reaction/COMPARISON.md` beside the programme
+//! promoted from example to library; the gate example
+//! (`examples/reaction_gate.rs`) reproduces the trial's
+//! recorded arm-B trajectory hashes from this library code
+//! before it measures anything — arm B's arithmetic is
+//! unchanged. The trial record is
+//! `trial-b-reaction/COMPARISON.md` beside the programme
 //! plan, including all addenda.
+//!
+//! T2-C2 consistency cure (2026-11-29): the surface gauge now
+//! follows arm B's own conditioning law — its continuous
+//! substrate-signal drive (the dent term) is deadbanded by
+//! the SAME rest baseline from the SAME calibration run, and
+//! its arousal decay takes the reaction profile's
+//! `decay_tau_s` instead of its trial-fixed 1.6 s. One
+//! calibration and one tau per profile, both layers. (The
+//! trial's arm-C surface read raw dent and decayed at 1.6 s;
+//! stage T2-C measured the cost: the hybrid's unscripted
+//! recovery margin ran 1 tick worse than arm B's baseline.)
 //!
 //! Composition rule (explicit, deterministic — the hybrid
 //! contract):
@@ -283,6 +295,28 @@ pub fn rest_max_abs_output(
     max_abs
 }
 
+/// The surface gauge's self-certification (T2-C2): step a
+/// fresh surface engine over the settled rest signals with
+/// the calibrated baseline applied and return the max-abs
+/// output. Exactly 0.0 on a correct calibration — the
+/// surface alone at rest is silent, as arm B is.
+pub fn surface_rest_max_abs_output(
+    baseline: RestBaseline,
+    settled: &[ReactionSignal],
+    recoil_gain_decl: f64,
+    profile: &ReactionProfile,
+) -> f64 {
+    let mut engine = SurfaceEngine::new(recoil_gain_decl, baseline);
+    let mut max_abs = 0.0f64;
+    for (tick, sig) in settled.iter().enumerate() {
+        let out = engine.step(tick, sig, profile);
+        for value in out {
+            max_abs = max_abs.max(value.abs());
+        }
+    }
+    max_abs
+}
+
 /// Arm B of the trial, as a library: the procedural-first
 /// state engine — arousal + shock state, declaration tiers,
 /// event-fed gains, exponential decay at the profile's tau —
@@ -385,24 +419,31 @@ impl ProceduralEngine {
 /// The trial arm C's procedural surface, as a library: a
 /// gauge over the same signals writing tremor, recoil (at
 /// the declaration's recoil gain), arch modulation, material
-/// ramps, and the bust-settle jiggle coupling. Its drive is
-/// the trial's (no tip-displacement term, no deadband — the
-/// surface never consumed tip displacement).
+/// ramps, and the bust-settle jiggle coupling. It consumes no
+/// tip displacement (the trial's surface never did). T2-C2:
+/// its dent drive is deadbanded by the shared rest baseline
+/// and its decay follows the profile's tau — arm B's
+/// conditioning law, applied to both layers.
 #[derive(Debug, Clone)]
 pub struct SurfaceEngine {
     arousal: f64,
     shock: f64,
     recoil_gain_decl: f64,
+    rest: RestBaseline,
 }
 
 impl SurfaceEngine {
     /// A fresh surface gauge; `recoil_gain_decl` is the
-    /// declaration reaction block's recoil gain.
-    pub fn new(recoil_gain_decl: f64) -> Self {
+    /// declaration reaction block's recoil gain and `rest`
+    /// is the calibrated rest baseline from the same
+    /// calibration run that conditions arm B (one
+    /// calibration, both layers).
+    pub fn new(recoil_gain_decl: f64, rest: RestBaseline) -> Self {
         Self {
             arousal: 0.0,
             shock: 0.0,
             recoil_gain_decl,
+            rest,
         }
     }
 
@@ -415,15 +456,24 @@ impl SurfaceEngine {
         p: &ReactionProfile,
     ) -> [f64; CHANNEL_COUNT] {
         let event_norm = clamp01(sig.event_magnitude / 3.5) * (0.45 + 0.55 * sig.garment_amplitude);
+        // Deadband (T2-C2, arm B's law): subtract the shared
+        // calibrated rest offset before the drive gain, so a
+        // resting dent holds no floor on this layer either.
+        // The event and contact terms are not continuous
+        // substrate signals and stay as the trial had them
+        // (arm B treats them identically).
+        let dent_excess = (sig.dent_weight - self.rest.dent_weight).max(0.0);
         let drive = event_norm
-            .max(clamp01(sig.dent_weight * 1.2))
+            .max(clamp01(dent_excess * 1.2))
             .max(if sig.contact_state { 0.25 } else { 0.0 });
         self.shock = (self.shock * (-DT / 0.45).exp()).max(event_norm);
         if drive > self.arousal {
             let k = 1.0 - (-DT / 0.6).exp();
             self.arousal += (drive - self.arousal) * k * 0.9;
         } else {
-            let k = 1.0 - (-DT / 1.6).exp();
+            // One tau per profile (T2-C2): the surface decays
+            // at the reaction profile's tau, as arm B does.
+            let k = 1.0 - (-DT / p.decay_tau_s).exp();
             self.arousal += (0.0 - self.arousal) * k;
         }
         let a = clamp01(self.arousal);
@@ -618,7 +668,7 @@ impl ReactionEngine {
         let tiers: Vec<f64> = decl.tiers.iter().map(|&t| f64::from(t)).collect();
         Self {
             procedural: ProceduralEngine::new(&tiers, rest),
-            surface: SurfaceEngine::new(f64::from(decl.recoil_gain)),
+            surface: SurfaceEngine::new(f64::from(decl.recoil_gain), rest),
             spine: Spine::new(),
             profile: decl.profile,
         }
@@ -634,7 +684,7 @@ impl ReactionEngine {
     ) -> Self {
         Self {
             procedural: ProceduralEngine::new(tiers, rest),
-            surface: SurfaceEngine::new(recoil_gain_decl),
+            surface: SurfaceEngine::new(recoil_gain_decl, rest),
             spine: Spine::new(),
             profile,
         }
