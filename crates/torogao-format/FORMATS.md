@@ -142,6 +142,27 @@ Owner of record: `torogao-format` (`src/motion_clip.rs`:
 order and stop at the first failure; invalid input is a typed
 `TG-CLIP-*` refusal, never a repair.
 
+Evaluation is owned by the same crate (`src/motion_clip_eval.rs`:
+`parse_clip2`, `Channel::sample`; gate tool
+`src/bin/motion-clip-eval.rs`), ported 2026-11-29 from the
+trial viewer's reader (`torogao-trial-ui/src/clip2.rs`), whose
+semantics it reproduces exactly: the segment's interpolation
+mode is the segment-START key's `interp`; cubic segments are
+Hermite over the keys' tangents (derivatives with respect to
+frames; a missing or mis-sized tangent reads as zeros);
+quaternion Hermite results are renormalized; linear
+quaternion segments slerp; outside the keyed span the end
+values hold. Refusals are typed `TG-CLIP-EVAL-*`. The viewer
+keeps its own copy until a later adoption ruling. Known
+divergence, recorded 2026-11-29: the ported reader requires
+a `loop` object and refuses the spec-valid `loop: null`
+documents the validator accepts (including the fac, minimal,
+and pose goldens below and the estate's frozen HV and combat
+clips); closing it is a ruling, not a port fix. The
+evaluator's parse bounds are the `CLIP_EVAL_*` constants in
+`limits.rs` and differ from the validator's on purpose — the
+evaluator reads documents the strict validator may refuse.
+
 ### Specification
 
 A clip is one canonical JSON document. Its canonical form is
