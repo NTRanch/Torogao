@@ -28,6 +28,39 @@
 //! stage T2-C measured the cost: the hybrid's unscripted
 //! recovery margin ran 1 tick worse than arm B's baseline.)
 //!
+//! F2 extractor calibration lifecycle (2026-11-30, fix
+//! design F2): the signal extractor's contact test is
+//! PER-REGION and calibrated, not a global baseline captured
+//! from an unstepped sim. A region resting in contact (its
+//! contact factor saturates, so a factor threshold can never
+//! fire on it) reports contact when its press or seat DEPTH
+//! grows at least [`CONTACT_DEPTH_GROWTH_M`] past its frozen
+//! rest baseline; a region not resting in contact keeps the
+//! factor test against its own baseline. Baselines freeze
+//! from the settled window of the same 240-tick no-event run
+//! that feeds [`calibrate_rest`], via the extractor's
+//! observe/finish lifecycle; the evaluator drives that
+//! window itself inside `calibrate_reaction` and does not
+//! step the reaction engine live until calibration has
+//! completed. A garment swap does not invalidate a frozen
+//! calibration (garment state scales event response; it is
+//! not a contact baseline).
+//!
+//! F4 adoption (Owner ruling 2026-11-30 07:54 PT, on the
+//! F4 evidence battery): the production extraction is
+//! TRANSPORT-COMPENSATED — `tip_disp_m` measures each chain
+//! tip against the same tick's posed skeleton with no
+//! softbody (FK tip), so the signal reads tissue lag, not
+//! skeletal transport. The rest-relative extraction remains
+//! reachable as the control ([`SignalExtractor::extract`]);
+//! production consumers (the evaluator) call
+//! [`SignalExtractor::extract_with_fk_tips`]. On a static
+//! carrier FK tips equal rest tips and the two extractions
+//! agree bit-for-bit, which is why every static-carrier
+//! record (trial, T2-C/T2-C2) stands unmoved. The tip
+//! term's full scale is [`TIP_FULL_SCALE_M`], set with the
+//! F2 baseline structure per the same ruling.
+//!
 //! Composition rule (explicit, deterministic — the hybrid
 //! contract):
 //! - The 14 intent channels (face morphs + pose channels,
@@ -55,8 +88,8 @@
 //! would change the gated trajectories; drivers step this
 //! engine once per softbody tick (1:1 at the estate rate).
 
-use crate::math::Vec3;
-use crate::model::{ReactionDecl, ReactionProfile, RegionKind};
+use crate::math::{Mat4, Vec3};
+use crate::model::{ReactionDecl, ReactionProfile, RegionKind, SoftbodyDecl};
 use crate::softbody::SoftbodySim;
 
 /// Reaction output channel count (the trial's output set).
@@ -69,6 +102,37 @@ pub const DT: f64 = 1.0 / 60.0;
 pub const CALIBRATION_TICKS: usize = 240;
 /// Settled window at the end of a calibration run, ticks.
 pub const SETTLED_WINDOW_TICKS: usize = 60;
+/// Depth growth past a resting region's frozen baseline at
+/// which the extractor reports contact for that region,
+/// metres (F2): the factor test cannot see a resting region
+/// (its factor is saturated), so contact growth on it is a
+/// depth measurement. 5 mm sits far above rest-depth jitter
+/// on a settled carrier and far below any authored contact.
+pub const CONTACT_DEPTH_GROWTH_M: f64 = 0.005;
+/// Full scale of the engine's tip-displacement drive term,
+/// metres of tip excess over the rest baseline at which
+/// the term saturates.
+///
+/// Derivation (F4 adoption, Owner ruling 2026-11-30
+/// 07:54 PT; full record in FIX-IMPLEMENTATION-RECORD.md):
+/// the historical 0.06 was tuned on static-carrier
+/// impulses against the rest-relative signal. Against the
+/// compensated signal with the F2-calibrated baseline on
+/// the F1-cured admitted carrier (baseline 13.66 mm), the
+/// frozen clip set's compensated lag distribution reads:
+/// idle p95 excess 16.5 mm, REACH p95 excess 69.3 mm,
+/// maximum observed lag 86.8 mm (upper arms, every clip).
+/// The full scale is set to that maximum, rounded to the
+/// nearest mm — 0.087, inside the ruling's 85-90 mm band —
+/// so only reach-peak and spank-class lag approaches full
+/// scale: at 0.087 the REACH-peak tip drive is 0.84, the
+/// spank's buttock excess (61.7 mm lag) reads 0.55, and
+/// ordinary idle motion reads 0.19. Battery-verified: the
+/// spank-visibility control trips at this scale on the
+/// production carrier (intent margin +0.154 over the
+/// 0.10 bar; at 0.06 it did not trip, margin -0.076 —
+/// the animation's own floor drowned it).
+pub const TIP_FULL_SCALE_M: f64 = 0.087;
 
 /// Channel index: `Fac_Eye_Close`.
 pub const CH_EYE_CLOSE: usize = 0;
@@ -370,7 +434,7 @@ impl ProceduralEngine {
         let tip_excess_m = (sig.tip_disp_m - self.rest.tip_disp_m).max(0.0);
         let drive = event_norm
             .max(clamp01(dent_excess * 1.2))
-            .max(clamp01(tip_excess_m / 0.06))
+            .max(clamp01(tip_excess_m / TIP_FULL_SCALE_M))
             .max(if sig.contact_state { 0.25 } else { 0.0 });
         // Shock: instant attack from events, exponential decay.
         let shock_decay = (-DT / 0.45).exp();
@@ -741,26 +805,78 @@ impl ReactionEngine {
     }
 }
 
+/// One region's frozen rest baselines (F2): the settled-
+/// window maxima the extractor's observe/finish lifecycle
+/// measured — contact factor, press depth, seat depth.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RegionBaseline {
+    /// Settled-maximum contact factor at rest.
+    pub contact_factor: f64,
+    /// Settled-maximum press depth at rest, metres.
+    pub press_depth_m: f64,
+    /// Settled-maximum seat depth at rest, metres.
+    pub seat_depth_m: f64,
+}
+
+/// The extractor's frozen calibration (F2): one baseline per
+/// region, in declaration order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExtractorCalibration {
+    /// Per-region baselines.
+    pub regions: Vec<RegionBaseline>,
+}
+
 /// Extracts [`ReactionSignal`] frames from a running
 /// [`SoftbodySim`], replicating the trial driver's signal
 /// extraction: dent = max dent weight over buttock regions,
-/// tip displacement = max chain-tip distance from rest over
-/// all regions, contact state = authored window (the driver's
-/// business, passed per tick) OR a measured contact factor
-/// at least 0.2 above the rest baseline captured at
-/// construction. The evaluator and the gate driver share
-/// this extraction, so both consume the sim identically.
+/// tip displacement = max chain-tip distance over all
+/// regions — from the initial rest tips on the control
+/// path ([`SignalExtractor::extract`]), from the same
+/// tick's FK tips on the production path
+/// ([`SignalExtractor::extract_with_fk_tips`]) — contact
+/// state = authored window (the driver's business, passed
+/// per tick) OR a measured contact (per-region test
+/// below).
+///
+/// Contact test (F2 lifecycle): the extractor is calibrated
+/// by observation — the driver steps the sim at rest with no
+/// events for [`CALIBRATION_TICKS`] ticks, calling
+/// [`SignalExtractor::observe`] after each step, then
+/// [`SignalExtractor::finish_calibration`] freezes, per
+/// region, the settled-window (last [`SETTLED_WINDOW_TICKS`])
+/// maxima of contact factor and press/seat depth. From then:
+///
+/// - a region RESTING in contact (frozen factor baseline
+///   above zero — its factor saturates at rest, so no factor
+///   threshold can ever fire on it) reports contact when its
+///   press or seat depth grows at least
+///   [`CONTACT_DEPTH_GROWTH_M`] past its frozen baseline;
+/// - any other region reports contact on the factor test,
+///   its factor at least 0.2 above its own frozen baseline.
+///
+/// Before calibration completes the baselines are zero, the
+/// factor test degenerates to the trial's absolute 0.2, and
+/// [`SignalExtractor::calibrating`] reports true — the
+/// evaluator never steps the reaction engine live in that
+/// state (see `Evaluator::calibrate_reaction`). A garment
+/// swap does not invalidate a frozen calibration.
 #[derive(Debug, Clone)]
 pub struct SignalExtractor {
     rest_tips: Vec<Vec<Vec3>>,
     buttock_regions: Vec<bool>,
-    baseline_contact: f64,
     garment_amplitude: f64,
+    baselines: Vec<RegionBaseline>,
+    window: Vec<[f64; 3]>,
+    window_head: usize,
+    observed: usize,
+    calibrated: bool,
 }
 
 impl SignalExtractor {
     /// Capture the rest state from a freshly built sim (rest
-    /// tips + resting contact baseline) before any step.
+    /// tips) before any step. The extractor starts
+    /// UNCALIBRATED: run the observe/finish lifecycle before
+    /// trusting its contact state.
     pub fn new(sim: &SoftbodySim) -> Self {
         let decl = sim.decl();
         let rest_tips: Vec<Vec<Vec3>> = (0..decl.regions.len())
@@ -771,15 +887,81 @@ impl SignalExtractor {
             .iter()
             .map(|r| r.kind == RegionKind::Buttock)
             .collect();
-        let baseline_contact = (0..decl.regions.len())
-            .map(|r| f64::from(sim.region_state(r).contact_factor))
-            .fold(0.0f64, f64::max);
+        let regions = decl.regions.len();
         Self {
             rest_tips,
             buttock_regions,
-            baseline_contact,
             garment_amplitude: 1.0,
+            baselines: vec![RegionBaseline::default(); regions],
+            window: vec![[0.0; 3]; regions * SETTLED_WINDOW_TICKS],
+            window_head: 0,
+            observed: 0,
+            calibrated: false,
         }
+    }
+
+    /// True until [`SignalExtractor::finish_calibration`]
+    /// has frozen the rest baselines.
+    pub fn calibrating(&self) -> bool {
+        !self.calibrated
+    }
+
+    /// Observe one calibration tick: record every region's
+    /// contact factor and press/seat depths into the settled
+    /// window (a ring of the last [`SETTLED_WINDOW_TICKS`]
+    /// observations). Call after each step of the no-event
+    /// calibration run, before
+    /// [`SignalExtractor::finish_calibration`].
+    pub fn observe(&mut self, sim: &SoftbodySim) {
+        let regions = self.baselines.len();
+        for r in 0..regions {
+            let state = sim.region_state(r);
+            self.window[r * SETTLED_WINDOW_TICKS + self.window_head] = [
+                f64::from(state.contact_factor),
+                f64::from(state.press_depth_m),
+                f64::from(state.seat_depth_m),
+            ];
+        }
+        self.window_head = (self.window_head + 1) % SETTLED_WINDOW_TICKS;
+        self.observed += 1;
+    }
+
+    /// Freeze the per-region baselines from the settled
+    /// window (per-signal maxima, the [`calibrate_rest`]
+    /// law: the baseline must cover the whole settled
+    /// envelope) and end the calibration lifecycle.
+    ///
+    /// # Panics
+    /// Panics when fewer than [`SETTLED_WINDOW_TICKS`]
+    /// observations were recorded; that is a driver contract
+    /// violation, not scene data.
+    pub fn finish_calibration(&mut self) {
+        assert!(
+            self.observed >= SETTLED_WINDOW_TICKS,
+            "extractor calibration needs at least {SETTLED_WINDOW_TICKS} observations, got {}",
+            self.observed
+        );
+        for (r, baseline) in self.baselines.iter_mut().enumerate() {
+            let mut frozen = RegionBaseline::default();
+            for slot in 0..SETTLED_WINDOW_TICKS {
+                let sample = self.window[r * SETTLED_WINDOW_TICKS + slot];
+                frozen.contact_factor = frozen.contact_factor.max(sample[0]);
+                frozen.press_depth_m = frozen.press_depth_m.max(sample[1]);
+                frozen.seat_depth_m = frozen.seat_depth_m.max(sample[2]);
+            }
+            *baseline = frozen;
+        }
+        self.calibrated = true;
+    }
+
+    /// The frozen calibration, once finished.
+    pub fn calibration(&self) -> Option<ExtractorCalibration> {
+        if !self.calibrated {
+            return None;
+        }
+        Some(ExtractorCalibration {
+            regions: self.baselines.clone(),
+        })
     }
 
     /// The garment amplitude the next extraction reports: the
@@ -797,27 +979,92 @@ impl SignalExtractor {
     }
 
     /// Extract one tick's signal from the sim's post-step
-    /// state. `event_magnitude` is the impulse magnitude the
-    /// driver delivered this tick (0 when none);
-    /// `contact_window` is the driver's authored posture
-    /// window state for this tick.
+    /// state, REST-RELATIVE: tip displacement is measured
+    /// against the initial rest tips. This is the CONTROL
+    /// path (the pre-F4 production definition), retained so
+    /// the compensated production path always has its
+    /// both-sides comparison in reach. `event_magnitude` is
+    /// the impulse magnitude the driver delivered this
+    /// tick (0 when none); `contact_window` is the driver's
+    /// authored posture window state for this tick.
     pub fn extract(
         &self,
         sim: &SoftbodySim,
         event_magnitude: f64,
         contact_window: bool,
     ) -> ReactionSignal {
+        self.extract_impl(sim, event_magnitude, contact_window, None)
+    }
+
+    /// Extract one tick's signal, TRANSPORT-COMPENSATED
+    /// (F4, the production path): per chain, the sim tip is
+    /// measured against the chain tip's position under the
+    /// same tick's posed skeleton with no softbody
+    /// (`fk_tips`, shaped exactly like the extractor's rest
+    /// tips — one entry per region, one `Vec3` per chain,
+    /// in declaration order; derive them with
+    /// [`fk_tips_of`] from the same posed world matrices
+    /// the sim was stepped with), so `tip_disp_m` reads
+    /// tissue lag instead of skeletal transport. Every
+    /// other field is computed identically to [`extract`].
+    ///
+    /// # Panics
+    /// Panics when `fk_tips` does not match the rest-tip
+    /// shape; that is a driver contract violation, not
+    /// scene data.
+    pub fn extract_with_fk_tips(
+        &self,
+        sim: &SoftbodySim,
+        event_magnitude: f64,
+        contact_window: bool,
+        fk_tips: &[Vec<Vec3>],
+    ) -> ReactionSignal {
+        assert_eq!(
+            fk_tips.len(),
+            self.rest_tips.len(),
+            "fk_tips region count must match the declaration"
+        );
+        for (r, chains) in fk_tips.iter().enumerate() {
+            assert_eq!(
+                chains.len(),
+                self.rest_tips[r].len(),
+                "fk_tips chain count must match the declaration (region {r})"
+            );
+        }
+        self.extract_impl(sim, event_magnitude, contact_window, Some(fk_tips))
+    }
+
+    fn extract_impl(
+        &self,
+        sim: &SoftbodySim,
+        event_magnitude: f64,
+        contact_window: bool,
+        fk_tips: Option<&[Vec<Vec3>]>,
+    ) -> ReactionSignal {
         let mut dent = 0.0f64;
-        let mut contact = 0.0f64;
         let mut tip_disp = 0.0f64;
+        let mut measured_contact = false;
         for (r, rest_chains) in self.rest_tips.iter().enumerate() {
             let state = sim.region_state(r);
-            contact = contact.max(f64::from(state.contact_factor));
             if self.buttock_regions[r] {
                 dent = dent.max(f64::from(state.dent_weight));
             }
-            for (chain_tips, rest_chain) in sim.region_tips(r).iter().zip(rest_chains.iter()) {
-                tip_disp = tip_disp.max(f64::from((*chain_tips - *rest_chain).length()));
+            let baseline = self.baselines[r];
+            measured_contact |= if baseline.contact_factor > 0.0 {
+                // Resting in contact: the factor is saturated
+                // and cannot testify; depth growth can.
+                f64::from(state.press_depth_m) >= baseline.press_depth_m + CONTACT_DEPTH_GROWTH_M
+                    || f64::from(state.seat_depth_m)
+                        >= baseline.seat_depth_m + CONTACT_DEPTH_GROWTH_M
+            } else {
+                f64::from(state.contact_factor) >= baseline.contact_factor + 0.2
+            };
+            let ref_chains: &[Vec3] = match fk_tips {
+                Some(all) => &all[r],
+                None => rest_chains,
+            };
+            for (chain_tips, ref_chain) in sim.region_tips(r).iter().zip(ref_chains.iter()) {
+                tip_disp = tip_disp.max(f64::from((*chain_tips - *ref_chain).length()));
             }
         }
         ReactionSignal {
@@ -825,9 +1072,32 @@ impl SignalExtractor {
             tip_disp_m: tip_disp,
             event_magnitude,
             garment_amplitude: self.garment_amplitude,
-            contact_state: contact_window || contact >= self.baseline_contact + 0.2,
+            contact_state: contact_window || measured_contact,
         }
     }
+}
+
+/// FK chain tips for every region/chain under a posed
+/// world: the chain's tip joint world matrix applied to
+/// its rest tail offset — the admitted harness's
+/// derivation, generalised to all chains. Pure function of
+/// the posed matrices (D-197): the caller passes the same
+/// world matrices it stepped the sim with.
+pub fn fk_tips_of(decl: &SoftbodyDecl, world: &[Mat4]) -> Vec<Vec<Vec3>> {
+    decl.regions
+        .iter()
+        .map(|r| {
+            r.chains
+                .iter()
+                .map(|chain| {
+                    let last = *chain.joints.last().expect("chain joints");
+                    world[last]
+                        .mul_mat(Mat4::from_translation(chain.end_offset))
+                        .translation3()
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// The garment amplitude signal for the sim's active garment:
