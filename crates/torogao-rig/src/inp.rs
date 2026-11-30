@@ -18,10 +18,12 @@ use serde_json::{Map, Value};
 use crate::error::RigError;
 use crate::math::{Vec2, Vec3};
 use crate::model::{
-    Binding, BindingKind, BindingValues, Composite, Constraint, Drawable, IkConstraint, IkTarget,
-    InterpolateMode, Mask, MaskMode, Mesh, Node, NodeKind, Param, Part, PhysicsMapMode,
-    PhysicsNode, Puppet, RideConstraint, SoftbodyDecl, SwapGroup, TransformOffset,
+    Binding, BindingKind, BindingValues, BoneWeight, Composite, Constraint, Drawable, IkConstraint,
+    IkTarget, InterpolateMode, Mask, MaskMode, Mesh, Node, NodeKind, Param, Part, PartSet,
+    PartSetCollection, PartSkin, PhysicsMapMode, PhysicsNode, Puppet, RideConstraint, SkinDecl,
+    SoftbodyDecl, SwapGroup, TransformOffset,
 };
+use crate::skin::{MAX_INFLUENCES_PER_VERTEX, WEIGHT_SUM_TOLERANCE};
 use crate::softbody::{NodeInfo, parse_softbody_payload, resolve_softbody};
 use crate::texture::{DecodeStats, decode_texture};
 
@@ -79,6 +81,8 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
     builder.apply_pending(&mut nodes, &params)?;
     let swap_groups = parse_swap_groups(&extension_data, &nodes, &params)?;
     let constraints = parse_constraints(&extension_data, &nodes, &params)?;
+    let skin = parse_skinning(&extension_data, &nodes)?;
+    let part_sets = parse_part_sets(&extension_data, &params, &swap_groups)?;
     let softbody = parse_softbody(&extension_data, &nodes, &swap_groups, &constraints)?;
 
     let (name, version) = parse_meta(root);
@@ -95,6 +99,8 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
         swap_groups,
         constraints,
         softbody,
+        skin,
+        part_sets,
         dropped_texture_slots: builder.dropped_texture_slots,
         dropped_unsupported_bindings: builder.dropped_unsupported_bindings,
         skipped_bindings: builder.skipped_bindings,
@@ -613,6 +619,614 @@ fn parse_constraints(
     }
     check_constraint_cycles(nodes, &constraints)?;
     Ok(constraints)
+}
+
+/// The estate skinning extension section name, in the same
+/// `EXT_SECT` namespace as the swap-group section:
+/// `ai.qompass.torogao.skinning`.
+pub const SKINNING_EXTENSION: &str = "ai.qompass.torogao.skinning";
+/// Declared-bone count cap.
+const SKIN_BONES_MAX: usize = 256;
+/// Skinned-part count cap.
+const SKIN_PARTS_MAX: usize = 256;
+
+/// Parse and validate the estate skinning declaration,
+/// resolving bone and part names to arena indices. The
+/// payload is JSON:
+///
+/// ```json
+/// {"version": 1,
+///  "bones": ["bone_root", "bone_tip"],
+///  "parts": [{"part": "arm_mesh",
+///             "weights": [[["bone_root", 0.75], ["bone_tip", 0.25]]]}]}
+/// ```
+///
+/// `weights` is per-vertex (parallel to the part's mesh
+/// verts); each vertex entry carries
+/// 1..=[`MAX_INFLUENCES_PER_VERTEX`] `[bone name, weight]`
+/// pairs. Validation is loud, in the swap-group error family:
+/// malformed payloads, bad shapes, out-of-range weights and
+/// weight sums off 1.0 by more than
+/// [`WEIGHT_SUM_TOLERANCE`] (TRG-EXT-001, no silent
+/// renormalization), unresolved bone/part names
+/// (TRG-EXT-002), and semantic violations (TRG-EXT-003): a
+/// part named twice is a malformed duplicate (TRG-EXT-001,
+/// mirroring duplicate group names), while a skinned target
+/// that is not a part node, an influence naming a bone outside
+/// the declared bone list, and the cycle rule — a declared
+/// bone that is a skinned part's own node or a descendant of
+/// any skinned part (see `crate::skin` for the rule's
+/// statement) — are TRG-EXT-003.
+fn parse_skinning(
+    extension_data: &[(String, Vec<u8>)],
+    nodes: &[Node],
+) -> Result<Option<SkinDecl>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == SKINNING_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(None);
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.skinning section",
+        ));
+    }
+    let malformed =
+        |why: String| RigError::new("TRG-EXT-001", format!("skinning payload: {why}"));
+    let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
+    let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
+    let doc = doc
+        .as_object()
+        .ok_or_else(|| malformed("root is not an object".to_owned()))?;
+    match doc.get("version").and_then(Value::as_u64) {
+        Some(1) => {}
+        _ => return Err(malformed("\"version\" must be 1".to_owned())),
+    }
+    let resolve_node = |name: &str, what: &str| -> Result<usize, RigError> {
+        nodes.iter().position(|n| n.name == name).ok_or_else(|| {
+            RigError::new(
+                "TRG-EXT-002",
+                format!("skinning {what} node '{name}' not found"),
+            )
+        })
+    };
+    let bone_values = doc
+        .get("bones")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"bones\" must be an array".to_owned()))?;
+    if bone_values.is_empty() || bone_values.len() > SKIN_BONES_MAX {
+        return Err(malformed(format!(
+            "bone count {} is outside 1..={SKIN_BONES_MAX}",
+            bone_values.len()
+        )));
+    }
+    let mut bones: Vec<usize> = Vec::with_capacity(bone_values.len());
+    for bone_value in bone_values {
+        let bone_name = bone_value
+            .as_str()
+            .ok_or_else(|| malformed("bone entry is not a node name".to_owned()))?;
+        let bone = resolve_node(bone_name, "bone")?;
+        if bones.contains(&bone) {
+            return Err(malformed(format!("duplicate bone name '{bone_name}'")));
+        }
+        bones.push(bone);
+    }
+    let part_values = doc
+        .get("parts")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"parts\" must be an array".to_owned()))?;
+    if part_values.is_empty() || part_values.len() > SKIN_PARTS_MAX {
+        return Err(malformed(format!(
+            "skinned part count {} is outside 1..={SKIN_PARTS_MAX}",
+            part_values.len()
+        )));
+    }
+    let mut parts: Vec<PartSkin> = Vec::with_capacity(part_values.len());
+    for part_value in part_values {
+        let part_obj = part_value
+            .as_object()
+            .ok_or_else(|| malformed("skinned part is not an object".to_owned()))?;
+        let part_name = part_obj
+            .get("part")
+            .and_then(Value::as_str)
+            .ok_or_else(|| malformed("skinned part without a \"part\" name".to_owned()))?;
+        let part = resolve_node(part_name, "part")?;
+        if parts.iter().any(|p| p.part == part) {
+            return Err(malformed(format!("part '{part_name}' named twice")));
+        }
+        let vertex_count = match &nodes[part].kind {
+            NodeKind::Part(part_node) => part_node.mesh.verts.len(),
+            _ => {
+                return Err(RigError::new(
+                    "TRG-EXT-003",
+                    format!("skinning part '{part_name}' is not a part node"),
+                ));
+            }
+        };
+        let weight_values = part_obj
+            .get("weights")
+            .and_then(Value::as_array)
+            .ok_or_else(|| malformed(format!("part '{part_name}' without a \"weights\" array")))?;
+        if weight_values.len() != vertex_count {
+            return Err(malformed(format!(
+                "part '{part_name}' weight count {} does not match its vertex count {vertex_count}",
+                weight_values.len()
+            )));
+        }
+        let mut influences: Vec<Vec<BoneWeight>> = Vec::with_capacity(vertex_count);
+        for (vertex, vertex_value) in weight_values.iter().enumerate() {
+            let entries = vertex_value.as_array().ok_or_else(|| {
+                malformed(format!(
+                    "part '{part_name}' vertex {vertex} influences are not an array"
+                ))
+            })?;
+            if entries.is_empty() {
+                return Err(malformed(format!(
+                    "part '{part_name}' vertex {vertex} has an empty influence list"
+                )));
+            }
+            if entries.len() > MAX_INFLUENCES_PER_VERTEX {
+                return Err(malformed(format!(
+                    "part '{part_name}' vertex {vertex} has {} influences, over the cap {MAX_INFLUENCES_PER_VERTEX}",
+                    entries.len()
+                )));
+            }
+            let mut vertex_influences: Vec<BoneWeight> = Vec::with_capacity(entries.len());
+            let mut sum = 0.0f32;
+            for entry in entries {
+                let pair = entry
+                    .as_array()
+                    .filter(|items| items.len() == 2)
+                    .ok_or_else(|| {
+                        malformed(format!(
+                            "part '{part_name}' vertex {vertex} influence is not a [bone, weight] pair"
+                        ))
+                    })?;
+                let bone_name = pair[0].as_str().ok_or_else(|| {
+                    malformed(format!(
+                        "part '{part_name}' vertex {vertex} influence bone is not a name"
+                    ))
+                })?;
+                let bone = resolve_node(bone_name, "influence bone")?;
+                if !bones.contains(&bone) {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "part '{part_name}' vertex {vertex} influence bone '{bone_name}' \
+                             is not in the declared bones list"
+                        ),
+                    ));
+                }
+                if vertex_influences.iter().any(|i| i.bone == bone) {
+                    return Err(malformed(format!(
+                        "part '{part_name}' vertex {vertex} names bone '{bone_name}' twice"
+                    )));
+                }
+                let weight = pair[1]
+                    .as_f64()
+                    .ok_or_else(|| {
+                        malformed(format!(
+                            "part '{part_name}' vertex {vertex} weight is not a number"
+                        ))
+                    })? as f32;
+                if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
+                    return Err(malformed(format!(
+                        "part '{part_name}' vertex {vertex} weight {weight} is outside [0, 1]"
+                    )));
+                }
+                sum += weight;
+                vertex_influences.push(BoneWeight { bone, weight });
+            }
+            if (sum - 1.0).abs() > WEIGHT_SUM_TOLERANCE {
+                return Err(malformed(format!(
+                    "part '{part_name}' vertex {vertex} weights sum to {sum}, not 1 \
+                     (tolerance {WEIGHT_SUM_TOLERANCE}); no renormalization is applied"
+                )));
+            }
+            influences.push(vertex_influences);
+        }
+        parts.push(PartSkin { part, influences });
+    }
+    // The cycle rule (see `crate::skin`): no declared bone may
+    // be a skinned part's own node or lie in any skinned
+    // part's subtree.
+    for &bone in &bones {
+        for part_skin in &parts {
+            if bone == part_skin.part || is_descendant(nodes, bone, part_skin.part) {
+                return Err(RigError::new(
+                    "TRG-EXT-003",
+                    format!(
+                        "skinning bone '{}' is skinned part '{}' or one of its descendants; \
+                         bones may not live inside a skinned part's subtree",
+                        nodes[bone].name, nodes[part_skin.part].name
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(Some(SkinDecl { bones, parts }))
+}
+
+/// True when `node` is a strict descendant of `ancestor` in
+/// the node tree (parent-chain walk; depth is capped at
+/// import, so the walk is bounded).
+fn is_descendant(nodes: &[Node], node: usize, ancestor: usize) -> bool {
+    let mut current = nodes[node].parent;
+    while let Some(index) = current {
+        if index == ancestor {
+            return true;
+        }
+        current = nodes[index].parent;
+    }
+    false
+}
+
+/// The estate part-sets extension section name, in the same
+/// `EXT_SECT` namespace: `ai.qompass.torogao.part-sets`.
+pub const PART_SETS_EXTENSION: &str = "ai.qompass.torogao.part-sets";
+/// Part-set collection count cap.
+const PART_SET_COLLECTIONS_MAX: usize = 64;
+/// Sets-per-collection cap.
+const PART_SETS_PER_COLLECTION_MAX: usize = 1024;
+
+/// Parse and validate the estate part-set declarations,
+/// resolving selector parameter and swap-group names to arena
+/// indices. The payload is JSON:
+///
+/// ```json
+/// {"version": 1,
+///  "collections": [{"name": "face", "selector": "ParamFaceSet",
+///    "sets": [{"name": "face01", "select": {"eyes": 0, "mouth": 1}},
+///             {"name": "face02", "select": {"eyes": 2, "mouth": 0}}]}]}
+/// ```
+///
+/// A collection claims the union of the groups its sets name;
+/// every set must select every claimed group (a partial set
+/// refuses). Validation is loud, in the swap-group error
+/// family: malformed payloads, duplicate names, zero sets
+/// (TRG-EXT-001), unresolved selector/group references
+/// (TRG-EXT-002), and semantic violations (TRG-EXT-003): a
+/// vec2 selector, a member position out of range, a set
+/// selecting the same group twice (detected on the raw text —
+/// a parsed JSON object cannot represent the duplicate), a
+/// partial set, and two collections claiming the same group.
+fn parse_part_sets(
+    extension_data: &[(String, Vec<u8>)],
+    params: &[Param],
+    swap_groups: &[SwapGroup],
+) -> Result<Vec<PartSetCollection>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == PART_SETS_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(Vec::new());
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.part-sets section",
+        ));
+    }
+    let malformed =
+        |why: String| RigError::new("TRG-EXT-001", format!("part-sets payload: {why}"));
+    let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
+    if let Some(group) = duplicate_select_key(text) {
+        return Err(RigError::new(
+            "TRG-EXT-003",
+            format!("a part set selects group '{group}' twice"),
+        ));
+    }
+    let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
+    let doc = doc
+        .as_object()
+        .ok_or_else(|| malformed("root is not an object".to_owned()))?;
+    match doc.get("version").and_then(Value::as_u64) {
+        Some(1) => {}
+        _ => return Err(malformed("\"version\" must be 1".to_owned())),
+    }
+    let collection_values = doc
+        .get("collections")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"collections\" must be an array".to_owned()))?;
+    if collection_values.len() > PART_SET_COLLECTIONS_MAX {
+        return Err(malformed("collection count exceeds cap".to_owned()));
+    }
+    // Swap group arena index -> claiming collection index.
+    let mut claimed: Vec<Option<usize>> = vec![None; swap_groups.len()];
+    let mut collections: Vec<PartSetCollection> = Vec::with_capacity(collection_values.len());
+    for collection_value in collection_values {
+        let collection_index = collections.len();
+        let collection_obj = collection_value
+            .as_object()
+            .ok_or_else(|| malformed("collection is not an object".to_owned()))?;
+        let name = collection_obj
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| malformed("collection without a non-empty \"name\"".to_owned()))?;
+        if collections.iter().any(|c| c.name == name) {
+            return Err(malformed(format!("duplicate collection name '{name}'")));
+        }
+        let name = name.to_owned();
+        let selector_name = collection_obj
+            .get("selector")
+            .and_then(Value::as_str)
+            .ok_or_else(|| malformed(format!("collection '{name}' without a \"selector\"")))?;
+        let selector = params
+            .iter()
+            .position(|p| p.name == selector_name)
+            .ok_or_else(|| {
+                RigError::new(
+                    "TRG-EXT-002",
+                    format!("part-set collection '{name}' selector param '{selector_name}' not found"),
+                )
+            })?;
+        if params[selector].is_vec2 {
+            return Err(RigError::new(
+                "TRG-EXT-003",
+                format!(
+                    "part-set collection '{name}' selector param '{selector_name}' is vec2; \
+                     selectors are scalar"
+                ),
+            ));
+        }
+        let set_values = collection_obj
+            .get("sets")
+            .and_then(Value::as_array)
+            .ok_or_else(|| malformed(format!("collection '{name}' without a \"sets\" array")))?;
+        if set_values.is_empty() {
+            return Err(malformed(format!("collection '{name}' has zero sets")));
+        }
+        if set_values.len() > PART_SETS_PER_COLLECTION_MAX {
+            return Err(malformed(format!(
+                "collection '{name}' set count exceeds cap"
+            )));
+        }
+        let mut sets: Vec<PartSet> = Vec::with_capacity(set_values.len());
+        // Groups this collection claims (union over its sets).
+        let mut claims: Vec<usize> = Vec::new();
+        for set_value in set_values {
+            let set_obj = set_value
+                .as_object()
+                .ok_or_else(|| malformed("part set is not an object".to_owned()))?;
+            let set_name = set_obj
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| {
+                    malformed(format!(
+                        "collection '{name}' has a set without a non-empty \"name\""
+                    ))
+                })?;
+            if sets.iter().any(|s| s.name == set_name) {
+                return Err(malformed(format!(
+                    "duplicate set name '{set_name}' in collection '{name}'"
+                )));
+            }
+            let select = set_obj
+                .get("select")
+                .and_then(Value::as_object)
+                .ok_or_else(|| {
+                    malformed(format!(
+                        "set '{set_name}' in collection '{name}' without a \"select\" object"
+                    ))
+                })?;
+            if select.is_empty() {
+                return Err(malformed(format!(
+                    "set '{set_name}' in collection '{name}' selects no groups"
+                )));
+            }
+            let mut selections: Vec<(usize, usize)> = Vec::with_capacity(select.len());
+            for (group_name, position_value) in select {
+                let group = swap_groups
+                    .iter()
+                    .position(|g| &g.name == group_name)
+                    .ok_or_else(|| {
+                        RigError::new(
+                            "TRG-EXT-002",
+                            format!(
+                                "set '{set_name}' in collection '{name}' names unknown \
+                                 swap group '{group_name}'"
+                            ),
+                        )
+                    })?;
+                let position = position_value.as_u64().ok_or_else(|| {
+                    malformed(format!(
+                        "set '{set_name}' member position for group '{group_name}' \
+                         is not a non-negative integer"
+                    ))
+                })?;
+                let position = usize::try_from(position).map_err(|_| {
+                    malformed(format!(
+                        "set '{set_name}' member position for group '{group_name}' is out of range"
+                    ))
+                })?;
+                if position >= swap_groups[group].members.len() {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "set '{set_name}' selects member {position} of swap group \
+                             '{group_name}', which has {} members",
+                            swap_groups[group].members.len()
+                        ),
+                    ));
+                }
+                if selections.iter().any(|&(g, _)| g == group) {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!("set '{set_name}' selects group '{group_name}' twice"),
+                    ));
+                }
+                selections.push((group, position));
+                if !claims.contains(&group) {
+                    claims.push(group);
+                }
+            }
+            selections.sort_unstable();
+            sets.push(PartSet {
+                name: set_name.to_owned(),
+                selections,
+            });
+        }
+        // Completeness: every set selects every claimed group.
+        claims.sort_unstable();
+        for set in &sets {
+            let selected: Vec<usize> = set.selections.iter().map(|&(g, _)| g).collect();
+            if selected != claims {
+                return Err(RigError::new(
+                    "TRG-EXT-003",
+                    format!(
+                        "set '{}' in collection '{name}' is partial: it selects {} of the \
+                         {} groups the collection claims (a set is a complete configuration)",
+                        set.name,
+                        selected.len(),
+                        claims.len()
+                    ),
+                ));
+            }
+        }
+        for &group in &claims {
+            if claimed[group].is_some() {
+                return Err(RigError::new(
+                    "TRG-EXT-003",
+                    format!(
+                        "swap group '{}' is claimed by more than one part-set collection",
+                        swap_groups[group].name
+                    ),
+                ));
+            }
+            claimed[group] = Some(collection_index);
+        }
+        collections.push(PartSetCollection {
+            name,
+            selector,
+            sets,
+        });
+    }
+    Ok(collections)
+}
+
+/// Scan raw payload text for a duplicate key inside any
+/// `"select"` object. A parsed `serde_json::Value` collapses
+/// duplicate object keys (last wins), so the "set selects the
+/// same group twice" refusal can only be checked on the text.
+/// This is a structural tokenizer, not a JSON parser: it
+/// tracks object/array nesting and string tokens (with escape
+/// skipping), records the keys of objects that are the value
+/// of a `"select"` key, and returns the first duplicated key.
+/// Malformed text yields `None` here; the real parse that
+/// follows refuses it as malformed.
+fn duplicate_select_key(text: &str) -> Option<String> {
+    #[derive(PartialEq)]
+    enum ObjState {
+        AwaitingKey,
+        AwaitingValue,
+        AwaitingComma,
+    }
+    struct ObjFrame {
+        select: bool,
+        state: ObjState,
+        keys: Vec<String>,
+        current_key: Option<String>,
+    }
+    enum Frame {
+        Obj(ObjFrame),
+        Arr,
+    }
+    let bytes = text.as_bytes();
+    let mut stack: Vec<Frame> = Vec::new();
+    let mut i = 0usize;
+    // Read a string token starting at `bytes[i] == '"'`; returns
+    // its raw inner text and advances past the closing quote.
+    let read_string = |i: &mut usize| -> String {
+        *i += 1;
+        let start = *i;
+        let mut end = start;
+        while end < bytes.len() {
+            match bytes[end] {
+                b'\\' => end += 2,
+                b'"' => break,
+                _ => end += 1,
+            }
+        }
+        let raw = String::from_utf8_lossy(&bytes[start..end.min(bytes.len())]).into_owned();
+        *i = (end + 1).min(bytes.len());
+        raw
+    };
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => {
+                let token = read_string(&mut i);
+                if let Some(Frame::Obj(frame)) = stack.last_mut() {
+                    match frame.state {
+                        ObjState::AwaitingKey => {
+                            if frame.select && frame.keys.contains(&token) {
+                                return Some(token);
+                            }
+                            frame.keys.push(token.clone());
+                            frame.current_key = Some(token);
+                            frame.state = ObjState::AwaitingValue;
+                        }
+                        ObjState::AwaitingValue => {
+                            frame.state = ObjState::AwaitingComma;
+                        }
+                        ObjState::AwaitingComma => {}
+                    }
+                }
+            }
+            b'{' => {
+                let select = matches!(
+                    stack.last(),
+                    Some(Frame::Obj(frame))
+                        if frame.state == ObjState::AwaitingValue
+                            && frame.current_key.as_deref() == Some("select")
+                );
+                stack.push(Frame::Obj(ObjFrame {
+                    select,
+                    state: ObjState::AwaitingKey,
+                    keys: Vec::new(),
+                    current_key: None,
+                }));
+                i += 1;
+            }
+            b'[' => {
+                stack.push(Frame::Arr);
+                i += 1;
+            }
+            b'}' | b']' => {
+                stack.pop();
+                if let Some(Frame::Obj(frame)) = stack.last_mut() {
+                    if frame.state == ObjState::AwaitingValue {
+                        frame.state = ObjState::AwaitingComma;
+                    }
+                }
+                i += 1;
+            }
+            b',' => {
+                if let Some(Frame::Obj(frame)) = stack.last_mut() {
+                    if frame.state == ObjState::AwaitingComma {
+                        frame.state = ObjState::AwaitingKey;
+                    }
+                }
+                i += 1;
+            }
+            b'0'..=b'9' | b'-' | b't' | b'f' | b'n' => {
+                // A scalar value token: consume to a delimiter.
+                while i < bytes.len() && !matches!(bytes[i], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+                    i += 1;
+                }
+                if let Some(Frame::Obj(frame)) = stack.last_mut() {
+                    if frame.state == ObjState::AwaitingValue {
+                        frame.state = ObjState::AwaitingComma;
+                    }
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    None
 }
 
 /// Parse and validate the estate softbody declaration,

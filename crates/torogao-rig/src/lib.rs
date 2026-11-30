@@ -36,6 +36,29 @@
 //!   transform update: a pure function of the frame's inputs, so
 //!   seeking reproduces a frame exactly. With no constraints
 //!   declared, evaluation is unchanged.
+//! - Weighted skinning from the estate `EXT_SECT` extension
+//!   (`ai.qompass.torogao.skinning`, JSON version 1): per-vertex
+//!   bone influences (1–4 per vertex, weights in [0, 1] summing
+//!   to 1 within 1e-4, checked at import — never renormalized)
+//!   over bones that are ordinary group nodes in the existing
+//!   tree. Bind inverses are captured once at evaluator
+//!   construction from the rest evaluation; a skinned part's
+//!   world vertices are `Σ_b w_b · (abs_b · inv_bind_b) ·
+//!   (v + deform)` over the bones' final post-constraint
+//!   matrices, and the part node's own absolute matrix is NOT
+//!   applied (verts are authored in model/bind space) — the
+//!   part node still carries draw order, visibility and
+//!   drawable state. Unskinned parts take the exact prior path.
+//! - Part sets from the estate `EXT_SECT` extension
+//!   (`ai.qompass.torogao.part-sets`, JSON version 1): a
+//!   collection's scalar selector chooses one named set with
+//!   the swap-group selector's value-to-member semantics, and
+//!   the set's selections drive every swap group the
+//!   collection claims, atomically, inside the same visibility
+//!   resolution that applies swap groups. Every set selects
+//!   every claimed group (import refuses partial sets), so
+//!   exactly-one-visible per group holds by construction.
+//!   Groups no collection claims behave exactly as before.
 //! - The softbody declaration (`ai.qompass.torogao.softbody`,
 //!   JSON version 1) declares spring-bone regions — per-region
 //!   physics parameters, chains, colliders, garment envelopes,
@@ -62,6 +85,7 @@ pub mod model;
 pub mod reaction;
 pub mod render;
 pub mod scene;
+pub mod skin;
 pub mod softbody;
 pub mod texture;
 
@@ -69,7 +93,8 @@ pub use error::RigError;
 pub use eval::Evaluator;
 pub use inp::load_inp;
 pub use model::{
-    Constraint, FluidParams, IkConstraint, IkTarget, LactationDecl, Puppet, ReactionProfile,
-    RideConstraint, SoftbodyDecl, SwapGroup,
+    BoneWeight, Constraint, FluidParams, IkConstraint, IkTarget, LactationDecl, PartSet,
+    PartSetCollection, PartSkin, Puppet, ReactionProfile, RideConstraint, SkinDecl, SoftbodyDecl,
+    SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
