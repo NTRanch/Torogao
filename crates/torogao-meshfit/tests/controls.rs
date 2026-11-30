@@ -83,6 +83,38 @@ fn sparse_encoded_rig_now_intakes() {
 }
 
 #[test]
+fn multi_primitive_mesh_names_bind_to_the_target_carrying_primitive() {
+    // Factory-line Vela S0 control (2026-11-29): the canonical
+    // base's encoding — one mesh, several primitives, targets
+    // on one primitive, names at mesh level — refused intake
+    // before the geom fix ("28 targetNames for 0 morph
+    // targets"). It must now intake, with the names on the
+    // target-carrying part only.
+    let bytes = torogao_meshfit::test_fixtures::multi_primitive_morph_glb(true);
+    let frozen = intake(&bytes, "multi-primitive base", "not a generator output")
+        .expect("multi-primitive mesh with mesh-level targetNames must intake");
+    assert_eq!(frozen.record.census.morph_target_count, 1);
+    assert!(frozen.parts[0].data.morph_names.is_empty());
+    assert_eq!(
+        frozen.parts[1].data.morph_names,
+        vec!["Fac_Test".to_string()]
+    );
+    assert_eq!(frozen.parts[1].data.morph_positions[0][0], [0.0, 0.25, 0.0]);
+}
+
+#[test]
+fn mesh_level_target_names_without_any_targets_are_refused() {
+    // The adversarial twin: names no primitive answers to stay
+    // a fail-closed refusal, exactly as before the fix.
+    let bytes = torogao_meshfit::test_fixtures::multi_primitive_morph_glb(false);
+    let refused = intake(&bytes, "orphan names", "control").err();
+    assert!(
+        matches!(refused, Some(MeshfitError::GlbStructure { .. })),
+        "mesh-level targetNames with no morph targets must refuse at S0, got {refused:?}"
+    );
+}
+
+#[test]
 fn malformed_sparse_accessor_is_refused_at_intake() {
     // The same gate, adversarial side: a sparse index outside
     // the accessor's count refuses at S0, by name.
