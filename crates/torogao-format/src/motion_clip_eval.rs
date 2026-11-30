@@ -46,6 +46,18 @@
 //! the evaluator until a later adoption ruling; nothing in
 //! the viewer changes here.
 //!
+//! A second deliberate difference: where the source reader
+//! accepts only joint and parameter targets, this
+//! evaluator — by Owner ruling (2026-11-30) — accepts
+//! `morph` as the third kind the validator and FORMATS.md
+//! specify. A morph target's scalar `weight` evaluates
+//! through the same interpolation as a parameter `value`
+//! and is emitted under its target name. The viewer's
+//! copy still refuses morph documents; the golden pins
+//! for the two morph goldens (fac, pose) were agreed with
+//! the viewer reader carrying the same minimal morph
+//! change.
+//!
 //! The quaternion arithmetic is replicated
 //! operation-for-operation from `torogao-render3d`'s
 //! `math::Quat` (the source module's dependency for `slerp`
@@ -100,6 +112,8 @@ pub struct FrameRange {
 pub enum TargetKind {
     /// A skeleton joint (node) of the rig.
     Joint,
+    /// A morph target (blendshape) of the rig.
+    Morph,
     /// A scalar grammar parameter.
     Parameter,
 }
@@ -107,11 +121,11 @@ pub enum TargetKind {
 /// One channel's target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// Joint or parameter.
+    /// Joint, morph, or parameter.
     pub kind: TargetKind,
-    /// Joint node name or parameter name.
+    /// Joint node name, morph target name, or parameter name.
     pub name: String,
-    /// `rotation` | `translation` | `value`.
+    /// `rotation` | `translation` | `scale` | `weight` | `value`.
     pub property: String,
 }
 
@@ -380,6 +394,15 @@ impl Clip2 {
             .count()
     }
 
+    /// Count of morph channels.
+    #[must_use]
+    pub fn morph_count(&self) -> usize {
+        self.channels
+            .iter()
+            .filter(|c| c.target.kind == TargetKind::Morph)
+            .count()
+    }
+
     /// Count of parameter channels.
     #[must_use]
     pub fn parameter_count(&self) -> usize {
@@ -503,6 +526,7 @@ fn value_components(raw: &serde_json::Value, what: &str) -> ClipEvalResult<Vec<f
 fn parse_channel(doc: ChannelDoc, index: usize) -> ClipEvalResult<Channel> {
     let kind = match doc.target.kind.as_str() {
         "joint" => TargetKind::Joint,
+        "morph" => TargetKind::Morph,
         "parameter" => TargetKind::Parameter,
         other => {
             return refuse(
@@ -896,6 +920,51 @@ mod tests {
         );
         let err = parse_clip2(text.as_bytes()).expect_err("must refuse");
         assert_eq!(err.code(), "TG-CLIP-EVAL-RANGE");
+    }
+
+    fn morph_chan_json(keys_json: &str) -> String {
+        format!(
+            "{{\"target\":{{\"kind\":\"morph\",\"name\":\"Fac_Test\",\"property\":\"weight\"}},\
+             \"keys\":[{keys_json}]}}"
+        )
+    }
+
+    #[test]
+    fn parse_reads_a_morph_channel() {
+        let keys = "{\"frame\":0,\"interp\":\"linear\",\"value\":0},\
+                    {\"frame\":10,\"interp\":\"step\",\"value\":1}";
+        let clip = parse_clip2(&doc(&morph_chan_json(keys))).expect("parse");
+        assert_eq!(clip.joint_count(), 0);
+        assert_eq!(clip.morph_count(), 1);
+        assert_eq!(clip.parameter_count(), 0);
+        // The scalar weight evaluates through the same
+        // interpolation as a parameter value.
+        assert_eq!(clip.channels[0].sample(0.0), vec![0.0]);
+        assert_eq!(clip.channels[0].sample(5.0), vec![0.5]);
+        assert_eq!(clip.channels[0].sample(10.0), vec![1.0]);
+    }
+
+    #[test]
+    fn morph_weight_changes_the_evaluated_pose() {
+        // Gate positive control: two documents differing
+        // ONLY in the morph key value sample at pinned
+        // differing values — a build that dropped or zeroed
+        // morph channels fails this.
+        let keys_a = "{\"frame\":0,\"interp\":\"step\",\"value\":1.0}";
+        let keys_b = "{\"frame\":0,\"interp\":\"step\",\"value\":0.25}";
+        let a = parse_clip2(&doc(&morph_chan_json(keys_a))).expect("parse a");
+        let b = parse_clip2(&doc(&morph_chan_json(keys_b))).expect("parse b");
+        assert_eq!(a.channels[0].sample(0.0), vec![1.0]);
+        assert_eq!(b.channels[0].sample(0.0), vec![0.25]);
+        assert_ne!(a.channels[0].sample(0.0), b.channels[0].sample(0.0));
+    }
+
+    #[test]
+    fn refuse_misspelled_morph_kind() {
+        let text = morph_chan_json("{\"frame\":0,\"interp\":\"step\",\"value\":1}")
+            .replace("\"kind\":\"morph\"", "\"kind\":\"morphh\"");
+        let err = parse_clip2(&doc(&text)).expect_err("must refuse");
+        assert_eq!(err.code(), "TG-CLIP-EVAL-TARGET-KIND");
     }
 
     #[test]

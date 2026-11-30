@@ -25,13 +25,18 @@
 //! would: `minimal` evaluates and is pinned by digest
 //! below (agreed by the viewer reader carrying the same
 //! minimal `Option` loop change, 2026-11-30). `fac` and
-//! `pose` now refuse one check later, with
-//! `TG-CLIP-EVAL-TARGET-KIND`: their `morph` channels are
-//! a second, older limitation of the viewer reader (its
-//! target kinds are joint and parameter only) that the
-//! loop refusal masked until now. That refusal is pinned
-//! as its own, so a future morph-channel ruling changes
-//! it deliberately too.
+//! `pose` then refused one check later, with
+//! `TG-CLIP-EVAL-TARGET-KIND`: their `morph` channels
+//! were a second, older limitation of the viewer reader
+//! (its target kinds were joint and parameter only) that
+//! the loop refusal had masked. That refusal was pinned
+//! as its own, and the Owner's morph ruling later the
+//! same day (2026-11-30) changed it deliberately, in the
+//! open, exactly as the pin said it would: the evaluator
+//! accepts `morph` as the third target kind, and `fac`
+//! and `pose` are pinned by digest below (agreed by the
+//! viewer reader carrying the same minimal morph
+//! change).
 
 use sha2::{Digest, Sha256};
 use torogao_format::motion_clip_eval::parse_clip2;
@@ -96,18 +101,29 @@ fn golden_minimal_samples_match_the_reference_reader() {
 }
 
 #[test]
-fn golden_null_loop_morph_documents_refuse_on_target_kind() {
-    // fac and pose carry `morph` channels. The viewer
-    // reader's target kinds are joint and parameter only,
-    // so it refused these documents at the loop field
-    // before ever reaching the channels; with the loop
-    // divergence closed (2026-11-30) the refusal that
-    // surfaces is the target-kind one, in both readers.
-    // Pinned so a morph-channel ruling changes it
-    // deliberately.
-    for name in ["fac", "pose"] {
-        let bytes = read(&format!("{}/{name}.clip.json", golden_dir()));
-        let err = parse_clip2(&bytes).expect_err("morph golden refuses");
-        assert_eq!(err.code(), "TG-CLIP-EVAL-TARGET-KIND", "{name}");
-    }
+fn golden_fac_samples_match_the_reference_reader() {
+    // The morph golden: refused at the port (loop), then
+    // refused on target kind, evaluable since the Owner's
+    // morph ruling (2026-11-30). The digest was computed
+    // by the viewer reader with the same minimal morph
+    // change, so two implementations agree on it.
+    let bytes = read(&format!("{}/fac.clip.json", golden_dir()));
+    assert_eq!(
+        sample_digest(&bytes),
+        "fc86702adc2e31dff9f4a6b29b32da3cb0c77b6076da61063affe1cd0c523c2a"
+    );
+}
+
+#[test]
+fn golden_pose_samples_match_the_reference_reader() {
+    // Same closure as fac: pose's morph channel
+    // (Fac_EyeOpen weight, step) evaluates since the
+    // 2026-11-30 morph ruling; the digest was agreed by
+    // the viewer reader carrying the same minimal morph
+    // change.
+    let bytes = read(&format!("{}/pose.clip.json", golden_dir()));
+    assert_eq!(
+        sample_digest(&bytes),
+        "03c55d3adecc5d67bd899c6d7762c0b835a6e773e1bc8124a740ca8149708771"
+    );
 }
