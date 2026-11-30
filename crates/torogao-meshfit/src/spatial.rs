@@ -171,7 +171,11 @@ mod tests {
         let points: Vec<[f32; 3]> = (0..64)
             .map(|i| {
                 let f = i as f32;
-                [0.01 * (f % 8.0), 0.01 * ((f / 8.0) % 8.0), 0.01 * (f / 64.0)]
+                [
+                    0.01 * (f % 8.0),
+                    0.01 * ((f / 8.0) % 8.0),
+                    0.01 * (f / 64.0),
+                ]
             })
             .collect();
         let grid = PointGrid::new(&points);
@@ -195,7 +199,11 @@ mod tests {
         let cluster: Vec<[f32; 3]> = (0..32)
             .map(|i| {
                 let f = i as f32;
-                [0.02 * (f % 4.0), 0.02 * ((f / 4.0) % 4.0), 0.02 * (f / 16.0)]
+                [
+                    0.02 * (f % 4.0),
+                    0.02 * ((f / 4.0) % 4.0),
+                    0.02 * (f / 16.0),
+                ]
             })
             .collect();
         let grid = PointGrid::new(&cluster);

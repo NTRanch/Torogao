@@ -176,10 +176,10 @@ pub fn census_export(doc: &GlbDocument) -> GateEntry {
 
 /// M4 against a rig-derived target set: bone census equals the
 /// set's joints in order; morph census equals
-/// `expected_morph_names` (the morph part the export's morphs
-/// were carried from — the export is a single-body artefact, so
-/// its morph census is that part's set, not the union over all
-/// rig parts).
+/// `expected_morph_names` — the names the export carries across
+/// all of its parts, in export order (TG-3: each part carries
+/// its own morphs; for a single-part rig this is the morph
+/// part's set, exactly as before).
 pub fn census_export_for_set(
     doc: &GlbDocument,
     set: &crate::targetset::TargetSet,
