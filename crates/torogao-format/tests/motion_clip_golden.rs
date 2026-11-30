@@ -48,13 +48,14 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
-/// The five goldens: (stem, channels, keys).
-const GOLDENS: [(&str, usize, usize); 5] = [
+/// The six goldens: (stem, channels, keys).
+const GOLDENS: [(&str, usize, usize); 6] = [
     ("minimal", 1, 2),
     ("loop-hold", 2, 8),
     ("fac", 3, 8),
     ("shader", 2, 4),
     ("pose", 3, 3),
+    ("partset", 2, 5),
 ];
 
 #[test]
@@ -144,7 +145,7 @@ fn loop_golden_carries_its_loop_range() {
 }
 
 /// The deliberately malformed set: (stem, expected code).
-const MALFORMED: [(&str, &str); 13] = [
+const MALFORMED: [(&str, &str); 17] = [
     ("float-frame", "TG-CLIP-FLOAT-FRAME"),
     ("frame-order", "TG-CLIP-FRAME-ORDER"),
     ("stray-tangent", "TG-CLIP-TANGENT-STRAY"),
@@ -158,6 +159,10 @@ const MALFORMED: [(&str, &str); 13] = [
     ("unresolved-tangent", "TG-CLIP-UNRESOLVED-TANGENT"),
     ("freeze-mismatch", "TG-CLIP-FREEZE-MISMATCH"),
     ("naga-invalid", "TG-CLIP-SHADER-NAGA"),
+    ("partset-linear", "TG-CLIP-INTERP"),
+    ("partset-numeric-value", "TG-CLIP-VALUE-SHAPE"),
+    ("partset-wrong-property", "TG-CLIP-TARGET"),
+    ("partset-tangent", "TG-CLIP-TANGENT-STRAY"),
 ];
 
 #[test]

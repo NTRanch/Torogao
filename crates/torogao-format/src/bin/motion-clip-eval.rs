@@ -21,6 +21,14 @@
 //! the component quantized as `(v * 1e6).round() as i64` in
 //! little-endian bytes — the delivery lanes' pose-digest
 //! quantization, applied to channel values.
+//!
+//! Part-set channels (Decision 23, 2026-11-30) carry names,
+//! not numbers, so they digest separately: when a clip
+//! carries any, the OK line gains `selections=<hex>` —
+//! SHA-256 over the same frame sweep; per frame, per
+//! part-set channel in file order, the bytes of
+//! `{collection}={set}` plus a newline. The numeric digest
+//! above is unchanged by their presence.
 
 use std::io::Write as _;
 use std::process::ExitCode;
@@ -110,6 +118,10 @@ fn main() -> ExitCode {
     for channel in &clip.channels {
         keys_total += channel.keys.len();
     }
+    for channel in &clip.part_set_channels {
+        keys_total += channel.keys.len();
+    }
+    let mut sel_hasher = Sha256::new();
     for &t in &times {
         if dump.is_some() {
             dump_text.push_str(&format!("frame {t:?}\n"));
@@ -125,11 +137,22 @@ fn main() -> ExitCode {
                     torogao_format::motion_clip_eval::TargetKind::Joint => "joint",
                     torogao_format::motion_clip_eval::TargetKind::Morph => "morph",
                     torogao_format::motion_clip_eval::TargetKind::Parameter => "parameter",
+                    // Part-set channels are carried separately
+                    // (Clip2::part_set_channels) and never
+                    // reach this numeric dump; the arm exists
+                    // for exhaustiveness.
+                    torogao_format::motion_clip_eval::TargetKind::PartSet => "part_set",
                 };
                 dump_text.push_str(&format!(
                     "  {ci} {kind}:{}:{} {:?}\n",
                     channel.target.name, channel.target.property, value
                 ));
+            }
+        }
+        for (collection, set) in clip.part_set_selections(t) {
+            sel_hasher.update(format!("{collection}={set}\n").as_bytes());
+            if dump.is_some() {
+                dump_text.push_str(&format!("  part_set:{collection}:set {set}\n"));
             }
         }
     }
@@ -147,13 +170,19 @@ fn main() -> ExitCode {
         }
     }
     let digest = hasher.finalize();
+    let selections = if clip.part_set_channels.is_empty() {
+        String::new()
+    } else {
+        format!(" selections={}", digest_hex(&sel_hasher.finalize()))
+    };
     println!(
-        "OK {path} name={} channels={} keys={} samples={} digest={}",
+        "OK {path} name={} channels={} keys={} samples={} digest={}{}",
         clip.name,
-        clip.channels.len(),
+        clip.channels.len() + clip.part_set_channels.len(),
         keys_total,
         times.len(),
-        digest_hex(&digest)
+        digest_hex(&digest),
+        selections
     );
     ExitCode::SUCCESS
 }
