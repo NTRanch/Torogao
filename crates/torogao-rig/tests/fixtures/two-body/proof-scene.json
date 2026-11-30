@@ -17,7 +17,7 @@
       "psd": null,
       "target_offset_mm": 15,
       "contact_band_mm": 5,
-      "penetration": {"value_mm": 2, "status": "proposed"}
+      "penetration": {"value_mm": 2, "status": "ratified"}
     },
     {
       "name": "right-palm-on-left-shoulder",
@@ -26,7 +26,7 @@
       "psd": null,
       "target_offset_mm": 15,
       "contact_band_mm": 5,
-      "penetration": {"value_mm": 2, "status": "proposed"}
+      "penetration": {"value_mm": 2, "status": "ratified"}
     }
   ],
   "drive_clip_pair": "two-body-contact-clip/1:solenne-lana-palm-shoulder:23f34cff605e8dee5007c01b5ec89914acdd571344ab6053771cceca99bd4149",
@@ -36,6 +36,7 @@
     "Pairing, target offset and bands are the proof's (RECORD 2026-11-29): anatomical facing pairing, palm proxy target offset 15 mm, contact band 5 mm (SHOULD gate 1 max), penetration tolerance 2 mm carried as PROPOSED - it is the SHOULD band the proof FAILED at 14.97 mm max, not a ratified floor.",
     "Anchor local offsets are [0, 0, 0] (node origin): the proof's palm proxy centroid is GLB hand-bone-local data and does not transfer into INP node space; re-deriving it on the substitute puppets is lane-B work, per hero-review rule 4.",
     "No PSD binding: neither substitute puppet declares softbody regions, so no region can govern compliance here. The binding is validated when present (see the twobody gates); declaring one against these models refuses by name.",
-    "Drive is format support only: the identifier names the proof's frozen channel data (two-body-contact-clip/1, freeze 23f34cff...). That data is Blender pose-bone quaternions for mixamorig joints and cannot drive the INP parameter evaluator; a runtime drive is a later lane."
+    "Drive is format support only: the identifier names the proof's frozen channel data (two-body-contact-clip/1, freeze 23f34cff...). That data is Blender pose-bone quaternions for mixamorig joints and cannot drive the INP parameter evaluator; a runtime drive is a later lane.",
+    "RATIFICATION (2026-11-30): the Owner ratified the 2.0 mm penetration tolerance as the estate default for runtime two-body contact, so both pairs in this artefact now carry status ratified at the unchanged value of 2 mm. This supersedes the status wording of the third note above, which stands as the 2026-11-29 record; the proof verdicts recorded against this value (FAIL, 14.97 mm max) are unchanged."
   ]
 }
