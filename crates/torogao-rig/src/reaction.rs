@@ -110,11 +110,29 @@ pub const SETTLED_WINDOW_TICKS: usize = 60;
 /// on a settled carrier and far below any authored contact.
 pub const CONTACT_DEPTH_GROWTH_M: f64 = 0.005;
 /// Full scale of the engine's tip-displacement drive term,
-/// metres of tip excess over the rest baseline at which the
-/// term saturates. (Value history and derivation are
-/// recorded with the F4 adoption in
-/// FIX-IMPLEMENTATION-RECORD.md.)
-pub const TIP_FULL_SCALE_M: f64 = 0.06;
+/// metres of tip excess over the rest baseline at which
+/// the term saturates.
+///
+/// Derivation (F4 adoption, Owner ruling 2026-11-30
+/// 07:54 PT; full record in FIX-IMPLEMENTATION-RECORD.md):
+/// the historical 0.06 was tuned on static-carrier
+/// impulses against the rest-relative signal. Against the
+/// compensated signal with the F2-calibrated baseline on
+/// the F1-cured admitted carrier (baseline 13.66 mm), the
+/// frozen clip set's compensated lag distribution reads:
+/// idle p95 excess 16.5 mm, REACH p95 excess 69.3 mm,
+/// maximum observed lag 86.8 mm (upper arms, every clip).
+/// The full scale is set to that maximum, rounded to the
+/// nearest mm — 0.087, inside the ruling's 85-90 mm band —
+/// so only reach-peak and spank-class lag approaches full
+/// scale: at 0.087 the REACH-peak tip drive is 0.84, the
+/// spank's buttock excess (61.7 mm lag) reads 0.55, and
+/// ordinary idle motion reads 0.19. Battery-verified: the
+/// spank-visibility control trips at this scale on the
+/// production carrier (intent margin +0.154 over the
+/// 0.10 bar; at 0.06 it did not trip, margin -0.076 —
+/// the animation's own floor drowned it).
+pub const TIP_FULL_SCALE_M: f64 = 0.087;
 
 /// Channel index: `Fac_Eye_Close`.
 pub const CH_EYE_CLOSE: usize = 0;

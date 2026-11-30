@@ -49,29 +49,36 @@ const RECOVERY_RMS: f64 = 0.02;
 const RECOVERY_SUSTAIN_TICKS: usize = 30;
 
 /// Arm B trajectory hashes per scenario, plus the probe —
-/// the GATING positive control. These are the POST-FIRMNESS
-/// values (2026-11-30): the trial-era hashes (TRIAL_B
-/// below) were superseded by the Owner's firmness ruling
-/// the same day — the widened stiffness factor
-/// (0.5 + 1.0 * f) changed the SIM's derivation law, so the
-/// substrate signals on this carrier (breast firmness 0.55,
-/// belly 0.45) changed under an unchanged arm B. Attribution
-/// is measured, not asserted: the gate passes at the F2
-/// commit (3e19703, pre-firmness) against TRIAL_B, and the
-/// F4 extraction A/B at the post-firmness tip is identical
-/// (see the f4_extraction_noop gate in the report). The
-/// trial values are recorded beside the new ones, per the
-/// arm-C supersession precedent at T2-C2.
+/// the GATING positive control. The supersession chain
+/// (both steps Owner-ruled 2026-11-30, attribution
+/// measured at each step, per the arm-C precedent at
+/// T2-C2):
+///
+/// 1. TRIAL_B (the trial record at tau 1.4) was superseded
+///    by the firmness ruling: the widened stiffness factor
+///    (0.5 + 1.0 * f) changed the SIM's derivation law, so
+///    the substrate signals on this carrier (breast
+///    firmness 0.55, belly 0.45) changed under an unchanged
+///    arm B. Measured: the gate passes at the F2 commit
+///    (3e19703, pre-firmness) against TRIAL_B.
+/// 2. The post-firmness set at the historical 0.06 tip
+///    full scale (recorded in the fix record, not gated)
+///    was superseded by the F4 adoption ruling: the tip
+///    full scale moved to TIP_FULL_SCALE_M (0.087), which
+///    binds in these scenarios. The F4 signal change
+///    itself is a proven no-op here (the
+///    f4_extraction_noop gate below); only the scale
+///    moved these hashes.
 const EXPECTED_B: [(&str, &str); 4] = [
-    ("scripted_spank", "24e1f0484ea5df28"),
-    ("sustained", "c458111651c6ef62"),
-    ("unscripted", "7b8c829ad06122d7"),
-    ("low_magnitude_probe", "a2ef53f4fcbedc40"),
+    ("scripted_spank", "b2e218d5b7da31b2"),
+    ("sustained", "d0a003ec6c172382"),
+    ("unscripted", "b259bc573705e168"),
+    ("low_magnitude_probe", "d6f03a599aec6a8d"),
 ];
 
 /// The trial record at tau 1.4 (metrics-tau14.json),
-/// superseded 2026-11-30 by the firmness ruling (see
-/// EXPECTED_B). Recorded, not gated.
+/// superseded 2026-11-30 (see EXPECTED_B). Recorded, not
+/// gated.
 const TRIAL_B: [(&str, &str); 4] = [
     ("scripted_spank", "2c87cb819fefd912"),
     ("sustained", "abff6b1c47cde856"),
