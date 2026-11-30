@@ -21,6 +21,7 @@
 
 pub mod container;
 pub mod error;
+pub mod facecurves;
 pub mod fluid_shot;
 pub mod jsonfmt;
 pub mod limits;
@@ -38,6 +39,7 @@ pub use container::{
     write_with_ext,
 };
 pub use error::{FormatResult, TorogaoError};
+pub use facecurves::{FACECURVES_FORMAT, FaceError, FaceReport, FaceResult, validate_facecurves};
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
