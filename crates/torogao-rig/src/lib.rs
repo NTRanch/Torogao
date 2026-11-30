@@ -53,8 +53,16 @@
 //!   bound to the tranche-2 PSD machinery) and freezes them in
 //!   the versioned `two-body-scene/1` artefact — deterministic
 //!   serialization, content hash, refusal discipline
-//!   TRG-TWB-001/002/003. Declaration only: no cross-model
-//!   solve, drive, or measurement is claimed there.
+//!   TRG-TWB-001/002/003. Lane B adds the inter-rig contact
+//!   instrument (`measure_frame`: per-pair contact error and
+//!   C2-style signed penetration over two posed evaluators,
+//!   callable with the solve off or on) and the scene-level
+//!   two-body solve (`TwoBodySim`: one fixed-step tick drives
+//!   both evaluators, then resolves contacts in declaration
+//!   order - PSD compliance dent from the tranche-2
+//!   `psd_weights` law, then bounded residual push-out of the
+//!   source rig's placement - and re-measures in the same
+//!   tick, recording the dent/push-out split per pair).
 //!
 //! Bounds: input size, node/param/texture counts, mesh sizes, and
 //! recursion depth are all capped by named constants in the importer;
@@ -83,4 +91,7 @@ pub use model::{
     RideConstraint, SoftbodyDecl, SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
-pub use twobody::{ContactPair, ModelRef, TwoBodyScene};
+pub use twobody::{
+    ContactPair, FrameRead, ModelRef, PairCorrection, PairRead, RunReport, TickReport,
+    TwoBodyScene, TwoBodySim, measure_frame,
+};
