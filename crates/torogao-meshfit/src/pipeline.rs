@@ -99,6 +99,13 @@ pub struct PipelineInputs {
     /// The Blender conform stage's output, when it has run.
     /// None = the donor stands in (recorded in the manifest).
     pub conformed: Option<FrozenInput>,
+    /// Optional M2 reference: a donor-derived surface already in
+    /// the rig's frame (the registered donor body the conform
+    /// consumed). When supplied, M2 measures the conformed body
+    /// against it instead of the raw donor part, whose frame the
+    /// Phase 1 path never registers. The substitution is named
+    /// in the manifest notes either way it is used.
+    pub m2_reference: Option<FrozenInput>,
     /// Donor units per metre, for the M2 millimetre conversion
     /// (1.0 when the donor is authored in metres).
     pub units_per_metre: f32,
@@ -411,10 +418,25 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     };
     timer.stop(&mut timings, "M1");
     // M2: conformed body vs the donor body it was conformed from.
+    // With an M2 reference supplied (the registered donor body,
+    // already in the rig's frame), the reference part stands in
+    // for the raw donor part; without one the Phase 1 raw-donor
+    // read stands, and the note says which happened.
     let timer = StageTimer::start();
+    let m2_reference_part = inputs.m2_reference.as_ref().map(|frozen| largest_part(&frozen.parts));
+    let (m2_reference_positions, m2_reference_indices) = match &m2_reference_part {
+        Some(part) => {
+            notes.push(format!(
+                "M2 reference substitution: the conformed body is measured against                  part {} of the supplied M2 reference (the registered donor body,                  freeze {}), not the raw donor part — the raw donor lives in the                  generator's frame, which this path does not register.",
+                part.name, inputs.m2_reference.as_ref().expect("reference checked").record.sha256
+            ));
+            (&part.data.positions, &part.data.indices)
+        }
+        None => (&donor_body.data.positions, &donor_body.data.indices),
+    };
     let m2_measurement = measure::measure_chamfer(
         (&conformed_body.data.positions, &conformed_body.data.indices),
-        (&donor_body.data.positions, &donor_body.data.indices),
+        (m2_reference_positions, m2_reference_indices),
     );
     let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
     timer.stop(&mut timings, "M2");
