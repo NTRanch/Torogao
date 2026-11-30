@@ -1,0 +1,17 @@
+[package]
+name = "torogao-comfy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The C1 driver for ComfyUI (comfyui-contract-c1): the gen-seat broker's third engine. Declaration validation against the hash-pinned workflow registry, scoped standing approvals and per-job approvals bound to the job hash, artefact verification at the execution boundary, instance custody for the clone's ports (edit 8189, trellis 8190, stills 8191, A6000 pinned by UUID), and output freeze into C1 job records. ComfyUI remains an execution engine under this driver only."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+toml = "0.8"
+
+[lib]
+name = "torogao_comfy"
+path = "src/lib.rs"

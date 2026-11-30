@@ -10092,6 +10092,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-comfy"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "torogao-companion"
 version = "0.5.0"
 dependencies = [
@@ -10108,6 +10118,14 @@ dependencies = [
  "wayland-client",
  "wgpu 29.0.4",
  "winit",
+]
+
+[[package]]
+name = "torogao-edit-broker"
+version = "0.5.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -10141,6 +10159,15 @@ dependencies = [
  "sha2 0.10.9",
  "tokenizers 0.22.2",
  "tracing",
+]
+
+[[package]]
+name = "torogao-gen-broker"
+version = "0.5.0"
+dependencies = [
+ "serde_json",
+ "torogao-comfy",
+ "torogao-edit-broker",
 ]
 
 [[package]]

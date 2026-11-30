@@ -1,0 +1,17 @@
+core_only = false
+
+[[packs]]
+name = "ComfyUI_IPAdapter_plus"
+manifest_sha256 = "d98b2320b07602cbf2e3c04a5bb6ba503f404864d866fd0ffd8de0dac4c469bd"
+git_head = "a0f451a5113cf9becb0847b92884cb10cbdec0ef"
+files = 62
+licence = "GPL-3.0"
+manifest_form = "C1 5.3: sorted lines of <relative path> + per-file SHA-256 over every installed file (__pycache__/*.pyc excluded); manifest_sha256 is the SHA-256 of that text"
+
+[[packs]]
+name = "comfyui_controlnet_aux"
+manifest_sha256 = "e8426f5597badd398dae573373072cfc4d05d14cedff555f4ef96f7849514e16"
+git_head = "a587a4c1594524c1d2de5cd1a86cd868ff448e1c"
+files = 801
+licence = "Apache-2.0"
+manifest_form = "C1 5.3: sorted lines of <relative path> + per-file SHA-256 over every installed file (__pycache__/*.pyc excluded); manifest_sha256 is the SHA-256 of that text"
