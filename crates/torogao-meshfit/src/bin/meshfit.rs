@@ -4,7 +4,7 @@
 //! - `intake <file.glb> [variance-note]` — S0 freeze record as
 //!   JSON on stdout.
 //! - `run --donor D --base B --anchors A.json --plan P.json
-//!   [--conformed C] [--units-per-metre 1.0] [--twin]
+//!   [--conformed C] [--m2-reference R] [--units-per-metre 1.0] [--twin]
 //!   --out export.glb --manifest m.json --gates g.json` — the
 //!   full S0–S6 pass; writes the export, manifest, and gate
 //!   record. Exit code 2 when any gate FAILs (the artefacts are
@@ -15,6 +15,12 @@
 //!   registered full donor, the W-2-seated full donor (the
 //!   before/after evidence pair), separation.json,
 //!   separation-summary.json, and registration.json.
+//! - `ceiling --rig R --donor-body B [--donor D]
+//!   [--registration REG.json] --out ceiling.json` — M1-C, the
+//!   mandatory pre-conform donor ceiling diagnostic: the donor
+//!   body in the rig's frame, read aligned against the rig
+//!   body, judged on the ratified screen floors. Writes the
+//!   ceiling record either way; exit 2 when refused.
 //! - `frames <dir> --select N` — video route 1 frame census +
 //!   selection record as JSON.
 //! - `meshroom-probe` — video route 2 install state as JSON.
@@ -98,6 +104,86 @@ fn cmd_intake(args: &[String]) -> CliResult<()> {
     print_json(&frozen.record)
 }
 
+/// Read an optional `--ceiling` flag into an M1-C record.
+/// Absent flag = no record carried (the gate record will say
+/// so); a present flag must parse — a malformed record is a
+/// CLI error, never a silent skip.
+fn ceiling_from_flags(
+    flags: &HashMap<String, String>,
+) -> CliResult<Option<torogao_meshfit::ceiling::CeilingRecord>> {
+    match flags.get("--ceiling") {
+        None => Ok(None),
+        Some(path) => {
+            let record: torogao_meshfit::ceiling::CeilingRecord =
+                serde_json::from_slice(&io_read(path)?)
+                    .map_err(|err| format!("ceiling JSON: {err}"))?;
+            Ok(Some(record))
+        }
+    }
+}
+
+/// M1-C: measure a donor's ceiling and write its record.
+/// The mandatory pre-conform diagnostic (2026-11-30): the
+/// donor body, in the rig's frame (under `--registration`
+/// when separated, bounds-min otherwise), read aligned
+/// against the rig body and judged on the ratified screen
+/// floors. Exit 0 = accepted, 2 = refused; the record is
+/// written either way — a refusal is a record, not a crash.
+fn cmd_ceiling(args: &[String]) -> CliResult<u8> {
+    let flags = parse_flags(args);
+    let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
+    let donor_body_input = intake_file(
+        flag(&flags, "donor-body")?,
+        "generator output (frozen at intake)",
+    )?;
+    // The record names the donor it was measured for: the
+    // full donor's freeze when `--donor` is supplied (the
+    // Phase 4 shape — body separated from a frozen donor),
+    // else the donor-body artefact's own freeze.
+    let donor_sha256 = match flags.get("--donor") {
+        Some(path) => {
+            intake_file(path, "generator output (frozen at intake)")?
+                .record
+                .sha256
+        }
+        None => donor_body_input.record.sha256.clone(),
+    };
+    let (rig_positions, rig_indices) = reference_geometry(&rig, true)?;
+    let donor_body = donor_body_input
+        .parts
+        .iter()
+        .max_by_key(|part| part.data.positions.len())
+        .ok_or("donor body has no parts")?;
+    let record = match flags.get("--registration") {
+        Some(path) => {
+            let registration: torogao_meshfit::register::RegistrationRecord =
+                serde_json::from_slice(&io_read(path)?)
+                    .map_err(|err| format!("registration JSON: {err}"))?;
+            torogao_meshfit::ceiling::CeilingRecord::measure_registered(
+                (&rig_positions, &rig_indices),
+                (&donor_body.data.positions, &donor_body.data.indices),
+                &registration,
+                &donor_sha256,
+                &rig.record.sha256,
+            )
+        }
+        None => torogao_meshfit::ceiling::CeilingRecord::measure_bounds_min(
+            (&rig_positions, &rig_indices),
+            (&donor_body.data.positions, &donor_body.data.indices),
+            &donor_sha256,
+            &rig.record.sha256,
+        ),
+    };
+    io_write(
+        flag(&flags, "out")?,
+        serde_json::to_string_pretty(&record)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    print_json(&record)?;
+    Ok(if record.accepted { 0 } else { 2 })
+}
+
 fn cmd_run(args: &[String]) -> CliResult<u8> {
     let flags = parse_flags(args);
     let donor = intake_file(
@@ -107,6 +193,10 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
     let base = intake_file(flag(&flags, "base")?, "not a generator output")?;
     let conformed = match flags.get("--conformed") {
         Some(path) => Some(intake_file(path, "Blender conform stage output")?),
+        None => None,
+    };
+    let m2_reference = match flags.get("--m2-reference") {
+        Some(path) => Some(intake_file(path, "registered donor body (M2 reference)")?),
         None => None,
     };
     let anchors: AnchorSet = serde_json::from_slice(&io_read(flag(&flags, "anchors")?)?)
@@ -125,6 +215,8 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
         plan,
         anchors,
         conformed,
+        m2_reference,
+        ceiling: ceiling_from_flags(&flags)?,
         units_per_metre,
     };
     let output = if flags.contains_key("--twin") {
@@ -440,6 +532,13 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
         .iter()
         .max_by_key(|part| part.data.positions.len())
         .ok_or("donor has no parts")?;
+    // M1-C (mandatory, 2026-11-30): the conform refuses to
+    // run without a ceiling record — the flag itself is
+    // required here, and the library verifies the record
+    // binds to this donor and accepted.
+    let ceiling: torogao_meshfit::ceiling::CeilingRecord =
+        serde_json::from_slice(&io_read(flag(&flags, "ceiling")?)?)
+            .map_err(|err| format!("ceiling JSON: {err}"))?;
     // --registration (Phase 4): the donor input is the
     // separated body part and the pre-alignment is its
     // body-composition registration, not bounds-min.
@@ -454,14 +553,18 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
                 &set,
                 &regions,
                 &registration,
+                &ceiling,
             )
+            .map_err(|err| err.to_string())?
         }
         None => torogao_meshfit::conform::proportion_locked_conform(
             &rig_body.data,
             &donor_body.data,
             &set,
             &regions,
-        ),
+            &ceiling,
+        )
+        .map_err(|err| err.to_string())?,
     };
     write_part_glb(flag(&flags, "out")?, "conformed-body", &conformed)?;
     io_write(
@@ -647,6 +750,7 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
         donor_body,
         registration,
         separation,
+        ceiling: ceiling_from_flags(&flags)?,
     };
     let output = if flags.contains_key("--twin") {
         torogao_meshfit::pipeline::twin_check_target(&inputs)
@@ -777,7 +881,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|conform|separate|battery|facestate|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|frames|meshroom-probe|generate> ..."
         );
         return ExitCode::from(1);
     };
@@ -787,6 +891,7 @@ fn main() -> ExitCode {
         "targetset" => cmd_targetset(rest).map(|()| 0),
         "proportions" => cmd_proportions(rest).map(|()| 0),
         "regions" => cmd_regions(rest).map(|()| 0),
+        "ceiling" => cmd_ceiling(rest),
         "conform" => cmd_conform(rest).map(|()| 0),
         "separate" => cmd_separate(rest).map(|()| 0),
         "run-target" => cmd_run_target(rest),

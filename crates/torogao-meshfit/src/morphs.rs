@@ -151,6 +151,29 @@ pub fn carry_morphs_for_set(
     Ok((carried, records))
 }
 
+/// Carry a part's own morph set onto itself, verbatim — the
+/// identity correspondence. This is the multi-part export's
+/// carry for every part that ships as its own part (TG-3): the
+/// part's deltas are its own, so no correspondence resampling
+/// stands between the base and the export (the resampling was
+/// the attenuation mechanism: face deltas stamped onto torso
+/// vertices shrank, and the eye set cancelled to zero). The
+/// records are the same shape a correspondence carry produces,
+/// and the refusal law is [`carry_morphs_for_set`]'s: a missing
+/// expected name, or a delta count that disagrees with the
+/// vertex count, refuses.
+pub fn carry_morphs_verbatim(
+    part: &PrimitiveData,
+    expected_names: &[&str],
+) -> Result<(Vec<CarriedMorph>, Vec<MorphRecord>)> {
+    let identity = Correspondence {
+        base_geometry_hash: geometry_hash(&part.positions, &part.indices),
+        target_geometry_hash: geometry_hash(&part.positions, &part.indices),
+        nearest_base_vertex: (0..part.positions.len() as u32).collect(),
+    };
+    carry_morphs_for_set(part, &identity, expected_names)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +213,22 @@ mod tests {
         assert_eq!(records.len(), 28);
         assert_eq!(carried[13].name, "happy");
         assert_eq!(carried[13].deltas[1], [0.0, 0.1, 0.0]);
+    }
+
+    #[test]
+    fn verbatim_carry_is_identity() {
+        let base = base_with_morphs();
+        let (carried, records) =
+            carry_morphs_verbatim(&base, CANONICAL_EXPRESSIONS).expect("verbatim carry");
+        assert_eq!(carried.len(), 28);
+        assert_eq!(records.len(), 28);
+        for (slot, morph) in carried.iter().enumerate() {
+            assert_eq!(morph.name, CANONICAL_EXPRESSIONS[slot]);
+            assert_eq!(
+                morph.deltas, base.morph_positions[slot],
+                "verbatim deltas must equal the source deltas exactly"
+            );
+        }
     }
 
     #[test]

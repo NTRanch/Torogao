@@ -76,51 +76,141 @@ pub const COMPONENT_ROW_MIN_FACES: usize = 100;
 
 /// The rig's parts, resolved to the roles the classifier
 /// reads. Resolution is by structure and name, recorded in
-/// the separation record: body = the largest skinned part;
+/// the separation record: body = the largest skinned part
+/// (or the merged mesh, for a single-mesh fragmented rig);
 /// hair = a part whose name contains "hair"
 /// (case-insensitive); every other part is a garment shell
 /// fused against the body for labelling purposes.
-pub struct RigPartRoles<'a> {
-    /// The rig body part (registration target, label source).
-    pub body: &'a PrimitiveData,
-    /// The rig body part's census name.
+pub struct RigPartRoles {
+    /// The rig body geometry (registration target, label
+    /// source). Owned: for a single-mesh fragmented rig this
+    /// is a merge of the mesh's primitives, not a part.
+    pub body: PrimitiveData,
+    /// The rig body part's census name (or the merged name).
     pub body_name: String,
     /// The rig hair part, when the rig carries one.
-    pub hair: Option<&'a PrimitiveData>,
+    pub hair: Option<PrimitiveData>,
     /// The rig hair part's census name.
     pub hair_name: Option<String>,
     /// Remaining rig parts (garment shells), census names
     /// paired with their data, in document order.
-    pub shells: Vec<(String, &'a PrimitiveData)>,
+    pub shells: Vec<(String, PrimitiveData)>,
 }
 
-impl RigPartRoles<'_> {
+/// Merge the primitives of one mesh into a single geometry:
+/// positions concatenated in document order, indices offset,
+/// per-vertex rows (normals / uvs / joints / weights) carried
+/// when every fragment carries them. Morphs do not merge (the
+/// body reference is read for registration and distance only).
+fn merge_fragments(parts: &[&MeshPart]) -> PrimitiveData {
+    let mut merged = PrimitiveData {
+        positions: Vec::new(),
+        normals: if parts.iter().all(|part| part.data.normals.is_some()) {
+            Some(Vec::new())
+        } else {
+            None
+        },
+        uvs: if parts.iter().all(|part| part.data.uvs.is_some()) {
+            Some(Vec::new())
+        } else {
+            None
+        },
+        indices: Vec::new(),
+        joints: if parts.iter().all(|part| part.data.joints.is_some()) {
+            Some(Vec::new())
+        } else {
+            None
+        },
+        weights: if parts.iter().all(|part| part.data.weights.is_some()) {
+            Some(Vec::new())
+        } else {
+            None
+        },
+        morph_names: Vec::new(),
+        morph_positions: Vec::new(),
+    };
+    for part in parts {
+        let offset = merged.positions.len() as u32;
+        merged.positions.extend_from_slice(&part.data.positions);
+        merged
+            .indices
+            .extend(part.data.indices.iter().map(|index| index + offset));
+        if let (Some(out), Some(rows)) = (&mut merged.normals, &part.data.normals) {
+            out.extend_from_slice(rows);
+        }
+        if let (Some(out), Some(rows)) = (&mut merged.uvs, &part.data.uvs) {
+            out.extend_from_slice(rows);
+        }
+        if let (Some(out), Some(rows)) = (&mut merged.joints, &part.data.joints) {
+            out.extend_from_slice(rows);
+        }
+        if let (Some(out), Some(rows)) = (&mut merged.weights, &part.data.weights) {
+            out.extend_from_slice(rows);
+        }
+    }
+    merged
+}
+
+impl RigPartRoles {
     /// Resolve roles from a frozen rig intake.
-    pub fn from_rig(rig: &crate::census::FrozenInput) -> Result<RigPartRoles<'_>> {
-        let body = rig
+    pub fn from_rig(rig: &crate::census::FrozenInput) -> Result<RigPartRoles> {
+        let skinned: Vec<&MeshPart> = rig
             .parts
             .iter()
             .filter(|part| part.data.joints.is_some())
+            .collect();
+        let body_part = skinned
+            .iter()
             .max_by_key(|part| part.data.positions.len())
             .ok_or_else(|| MeshfitError::GlbStructure {
                 detail: "rig has no skinned part to register/separate against".to_string(),
             })?;
+        // Single-mesh fragmented rig (the canonical base's
+        // shape: one mesh whose primitives are segments of ONE
+        // figure — torso block, leg segments, head block — so
+        // no single primitive spans the figure and the largest
+        // primitive alone cannot answer the registration's
+        // band reads; factory-line Vela S0/S1, 2026-11-29):
+        // when every skinned part belongs to one mesh and that
+        // mesh carries several skinned primitives, the body
+        // reference is the merged mesh. Multi-mesh rigs (an
+        // admitted character rig: body / hair / outfit meshes)
+        // keep the per-part resolution below, unchanged.
+        if skinned.len() > 1
+            && skinned
+                .iter()
+                .all(|part| part.mesh_index == body_part.mesh_index)
+        {
+            let mesh_name = body_part
+                .name
+                .split('#')
+                .next()
+                .unwrap_or(&body_part.name)
+                .to_string();
+            return Ok(RigPartRoles {
+                body: merge_fragments(&skinned),
+                body_name: format!("{mesh_name}#merged({} primitives)", skinned.len()),
+                hair: None,
+                hair_name: None,
+                shells: Vec::new(),
+            });
+        }
         let mut hair = None;
         let mut shells = Vec::new();
         for part in &rig.parts {
-            if part.name == body.name {
+            if part.name == body_part.name {
                 continue;
             }
             if part.name.to_lowercase().contains("hair") {
                 hair = Some(part);
             } else {
-                shells.push((part.name.clone(), &part.data));
+                shells.push((part.name.clone(), part.data.clone()));
             }
         }
         Ok(RigPartRoles {
-            body: &body.data,
-            body_name: body.name.clone(),
-            hair: hair.map(|part| &part.data),
+            body: body_part.data.clone(),
+            body_name: body_part.name.clone(),
+            hair: hair.map(|part| part.data.clone()),
             hair_name: hair.map(|part| part.name.clone()),
             shells,
         })
@@ -424,7 +514,7 @@ pub fn separate_donor(
     set: &TargetSet,
 ) -> Result<(SeparationRecord, Vec<SeparatedPart>)> {
     let data = &donor_part.data;
-    let registration = register_body(roles.body, data, set)?;
+    let registration = register_body(&roles.body, data, set)?;
     let (rig_min, rig_max) = geom::bounds(&roles.body.positions);
     let rig_height = (rig_max[1] - rig_min[1]).max(1e-9);
     let cap = SEPARATION_CAP_H * rig_height;
@@ -433,6 +523,7 @@ pub fn separate_donor(
     let body_index = SurfaceIndex::new(roles.body.positions.clone(), &roles.body.indices);
     let hair_index = roles
         .hair
+        .as_ref()
         .map(|hair| SurfaceIndex::new(hair.positions.clone(), &hair.indices));
     let shell_indices: Vec<SurfaceIndex> = roles
         .shells
@@ -703,9 +794,9 @@ mod tests {
         let body = primitive(figure.body_positions.clone(), figure.body_indices.clone());
         let hair = primitive(figure.hair_positions.clone(), figure.hair_indices.clone());
         let roles = RigPartRoles {
-            body: &body,
+            body,
             body_name: "rig-body#0".to_string(),
-            hair: Some(&hair),
+            hair: Some(hair),
             hair_name: Some("rig-hair#0".to_string()),
             shells: Vec::new(),
         };
@@ -768,7 +859,7 @@ mod tests {
         };
         let body = primitive(figure.body_positions.clone(), figure.body_indices.clone());
         let roles = RigPartRoles {
-            body: &body,
+            body,
             body_name: "rig-body#0".to_string(),
             hair: None,
             hair_name: None,
