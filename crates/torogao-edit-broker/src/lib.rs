@@ -11,6 +11,16 @@
 //! poll for an empty ComfyUI queue and race to fire into idle
 //! gaps.
 //!
+//! Two engine seats sit behind that driver contract today:
+//! the ComfyUI seat (`edit-local.py`, above) and the sd.cpp
+//! seat (`torogao-edit-sd-driver`, this crate's second
+//! binary): the estate's pinned sd.cpp fork (CUDA build)
+//! executing the same Qwen-Image-2.1 stack natively, with
+//! the compositing ported into the driver — see
+//! `sd_cli_argv` and the sd driver's own docs. Which seat
+//! runs is the broker's `--driver`/`--native-driver`
+//! choice; the job contract does not change.
+//!
 //! The broker implements the estate's facade engine contract —
 //! the same surface the torogao-gen seat implements and the
 //! governed facade (`torogao-mobile-facade`) speaks:
@@ -524,6 +534,74 @@ pub fn edit_argv(
     argv
 }
 
+/// The turbo LoRA's file stem, as named in an sd.cpp
+/// `<lora:NAME:STRENGTH>` prompt tag (the file is
+/// `chatrlabs-omni-turbo-8step-fp32.safetensors` in the
+/// estate's LoRA directory).
+pub const TURBO_LORA_STEM: &str = "chatrlabs-omni-turbo-8step-fp32";
+
+/// Build the sd-cli argv for one edit on the sd.cpp engine
+/// seat (the `torogao-edit-sd-driver` binary's engine call;
+/// see that binary's docs). Faithful is 20 steps / cfg 4.0 /
+/// euler with no LoRA; turbo is 8 steps / cfg 1.0 with the
+/// turbo LoRA named in the prompt tag and its directory
+/// passed as `--lora-model-dir`. The seed and the output
+/// size are always explicit. There is no omni variant,
+/// because [`EditConfig`] has none: omni is refused at the
+/// contract, before any argv exists.
+#[allow(clippy::too_many_arguments)]
+pub fn sd_cli_argv(
+    diffusion_model: &Path,
+    conditioner: &Path,
+    vae: &Path,
+    lora_model_dir: Option<PathBuf>,
+    canvas: &Path,
+    prompt: &str,
+    config: EditConfig,
+    seed: u64,
+    width: u32,
+    height: u32,
+    output: &Path,
+) -> Vec<OsString> {
+    let turbo = config == EditConfig::Turbo;
+    let prompt = if turbo {
+        format!("{prompt}<lora:{TURBO_LORA_STEM}:1>")
+    } else {
+        prompt.to_string()
+    };
+    let mut argv: Vec<OsString> = vec![
+        OsString::from("--diffusion-model"),
+        diffusion_model.into(),
+        OsString::from("--llm"),
+        conditioner.into(),
+        OsString::from("--vae"),
+        vae.into(),
+        OsString::from("-r"),
+        canvas.into(),
+        OsString::from("-p"),
+        OsString::from(prompt),
+        OsString::from("--steps"),
+        OsString::from(if turbo { "8" } else { "20" }),
+        OsString::from("--cfg-scale"),
+        OsString::from(if turbo { "1.0" } else { "4.0" }),
+        OsString::from("--sampling-method"),
+        OsString::from("euler"),
+        OsString::from("--seed"),
+        OsString::from(seed.to_string()),
+        OsString::from("-W"),
+        OsString::from(width.to_string()),
+        OsString::from("-H"),
+        OsString::from(height.to_string()),
+        OsString::from("-o"),
+        output.into(),
+    ];
+    if let Some(dir) = lora_model_dir {
+        argv.push(OsString::from("--lora-model-dir"));
+        argv.push(dir.into());
+    }
+    argv
+}
+
 /// The artefact kinds a finished edit job produces. The raw
 /// edit is always produced; the composited frame and its
 /// alpha exist exactly when the job requested compositing.
@@ -977,6 +1055,52 @@ mod tests {
             .position(|a| a == "--mask-dilate")
             .expect("dilate flag");
         assert_eq!(argv[dilate_at + 1], "3");
+    }
+
+    // -- sd-cli argv (the sd.cpp engine seat) ----------------------------
+
+    fn sd_argv_strings(config: EditConfig, lora_dir: Option<PathBuf>) -> Vec<String> {
+        sd_cli_argv(
+            Path::new("/models/diffusion_models/dit.safetensors"),
+            Path::new("/models/text_encoders/cond.safetensors"),
+            Path::new("/models/vae/vae.safetensors"),
+            lora_dir,
+            Path::new("/jobs/job-1/canvas.png"),
+            "widen the straps",
+            config,
+            2701,
+            1280,
+            1600,
+            Path::new("/out/job-1_00001_.png"),
+        )
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+    }
+
+    #[test]
+    fn sd_faithful_argv_is_20_steps_cfg_4_euler_no_lora() {
+        let argv = sd_argv_strings(EditConfig::Faithful, None);
+        let at = |flag: &str| argv.iter().position(|a| a == flag).expect(flag);
+        assert_eq!(argv[at("--steps") + 1], "20");
+        assert_eq!(argv[at("--cfg-scale") + 1], "4.0");
+        assert_eq!(argv[at("--sampling-method") + 1], "euler");
+        assert_eq!(argv[at("--seed") + 1], "2701");
+        assert!(!argv.iter().any(|a| a == "--lora-model-dir"));
+        assert!(!argv.iter().any(|a| a.contains("<lora:")));
+    }
+
+    #[test]
+    fn sd_turbo_argv_is_8_steps_cfg_1_with_the_turbo_lora_tag() {
+        let argv = sd_argv_strings(EditConfig::Turbo, Some(PathBuf::from("/models/loras")));
+        let at = |flag: &str| argv.iter().position(|a| a == flag).expect(flag);
+        assert_eq!(argv[at("--steps") + 1], "8");
+        assert_eq!(argv[at("--cfg-scale") + 1], "1.0");
+        assert_eq!(argv[at("--lora-model-dir") + 1], "/models/loras");
+        assert!(
+            argv.iter()
+                .any(|a| a == &format!("widen the straps<lora:{TURBO_LORA_STEM}:1>"))
+        );
     }
 
     // -- Base64 -----------------------------------------------------------
