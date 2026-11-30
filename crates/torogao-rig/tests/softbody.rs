@@ -18,7 +18,7 @@ use torogao_rig::model::{
 };
 use torogao_rig::softbody::{
     JointRest, NodeInfo, SoftbodySim, derive_region_params, measure_step_response,
-    parse_softbody_payload, resolve_softbody,
+    parse_softbody_payload, resolve_softbody, step_response_band,
 };
 
 // ----------------------------------------------------------------
@@ -256,10 +256,10 @@ fn per_region_step_response_settles_with_bounded_overshoot() {
     ] {
         let step = 0.02f32;
         let trace = step_response(decl_with(one_chain_region("r", kind)), 720, step);
-        // Post-step rest tip: root moved +step in X.
-        let rest = Vec3::new(step, -0.09, 0.0);
-        let (overshoot, settle) =
-            measure_step_response(&trace, rest, Vec3::new(1.0, 0.0, 0.0), step);
+        // F3 instrument: measured against the trace's own
+        // equilibrium, not the authored rest position.
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        let (overshoot, settle) = (resp.overshoot_pct, resp.settle_steps);
         assert!(
             overshoot > 0.5 && overshoot < 60.0,
             "{kind:?}: overshoot {overshoot}% outside the declared band (0.5, 60)"
@@ -268,10 +268,16 @@ fn per_region_step_response_settles_with_bounded_overshoot() {
             settle < 720,
             "{kind:?}: did not settle within 6 s (settle index {settle})"
         );
-        // Settled means settled: the last sample is at rest.
-        let axial = (trace[719].x - rest.x).abs();
         assert!(
-            axial <= 0.02 * step + 1e-6,
+            resp.equilibrium_stable,
+            "{kind:?}: equilibrium must read stable (tail std {} mm)",
+            resp.tail_std_mm
+        );
+        // Settled means settled: the last sample sits at the
+        // measured equilibrium within the instrument band.
+        let axial = (trace[719].x - resp.equilibrium.x).abs();
+        assert!(
+            axial <= step_response_band(step) + 1e-6,
             "{kind:?}: residual axial error {axial}"
         );
     }
@@ -571,8 +577,8 @@ fn larger_size_norm_overshoots_less_and_settles_later() {
         region.size_norm = size_norm;
         let step = 0.02f32;
         let trace = step_response(decl_with(region), 720, step);
-        let rest = Vec3::new(step, -0.09, 0.0);
-        measure_step_response(&trace, rest, Vec3::new(1.0, 0.0, 0.0), step)
+        let resp = measure_step_response(&trace, Vec3::new(1.0, 0.0, 0.0), step);
+        (resp.overshoot_pct, resp.settle_steps)
     };
     let (over_small, settle_small) = measure(0.2);
     let (over_large, settle_large) = measure(1.0);
@@ -586,6 +592,62 @@ fn larger_size_norm_overshoots_less_and_settles_later() {
         settle_large >= settle_small,
         "settle must not shorten with size: {settle_large} !>= {settle_small}"
     );
+}
+
+// ----------------------------------------------------------------
+// F3 instrument: equilibrium-referenced step response
+// ----------------------------------------------------------------
+
+#[test]
+fn step_response_measures_displaced_equilibrium() {
+    // A trace that converges to a point displaced 80 mm from the
+    // stepped kinematic target (the F1/F3 admitted-rig shape):
+    // the historical instrument read settle = trace length
+    // ("never"); the equilibrium-referenced instrument must
+    // report a stable equilibrium and a finite settle.
+    let axis = Vec3::new(1.0, 0.0, 0.0);
+    let step = 0.02f32;
+    let target = Vec3::new(step, -0.09, 0.0);
+    let eq = Vec3::new(step + 0.08, -0.09, 0.0);
+    let mut trace = Vec::new();
+    for i in 0..360 {
+        let t = i as f32 / 40.0;
+        // Exponential approach with a small overshoot hump;
+        // fully converged well before the equilibrium window.
+        let x = eq.x - (eq.x - target.x) * (-3.0f32 * t).exp()
+            + 0.004 * (t * 9.42).sin() * (-2.0f32 * t).exp();
+        trace.push(Vec3::new(x, eq.y, eq.z));
+    }
+    let resp = measure_step_response(&trace, axis, step);
+    assert!(resp.equilibrium_stable, "tail std {} mm", resp.tail_std_mm);
+    assert!(
+        resp.settle_steps < 360,
+        "displaced-equilibrium trace must settle, got {}",
+        resp.settle_steps
+    );
+    assert!(
+        (resp.equilibrium.x - eq.x).abs() < 0.001,
+        "equilibrium {} vs authored {}",
+        resp.equilibrium.x,
+        eq.x
+    );
+}
+
+#[test]
+fn step_response_flags_unstable_equilibrium() {
+    // A sustained oscillation never settles: the honesty field
+    // must fire and settle must read as the trace length.
+    let axis = Vec3::new(1.0, 0.0, 0.0);
+    let trace: Vec<Vec3> = (0..360)
+        .map(|i| Vec3::new(0.02 + 0.01 * (i as f32 * 0.35).sin(), -0.09, 0.0))
+        .collect();
+    let resp = measure_step_response(&trace, axis, 0.02);
+    assert!(
+        !resp.equilibrium_stable,
+        "oscillating trace must not certify a stable equilibrium (tail std {} mm)",
+        resp.tail_std_mm
+    );
+    assert_eq!(resp.settle_steps, 360);
 }
 
 // ----------------------------------------------------------------
