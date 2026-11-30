@@ -1,0 +1,13 @@
+[package]
+name = "torogao-meshfit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Image/video to animatable-mesh conversion middle for Torogao: fail-closed GLB intake and freeze, topology disposition, canonical skeleton fitting, hash-bound weight transfer, morph carry-over, the M1-M5 gate battery, and gated GLB export. Blender stage scripts and the pinned ComfyUI generation graph live under tools/ and are invoked by this crate."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
