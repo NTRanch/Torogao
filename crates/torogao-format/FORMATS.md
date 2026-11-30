@@ -210,8 +210,21 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   (`TG-CLIP-UNDECLARED-UNIFORM`), as does a `var<uniform>`
   declaration in the WGSL that the contract does not list
   (a contract name `param:X` is declared in WGSL as
-  `param_X`). SPIR-V compilation and its hash join at Rung
-  H6; a `/2` document carries source only.
+  `param_X`). Since Rung H6 (2026-11-29) the validator also
+  parses and validates each module's source with Naga
+  (pinned 30.0.2, features `wgsl-in`/`spv-out`): WGSL that
+  does not parse or does not validate refuses
+  (`TG-CLIP-SHADER-NAGA`). Naga runs with every validation
+  flag except `BINDINGS` and `STRUCT_LAYOUTS`: a module's
+  uniforms are bound by name under this contract (the
+  renderer assigns groups and bindings at composition), and
+  host-shareable buffer layout is a property of the composed
+  pipeline, not of a source fragment. Measured on the golden
+  module, the full flag set refuses the contract's own
+  shapes (an unbound `tick`; an `array<f32, 32>` uniform
+  stride), while the semantic flags (expressions, blocks,
+  control-flow uniformity, constants) accept them and the
+  SPIR-V writer emits deterministically.
 - `op_log`: the append-only authoring record, 1–100000
   entries, `seq` counting from 0 by ones; each entry names
   its `actor` (`human`, `converter`, or `agent`), a
@@ -223,7 +236,22 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   the frozen rules (resolution complete, hash reproduces);
   one without, under the working rules. Editing a frozen
   clip means thawing it (removing the block) and re-freezing
-  as a new revision with a new hash.
+  as a new revision with a new hash. Since Rung H6 the
+  freeze block of a clip carrying shaders also carries
+  `shader_spirv`: one `{module, sha256}` record per shader
+  module, in document order, where the hash is the SHA-256
+  of the module's SPIR-V as emitted by the pinned Naga
+  writer (the emitted words as a little-endian u32 stream).
+  The field is additive — the freeze hash does not cover
+  the freeze block, so no pre-H6 freeze hash changes, and a
+  shader-less freeze is byte-identical to its pre-H6 form.
+  A freeze without the field is a legacy freeze and
+  validates as before; a present field must reproduce
+  exactly from the sources, recomputed through Naga end to
+  end, or validation refuses
+  (`TG-CLIP-FREEZE-SPIRV-MISMATCH`). The SPIR-V hash is
+  defined only across the pinned Naga version (30.0.2); a
+  Naga upgrade is a registry event, never a silent drift.
 
 A pose record (DESIGN.md section 4) is a `/2` document whose
 range is a single frame; the golden set carries one.
@@ -253,6 +281,10 @@ Freeze hashes (compiler `torogao-format motion_clip h0
   `54ea6b4610f89d26f8aab67ef775b4a1e9c76e94a1cb2d8d5550bd4105d8b199`
 - `shader` (a clip carrying one shader module):
   `c56665d1db41173391277ee0bbbe6e11d8c514bd83c8eec4b95607c4b3832272`
+  (the committed frozen document carries the Rung H6
+  `shader_spirv` list; the SPIR-V hash of its `hair_flutter`
+  module is
+  `0ce49337190556e02d54b187937bef82420e3ec29dfbfb9261557809c58e4c2c`)
 - `pose` (a one-frame pose record):
   `a18821cf5f464690310d9232d94433edb6536739230621d67f49567837d5f3d8`
 
@@ -262,8 +294,9 @@ refuses with its typed codes: a float frame
 tangent, a missing cubic tangent, the zero quaternion, a
 float rate, an undeclared uniform (contract side and WGSL
 side), a wall-clock uniform, a float tick, an unresolved
-automatic tangent in a frozen document, and a freeze-hash
-mismatch.
+automatic tangent in a frozen document, a freeze-hash
+mismatch, and (since Rung H6) a shader module whose WGSL
+only Naga can refuse (`TG-CLIP-SHADER-NAGA`).
 
 ### Successors
 
