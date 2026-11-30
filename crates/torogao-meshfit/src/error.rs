@@ -54,6 +54,29 @@ pub enum MeshfitError {
     /// An anchor set does not cover the required joint subset, or
     /// names a joint outside the canonical skeleton.
     InvalidAnchorSet { detail: String },
+    /// The M1-C ceiling diagnostic refused this donor: its
+    /// aligned silhouette agreement with the rig sits below
+    /// the ratified screen floors (front/back 0.65, side
+    /// 0.40). A screen-rejected donor is never conformed
+    /// (the D-1 rule); the conform refuses by name.
+    CeilingRefused {
+        /// Front-view aligned IoU the diagnostic measured.
+        front_iou: f32,
+        /// Side-view aligned IoU.
+        side_iou: f32,
+        /// Back-view aligned IoU.
+        back_iou: f32,
+    },
+    /// An M1-C ceiling record was measured on different
+    /// geometry (or a different donor/rig freeze) than the
+    /// one it was presented for. The binding is the Wrap W-5
+    /// geometry hash; a record never launders another donor.
+    CeilingMismatch {
+        /// The hash/binding the record carries.
+        expected: String,
+        /// The hash/binding of the geometry at hand.
+        actual: String,
+    },
     /// A stage's measured output breached its stated budget.
     BudgetExceeded {
         what: &'static str,
@@ -111,6 +134,26 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::InvalidAnchorSet { detail } => {
                 write!(f, "invalid anchor set: {detail}")
+            }
+            MeshfitError::CeilingRefused {
+                front_iou,
+                side_iou,
+                back_iou,
+            } => {
+                write!(
+                    f,
+                    "M1-C ceiling refused: donor aligned IoU front {front_iou:.3} / \
+                     side {side_iou:.3} / back {back_iou:.3} below the ratified screen \
+                     floors (front/back 0.65, side 0.40); a screen-rejected donor is \
+                     never conformed"
+                )
+            }
+            MeshfitError::CeilingMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "M1-C ceiling record mismatch: record binds {expected}, \
+                     presented geometry binds {actual}"
+                )
             }
             MeshfitError::BudgetExceeded {
                 what,

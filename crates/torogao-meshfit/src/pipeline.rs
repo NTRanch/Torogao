@@ -6,18 +6,20 @@
 //! Blender stage's (tools/blender/conform.py); when no conformed
 //! artefact is supplied, the donor stands in as the conform
 //! input and the manifest says so — the machinery still runs
-//! end to end, and the gate record's M2 reads 0 for exactly the
-//! reason the manifest names. Nothing about that substitution
-//! is silent.
+//! end to end, and the gate record measures the exported figure
+//! (donor body plus carried parts) for exactly the reason the
+//! manifest names. Nothing about that substitution is silent.
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::ceiling::CeilingRecord;
 use crate::census::{FreezeRecord, FrozenInput};
 use crate::disposition::DispositionPlan;
 use crate::error::{MeshfitError, Result};
 use crate::gates::{
-    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1, judge_m2,
+    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1_ceiling,
+    judge_m1_fidelity, judge_m2_coverage, judge_m2_pose,
 };
 use crate::geom::{self, MeshPart, PrimitiveData};
 use crate::glb::GlbDocument;
@@ -110,6 +112,15 @@ pub struct PipelineInputs {
     /// Phase 1 path never registers. The substitution is named
     /// in the manifest notes either way it is used.
     pub m2_reference: Option<FrozenInput>,
+    /// The M1-C ceiling record for this donor, when the run's
+    /// provenance carries one. When supplied it is verified
+    /// at entry (it must name this donor and base, and have
+    /// accepted — a screen-rejected donor refuses here too)
+    /// and carried into the gate record. When absent the
+    /// gate record's M1-C entry is `not-run` with the reason;
+    /// the enforcement point is the conform stage, which
+    /// refuses outright without a binding record.
+    pub ceiling: Option<CeilingRecord>,
     /// Donor units per metre, for the M2 millimetre conversion
     /// (1.0 when the donor is authored in metres).
     pub units_per_metre: f32,
@@ -531,19 +542,56 @@ fn assemble_export_parts<'a>(
     Ok((parts, morph_records, notes))
 }
 
-/// Merge the export parts' geometry for a Chamfer candidate:
-/// positions concatenated and indices offset (TG-3 — the
-/// candidate is the exported figure, not the body alone).
-fn merged_candidate(parts: &[AssembledPart]) -> (Vec<[f32; 3]>, Vec<u32>) {
-    let mut positions = Vec::new();
-    let mut indices = Vec::new();
-    for part in parts {
-        let offset = positions.len() as u32;
-        positions.extend_from_slice(&part.data.positions);
-        indices.extend(part.data.indices.iter().map(|index| index + offset));
-    }
-    (positions, indices)
+/// Each export part's per-vertex dominant joint (the skinning
+/// row's largest weight; ties resolve to the earliest slot —
+/// deterministic). The M2 split's pose fit segments on these.
+fn dominant_joints(parts: &[AssembledPart]) -> Vec<Vec<u16>> {
+    parts
+        .iter()
+        .map(|part| {
+            part.joints
+                .iter()
+                .zip(part.weights.iter())
+                .map(|(joints, weights)| {
+                    let mut best = 0usize;
+                    for slot in 1..4 {
+                        if weights[slot] > weights[best] {
+                            best = slot;
+                        }
+                    }
+                    joints[best]
+                })
+                .collect()
+        })
+        .collect()
 }
+
+/// The M2 split's view of the export parts: geometry plus
+/// dominant-joint rows (which live in `storage` for the
+/// measurement's duration).
+fn candidate_parts<'a>(
+    parts: &[AssembledPart<'a>],
+    storage: &'a [Vec<u16>],
+) -> Vec<measure::CandidatePart<'a>> {
+    parts
+        .iter()
+        .zip(storage.iter())
+        .map(|(part, dominant)| measure::CandidatePart {
+            positions: &part.data.positions,
+            indices: &part.data.indices,
+            dominant_joint: Some(dominant.as_slice()),
+        })
+        .collect()
+}
+
+/// The manifest note both run paths record for the M2 split,
+/// so a reader of any post-split run knows why M2 is two
+/// numbers where it was one.
+const M2_SPLIT_NOTE: &str = "M2 split (2026-11-30 ruling): the exported figure is measured as \
+     M2-Cov (per-segment pose-corrected Chamfer p95 against the 5.00 mm bar) \
+     plus M2-Pose (per-segment rigid pose RMS — BAR-PROPOSED, reported \
+     without a verdict). The pre-split single Chamfer number is superseded; \
+     the gate record carries the two entries.";
 
 /// Run the full middle once. See the module docs for stage
 /// ownership and the conformed-input substitution rule.
@@ -551,6 +599,9 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let mut notes: Vec<String> = Vec::new();
     let mut timings: Vec<StageTiming> = Vec::new();
     inputs.plan.validate(&inputs.donor.record.census)?;
+    if let Some(ceiling) = &inputs.ceiling {
+        ceiling.verify_for_run(&inputs.donor.record.sha256, &inputs.base.record.sha256)?;
+    }
     let conformed = match &inputs.conformed {
         Some(conformed) => conformed,
         None => {
@@ -611,8 +662,11 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let export_sha256 = sha256_hex(&export_bytes);
     timer.stop(&mut timings, "S6");
 
-    // M1: export geometry (== conformed body) vs the base body,
-    // landmarks = anchored joints vs the base's joint positions.
+    // M1-F: export geometry (== conformed body) vs the base
+    // body, landmarks = anchored joints vs the base's joint
+    // positions. (M1-C, the donor ceiling, was judged before
+    // the conform; its entry is carried from the run's
+    // ceiling record at gate assembly below.)
     let timer = StageTimer::start();
     let m1 = {
         let base_skin = geom::extract_skin(&inputs.base.doc, 0)?;
@@ -643,11 +697,13 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         )
     };
     timer.stop(&mut timings, "M1");
-    // M2: conformed body vs the donor body it was conformed from.
-    // With an M2 reference supplied (the registered donor body,
-    // already in the rig's frame), the reference part stands in
-    // for the raw donor part; without one the Phase 1 raw-donor
-    // read stands, and the note says which happened.
+    // M2 (split, 2026-11-30): the exported figure vs the donor
+    // body it was conformed from, measured as M2-Cov +
+    // M2-Pose. With an M2 reference supplied (the registered
+    // donor body, already in the rig's frame), the reference
+    // part stands in for the raw donor part; without one the
+    // Phase 1 raw-donor read stands, and the note says which
+    // happened.
     let timer = StageTimer::start();
     let m2_reference_part = inputs
         .m2_reference
@@ -663,19 +719,24 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         }
         None => (&donor_body.data.positions, &donor_body.data.indices),
     };
-    let (candidate_positions, candidate_indices) = merged_candidate(&export_parts);
-    let m2_measurement = measure::measure_chamfer(
-        (&candidate_positions, &candidate_indices),
-        (m2_reference_positions, m2_reference_indices),
-    );
-    let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    let dominant = dominant_joints(&export_parts);
+    let candidate = candidate_parts(&export_parts, &dominant);
+    let m2_split =
+        measure::measure_chamfer_split(&candidate, (m2_reference_positions, m2_reference_indices));
+    let mm_per_unit = 1000.0 / inputs.units_per_metre.max(1e-9);
+    let cov_p95_mm = m2_split.coverage.p95 * mm_per_unit;
+    let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
+    let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
+    notes.push(M2_SPLIT_NOTE.to_string());
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
-        m1_identity: judge_m1(&m1),
-        m2_shape: judge_m2(&m2_measurement, p95_mm),
+        m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
+        m1_fidelity: judge_m1_fidelity(&m1),
+        m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
+        m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery runs in the Blender stage on the batteried rig \
              (tools/blender/bend_battery.py); it gates the Phase 2 claim, and \
@@ -738,6 +799,12 @@ pub struct TargetPipelineInputs {
     pub registration: Option<RegistrationRecord>,
     /// Phase 4: the separation summary for the manifest.
     pub separation: Option<SeparationSummary>,
+    /// The M1-C ceiling record for this donor, when the run's
+    /// provenance carries one. Verified at entry when supplied
+    /// (must name this donor and rig, and have accepted) and
+    /// carried into the gate record; see
+    /// [`PipelineInputs::ceiling`] for the enforcement split.
+    pub ceiling: Option<CeilingRecord>,
 }
 
 /// Run the middle against a per-character target set (Phase 2).
@@ -752,6 +819,9 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
             expected: set.source_sha256.clone(),
             actual: inputs.rig.record.sha256.clone(),
         });
+    }
+    if let Some(ceiling) = &inputs.ceiling {
+        ceiling.verify_for_run(&inputs.donor.record.sha256, &inputs.rig.record.sha256)?;
     }
     let mut notes: Vec<String> = Vec::new();
     let mut timings: Vec<StageTiming> = Vec::new();
@@ -837,7 +907,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     let export_sha256 = sha256_hex(&export_bytes);
     timer.stop(&mut timings, "S6");
 
-    // M1: conformed body vs the rig body; landmarks = every
+    // M1-F: conformed body vs the rig body; landmarks = every
     // target joint, placed position vs the rig's measured bind
     // position (both in rig space when the conform honoured the
     // proportion lock; honestly large when it did not).
@@ -861,7 +931,8 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     );
     timer.stop(&mut timings, "M1");
 
-    // M2 compares shape in a shared space. Phase 4 path: the
+    // M2 (split, 2026-11-30) compares shape in a shared space.
+    // Phase 4 path: the
     // reference is the separated donor BODY under its
     // body-composition registration — the same registration
     // the conform applied. Legacy path: the merged donor body
@@ -913,19 +984,24 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
                 )
             }
         };
-    let (candidate_positions, candidate_indices) = merged_candidate(&export_parts);
-    let m2_measurement = measure::measure_chamfer(
-        (&candidate_positions, &candidate_indices),
-        (&donor_aligned, &donor_aligned_indices),
-    );
-    let p95_mm = m2_measurement.p95 * 1000.0 / inputs.units_per_metre.max(1e-9);
+    let dominant = dominant_joints(&export_parts);
+    let candidate = candidate_parts(&export_parts, &dominant);
+    let m2_split =
+        measure::measure_chamfer_split(&candidate, (&donor_aligned, &donor_aligned_indices));
+    let mm_per_unit = 1000.0 / inputs.units_per_metre.max(1e-9);
+    let cov_p95_mm = m2_split.coverage.p95 * mm_per_unit;
+    let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
+    let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
+    notes.push(M2_SPLIT_NOTE.to_string());
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
-        m1_identity: judge_m1(&m1),
-        m2_shape: judge_m2(&m2_measurement, p95_mm),
+        m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
+        m1_fidelity: judge_m1_fidelity(&m1),
+        m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
+        m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery evidence is produced by the battery module \
              (torogao-meshfit::battery) on the exported rig and patched into \

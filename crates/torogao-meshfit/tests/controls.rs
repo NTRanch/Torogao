@@ -207,6 +207,7 @@ fn dry_run_inputs_with_base(base_bytes: &[u8]) -> PipelineInputs {
         anchors,
         conformed: None,
         m2_reference: None,
+        ceiling: None,
         units_per_metre: 1.0,
     }
 }
@@ -217,7 +218,14 @@ fn dry_run_twin_is_byte_identical_and_machinery_gates_pass() {
     let output = twin_check(&inputs).expect("dry run");
     assert_eq!(output.gates.m5_determinism.status, "pass");
     assert_eq!(output.gates.m4_export_census.status, "pass");
-    assert_eq!(output.gates.m1_identity.status, "pass");
+    assert_eq!(output.gates.m1_fidelity.status, "pass");
+    // No ceiling record is carried with this machinery run:
+    // M1-C is honestly not-run in the record (the enforcement
+    // point is the conform stage, not the pipeline).
+    assert_eq!(output.gates.m1_ceiling.status, "not-run");
+    // M2-Pose is measured but BAR-PROPOSED: not-run with the
+    // numbers carried, never a verdict.
+    assert_eq!(output.gates.m2_pose.status, "not-run");
     // M2 — REVISED 2026-11-29 (TG-3), per estate Rule 13: this
     // assertion previously read "pass", and the test was named
     // ..._and_gates_pass. That pass was vacuous: with no
@@ -233,12 +241,22 @@ fn dry_run_twin_is_byte_identical_and_machinery_gates_pass() {
     // The assertion pins the measured status: a future
     // narrowing of M2's scope back to the body alone — the
     // TG-3 blindness — trips this control.
-    assert_eq!(output.gates.m2_shape.status, "fail");
+    // SPLIT REVISION 2026-11-30 (gate split, Rule 13): M2 is
+    // now M2-Cov + M2-Pose. The 43.98 mm above was the
+    // pre-split conflated number; under the split the judged
+    // coverage p95 reads 44.50 mm (the pose correction does
+    // not launder this fixture — its residual is genuine
+    // coverage error, the face box floating in the torso
+    // tube) and still fails, while the pose component reads
+    // separately as M2-Pose RMS 5.56 mm (largest segment
+    // 7.89 mm), reported without a verdict. The assertion
+    // below pins M2-Cov's status.
+    assert_eq!(output.gates.m2_coverage.status, "fail");
     // M3 is honestly not-run in a machinery dry run.
     assert_eq!(output.gates.m3_deformation.status, "not-run");
     assert!(
         !output.gates.no_failures(),
-        "M2's measured fail must show in no_failures"
+        "M2-Cov's measured fail must show in no_failures"
     );
     // The manifest names the conform substitution in the open.
     assert!(
