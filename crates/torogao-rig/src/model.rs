@@ -850,6 +850,47 @@ pub struct LactationDecl {
     pub droplet_morph: String,
     /// Wetness scalar channel name.
     pub wetness_channel: String,
+    /// Fluid parameters (PLAN §9.1; additive v1 keys under
+    /// `lactation.fluid`, defaults when absent).
+    pub fluid: FluidParams,
+}
+
+/// Fluid-system parameters for the lactation emitter (PLAN
+/// §9.1). All fields carry fleet defaults; a declaration may
+/// override any subset additively inside version 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FluidParams {
+    /// Fixed particle pool capacity per emitter.
+    pub pool_capacity: usize,
+    /// Fullness at/below which the emitter is not ready.
+    pub fullness_threshold: f32,
+    /// Fullness drained per spawned particle.
+    pub depletion_per_particle: f32,
+    /// Gravity, m/s^2 (signed, world Y).
+    pub gravity_mps2: f32,
+    /// Linear drag coefficient, per second.
+    pub drag_per_s: f32,
+    /// Wetness decay multiplier applied per tick.
+    pub wetness_decay_per_tick: f32,
+    /// Wetness added to a grid cell per landing particle.
+    pub wetness_per_landing: f32,
+    /// Wetness target patch size, metres (square, XZ plane).
+    pub patch_size_m: f32,
+}
+
+impl Default for FluidParams {
+    fn default() -> Self {
+        FluidParams {
+            pool_capacity: 512,
+            fullness_threshold: 0.2,
+            depletion_per_particle: 0.0005,
+            gravity_mps2: -9.8,
+            drag_per_s: 0.5,
+            wetness_decay_per_tick: 0.99,
+            wetness_per_landing: 0.2,
+            patch_size_m: 2.0,
+        }
+    }
 }
 
 /// The reaction profile declaration: how the girl's reaction
