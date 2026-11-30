@@ -95,9 +95,235 @@ impl Vec3 {
         Self { x, y, z }
     }
 
+    /// The zero vector.
+    pub const ZERO: Vec3 = Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+
     /// The XY components as a `Vec2`.
     pub fn xy(self) -> Vec2 {
         Vec2::new(self.x, self.y)
+    }
+
+    /// Dot product.
+    pub fn dot(self, other: Vec3) -> f32 {
+        self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    /// Cross product (right-handed).
+    pub fn cross(self, other: Vec3) -> Vec3 {
+        Vec3::new(
+            self.y * other.z - self.z * other.y,
+            self.z * other.x - self.x * other.z,
+            self.x * other.y - self.y * other.x,
+        )
+    }
+
+    /// Euclidean length.
+    pub fn length(self) -> f32 {
+        self.dot(self).sqrt()
+    }
+
+    /// Unit vector in the same direction. A zero vector yields
+    /// NaN components, as `Vec2::normalize` does; callers that
+    /// cannot tolerate NaNs guard the length first.
+    pub fn normalize(self) -> Vec3 {
+        let len = self.length();
+        Vec3::new(self.x / len, self.y / len, self.z / len)
+    }
+}
+
+impl Add for Vec3 {
+    type Output = Vec3;
+
+    /// Component-wise addition.
+    fn add(self, other: Vec3) -> Vec3 {
+        Vec3::new(self.x + other.x, self.y + other.y, self.z + other.z)
+    }
+}
+
+impl Sub for Vec3 {
+    type Output = Vec3;
+
+    /// Component-wise subtraction.
+    fn sub(self, other: Vec3) -> Vec3 {
+        Vec3::new(self.x - other.x, self.y - other.y, self.z - other.z)
+    }
+}
+
+impl Mul<f32> for Vec3 {
+    type Output = Vec3;
+
+    /// Scalar multiplication.
+    fn mul(self, scalar: f32) -> Vec3 {
+        Vec3::new(self.x * scalar, self.y * scalar, self.z * scalar)
+    }
+}
+
+/// A quaternion (x, y, z, w), Hamilton convention: the product
+/// `a.compose(b)` applies `b` first to column vectors, matching the
+/// matrix composition order used across this crate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Quat {
+    /// Vector part, x.
+    pub x: f32,
+    /// Vector part, y.
+    pub y: f32,
+    /// Vector part, z.
+    pub z: f32,
+    /// Scalar part.
+    pub w: f32,
+}
+
+impl Default for Quat {
+    fn default() -> Self {
+        Quat::IDENTITY
+    }
+}
+
+impl Quat {
+    /// The identity rotation.
+    pub const IDENTITY: Quat = Quat {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
+
+    /// Construct from components (not assumed unit).
+    pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
+        Self { x, y, z, w }
+    }
+
+    /// From Euler angles in radians, XYZ order (the crate's
+    /// rotation convention; see `Mat4::from_euler_xyz`).
+    pub fn from_euler_xyz(rot: Vec3) -> Quat {
+        let q = quat_from_euler_xyz(rot);
+        Quat::new(q[0], q[1], q[2], q[3])
+    }
+
+    /// From a rotation of `angle` radians about a unit axis.
+    pub fn from_axis_angle(axis: Vec3, angle: f32) -> Quat {
+        let q = quat_axis_angle(axis.x, axis.y, axis.z, angle);
+        Quat::new(q[0], q[1], q[2], q[3])
+    }
+
+    /// Hamilton product `self * rhs` (rhs applies first).
+    pub fn compose(self, rhs: Quat) -> Quat {
+        let q = quat_mul(
+            [self.x, self.y, self.z, self.w],
+            [rhs.x, rhs.y, rhs.z, rhs.w],
+        );
+        Quat::new(q[0], q[1], q[2], q[3])
+    }
+
+    /// The conjugate (the inverse, for unit quaternions).
+    pub fn conjugate(self) -> Quat {
+        Quat::new(-self.x, -self.y, -self.z, self.w)
+    }
+
+    /// The inverse. For unit quaternions this is the conjugate;
+    /// the general form divides it out, and a zero-norm input
+    /// yields the identity rather than NaNs.
+    pub fn inverse(self) -> Quat {
+        let n2 = self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w;
+        if n2 == 0.0 || !n2.is_finite() {
+            return Quat::IDENTITY;
+        }
+        let c = self.conjugate();
+        Quat::new(c.x / n2, c.y / n2, c.z / n2, c.w / n2)
+    }
+
+    /// Unit-length version of this quaternion; a zero-norm
+    /// input yields the identity.
+    pub fn normalize(self) -> Quat {
+        let n = (self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w).sqrt();
+        if n == 0.0 || !n.is_finite() {
+            return Quat::IDENTITY;
+        }
+        Quat::new(self.x / n, self.y / n, self.z / n, self.w / n)
+    }
+
+    /// Rotate a vector by this quaternion (assumed unit).
+    pub fn rotate(self, v: Vec3) -> Vec3 {
+        // v' = v + 2 * cross(q.xyz, cross(q.xyz, v) + w * v)
+        let q = Vec3::new(self.x, self.y, self.z);
+        let t = q.cross(v).add(v.mul(self.w)).mul(2.0);
+        v.add(q.cross(t))
+    }
+
+    /// The shortest-arc rotation taking unit vector `from` to
+    /// unit vector `to`. Antiparallel inputs rotate by pi about
+    /// a deterministic perpendicular axis (the first axis whose
+    /// cross product with `from` is non-degenerate, in x, y, z
+    /// order), so the result is a pure function of the inputs.
+    pub fn from_to(from: Vec3, to: Vec3) -> Quat {
+        let d = from.dot(to);
+        if d >= 1.0 - 1e-6 {
+            return Quat::IDENTITY;
+        }
+        if d <= -1.0 + 1e-6 {
+            let axis = [
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(0.0, 0.0, 1.0),
+            ]
+            .into_iter()
+            .map(|a| from.cross(a))
+            .find(|c| c.length() > 1e-6)
+            .map_or(Vec3::new(0.0, 0.0, 1.0), |c| c.normalize());
+            return Quat::from_axis_angle(axis, std::f32::consts::PI);
+        }
+        let c = from.cross(to);
+        Quat::new(c.x, c.y, c.z, 1.0 + d).normalize()
+    }
+
+    /// The rotation matrix for this quaternion (assumed unit).
+    pub fn to_mat4(self) -> Mat4 {
+        mat4_from_quat([self.x, self.y, self.z, self.w])
+    }
+
+    /// Extract the rotation from an affine matrix's basis. The
+    /// basis columns are normalized first, which discards any
+    /// uniform scale and approximates non-uniform scale (the
+    /// puppet medium's transforms are T * R * S with modest XY
+    /// scales; the extraction is used for physics anchors and
+    /// write-back deltas, where the approximation is stated in
+    /// the softbody module's contract). A degenerate basis
+    /// yields the identity.
+    pub fn from_mat4(m: Mat4) -> Quat {
+        let c = &m.cols;
+        let b = [
+            Vec3::new(c[0][0], c[0][1], c[0][2]),
+            Vec3::new(c[1][0], c[1][1], c[1][2]),
+            Vec3::new(c[2][0], c[2][1], c[2][2]),
+        ];
+        if b.iter().any(|v| v.length() < 1e-9) {
+            return Quat::IDENTITY;
+        }
+        let (x, y, z) = (b[0].normalize(), b[1].normalize(), b[2].normalize());
+        // Trace-based extraction on the normalized basis
+        // (m[row][col] = basis col's component).
+        let (m00, m01, m02) = (x.x, y.x, z.x);
+        let (m10, m11, m12) = (x.y, y.y, z.y);
+        let (m20, m21, m22) = (x.z, y.z, z.z);
+        let trace = m00 + m11 + m22;
+        let q = if trace > 0.0 {
+            let s = (trace + 1.0).sqrt() * 2.0;
+            Quat::new((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4.0)
+        } else if m00 > m11 && m00 > m22 {
+            let s = (1.0 + m00 - m11 - m22).sqrt() * 2.0;
+            Quat::new(s / 4.0, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s)
+        } else if m11 > m22 {
+            let s = (1.0 + m11 - m00 - m22).sqrt() * 2.0;
+            Quat::new((m01 + m10) / s, s / 4.0, (m12 + m21) / s, (m02 - m20) / s)
+        } else {
+            let s = (1.0 + m22 - m00 - m11).sqrt() * 2.0;
+            Quat::new((m02 + m20) / s, (m12 + m21) / s, s / 4.0, (m10 - m01) / s)
+        };
+        q.normalize()
     }
 }
 
@@ -181,6 +407,23 @@ impl Mat4 {
     /// The translation column as a 2D point.
     pub fn translation2(self) -> Vec2 {
         Vec2::new(self.cols[3][0], self.cols[3][1])
+    }
+
+    /// The translation column as a 3D point.
+    pub fn translation3(self) -> Vec3 {
+        Vec3::new(self.cols[3][0], self.cols[3][1], self.cols[3][2])
+    }
+
+    /// Transform a 3D point (w = 1); returns the full result.
+    /// Puppet matrices are affine, so no perspective divide
+    /// applies.
+    pub fn transform_point3(self, p: Vec3) -> Vec3 {
+        let c = &self.cols;
+        Vec3::new(
+            c[0][0] * p.x + c[1][0] * p.y + c[2][0] * p.z + c[3][0],
+            c[0][1] * p.x + c[1][1] * p.y + c[2][1] * p.z + c[3][1],
+            c[0][2] * p.x + c[1][2] * p.y + c[2][2] * p.z + c[3][2],
+        )
     }
 
     /// Inverse of an affine matrix (the only kind this evaluator
@@ -333,5 +576,35 @@ mod tests {
         let inv = m.inverse().expect("affine matrix is invertible");
         let back = inv.transform_point2(world);
         assert!(close(back.x, p.x) && close(back.y, p.y), "got {back:?}");
+    }
+
+    #[test]
+    fn quat_rotate_matches_euler_matrix() {
+        let rot = Vec3::new(0.3, -0.5, 0.9);
+        let q = Quat::from_euler_xyz(rot);
+        let v = Vec3::new(1.0, 2.0, -1.0);
+        let via_quat = q.rotate(v);
+        let via_mat = Mat4::from_euler_xyz(rot).transform_point3(v);
+        assert!(
+            close(via_quat.x, via_mat.x)
+                && close(via_quat.y, via_mat.y)
+                && close(via_quat.z, via_mat.z),
+            "quat {via_quat:?} vs mat {via_mat:?}"
+        );
+    }
+
+    #[test]
+    fn quat_from_to_and_mat4_round_trip() {
+        let from = Vec3::new(1.0, 0.0, 0.0);
+        let to = Vec3::new(0.0, 0.0, -1.0);
+        let q = Quat::from_to(from, to);
+        let out = q.rotate(from);
+        assert!(close(out.x, to.x) && close(out.y, to.y) && close(out.z, to.z));
+        let orig = Quat::from_euler_xyz(Vec3::new(-0.2, 0.7, 0.1));
+        let back = Quat::from_mat4(orig.to_mat4());
+        let v = Vec3::new(0.5, -1.0, 2.0);
+        let a = orig.rotate(v);
+        let b = back.rotate(v);
+        assert!(close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z));
     }
 }

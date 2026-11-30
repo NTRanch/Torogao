@@ -20,8 +20,9 @@ use crate::math::{Vec2, Vec3};
 use crate::model::{
     Binding, BindingKind, BindingValues, Composite, Constraint, Drawable, IkConstraint, IkTarget,
     InterpolateMode, Mask, MaskMode, Mesh, Node, NodeKind, Param, Part, PhysicsMapMode,
-    PhysicsNode, Puppet, RideConstraint, SwapGroup, TransformOffset,
+    PhysicsNode, Puppet, RideConstraint, SoftbodyDecl, SwapGroup, TransformOffset,
 };
+use crate::softbody::{NodeInfo, parse_softbody_payload, resolve_softbody};
 use crate::texture::{DecodeStats, decode_texture};
 
 /// Whole-input cap (512 MiB): records are puppets, not archives.
@@ -78,6 +79,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
     builder.apply_pending(&mut nodes, &params)?;
     let swap_groups = parse_swap_groups(&extension_data, &nodes, &params)?;
     let constraints = parse_constraints(&extension_data, &nodes, &params)?;
+    let softbody = parse_softbody(&extension_data, &nodes, &swap_groups, &constraints)?;
 
     let (name, version) = parse_meta(root);
     let (pixels_per_meter, gravity) = parse_physics_globals(root);
@@ -92,6 +94,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
         extensions,
         swap_groups,
         constraints,
+        softbody,
         dropped_texture_slots: builder.dropped_texture_slots,
         dropped_unsupported_bindings: builder.dropped_unsupported_bindings,
         skipped_bindings: builder.skipped_bindings,
@@ -610,6 +613,66 @@ fn parse_constraints(
     }
     check_constraint_cycles(nodes, &constraints)?;
     Ok(constraints)
+}
+
+/// Parse and validate the estate softbody declaration,
+/// resolving its names against the puppet's nodes and swap
+/// groups. The payload is the version-1 JSON documented in
+/// `crate::softbody`. Returns `None` when the section is
+/// absent. One cross-extension rule runs here, where both
+/// parses are in hand: a node claimed as the subject of a
+/// constraint (a ride's rider, an IK chain's joints) may not
+/// also be a softbody chain joint — the constraint pass and
+/// the softbody write-back both move nodes, and a node with
+/// two movers has no defined order (TRG-EXT-003).
+fn parse_softbody(
+    extension_data: &[(String, Vec<u8>)],
+    nodes: &[Node],
+    swap_groups: &[SwapGroup],
+    constraints: &[Constraint],
+) -> Result<Option<SoftbodyDecl>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == crate::softbody::SOFTBODY_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(None);
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.softbody section",
+        ));
+    }
+    let names = parse_softbody_payload(payload)?;
+    let node_info: Vec<NodeInfo> = nodes
+        .iter()
+        .map(|n| NodeInfo {
+            name: n.name.clone(),
+            parent: n.parent,
+            rest_translation: n.offset.translation,
+        })
+        .collect();
+    let decl = resolve_softbody(names, &node_info, swap_groups)?;
+    for region in &decl.regions {
+        for chain in &region.chains {
+            for &joint in &chain.joints {
+                let constrained = constraints.iter().any(|c| match c {
+                    Constraint::Ride(ride) => ride.node == joint,
+                    Constraint::Ik(ik) => ik.root == joint || ik.mid == joint || ik.end == joint,
+                });
+                if constrained {
+                    return Err(RigError::new(
+                        "TRG-EXT-003",
+                        format!(
+                            "softbody chain joint '{}' is also the subject of a constraint",
+                            nodes[joint].name
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(Some(decl))
 }
 
 /// Refuse dependency cycles through the constraint graph. The
