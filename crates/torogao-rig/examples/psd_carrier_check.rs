@@ -16,9 +16,9 @@
 //! carrier's sim at the rest pose for 240 ticks and reports,
 //! per region, the settled-window (last 60 ticks) maxima of
 //! contact factor, press/seat weight and envelope excess. The
-//! census REFUSES (exit 3, regions named) any region with
-//! rest envelope excess > 0.0 mm or rest press/seat weight
-//! > 0.0: rest penetration is unshippable at authoring time,
+//! census REFUSES (exit 3, regions named) any region whose
+//! rest envelope excess or rest press/seat weight is above
+//! zero: rest penetration is unshippable at authoring time,
 //! not merely visible.
 
 use std::process::ExitCode;
