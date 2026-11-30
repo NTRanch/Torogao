@@ -13,8 +13,8 @@
 use torogao_rig::eval::Evaluator;
 use torogao_rig::math::{Mat4, Quat, Vec3};
 use torogao_rig::model::{
-    Node, NodeKind, Puppet, RegionKind, RegionParams, SoftbodyChain, SoftbodyCollider,
-    SoftbodyDecl, SoftbodyRegion, TransformOffset,
+    ColliderGroup, Node, NodeKind, Puppet, RegionKind, RegionParams, SoftbodyChain,
+    SoftbodyCollider, SoftbodyDecl, SoftbodyRegion, TransformOffset,
 };
 use torogao_rig::softbody::{
     JointRest, NodeInfo, SoftbodySim, derive_region_params, measure_step_response,
@@ -592,6 +592,60 @@ fn larger_size_norm_overshoots_less_and_settles_later() {
         settle_large >= settle_small,
         "settle must not shorten with size: {settle_large} !>= {settle_small}"
     );
+}
+
+// ----------------------------------------------------------------
+// F1: rest penetration is measurable (the census gate's input)
+// ----------------------------------------------------------------
+
+#[test]
+fn rest_penetration_is_measurable_and_clearance_reads_zero() {
+    // The F1 defect shape in miniature: a guard sphere centred
+    // on the chain's root swallows the chain's rest tails (the
+    // r 0.14 tranche-1 configuration). After a 240-tick settle
+    // the region must read contact/press saturation -- the
+    // numbers the --rest-census authoring gate refuses on.
+    let mut region = one_chain_region("r", RegionKind::Thigh);
+    region.collider_groups = vec![0];
+    region.psd = Some(PsdLink {
+        press_morph: Some("SB_Thigh_Press".to_owned()),
+        seat_morph: None,
+        press_max_depth_m: 0.035,
+        seat_max_depth_m: 0.0,
+    });
+    let world = world_mats(Vec3::ZERO);
+    let run = |radius: f32| {
+        let mut decl = decl_with(region.clone());
+        decl.collider_groups = vec![ColliderGroup {
+            name: "guard".to_owned(),
+            colliders: vec![SoftbodyCollider::Sphere {
+                node: 0,
+                offset: Vec3::ZERO,
+                radius,
+            }],
+        }];
+        let mut sim = make_sim(decl);
+        for _ in 0..240 {
+            sim.step(&world);
+        }
+        sim.region_state(0)
+    };
+    let swallowed = run(0.11);
+    assert!(
+        swallowed.contact_factor > 0.99 && swallowed.press_weight >= 1.0,
+        "resting penetration must saturate: {swallowed:?}"
+    );
+    assert!(
+        swallowed.envelope_excess_mm > 0.0,
+        "resting penetration must report excess: {swallowed:?}"
+    );
+    // The same chain with the guard shrunk inside the body
+    // volume reads a clean rest: exactly zero everywhere.
+    let clear = run(0.01);
+    assert_eq!(clear.contact_factor, 0.0);
+    assert_eq!(clear.press_weight, 0.0);
+    assert_eq!(clear.seat_weight, 0.0);
+    assert_eq!(clear.envelope_excess_mm, 0.0);
 }
 
 // ----------------------------------------------------------------
