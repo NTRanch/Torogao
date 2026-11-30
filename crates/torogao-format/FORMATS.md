@@ -176,6 +176,23 @@ two morph goldens (fac, pose) are pinned by sample digest
 against the viewer reader carrying the same minimal
 change. The trial viewer's own copy still refuses morph
 documents.
+Kind added by registry amendment, 2026-11-30 (Owner ruling,
+Decision 23): the evaluator also accepts `part_set` as the
+fourth kind — a part-set collection's `set`, keyed by set
+NAME (a string value), step-only, sampled by key lookup on
+the resolved frame (the last key at or before it; the end
+holds), and emitted as a separate name map alongside the
+numeric pose, never folded into it. The amendment does not
+bump `/2`: the kind is additive, and readers that do not
+know it refuse the whole document under the standing
+unknown-kind behaviour. The rig-side consumer is
+`torogao-rig`'s `Evaluator::set_part_set_selection`, which
+applies a sampled selection through the collection's own
+selector state — one application path, two drivers — and
+refuses unknown collection or set names at bind. How a
+part-set channel is carried in GLB is undecided; exporters
+name the loss, never drop it silently or fold it into the
+parameter block.
 
 ### Specification
 
@@ -199,15 +216,18 @@ is the lowercase hex SHA-256 of those bytes. Fields:
 - `channels`: 1–1024 channels. A channel's `target` is
   `{kind, name, property}`: a joint's `translation`,
   `rotation`, or `scale`; a morph target's `weight` (the
-  `Fac_` channels ride here); or a named scalar `parameter`'s
-  `value`. No two channels address the same target.
+  `Fac_` channels ride here); a named scalar `parameter`'s
+  `value`; or a part-set collection's `set` (the target name
+  is the collection, the key value a set name). No two
+  channels address the same target.
 - Keys: 1–65536 per channel, at strictly increasing integer
   frames inside `range`. A float frame — even an integral
   one — is refused (`TG-CLIP-FLOAT-FRAME`): time is integer
   frames, and seconds are an export conversion. Each key
   carries a `value` (vec3 for translation/scale, quaternion
-  `[x, y, z, w]` for rotation, a scalar for weight/value; all
-  components finite; the zero quaternion refuses), an
+  `[x, y, z, w]` for rotation, a scalar for weight/value, a
+  set-name string for a part-set `set`; all components
+  finite; the zero quaternion refuses), an
   `interp` naming the segment it opens (`step`, `linear`,
   `cubic` — glTF's three modes; the final key opens no
   segment and its `interp` is `step`), and optionally a
@@ -331,6 +351,9 @@ Freeze hashes (compiler `torogao-format motion_clip h0
   `0ce49337190556e02d54b187937bef82420e3ec29dfbfb9261557809c58e4c2c`)
 - `pose` (a one-frame pose record):
   `a19d2cb4eace34e2c2867b2e6e10e82d0cbd1127c0f361e2403b12777f3adb25`
+- `partset` (a joint channel and a part-set channel stepping
+  face02 → face01 → face02; Decision 23, 2026-11-30):
+  `8b78b59305578f23e26a3d9ac87e92c5e82af2f59bfaa626a0cd3a11604d4513`
 
 The deliberately malformed set (same directory, `malformed/`)
 refuses with its typed codes: a float frame
@@ -339,8 +362,13 @@ tangent, a missing cubic tangent, the zero quaternion, a
 float rate, an undeclared uniform (contract side and WGSL
 side), a wall-clock uniform, a float tick, an unresolved
 automatic tangent in a frozen document, a freeze-hash
-mismatch, and (since Rung H6) a shader module whose WGSL
-only Naga can refuse (`TG-CLIP-SHADER-NAGA`).
+mismatch, (since Rung H6) a shader module whose WGSL only
+Naga can refuse (`TG-CLIP-SHADER-NAGA`), and (since
+Decision 23, 2026-11-30) a part-set key that blends
+(`TG-CLIP-INTERP`), a numeric part-set value
+(`TG-CLIP-VALUE-SHAPE`), a part-set channel on the wrong
+property (`TG-CLIP-TARGET`), and a part-set tangent
+(`TG-CLIP-TANGENT-STRAY`).
 
 ### Successors
 

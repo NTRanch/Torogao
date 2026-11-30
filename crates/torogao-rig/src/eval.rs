@@ -599,6 +599,56 @@ impl Evaluator {
         )
     }
 
+    /// Drive a part-set collection to a named set for the
+    /// current frame: the clip bridge (Decision 23). A
+    /// sampled part-set selection — `(collection, set)`
+    /// names, as a motion-clip `part_set` channel emits —
+    /// resolves against the model's declarations by name
+    /// and is applied through the SAME selector state the
+    /// collection's own selector parameter drives: the
+    /// bridge writes the selector value at the named set's
+    /// band centre, so `active_part_set` and
+    /// `compute_visibility` read it back through the one
+    /// application path (one path, two drivers). Unknown
+    /// collection or set names refuse (TRG-EVAL-004) at
+    /// bind time; no fallback set is ever substituted.
+    pub fn set_part_set_selection(&mut self, collection: &str, set: &str) -> Result<(), RigError> {
+        let (selector, value) = {
+            let found = self
+                .model
+                .part_sets
+                .iter()
+                .find(|c| c.name == collection)
+                .ok_or_else(|| {
+                    RigError::new(
+                        "TRG-EVAL-004",
+                        format!("unknown part-set collection '{collection}'"),
+                    )
+                })?;
+            let set_index = found
+                .sets
+                .iter()
+                .position(|s| s.name == set)
+                .ok_or_else(|| {
+                    RigError::new(
+                        "TRG-EVAL-004",
+                        format!("part-set collection '{collection}' declares no set '{set}'"),
+                    )
+                })?;
+            let param = &self.model.params[found.selector];
+            let count = found.sets.len();
+            let value = if count <= 1 {
+                param.min.x
+            } else {
+                param.min.x + (param.max.x - param.min.x) * (set_index as f32 / (count - 1) as f32)
+            };
+            (found.selector, value)
+        };
+        let current = self.values[selector];
+        self.values[selector] = Vec2::new(value, current.y);
+        Ok(())
+    }
+
     /// World-space vertices of a part: local verts plus combined
     /// deform, transformed by the absolute matrix. The authored mesh
     /// origin is not subtracted (the reference route's `offset`
