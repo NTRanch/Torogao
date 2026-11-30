@@ -589,8 +589,8 @@ fn candidate_parts<'a>(
 /// numbers where it was one.
 const M2_SPLIT_NOTE: &str = "M2 split (2026-11-30 ruling): the exported figure is measured as \
      M2-Cov (per-segment pose-corrected Chamfer p95 against the 5.00 mm bar) \
-     plus M2-Pose (per-segment rigid pose RMS — BAR-PROPOSED, reported \
-     without a verdict). The pre-split single Chamfer number is superseded; \
+     plus M2-Pose (per-segment rigid pose RMS — report-only diagnostic, \
+     ratified 2026-11-30: measured and recorded, never judged). The pre-split single Chamfer number is superseded; \
      the gate record carries the two entries.";
 
 /// Run the full middle once. See the module docs for stage

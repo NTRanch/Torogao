@@ -223,8 +223,8 @@ fn dry_run_twin_is_byte_identical_and_machinery_gates_pass() {
     // M1-C is honestly not-run in the record (the enforcement
     // point is the conform stage, not the pipeline).
     assert_eq!(output.gates.m1_ceiling.status, "not-run");
-    // M2-Pose is measured but BAR-PROPOSED: not-run with the
-    // numbers carried, never a verdict.
+    // M2-Pose is a ratified report-only diagnostic: not-run
+    // with the numbers carried, never a verdict.
     assert_eq!(output.gates.m2_pose.status, "not-run");
     // M2 — REVISED 2026-11-29 (TG-3), per estate Rule 13: this
     // assertion previously read "pass", and the test was named
