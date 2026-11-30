@@ -608,6 +608,40 @@ fn main() -> ExitCode {
     let rest_max = rest_max_abs_output(baseline, settled, &carrier.tiers, &primary);
     let surface_rest_max =
         surface_rest_max_abs_output(baseline, settled, carrier.recoil_gain, &primary);
+    // F2 extractor lifecycle on this carrier (2026-11-30):
+    // a fresh sim + extractor run the observe/finish
+    // lifecycle over the same 240-tick no-event rest run the
+    // deadband calibration uses, then extraction over 60
+    // further rest ticks must report no measured contact —
+    // the calibrated contact test is silent at rest. (The
+    // scenario substrates above keep their own extractors;
+    // this block changes no gated signal.)
+    let extractor_block = {
+        let mut sim = SoftbodySim::new(carrier.decl.clone(), &carrier.infos, &|node| {
+            carrier.rests[node]
+        });
+        let mut extractor = SignalExtractor::new(&sim);
+        for _ in 0..240 {
+            sim.step(&carrier.rest_world);
+            extractor.observe(&sim);
+        }
+        extractor.finish_calibration();
+        let frozen = extractor.calibration().expect("extractor calibrated");
+        let mut rest_contact_seen = false;
+        for _ in 0..60 {
+            sim.step(&carrier.rest_world);
+            rest_contact_seen |= extractor.extract(&sim, 0.0, false).contact_state;
+        }
+        serde_json::json!({
+            "calibrated": !extractor.calibrating(),
+            "regions": frozen.regions.iter().map(|b| serde_json::json!({
+                "contact_factor": b.contact_factor,
+                "press_depth_m": b.press_depth_m,
+                "seat_depth_m": b.seat_depth_m,
+            })).collect::<Vec<_>>(),
+            "rest_contact_state_seen_after_calibration": rest_contact_seen,
+        })
+    };
     // Probe scenario (arm B + hybrid): 1.0 m/s at tick 60.
     let probe = run_substrate(
         &carrier,
@@ -680,6 +714,7 @@ fn main() -> ExitCode {
             "tau_corruption_sensitivity_tripped": sensitivity_tripped,
             "all_matched": control_ok,
         },
+        "extractor_calibration_f2": extractor_block,
         "rest_baseline": {
             "calibration_ticks": 240,
             "settled_window_ticks": 60,

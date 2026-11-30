@@ -1527,6 +1527,12 @@ pub struct RegionState {
     /// PSD envelope (0 in envelope). Deformation clamps at
     /// weight 1; the excess is reported, never silent.
     pub envelope_excess_mm: f32,
+    /// Deepest press-family penetration this tick, metres
+    /// (F2: the reaction extractor's per-region depth
+    /// baselines read this; 0 when no press contact).
+    pub press_depth_m: f32,
+    /// Deepest seat-family penetration this tick, metres.
+    pub seat_depth_m: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1956,6 +1962,8 @@ impl SoftbodySim {
             press_weight,
             seat_weight,
             envelope_excess_mm,
+            press_depth_m: rt.press_depth,
+            seat_depth_m: rt.seat_depth,
         }
     }
 

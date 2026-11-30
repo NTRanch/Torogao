@@ -141,17 +141,22 @@ pub struct Evaluator {
     /// The §9.3 hybrid reaction engine, when the model
     /// declares both a softbody system and a reaction block.
     /// Stepped once per softbody step from the sim's signal
-    /// stream; its latest composed output is readable via
-    /// [`Evaluator::reaction_output`]. The rest baseline is
-    /// the zero baseline until the driver calibrates it
-    /// ([`Evaluator::calibrate_reaction`]); models without a
-    /// reaction block never build one, so their evaluation is
-    /// unchanged.
+    /// stream — but only once calibration has completed (F2:
+    /// calibration is a contract of the evaluator, not a
+    /// driver option; see [`Evaluator::calibrate_reaction`]).
+    /// Before calibration the reaction output is the rest
+    /// output (the all-zero frame). Its latest composed
+    /// output is readable via [`Evaluator::reaction_output`];
+    /// models without a reaction block never build one, so
+    /// their evaluation is unchanged.
     reaction: Option<ReactionEngine>,
     /// Signal extraction state for the reaction engine
-    /// (rest tips + resting contact baseline), built with
-    /// the sim.
+    /// (rest tips + the F2 calibration lifecycle), built
+    /// with the sim.
     reaction_signals: Option<SignalExtractor>,
+    /// Whether the F2 calibration lifecycle has completed:
+    /// the reaction engine steps live only when true.
+    reaction_calibrated: bool,
     /// Reaction tick counter (one per softbody step).
     reaction_tick: usize,
     /// Impulse magnitude delivered at the latest softbody
@@ -211,6 +216,7 @@ impl Evaluator {
             softbody: None,
             reaction: None,
             reaction_signals: None,
+            reaction_calibrated: false,
             reaction_tick: 0,
             reaction_event_magnitude: 0.0,
             reaction_output: None,
@@ -385,6 +391,14 @@ impl Evaluator {
             for _ in 0..steps {
                 sim.step(&self.absolute);
                 if self.reaction.is_some() {
+                    if !self.reaction_calibrated {
+                        // F2 contract: no live reaction before
+                        // calibration — the output is the rest
+                        // output, and the tick does not advance.
+                        self.reaction_output = Some([0.0; CHANNEL_COUNT]);
+                        self.reaction_event_magnitude = 0.0;
+                        continue;
+                    }
                     let amplitude = crate::reaction::garment_amplitude_of(sim);
                     if let Some(extractor) = &mut self.reaction_signals {
                         extractor.set_garment_amplitude(amplitude);
@@ -483,16 +497,27 @@ impl Evaluator {
         self.reaction.as_ref()
     }
 
-    /// Calibrate the reaction engine's rest baseline from a
-    /// no-event signal run the driver collected on this model
-    /// (the deadband calibration of record: settled-window
-    /// maxima; see [`crate::reaction::calibrate_rest`]).
-    /// Rebuilds the engine around the baseline, preserving
-    /// its profile and any scheduled spine clips' state is
-    /// reset — calibration is a scene-setup act, done before
-    /// the scene's first reaction step. Returns the measured
-    /// calibration, or `None` when the model declares no
-    /// reaction block.
+    /// Calibrate the reaction layer (F2: one entry point,
+    /// two halves of the same run). The signal-level half is
+    /// the deadband calibration of record: `signals` is a
+    /// no-event run the driver collected on this model, and
+    /// [`crate::reaction::calibrate_rest`] takes its
+    /// settled-window maxima as the engine baseline. The
+    /// extractor half is driven HERE: this call steps the
+    /// sim at the current pose for
+    /// [`crate::reaction::CALIBRATION_TICKS`] no-event ticks,
+    /// observing every tick, then freezes the extractor's
+    /// per-region contact/depth baselines from the same
+    /// settled window — one calibration run, one lifecycle,
+    /// shared by the deadband and the contact test.
+    ///
+    /// Rebuilds the engine around the baseline (scheduled
+    /// spine clips' state is reset) — calibration is a
+    /// scene-setup act, done before the scene's first live
+    /// reaction step; until it completes, the reaction
+    /// output is the rest output. Returns the measured
+    /// signal-level calibration, or `None` when the model
+    /// declares no reaction block.
     pub fn calibrate_reaction(
         &mut self,
         signals: &[ReactionSignal],
@@ -502,7 +527,33 @@ impl Evaluator {
         self.reaction = Some(ReactionEngine::from_decl(decl, calibration.baseline));
         self.reaction_tick = 0;
         self.reaction_output = None;
+        // The extractor's settle window, driven on the sim
+        // this evaluator owns, at the pose it currently
+        // holds (the rest pose at scene setup).
+        if let (Some(sim), Some(extractor)) =
+            (self.softbody.as_mut(), self.reaction_signals.as_mut())
+        {
+            let world = self.absolute.clone();
+            for _ in 0..crate::reaction::CALIBRATION_TICKS {
+                sim.step(&world);
+                extractor.observe(sim);
+            }
+            extractor.finish_calibration();
+        }
+        self.reaction_calibrated = true;
         Some(calibration)
+    }
+
+    /// Whether the reaction layer's calibration lifecycle
+    /// has completed (the engine steps live only then).
+    pub fn reaction_calibrated(&self) -> bool {
+        self.reaction_calibrated
+    }
+
+    /// The extractor's frozen per-region calibration (F2),
+    /// once [`Evaluator::calibrate_reaction`] has run.
+    pub fn reaction_extractor_calibration(&self) -> Option<crate::reaction::ExtractorCalibration> {
+        self.reaction_signals.as_ref().and_then(|e| e.calibration())
     }
 
     /// The node's absolute matrix from the latest evaluation.
