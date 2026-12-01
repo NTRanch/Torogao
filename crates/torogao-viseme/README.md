@@ -102,3 +102,20 @@ Failures are typed `TV-` errors (`src/error.rs`): cue
 malformation, overlap, unmapped shape, invalid map,
 invalid duration, I/O. Nothing panics on untrusted
 input, and nothing degrades silently.
+
+## Shared core (2026-12-01)
+
+These contracts — the cue format, the `torogao-viseme-map/1`
+table, the bake law — were lifted on 2026-12-01 to a
+shared-core home, `lumen-viseme` in the lumen tree
+(OpenToonz adaptation walk, Item 11), so lumen titles have
+the converter too. The independence ruling forbids a
+cross-repo build dependency, so the contracts are carried
+identically in both crates rather than imported: the map
+data is byte-identical in both, both suites assert the
+recorded canonical hash (`MAP_JSON_SHA256` in `src/map.rs`),
+and both bake a shared neutral fixture to the same recorded
+track hash (`tests/conformance_tests.rs`). Amending the
+table or the bake law is a deliberate act in both trees in
+the same act — data, map id or `CONVERTER_VERSION`, and the
+recorded hashes together.

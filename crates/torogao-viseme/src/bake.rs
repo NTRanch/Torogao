@@ -234,7 +234,7 @@ pub fn bake(
             group: "face",
             source_class: "converted",
             converter: crate::CONVERTER_ID,
-            converter_version: env!("CARGO_PKG_VERSION"),
+            converter_version: crate::CONVERTER_VERSION,
             source_sha256: source_sha256.to_string(),
         },
     };
