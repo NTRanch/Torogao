@@ -15,10 +15,12 @@
 //!       CPU at every cell centre under the B1 bar
 //!       (one ray's weight plus float slack).
 //!   ao-bake --mesh GLB --out DIR [--mesh-index N]
-//!           [--size 512] [--device SUBSTR]
+//!           [--size 512] [--uv-set N] [--device SUBSTR]
 //!           [--settings FILE]
 //!       Bake mesh N (default 0) of the GLB against
-//!       all of the model's triangles. Gates: twin
+//!       all of the model's triangles, in the named
+//!       UV set (default 0; 1 is the lightmap atlas
+//!       authored by render3d-lightmap-uv). Gates: twin
 //!       GPU bakes hash-identical (grid hash over the
 //!       raw occlusion), and a deterministic subset
 //!       of covered texels (every 37th) agrees with
@@ -37,7 +39,7 @@ use std::process::ExitCode;
 
 use torogao_render3d::aobake::{
     control_bake_mesh, control_cell_centre, covered_samples, factor_rgba, grid_hash, scatter,
-    texel_grid,
+    texel_grid, texel_grid_set,
 };
 use torogao_render3d::backend::RenderBackend;
 use torogao_render3d::backend::vulkan::VulkanBackend;
@@ -162,6 +164,10 @@ fn run_bake(args: &[String], settings: &AoSettings) -> Result<(), String> {
         .map(|v| v.parse().map_err(|e: std::num::ParseIntError| e.to_string()))
         .transpose()?
         .unwrap_or(512);
+    let uv_set: usize = arg_value(args, "--uv-set")
+        .map(|v| v.parse().map_err(|e: std::num::ParseIntError| e.to_string()))
+        .transpose()?
+        .unwrap_or(0);
     let device = arg_value(args, "--device");
     let bytes = std::fs::read(&glb_path).map_err(|e| e.to_string())?;
     let glb_hash = sha256_hex(&bytes);
@@ -172,12 +178,12 @@ fn run_bake(args: &[String], settings: &AoSettings) -> Result<(), String> {
         .ok_or_else(|| format!("mesh index {mesh_index} out of range"))?;
     let triangles = model_triangles(&model);
     println!(
-        "model: {} meshes, {} triangles; baking mesh {mesh_index} ({}) at {size}x{size}",
+        "model: {} meshes, {} triangles; baking mesh {mesh_index} ({}) at {size}x{size} in UV set {uv_set}",
         model.meshes.len(),
         triangles.len(),
         mesh.name
     );
-    let grid = texel_grid(mesh, size).map_err(|e| e.to_string())?;
+    let grid = texel_grid_set(mesh, size, uv_set).map_err(|e| e.to_string())?;
     let (points, indices) = covered_samples(&grid);
     println!(
         "grid: {} covered texels ({} multi-claimed)",
@@ -245,6 +251,7 @@ fn run_bake(args: &[String], settings: &AoSettings) -> Result<(), String> {
         "glb_sha256": glb_hash,
         "mesh_index": mesh_index,
         "mesh_name": mesh.name,
+        "uv_set": uv_set,
         "occluder_triangles": triangles.len(),
         "size": size,
         "settings": {

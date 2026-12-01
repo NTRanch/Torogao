@@ -47,9 +47,12 @@
 //! - Bind pose, default morph weights: the artefact's
 //!   authored parameter state, the same state the B1
 //!   fixture gate renders.
-//! - UV set 0 is the bake space (the estate GLBs
-//!   carry no lightmap UV set yet; when one lands,
-//!   the bake space becomes a named choice).
+//! - The bake space is a named UV-set choice
+//!   (`texel_grid_set`; the bake bin's `--uv-set`):
+//!   set 0 — the paint projection — is the default,
+//!   and set 1 is the lightmap atlas authored by
+//!   `lightmapuv`, the set this module's first rung
+//!   anticipated when no estate GLB carried one.
 
 use crate::contactao::{AoSettings, Triangle, occlusion_cpu_batch};
 use crate::error::RenderError;
@@ -84,16 +87,36 @@ pub struct BakeGrid {
 /// (renormalized) normal. Later triangles overwrite
 /// earlier claims.
 pub fn texel_grid(mesh: &Mesh, size: u32) -> Result<BakeGrid, RenderError> {
+    texel_grid_set(mesh, size, 0)
+}
+
+/// Rasterize a mesh's named UV set into a bake
+/// grid (the bake-space choice): set 0 is the paint
+/// projection, set 1 the authored lightmap atlas,
+/// set 2 the planar projection set. A set the mesh
+/// does not carry refuses by name.
+pub fn texel_grid_set(mesh: &Mesh, size: u32, uv_set: usize) -> Result<BakeGrid, RenderError> {
     if !BAKE_SIZE_CHOICES.contains(&size) {
         return Err(RenderError::Document(format!(
             "bake size {size} not one of {BAKE_SIZE_CHOICES:?}"
         )));
     }
-    if mesh.texcoord0.len() != mesh.positions.len() {
+    let uvs: &[[f32; 2]] = match uv_set {
+        0 => &mesh.texcoord0,
+        1 if mesh.has_texcoord1 => &mesh.texcoord1,
+        2 if mesh.has_texcoord2 => &mesh.texcoord2,
+        _ => {
+            return Err(RenderError::Document(format!(
+                "bake mesh {} carries no UV set {uv_set}",
+                mesh.name
+            )));
+        }
+    };
+    if uvs.len() != mesh.positions.len() {
         return Err(RenderError::Document(format!(
-            "bake mesh {} carries no UV set 0 ({} uvs for {} positions)",
+            "bake mesh {} UV set {uv_set} has {} uvs for {} positions",
             mesh.name,
-            mesh.texcoord0.len(),
+            uvs.len(),
             mesh.positions.len()
         )));
     }
@@ -103,11 +126,7 @@ pub fn texel_grid(mesh: &Mesh, size: u32) -> Result<BakeGrid, RenderError> {
     let inv = 1.0 / f64::from(size);
     for tri in mesh.indices.chunks_exact(3) {
         let (i0, i1, i2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
-        let uv = [
-            mesh.texcoord0[i0],
-            mesh.texcoord0[i1],
-            mesh.texcoord0[i2],
-        ];
+        let uv = [uvs[i0], uvs[i1], uvs[i2]];
         let min_u = uv.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
         let max_u = uv.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
         let min_v = uv.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
