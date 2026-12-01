@@ -31,7 +31,7 @@ pub enum DispositionAction {
 }
 
 /// One part's disposition row.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartDisposition {
     /// Part name, matching the S0 census exactly.
     pub part: String,
@@ -47,7 +47,7 @@ pub struct PartDisposition {
 }
 
 /// The S1 plan: one row per donor part.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DispositionPlan {
     /// Rows in any order; validation matches them to the census
     /// by part name.

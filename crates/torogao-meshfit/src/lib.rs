@@ -15,6 +15,11 @@
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
+//! - **Fitting review** ([`review`]): the hand surface over
+//!   the S1/S2 inputs — a hash-bound fitting record whose
+//!   adjustment log is a command stack, so a hand adjustment
+//!   to a fit lands in the same record the code path produces
+//!   instead of in Blender, outside it.
 //! - **S3** weight transfer ([`transfer`]): from the canonical
 //!   base through the Wrap W-5 hash-bound correspondence.
 //! - **S4** morph carry-over ([`morphs`]): the 28 canonical
@@ -66,6 +71,7 @@ pub mod pipeline;
 pub mod proc;
 pub mod regions;
 pub mod register;
+pub mod review;
 pub mod separate;
 pub mod skeleton;
 pub mod spatial;
