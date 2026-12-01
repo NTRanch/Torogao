@@ -1,6 +1,6 @@
 {
  "format": "torogao-canon-expected-surface/1",
- "version": "1.0.0",
+ "version": "1.1.0",
  "issued": "2026-12-01",
  "derived_from": [
   "one-import-pipeline-20261201/L0-RECONCILIATION.md (items 1, 2, 5)",
@@ -967,17 +967,17 @@
    "kind": "measurement",
    "name": "canon_cup",
    "surface": "measurement",
-   "provenance": "L0 item 5: canon cups NO-EVIDENCE for every torogao girl; Prima's canon exists only as the D-1152 multiplier",
+   "provenance": "L0 item 5: canon cups NO-EVIDENCE for every torogao girl; Prima's canon exists only as the D-1152 multiplier; cups-evidence lane 2026-12-01: per-girl pin measurements landed as ESTIMATED evidence of record (Prima, Lana, Maren, Solenne, Sable, Sloane, Wrenna); the census MEASURED bar is unchanged, so these entries remain open at MEASURED while their evidence state is no longer NO-EVIDENCE; canon remains portrait-governed per the Owner ruling 2026-12-01 (cups-evidence-20261201/RECORD.md)",
    "consumer": "bust_parametric cup binding (a MEASURED class promotes the DERIVED read)",
-   "fill_route": "REFUSE: measurement gaps are never filled by this tooling; the instrument-failure determination owns the measurement route"
+   "fill_route": "GOVERNED: fill-measurement-evidence lands a measurement ONLY as a complete evidence record from the cured routes of the instrument-failure determination (cups-evidence-20261201); the evidence-less fill-measurement refusal stands"
   },
   {
    "kind": "measurement",
    "name": "bust_delta_measured",
    "surface": "measurement",
-   "provenance": "L2/L3 instruments: L3 bust delta classed ESTIMATED on the pin GLB (station-stability refusal); L0 posed-GLB section instrument FAILED validation",
+   "provenance": "L2/L3 instruments: L3 bust delta classed ESTIMATED on the pin GLB (station-stability refusal); L0 posed-GLB section instrument FAILED validation; cups-evidence lane 2026-12-01: per-girl pin measurements landed as ESTIMATED evidence of record (Prima, Lana, Maren, Solenne, Sable, Sloane, Wrenna); the census MEASURED bar is unchanged, so these entries remain open at MEASURED while their evidence state is no longer NO-EVIDENCE; canon remains portrait-governed per the Owner ruling 2026-12-01 (cups-evidence-20261201/RECORD.md)",
    "consumer": "bust_parametric cup binding (a MEASURED class promotes the DERIVED read)",
-   "fill_route": "REFUSE: measurement gaps are never filled by this tooling; the instrument-failure determination owns the measurement route"
+   "fill_route": "GOVERNED: fill-measurement-evidence lands a measurement ONLY as a complete evidence record from the cured routes of the instrument-failure determination (cups-evidence-20261201); the evidence-less fill-measurement refusal stands"
   }
  ]
 }
