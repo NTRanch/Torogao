@@ -1187,6 +1187,300 @@ pub fn reconcile_cup(
     Ok(vec!["cup_reconciliation".to_string()])
 }
 
+/// Governed cup unbind (alma-unbind lane, 2026-12-01). The case
+/// the reconciliation route cannot take: a spec whose cup
+/// carries a DERIVED grade its own block disclaims as canon,
+/// whose canon evidence class is NO-EVIDENCE (no measurement
+/// fill exists — there is no measured read to reconcile
+/// against), and whose bindings stand bound at the disclaimed
+/// grade. Under the Owner's strict NO-EVIDENCE ⇒ PENDING
+/// ruling (2026-12-01) the grade is struck as the cup of
+/// record and every binding that consumed it is unbound in
+/// the same act, its prior value recorded verbatim in the
+/// fill entry.
+///
+/// Unbind file (`torogao-canon-gap-cup-unbind/1`):
+/// `cup_evidence` (must be exactly the NO-EVIDENCE outcome —
+/// grade null, class "NO-EVIDENCE", delta_cm null; any other
+/// outcome routes elsewhere and refuses), `struck_grade`
+/// (must equal the body's current cup value), `governance`
+/// and `pending` (the new cup object's texts), `unbind`
+/// (object recorded into the cup; the verb adds `prior_cup`
+/// — the body's entire prior cup object, verbatim — so the
+/// struck derivation stands as history in-block),
+/// `bust_class` (replacement header for the bust block),
+/// `pb_bust_size` (replacement object; must carry no at_cup_*
+/// key; the body must currently carry one — the struck
+/// conversion), `spring_pending` (the spring profile must
+/// currently carry an at_cup_* key; the keys are removed and
+/// this PENDING text set), `lactation_flow_binding`
+/// (replacement text). A measurement fill refuses by name —
+/// where a measured read exists, the reconciliation route
+/// governs.
+pub fn unbind_cup(
+    spec: &mut Value,
+    pre_fill_hash: &str,
+    lane: &str,
+    record: &str,
+    unb: Value,
+) -> Result<Vec<String>, String> {
+    let u = unb
+        .as_object()
+        .ok_or_else(|| "REFUSED: unbind file must be a JSON object".to_string())?;
+    if !u
+        .get("format")
+        .and_then(|v| v.as_str())
+        .map(|s| s.starts_with("torogao-canon-gap-cup-unbind/1"))
+        .unwrap_or(false)
+    {
+        return Err(
+            "REFUSED: unbind file does not name torogao-canon-gap-cup-unbind/1"
+                .to_string(),
+        );
+    }
+    if fills_contain(spec, "measurement") {
+        return Err(
+            "REFUSED: a measurement evidence fill is recorded in this spec — \
+             a measured read reconciles via reconcile-cup; the unbind route \
+             is only for the NO-EVIDENCE case"
+                .to_string(),
+        );
+    }
+    if fills_contain(spec, "reconciliation") {
+        return Err(
+            "REFUSED: a cup reconciliation is already recorded in this spec"
+                .to_string(),
+        );
+    }
+    if fills_contain(spec, "unbind") {
+        return Err(
+            "REFUSED: a cup unbind is already recorded in this spec".to_string(),
+        );
+    }
+    let ev = u
+        .get("cup_evidence")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| "REFUSED: unbind file lacks a cup_evidence object".to_string())?;
+    match ev.get("grade") {
+        Some(Value::Null) => {}
+        _ => {
+            return Err(
+                "REFUSED: unbind cup_evidence grade must be null — the \
+                 unbind is the NO-EVIDENCE outcome; a graded cup binds \
+                 via fill-cup-bindings"
+                    .to_string(),
+            )
+        }
+    }
+    match ev.get("class").and_then(|v| v.as_str()) {
+        Some("NO-EVIDENCE") => {}
+        other => {
+            return Err(format!(
+                "REFUSED: unbind cup_evidence class {other:?} is not \
+                 NO-EVIDENCE — the unbind route is only for the \
+                 NO-EVIDENCE case"
+            ))
+        }
+    }
+    match ev.get("delta_cm") {
+        Some(Value::Null) => {}
+        _ => {
+            return Err(
+                "REFUSED: unbind cup_evidence delta_cm must be null — \
+                 nothing has been measured"
+                    .to_string(),
+            )
+        }
+    }
+    let ev = u.get("cup_evidence").cloned().unwrap_or(Value::Null);
+    let struck_grade = u
+        .get("struck_grade")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "REFUSED: unbind file lacks a struck_grade".to_string())?
+        .to_string();
+    let req_str = |k: &str| -> Result<String, String> {
+        u.get(k)
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .ok_or_else(|| format!("REFUSED: unbind file lacks a non-empty {k}"))
+    };
+    let governance = req_str("governance")?;
+    let pending = req_str("pending")?;
+    let bust_class = req_str("bust_class")?;
+    let spring_pending = req_str("spring_pending")?;
+    let flow_text = req_str("lactation_flow_binding")?;
+    let mut unbind_obj = u
+        .get("unbind")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| "REFUSED: unbind file lacks an unbind object".to_string())?
+        .clone();
+    if unbind_obj.contains_key("prior_cup") {
+        return Err(
+            "REFUSED: the unbind object must not carry prior_cup — the \
+             verb records the body's prior cup object verbatim itself"
+                .to_string(),
+        );
+    }
+    let new_pb = u
+        .get("pb_bust_size")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| "REFUSED: unbind file lacks a pb_bust_size object".to_string())?
+        .clone();
+    if new_pb.keys().any(|k| k.starts_with("at_cup_")) {
+        return Err(
+            "REFUSED: the replacement pb_bust_size carries an at_cup_* \
+             conversion — an unbind binds nothing"
+                .to_string(),
+        );
+    }
+
+    let bust = spec
+        .get("bust_parametric")
+        .and_then(|b| b.as_object())
+        .ok_or_else(|| "REFUSED: spec carries no bust_parametric block".to_string())?;
+    let cup = bust
+        .get("cup")
+        .and_then(|c| c.as_object())
+        .ok_or_else(|| "REFUSED: spec carries no bust_parametric.cup object".to_string())?;
+    if cup.contains_key("unbind") {
+        return Err(
+            "REFUSED: bust_parametric.cup already carries an unbind".to_string(),
+        );
+    }
+    let body_grade = match cup.get("value") {
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(Value::Null) | None => None,
+        _ => {
+            return Err(
+                "REFUSED: body cup value is neither string nor null".to_string(),
+            )
+        }
+    };
+    if body_grade.as_deref() != Some(struck_grade.as_str()) {
+        return Err(format!(
+            "REFUSED: struck_grade {struck_grade} does not match the spec \
+             body's cup value {body_grade:?} — nothing to strike"
+        ));
+    }
+    let pb = bust.get("pb_bust_size").and_then(|v| v.as_object()).ok_or_else(|| {
+        "REFUSED: spec carries no bust_parametric.pb_bust_size object".to_string()
+    })?;
+    if !pb.keys().any(|k| k.starts_with("at_cup_")) {
+        return Err(
+            "REFUSED: pb_bust_size carries no at_cup_* conversion — no struck \
+             binding to unbind"
+                .to_string(),
+        );
+    }
+    let spr = spec
+        .get("physics")
+        .and_then(|p| p.get("spring_profile_ref"))
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| "REFUSED: spec carries no physics.spring_profile_ref".to_string())?;
+    if !spr.keys().any(|k| k.starts_with("at_cup_")) {
+        return Err(
+            "REFUSED: spring profile carries no at_cup_* binding — no struck \
+             binding to unbind"
+                .to_string(),
+        );
+    }
+    let cur_flow = spec
+        .get("state_axes")
+        .and_then(|s| s.get("lactation"))
+        .and_then(|l| l.get("flow_binding"))
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| {
+            "REFUSED: spec carries no state_axes.lactation.flow_binding".to_string()
+        })?
+        .to_string();
+
+    // Priors, verbatim — the whole cup object included: the
+    // unbind restructures it, so the struck derivation stands
+    // as history in the ledger as well as in-block.
+    let mut prior = Map::new();
+    prior.insert("cup".into(), bust.get("cup").cloned().unwrap_or(Value::Null));
+    prior.insert(
+        "bust_class".into(),
+        bust.get("class").cloned().unwrap_or(Value::Null),
+    );
+    prior.insert(
+        "pb_bust_size".into(),
+        bust.get("pb_bust_size").cloned().unwrap_or(Value::Null),
+    );
+    prior.insert(
+        "spring_profile_ref".into(),
+        spec["physics"]["spring_profile_ref"].clone(),
+    );
+    prior.insert("lactation_flow_binding".into(), json!(cur_flow));
+
+    // Apply. The new cup object: no grade of record, the
+    // NO-EVIDENCE class stated on the block, the PENDING
+    // reason, the governance text, and the unbind record with
+    // the prior cup preserved verbatim inside it.
+    unbind_obj.insert(
+        "prior_cup".into(),
+        bust.get("cup").cloned().unwrap_or(Value::Null),
+    );
+    let mut new_cup = Map::new();
+    new_cup.insert("value".into(), Value::Null);
+    new_cup.insert("class".into(), json!("NO-EVIDENCE"));
+    new_cup.insert("pending".into(), json!(pending));
+    new_cup.insert("governance".into(), json!(governance));
+    new_cup.insert("unbind".into(), Value::Object(unbind_obj.clone()));
+
+    let bust = spec
+        .get_mut("bust_parametric")
+        .and_then(|b| b.as_object_mut())
+        .expect("bust_parametric object");
+    bust.insert("class".into(), json!(bust_class));
+    bust.insert("pb_bust_size".into(), Value::Object(new_pb));
+    bust.insert("cup".into(), Value::Object(new_cup.clone()));
+    let spr = spec["physics"]["spring_profile_ref"]
+        .as_object_mut()
+        .expect("spring_profile_ref object");
+    let at_keys: Vec<String> = spr
+        .keys()
+        .filter(|k| k.starts_with("at_cup_"))
+        .cloned()
+        .collect();
+    for k in at_keys {
+        spr.remove(&k);
+    }
+    spr.insert("pending".into(), json!(spring_pending));
+    spec["state_axes"]["lactation"]["flow_binding"] = json!(flow_text);
+
+    let mut applied = Map::new();
+    applied.insert("cup".into(), Value::Object(new_cup));
+    applied.insert("cup_governance".into(), json!(governance));
+    applied.insert("cup_unbind".into(), Value::Object(unbind_obj));
+    applied.insert("bust_class".into(), json!(bust_class));
+    applied.insert(
+        "pb_bust_size".into(),
+        spec["bust_parametric"]["pb_bust_size"].clone(),
+    );
+    applied.insert(
+        "spring_profile_ref".into(),
+        spec["physics"]["spring_profile_ref"].clone(),
+    );
+    applied.insert("lactation_flow_binding".into(), json!(flow_text));
+
+    ensure_fill_block(spec, pre_fill_hash, lane, record);
+    let mut entry = Map::new();
+    entry.insert("kind".into(), json!("unbind"));
+    entry.insert("name".into(), json!("cup_unbind"));
+    entry.insert("class".into(), json!("NO-EVIDENCE"));
+    entry.insert("cup_evidence".into(), ev);
+    entry.insert("prior".into(), Value::Object(prior));
+    entry.insert("applied".into(), Value::Object(applied));
+    if let Some(note) = u.get("note").and_then(|v| v.as_str()) {
+        entry.insert("note".into(), json!(note));
+    }
+    push_fill(spec, Value::Object(entry));
+    Ok(vec!["cup_unbind".to_string()])
+}
+
 /// Remove exactly what the fill block records. Returns the recorded
 /// pre-fill hash.
 pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
@@ -1280,6 +1574,58 @@ pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
                                         cup.insert("governance".into(), g.clone());
                                     }
                                 }
+                            }
+                        }
+                        if let Some(bc) = prior.get("bust_class") {
+                            if bc.is_null() {
+                                bust.remove("class");
+                            } else {
+                                bust.insert("class".into(), bc.clone());
+                            }
+                        }
+                        if let Some(pb) = prior.get("pb_bust_size") {
+                            if pb.is_null() {
+                                bust.remove("pb_bust_size");
+                            } else {
+                                bust.insert("pb_bust_size".into(), pb.clone());
+                            }
+                        }
+                    }
+                    if let Some(spr) = prior.get("spring_profile_ref") {
+                        if let Some(phys) =
+                            spec.get_mut("physics").and_then(|p| p.as_object_mut())
+                        {
+                            phys.insert("spring_profile_ref".into(), spr.clone());
+                        }
+                    }
+                    if let Some(flow) = prior.get("lactation_flow_binding") {
+                        if let Some(lac) = spec
+                            .get_mut("state_axes")
+                            .and_then(|s| s.get_mut("lactation"))
+                            .and_then(|l| l.as_object_mut())
+                        {
+                            lac.insert("flow_binding".into(), flow.clone());
+                        }
+                    }
+                }
+            }
+            "unbind" => {
+                // Restore every field the unbind rebound, from
+                // the priors it recorded verbatim — the cup
+                // object wholesale (the unbind restructured
+                // it; no other fill kind that touches the cup
+                // can coexist with an unbind, which refuses
+                // where a measurement fill is recorded).
+                if let Some(prior) = f.get("prior") {
+                    if let Some(bust) = spec
+                        .get_mut("bust_parametric")
+                        .and_then(|b| b.as_object_mut())
+                    {
+                        if let Some(cup) = prior.get("cup") {
+                            if cup.is_null() {
+                                bust.remove("cup");
+                            } else {
+                                bust.insert("cup".into(), cup.clone());
                             }
                         }
                         if let Some(bc) = prior.get("bust_class") {
@@ -1793,6 +2139,201 @@ mod tests {
         let err = reconcile_cup(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, graded)
             .unwrap_err();
         assert!(err.contains("ungraded outcome"), "{err}");
+    }
+
+    /// Alma's shape: the fleet-fill cup object (method / reads /
+    /// stations / value, no class or delta_cm on the block),
+    /// with all three bindings standing at the DERIVED grade.
+    fn alma_shaped_spec() -> Value {
+        json!({
+            "character": "AlmaTest",
+            "palette": {"Skin": [0.94, 0.83, 0.72, 1]},
+            "morphs": [],
+            "bust_parametric": {
+                "class": "DERIVED (derivation below); cup assignment \
+                          PENDING supersede by the cure-A measurement",
+                "cup": {
+                    "method": "JP delta method on the spec's own \
+                               torso section table",
+                    "pending": "PENDING supersede: no admitted build \
+                                to measure; this value is DERIVED, \
+                                not canon, and canon_cup stays \
+                                NO-EVIDENCE.",
+                    "reads": {"loft_only_delta_cm": 8.79},
+                    "stations": {
+                        "bust": {"z": 1.235},
+                        "underbust": {"z": 1.16},
+                    },
+                    "value": "A",
+                },
+                "pb_bust_size": {
+                    "binding": "cup is a named command over \
+                                pb_bust_size",
+                    "conversion_source": "CUP-CONVERSION-MEASURED.md \
+                                          sec 2",
+                    "caveat": "the conversion is measured on another \
+                               base",
+                    "at_cup_A": {
+                        "key_v": 0.4217,
+                        "projection_cm": 1.898,
+                        "residual_cm": 0.0,
+                        "slider_s": 0.653,
+                    },
+                },
+            },
+            "physics": {
+                "spring_profile_ref": {
+                    "keys": ["cup_table[cup].springs_at_defaults",
+                             "region_springs"],
+                    "table": "one-import-pipeline-20261201/\
+                              defaults-table.json",
+                    "at_cup_A_softness_0.5_firmness_0.5": {
+                        "bake_mass_factor": 0.68,
+                        "source": "defaults-table.json cup_table row A",
+                    },
+                },
+            },
+            "state_axes": {
+                "lactation": {
+                    "flow_binding": "bound at her cup (A): drip \
+                                     0.0055 ml/s",
+                },
+            },
+        })
+    }
+
+    fn unbind_file() -> Value {
+        json!({
+            "format": "torogao-canon-gap-cup-unbind/1",
+            "cup_evidence": {"grade": null, "class": "NO-EVIDENCE",
+                             "delta_cm": null},
+            "struck_grade": "A",
+            "governance": "UNBOUND: canon_cup stays NO-EVIDENCE; \
+                           the DERIVED A is struck",
+            "pending": "PENDING: NO-EVIDENCE — nothing measured",
+            "unbind": {"date": "2026-12-01", "outcome": "no grade"},
+            "bust_class": "UNBOUND header",
+            "pb_bust_size": {"binding": "cup is a named command",
+                             "status": "UNBOUND"},
+            "spring_pending": "no grade of record; resolves when a \
+                               grade is evidenced",
+            "lactation_flow_binding": "no grade of record; no \
+                                       numeric rates bound",
+        })
+    }
+
+    #[test]
+    fn unbind_cup_lands_and_remove_restores() {
+        let mut spec = alma_shaped_spec();
+        let pristine = pyjson::dumps(&spec);
+        let done = unbind_cup(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            unbind_file(),
+        )
+        .unwrap();
+        assert_eq!(done, vec!["cup_unbind"]);
+        let cup = &spec["bust_parametric"]["cup"];
+        assert_eq!(cup["value"], Value::Null);
+        assert_eq!(cup["class"], json!("NO-EVIDENCE"));
+        assert_eq!(cup["pending"], json!("PENDING: NO-EVIDENCE — nothing measured"));
+        // The struck derivation stands as history in-block,
+        // verbatim.
+        assert_eq!(cup["unbind"]["prior_cup"]["value"], json!("A"));
+        assert_eq!(
+            cup["unbind"]["prior_cup"]["reads"]["loft_only_delta_cm"],
+            json!(8.79)
+        );
+        assert_eq!(cup["unbind"]["outcome"], json!("no grade"));
+        // Every binding that consumed the grade is unbound.
+        let pb = &spec["bust_parametric"]["pb_bust_size"];
+        assert!(pb.get("at_cup_A").is_none());
+        assert_eq!(pb["status"], json!("UNBOUND"));
+        let spr = &spec["physics"]["spring_profile_ref"];
+        assert!(spr.get("at_cup_A_softness_0.5_firmness_0.5").is_none());
+        assert!(spr.get("pending").is_some());
+        assert_eq!(
+            spec["state_axes"]["lactation"]["flow_binding"],
+            json!("no grade of record; no numeric rates bound")
+        );
+        assert_eq!(spec["bust_parametric"]["class"], json!("UNBOUND header"));
+        remove_fills(&mut spec).unwrap();
+        assert_eq!(pyjson::dumps(&spec), pristine);
+    }
+
+    #[test]
+    fn unbind_cup_refuses_misuse() {
+        // A measurement fill routes to reconcile-cup, by name.
+        let mut spec = alma_shaped_spec();
+        spec["canon_gap_fills"] = json!({
+            "format": "torogao-canon-gap-fills/1",
+            "fills": [{"kind": "measurement", "name": "cup_measurement",
+                       "class": "ESTIMATED"}],
+        });
+        let err = unbind_cup(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            unbind_file(),
+        )
+        .unwrap_err();
+        assert!(err.contains("reconcile-cup"), "{err}");
+        // Graded evidence is not the NO-EVIDENCE outcome.
+        let mut spec = alma_shaped_spec();
+        let mut bad = unbind_file();
+        bad["cup_evidence"] = json!({"grade": null, "class": "ESTIMATED",
+                                     "delta_cm": null});
+        let err = unbind_cup(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, bad)
+            .unwrap_err();
+        assert!(err.contains("NO-EVIDENCE"), "{err}");
+        // The struck grade must be the body's grade.
+        let mut spec = alma_shaped_spec();
+        let mut bad = unbind_file();
+        bad["struck_grade"] = json!("B");
+        let err = unbind_cup(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, bad)
+            .unwrap_err();
+        assert!(err.contains("does not match"), "{err}");
+        // The replacement pb_bust_size binds nothing.
+        let mut spec = alma_shaped_spec();
+        let mut bad = unbind_file();
+        bad["pb_bust_size"] = json!({"at_cup_A": {"slider_s": 0.653}});
+        let err = unbind_cup(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, bad)
+            .unwrap_err();
+        assert!(err.contains("binds nothing"), "{err}");
+        // A second unbind refuses.
+        let mut spec = alma_shaped_spec();
+        unbind_cup(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            unbind_file(),
+        )
+        .unwrap();
+        let err = unbind_cup(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            unbind_file(),
+        )
+        .unwrap_err();
+        assert!(err.contains("already"), "{err}");
+        // Nothing bound at the grade: nothing to strike.
+        let mut spec = alma_shaped_spec();
+        spec["bust_parametric"]["pb_bust_size"] = json!({"status": "UNBOUND"});
+        let err = unbind_cup(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            unbind_file(),
+        )
+        .unwrap_err();
+        assert!(err.contains("no at_cup_* conversion"), "{err}");
     }
 
     #[test]
