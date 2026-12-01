@@ -123,10 +123,12 @@ fn fail(message: impl std::fmt::Display) -> ! {
 
 fn parse_args(args: &[String]) -> Job {
     if args.is_empty() || args[0] != "edit" {
-        fail("usage: torogao-edit-sd-driver edit <canvas.png> <prompt.txt> \
+        fail(
+            "usage: torogao-edit-sd-driver edit <canvas.png> <prompt.txt> \
               <prefix> [--turbo] [--seed N] [--mask <mask.png> | \
               --auto-mask] [--feather PX] [--mask-threshold T] \
-              [--mask-dilate PX]");
+              [--mask-dilate PX]",
+        );
     }
     if args.len() < 4 {
         fail("edit needs <canvas.png> <prompt.txt> <prefix>");
@@ -160,7 +162,9 @@ fn parse_args(args: &[String]) -> Job {
                  does this driver.",
             ),
             "--seed" => {
-                job.seed = value(i).parse().unwrap_or_else(|_| fail("--seed must be a non-negative integer"));
+                job.seed = value(i)
+                    .parse()
+                    .unwrap_or_else(|_| fail("--seed must be a non-negative integer"));
                 i += 1;
             }
             "--mask" => {
@@ -169,15 +173,21 @@ fn parse_args(args: &[String]) -> Job {
             }
             "--auto-mask" => job.auto_mask = true,
             "--feather" => {
-                job.feather = value(i).parse().unwrap_or_else(|_| fail("--feather must be a non-negative integer"));
+                job.feather = value(i)
+                    .parse()
+                    .unwrap_or_else(|_| fail("--feather must be a non-negative integer"));
                 i += 1;
             }
             "--mask-threshold" => {
-                job.threshold = value(i).parse().unwrap_or_else(|_| fail("--mask-threshold must be 0-255"));
+                job.threshold = value(i)
+                    .parse()
+                    .unwrap_or_else(|_| fail("--mask-threshold must be 0-255"));
                 i += 1;
             }
             "--mask-dilate" => {
-                job.dilate = value(i).parse().unwrap_or_else(|_| fail("--mask-dilate must be a non-negative integer"));
+                job.dilate = value(i)
+                    .parse()
+                    .unwrap_or_else(|_| fail("--mask-dilate must be a non-negative integer"));
                 i += 1;
             }
             other => fail(format!("unknown argument {other:?}")),
@@ -335,7 +345,9 @@ fn extremum_filter(img: &GrayImage, size: u32, take_max: bool) -> GrayImage {
 /// kernel difference from PIL's GaussianBlur.
 fn blur_alpha(alpha: &[f32], w: u32, h: u32, sigma: f32) -> Vec<f32> {
     let img: GrayImage = ImageBuffer::from_fn(w, h, |x, y| {
-        Luma([(alpha[(y * w + x) as usize] * 255.0).round().clamp(0.0, 255.0) as u8])
+        Luma([(alpha[(y * w + x) as usize] * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8])
     });
     let blurred = image::imageops::blur(&img, sigma);
     blurred.pixels().map(|p| f32::from(p[0]) / 255.0).collect()
@@ -384,11 +396,16 @@ fn composite(
     let (cw, ch) = (canvas.width(), canvas.height());
     if edit.dimensions() != canvas.dimensions() {
         let alpha_img: GrayImage = ImageBuffer::from_fn(ew, eh, |x, y| {
-            Luma([(alpha[(y * ew + x) as usize] * 255.0).round().clamp(0.0, 255.0) as u8])
+            Luma([(alpha[(y * ew + x) as usize] * 255.0)
+                .round()
+                .clamp(0.0, 255.0) as u8])
         });
         let alpha_img =
             image::imageops::resize(&alpha_img, cw, ch, image::imageops::FilterType::Triangle);
-        alpha = alpha_img.pixels().map(|p| f32::from(p[0]) / 255.0).collect();
+        alpha = alpha_img
+            .pixels()
+            .map(|p| f32::from(p[0]) / 255.0)
+            .collect();
         edit = image::imageops::resize(&edit, cw, ch, image::imageops::FilterType::Lanczos3);
     }
     for a in &mut alpha {
@@ -440,7 +457,9 @@ fn composite(
         .save(out_path)
         .map_err(|e| format!("cannot write {}: {e}", out_path.display()))?;
     let alpha_img: GrayImage = ImageBuffer::from_fn(cw, ch, |x, y| {
-        Luma([(alpha[(y * cw + x) as usize] * 255.0).round().clamp(0.0, 255.0) as u8])
+        Luma([(alpha[(y * cw + x) as usize] * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8])
     });
     DynamicImage::ImageLuma8(alpha_img)
         .save(mask_out_path)
@@ -457,8 +476,12 @@ fn main() {
         return;
     }
     let job = parse_args(&args);
-    let prompt = std::fs::read_to_string(&job.prompt_file)
-        .unwrap_or_else(|e| fail(format!("cannot read prompt {}: {e}", job.prompt_file.display())));
+    let prompt = std::fs::read_to_string(&job.prompt_file).unwrap_or_else(|e| {
+        fail(format!(
+            "cannot read prompt {}: {e}",
+            job.prompt_file.display()
+        ))
+    });
     let prompt = prompt.trim().to_string();
     let output_dir = env_path(
         "TOROGAO_EDIT_SD_OUTPUT_DIR",
