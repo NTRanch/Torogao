@@ -24,6 +24,14 @@
 //! refuses with the same code and resolves to the same
 //! asset, which is what the cross-check harness in this
 //! crate's tests pins fixture by fixture.
+//!
+//! Wiring (2026-12-01): the validator
+//! (`super::motion_clip::validate_document`) and the
+//! evaluator (`super::motion_clip_eval::parse_clip2`) both
+//! consume this module — validation runs the census as one
+//! of its own checks, and the evaluator carries the tracks
+//! on the parsed clip — so the section has one reader and
+//! one census for every surface of the format.
 
 use serde_json::Value;
 
@@ -250,6 +258,16 @@ pub fn tracks_from_document(doc: &Value, range: (i64, i64)) -> FormatResult<Vec<
     let Some(section) = doc.get("exposure") else {
         return Ok(Vec::new());
     };
+    tracks_from_section(section, range)
+}
+
+/// Gate one lifted `exposure` section value against the
+/// clip range it must tile: the section is an array of
+/// track objects, and every track tiles the range. The
+/// evaluator stages the section raw (its reader never
+/// materialises the whole document), so the census is
+/// reachable from the section value alone.
+pub fn tracks_from_section(section: &Value, range: (i64, i64)) -> FormatResult<Vec<ExposureTrack>> {
     let Some(raw_tracks) = section.as_array() else {
         return refuse(
             "TG-CLIP-EXPOSURE-SHAPE",

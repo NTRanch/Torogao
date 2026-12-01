@@ -280,6 +280,24 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   stride), while the semantic flags (expressions, blocks,
   control-flow uniformity, constants) accept them and the
   SPIR-V writer emits deterministically.
+- `exposure` (optional): the exposure-table section
+  (DESIGN.md section 5; module `motion_clip_exposure.rs`,
+  landed 2026-12-01 by the OpenToonz Item 1 cross-check).
+  1-16 named columns; each column is a sequence of cells
+  `{asset, start, end}` over integer frames that must tile
+  the clip range contiguously, in order, without overlap --
+  the exposure table is a total function of frame. Since
+  the wiring of 2026-12-01 the section is consumed, not
+  merely carried: the validator censuses it after the
+  shader modules and before the op log (the report carries
+  `exposure_tracks` / `exposure_cells`), the freeze gates
+  on it, and the evaluator resolves it (the parsed clip
+  carries the tracks; `Clip2::exposure_selections` answers
+  the per-track asset at a playhead under the loop and
+  clamp-and-hold laws). Every refusal keeps its
+  `TG-CLIP-EXPOSURE-*` code on both surfaces. A document
+  without the section is the pre-wiring shape and validates
+  and evaluates exactly as before.
 - `op_log`: the append-only authoring record, 1–100000
   entries, `seq` counting from 0 by ones; each entry names
   its `actor` (`human`, `converter`, or `agent`), a
