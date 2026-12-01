@@ -1,0 +1,55 @@
+#version 460
+// Fluid divergence stage (lane V4): per-cell
+// divergence from the MAC face differences, and the
+// pressure seed for the Jacobi solve. Mirrors the
+// first loop of FluidSim::project: solid cells get
+// divergence 0 and pressure 0; fluid cells get the
+// exact face-difference divergence and the hydrostatic
+// seed — the pressure whose face differences equal the
+// gravity added this step — so the solve starts from
+// the exact bulk solution under gravity.
+#include "fluid.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, set = 0, binding = 1) readonly buffer UBuf {
+    float data[];
+} u_buf;
+layout(std430, set = 0, binding = 2) readonly buffer VBuf {
+    float data[];
+} v_buf;
+layout(std430, set = 0, binding = 3) buffer DivBuf {
+    float data[];
+} div_buf;
+layout(std430, set = 0, binding = 4) buffer PBuf {
+    float data[];
+} p_buf;
+layout(std430, set = 0, binding = 9) readonly buffer Solid {
+    uint data[];
+} solid_buf;
+
+layout(push_constant) uniform Push {
+    uint unused;
+    uint dom_x;
+    uint dom_y;
+} push;
+
+void main() {
+    uint gx = gl_GlobalInvocationID.x;
+    uint gy = gl_GlobalInvocationID.y;
+    if (gx >= push.dom_x || gy >= push.dom_y) {
+        return;
+    }
+    uint w = params.width;
+    uint i = gy * w + gx;
+    if (solid_buf.data[i] != 0) {
+        div_buf.data[i] = 0.0;
+        p_buf.data[i] = 0.0;
+        return;
+    }
+    div_buf.data[i] =
+        (u_buf.data[gy * (w + 1) + gx + 1] - u_buf.data[gy * (w + 1) + gx])
+        + (v_buf.data[(gy + 1) * w + gx] - v_buf.data[gy * w + gx]);
+    p_buf.data[i] = (params.gravity.x * (float(gx) + 0.5)
+        + params.gravity.y * (float(gy) + 0.5)) * params.dt;
+}

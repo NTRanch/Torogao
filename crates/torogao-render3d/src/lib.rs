@@ -36,6 +36,8 @@ pub mod envset;
 #[forbid(unsafe_code)]
 pub mod error;
 #[forbid(unsafe_code)]
+pub mod fluid;
+#[forbid(unsafe_code)]
 pub mod lightgroups;
 #[forbid(unsafe_code)]
 pub mod math;

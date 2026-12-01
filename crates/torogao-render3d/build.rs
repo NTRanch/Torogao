@@ -38,7 +38,7 @@ fn main() {
     let shader_dir = manifest.join("shaders");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("out dir"));
     // Shared chunks: touching one recompiles every consumer.
-    for chunk in ["skin.glsl", "shade.glsl", "toon.glsl"] {
+    for chunk in ["skin.glsl", "shade.glsl", "toon.glsl", "fluid.glsl"] {
         println!(
             "cargo:rerun-if-changed={}",
             shader_dir.join(chunk).display()
@@ -54,4 +54,12 @@ fn main() {
     compile(&shader_dir, &out_dir, "set.frag", "fragment");
     compile(&shader_dir, &out_dir, "setdepth.vert", "vertex");
     compile(&shader_dir, &out_dir, "depthonly.frag", "fragment");
+    compile(&shader_dir, &out_dir, "fluid_force.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_advect.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_diffuse.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_divergence.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_pressure.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_project.comp", "compute");
+    compile(&shader_dir, &out_dir, "fluid_surface.vert", "vertex");
+    compile(&shader_dir, &out_dir, "fluid_surface.frag", "fragment");
 }
