@@ -19,6 +19,8 @@ struct PieceDraw {
     vec4 normal_col2;
     vec4 albedo_rough;   // xyz albedo, w roughness
     vec4 emission;       // xyz colour, w strength
+    vec4 toon;           // x material ID (-1 = legacy),
+                         // y AO, z spec, w metal
 };
 
 layout(std430, set = 0, binding = 2) readonly buffer Pieces {
@@ -37,6 +39,7 @@ layout(location = 1) out vec3 v_normal;
 layout(location = 2) out vec3 v_world_pos;
 layout(location = 3) out vec4 v_emission;
 layout(location = 4) out float v_roughness;
+layout(location = 5) out vec4 v_toon;
 
 void main() {
     PieceDraw piece = pieces[push.piece];
@@ -45,6 +48,7 @@ void main() {
     v_albedo = piece.albedo_rough.rgb;
     v_roughness = piece.albedo_rough.a;
     v_emission = piece.emission;
+    v_toon = piece.toon;
     v_normal = normal_mat * in_normal;
     v_world_pos = world_pos.xyz;
     gl_Position = u.view_proj * world_pos;
