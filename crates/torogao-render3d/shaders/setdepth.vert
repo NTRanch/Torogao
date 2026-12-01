@@ -17,6 +17,10 @@ struct PieceDraw {
     vec4 normal_col2;
     vec4 albedo_rough;
     vec4 emission;
+    // Appended with the env-set/1 binding; declared here
+    // so the std430 stride matches the uploaded buffer
+    // (this shader reads only `model`).
+    vec4 toon;
 };
 
 layout(std430, set = 0, binding = 2) readonly buffer Pieces {

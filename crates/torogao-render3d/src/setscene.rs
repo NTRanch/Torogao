@@ -145,6 +145,29 @@ const MAT_PINK: SetMaterial = SetMaterial {
     emission_strength: 0.0,
 };
 
+/// Toon-contract binding for a set piece (env-set/1 — the
+/// factory `environment` class's 3D profile): the piece
+/// shades by the same ramp and rig as the character (gap
+/// G1's contract, extended to the set), with per-piece
+/// packed constants in place of a texture sample — v1 set
+/// shading resolution is per-piece, so the set is authored
+/// as panels, beams and boards. `material_id` indexes the
+/// shared ramp registry (see `crate::envset`); IDs 1 (face)
+/// and 2 (hair) are character anatomy and the env-set
+/// loader refuses them for set pieces.
+#[derive(Debug, Clone, Copy)]
+pub struct SetToon {
+    /// Ramp row (0..=15) in the shared material-ID registry.
+    pub material_id: u8,
+    /// Ambient-occlusion constant (the packed R channel's
+    /// role, per piece).
+    pub ao: f32,
+    /// Specular mask constant (packed G).
+    pub spec: f32,
+    /// Metalness constant (packed B).
+    pub metal: f32,
+}
+
 /// One set piece: local geometry (already axis-converted to
 /// glTF), a model matrix (glTF space), its material, and the
 /// frame window in which it renders.
@@ -160,6 +183,9 @@ pub struct SetPiece {
     /// from `ProbeData`.
     pub model: Mat4,
     pub is_toy: bool,
+    /// Toon-contract binding; `None` keeps the piece on the
+    /// legacy shading path, bit-identical to before.
+    pub toon: Option<SetToon>,
     /// First visible plate frame (inclusive).
     pub visible_from: u32,
     /// Last visible plate frame (inclusive).
@@ -269,13 +295,13 @@ impl ProbeData {
     }
 }
 
-fn piece_matrix(location: [f64; 3], euler: [f64; 3], scale: [f64; 3]) -> Mat4 {
+pub(crate) fn piece_matrix(location: [f64; 3], euler: [f64; 3], scale: [f64; 3]) -> Mat4 {
     let q = euler_xyz(euler);
     let blender = Mat4::from_trs(location, [q.x, q.y, q.z, q.w], scale);
     convert_model_matrix(blender)
 }
 
-fn convert_geometry(
+pub(crate) fn convert_geometry(
     positions: &[[f32; 3]],
     normals: &[[f32; 3]],
 ) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
@@ -324,6 +350,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
         material: MAT_FLOOR,
         model: piece_matrix([0.0, 0.3, -0.02], [0.0; 3], [4.0, 4.0, 0.02]),
         is_toy: false,
+        toon: None,
         visible_from: all.0,
         visible_until: all.1,
     });
@@ -341,6 +368,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
             material: MAT_COUCH,
             model: piece_matrix(loc, [0.0; 3], scale),
             is_toy: false,
+            toon: None,
             visible_from: all.0,
             visible_until: all.1,
         });
@@ -355,6 +383,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
         material: MAT_SCREEN,
         model: piece_matrix([0.0, 1.30, 1.02], [0.0; 3], [0.68, 0.02, 0.44]),
         is_toy: false,
+        toon: None,
         visible_from: 0,
         visible_until: 89,
     });
@@ -374,6 +403,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
             material: MAT_RING,
             model: piece_matrix([0.0, 1.27, 1.02], [90.0 * deg, 0.0, 0.0], [1.0, 1.0, 1.0]),
             is_toy: false,
+            toon: None,
             visible_from: 0,
             visible_until: 89,
         });
@@ -389,6 +419,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
         material: MAT_METAL,
         model: piece_matrix([0.0, -0.46, 0.30], [0.0, 90.0 * deg, 0.0], [1.0, 1.0, 1.0]),
         is_toy: false,
+        toon: None,
         visible_from: 90,
         visible_until: 269,
     });
@@ -405,6 +436,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
         material: MAT_PINK,
         model: toy_model,
         is_toy: true,
+        toon: None,
         visible_from: all.0,
         visible_until: all.1,
     });
@@ -502,7 +534,7 @@ pub fn projection(scene: &ArcScene) -> Mat4 {
 
 // -- Primitive generators (Blender local space: Z up) -----
 
-fn cube_positions() -> Vec<[f32; 3]> {
+pub(crate) fn cube_positions() -> Vec<[f32; 3]> {
     // Blender's primitive cube is 2x2x2 (verts at +/-1).
     let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
         (
@@ -568,7 +600,7 @@ fn cube_positions() -> Vec<[f32; 3]> {
     out
 }
 
-fn cube_normals() -> Vec<[f32; 3]> {
+pub(crate) fn cube_normals() -> Vec<[f32; 3]> {
     let normals = [
         [1.0, 0.0, 0.0],
         [-1.0, 0.0, 0.0],
@@ -584,7 +616,7 @@ fn cube_normals() -> Vec<[f32; 3]> {
     out
 }
 
-fn cube_indices() -> Vec<u32> {
+pub(crate) fn cube_indices() -> Vec<u32> {
     let mut out = Vec::with_capacity(36);
     for face in 0..6_u32 {
         let base = face * 4;
@@ -595,7 +627,7 @@ fn cube_indices() -> Vec<u32> {
 
 /// Unit UV sphere: `segments` around, `rings` pole to pole
 /// (Blender's defaults: 32 x 16). Smooth normals.
-fn uv_sphere(segments: usize, rings: usize) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
+pub(crate) fn uv_sphere(segments: usize, rings: usize) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
     let mut positions = Vec::new();
     let mut normals = Vec::new();
     let mut indices = Vec::new();
@@ -625,7 +657,11 @@ fn uv_sphere(segments: usize, rings: usize) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Ve
 
 /// Cylinder along Z (Blender convention), smooth sides,
 /// flat caps, `segments` around.
-fn cylinder(radius: f64, depth: f64, segments: usize) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
+pub(crate) fn cylinder(
+    radius: f64,
+    depth: f64,
+    segments: usize,
+) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
     let mut positions = Vec::new();
     let mut normals = Vec::new();
     let mut indices = Vec::new();
@@ -678,7 +714,7 @@ fn cylinder(radius: f64, depth: f64, segments: usize) -> (Vec<[f32; 3]>, Vec<[f3
 
 /// Torus in the XY plane (Blender's primitive lies flat,
 /// axis +Z), smooth normals.
-fn torus(
+pub(crate) fn torus(
     major: f64,
     minor: f64,
     major_segments: usize,

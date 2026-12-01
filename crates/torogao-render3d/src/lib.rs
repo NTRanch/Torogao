@@ -32,6 +32,8 @@ pub mod cast;
 #[forbid(unsafe_code)]
 pub mod compare;
 #[forbid(unsafe_code)]
+pub mod envset;
+#[forbid(unsafe_code)]
 pub mod error;
 #[forbid(unsafe_code)]
 pub mod lightgroups;
