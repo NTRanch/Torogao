@@ -23,7 +23,9 @@ use torogao_paint::hash::sha256_bytes;
 use torogao_paint::layer::BlendMode;
 use torogao_paint::ops::{LayerPropsChange, Op, Rect as PaintRect};
 use torogao_paint::stroke::{StampMode, StrokeParams, StrokeSample};
-use torogao_paint::{Document, LayerId, Palette, SourceRef, TILE_PX, load_document, save_document};
+use torogao_paint::{
+    Document, LayerId, PaintError, Palette, SourceRef, TILE_PX, load_document, save_document,
+};
 use torogao_pen::{PenDeviceInfo, PenReader, PenSample, scan_pen_devices};
 
 /// Pen samples drained per frame at most (bounded work).
@@ -35,6 +37,7 @@ enum Tool {
     Brush,
     Eraser,
     Eyedropper,
+    Fill,
 }
 
 /// One composited tile's uploaded texture.
@@ -367,6 +370,7 @@ impl PaintSession {
                     ui.selectable_value(&mut self.tool, Tool::Brush, "brush");
                     ui.selectable_value(&mut self.tool, Tool::Eraser, "eraser");
                     ui.selectable_value(&mut self.tool, Tool::Eyedropper, "eyedropper");
+                    ui.selectable_value(&mut self.tool, Tool::Fill, "fill");
                 });
                 let mut rgb = [
                     f32::from(self.color[0]) / 255.0,
@@ -867,6 +871,7 @@ impl PaintSession {
             self.mouse_down = true;
             match self.tool {
                 Tool::Eyedropper => self.pick(canvas_pos),
+                Tool::Fill => self.fill_at(canvas_pos),
                 Tool::Brush | Tool::Eraser => {
                     self.mouse_stroke.clear();
                     self.mouse_stroke.push(StrokeSample {
@@ -876,7 +881,11 @@ impl PaintSession {
                     });
                 }
             }
-        } else if down && self.mouse_down && self.tool != Tool::Eyedropper {
+        } else if down
+            && self.mouse_down
+            && self.tool != Tool::Eyedropper
+            && self.tool != Tool::Fill
+        {
             self.mouse_stroke.push(StrokeSample {
                 x_px: canvas_pos.0,
                 y_px: canvas_pos.1,
@@ -969,6 +978,57 @@ impl PaintSession {
         }
     }
 
+    /// The fill tool: flood-fill the enclosed region at
+    /// the point with the working colour, through the
+    /// document's one authoring path (`Document::
+    /// fill_region`) — the same seed + colour parameters
+    /// the code surface takes, with the census surfaced
+    /// in the status line: filled size and bounding box
+    /// on success, the gap census (leak size, escape
+    /// count, first escape point) on an unclosed refusal.
+    fn fill_at(&mut self, at: (f64, f64)) {
+        let Some(layer) = self.active_layer else {
+            self.status = "no active layer".to_string();
+            return;
+        };
+        let x = at.0.round();
+        let y = at.1.round();
+        if x < 0.0
+            || y < 0.0
+            || x >= f64::from(self.doc.width())
+            || y >= f64::from(self.doc.height())
+        {
+            return;
+        }
+        let color = [self.color[0], self.color[1], self.color[2], 255];
+        match self.doc.fill_region(layer, x as u32, y as u32, color) {
+            Ok(census) => {
+                self.status = format!(
+                    "filled {} px, bbox ({}, {}) {}x{}",
+                    census.filled,
+                    census.bbox.x,
+                    census.bbox.y,
+                    census.bbox.width,
+                    census.bbox.height
+                );
+            }
+            Err(PaintError::UnclosedFill { census }) => {
+                let (fx, fy) = census.escape_points.first().copied().unwrap_or((0, 0));
+                self.status = format!(
+                    "fill refused: unclosed region at ({}, {}): {} px would leak, \
+                     escaping at {} border point(s), first at ({fx}, {fy})",
+                    census.seed_x,
+                    census.seed_y,
+                    census.filled,
+                    census.escape_points.len()
+                );
+            }
+            Err(err) => {
+                self.status = format!("fill refused: {err}");
+            }
+        }
+    }
+
     /// Drain the pen channel: position AND pressure from
     /// the shim stream itself; touch edges open and close
     /// the pen stroke.
@@ -993,6 +1053,7 @@ impl PaintSession {
                 self.pen_touch = true;
                 match self.tool {
                     Tool::Eyedropper => self.pick(canvas),
+                    Tool::Fill => self.fill_at(canvas),
                     Tool::Brush | Tool::Eraser => {
                         self.pen_stroke.clear();
                         self.pen_stroke.push(StrokeSample {
@@ -1002,7 +1063,11 @@ impl PaintSession {
                         });
                     }
                 }
-            } else if sample.touch && self.pen_touch && self.tool != Tool::Eyedropper {
+            } else if sample.touch
+                && self.pen_touch
+                && self.tool != Tool::Eyedropper
+                && self.tool != Tool::Fill
+            {
                 self.pen_stroke.push(StrokeSample {
                     x_px: canvas.0,
                     y_px: canvas.1,
@@ -1054,4 +1119,70 @@ fn clip_region(
         return None;
     }
     Some((x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Wall a box on the session's active layer: interior
+    /// x 401..=622, y 301..=466 (222x166).
+    fn wall_box(session: &mut PaintSession) {
+        let layer = session.active_layer.expect("active layer");
+        let wall = [0, 0, 0, 255];
+        for (x, y, w, h) in [
+            (400, 300, 224, 1),
+            (400, 467, 224, 1),
+            (400, 301, 1, 166),
+            (623, 301, 1, 166),
+        ] {
+            session.apply(Op::FillRect {
+                layer,
+                rect: PaintRect {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                },
+                color: wall,
+            });
+        }
+    }
+
+    #[test]
+    fn fill_tool_fills_an_enclosed_region_through_the_document() {
+        let mut session = PaintSession::new(None);
+        wall_box(&mut session);
+        let ops_before = session.doc.ops().len();
+        session.tool = Tool::Fill;
+        session.fill_at((512.0, 384.0));
+        assert_eq!(session.doc.ops().len(), ops_before + 1, "one op logged");
+        assert!(
+            matches!(session.doc.ops().last(), Some(Op::FillRegion { .. })),
+            "the logged op is the fill: {:?}",
+            session.doc.ops().last()
+        );
+        assert!(
+            session.status.starts_with("filled 36852 px"),
+            "the census is in the status line: {}",
+            session.status
+        );
+        let layer = session.active_layer.expect("active layer");
+        let held = session.doc.layer(layer).expect("layer");
+        assert_eq!(held.pixel(512, 384), [30, 28, 60, 255]);
+    }
+
+    #[test]
+    fn fill_tool_on_an_open_layer_refuses_with_the_gap_census() {
+        let mut session = PaintSession::new(None);
+        let ops_before = session.doc.ops().len();
+        session.tool = Tool::Fill;
+        session.fill_at((512.0, 384.0));
+        assert_eq!(session.doc.ops().len(), ops_before, "no op logged");
+        assert!(
+            session.status.contains("unclosed region"),
+            "the refusal names the gap census: {}",
+            session.status
+        );
+    }
 }

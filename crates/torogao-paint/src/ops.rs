@@ -11,11 +11,14 @@
 //! self-contained, and replayable without any session
 //! state. Phase 2 adds the mask ops and the SS5 verbs as
 //! an additive minor extension (SS3.3 versioning); the
-//! kinds here never change meaning.
+//! kinds here never change meaning. The §2.4 flood fill
+//! (`FillRegion`, format minor 2) landed under the same
+//! additive rule.
 
 use serde::{Deserialize, Serialize};
 
 use crate::color::Rgba;
+use crate::fill::FillCensus;
 use crate::layer::{BlendMode, LayerId};
 use crate::stroke::{Stamp, StampMode};
 
@@ -118,6 +121,27 @@ pub enum Op {
         /// The fill colour.
         color: Rgba,
     },
+    /// A flood fill of the enclosed region around a seed
+    /// pixel (the §2.4 fill): the 4-connected set of pixels
+    /// equal to the seed pixel on the target layer. The
+    /// census is computed at authoring time and recorded
+    /// in the op; validation re-surveys the region and
+    /// refuses the op when the census does not match or
+    /// the region is unclosed (reaches the canvas edge),
+    /// so a logged fill can never leak on replay.
+    FillRegion {
+        /// The layer filled on.
+        layer: LayerId,
+        /// Seed x, canvas px.
+        seed_x: u32,
+        /// Seed y, canvas px.
+        seed_y: u32,
+        /// The fill colour (deposit semantics as
+        /// `FillRect`: source-over, lock-alpha preserving).
+        color: Rgba,
+        /// The region census recorded at authoring.
+        census: FillCensus,
+    },
     /// Add a layer. `after: None` puts it on top; otherwise
     /// it is inserted directly above the named layer.
     LayerAdd {
@@ -195,6 +219,7 @@ impl Op {
         match self {
             Op::StampRun { layer, .. } => Some(*layer),
             Op::FillRect { layer, .. } => Some(*layer),
+            Op::FillRegion { layer, .. } => Some(*layer),
             Op::LayerAdd { .. } => None,
             Op::LayerRemove { id } => Some(*id),
             Op::LayerReorder { id, .. } => Some(*id),

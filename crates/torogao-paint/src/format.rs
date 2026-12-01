@@ -29,7 +29,11 @@ pub const FORMAT_MAJOR: u32 = 1;
 /// and the raw base raster stored here is still the
 /// unconditioned provenance raster (conditioning is
 /// re-derived from the log at load, like every op).
-pub const FORMAT_MINOR: u32 = 1;
+/// Minor 2 (2026-12-01): the `FillRegion` op kind
+/// (§2.4 flood fill, OpenToonz walk Item 4) under the
+/// same additive rule; readers at a lower minor refuse
+/// such logs rather than guessing.
+pub const FORMAT_MINOR: u32 = 2;
 /// Ceiling on `header.ron` bytes.
 pub const HEADER_FILE_BYTES_MAX: usize = 1024 * 1024;
 /// Ceiling on `layers.ron` bytes.
