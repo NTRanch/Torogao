@@ -1,0 +1,1169 @@
+{
+ "digest": "b6a792f8bb6309b6280fe4a6bd9f301ae340ee0e37d3a1128a61278cddefd17a",
+ "digest_of": "entries, serialized in the crate's canonical D-JSON byte form (torogao_format::jsonfmt)",
+ "entries": [
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/ambi/ambi.glb",
+    "sha256": "1b316dedac51da32dea7f5e0dbc43c7fb3388011df394c77018b913422395082"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "ambi",
+   "spec_sha256": "049c0f10b173e1dff9ee3067ee9e41187ef883f6fd4258783e43015a8f6a9580",
+   "toy": "Ambi",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/calor/calor.glb",
+    "sha256": "dcd4c3e0c50b9dfd8e04436836aa1ac19e4f22e637b16d246a1b8019f2430a6a"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "Heating"
+   ],
+   "slug": "calor",
+   "spec_sha256": "89b85858e529fc19a04a15194d0d65fd0d5ade46859ee490c1b7662b3570e17c",
+   "toy": "Calor",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/diamo/diamo.glb",
+    "sha256": "6c4f59936a78832356882f944bc86af94f6a147f1f2dd4a4b7b1d3f2d68e603f"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "diamo",
+   "spec_sha256": "030e2cfe2658c80f9fd3f81b7729d0065988542ff89927e3b7fd4cac62fb785e",
+   "toy": "Diamo",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/dolce/dolce.glb",
+    "sha256": "e23d0e205b9b82c8b348884873486a43f802e24df226e66dc659c37191ed843f"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0005,
+   "refused_features": [],
+   "slug": "dolce",
+   "spec_sha256": "f503bad0a6651bc8854da5f901a0f9cac6b430618721ba91a87c3518997f1d48",
+   "toy": "Dolce",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/domi-2/domi-2.glb",
+    "sha256": "5727bc4615babb19693343072ce463347731e4b0c7aae3aaf56964523fb8becc"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "domi-2",
+   "spec_sha256": "427c250bee856a5d6a73377a2879b13d4ceb1078dff18994df2d895a8de9c0ef",
+   "toy": "Domi 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/edge-2/edge-2.glb",
+    "sha256": "8ef88993687e590e2f46cd202265b48d4eb720473311a93b708684383832f4a5"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "edge-2",
+   "spec_sha256": "a942456d13ab1a99d9475d677c5d6e6e5bab20151b5eb3e3a2ecaa23a2a44a3d",
+   "toy": "Edge 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/exomoon/exomoon.glb",
+    "sha256": "b96b734ff26ca0c34a3dd81929395a0f5db18e9c3ee8c9fc58ef1ddf53b12764"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "exomoon",
+   "spec_sha256": "fb8dc9aa0a9e97b1c3e25f0109b2a5d649ec2ef65522f989b8ac6833f661d0e2",
+   "toy": "Exomoon",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/ferri/ferri.glb",
+    "sha256": "ad75f07d73613aba1c1224130b7ba397c648c5aeaf60e9a3ddc375e6a83ac497"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "ferri",
+   "spec_sha256": "420a41f9d55e63737d0bef0b67a7edf342af63901a86b5f390b74b5d73f0501a",
+   "toy": "Ferri",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/ferri-reserve/ferri-reserve.glb",
+    "sha256": "73cfbacc1e407fba412be0a511dab895c3e796b8d5e01c8abb12a7f48535c101"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "ferri-reserve",
+   "spec_sha256": "27091ad89e218b7662e234793877778f171f3b14dc81ec2d3b37d5135d97a3ed",
+   "toy": "Ferri Reserve",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Suction",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "contract"
+    }
+   ],
+   "class": "S",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/fizz/fizz.glb",
+    "sha256": "871b17808572b1166a96236986eda09df2a37cf6a09266c34002edf4cc295cda"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "Tapping"
+   ],
+   "slug": "fizz",
+   "spec_sha256": "1b07f1bc7f86afbc1a3748ee0fcb060d73fedad74527a3e89506692152edbe7b",
+   "toy": "Fizz",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Fingering",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "finger"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/flexer/flexer.glb",
+    "sha256": "bddca81832564a327c3d30f709e47a8254ad8f308e2a7d0a196a4602949bf599"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "flexer",
+   "spec_sha256": "e1e0fd3ea1b5772f8df4538cb584ab5ca9d017ad6b7ee6c34c1977f6b0414f88",
+   "toy": "Flexer",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/gemini/gemini.glb",
+    "sha256": "38b4ac608044283a38d8a77f3c30a36d2a81b65966e28dc07ef491ea78291bd0"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "gemini",
+   "spec_sha256": "bca32e942a2c47374ca752e45b49d0e77db527e5f60c67109d45ddb0967f25c0",
+   "toy": "Gemini",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/glint/glint.glb",
+    "sha256": "3ba8690aa6aeb716c349ab7370bc9faef9279bdf36475fae9b4f483a45255988"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "glint",
+   "spec_sha256": "d55c34fedcaaf151ad438021dedae8fa69ba99c4ddd52d74f0ef01aae081e75c",
+   "toy": "Glint",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Thrusting",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "thrust"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/gravity/gravity.glb",
+    "sha256": "205b8281936e7cd8996cbed75e022c468f011feb7e81813536a2cf4e76e6a163"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "gravity",
+   "spec_sha256": "9e52a1f5902439b1d15d2484d6e94a1c967ba9da898ce2c48571b172fd7b8c6b",
+   "toy": "Gravity",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/gush/gush.glb",
+    "sha256": "909964001895e3c2ac4cf668be11736846513b7f3eb5d19b16f2fda09fc9a412"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "gush",
+   "spec_sha256": "5b096268c46247ed8c7f731ed8fd26592c52bbce44b45c6edd5489213ff955fa",
+   "toy": "Gush",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/hush-2-1.5in/hush-2-1.5in.glb",
+    "sha256": "4dd6776d9a7506b020134e6a7e4f37e0664f16d7637f00bee2bcfaa961cb92d7"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "hush-2-1.5in",
+   "spec_sha256": "61e76ac575976f3e4c4eeb7b0e36954aab576d428ce288fb633cd8d050b347e0",
+   "toy": "Hush 2",
+   "variant": "1.5 in (S)"
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/hush-2-1.75in/hush-2-1.75in.glb",
+    "sha256": "c818e649e25bd3740b2fb57ad99dfcb2be088796890b0e2c2032aebb3e17e22e"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "hush-2-1.75in",
+   "spec_sha256": "f361d1f2d8f5ad72cfc622e54afc05898b5325ade5611a2865ad939a6167d38e",
+   "toy": "Hush 2",
+   "variant": "1.75 in (M)"
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/hush-2-1in/hush-2-1in.glb",
+    "sha256": "85f5b57ff4c9b0ef0f7e995295fc5ad20271c772391f4d8e57e967119ba2fbac"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "hush-2-1in",
+   "spec_sha256": "3fef2f03f0349e6126c6161a6f4f320f59e20aa4d171ee0ee85a880604ddc97e",
+   "toy": "Hush 2",
+   "variant": "1 in (XS)"
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/hush-2-2.25in/hush-2-2.25in.glb",
+    "sha256": "e7fa64ed6edd2c4bf772866525617563df0c3437aef9909221800416669026c1"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "hush-2-2.25in",
+   "spec_sha256": "e4f7f0bf22480118b79846ecc26a5d9647cfb079a554ec2e74c792cad70ba333",
+   "toy": "Hush 2",
+   "variant": "2.25 in (L)"
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/hyphy/hyphy.glb",
+    "sha256": "db0e14f9fdcf2bdce7fc76e6a06a04198a6cc2a73a0692f1ae1ae85a2f997d8b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "hyphy",
+   "spec_sha256": "60c2e76b26f6d4d55763aefeb935b804085b1e5902304443cb09df2f1f8ce89a",
+   "toy": "Hyphy",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/kraken/kraken.glb",
+    "sha256": "fd96999cbbf7e9fa0ba17e797a1112b9368a1bc1e9e4dd2fa5e23950dac6d53b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "note": "Discrepancy flagged for the Owner's morning review: ache's coverage table lists the Kraken with a Vibrate function, but Lovense's own specification carriers describe a manual, single-use TPE masturbation egg with NO electronics and no motor (playlovetoys.ca technical specifications: 'Operation: Manual stroking and pressure control; no electronics'). The replica carries ache's channel because the registry is keyed to ache's reported-function contract (plan section 3), and models the physical egg at its published at-rest size; the mismatch is ache-side data, recorded here rather than silently resolved either way.",
+   "refused_features": [],
+   "slug": "kraken",
+   "spec_sha256": "bd62382edfec70a6311e492c8cbde40e7f2e4becd5dd6ef91c678326dbeffc4b",
+   "toy": "Kraken",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/lapis/lapis.glb",
+    "sha256": "811f7951d6938c3b4d2a264294a2789e486869c2627956dc023e5760fd58e24c"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "lapis",
+   "spec_sha256": "21a49cb4fc3ae54be7939dc2373802668ba08c053989d666013198e6ced0a09c",
+   "toy": "Lapis",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/lush-2/lush-2.glb",
+    "sha256": "5d411ec1f46f3a930dcc9c7648eb4191d994a7370caf35841ba9dec0acc76884"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "lush-2",
+   "spec_sha256": "48350f13f2ec27c2fdb34bf07d929422520c8d99a7adbc4eb79946a10e5580b6",
+   "toy": "Lush 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/lush-3/lush-3.glb",
+    "sha256": "983293e581245612fc4977e6f51dad05c0c1096d9f371fc873eb5b15d14a8f92"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "lush-3",
+   "spec_sha256": "5de01f15957abd1a4fc079630f01a44ac2f26012f9daca3a70e1971a3ed4690c",
+   "toy": "Lush 3",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/lush-4/lush-4.glb",
+    "sha256": "711f2acaec526ae743a8041c943ed8fc6e44f7d9b8654396cfbf517f7fc96046"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "LED"
+   ],
+   "slug": "lush-4",
+   "spec_sha256": "29f0b6536c36eb7e2466fb359fb07c92718d56d79fb54bb8d7de4312ba177772",
+   "toy": "Lush 4",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/lush-mini/lush-mini.glb",
+    "sha256": "69ed09a8a48db9307af1c874c6edad8824de7826b2ecd07f32e7b9f09649b1d8"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "LED"
+   ],
+   "slug": "lush-mini",
+   "spec_sha256": "f1368648c45698d7034dd62088c3ea70045e23bb6596daa9b8d60b104e154015",
+   "toy": "Lush Mini",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Pump",
+     "range": [
+      0,
+      3
+     ],
+     "replica_channel": "contract"
+    },
+    {
+     "ache_action": "Suction",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "contract"
+    }
+   ],
+   "class": "S",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/max-2/max-2.glb",
+    "sha256": "971c7c5f47b1a0d50a1510aac50f9d73253beca53fdd73387c9a7f03fbc7019b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "max-2",
+   "spec_sha256": "8779e5ffae17f2f39a6670e85514f2a45c3aa5d8550d473a628d558e11f60fef",
+   "toy": "Max 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Oscillate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "oscillate"
+    }
+   ],
+   "class": "O",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/mini-sex-machine/mini-sex-machine.glb",
+    "sha256": "37ffbe0437a176162a97d4c60d6a35781b0fdf21effe1770de3ee736180f4e2b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "mini-sex-machine",
+   "spec_sha256": "21bd758651d4108223d31769b812bdca5292b961f3a2b1bd72cb44ef61353966",
+   "toy": "Mini Sex Machine",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    }
+   ],
+   "class": "V",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/mission-2/mission-2.glb",
+    "sha256": "135cc73033666260494c675d9eb5b36a98e23dfcdb890e9a3fa0906c7f20ed95"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "mission-2",
+   "spec_sha256": "6a9247445cf54b9d41d7582cbd3ba72a1685c916a213003c24ae2c51fa0a3b9a",
+   "toy": "Mission 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Rotate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "rotate"
+    }
+   ],
+   "class": "R",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/nora/nora.glb",
+    "sha256": "079b973a3701ebc336ebeeb265538ddb344ad839788eb91205ed111c3c4cf21e"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "nora",
+   "spec_sha256": "e4de2dfe1baf22b22128f85635f7750fb83dc6471322265ddf7237ef3ef48d6a",
+   "toy": "Nora",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Oscillate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "oscillate"
+    }
+   ],
+   "class": "O",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/osci-2/osci-2.glb",
+    "sha256": "af58772763f24b6ace789484a86212ca9be4508fb0586fbdd7ae4020280e7b1b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "osci-2",
+   "spec_sha256": "0a5f2f39ea23a6660549a150b7469040809a9f12c28de95702fd4a258f0a96d1",
+   "toy": "Osci 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Oscillate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "oscillate"
+    }
+   ],
+   "class": "O",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/osci-3/osci-3.glb",
+    "sha256": "caf1faacaccc40103178da3b2a160a4825b2aa05b7c6580a4234f1f7428d2914"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "Warming"
+   ],
+   "slug": "osci-3",
+   "spec_sha256": "252e124ca9cdfd6b86b31c8f7d59bda6a33d5ffc192dea57dd180d5838836352",
+   "toy": "Osci 3",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Rotate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "rotate"
+    }
+   ],
+   "class": "R",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/ridge/ridge.glb",
+    "sha256": "dbe042a6d9155c2307f01c608e7ef658896ab973b51910b5eb59488e0179eead"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "ridge",
+   "spec_sha256": "fad923962e7a2da8e20a77cb1422893ebb8d70ae71086a3b1049d66a2e51cefd",
+   "toy": "Ridge",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Oscillate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "oscillate"
+    }
+   ],
+   "class": "O",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/sex-machine/sex-machine.glb",
+    "sha256": "3a09fd3a176b7e43b1fb4cbec4d1fa70ff870768005bd05315f99fe44438d7c4"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "sex-machine",
+   "spec_sha256": "65934e57968ece5c49dc73c615cad492ab44bb37b8bf6322f8770ffebfdc5881",
+   "toy": "Sex Machine",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Thrusting",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "thrust"
+    },
+    {
+     "ache_action": "Fingering",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "finger"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/solace/solace.glb",
+    "sha256": "b7eb54664353f7db5fc1c6b3d30a3d90a5a5059787f728a00f99582074ce7daf"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "solace",
+   "spec_sha256": "4f859c95ae17df21218921d891db7ad62b5944db80be81bc71dc3b57c4674b3e",
+   "toy": "Solace",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Stroke",
+     "range": [
+      0,
+      100
+     ],
+     "replica_channel": "stroke"
+    },
+    {
+     "ache_action": "Depth",
+     "range": [
+      0,
+      3
+     ],
+     "replica_channel": "stroke_depth"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/solace-pro/solace-pro.glb",
+    "sha256": "db45734f63b63649ff3a7ec14d15377d91a415f52260e3d7179e1a840625ae75"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "solace-pro",
+   "spec_sha256": "b8db40f344b8b2a7ec5a57b4afa56ce105068adc4af8372b47e06dd892e42023",
+   "toy": "Solace Pro",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Thrusting",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "thrust"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/spinel/spinel.glb",
+    "sha256": "7ac3af92dedb49583f8efd13e37e6dcbb19c6a97bb10de0338da5916335f1443"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [
+    "Heating"
+   ],
+   "slug": "spinel",
+   "spec_sha256": "3fd4b181fe1bc4a17516e8a8516b9d647c4dce7b13f7693b2fabb98094f054a1",
+   "toy": "Spinel",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Suction",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "contract"
+    }
+   ],
+   "class": "S",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/tenera-2/tenera-2.glb",
+    "sha256": "7e85885ca708db756166a20ba3500e186965fe0ac0f468620bc966d8e48e9d9e"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "tenera-2",
+   "spec_sha256": "ce5f4e4c4abf586e70dd89eb6a399de908c8e1bb798a045f2f5601708df62bcb",
+   "toy": "Tenera 2",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Rotate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "rotate"
+    }
+   ],
+   "class": "R",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/velvo/velvo.glb",
+    "sha256": "9acb2d588e9ac9e38649268e88999ab03b2990e007fb99e3d0c9b1d70b571d21"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.0,
+   "refused_features": [],
+   "slug": "velvo",
+   "spec_sha256": "656a886b9e7bd828ec77c2d149799ca2d266c6dca1c9fc461ce67f7cd0208437",
+   "toy": "Velvo",
+   "variant": null
+  },
+  {
+   "ache_commit": "c1e5a1f27627b593604d0f193ae40aba0df4cbe7",
+   "channels": [
+    {
+     "ache_action": "Vibrate",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "vibe"
+    },
+    {
+     "ache_action": "Thrusting",
+     "range": [
+      0,
+      20
+     ],
+     "replica_channel": "thrust"
+    }
+   ],
+   "class": "T",
+   "gate_status": "PASS",
+   "glb": {
+    "file": "toys/vulse/vulse.glb",
+    "sha256": "24d0038adf3ab13ba95320b4a863515024b9b413b8dd3aa7645233102e43f69b"
+   },
+   "lana_pin_verified_against": "db8670e55b00d8857d3cd3d3a061acbf4fdb2022b168076a6f2ca904da080e5c",
+   "max_dimension_error_m": 0.001,
+   "refused_features": [],
+   "slug": "vulse",
+   "spec_sha256": "077c1969cf440d2fa8e5094cad82ae99cdd5553984009777b88ce60163b11588",
+   "toy": "Vulse",
+   "variant": null
+  }
+ ],
+ "format": "ache-replicas/1",
+ "glb_policy": "GLB binaries are NOT carried in this repository (torogao-format carries text artefacts only). Each entry pins its GLB by sha256; the bytes live in the source tree of record at the entry's glb.file path (workspace ache-toy-replicas-20261130 tree, mirrored on primo). The hash is the reference: any byte change is a different replica.",
+ "keying": "ache toy name, exactly as ache TOYS.md/README spell it",
+ "registry": "ache-replicas",
+ "status": "LANDED 2026-11-30 in torogao-format (data/ache-replicas/1.json) under Owner ruling 2026-11-30 20:59 PT (decision walk, Decision 5; fork F-4). Source of record: the ache-toy-replicas-20261130 workspace tree - per-toy spec.json + gates.json are the truth; this artefact is generated from them (registry/refresh_registry.py route) and drift-gated in torogao-format (digest over the canonical entries payload; see FORMATS.md, ache-replicas/1).",
+ "version": "1"
+}
