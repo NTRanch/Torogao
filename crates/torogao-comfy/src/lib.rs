@@ -217,12 +217,40 @@ pub fn sha256_file(path: &Path) -> std::io::Result<(String, u64)> {
 /// The canonical bytes of a JSON value under the registry
 /// form `json-sort-keys-compact-utf8-v1` (C1 §6.1): sorted
 /// keys, compact separators, UTF-8, no trailing newline.
-/// serde_json's default map is a BTreeMap, so serialisation
-/// IS the canonical form; this is the one place that fact
-/// is relied on, and the registry load gate proves it
+/// The key sort is explicit (see `sort_keys`): serde_json's
+/// map order is a feature-dependent default - sorted for the
+/// BTreeMap-backed map, insertion order under
+/// `preserve_order`, which workspace feature unification
+/// can switch on from another crate - and the canonical
+/// form must not depend on which features happen to be
+/// enabled. The registry load gate proves the result
 /// against the M1 hashes.
 pub fn canonical_bytes(value: &serde_json::Value) -> Vec<u8> {
-    serde_json::to_vec(value).expect("a JSON value always serialises")
+    let sorted = sort_keys(value);
+    serde_json::to_vec(&sorted).expect("a JSON value always serialises")
+}
+
+/// `value` rebuilt with every object's keys in sorted
+/// order, recursively: keys are collected into a BTreeMap
+/// and reinserted in that order, so serialisation emits
+/// sorted keys whether the map is BTreeMap-backed or
+/// insertion-ordered.
+fn sort_keys(value: &serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => {
+            let sorted: serde_json::Map<String, serde_json::Value> = map
+                .iter()
+                .collect::<std::collections::BTreeMap<_, _>>()
+                .into_iter()
+                .map(|(key, val)| (key.clone(), sort_keys(val)))
+                .collect();
+            serde_json::Value::Object(sorted)
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.iter().map(sort_keys).collect())
+        }
+        other => other.clone(),
+    }
 }
 
 /// Whether `text` is exactly 64 lowercase-or-uppercase hex
