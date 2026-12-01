@@ -55,6 +55,12 @@ pub mod h264;
 pub mod jiggle;
 #[forbid(unsafe_code)]
 pub mod lightgroups;
+/// Lightmap UV authoring (B3 follow-on): the
+/// deterministic, append-only step that writes a
+/// non-overlapping chart unwrap into a GLB's
+/// TEXCOORD_1 set.
+#[forbid(unsafe_code)]
+pub mod lightmapuv;
 #[forbid(unsafe_code)]
 pub mod math;
 #[forbid(unsafe_code)]

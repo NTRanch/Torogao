@@ -75,3 +75,7 @@ path = "src/bin/decode_trial.rs"
 [[bin]]
 name = "render3d-ao-bake"
 path = "src/bin/ao_bake.rs"
+
+[[bin]]
+name = "render3d-lightmap-uv"
+path = "src/bin/lightmap_uv.rs"
