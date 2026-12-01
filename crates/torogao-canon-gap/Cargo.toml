@@ -1,0 +1,20 @@
+[package]
+name = "torogao-canon-gap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Canon-gap census and governed fills for torogao character specs: census a character's canonical surface against the expected surface (torogao-canon-expected-surface/1), apply provenance-classed fills (DERIVED palette relations, AUTHORED morph channels, DEFAULTED/STRUCTURAL/ASSEMBLED spec blocks), refuse measurement fills by name, and reverse any fill byte-identically. Spec serialization is byte-exact CPython json.dumps(indent=1)."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = "0.10"
+ryu = "1"
+
+[lib]
+name = "torogao_canon_gap"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-canon-gap"
+path = "src/bin/torogao-canon-gap.rs"

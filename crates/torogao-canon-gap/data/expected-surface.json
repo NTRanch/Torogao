@@ -1,0 +1,983 @@
+{
+ "format": "torogao-canon-expected-surface/1",
+ "version": "1.0.0",
+ "issued": "2026-12-01",
+ "derived_from": [
+  "one-import-pipeline-20261201/L0-RECONCILIATION.md (items 1, 2, 5)",
+  "one-import-pipeline-20261201/evidence/census-base.json + census-girls.jsonl",
+  "one-import-pipeline-20261201/defaults-table.json (one-import-defaults/1 v1.0.0)",
+  "shader-character-foundry-20261201/LUX-SPEC-EXT-NOTE.md + merged lux_spec.json 505f43cc",
+  "nsfix foundry fleet specs (prima/sloane/alma/piper, primo) \u2014 palette + block census",
+  "pin GLB material/target census + morph displacement probes (this lane, evidence/)"
+ ],
+ "relations": {
+  "areola_from_skin_hsv/1": {
+   "statement": "Areola = HSV(Skin) with hue rotated -16.5 degrees, value scaled x0.639, saturation held at Skin's",
+   "evidence": [
+    {
+     "artefact": "Prima pin GLB dfb576a8",
+     "skin": [
+      0.905,
+      0.66,
+      0.49
+     ],
+     "areola": [
+      0.55,
+      0.3,
+      0.26
+     ],
+     "hue_shift_deg": -16.3,
+     "value_ratio": 0.6077
+    },
+    {
+     "artefact": "Lana pin GLB 7c5668f1 (Nipple material = nipple-region tint)",
+     "skin": [
+      0.9007,
+      0.7106,
+      0.5787
+     ],
+     "areola": [
+      0.6038,
+      0.214,
+      0.1549
+     ],
+     "hue_shift_deg": -16.68,
+     "value_ratio": 0.6704
+    }
+   ],
+   "adopted": {
+    "hue_shift_deg": -16.5,
+    "value_ratio": 0.639
+   },
+   "uncertainty": "n=2 artefacts; hue shift agrees within 0.4 deg; value ratio spread +/-0.031; saturation delta diverges (+0.07 Prima, +0.39 Lana) so saturation is HELD, and the divergence is recorded here rather than averaged away",
+   "class": "DERIVED"
+  },
+  "nipple_from_areola_scale/1": {
+   "statement": "Nipple = Areola x 0.85 per channel (uniform scale)",
+   "evidence": [
+    {
+     "artefact": "Prima pin GLB dfb576a8",
+     "areola": [
+      0.55,
+      0.3,
+      0.26
+     ],
+     "nipple": [
+      0.48,
+      0.25,
+      0.22
+     ],
+     "per_channel": [
+      0.873,
+      0.833,
+      0.846
+     ],
+     "fit": 0.8507
+    }
+   ],
+   "adopted": {
+    "scale": 0.85
+   },
+   "uncertainty": "n=1 artefact; chained on areola_from_skin_hsv/1 when the character has no measured areola \u2014 support is weaker and the fill entry says so",
+   "class": "DERIVED"
+  }
+ },
+ "entries": [
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Angry",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Down",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Relax",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Sad",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Serious",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Ebr_Up",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Exp_Ahegao",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Exp_Torogao",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Angry",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Close",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Gaze_L",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Gaze_R",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_HalfClose",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_L_Open",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_L_Wink",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_L_Wink2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_MidDown",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_MidUp",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_R_Open",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_R_Wink",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_R_Wink2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Sad",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Sharp",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_SmileClose",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Surprised",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Aa",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Aa2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Ee",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Ee2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Ii",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Ii2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_L_Down",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_L_In",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_L_Out",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_L_Up",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Laugh",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Oo",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Oo2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Open",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_R_Down",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_R_In",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_R_Out",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_R_Up",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Shout",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Small",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Smile",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Smirk",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Square",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Talk",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Triangle",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Uu",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_Uu2",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Mth_WideW",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Pupil_Heart",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Pupil_Shrink",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Pupil_Squash",
+   "surface": "fac_panel_base",
+   "provenance": "L0-RECONCILIATION.md item 1; evidence/census-base.json fac_names (prima-base-merged2.blend + Prima pin GLB dfb576a8, counted)",
+   "consumer": "base-panel expression data playback (panel data driving a key cannot play on a rig that lacks it \u2014 L0 interop boundary)",
+   "fill_route": "PANEL_COMPLETION_LANE (rig-side authoring, dispatched 2026-12-01 08:41); this tooling censuses spec-side only and never double-fills"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Tear_Sheen",
+   "surface": "fac_addition_class",
+   "provenance": "present in Lana pin 7c5668f1 and Sloane pin 151b77b8 target sets (L0 census); probe (this lane): POSITION accessor min/max [0,0,0], sparse count 1 \u2014 geometrically inert in both pins",
+   "consumer": "performance tear/gag responses (Lux spec-ext fellatio.gag_response states the set limit: no tear channel, expression reads through lid/brow only)",
+   "fill_route": "AUTHOR (this tooling): geometric tear-meniscus target on the character's own mesh, rule-10 probed; see RECORD.md for the precedent divergence note"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Blush",
+   "surface": "fac_addition_class",
+   "provenance": "present in Lana/Sloane pin target sets (L0 census); probe (this lane): geometrically inert in Lana pin",
+   "consumer": "defaults-table skin_shader_states row arousal_flush_blush_binding (V1 skin flush, state-driven shader binding)",
+   "fill_route": "SHADER_BINDING (V1 lane): the landed mechanism is a state-driven shader term, not a geometric morph; this tooling censuses it and does not author a geometric fill"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Blush_Spread",
+   "surface": "fac_addition_class",
+   "provenance": "present in Lana/Sloane pin target sets (L0 census)",
+   "consumer": "same flush binding family as Fac_Blush (spread term)",
+   "fill_route": "SHADER_BINDING (V1 lane); census-only here"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_Gloss",
+   "surface": "fac_addition_class",
+   "provenance": "present in Lana pin target set (L0 census); probe (this lane): geometrically inert in Lana pin",
+   "consumer": "eye-gloss shader term in the toon route (sheen family)",
+   "fill_route": "SHADER_BINDING; census-only here"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Pupil_Dilate",
+   "surface": "fac_addition_class",
+   "provenance": "present in Lana/Sloane pin target sets (L0 census); probe (this lane): geometrically inert in Lana pin",
+   "consumer": "pupil-scale shader/UV term (state axes: arousal)",
+   "fill_route": "SHADER_BINDING; census-only here"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Eye_LowlidUp",
+   "surface": "fac_addition_class",
+   "provenance": "present in every girl rig set and every foundry spec morph list (L0 census + fleet spec census, this lane); absent from the base 56",
+   "consumer": "lower-lid expression data across the cast (de-facto cast standard)",
+   "fill_route": "AUTHOR (factory route) when absent"
+  },
+  {
+   "kind": "morph_channel",
+   "name": "Fac_Tongue",
+   "surface": "fac_addition_class",
+   "provenance": "present in Sloane pin target set (L0 census)",
+   "consumer": "oral-cavity expression data (Sloane precedent only; single-cast-member channel)",
+   "fill_route": "AUTHOR (factory route) when a consumer names it; otherwise per-girl canon, not expected"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Brow",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Gem",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Gold",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Gown",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "GownEnd",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Hair",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Iris",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Lace",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Lash",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Lip",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Mouth",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Pupil",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Sclera",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Shoe",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Skin",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Teeth",
+   "surface": "palette_core",
+   "provenance": "intersection of the five nsfix foundry fleet spec palettes (Prima/Sloane/Alma/Piper/Lux, censused this lane)",
+   "consumer": "foundry renderer (gen_glsl emits the palette as shader constants) and the toon material route",
+   "fill_route": "CANON (character's own admitted palette) \u2014 a core slot is never filled by relation; absence is a canon defect, named for the Owner"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Areola",
+   "surface": "palette_consumer_required",
+   "provenance": "rig material evidence: Prima pin GLB material Prima_AreolaMat (0.55,0.30,0.26); Maren v10 carries an Areola material (texture-driven, no factor)",
+   "consumer": "spec-ext nipple_arousal_response colour binding (flush at the areola mask needs a rest tint); rig areola materials",
+   "fill_route": "DERIVED_RELATION (this tooling): stated colour relation from the character's own Skin slot, relation derived from the cast census of admitted artefacts (see relations in this file)"
+  },
+  {
+   "kind": "palette_slot",
+   "name": "Nipple",
+   "surface": "palette_consumer_required",
+   "provenance": "rig material evidence: Prima pin Prima_NippleMat (0.48,0.25,0.22); Lana pin Nipple material (0.6038,0.214,0.1549)",
+   "consumer": "rig nipple materials; nipple_arousal_response geometry binding (pb_nipple_*)",
+   "fill_route": "DERIVED_RELATION (this tooling): stated colour relation from the character's own Skin slot, relation derived from the cast census of admitted artefacts (see relations in this file)"
+  },
+  {
+   "kind": "spec_block",
+   "name": "arm",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "bust",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "character",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "face",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "garment1",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "garment2",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "hair_style",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "hand",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "head_cap_z",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "head_sections",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "height",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "leg",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "morphs",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "palette",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "pelvis_cap_z",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "pelvis_sections",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "radial_scale",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "record",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "torso_sections",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "units",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "weld_rings",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "z_scale",
+   "surface": "record_core",
+   "provenance": "strobe-character-record/1: top-level keys carried by all five foundry fleet specs (censused this lane)",
+   "consumer": "foundry build (lux_run/lux_sdf read the core blocks)",
+   "fill_route": "CANON (authored at character creation); absence = malformed record"
+  },
+  {
+   "kind": "spec_block",
+   "name": "bust_parametric",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "one-import L3/L5 consumers (parametric binding beside the SDF bump)",
+   "fill_route": "DEFAULTED_FILL: defaults-table body/softness/cup rows, flagged DEFAULTED/DERIVED as the source classes carry (spec-ext lane precedent on Lux)"
+  },
+  {
+   "kind": "spec_block",
+   "name": "physics",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "softbody/spring consumers (defaults-table spring profile, bound by key)",
+   "fill_route": "DEFAULTED_FILL: by-reference binding to defaults-table rows, never copied values"
+  },
+  {
+   "kind": "spec_block",
+   "name": "state_axes",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "Play Time / jam-laws / V1 consumers of the canonical [0,1] arousal scale (L0 item 2 ratification)",
+   "fill_route": "DEFAULTED_FILL: canonical scale + table defaults, flagged"
+  },
+  {
+   "kind": "spec_block",
+   "name": "provenance",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "canon governance (every later lane reads the governing references + number-source map first)",
+   "fill_route": "CANON_ASSEMBLY: a provenance census assembles it from the character's records; never default-filled"
+  },
+  {
+   "kind": "spec_block",
+   "name": "performance",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "animation lanes (reaction grammar, per-position variants, technique parameterizations)",
+   "fill_route": "AUTHORED_FILL: programme-authored characterization for the Owner's eye (spec-ext lane precedent); never mechanical"
+  },
+  {
+   "kind": "spec_block",
+   "name": "epistemic_key",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "every consumer of the spec (the class vocabulary CANON/DERIVED/DEFAULTED/AUTHORED/PENDING)",
+   "fill_route": "STRUCTURAL_FILL: the fixed vocabulary block, added verbatim"
+  },
+  {
+   "kind": "spec_block",
+   "name": "extension",
+   "surface": "record_extension",
+   "provenance": "Lux spec-extension (Owner order 2026-12-01 08:09 PT; LUX-SPEC-EXT-NOTE.md) \u2014 the block set the estate's consumers now read on the one character that carries them",
+   "consumer": "merge bookkeeping for extension lanes (id + note)",
+   "fill_route": "STRUCTURAL_FILL: written by whichever extension lane merges"
+  },
+  {
+   "kind": "measurement",
+   "name": "canon_cup",
+   "surface": "measurement",
+   "provenance": "L0 item 5: canon cups NO-EVIDENCE for every torogao girl; Prima's canon exists only as the D-1152 multiplier",
+   "consumer": "bust_parametric cup binding (a MEASURED class promotes the DERIVED read)",
+   "fill_route": "REFUSE: measurement gaps are never filled by this tooling; the instrument-failure determination owns the measurement route"
+  },
+  {
+   "kind": "measurement",
+   "name": "bust_delta_measured",
+   "surface": "measurement",
+   "provenance": "L2/L3 instruments: L3 bust delta classed ESTIMATED on the pin GLB (station-stability refusal); L0 posed-GLB section instrument FAILED validation",
+   "consumer": "bust_parametric cup binding (a MEASURED class promotes the DERIVED read)",
+   "fill_route": "REFUSE: measurement gaps are never filled by this tooling; the instrument-failure determination owns the measurement route"
+  }
+ ]
+}
