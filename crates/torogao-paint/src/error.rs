@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use crate::fill::GapCensus;
+
 /// The paint core's error type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PaintError {
@@ -43,6 +45,13 @@ pub enum PaintError {
     LayerNotFound {
         /// The missing layer id.
         id: u32,
+    },
+    /// A flood fill's region is not enclosed: the fill was
+    /// refused before any pixel was touched, and the gap
+    /// census says exactly where the region escapes.
+    UnclosedFill {
+        /// The gap census of the refused fill.
+        census: GapCensus,
     },
     /// A document file or serialized value failed strict
     /// parsing or cross-validation.
@@ -127,6 +136,18 @@ impl fmt::Display for PaintError {
                  {additional_bytes} exceeds the cap {cap_bytes} bytes"
             ),
             PaintError::LayerNotFound { id } => write!(f, "layer {id} does not exist"),
+            PaintError::UnclosedFill { census } => {
+                let (fx, fy) = census.escape_points.first().copied().unwrap_or((0, 0));
+                write!(
+                    f,
+                    "unclosed fill at ({}, {}): {} px region escapes the canvas at \
+                     {} border point(s), first at ({fx}, {fy})",
+                    census.seed_x,
+                    census.seed_y,
+                    census.filled,
+                    census.escape_points.len()
+                )
+            }
             PaintError::Format { message } => write!(f, "format refusal: {message}"),
             PaintError::UnsupportedVersion { found } => {
                 write!(f, "unsupported torogao-paint major version {found}")

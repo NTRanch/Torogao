@@ -21,6 +21,7 @@ pub mod color;
 pub mod condition;
 pub mod document;
 pub mod error;
+pub mod fill;
 pub mod format;
 pub mod hash;
 pub mod layer;
@@ -37,6 +38,7 @@ pub use condition::{
 };
 pub use document::{BaseRaster, Document, SourceRef};
 pub use error::{PaintError, PaintResult};
+pub use fill::{FillCensus, GapCensus};
 pub use format::{FORMAT_MAJOR, FORMAT_MINOR, FORMAT_TAG, load_document, save_document};
 pub use layer::{BlendMode, LayerId};
 pub use ops::{LayerPropsChange, Op, Rect, SplitPart};

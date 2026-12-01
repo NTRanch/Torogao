@@ -27,6 +27,7 @@ use sha2::{Digest, Sha256};
 
 use crate::color::{Rgba, TRANSPARENT, composite_blend, composite_over, lerp_rgba, mul255};
 use crate::error::{PaintError, PaintResult};
+use crate::fill::{FillCensus, RegionSurvey, deposit_region, survey_region};
 use crate::layer::{Layer, LayerId};
 use crate::ops::{LayerPropsChange, Op, SplitPart};
 use crate::stroke::{STAMPS_PER_RUN_MAX, stamp_run_additional_bytes};
@@ -341,6 +342,47 @@ impl Document {
         Ok(id)
     }
 
+    /// Flood-fill the enclosed region around a seed pixel
+    /// on a layer (an op): survey the region, record its
+    /// census in the op, and apply. An unclosed region is
+    /// refused with the gap census (`PaintError::
+    /// UnclosedFill`) and the document is unchanged — a
+    /// fill here never leaks silently. This is the one
+    /// authoring path for `Op::FillRegion`; hand-built ops
+    /// carrying a census that does not match the survey
+    /// are refused at validation.
+    pub fn fill_region(
+        &mut self,
+        layer: LayerId,
+        seed_x: u32,
+        seed_y: u32,
+        color: Rgba,
+    ) -> PaintResult<FillCensus> {
+        let target = self
+            .layer(layer)
+            .ok_or(PaintError::LayerNotFound { id: layer.0 })?;
+        if seed_x >= self.width || seed_y >= self.height {
+            return Err(PaintError::invalid(format!(
+                "fill seed ({seed_x}, {seed_y}) is outside the {}x{} canvas",
+                self.width, self.height
+            )));
+        }
+        let census = match survey_region(target, self.width, self.height, seed_x, seed_y) {
+            RegionSurvey::Closed { census, .. } => census,
+            RegionSurvey::Unclosed { census, .. } => {
+                return Err(PaintError::UnclosedFill { census });
+            }
+        };
+        self.apply_op(Op::FillRegion {
+            layer,
+            seed_x,
+            seed_y,
+            color,
+            census,
+        })?;
+        Ok(census)
+    }
+
     /// Apply one op: validate fully, pre-flight the memory
     /// cap, truncate any redo tail, then mutate and record.
     /// A refused op leaves the document bit-identical.
@@ -479,6 +521,51 @@ impl Document {
                     return Err(PaintError::invalid(
                         "fill rect does not intersect the canvas",
                     ));
+                }
+            }
+            Op::FillRegion {
+                layer,
+                seed_x,
+                seed_y,
+                census,
+                ..
+            } => {
+                let target = self.layer(*layer);
+                let target = match target {
+                    Some(target) => target,
+                    None => return Err(PaintError::LayerNotFound { id: layer.0 }),
+                };
+                if *seed_x >= self.width || *seed_y >= self.height {
+                    return Err(PaintError::invalid(format!(
+                        "fill seed ({seed_x}, {seed_y}) is outside the {}x{} canvas",
+                        self.width, self.height
+                    )));
+                }
+                match survey_region(target, self.width, self.height, *seed_x, *seed_y) {
+                    RegionSurvey::Unclosed { census, .. } => {
+                        return Err(PaintError::UnclosedFill { census });
+                    }
+                    RegionSurvey::Closed {
+                        census: surveyed, ..
+                    } => {
+                        if surveyed != *census {
+                            return Err(PaintError::format(format!(
+                                "fill census mismatch at ({seed_x}, {seed_y}): the op \
+                                 records {} px in bbox ({}, {}) {}x{}, the survey finds \
+                                 {} px in bbox ({}, {}) {}x{}",
+                                census.filled,
+                                census.bbox.x,
+                                census.bbox.y,
+                                census.bbox.width,
+                                census.bbox.height,
+                                surveyed.filled,
+                                surveyed.bbox.x,
+                                surveyed.bbox.y,
+                                surveyed.bbox.width,
+                                surveyed.bbox.height
+                            )));
+                        }
+                    }
                 }
             }
             Op::LayerAdd { id, after, .. } => {
@@ -663,6 +750,22 @@ impl Document {
                 }
                 Ok(additional)
             }
+            Op::FillRegion { layer, census, .. } => {
+                let target = self.layer(*layer).expect("validated above");
+                let (x0, y0, x1, y1) =
+                    intersect_rect(&census.bbox, self.width, self.height).expect("validated above");
+                let mut additional = 0u64;
+                let tile = TILE_PX;
+                for ty in (y0 / tile)..=(y1 / tile) {
+                    for tx in (x0 / tile)..=(x1 / tile) {
+                        let key = (tx as i32, ty as i32);
+                        if !target.has_tile(key) {
+                            additional += crate::tile::TILE_BYTES as u64;
+                        }
+                    }
+                }
+                Ok(additional)
+            }
             _ => Ok(0),
         }
     }
@@ -830,6 +933,26 @@ fn apply_to_state(
                 .find(|held| held.id == *layer)
                 .expect("validated op targets an existing layer");
             apply_fill_rect(target, rect, *color, width, height);
+        }
+        Op::FillRegion {
+            layer,
+            seed_x,
+            seed_y,
+            color,
+            ..
+        } => {
+            let target = layers
+                .iter_mut()
+                .find(|held| held.id == *layer)
+                .expect("validated op targets an existing layer");
+            match survey_region(target, width, height, *seed_x, *seed_y) {
+                RegionSurvey::Closed { pixels, .. } => {
+                    deposit_region(target, &pixels, *color);
+                }
+                RegionSurvey::Unclosed { .. } => {
+                    panic!("validated fill region must be closed at apply time");
+                }
+            }
         }
         Op::LayerAdd { id, name, after } => {
             let layer = Layer::new(*id, name.clone());
@@ -1218,5 +1341,126 @@ mod adversarial_tests {
             to_index: 99,
         };
         assert!(doc.apply_op(op).is_err());
+    }
+
+    /// A 16x16 canvas whose layer carries a 1-px opaque
+    /// wall ring inset by 2 (interior 10x10), optionally
+    /// with one planted gap in the top wall at (8, 2),
+    /// left by building the top wall in two spans.
+    fn walled_doc(gap: bool) -> (Document, LayerId) {
+        let mut doc = Document::new_empty(16, 16).expect("doc");
+        let layer = doc.add_layer("ink".to_string()).expect("layer");
+        let wall = [0, 0, 0, 255];
+        let mut spans: Vec<(i32, i32, u32, u32)> = vec![
+            (2, 13, 12, 1), // bottom
+            (2, 3, 1, 10),  // left
+            (13, 3, 1, 10), // right
+        ];
+        if gap {
+            spans.push((2, 2, 6, 1)); // top, left of the gap: x 2..=7
+            spans.push((9, 2, 5, 1)); // top, right of the gap: x 9..=13
+        } else {
+            spans.push((2, 2, 12, 1)); // top
+        }
+        for (x, y, w, h) in spans {
+            doc.apply_op(Op::FillRect {
+                layer,
+                rect: Rect {
+                    x,
+                    y,
+                    width: w,
+                    height: h,
+                },
+                color: wall,
+            })
+            .expect("wall");
+        }
+        (doc, layer)
+    }
+
+    #[test]
+    fn fill_region_closed_census_is_exact() {
+        let (mut doc, layer) = walled_doc(false);
+        let census = doc
+            .fill_region(layer, 8, 8, [200, 30, 30, 255])
+            .expect("closed fill");
+        assert_eq!(census.filled, 100, "the 10x10 interior");
+        assert_eq!(
+            (
+                census.bbox.x,
+                census.bbox.y,
+                census.bbox.width,
+                census.bbox.height
+            ),
+            (3, 3, 10, 10)
+        );
+        let held = doc.layer(layer).expect("layer");
+        assert_eq!(held.pixel(8, 8), [200, 30, 30, 255]);
+        assert_eq!(held.pixel(2, 2), [0, 0, 0, 255], "the wall stands");
+        assert_eq!(held.pixel(0, 0), [0, 0, 0, 0], "outside untouched");
+    }
+
+    #[test]
+    fn fill_region_planted_gap_refuses_with_the_gap_census() {
+        let (mut doc, layer) = walled_doc(true);
+        let ops_before = doc.ops().len();
+        let err = doc
+            .fill_region(layer, 8, 8, [200, 30, 30, 255])
+            .expect_err("the planted gap must refuse the fill");
+        let PaintError::UnclosedFill { census } = err else {
+            panic!("expected UnclosedFill, got {err:?}");
+        };
+        assert!(
+            census.escape_points.len() >= 16,
+            "the leaked region reaches the whole canvas edge: {:?}",
+            census.escape_points
+        );
+        assert!(
+            census.filled > 100,
+            "the leak covers more than the interior: {}",
+            census.filled
+        );
+        assert_eq!(doc.ops().len(), ops_before, "a refused fill logs no op");
+        let held = doc.layer(layer).expect("layer");
+        assert_eq!(held.pixel(8, 8), [0, 0, 0, 0], "no pixel was painted");
+    }
+
+    #[test]
+    fn fill_region_hand_built_op_with_a_wrong_census_refuses() {
+        let (mut doc, layer) = walled_doc(false);
+        let op = Op::FillRegion {
+            layer,
+            seed_x: 8,
+            seed_y: 8,
+            color: [1, 2, 3, 255],
+            census: crate::fill::FillCensus {
+                filled: 999,
+                bbox: Rect {
+                    x: 3,
+                    y: 3,
+                    width: 10,
+                    height: 10,
+                },
+            },
+        };
+        let err = doc.apply_op(op).expect_err("census mismatch must refuse");
+        assert!(matches!(err, PaintError::Format { .. }), "got {err:?}");
+    }
+
+    #[test]
+    fn fill_region_replay_from_parts_reproduces_the_fill() {
+        let (mut doc, layer) = walled_doc(false);
+        doc.fill_region(layer, 8, 8, [9, 8, 7, 255])
+            .expect("closed fill");
+        let ops = doc.ops().to_vec();
+        let rebuilt = Document::from_parts(16, 16, BaseRaster::Empty, ops, 0, Vec::new(), None)
+            .expect("replay validates and applies");
+        let held = rebuilt.layer(layer).expect("layer");
+        assert_eq!(held.pixel(8, 8), [9, 8, 7, 255]);
+        assert_eq!(
+            rebuilt.composite_region(0, 0, 16, 16).expect("composite"),
+            doc.composite_region(0, 0, 16, 16).expect("composite"),
+            "replay is bit-identical"
+        );
     }
 }
