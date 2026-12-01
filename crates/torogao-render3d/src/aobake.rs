@@ -49,10 +49,17 @@
 //!   fixture gate renders.
 //! - The bake space is a named UV-set choice
 //!   (`texel_grid_set`; the bake bin's `--uv-set`):
-//!   set 0 — the paint projection — is the default,
-//!   and set 1 is the lightmap atlas authored by
-//!   `lightmapuv`, the set this module's first rung
-//!   anticipated when no estate GLB carried one.
+//!   set 0 — the paint projection — is the default
+//!   (the B1/B3 controls bake on it). Set 1 is the
+//!   authored lightmap atlas only on B3-era
+//!   artefacts, where `lightmapuv` authored it at
+//!   its default target set; on finished artefacts
+//!   and pins set 1 is the pin's toon data UV, not
+//!   a lightmap. Set 2 is the finish lightmap set,
+//!   authored append-only by `lightmapuv` at
+//!   `--target-set 2` — the finish route's bake
+//!   space (see the bake bin's header for the
+//!   finish cross-check recipe).
 
 use crate::contactao::{AoSettings, Triangle, occlusion_cpu_batch};
 use crate::error::RenderError;
@@ -92,9 +99,12 @@ pub fn texel_grid(mesh: &Mesh, size: u32) -> Result<BakeGrid, RenderError> {
 
 /// Rasterize a mesh's named UV set into a bake
 /// grid (the bake-space choice): set 0 is the paint
-/// projection, set 1 the authored lightmap atlas,
-/// set 2 the planar projection set. A set the mesh
-/// does not carry refuses by name.
+/// projection; set 1 is the authored lightmap atlas
+/// on B3-era artefacts and the pin toon data UV on
+/// finished artefacts; set 2 is the finish lightmap
+/// set on finished artefacts (the GAP-4 planar
+/// projection slot in the shader path). A set the
+/// mesh does not carry refuses by name.
 pub fn texel_grid_set(mesh: &Mesh, size: u32, uv_set: usize) -> Result<BakeGrid, RenderError> {
     if !BAKE_SIZE_CHOICES.contains(&size) {
         return Err(RenderError::Document(format!(
