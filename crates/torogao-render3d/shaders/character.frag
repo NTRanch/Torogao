@@ -97,8 +97,13 @@ float shadow_factor(vec3 world_pos, vec3 n) {
 }
 
 // The toon model (toon.glsl carries the shared math).
-// v1 scope, declared: the SDF governs the SUN term only;
-// the fill still ramps by its own NdotL on faces.
+// The face SDF governs the SUN term and, per the Phase 1
+// render contract (2026-11-30), the face FILL term too:
+// the reference node graph addresses both ramp lookups
+// with the one lit field (u_sun = u_fill = lit). The
+// pre-contract engine ramped the face fill by its own
+// NdotL - the G1 gap-5 divergence, now closed. Non-face
+// IDs keep the NdotL fill ramp on both sides.
 vec3 shade_toon(vec3 albedo, vec3 n, vec3 v, float shadow) {
     vec4 packed_linear = texture(toon_packed, v_uvs.zw);
     float id_alpha = texture(toon_packed_id, v_uvs.zw).a;
@@ -141,6 +146,11 @@ vec3 shade_toon(vec3 albedo, vec3 n, vec3 v, float shadow) {
     float recv_fill = float((recv_mask >> uint(u.light_groups.y + 0.5)) & 1u);
     vec3 ramp_sun = toon_ramp(toon_ramp_tex, ramp_u, ts.id, u.toon0.y);
     float fill_u = dot(n, u.fill.xyz) * 0.5 + 0.5;
+    if (ts.id == 1) {
+        // Face fill reads the SDF lit value (contract
+        // text above), not its own NdotL.
+        fill_u = ramp_u;
+    }
     vec3 ramp_fill = toon_ramp(toon_ramp_tex, fill_u, ts.id, u.toon0.y);
     vec3 col = albedo * u.world.rgb * ts.ao * recv_ambient;
     col += albedo * ramp_sun * (u.sun.w * shadow * ts.ao) * recv_sun;
