@@ -10149,6 +10149,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-garment"
+version = "0.5.3"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-gen"
 version = "0.5.3"
 dependencies = [

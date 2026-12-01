@@ -1,0 +1,45 @@
+{
+ "format": "body-parameters/1",
+ "id": "lux-body",
+ "provenance": {
+  "class": "derived-from-canon",
+  "note": "Circumferences are Ramanujan ellipse perimeters of the spec's section rings at the named stations (bust z 1.235, underbust z 1.16, waist z 1.045, hip = fullest pelvis ring, thigh/calf/ankle from the leg sections); arm circumferences are 2*pi*r of the spec's arm radii (shoulder/mid-forearm/wrist); segment lengths from the spec's arm chain and station heights, knee at the trial record's z 0.4665. Derived 2026-12-01 by the garment-templates lane; the spec remains the artefact of record.",
+  "source": "lux_spec.json (strobe-character-record/1), canonical spec sha256 a120d0b1a310d92b13c5c6e05e2fc15695566772bc7ba3cf85dcb082c7e7ecf2"
+ },
+ "quantities": {
+  "circumference:ankle": 0.2137,
+  "circumference:bust": 0.8273,
+  "circumference:calf": 0.3362,
+  "circumference:forearm": 0.2513,
+  "circumference:hip": 0.8836,
+  "circumference:neck": 0.3112,
+  "circumference:thigh": 0.5468,
+  "circumference:underbust": 0.7394,
+  "circumference:upper_arm": 0.3393,
+  "circumference:waist": 0.6532,
+  "circumference:wrist": 0.1696,
+  "head:circumference": 0.4106,
+  "head:height": 0.232,
+  "height": 1.65,
+  "length:arm": 0.5304,
+  "length:leg": 0.735,
+  "length:lower_arm": 0.2518,
+  "length:lower_leg": 0.2965,
+  "length:torso": 0.493,
+  "length:upper_arm": 0.28,
+  "length:upper_leg": 0.4385,
+  "width:hip": 0.352,
+  "width:shoulder": 0.344
+ },
+ "station_z": {
+  "circumference:ankle": 0.17,
+  "circumference:bust": 1.235,
+  "circumference:calf": 0.475,
+  "circumference:hip": 0.905,
+  "circumference:neck": 1.452,
+  "circumference:thigh": 0.9,
+  "circumference:underbust": 1.16,
+  "circumference:upper_arm": 1.398,
+  "circumference:waist": 1.045
+ }
+}
