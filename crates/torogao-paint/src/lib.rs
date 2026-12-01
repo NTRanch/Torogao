@@ -6,7 +6,10 @@
 //! D-991). Everything here is CPU integer math over a
 //! sparse tile grid; the op log is the document's source
 //! of truth, and replaying it re-derives every pixel
-//! bit-identically on any machine.
+//! bit-identically on any machine. The conditioning
+//! extension (`condition`, OpenToonz walk Item 3) adds
+//! saved intake profiles — register → normalize →
+//! threshold → split — recorded as ops in the same log.
 //!
 //! The surface crates (editor, verbs) consume this core;
 //! nothing here touches a GPU, a window, or a clock.
@@ -15,6 +18,7 @@
 #![warn(missing_docs)]
 
 pub mod color;
+pub mod condition;
 pub mod document;
 pub mod error;
 pub mod format;
@@ -27,11 +31,15 @@ pub mod script;
 pub mod stroke;
 pub mod tile;
 
+pub use condition::{
+    ConditionProfile, ConditionReport, PROFILE_VERSION, ProfileSplit, ProfileStep, StepReport,
+    apply_profile, from_png_bytes_conditioned, profile_from_ron, profile_to_ron,
+};
 pub use document::{BaseRaster, Document, SourceRef};
 pub use error::{PaintError, PaintResult};
 pub use format::{FORMAT_MAJOR, FORMAT_MINOR, FORMAT_TAG, load_document, save_document};
 pub use layer::{BlendMode, LayerId};
-pub use ops::{LayerPropsChange, Op, Rect};
+pub use ops::{LayerPropsChange, Op, Rect, SplitPart};
 pub use palette::Palette;
 pub use script::SessionScript;
 pub use stroke::{Stamp, StampMode, StampStyle, StrokeParams, StrokeSample, build_stamp_run};

@@ -23,7 +23,13 @@ pub const FORMAT_TAG: &str = "torogao-paint/1";
 /// The format major version this build reads and writes.
 pub const FORMAT_MAJOR: u32 = 1;
 /// The format minor version (additive extensions only).
-pub const FORMAT_MINOR: u32 = 0;
+/// Minor 1 (2026-12-01): the conditioning op kinds
+/// (`Condition*`, OpenToonz walk Item 3) — an additive
+/// op-log extension; the container layout is unchanged
+/// and the raw base raster stored here is still the
+/// unconditioned provenance raster (conditioning is
+/// re-derived from the log at load, like every op).
+pub const FORMAT_MINOR: u32 = 1;
 /// Ceiling on `header.ron` bytes.
 pub const HEADER_FILE_BYTES_MAX: usize = 1024 * 1024;
 /// Ceiling on `layers.ron` bytes.
