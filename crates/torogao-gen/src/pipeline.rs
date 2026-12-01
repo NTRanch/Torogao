@@ -41,8 +41,8 @@ const PAD_ID: u32 = 49407;
 /// the ancestral draws must not replay the initial-noise
 /// stream, so they run off the run seed XOR this salt.
 const ANCESTRAL_NOISE_SALT: u64 = 0xA11C_E570_5EED_0001;
-/// SDXL VAE scaling factor.
-const VAE_SCALE: f64 = 0.18215;
+/// SDXL VAE scaling factor (0.13025; 0.18215 is the SD 1.x factor).
+const VAE_SCALE: f64 = 0.13025;
 
 /// One generation request.
 #[derive(Debug, Clone)]
