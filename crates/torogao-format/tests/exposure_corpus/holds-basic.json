@@ -1,0 +1,35 @@
+{
+  "name": "holds-basic",
+  "range": {
+    "start": 0,
+    "end": 24
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "body",
+      "cells": [
+        {
+          "asset": "a",
+          "start": 0,
+          "end": 9
+        },
+        {
+          "asset": "b",
+          "start": 10,
+          "end": 24
+        }
+      ]
+    },
+    {
+      "column": "fx",
+      "cells": [
+        {
+          "asset": "x",
+          "start": 0,
+          "end": 24
+        }
+      ]
+    }
+  ]
+}

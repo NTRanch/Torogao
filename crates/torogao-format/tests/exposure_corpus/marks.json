@@ -1,0 +1,32 @@
+{
+  "name": "marks",
+  "range": {
+    "start": 0,
+    "end": 120
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "head-cel",
+      "cells": [
+        {
+          "asset": "cel-01",
+          "start": 0,
+          "end": 39,
+          "mark": "hold"
+        },
+        {
+          "asset": "cel-05",
+          "start": 40,
+          "end": 79
+        },
+        {
+          "asset": "cel-09",
+          "start": 80,
+          "end": 120,
+          "mark": "ink"
+        }
+      ]
+    }
+  ]
+}

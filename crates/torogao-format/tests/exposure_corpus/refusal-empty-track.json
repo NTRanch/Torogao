@@ -1,0 +1,14 @@
+{
+  "name": "refusal-empty-track",
+  "range": {
+    "start": 0,
+    "end": 24
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "body",
+      "cells": []
+    }
+  ]
+}

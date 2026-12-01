@@ -1,0 +1,125 @@
+{
+  "format": "exposure-crosscheck-corpus/1",
+  "fixtures": [
+    {
+      "file": "holds-basic.json",
+      "sha256": "e1a45433a184ffd58bb8e660c70f4179cd3948faaf7c10cfa94cd8cfa98c3377",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "d2716ce849ebcc03574683d2f98505419ecced0436ec5703b78df0131285beb6"
+      }
+    },
+    {
+      "file": "marks.json",
+      "sha256": "d9ccbfe40adf372917996bd49c3c893dca6c25e4c1f07a2c1ab8f88754250ac0",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "9f5ced2a243e8ac1cfe7a685a1760c2c88954a687407cedc0dc64196754b93db"
+      }
+    },
+    {
+      "file": "loop-wrap.json",
+      "sha256": "e23f9d1922457be367052896b0cc9493a53333fbe8476689907ec36223d1ae51",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "7fbe8dee54b57ee49653d3d186e96ab659631075b3d830f4070a36a2808e681a"
+      }
+    },
+    {
+      "file": "loop-offset.json",
+      "sha256": "9c879cd94ad0dca5ca80892471522e9524b816454c36678a1d7a75bf1c10a315",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "80223eb047890c3b55236ec34300a3d912135c4b82f0f698d8a0f84566ba41cb"
+      }
+    },
+    {
+      "file": "no-section.json",
+      "sha256": "49010c1e5324fc00114e66013e211cc90cc0ff0e1da1cc6a55ac089200d2c864",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "2c28d10ef0921b28502f994bc82148723f087015e24dccdf812c414e37fe6143"
+      }
+    },
+    {
+      "file": "empty-section.json",
+      "sha256": "6d8f06449daa2d5a0bd4d8771826f7ff319f48bf3caade5fb3ff5c8d3d864d0d",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "2c28d10ef0921b28502f994bc82148723f087015e24dccdf812c414e37fe6143"
+      }
+    },
+    {
+      "file": "single-frame.json",
+      "sha256": "afc6d597da46801720448ca84a6bdbd5a89e0ecbc759f63489bd088a67e9fa42",
+      "expect": {
+        "kind": "resolved",
+        "output_sha256": "b6a6c0520c713f0f430a04ccfeb1a2a4314d33395751a43ea0836de6d0712fc1"
+      }
+    },
+    {
+      "file": "refusal-gap.json",
+      "sha256": "cb82b0c427f4f0ec68723cd343016627dbcbbb8ee3ea90e602f3e8e1ee5293ba",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-GAP"
+      }
+    },
+    {
+      "file": "refusal-overlap.json",
+      "sha256": "0b3ec3c3146c9292a0b4502a1e8f817c0d142cbbfd4782ea85b0a537da132381",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-OVERLAP"
+      }
+    },
+    {
+      "file": "refusal-dup-column.json",
+      "sha256": "8ce3359b0a58ee7ac732abb3124ce918f3e89e80ccdb2df67afd320488f03d02",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-DUP-COLUMN"
+      }
+    },
+    {
+      "file": "refusal-order.json",
+      "sha256": "7deeaf8c75045ba3fbc0a8ba8e165851c56b499e67fa53724dabe30dbc9b505c",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-ORDER"
+      }
+    },
+    {
+      "file": "refusal-range.json",
+      "sha256": "52c248862535fd38ae27cbf6f130c0e2530d571eae23b63a8c83523053c1be00",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-RANGE"
+      }
+    },
+    {
+      "file": "refusal-shape-float.json",
+      "sha256": "71fbad13d03a5f52cf60b563c8da2c2975d139ed05ab2c55f4e135edafbd58e4",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-SHAPE"
+      }
+    },
+    {
+      "file": "refusal-shape-mark.json",
+      "sha256": "c6d8c98f5ba207566dfb223135202d7a65da29c1b782f653f5c75baeffb1b448",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-SHAPE"
+      }
+    },
+    {
+      "file": "refusal-empty-track.json",
+      "sha256": "ca7c85834afedc61512fcd27ec326935ab7400eecdf8c1959c5d248c69c0b32b",
+      "expect": {
+        "kind": "refusal",
+        "code": "TG-CLIP-EXPOSURE-EMPTY"
+      }
+    }
+  ]
+}

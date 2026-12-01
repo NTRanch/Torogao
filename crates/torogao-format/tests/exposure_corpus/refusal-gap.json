@@ -1,0 +1,25 @@
+{
+  "name": "refusal-gap",
+  "range": {
+    "start": 0,
+    "end": 120
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "head-cel",
+      "cells": [
+        {
+          "asset": "cel-01",
+          "start": 0,
+          "end": 39
+        },
+        {
+          "asset": "cel-05",
+          "start": 41,
+          "end": 120
+        }
+      ]
+    }
+  ]
+}

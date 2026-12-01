@@ -1,0 +1,21 @@
+{
+  "name": "refusal-shape-mark",
+  "range": {
+    "start": 0,
+    "end": 24
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "body",
+      "cells": [
+        {
+          "asset": "a",
+          "start": 0,
+          "end": 24,
+          "mark": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+        }
+      ]
+    }
+  ]
+}

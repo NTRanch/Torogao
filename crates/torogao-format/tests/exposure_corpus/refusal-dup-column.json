@@ -1,0 +1,30 @@
+{
+  "name": "refusal-dup-column",
+  "range": {
+    "start": 0,
+    "end": 24
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "body",
+      "cells": [
+        {
+          "asset": "a",
+          "start": 0,
+          "end": 24
+        }
+      ]
+    },
+    {
+      "column": "body",
+      "cells": [
+        {
+          "asset": "b",
+          "start": 0,
+          "end": 24
+        }
+      ]
+    }
+  ]
+}
