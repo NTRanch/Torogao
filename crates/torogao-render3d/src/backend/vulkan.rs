@@ -128,6 +128,25 @@ struct Uniforms {
     skin4: [f32; 4],
     /// xyz: drip direction, w: drip strength.
     skin5: [f32; 4],
+    // Surface states (V2, 2026-12-01): appended after
+    // the V1 skin extension, mirroring the character
+    // shader's block; prefix-declaring shaders stay
+    // legal, as with every extension above.
+    /// x: wetness, y: wet waterline (world Y, m),
+    /// z: wet band softness (m), w: wet transmission.
+    surf0: [f32; 4],
+    /// x: goosebumps amount, y: goosebumps scale
+    /// (cells/m), z: aniso strength, w: aniso shift.
+    surf1: [f32; 4],
+    /// xyz: emissive colour, w: emissive intensity.
+    surf2: [f32; 4],
+    /// x: pulse amplitude, y: pulse frequency (Hz),
+    /// z: pulse phase (cycles), w: emissive ID (-1 =
+    /// none).
+    surf3: [f32; 4],
+    /// x: scene time (s), y: aniso exponent scale,
+    /// z: wet spec exponent scale, w: reserved.
+    surf4: [f32; 4],
 }
 
 #[repr(C)]
@@ -1159,66 +1178,116 @@ impl RenderBackend for VulkanBackend {
             f64::from(scene.sun[1]),
             f64::from(scene.sun[2]),
         );
-        let (toon0, mut toon1, head_forward, head_right, toon2, toon3, toon4, toon5, toon6, toon7) =
-            match &scene.toon {
-                Some(toon) => {
-                    let s = &toon.settings;
-                    (
-                        [1.0, s.warm_cool, s.outline_width_m, s.rim_strength],
-                        [s.head_joint as f32, s.sdf_softness, 0.0, 0.0],
-                        [
-                            s.head_forward_local[0],
-                            s.head_forward_local[1],
-                            s.head_forward_local[2],
-                            0.0,
-                        ],
-                        [
-                            s.head_right_local[0],
-                            s.head_right_local[1],
-                            s.head_right_local[2],
-                            0.0,
-                        ],
-                        [
-                            s.shadow_tint[0],
-                            s.shadow_tint[1],
-                            s.shadow_tint[2],
-                            s.shadow_tint_factor,
-                        ],
-                        [
-                            s.exposure,
-                            s.world_saturation,
-                            s.world_value,
-                            s.value_enhance,
-                        ],
-                        [
-                            s.blush_color[0],
-                            s.blush_color[1],
-                            s.blush_color[2],
-                            s.blush_strength,
-                        ],
-                        [
-                            s.lip_color[0],
-                            s.lip_color[1],
-                            s.lip_color[2],
-                            s.lip_strength,
-                        ],
-                        [s.nose_strength, s.band_frequency, s.band_mix, s.band_offset],
-                        [s.band_window_lo, s.band_window_hi, s.band_view, 0.0],
-                    )
-                }
-                None => (
-                    [0.0; 4],
-                    [-1.0, 0.08, 0.0, 0.0],
-                    [0.0; 4],
-                    [0.0; 4],
-                    [0.0; 4],
-                    [1.0, 1.0, 1.0, 0.0],
-                    [0.0; 4],
-                    [0.0; 4],
-                    [0.0; 4],
-                    [0.0; 4],
-                ),
-            };
+        let (
+            toon0,
+            mut toon1,
+            head_forward,
+            head_right,
+            toon2,
+            toon3,
+            toon4,
+            toon5,
+            toon6,
+            toon7,
+            surf0,
+            surf1,
+            surf2,
+            surf3,
+            surf4,
+        ) = match &scene.toon {
+            Some(toon) => {
+                let s = &toon.settings;
+                (
+                    [1.0, s.warm_cool, s.outline_width_m, s.rim_strength],
+                    [s.head_joint as f32, s.sdf_softness, 0.0, 0.0],
+                    [
+                        s.head_forward_local[0],
+                        s.head_forward_local[1],
+                        s.head_forward_local[2],
+                        0.0,
+                    ],
+                    [
+                        s.head_right_local[0],
+                        s.head_right_local[1],
+                        s.head_right_local[2],
+                        0.0,
+                    ],
+                    [
+                        s.shadow_tint[0],
+                        s.shadow_tint[1],
+                        s.shadow_tint[2],
+                        s.shadow_tint_factor,
+                    ],
+                    [
+                        s.exposure,
+                        s.world_saturation,
+                        s.world_value,
+                        s.value_enhance,
+                    ],
+                    [
+                        s.blush_color[0],
+                        s.blush_color[1],
+                        s.blush_color[2],
+                        s.blush_strength,
+                    ],
+                    [
+                        s.lip_color[0],
+                        s.lip_color[1],
+                        s.lip_color[2],
+                        s.lip_strength,
+                    ],
+                    [s.nose_strength, s.band_frequency, s.band_mix, s.band_offset],
+                    [s.band_window_lo, s.band_window_hi, s.band_view, 0.0],
+                    [
+                        s.wetness,
+                        s.wet_waterline_m,
+                        s.wet_softness_m,
+                        s.wet_transmission,
+                    ],
+                    [
+                        s.goosebumps_amount,
+                        s.goosebumps_scale,
+                        s.aniso_strength,
+                        s.aniso_shift,
+                    ],
+                    [
+                        s.emissive_color[0],
+                        s.emissive_color[1],
+                        s.emissive_color[2],
+                        s.emissive_intensity,
+                    ],
+                    [
+                        s.emissive_pulse_amplitude,
+                        s.emissive_pulse_frequency_hz,
+                        s.emissive_pulse_phase,
+                        s.emissive_id as f32,
+                    ],
+                    [
+                        s.scene_time_s,
+                        s.aniso_exponent_scale,
+                        s.wet_spec_exponent_scale,
+                        0.0,
+                    ],
+                )
+            }
+            None => (
+                [0.0; 4],
+                [-1.0, 0.08, 0.0, 0.0],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [1.0, 1.0, 1.0, 0.0],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0, 0.0, 0.0, -1.0],
+                [0.0, 1.0, 1.0, 0.0],
+            ),
+        };
         // Family B: the albedo flag is a model property,
         // independent of the toon branch — set it from the
         // packed scene either way.
@@ -1276,6 +1345,11 @@ impl RenderBackend for VulkanBackend {
             skin3,
             skin4,
             skin5,
+            surf0,
+            surf1,
+            surf2,
+            surf3,
+            surf4,
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(
