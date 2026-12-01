@@ -1,0 +1,19 @@
+[package]
+name = "torogao-prop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Prop system G-P1: prop-record/1 and prop-template/1 formats, validator, resolve() with grip binding, scene prop citizens with sway evaluation, interim prop catalogue, and the torogao-prop CLI. Design of record: prop-system-design-20261201/DESIGN.md (G-P0)."
+
+[dependencies]
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_prop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-prop"
+path = "src/bin/torogao-prop.rs"

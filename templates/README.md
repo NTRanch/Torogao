@@ -39,7 +39,10 @@ Two kinds of document share the format:
 - `base-humanoid` — body/head angle parameters, breath,
   eye/brow parameters, and the three mouth parameters the
   viseme contract maps onto (see `contracts/`). Anchors:
-  `HairAnchor`, `BreastAnchor`, `SkirtAnchor`. Geometry is
+  `HairAnchor`, `BreastAnchor`, `SkirtAnchor`, plus
+  `GripAnchorL` / `GripAnchorR` — the hand anchors prop
+  records bind their grip frames to (prop system G-P1;
+  physics-chain presets do not attach to them). Geometry is
   nominal placeholder quads; rig real artwork over the same
   node names.
 - `hair-sway-2step`, `hair-sway-3step` — sway chains after
