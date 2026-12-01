@@ -10300,6 +10300,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-prop"
+version = "0.5.3"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-render3d"
 version = "0.5.3"
 dependencies = [

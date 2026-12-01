@@ -3,7 +3,7 @@
  "kind": "puppet",
  "name": "base-humanoid",
  "title": "Base Humanoid",
- "description": "Minimal humanoid puppet skeleton: body and head angle parameters, breath, eye/brow parameters, and the mouth parameter set the viseme contract maps onto. Carries the named anchors the physics-chain presets attach to (HairAnchor, BreastAnchor, SkirtAnchor). Geometry is nominal placeholder quads; rig real artwork over the same node names.",
+ "description": "Minimal humanoid puppet skeleton: body and head angle parameters, breath, eye/brow parameters, and the mouth parameter set the viseme contract maps onto. Carries the named anchors the physics-chain presets attach to (HairAnchor, BreastAnchor, SkirtAnchor) and the prop grip anchors (GripAnchorL, GripAnchorR) prop records bind against. Geometry is nominal placeholder quads; rig real artwork over the same node names.",
  "meta": {
   "name": "Base Humanoid",
   "version": "INP 0.8",
@@ -16,7 +16,9 @@
  "anchors": {
   "hair": "HairAnchor",
   "breast": "BreastAnchor",
-  "skirt": "SkirtAnchor"
+  "skirt": "SkirtAnchor",
+  "grip_left": "GripAnchorL",
+  "grip_right": "GripAnchorR"
  },
  "parameters": [
   {
@@ -1315,6 +1317,54 @@
        "trans": [
         0,
         55,
+        0
+       ],
+       "rot": [
+        0,
+        0,
+        0
+       ],
+       "scale": [
+        1,
+        1
+       ]
+      },
+      "lockToRoot": false
+     },
+     {
+      "type": "Node",
+      "uuid": 1028,
+      "name": "GripAnchorL",
+      "enabled": true,
+      "zsort": 0,
+      "transform": {
+       "trans": [
+        -75,
+        30,
+        0
+       ],
+       "rot": [
+        0,
+        0,
+        0
+       ],
+       "scale": [
+        1,
+        1
+       ]
+      },
+      "lockToRoot": false
+     },
+     {
+      "type": "Node",
+      "uuid": 1029,
+      "name": "GripAnchorR",
+      "enabled": true,
+      "zsort": 0,
+      "transform": {
+       "trans": [
+        75,
+        30,
         0
        ],
        "rot": [
