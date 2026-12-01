@@ -962,6 +962,9 @@ pub struct Sidecar {
     /// Comfy: the C1 job hash — the id of the driver's
     /// frozen job record for this broker job.
     pub comfy_job_hash: Option<String>,
+    /// The uniform generation-record/1 provenance block,
+    /// built at the terminal state from the job's own record.
+    pub provenance: Value,
     /// The artefacts the broker holds, with their hashes.
     pub artefacts: Vec<ArtefactRecord>,
     /// The kind of the delivered artefact, if any.
@@ -1006,6 +1009,7 @@ impl Sidecar {
             "upstream_job_id": self.upstream_job_id,
             "noise_sha256": self.noise_sha256,
             "comfy_job_hash": self.comfy_job_hash,
+            "provenance": self.provenance,
             "artefacts": self.artefacts.iter().map(|a| json!({
                 "name": a.name,
                 "kind": a.kind,
@@ -1033,6 +1037,110 @@ pub fn write_sidecar(dir: &Path, sidecar: &Sidecar) -> std::io::Result<(PathBuf,
     let path = dir.join("sidecar.json");
     std::fs::write(&path, &text)?;
     Ok((path, sha256_hex(text.as_bytes())))
+}
+
+// ---------------------------------------------------------------------------
+// Uniform generation provenance (generation-record/1, dual-usability
+// rewrite #8, Owner ruling 2026-12-01): the same block lumen's
+// generation manifest carries, written into every sidecar so a
+// generation is inspectable and re-runnable to the limit its
+// route allows, with the non-deterministic residue named on the
+// artefact instead of implied by the system.
+
+/// The uniform provenance format name, carried on every block.
+pub const PROVENANCE_RECORD: &str = "generation-record/1";
+
+/// The reproducibility statement for a route: the class the
+/// seat can honestly claim and the residue that bounds it,
+/// derived from the route that actually ran.
+pub fn route_reproducibility(route: Route) -> (&'static str, Option<String>) {
+    match route {
+        Route::Origination => (
+            "same_seat",
+            Some(
+                "the seat's noise is a seeded counter stream and the pipeline \
+                 is deterministic on one device; candle CUDA kernels may \
+                 differ across devices or driver versions, so byte equality \
+                 of a re-run is guaranteed only on the same seat build, \
+                 device and driver"
+                    .to_string(),
+            ),
+        ),
+        Route::Edit => (
+            "external_engine",
+            Some(
+                "sampling runs in sd-cli (the estate's pinned sd.cpp fork) \
+                 as a subprocess of the edit broker; its CUDA kernels are \
+                 not bit-deterministic across devices or driver versions, \
+                 so byte equality of a re-run is bounded to the same \
+                 engine build and device — the record pins the weight \
+                 files and their hashes, the seed and the full edit \
+                 document"
+                    .to_string(),
+            ),
+        ),
+        Route::Comfy => (
+            "external_engine",
+            Some(
+                "sampling runs in the ComfyUI engine; its GPU kernels are \
+                 not bit-deterministic across devices or driver versions, \
+                 so byte equality of a re-run is bounded to the same \
+                 engine build and device — the C1 declaration pins the \
+                 workflow, the models, the seeds and the parameters, and \
+                 the driver's job record carries them"
+                    .to_string(),
+            ),
+        ),
+    }
+}
+
+/// Build the uniform `generation-record/1` block for a job.
+/// `models` is the pre-shaped array of
+/// `{id, role, version, sha256}` entries (sha256 is `null` only
+/// where the seat cannot see the model's bytes, which
+/// `residue_note` then names). `parameters` is the full
+/// effective parameter set the generation ran with.
+#[allow(clippy::too_many_arguments)]
+pub fn build_provenance(
+    route: Route,
+    models: Value,
+    workflow_id: &str,
+    workflow_sha256: &str,
+    seed: Option<u64>,
+    parameters: Value,
+    artefacts: &[ArtefactRecord],
+    content_label: &str,
+    residue_note: Option<&str>,
+) -> Value {
+    let (class, residue) = route_reproducibility(route);
+    let residue = match (residue, residue_note) {
+        (Some(base), Some(note)) => Some(format!("{base}; {note}")),
+        (base, None) => base,
+        (None, Some(note)) => Some(note.to_string()),
+    };
+    json!({
+        "record": PROVENANCE_RECORD,
+        "seat": "torogao-gen-broker",
+        "models": models,
+        "workflow": {
+            "id": workflow_id,
+            "sha256": workflow_sha256,
+        },
+        "seed": seed,
+        "parameters": parameters,
+        "reproducibility": {
+            "class": class,
+            "residue": residue,
+        },
+        "origin_lane": "NTRanch",
+        "content_label": content_label,
+        "artefacts": artefacts.iter().map(|a| json!({
+            "name": a.name,
+            "kind": a.kind,
+            "sha256": a.sha256,
+            "bytes": a.bytes,
+        })).collect::<Vec<_>>(),
+    })
 }
 
 #[cfg(test)]
@@ -1410,6 +1518,13 @@ mod tests {
 
     #[test]
     fn a_sidecar_round_trips_with_every_field_of_record() {
+        let frame = ArtefactRecord {
+            name: "frame.png".to_string(),
+            kind: "origination".to_string(),
+            // sha256("abc"), the published vector.
+            sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_string(),
+            bytes: 3,
+        };
         let sidecar = Sidecar {
             job_id: "job-3".to_string(),
             route: Route::Origination,
@@ -1432,14 +1547,23 @@ mod tests {
             upstream_job_id: Some("job-9".to_string()),
             noise_sha256: Some("ab".repeat(32)),
             comfy_job_hash: None,
-            artefacts: vec![ArtefactRecord {
-                name: "frame.png".to_string(),
-                kind: "origination".to_string(),
-                // sha256("abc"), the published vector.
-                sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-                    .to_string(),
-                bytes: 3,
-            }],
+            provenance: build_provenance(
+                Route::Origination,
+                json!([{
+                    "id": "waiIllustriousSDXL_v170.safetensors",
+                    "role": "checkpoint",
+                    "version": Value::Null,
+                    "sha256": "cd".repeat(32),
+                }]),
+                "torogao-gen/origination",
+                &"ef".repeat(32),
+                Some(271101),
+                json!({"seed": 271101, "steps": 30}),
+                std::slice::from_ref(&frame),
+                "nsfw",
+                None,
+            ),
+            artefacts: vec![frame],
             delivered_kind: Some("origination".to_string()),
             error: None,
             submitted_unix: 1_700_000_000,
@@ -1463,6 +1587,51 @@ mod tests {
         assert_eq!(value["canon_pin"], PIN);
         assert_eq!(value["artefacts"][0]["sha256"], sidecar.artefacts[0].sha256);
         assert_eq!(value["size_chosen"], json!({"width": 832, "height": 1216}));
+        // The uniform provenance block rides the sidecar.
+        let provenance = &value["provenance"];
+        assert_eq!(provenance["record"], PROVENANCE_RECORD);
+        assert_eq!(provenance["seat"], "torogao-gen-broker");
+        assert_eq!(provenance["models"][0]["sha256"], "cd".repeat(32));
+        assert_eq!(provenance["workflow"]["sha256"], "ef".repeat(32));
+        assert_eq!(provenance["seed"], 271101);
+        assert_eq!(provenance["reproducibility"]["class"], "same_seat");
+        assert_eq!(provenance["origin_lane"], "NTRanch");
+        assert_eq!(provenance["content_label"], "nsfw");
+        assert_eq!(
+            provenance["artefacts"][0]["sha256"],
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn provenance_residue_is_named_per_route() {
+        // Origination is the deterministic seat: same-seat class.
+        let (class, residue) = route_reproducibility(Route::Origination);
+        assert_eq!(class, "same_seat");
+        assert!(residue.expect("residue").contains("seeded counter stream"));
+        // Both engine routes name their engine in the residue.
+        for route in [Route::Edit, Route::Comfy] {
+            let (class, residue) = route_reproducibility(route);
+            assert_eq!(class, "external_engine");
+            assert!(residue.expect("residue").contains("not bit-deterministic"));
+        }
+        // A residue note composes onto the route residue.
+        let block = build_provenance(
+            Route::Edit,
+            json!([]),
+            "torogao-edit-broker/edit",
+            &"ab".repeat(32),
+            Some(7),
+            json!({}),
+            &[],
+            "nsfw",
+            Some("the driver reported no weight hashes"),
+        );
+        let residue = block["reproducibility"]["residue"]
+            .as_str()
+            .expect("residue");
+        assert!(residue.contains("sd-cli"), "{residue}");
+        assert!(residue.contains("no weight hashes"), "{residue}");
     }
 }

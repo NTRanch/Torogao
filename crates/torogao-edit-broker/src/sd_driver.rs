@@ -82,7 +82,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use image::{DynamicImage, GrayImage, ImageBuffer, Luma, RgbImage};
-use torogao_edit_broker::{EditConfig, sd_cli_argv};
+use torogao_edit_broker::{
+    EditConfig, ModelFile, TURBO_LORA_STEM, sd_cli_argv, sha256_file_hex, write_model_provenance,
+};
 
 /// The estate weight files, by their names of record in the
 /// ComfyUI model tree.
@@ -205,6 +207,55 @@ fn parse_args(args: &[String]) -> Job {
 /// record (a 1296×1616 canvas returns at 1280×1600).
 fn edit_size(w: u32, h: u32) -> (u32, u32) {
     ((w / 32).max(1) * 32, (h / 32).max(1) * 32)
+}
+
+/// Hash the weight files this run loaded and write the
+/// job's model provenance beside its artefacts
+/// (`<prefix>_provenance.json`), so the broker's record can
+/// pin the edit stack by hash (generation-record/1,
+/// rewrite #8). The files are the ones `run_sd_cli` just
+/// passed to sd-cli, resolved from the same model tree.
+fn write_provenance(job: &Job, output_dir: &Path) {
+    let model_dir = env_path("TOROGAO_EDIT_MODEL_DIR", home().join("ComfyUI/models"));
+    let mut files = vec![
+        (
+            "diffusion_model",
+            model_dir.join("diffusion_models").join(DIT_FILE),
+        ),
+        (
+            "text_encoder",
+            model_dir.join("text_encoders").join(CONDITIONER_FILE),
+        ),
+        ("vae", model_dir.join("vae").join(VAE_FILE)),
+    ];
+    if job.config == EditConfig::Turbo {
+        files.push((
+            "lora",
+            model_dir
+                .join("loras")
+                .join(format!("{TURBO_LORA_STEM}.safetensors")),
+        ));
+    }
+    let mut models = Vec::new();
+    for (role, path) in files {
+        let sha256 = sha256_file_hex(&path).unwrap_or_else(|e| {
+            fail(format!(
+                "cannot hash weight file {} for the provenance record: {e}",
+                path.display()
+            ))
+        });
+        models.push(ModelFile {
+            role: role.to_string(),
+            file: path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            sha256: Some(sha256),
+        });
+    }
+    if let Err(e) = write_model_provenance(output_dir, &job.prefix, &models) {
+        fail(format!("cannot write the model provenance record: {e}"));
+    }
 }
 
 fn run_sd_cli(job: &Job, prompt: &str, raw_out: &Path) -> Result<(), String> {
@@ -506,6 +557,7 @@ fn main() {
         job.seed,
         raw_out.display()
     );
+    write_provenance(&job, &output_dir);
     if job.mask_path.is_some() || job.auto_mask {
         let comp_out = output_dir.join(format!("{}_comp.png", job.prefix));
         let mask_out = output_dir.join(format!("{}_mask.png", job.prefix));

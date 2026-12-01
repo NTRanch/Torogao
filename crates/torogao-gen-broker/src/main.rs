@@ -86,8 +86,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use torogao_gen_broker::{
     ArtefactRecord, BODY_BYTES_MAX, ComfyDocument, GenJobDocument, OriginationDocument, Route,
-    Sidecar, VramClass, base64_decode, base64_encode, can_never_fit, check_edit_fits, fits,
-    parse_job_document, pick_size, png_dimensions, sha256_hex, write_sidecar,
+    Sidecar, VramClass, base64_decode, base64_encode, build_provenance, can_never_fit,
+    check_edit_fits, fits, parse_job_document, pick_size, png_dimensions, sha256_hex,
+    write_sidecar,
 };
 
 /// The engine id reported on `/health`.
@@ -162,6 +163,12 @@ struct Job {
     upstream_engine: Option<String>,
     upstream_job_id: Option<String>,
     noise_sha256: Option<String>,
+    /// Origination: the seat's reported checkpoint identity
+    /// (`{id, sha256}`), captured at the terminal poll.
+    seat_model: Option<Value>,
+    /// Edit: the edit broker's reported weight files
+    /// (`[{role, file, sha256}]`), captured at the terminal poll.
+    edit_models: Option<Value>,
     size_chosen: Option<(u32, u32)>,
     artefacts: Vec<(ArtefactRecord, PathBuf)>,
     delivered_kind: Option<String>,
@@ -772,6 +779,7 @@ fn run_origination(
                 job.artefacts = vec![(record, path)];
                 job.delivered_kind = Some("origination".to_string());
                 job.noise_sha256 = end.body["noise_sha256"].as_str().map(str::to_string);
+                job.seat_model = end.body.get("model").cloned().filter(|m| !m.is_null());
             }
             RunOutcome::Done
         }
@@ -1128,6 +1136,7 @@ fn run_edit(
             if let Some(job) = jobs.get_mut(id) {
                 job.artefacts = records;
                 job.delivered_kind = delivered;
+                job.edit_models = end.body.get("models").cloned().filter(|m| !m.is_null());
             }
             RunOutcome::Done
         }
@@ -1139,6 +1148,160 @@ fn run_edit(
         other => RunOutcome::Failed(format!(
             "the edit broker answered an unknown state {other:?}"
         )),
+    }
+}
+
+/// The uniform generation-record/1 block for a job at its
+/// terminal state, assembled from the job's own record: the
+/// model identities its route reported, the workflow hash of
+/// the exact document that ran, the resolved seed, the full
+/// effective parameter set, and the route's named residue.
+/// Origination and edit jobs carry no per-job lane label, so
+/// their content label is the Bloch default for unclassified
+/// NTRanch origin: nsfw. A comfy job's label is its
+/// declaration's own lane.
+fn provenance_for(job: &Job, artefacts: &[ArtefactRecord]) -> Value {
+    let meta = &job.meta;
+    match meta.route {
+        Route::Origination => {
+            let doc = meta.origination.as_ref();
+            let (width, height) = job
+                .size_chosen
+                .or_else(|| doc.map(|d| (d.width, d.height)))
+                .unwrap_or((0, 0));
+            let parameters = doc
+                .map(|d| d.seat_body(width, height))
+                .unwrap_or(Value::Null);
+            let workflow_sha256 = sha256_hex(
+                serde_json::to_string(&parameters)
+                    .unwrap_or_default()
+                    .as_bytes(),
+            );
+            let (models, note) = match &job.seat_model {
+                Some(model) => (
+                    json!([{
+                        "id": model["id"],
+                        "role": "checkpoint",
+                        "version": Value::Null,
+                        "sha256": model["sha256"],
+                    }]),
+                    None,
+                ),
+                None => (
+                    json!([]),
+                    Some(
+                        "the gen seat did not report its checkpoint hash, so \
+                         the model is identified only by the seat's \
+                         configured checkpoint",
+                    ),
+                ),
+            };
+            build_provenance(
+                meta.route,
+                models,
+                "torogao-gen/origination",
+                &workflow_sha256,
+                doc.map(|d| d.seed),
+                parameters,
+                artefacts,
+                "nsfw",
+                note,
+            )
+        }
+        Route::Edit => {
+            // The workflow of record is the lane's own edit
+            // document, re-read from the staged request exactly
+            // as the forwarding path reads it.
+            let parameters = std::fs::read_to_string(job.dir.join("request.json"))
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .map(|value| value["edit"].clone())
+                .unwrap_or(Value::Null);
+            let workflow_sha256 = sha256_hex(
+                serde_json::to_string(&parameters)
+                    .unwrap_or_default()
+                    .as_bytes(),
+            );
+            let (models, note) = match &job.edit_models {
+                Some(reported) => {
+                    let models = reported
+                        .as_array()
+                        .map(|files| {
+                            files
+                                .iter()
+                                .map(|f| {
+                                    json!({
+                                        "id": f["file"],
+                                        "role": f["role"],
+                                        "version": Value::Null,
+                                        "sha256": f["sha256"],
+                                    })
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+                    (Value::Array(models), None)
+                }
+                None => (
+                    json!([{
+                        "id": meta.edit_config,
+                        "role": "edit_config",
+                        "version": Value::Null,
+                        "sha256": Value::Null,
+                    }]),
+                    Some(
+                        "the edit driver did not report weight hashes (the \
+                         Python-driver route), so the edit stack is \
+                         identified by its config name only",
+                    ),
+                ),
+            };
+            build_provenance(
+                meta.route,
+                models,
+                "torogao-edit-broker/edit",
+                &workflow_sha256,
+                meta.edit_seed,
+                parameters,
+                artefacts,
+                "nsfw",
+                note,
+            )
+        }
+        Route::Comfy => {
+            let Some(comfy) = &meta.comfy else {
+                return Value::Null;
+            };
+            let declaration = &comfy.declaration;
+            let models = declaration
+                .models
+                .iter()
+                .map(|m| {
+                    json!({
+                        "id": m.source,
+                        "role": m.role,
+                        "version": Value::Null,
+                        "sha256": m.sha256,
+                    })
+                })
+                .collect::<Vec<_>>();
+            let parameters = json!({
+                "parameters": declaration.parameters,
+                "seeds": declaration.seeds,
+                "round_budget": declaration.round_budget,
+            });
+            build_provenance(
+                meta.route,
+                Value::Array(models),
+                "torogao-comfy/c1",
+                &declaration.workflow_sha256,
+                declaration.seeds.first().copied(),
+                parameters,
+                artefacts,
+                declaration.lane.name(),
+                None,
+            )
+        }
     }
 }
 
@@ -1157,6 +1320,8 @@ fn finish(broker: &Broker, id: &str, outcome: RunOutcome, started: Option<Instan
         }
         RunOutcome::Cancelled => job.state = JobState::Cancelled,
     }
+    let artefacts: Vec<ArtefactRecord> = job.artefacts.iter().map(|(r, _)| r.clone()).collect();
+    let provenance = provenance_for(job, &artefacts);
     let sidecar = Sidecar {
         job_id: id.to_string(),
         route: job.meta.route,
@@ -1191,7 +1356,8 @@ fn finish(broker: &Broker, id: &str, outcome: RunOutcome, started: Option<Instan
             .comfy
             .as_ref()
             .map(|d| torogao_comfy::declaration::job_hash(&d.declaration)),
-        artefacts: job.artefacts.iter().map(|(r, _)| r.clone()).collect(),
+        provenance,
+        artefacts,
         delivered_kind: job.delivered_kind.clone(),
         error: job.error.clone(),
         submitted_unix: job.submitted_unix,
@@ -1403,6 +1569,8 @@ fn submit(
             upstream_engine: None,
             upstream_job_id: None,
             noise_sha256: None,
+            seat_model: None,
+            edit_models: None,
             size_chosen: None,
             artefacts: Vec::new(),
             delivered_kind: None,
