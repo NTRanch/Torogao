@@ -1,0 +1,12 @@
+[package]
+name = "torogao-plastic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The torogao side of the Plastic route (lumen-plastic/1): derives a puppet's source binding from a live torogao-paint document — the content hash and dimensions a frozen puppet names — so puppets authored in the shared core bind to paint documents by construction. The deformer itself is the shared-core crate lumen-plastic, bundled by the apps; this crate carries only the paint-side binding."
+
+[dependencies]
+serde = { workspace = true }
+sha2 = "0.10"
+torogao-paint = { path = "../torogao-paint" }
