@@ -155,6 +155,16 @@ pub struct PackedScene {
     /// pre-extension frame; a skin-aware caller fills
     /// it.
     pub skin: crate::skin::SkinSettings,
+    /// Contact-AO extension (review item B1): the ray
+    /// query parameter block (`crate::contactao`).
+    /// `pack_scene` leaves the neutral default
+    /// (disabled), which runs no AO work and renders
+    /// bit-identical to the pre-extension frame; an
+    /// AO-aware caller fills it. When enabled on a
+    /// device without ray-query support the backend
+    /// refuses the render by name rather than silently
+    /// dropping the effect.
+    pub ao: crate::contactao::AoSettings,
     /// Thickness map for the skin transmission term
     /// (UV1 space, R = thickness), read when
     /// `skin.thickness_source` is Map; `None` uploads a
@@ -258,6 +268,25 @@ pub trait RenderBackend {
         joint_matrices: &[[f32; 16]],
         weights: &[f32],
     ) -> Result<SkinnedMesh, RenderError>;
+
+    /// Contact AO (review item B1): run the ray-query
+    /// occlusion pass over a plain triangle soup for a
+    /// batch of (point, normal) samples and read the
+    /// per-point occlusion back — the GPU mirror of
+    /// `crate::contactao::occlusion_cpu_batch`, used by
+    /// the trial's planted controls and the B3 bake.
+    /// Backends without ray query refuse by name (the
+    /// default); the effect is never silently dropped.
+    fn ao_occlusion(
+        &mut self,
+        _triangles: &[crate::contactao::Triangle],
+        _points: &[([f32; 3], [f32; 3])],
+        _settings: &crate::contactao::AoSettings,
+    ) -> Result<Vec<f32>, RenderError> {
+        Err(RenderError::Backend(
+            "contact AO is not supported by this backend".to_string(),
+        ))
+    }
 }
 
 /// One mesh's skinned output: (positions, normals), one
@@ -440,6 +469,10 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         // skin block; the neutral default (disabled)
         // is the pre-extension behaviour.
         skin: crate::skin::SkinSettings::default(),
+        // Contact-AO extension (B1): pack_scene authors
+        // no AO block; the neutral default (disabled)
+        // is the pre-extension behaviour.
+        ao: crate::contactao::AoSettings::default(),
         skin_thickness_map: None,
         albedos: model.albedos.clone(),
         sun: [

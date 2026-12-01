@@ -92,6 +92,13 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 surf4; // x: scene time (s, render data),
                 // y: aniso exponent scale, z: wet
                 // spec exponent scale, w: reserved
+    // Contact-AO extension (review item B1), appended
+    // after the V2 surface fields; layout table in
+    // contactao.rs (AoSettings::uniforms). Radius and
+    // bias ride along for debug surfaces; the shade
+    // side reads x/y only.
+    vec4 ao0;   // x: enabled (0/1), y: strength,
+                // z: radius (m), w: bias (m)
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -143,8 +150,19 @@ layout(location = 4) in vec4 v_uvs;
 layout(location = 5) in vec3 v_planar;
 // xyz = skinned shading (toon) normal, w = present flag.
 layout(location = 6) in vec4 v_toon_normal;
+// Contact occlusion (B1): per-vertex ray-query
+// occlusion from binding 26, interpolated.
+layout(location = 7) in float v_ao_occ;
 
 layout(location = 0) out vec4 out_colour;
+
+// The contact-AO ambient multiplier: exactly 1.0
+// while the block is disabled (ao0.x = 0), whatever
+// the varying carries — the disabled frame is
+// bit-identical to the pre-extension render.
+float ao_factor() {
+    return mix(1.0, clamp(1.0 - u.ao0.y * v_ao_occ, 0.0, 1.0), u.ao0.x);
+}
 
 float shadow_factor(vec3 world_pos, vec3 n) {
     // Normal-offset bias (0.5 cm) plus a small constant
@@ -333,7 +351,7 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     // takes that term's mask, recv_ambient.
     vec3 world_c = toon_world_calibrate(u.world.rgb, u.toon3.y, u.toon3.z,
                                          u.toon3.w);
-    vec3 col = albedo * world_c * ts.ao * recv_ambient;
+    vec3 col = albedo * world_c * ts.ao * recv_ambient * ao_factor();
     col += albedo * ramp_sun * (u.sun.w * shadow * ts.ao) * recv_sun;
     col += albedo * ramp_fill * (u.fill.w * ts.ao) * recv_fill;
     // SSS transition band (GAP-1): the per-ID tint in
@@ -506,7 +524,10 @@ void main() {
     } else {
         linear = shade_point(
             albedo, N, V, push.roughness,
-            u.world.rgb,
+            // The world colour is shade_point's ambient
+            // term: the contact-AO factor scales exactly
+            // it, never the sun/fill/specular terms.
+            u.world.rgb * ao_factor(),
             u.sun.xyz, u.sun.w, shadow,
             u.fill.xyz, u.fill.w
         );

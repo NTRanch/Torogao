@@ -63,6 +63,15 @@ layout(std430, set = 0, binding = 23) readonly buffer PlanarUv {
 layout(std430, set = 0, binding = 24) readonly buffer ToonNormals {
     vec4 in_toon_nrm[];
 };
+// Binding 26: per-vertex contact occlusion (review
+// item B1), written by the ray-query AO pass
+// (contact_ao.comp) before the draw that consumes it;
+// all zeros until a pass runs (the neutral state —
+// the fragment side multiplies by exactly 1.0 while
+// the AO block is disabled anyway).
+layout(std430, set = 0, binding = 26) readonly buffer AoOcclusion {
+    float in_ao_occlusion[];
+};
 
 layout(push_constant) uniform Push {
     vec4 base_color;
@@ -84,12 +93,16 @@ layout(location = 3) out vec4 v_color1;
 layout(location = 4) out vec4 v_uvs;
 layout(location = 5) out vec3 v_planar;
 layout(location = 6) out vec4 v_toon_normal;
+// Contact occlusion (B1), interpolated to the
+// fragment side like every other per-vertex channel.
+layout(location = 7) out float v_ao_occ;
 
 void main() {
     uint v = uint(gl_VertexIndex);
     vec3 pos;
     vec3 nrm;
     skin_vertex(v, pos, nrm);
+    v_ao_occ = in_ao_occlusion[v];
     v_planar = in_planar[v].xyz;
     // The shading normal skins by the same joint weights
     // as the geometric normal but takes NO morph deltas:

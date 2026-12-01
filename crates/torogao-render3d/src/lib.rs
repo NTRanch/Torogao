@@ -31,6 +31,13 @@ pub mod backend;
 pub mod cast;
 #[forbid(unsafe_code)]
 pub mod compare;
+/// Contact ambient occlusion by ray query (review
+/// item B1): parameter block, CPU reference
+/// integrator, and control scenes. The Vulkan
+/// backend mirrors the estimator with hardware ray
+/// queries.
+#[forbid(unsafe_code)]
+pub mod contactao;
 #[forbid(unsafe_code)]
 pub mod envset;
 #[forbid(unsafe_code)]
