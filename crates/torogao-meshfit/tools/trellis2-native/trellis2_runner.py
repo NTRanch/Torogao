@@ -652,64 +652,74 @@ def main(argv=None):
             "cond_1024": list(cond_1024["cond"].shape),
         }
 
-        # --- stages (CP-2 orchestration; never run()) ---
-        stages = {}
-        record["stages"] = stages
-        torch.manual_seed(seeds["seed_ss"])
-        t0 = time.time()
-        coords = pipe.sample_sparse_structure(
-            cond_512, SS_RESOLUTION, 1, dict(SS_OVERRIDES)
-        )
-        stages["sparse_structure"] = {
-            "seconds": time.time() - t0, "coords": int(coords.shape[0]),
-        }
-        if coords.shape[0] == 0:
-            raise RunnerRefusal(
-                "empty_sparse_structure",
-                "sparse-structure sampling produced zero occupied voxels "
-                "(seed_ss=%d, conditioning=%s); the conditioning does not "
-                "drive the structure stage to any occupancy"
-                % (seeds["seed_ss"], mode),
+        # Phase 5 cure (decode memory, PHASE-5-RECORD.md S1): upstream's
+        # entry points that reach these stages (run(), decode_latent) are
+        # @torch.no_grad(); the stage-level replication originally dropped
+        # that context, so autograd retained every intermediate of the
+        # ~36-block shape decoder -- 43.32 GiB at 19,573 HR tokens (Phase 3
+        # S5.4). Inference here never differentiates: hold the same
+        # no-grad contract for the whole stage section. Numerics are
+        # unchanged (same kernels, same order); the fixture gate proves
+        # byte-identical output.
+        with torch.no_grad():
+            # --- stages (CP-2 orchestration; never run()) ---
+            stages = {}
+            record["stages"] = stages
+            torch.manual_seed(seeds["seed_ss"])
+            t0 = time.time()
+            coords = pipe.sample_sparse_structure(
+                cond_512, SS_RESOLUTION, 1, dict(SS_OVERRIDES)
             )
+            stages["sparse_structure"] = {
+                "seconds": time.time() - t0, "coords": int(coords.shape[0]),
+            }
+            if coords.shape[0] == 0:
+                raise RunnerRefusal(
+                    "empty_sparse_structure",
+                    "sparse-structure sampling produced zero occupied voxels "
+                    "(seed_ss=%d, conditioning=%s); the conditioning does not "
+                    "drive the structure stage to any occupancy"
+                    % (seeds["seed_ss"], mode),
+                )
 
-        torch.manual_seed(seeds["seed_shape_lr"])
-        t0 = time.time()
-        slat_lr = pipe.sample_shape_slat(
-            cond_512, pipe.models["shape_slat_flow_model_512"], coords,
-            dict(SHAPE_LR_OVERRIDES),
-        )
-        stages["shape_lr"] = {
-            "seconds": time.time() - t0, "tokens": int(slat_lr.coords.shape[0]),
-        }
-
-        t0 = time.time()
-        hr_coords = upsample_and_quantize(pipe, slat_lr)
-        stages["upsample_quantize"] = {
-            "seconds": time.time() - t0, "hr_tokens": int(hr_coords.shape[0]),
-            "hr_resolution": HR_RESOLUTION,
-        }
-        if hr_coords.shape[0] == 0:
-            raise RunnerRefusal(
-                "empty_hr_tokens",
-                "upsample+quantize produced zero HR tokens at the pinned "
-                "%d grid" % HR_RESOLUTION,
+            torch.manual_seed(seeds["seed_shape_lr"])
+            t0 = time.time()
+            slat_lr = pipe.sample_shape_slat(
+                cond_512, pipe.models["shape_slat_flow_model_512"], coords,
+                dict(SHAPE_LR_OVERRIDES),
             )
-        del slat_lr
+            stages["shape_lr"] = {
+                "seconds": time.time() - t0, "tokens": int(slat_lr.coords.shape[0]),
+            }
 
-        torch.manual_seed(seeds["seed_shape_hr"])
-        t0 = time.time()
-        slat = pipe.sample_shape_slat(
-            cond_1024, pipe.models["shape_slat_flow_model_1024"], hr_coords,
-            dict(SHAPE_HR_OVERRIDES),
-        )
-        stages["shape_hr"] = {
-            "seconds": time.time() - t0, "tokens": int(slat.coords.shape[0]),
-        }
-        del hr_coords
+            t0 = time.time()
+            hr_coords = upsample_and_quantize(pipe, slat_lr)
+            stages["upsample_quantize"] = {
+                "seconds": time.time() - t0, "hr_tokens": int(hr_coords.shape[0]),
+                "hr_resolution": HR_RESOLUTION,
+            }
+            if hr_coords.shape[0] == 0:
+                raise RunnerRefusal(
+                    "empty_hr_tokens",
+                    "upsample+quantize produced zero HR tokens at the pinned "
+                    "%d grid" % HR_RESOLUTION,
+                )
+            del slat_lr
 
-        t0 = time.time()
-        meshes, _subs = pipe.decode_shape_slat(slat, HR_RESOLUTION)
-        stages["decode"] = {"seconds": time.time() - t0}
+            torch.manual_seed(seeds["seed_shape_hr"])
+            t0 = time.time()
+            slat = pipe.sample_shape_slat(
+                cond_1024, pipe.models["shape_slat_flow_model_1024"], hr_coords,
+                dict(SHAPE_HR_OVERRIDES),
+            )
+            stages["shape_hr"] = {
+                "seconds": time.time() - t0, "tokens": int(slat.coords.shape[0]),
+            }
+            del hr_coords
+
+            t0 = time.time()
+            meshes, _subs = pipe.decode_shape_slat(slat, HR_RESOLUTION)
+            stages["decode"] = {"seconds": time.time() - t0}
 
         # --- runner-owned GLB adapter (raw decoded mesh) ---
         record["output"] = write_glb(meshes[0], args.output)
