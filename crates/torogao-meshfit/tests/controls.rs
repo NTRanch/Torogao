@@ -8,8 +8,11 @@
 use torogao_meshfit::census::intake;
 use torogao_meshfit::disposition::{DispositionAction, DispositionPlan, PartDisposition};
 use torogao_meshfit::error::MeshfitError;
+use torogao_meshfit::gates::CorrespondenceProvenance;
 use torogao_meshfit::glb::GlbDocument;
-use torogao_meshfit::pipeline::{PipelineInputs, run_pipeline, twin_check};
+use torogao_meshfit::pipeline::{
+    PipelineInputs, TargetPipelineInputs, run_pipeline, run_pipeline_target, twin_check,
+};
 use torogao_meshfit::skeleton::{Anchor, AnchorSet};
 use torogao_meshfit::test_fixtures::{
     canonical_joint_positions, synthetic_base_glb, synthetic_donor_glb,
@@ -209,7 +212,129 @@ fn dry_run_inputs_with_base(base_bytes: &[u8]) -> PipelineInputs {
         m2_reference: None,
         ceiling: None,
         units_per_metre: 1.0,
+        correspondence: CorrespondenceProvenance::not_named(),
     }
+}
+
+/// One-import correspondence provenance controls (D1 item T5):
+/// a supplied version is recorded verbatim in BOTH the
+/// manifest and the gates record; an absent flag states
+/// `correspondence: not-named` explicitly in both records
+/// rather than omitting the field; and the flag is
+/// provenance only — the exports of a named and an unnamed
+/// run are byte-identical (the M5 discipline applied across
+/// the flag), with the manifest/gates JSON differing in
+/// exactly the correspondence field (manifest stage timings
+/// aside: they are wall-clock and differ between any two
+/// runs, by the manifest's own documented contract).
+#[test]
+fn correspondence_named_is_recorded_verbatim_in_manifest_and_gates() {
+    let sha = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let mut inputs = dry_run_inputs();
+    inputs.correspondence = CorrespondenceProvenance::named("v1.8.0", Some(sha.to_string()));
+    let output = run_pipeline(&inputs).expect("named-correspondence run completes");
+    assert!(output.manifest.correspondence.is_named());
+    assert_eq!(output.manifest.correspondence.version(), Some("v1.8.0"));
+    assert_eq!(output.gates.correspondence, output.manifest.correspondence);
+    let manifest_json = serde_json::to_value(&output.manifest).expect("manifest serializes");
+    assert_eq!(
+        manifest_json["correspondence"]["version"], "v1.8.0",
+        "the manifest records the version verbatim: {manifest_json}"
+    );
+    assert_eq!(manifest_json["correspondence"]["sha256"], sha);
+    let gates_json = serde_json::to_value(&output.gates).expect("gates serialize");
+    assert_eq!(
+        gates_json["correspondence"]["version"], "v1.8.0",
+        "the gates record records the version verbatim: {gates_json}"
+    );
+    assert_eq!(gates_json["correspondence"]["sha256"], sha);
+}
+
+#[test]
+fn correspondence_absent_is_explicit_not_named_and_exports_match() {
+    let unnamed = run_pipeline(&dry_run_inputs()).expect("unnamed run completes");
+    let gates_json = serde_json::to_value(&unnamed.gates).expect("gates serialize");
+    assert_eq!(
+        gates_json["correspondence"], "not-named",
+        "an absent flag states correspondence: not-named explicitly, \
+         never an omitted field: {gates_json}"
+    );
+    let manifest_json = serde_json::to_value(&unnamed.manifest).expect("manifest serializes");
+    assert_eq!(manifest_json["correspondence"], "not-named");
+
+    // The flag must not perturb the export bytes, and the
+    // records must differ in exactly the new field.
+    let mut named_inputs = dry_run_inputs();
+    named_inputs.correspondence = CorrespondenceProvenance::named("v1.8.0", None);
+    let named = run_pipeline(&named_inputs).expect("named run completes");
+    assert_eq!(
+        named.export_bytes, unnamed.export_bytes,
+        "correspondence provenance must not change the export bytes"
+    );
+    assert_eq!(named.manifest.export_sha256, unnamed.manifest.export_sha256);
+    let named_manifest = serde_json::to_value(&named.manifest).expect("manifest serializes");
+    let strip = |mut value: serde_json::Value| {
+        value
+            .as_object_mut()
+            .expect("record is an object")
+            .remove("correspondence");
+        value
+            .as_object_mut()
+            .expect("record is an object")
+            .remove("stage_timings_ms");
+        value
+    };
+    assert_eq!(
+        strip(named_manifest),
+        strip(manifest_json),
+        "manifests differ in exactly the correspondence field (timings aside)"
+    );
+    let named_gates = serde_json::to_value(&named.gates).expect("gates serialize");
+    let strip_gates = |mut value: serde_json::Value| {
+        value
+            .as_object_mut()
+            .expect("record is an object")
+            .remove("correspondence");
+        value
+    };
+    assert_eq!(
+        strip_gates(named_gates),
+        strip_gates(gates_json),
+        "gates records differ in exactly the correspondence field"
+    );
+}
+
+#[test]
+fn correspondence_is_recorded_on_the_run_target_path_too() {
+    // The Phase 2 path shares the record shape: the same
+    // control, driven through run_pipeline_target.
+    let base = dry_run_inputs();
+    let rig = intake(
+        &synthetic_base_glb(),
+        "synthetic rig",
+        "not a generator output",
+    )
+    .expect("rig intakes");
+    let target_set =
+        torogao_meshfit::targetset::TargetSet::from_rig(&rig).expect("target set measures");
+    let inputs = TargetPipelineInputs {
+        donor: base.donor,
+        rig,
+        target_set,
+        plan: base.plan,
+        conformed: None,
+        units_per_metre: 1.0,
+        donor_body: None,
+        registration: None,
+        separation: None,
+        ceiling: None,
+        correspondence: CorrespondenceProvenance::named("v1.8.0", None),
+    };
+    let output = run_pipeline_target(&inputs).expect("run-target completes");
+    let manifest_json = serde_json::to_value(&output.manifest).expect("manifest serializes");
+    assert_eq!(manifest_json["correspondence"]["version"], "v1.8.0");
+    let gates_json = serde_json::to_value(&output.gates).expect("gates serialize");
+    assert_eq!(gates_json["correspondence"]["version"], "v1.8.0");
 }
 
 #[test]
