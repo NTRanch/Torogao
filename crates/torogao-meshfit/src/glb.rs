@@ -9,10 +9,11 @@
 //! encode morph targets sparsely) under strict validation —
 //! sparse indices must be strictly increasing and inside the
 //! accessor's count, or the read refuses. Serialization is
-//! byte-deterministic: serde_json's
-//! map ordering is sorted-key under the workspace's serde_json
-//! configuration, the JSON chunk is space-padded and the BIN
-//! chunk zero-padded to 4-byte alignment, per the glTF spec.
+//! byte-deterministic: object keys are sorted explicitly by
+//! construction (see `sort_keys`) — serde_json's own map
+//! ordering is a feature-dependent default and is not relied
+//! on — the JSON chunk is space-padded and the BIN chunk
+//! zero-padded to 4-byte alignment, per the glTF spec.
 
 use serde_json::Value;
 
@@ -52,6 +53,29 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32> {
             detail: "truncated chunk header".to_string(),
         })?;
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+}
+
+/// `value` rebuilt with every object's keys in sorted
+/// order, recursively: keys are collected into a BTreeMap
+/// and reinserted in that order, so serialisation emits
+/// sorted keys whether serde_json's map is BTreeMap-backed
+/// or insertion-ordered under its `preserve_order` feature,
+/// which workspace feature unification can switch on from
+/// another crate.
+fn sort_keys(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let sorted: serde_json::Map<String, Value> = map
+                .iter()
+                .collect::<std::collections::BTreeMap<_, _>>()
+                .into_iter()
+                .map(|(key, val)| (key.clone(), sort_keys(val)))
+                .collect();
+            Value::Object(sorted)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(sort_keys).collect()),
+        other => other.clone(),
+    }
 }
 
 impl GlbDocument {
@@ -153,9 +177,13 @@ impl GlbDocument {
     }
 
     /// Serialize deterministically. The same document always
-    /// produces the same bytes — the M5 twin-run gate relies on it.
+    /// produces the same bytes — the M5 twin-run gate relies on
+    /// it. Keys are sorted by construction (`sort_keys`), so
+    /// the bytes do not depend on the build's serde_json
+    /// feature set.
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut json_bytes = serde_json::to_vec(&self.json).expect("document serializes");
+        let mut json_bytes =
+            serde_json::to_vec(&sort_keys(&self.json)).expect("document serializes");
         while json_bytes.len() % 4 != 0 {
             json_bytes.push(b' ');
         }
