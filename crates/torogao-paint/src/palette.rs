@@ -23,6 +23,17 @@ pub struct Swatch {
     pub name: String,
     /// The swatch colour.
     pub rgb: [u8; 3],
+    /// The shared style this swatch references, when it is
+    /// a shared style (OpenToonz adaptation SS2.9): the id
+    /// of a style in a `lumen-style-table/1` table. `rgb`
+    /// then holds the last resolved value — the record a
+    /// document was painted against — and
+    /// [`Palette::resolve_shared`] re-resolves it through
+    /// the current table. Absent (and omitted from the RON
+    /// record) for document-local swatches, so existing
+    /// palette records are byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<String>,
 }
 
 /// A loaded palette.
@@ -81,9 +92,71 @@ impl Palette {
                 .map(|(name, rgb)| Swatch {
                     name: (*name).to_string(),
                     rgb: *rgb,
+                    shared: None,
                 })
                 .collect(),
         }
+    }
+
+    /// The shared style ids this palette references, in
+    /// swatch order (one entry per shared swatch).
+    pub fn shared_ids(&self) -> Vec<&str> {
+        self.swatches
+            .iter()
+            .filter_map(|swatch| swatch.shared.as_deref())
+            .collect()
+    }
+
+    /// The freeze check for shared references: every
+    /// shared swatch's id must resolve in `table` to a
+    /// colour style. An unknown id — or a texture style
+    /// backing an RGB swatch — is a refusal naming the id,
+    /// so a palette is never frozen against a table that
+    /// cannot govern it.
+    pub fn freeze_check(&self, table: &crate::shared_style::SharedStyleTable) -> PaintResult<()> {
+        for swatch in &self.swatches {
+            if let Some(id) = &swatch.shared {
+                match table.resolve(id, 0)? {
+                    crate::shared_style::ResolvedShared::Color(_) => {}
+                    crate::shared_style::ResolvedShared::Texture(texture) => {
+                        return Err(PaintError::invalid(format!(
+                            "swatch {:?} references texture style {id:?} (texture {texture:?}); a swatch needs a colour style",
+                            swatch.name
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Resolve every shared swatch through `table` at
+    /// `frame`, returning the resolved palette: shared
+    /// swatches take the table's current value (quantised
+    /// by [`crate::shared_style::color_to_swatch_rgb`]),
+    /// local swatches pass through untouched. This is the
+    /// palette a document is painted and re-opened
+    /// against; recorded ops are not rewritten.
+    pub fn resolve_shared(
+        &self,
+        table: &crate::shared_style::SharedStyleTable,
+        frame: i64,
+    ) -> PaintResult<Palette> {
+        self.freeze_check(table)?;
+        let mut resolved = self.clone();
+        for swatch in &mut resolved.swatches {
+            if let Some(id) = &swatch.shared {
+                match table.resolve(id, frame)? {
+                    crate::shared_style::ResolvedShared::Color(color) => {
+                        swatch.rgb = crate::shared_style::color_to_swatch_rgb(color);
+                    }
+                    crate::shared_style::ResolvedShared::Texture(_) => {
+                        unreachable!("freeze_check refused texture styles above")
+                    }
+                }
+            }
+        }
+        Ok(resolved)
     }
 
     fn validate(&self) -> PaintResult<()> {
@@ -123,6 +196,7 @@ mod tests {
                 .map(|i| Swatch {
                     name: format!("s{i}"),
                     rgb: [0, 0, 0],
+                    shared: None,
                 })
                 .collect(),
         };
