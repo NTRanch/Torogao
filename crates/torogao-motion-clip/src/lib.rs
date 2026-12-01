@@ -37,6 +37,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bind;
+pub mod crosswalk;
 pub mod error;
 pub mod eval;
 pub mod facescript;
@@ -49,6 +50,11 @@ pub mod uclip;
 pub mod validate;
 
 pub use bind::{BoneDef, BoundClip, ChannelDecls, ChannelDef, SkeletonDef};
+pub use crosswalk::{
+    Beat, CensusReport, CrosswalkError, CrosswalkRow, Drop, DropReason, KNOWN_CATEGORIES,
+    ReceiverRegistry, RefKind, Reference, census_beats, census_crosswalk, current_registry,
+    parse_crosswalk, render_report,
+};
 pub use error::ClipError;
 pub use eval::{
     BonePose, EvalError, EvaluatedFrame, frame_map_source_at, frame_map_take_frames_for_source,
