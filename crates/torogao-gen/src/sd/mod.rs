@@ -18,6 +18,8 @@ pub mod embeddings;
 pub mod resnet;
 /// Upstream UNet plus the forward_with_added patch (vendored).
 pub mod unet_2d;
+/// Upstream UNet down/up blocks (vendored).
+pub mod unet_2d_blocks;
 /// Upstream VAE (vendored, Lane A 2026-11-30): one patch —
 /// `DiagonalGaussianDistribution::mean` exposes the
 /// posterior mean so img2img encoding is deterministic.
@@ -25,8 +27,6 @@ pub mod unet_2d;
 /// noise draw cannot be seeded through that API and would
 /// break the crate's determinism contract.
 pub mod vae;
-/// Upstream UNet down/up blocks (vendored).
-pub mod unet_2d_blocks;
 /// Shim for candle's with_tracing helpers: upstream wraps
 /// candle_nn constructors in tracing spans; the vendored blocks
 /// only need the constructors themselves.

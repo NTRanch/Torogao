@@ -273,11 +273,10 @@ fn main() -> ExitCode {
                 model.generate_conditioned(&params, assets)?
             }
             (None, Some(init_path)) => {
-                let init_img = image::open(init_path).map_err(|e| {
-                    torogao_gen::GenError::Image {
+                let init_img =
+                    image::open(init_path).map_err(|e| torogao_gen::GenError::Image {
                         detail: format!("cannot decode init image {init_path}: {e}"),
-                    }
-                })?;
+                    })?;
                 let ip = Img2ImgParams {
                     prompt: params.prompt.clone(),
                     negative: params.negative.clone(),

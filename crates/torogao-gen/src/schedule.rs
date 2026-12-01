@@ -334,9 +334,7 @@ mod tests {
         // starts further down the ladder (smaller sigma),
         // so less noise is added to the init latent.
         let s = Schedule::sdxl();
-        let start = |strength: f64| {
-            SchedulerKind::Karras.ladder_img2img(&s, 28, strength).0[0]
-        };
+        let start = |strength: f64| SchedulerKind::Karras.ladder_img2img(&s, 28, strength).0[0];
         assert!(start(0.75) > start(0.5));
         assert!(start(0.5) > start(0.25));
         assert!(start(0.25) > 0.0);

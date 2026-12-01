@@ -514,10 +514,9 @@ impl SdxlModel {
         let vae_path = path("vae.safetensors")?;
         // SAFETY: read-only weights mapping, as in `load_tensor`.
         #[allow(unsafe_code)]
-        let vae_vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&[&vae_path], DType::F32, device)
-        }
-        .map_err(GenError::from)?;
+        let vae_vb =
+            unsafe { VarBuilder::from_mmaped_safetensors(&[&vae_path], DType::F32, device) }
+                .map_err(GenError::from)?;
         let vae = crate::sd::vae::AutoEncoderKL::new(vae_vb, 3, 3, vae_config())
             .map_err(GenError::from)?;
         // Residency discipline: the text encoders live on
@@ -1438,7 +1437,13 @@ mod img2img_tests {
         for bad in [-0.25, 1.5, f32::NAN, f32::INFINITY] {
             let err = params(bad).validate().err();
             assert!(
-                matches!(err, Some(GenError::Limit { field: "strength", .. })),
+                matches!(
+                    err,
+                    Some(GenError::Limit {
+                        field: "strength",
+                        ..
+                    })
+                ),
                 "strength {bad} gave {err:?}"
             );
         }
@@ -1451,7 +1456,13 @@ mod img2img_tests {
         let mut p = params(0.001);
         p.steps = 60;
         let err = p.validate().err();
-        assert!(matches!(err, Some(GenError::Limit { field: "strength", .. })));
+        assert!(matches!(
+            err,
+            Some(GenError::Limit {
+                field: "strength",
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -1480,7 +1491,11 @@ mod img2img_tests {
         let mut rgb = Vec::with_capacity((width * height * 3) as usize);
         for y in 0..height {
             for x in 0..width {
-                let block = if (x / 64 + y / 64) % 2 == 0 { 40u8 } else { 0u8 };
+                let block = if (x / 64 + y / 64) % 2 == 0 {
+                    40u8
+                } else {
+                    0u8
+                };
                 rgb.push(((x * 255 / width.max(1)) as u8).saturating_add(block));
                 rgb.push(((y * 255 / height.max(1)) as u8).saturating_add(block));
                 rgb.push(128u8.saturating_add(block));
@@ -1514,8 +1529,7 @@ mod img2img_tests {
 
     fn battery_params(init_rgb: Vec<u8>, strength: f32) -> Img2ImgParams {
         Img2ImgParams {
-            prompt: "masterpiece, best quality, 1girl, solo, standing, full body"
-                .to_string(),
+            prompt: "masterpiece, best quality, 1girl, solo, standing, full body".to_string(),
             negative: "lowres, bad anatomy, bad hands, worst quality, low quality, \
                        blurry, deformed, extra fingers, missing fingers"
                 .to_string(),
