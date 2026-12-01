@@ -1,0 +1,18 @@
+{
+ "entries": [
+  {
+   "id": "lux-bob-messy",
+   "kind": "hair-template/1",
+   "path": "templates/lux-bob-messy.json",
+   "sha256": "cca3f985c34a9d4a5844a7aa14c47666aaa7514ae5e23f58e9b6e879561aaef9"
+  },
+  {
+   "id": "lux-teal-top-skirt",
+   "kind": "garment-template/1",
+   "path": "templates/lux-teal-top-skirt.json",
+   "sha256": "4becba6b0aeab1800e7128a44c85c4f8d1169219a97d66a66d3b5cb59104aff0"
+  }
+ ],
+ "format": "template-catalogue/1",
+ "version": 1
+}

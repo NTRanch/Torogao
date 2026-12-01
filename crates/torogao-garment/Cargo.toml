@@ -1,0 +1,19 @@
+[package]
+name = "torogao-garment"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao's reader and binder for the character garment/hair template formats (garment-template/1, hair-template/1, body-parameters/1): parametric pattern data relative to a body, a pure deterministic binding to resolved measurements, and template-catalogue reading with freeze verification. Torogao's own implementation of the shared format contract (the dual-implementation pattern; the shared-core implementation is lumen-garment, and equivalence is proven by cross-implementation agreement checks on the seed templates). Character template catalogues live in this crate; the format itself is SFW mechanism shared with lumen."
+
+[lib]
+name = "torogao_garment"
+path = "src/lib.rs"
+
+[dependencies]
+# float_roundtrip: correctly rounded float parsing, so a
+# document's canonical re-serialization is a fixpoint and
+# freeze hashes agree across implementations (the estate's
+# standing freeze-hash discipline).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
