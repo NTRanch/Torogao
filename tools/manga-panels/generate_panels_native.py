@@ -39,7 +39,7 @@ import sys
 import time
 
 CKPT = os.path.expanduser("~/.HF/models/strobe-gen/WAI.safetensors")
-TOKENIZERS = os.path.expanduser("~/.local/share/pax/wai-diffusers")
+TOKENIZERS = os.path.expanduser("~/.local/share/torogao-factory/tokenizers")
 IPADAPTER = os.path.expanduser(
     "~/.HF/models/conditioning/ipadapter/ip-adapter-plus_sdxl_vit-h.safetensors")
 CLIP_VISION = os.path.expanduser(
