@@ -274,7 +274,7 @@ fn handle(
             respond(
                 stream,
                 200,
-                &json!({"engine": "torogao-gen", "model_loaded": loaded, "error": error, "model": model_json(&seat)}),
+                &json!({"engine": "torogao-gen", "model_loaded": loaded, "error": error, "model": model_json(seat)}),
             )
         }
         ("GET", "/jobs") => {
