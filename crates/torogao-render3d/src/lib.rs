@@ -42,6 +42,12 @@ pub mod contactao;
 pub mod envset;
 #[forbid(unsafe_code)]
 pub mod error;
+/// Annex B h264 stream parser for the Vulkan Video
+/// decode consumer (A1): parameter sets, slice
+/// headers, POC/DPB tracking, named refusals for
+/// everything outside the decode subset.
+#[forbid(unsafe_code)]
+pub mod h264;
 /// Soft-tissue jiggle stage (V3): deterministic spring
 /// secondary motion over skinned positions.
 #[forbid(unsafe_code)]
