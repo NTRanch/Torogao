@@ -63,3 +63,7 @@ path = "src/bin/env_still.rs"
 [[bin]]
 name = "render3d-jiggle-trial"
 path = "src/bin/jiggle_trial.rs"
+
+[[bin]]
+name = "render3d-ao-trial"
+path = "src/bin/ao_trial.rs"

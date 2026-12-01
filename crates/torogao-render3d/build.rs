@@ -17,11 +17,29 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn compile(shader_dir: &Path, out_dir: &Path, name: &str, stage: &str) {
+    compile_env(shader_dir, out_dir, name, stage, None);
+}
+
+/// Compile with an explicit `--target-env` (the ray
+/// query shader needs SPIR-V 1.4 / Vulkan 1.2 for
+/// SPV_KHR_ray_query; the rest of the crate targets
+/// glslc's default environment).
+fn compile_env(
+    shader_dir: &Path,
+    out_dir: &Path,
+    name: &str,
+    stage: &str,
+    target_env: Option<&str>,
+) {
     let src = shader_dir.join(name);
     let out = out_dir.join(format!("{name}.spv"));
-    let status = Command::new("glslc")
-        .arg(format!("-fshader-stage={stage}"))
-        .arg(format!("-I{}", shader_dir.display()))
+    let mut cmd = Command::new("glslc");
+    cmd.arg(format!("-fshader-stage={stage}"))
+        .arg(format!("-I{}", shader_dir.display()));
+    if let Some(env) = target_env {
+        cmd.arg(format!("--target-env={env}"));
+    }
+    let status = cmd
         .arg("-o")
         .arg(&out)
         .arg(&src)
@@ -50,6 +68,13 @@ fn main() {
     compile(&shader_dir, &out_dir, "outline.frag", "fragment");
     compile(&shader_dir, &out_dir, "skin.comp", "compute");
     compile(&shader_dir, &out_dir, "jiggle.comp", "compute");
+    compile_env(
+        &shader_dir,
+        &out_dir,
+        "contact_ao.comp",
+        "compute",
+        Some("vulkan1.2"),
+    );
     compile(&shader_dir, &out_dir, "skin.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.frag", "fragment");

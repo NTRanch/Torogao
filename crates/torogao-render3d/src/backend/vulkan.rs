@@ -43,6 +43,41 @@ use super::{
 use crate::error::RenderError;
 use crate::math::V3;
 
+/// Whether a physical device can serve the contact-AO
+/// pass (B1): the ray-query extension set present and
+/// the acceleration-structure / ray-query /
+/// buffer-device-address features all offered.
+fn device_supports_ray_query(instance: &ash::Instance, physical: vk::PhysicalDevice) -> bool {
+    // SAFETY: extension enumeration and feature queries
+    // on a live physical device handle.
+    unsafe {
+        let Ok(exts) = instance.enumerate_device_extension_properties(physical) else {
+            return false;
+        };
+        let has = |want: &CStr| {
+            exts.iter()
+                .any(|e| CStr::from_ptr(e.extension_name.as_ptr()) == want)
+        };
+        if !has(ash::khr::acceleration_structure::NAME)
+            || !has(ash::khr::ray_query::NAME)
+            || !has(ash::khr::deferred_host_operations::NAME)
+        {
+            return false;
+        }
+        let mut as_features = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default();
+        let mut rq_features = vk::PhysicalDeviceRayQueryFeaturesKHR::default();
+        let mut v12_features = vk::PhysicalDeviceVulkan12Features::default();
+        let mut features = vk::PhysicalDeviceFeatures2::default()
+            .push_next(&mut as_features)
+            .push_next(&mut rq_features)
+            .push_next(&mut v12_features);
+        instance.get_physical_device_features2(physical, &mut features);
+        as_features.acceleration_structure == vk::TRUE
+            && rq_features.ray_query == vk::TRUE
+            && v12_features.buffer_device_address == vk::TRUE
+    }
+}
+
 fn be(detail: impl Into<String>) -> RenderError {
     RenderError::Backend(detail.into())
 }
@@ -147,6 +182,14 @@ struct Uniforms {
     /// x: scene time (s), y: aniso exponent scale,
     /// z: wet spec exponent scale, w: reserved.
     surf4: [f32; 4],
+    // Contact-AO extension (B1, 2026-12-01): appended
+    // after the V2 surface fields, identically in
+    // character.frag; the layout table lives in
+    // crate::contactao (AoSettings::uniforms), from
+    // which this is filled.
+    /// x: enabled (0/1), y: strength, z: radius (m),
+    /// w: bias (m).
+    ao0: [f32; 4],
 }
 
 #[repr(C)]
@@ -244,12 +287,34 @@ struct MeshGpu {
     out_normals: Buffer,
     stage_positions: Buffer,
     stage_normals: Buffer,
+    /// Contact AO (B1): per-vertex occlusion, written
+    /// by the ray-query pass, read at binding 26 by
+    /// the character vertex shader. Always allocated
+    /// and zero-filled (the neutral state); the pass
+    /// runs only when the scene's AO block is enabled.
+    occlusion: Buffer,
+    /// Contact AO (B1): acceleration-structure-owned
+    /// copies of the posed positions (refreshed per AO
+    /// frame from `out_positions`) and of the index
+    /// buffer (static), created only on ray-query
+    /// devices — the scene's own buffers lack the AS
+    /// usage flags, and existing buffer creation is
+    /// not touched.
+    ao_positions: Option<Buffer>,
+    ao_indices: Option<Buffer>,
 }
 
 struct PieceGpu {
     vertex_buffer: Buffer,
     index_buffer: Buffer,
     index_count: u32,
+    /// Contact AO (B1): AS-owned copies of the piece's
+    /// interleaved vertex buffer and index buffer
+    /// (static geometry; the piece's model matrix is
+    /// the TLAS instance transform). Ray-query devices
+    /// only, as with the mesh copies.
+    ao_vertex: Option<Buffer>,
+    ao_index: Option<Buffer>,
 }
 
 struct SceneGpu {
@@ -306,6 +371,12 @@ struct SceneGpu {
     /// Packed pieces, kept for per-frame draw data and
     /// visibility (the Toy's material + every window).
     piece_meta: Vec<super::PackedSetPiece>,
+    /// The scene's contact-AO parameter block
+    /// (`crate::contactao`), retained from the packed
+    /// scene at upload as `piece_meta` is retained for
+    /// per-frame draw data: `render_frame` reads it to
+    /// decide and prepare the AO pass.
+    ao: crate::contactao::AoSettings,
     set_set: vk::DescriptorSet,
     width: u32,
     height: u32,
@@ -317,6 +388,7 @@ struct SceneGpu {
 pub struct VulkanBackend {
     _entry: ash::Entry,
     instance: ash::Instance,
+    physical: vk::PhysicalDevice,
     device: ash::Device,
     queue: vk::Queue,
     mem_props: vk::PhysicalDeviceMemoryProperties,
@@ -325,6 +397,15 @@ pub struct VulkanBackend {
     cmd: vk::CommandBuffer,
     fence: vk::Fence,
     scene: Option<SceneGpu>,
+    /// Whether the chosen device exposed the ray-query
+    /// extension set at creation (and the device was
+    /// created with it). AO entry points refuse by
+    /// name when this is false.
+    rt_supported: bool,
+    /// The contact-AO engine (B1), created lazily on
+    /// the first AO call so non-AO backends never pay
+    /// for it.
+    ao_engine: Option<AoEngine>,
 }
 
 impl VulkanBackend {
@@ -333,6 +414,19 @@ impl VulkanBackend {
     /// discrete GPU, then any device with a
     /// graphics+compute queue.
     pub fn new() -> Result<VulkanBackend, RenderError> {
+        Self::create(None)
+    }
+
+    /// Create on the first device whose name contains
+    /// `device_substr` (the AO trial's cross-adapter
+    /// run names the 4070 this way; the default policy
+    /// would always pick the A6000). Refuses by name
+    /// when no device matches.
+    pub fn new_on(device_substr: &str) -> Result<VulkanBackend, RenderError> {
+        Self::create(Some(device_substr))
+    }
+
+    fn create(want_device: Option<&str>) -> Result<VulkanBackend, RenderError> {
         // SAFETY: ash entry points are loaded from the
         // system Vulkan loader; every call below checks its
         // Result, and handles are owned by this struct and
@@ -372,6 +466,14 @@ impl VulkanBackend {
             let Some(queue_family) = queue_family else {
                 continue;
             };
+            if let Some(want) = want_device {
+                // Named-device selection: the first
+                // match wins; scoring does not apply.
+                if name.contains(want) && best.is_none() {
+                    best = Some((0, pd, queue_family as u32, name));
+                }
+                continue;
+            }
             let mut score = 0;
             if props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU {
                 score += 10;
@@ -388,9 +490,15 @@ impl VulkanBackend {
         let Some((_, physical, queue_family, device_name)) = best else {
             // SAFETY: instance teardown on the error path.
             unsafe { instance.destroy_instance(None) };
-            return Err(be(
-                "no Vulkan device with a graphics+compute queue was found",
-            ));
+            return Err(be(match want_device {
+                Some(want) => format!(
+                    "no Vulkan device matching '{want}' with a \
+                     graphics+compute queue was found"
+                ),
+                None => {
+                    "no Vulkan device with a graphics+compute queue was found".to_string()
+                }
+            }));
         };
         let props = unsafe { instance.get_physical_device_properties(physical) };
         let driver = props.driver_version;
@@ -403,15 +511,52 @@ impl VulkanBackend {
             (api >> 12) & 0x3ff,
             api & 0xfff,
         );
+        // Ray-query support (review item B1): the
+        // extension set plus the feature chain,
+        // detected on the chosen device, never assumed.
+        // A device without it still serves every pre-B1
+        // path; the AO entry points refuse by name
+        // there.
+        let rt_supported = unsafe { device_supports_ray_query(&instance, physical) };
+        let description = if rt_supported {
+            format!("{description} + ray query")
+        } else {
+            description
+        };
         let queue_info = vk::DeviceQueueCreateInfo::default()
             .queue_family_index(queue_family)
             .queue_priorities(&[1.0]);
         let device = unsafe {
-            instance.create_device(
-                physical,
-                &vk::DeviceCreateInfo::default().queue_create_infos(&[queue_info]),
-                None,
-            )
+            if rt_supported {
+                let ext_names = [
+                    ash::khr::acceleration_structure::NAME.as_ptr(),
+                    ash::khr::ray_query::NAME.as_ptr(),
+                    ash::khr::deferred_host_operations::NAME.as_ptr(),
+                ];
+                let mut v12_features =
+                    vk::PhysicalDeviceVulkan12Features::default().buffer_device_address(true);
+                let mut as_features =
+                    vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
+                        .acceleration_structure(true);
+                let mut rq_features =
+                    vk::PhysicalDeviceRayQueryFeaturesKHR::default().ray_query(true);
+                instance.create_device(
+                    physical,
+                    &vk::DeviceCreateInfo::default()
+                        .queue_create_infos(&[queue_info])
+                        .enabled_extension_names(&ext_names)
+                        .push_next(&mut v12_features)
+                        .push_next(&mut as_features)
+                        .push_next(&mut rq_features),
+                    None,
+                )
+            } else {
+                instance.create_device(
+                    physical,
+                    &vk::DeviceCreateInfo::default().queue_create_infos(&[queue_info]),
+                    None,
+                )
+            }
         }
         .map_err(vk_err("create_device"))?;
         let queue = unsafe { device.get_device_queue(queue_family, 0) };
@@ -439,6 +584,7 @@ impl VulkanBackend {
         Ok(VulkanBackend {
             _entry: entry,
             instance,
+            physical,
             device,
             queue,
             mem_props,
@@ -447,6 +593,8 @@ impl VulkanBackend {
             cmd,
             fence,
             scene: None,
+            rt_supported,
+            ao_engine: None,
         })
     }
 
@@ -1101,6 +1249,10 @@ impl RenderBackend for VulkanBackend {
             binding(24, ssbo, v),
             // Skin extension (V1): thickness map.
             binding(25, cis, f),
+            // Contact AO (B1): per-vertex occlusion,
+            // written by the ray-query pass, read by
+            // the vertex stage.
+            binding(26, ssbo, v),
         ];
         let set_bindings = [
             binding(0, ubo, v | f),
@@ -1150,7 +1302,7 @@ impl RenderBackend for VulkanBackend {
                 .descriptor_count(16),
             vk::DescriptorPoolSize::default()
                 .ty(ssbo)
-                .descriptor_count(mesh_count * 28 + 16),
+                .descriptor_count(mesh_count * 29 + 16),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
                 .descriptor_count(mesh_count * 9 + 8),
@@ -1319,6 +1471,10 @@ impl RenderBackend for VulkanBackend {
         // crate::skin so the Rust and GLSL sides agree
         // by construction.
         let [skin0, skin1, skin2, skin3, skin4, skin5] = scene.skin.uniforms();
+        // Contact-AO extension (B1): the packet's
+        // parameter block, filled from the one layout
+        // table in crate::contactao.
+        let ao0 = scene.ao.uniforms();
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1350,6 +1506,7 @@ impl RenderBackend for VulkanBackend {
             surf2,
             surf3,
             surf4,
+            ao0,
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(
@@ -1501,6 +1658,29 @@ impl RenderBackend for VulkanBackend {
                 host,
                 true,
             )?;
+            // Contact AO (B1): the per-vertex occlusion
+            // buffer, zero-filled (the neutral state),
+            // plus the AS-owned geometry copies on
+            // ray-query devices.
+            let occlusion = self.upload_buffer(
+                &vec![0_u8; (mesh.vertex_count as usize) * 4],
+                vk::BufferUsageFlags::STORAGE_BUFFER,
+            )?;
+            let as_input = vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
+                | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+            let (ao_positions, ao_indices) = if self.rt_supported {
+                let positions_copy = self.create_buffer(
+                    (mesh.vertex_count as u64) * 16,
+                    as_input | vk::BufferUsageFlags::TRANSFER_DST,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                    false,
+                )?;
+                let indices_copy =
+                    self.upload_buffer(bytemuck::cast_slice(&mesh.indices), as_input)?;
+                (Some(positions_copy), Some(indices_copy))
+            } else {
+                (None, None)
+            };
 
             // Descriptor writes for the graphics set.
             let info = |buffer: &Buffer| {
@@ -1525,6 +1705,7 @@ impl RenderBackend for VulkanBackend {
             let outline_info = info(&outline_b);
             let planar_info = info(&planar_b);
             let toon_nrm_info = info(&toon_nrm_b);
+            let occ_info = info(&occlusion);
             let shadow_info = [vk::DescriptorImageInfo::default()
                 .sampler(shadow_sampler)
                 .image_view(shadow.view)
@@ -1584,6 +1765,7 @@ impl RenderBackend for VulkanBackend {
                 write(23, ssbo).buffer_info(&planar_info),
                 write(24, ssbo).buffer_info(&toon_nrm_info),
                 write(25, cis).image_info(&thickness_info),
+                write(26, ssbo).buffer_info(&occ_info),
             ];
             // SAFETY: all referenced buffers/views are live
             // and owned by this scene.
@@ -1629,6 +1811,9 @@ impl RenderBackend for VulkanBackend {
                 out_normals,
                 stage_positions,
                 stage_normals,
+                occlusion,
+                ao_positions,
+                ao_indices,
             });
         }
 
@@ -1666,10 +1851,23 @@ impl RenderBackend for VulkanBackend {
                 bytemuck::cast_slice(&piece.indices),
                 vk::BufferUsageFlags::INDEX_BUFFER,
             )?;
+            // Contact AO (B1): AS-owned copies of the
+            // piece geometry, ray-query devices only.
+            let (ao_vertex, ao_index) = if self.rt_supported {
+                let as_input = vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
+                    | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+                let v = self.upload_buffer(bytemuck::cast_slice(&interleaved), as_input)?;
+                let i = self.upload_buffer(bytemuck::cast_slice(&piece.indices), as_input)?;
+                (Some(v), Some(i))
+            } else {
+                (None, None)
+            };
             pieces_gpu.push(PieceGpu {
                 vertex_buffer,
                 index_buffer,
                 index_count: piece.indices.len() as u32,
+                ao_vertex,
+                ao_index,
             });
         }
         let set_set = unsafe {
@@ -2051,6 +2249,7 @@ impl RenderBackend for VulkanBackend {
             mesh_pushes,
             pieces: pieces_gpu,
             piece_meta: scene.set_pieces.clone(),
+            ao: scene.ao,
             set_set,
             width,
             height,
@@ -2060,6 +2259,30 @@ impl RenderBackend for VulkanBackend {
     }
 
     fn render_frame(&mut self, draw: &DrawFrame) -> Result<RenderedFrame, RenderError> {
+        // Contact AO (B1): prepare the ray-query pass
+        // host-side when the scene's AO block is
+        // enabled; it is recorded into this frame's
+        // submission after the skinning compute, so the
+        // draws consume this frame's occlusion. A
+        // device without ray query refuses by name —
+        // the effect is never silently dropped.
+        let ao_prepared = if let Some(settings) = self
+            .scene
+            .as_ref()
+            .map(|scene| scene.ao)
+            .filter(|settings| settings.enabled)
+        {
+            if !self.rt_supported {
+                return Err(be(
+                    "contact AO is enabled but this device has no ray-query \
+                     support (VK_KHR_ray_query)",
+                ));
+            }
+            settings.validate()?;
+            Some(self.prepare_frame_ao(draw)?)
+        } else {
+            None
+        };
         let scene = self
             .scene
             .as_ref()
@@ -2124,6 +2347,54 @@ impl RenderBackend for VulkanBackend {
         // scene resources; the submission is waited on
         // before any of them is reused or read.
         self.submit_and_wait(|cmd| unsafe {
+            // Contact AO (B1): skin every mesh into the
+            // out buffers (the same compute path the
+            // cross-check reads — the render itself
+            // skins in the vertex shader), then run the
+            // ray-query pass over the posed geometry.
+            // All meshes take part as occluders, drawn
+            // or not: a posed body grounds its
+            // neighbours whether or not this frame
+            // draws it.
+            if let Some(prep) = &ao_prepared {
+                for mesh in scene.meshes.iter() {
+                    device.cmd_bind_pipeline(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.compute_pipeline,
+                    );
+                    device.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.compute_pipeline_layout,
+                        0,
+                        &[mesh.compute_set],
+                        &[],
+                    );
+                    device.cmd_push_constants(
+                        cmd,
+                        scene.compute_pipeline_layout,
+                        vk::ShaderStageFlags::COMPUTE,
+                        0,
+                        bytemuck::bytes_of(&mesh.vertex_count),
+                    );
+                    device.cmd_dispatch(cmd, mesh.vertex_count.div_ceil(256), 1, 1);
+                }
+                let skin_barrier = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::TRANSFER_READ);
+                device.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::TRANSFER,
+                    vk::DependencyFlags::empty(),
+                    &[skin_barrier],
+                    &[],
+                    &[],
+                );
+                record_ao(device, cmd, prep);
+            }
+
             // Shadow pass.
             let shadow_clear = [vk::ClearValue {
                 depth_stencil: vk::ClearDepthStencilValue {
@@ -2435,6 +2706,13 @@ impl RenderBackend for VulkanBackend {
             let src = scene.readback.mapped.expect("readback mapped");
             std::slice::from_raw_parts(src, byte_len).to_vec()
         };
+        // Contact AO (B1): the frame's submission has
+        // completed (submit_and_wait discipline plus
+        // the readback above), so the prepared pass
+        // can be torn down.
+        if let Some(prep) = ao_prepared {
+            self.cleanup_ao(prep);
+        }
         Ok(RenderedFrame {
             width,
             height,
@@ -2520,6 +2798,894 @@ impl RenderBackend for VulkanBackend {
         };
         Ok((read(&mesh.stage_positions), read(&mesh.stage_normals)))
     }
+
+    fn ao_occlusion(
+        &mut self,
+        triangles: &[crate::contactao::Triangle],
+        points: &[([f32; 3], [f32; 3])],
+        settings: &crate::contactao::AoSettings,
+    ) -> Result<Vec<f32>, RenderError> {
+        if !self.rt_supported {
+            return Err(be(
+                "contact AO requires a ray-query device (VK_KHR_ray_query)",
+            ));
+        }
+        settings.validate()?;
+        if triangles.len() > crate::contactao::MAX_TRIANGLES
+            || points.len() > crate::contactao::MAX_POINTS
+        {
+            return Err(be("contact AO input over the standalone-pass bounds"));
+        }
+        if points.is_empty() {
+            return Ok(Vec::new());
+        }
+        if triangles.is_empty() {
+            return Ok(vec![0.0; points.len()]);
+        }
+        let as_input = vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
+            | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+        let mut verts: Vec<[f32; 4]> = Vec::with_capacity(triangles.len() * 3);
+        for tri in triangles {
+            for corner in tri {
+                verts.push([corner[0], corner[1], corner[2], 0.0]);
+            }
+        }
+        let indices: Vec<u32> = (0..verts.len() as u32).collect();
+        let vbuf = self.upload_buffer(bytemuck::cast_slice(&verts), as_input)?;
+        let ibuf = self.upload_buffer(bytemuck::cast_slice(&indices), as_input)?;
+        let host =
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+        let ssbo = vk::BufferUsageFlags::STORAGE_BUFFER;
+        let pbuf = self.create_buffer((points.len() * 16) as u64, ssbo, host, true)?;
+        let nbuf = self.create_buffer((points.len() * 16) as u64, ssbo, host, true)?;
+        let obuf = self.create_buffer((points.len() * 4) as u64, ssbo, host, true)?;
+        let point_rows: Vec<[f32; 4]> =
+            points.iter().map(|(p, _)| [p[0], p[1], p[2], 0.0]).collect();
+        let normal_rows: Vec<[f32; 4]> =
+            points.iter().map(|(_, n)| [n[0], n[1], n[2], 0.0]).collect();
+        pbuf.write(&point_rows);
+        nbuf.write(&normal_rows);
+        let geoms = [AoGeom {
+            vertex_buffer: vbuf.handle,
+            vertex_stride: 16,
+            max_vertex: verts.len() as u32 - 1,
+            index_buffer: ibuf.handle,
+            index_count: indices.len() as u32,
+            transform: AO_IDENTITY,
+        }];
+        let targets = [AoTarget {
+            points: pbuf.handle,
+            normals: nbuf.handle,
+            occlusion: obuf.handle,
+            count: points.len() as u32,
+        }];
+        let result = self.ao_prepare(&geoms, &targets, &[], settings).and_then(|prep| {
+            let recorded = self.submit_and_wait(|cmd| {
+                record_ao(&self.device, cmd, &prep);
+            });
+            let out = recorded.map(|()| {
+                // SAFETY: the submission completed, so
+                // the occlusion buffer's mapped contents
+                // are final.
+                unsafe {
+                    let src = obuf.mapped.expect("occlusion mapped") as *const f32;
+                    std::slice::from_raw_parts(src, points.len()).to_vec()
+                }
+            });
+            self.cleanup_ao(prep);
+            out
+        });
+        vbuf.destroy(&self.device);
+        ibuf.destroy(&self.device);
+        pbuf.destroy(&self.device);
+        nbuf.destroy(&self.device);
+        obuf.destroy(&self.device);
+        result
+    }
+}
+
+// -- Contact AO (B1): ray-query engine -------------------
+
+/// One BLAS geometry for the AO pass. Handles only;
+/// the caller owns the buffers.
+#[derive(Debug, Clone, Copy)]
+struct AoGeom {
+    vertex_buffer: vk::Buffer,
+    vertex_stride: u64,
+    max_vertex: u32,
+    index_buffer: vk::Buffer,
+    index_count: u32,
+    /// Row-major 3x4 instance transform.
+    transform: [f32; 12],
+}
+
+/// One AO dispatch target: sample points + normals
+/// in, occlusion out (buffer handles; caller owns).
+#[derive(Debug, Clone, Copy)]
+struct AoTarget {
+    points: vk::Buffer,
+    normals: vk::Buffer,
+    occlusion: vk::Buffer,
+    count: u32,
+}
+
+/// The identity instance transform (row-major 3x4).
+const AO_IDENTITY: [f32; 12] = [
+    1.0, 0.0, 0.0, 0.0, //
+    0.0, 1.0, 0.0, 0.0, //
+    0.0, 0.0, 1.0, 0.0,
+];
+
+/// Push constants for contact_ao.comp (16 bytes).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct AoPush {
+    radius_m: f32,
+    bias_m: f32,
+    dir_count: u32,
+    point_count: u32,
+}
+
+/// The contact-AO engine: the ray-query compute
+/// pipeline and its descriptor machinery, created
+/// lazily on the first AO call so a backend that
+/// never runs AO never pays for it.
+struct AoEngine {
+    as_dev: ash::khr::acceleration_structure::Device,
+    pipeline: vk::Pipeline,
+    pipeline_layout: vk::PipelineLayout,
+    set_layout: vk::DescriptorSetLayout,
+    pool: vk::DescriptorPool,
+    /// Scratch offset alignment for AS builds.
+    scratch_alignment: u64,
+    /// Direction-table buffers by ray count (the
+    /// table is data; uploaded once per count).
+    dirs_cache: Vec<(u32, Buffer)>,
+}
+
+/// A prepared AO pass: everything `record_ao` needs,
+/// built host-side; torn down by `cleanup_ao` after
+/// the submission that recorded it completes.
+struct AoPrepared {
+    as_dev: ash::khr::acceleration_structure::Device,
+    pipeline: vk::Pipeline,
+    pipeline_layout: vk::PipelineLayout,
+    pool: vk::DescriptorPool,
+    geoms: Vec<AoGeom>,
+    vertex_addrs: Vec<u64>,
+    index_addrs: Vec<u64>,
+    blas: Vec<vk::AccelerationStructureKHR>,
+    blas_storage: Vec<Buffer>,
+    tlas: vk::AccelerationStructureKHR,
+    tlas_storage: Buffer,
+    scratch: Buffer,
+    scratch_offsets: Vec<u64>,
+    instances: Buffer,
+    instances_addr: u64,
+    sets: Vec<vk::DescriptorSet>,
+    targets: Vec<AoTarget>,
+    copies: Vec<(vk::Buffer, vk::Buffer, u64)>,
+    settings: crate::contactao::AoSettings,
+}
+
+fn align_up(value: u64, alignment: u64) -> u64 {
+    if alignment <= 1 {
+        value
+    } else {
+        (value + alignment - 1) & !(alignment - 1)
+    }
+}
+
+/// Convert a column-major [f32; 16] model matrix
+/// (the packet layout) to the row-major 3x4 of a
+/// TLAS instance transform.
+fn model_row3x4(m: [f32; 16]) -> [f32; 12] {
+    [
+        m[0], m[4], m[8], m[12], //
+        m[1], m[5], m[9], m[13], //
+        m[2], m[6], m[10], m[14],
+    ]
+}
+
+/// The triangles geometry descriptor for one AO
+/// geometry (device addresses only; the phantom
+/// lifetime is tied to the geometry row it was built
+/// from, though no bytes are borrowed).
+fn ao_triangles_geometry<'a>(
+    vertex_addr: u64,
+    index_addr: u64,
+    g: &'a AoGeom,
+) -> vk::AccelerationStructureGeometryKHR<'a> {
+    let triangles = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
+        .vertex_format(vk::Format::R32G32B32_SFLOAT)
+        .vertex_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: vertex_addr,
+        })
+        .vertex_stride(g.vertex_stride)
+        .max_vertex(g.max_vertex)
+        .index_type(vk::IndexType::UINT32)
+        .index_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: index_addr,
+        });
+    vk::AccelerationStructureGeometryKHR::default()
+        .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
+        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles })
+        .flags(vk::GeometryFlagsKHR::OPAQUE)
+}
+
+/// Record a prepared AO pass into `cmd`: geometry
+/// copies, BLAS builds, the TLAS build, one dispatch
+/// per target, and the visibility barrier for the
+/// consumers (vertex-stage reads in a render, host
+/// reads after a standalone submit).
+fn record_ao(device: &ash::Device, cmd: vk::CommandBuffer, prep: &AoPrepared) {
+    // SAFETY: every handle in `prep` is live; the
+    // caller waits on the submission before cleanup.
+    unsafe {
+        let as_dev = &prep.as_dev;
+        if !prep.copies.is_empty() {
+            for (src, dst, size) in &prep.copies {
+                device.cmd_copy_buffer(
+                    cmd,
+                    *src,
+                    *dst,
+                    &[vk::BufferCopy::default().size(*size)],
+                );
+            }
+            let barrier = vk::MemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                .dst_access_mask(
+                    vk::AccessFlags::ACCELERATION_STRUCTURE_READ_KHR
+                        | vk::AccessFlags::ACCELERATION_STRUCTURE_WRITE_KHR,
+                );
+            device.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::TRANSFER,
+                vk::PipelineStageFlags::ACCELERATION_STRUCTURE_BUILD_KHR,
+                vk::DependencyFlags::empty(),
+                &[barrier],
+                &[],
+                &[],
+            );
+        }
+        // BLAS builds.
+        let geometries: Vec<_> = prep
+            .geoms
+            .iter()
+            .enumerate()
+            .map(|(i, g)| ao_triangles_geometry(prep.vertex_addrs[i], prep.index_addrs[i], g))
+            .collect();
+        let ranges: Vec<_> = prep
+            .geoms
+            .iter()
+            .map(|g| {
+                vk::AccelerationStructureBuildRangeInfoKHR::default()
+                    .primitive_count(g.index_count / 3)
+            })
+            .collect();
+        let scratch_addr = device.get_buffer_device_address(
+            &vk::BufferDeviceAddressInfo::default().buffer(prep.scratch.handle),
+        );
+        let mut infos = Vec::with_capacity(prep.geoms.len());
+        let mut range_slices = Vec::with_capacity(prep.geoms.len());
+        for i in 0..prep.geoms.len() {
+            infos.push(
+                vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                    .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
+                    .flags(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE)
+                    .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+                    .geometries(&geometries[i..i + 1])
+                    .dst_acceleration_structure(prep.blas[i])
+                    .scratch_data(vk::DeviceOrHostAddressKHR {
+                        device_address: scratch_addr + prep.scratch_offsets[i],
+                    }),
+            );
+            range_slices.push(&ranges[i..i + 1]);
+        }
+        as_dev.cmd_build_acceleration_structures(cmd, &infos, &range_slices);
+        let as_barrier = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::ACCELERATION_STRUCTURE_WRITE_KHR)
+            .dst_access_mask(vk::AccessFlags::ACCELERATION_STRUCTURE_READ_KHR);
+        device.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::ACCELERATION_STRUCTURE_BUILD_KHR,
+            vk::PipelineStageFlags::ACCELERATION_STRUCTURE_BUILD_KHR,
+            vk::DependencyFlags::empty(),
+            &[as_barrier],
+            &[],
+            &[],
+        );
+        // TLAS build (scratch offset 0: the builds
+        // above have completed behind the barrier).
+        let tlas_geometry = vk::AccelerationStructureGeometryKHR::default()
+            .geometry_type(vk::GeometryTypeKHR::INSTANCES)
+            .geometry(vk::AccelerationStructureGeometryDataKHR {
+                instances: vk::AccelerationStructureGeometryInstancesDataKHR::default()
+                    .array_of_pointers(false)
+                    .data(vk::DeviceOrHostAddressConstKHR {
+                        device_address: prep.instances_addr,
+                    }),
+            })
+            .flags(vk::GeometryFlagsKHR::OPAQUE);
+        let tlas_geometries = [tlas_geometry];
+        let tlas_info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(vk::AccelerationStructureTypeKHR::TOP_LEVEL)
+            .flags(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE)
+            .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+            .geometries(&tlas_geometries)
+            .dst_acceleration_structure(prep.tlas)
+            .scratch_data(vk::DeviceOrHostAddressKHR {
+                device_address: scratch_addr,
+            });
+        let tlas_range = [vk::AccelerationStructureBuildRangeInfoKHR::default()
+            .primitive_count(prep.geoms.len() as u32)];
+        as_dev.cmd_build_acceleration_structures(cmd, &[tlas_info], &[&tlas_range]);
+        let read_barrier = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::ACCELERATION_STRUCTURE_WRITE_KHR)
+            .dst_access_mask(vk::AccessFlags::SHADER_READ);
+        device.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::ACCELERATION_STRUCTURE_BUILD_KHR,
+            vk::PipelineStageFlags::COMPUTE_SHADER,
+            vk::DependencyFlags::empty(),
+            &[read_barrier],
+            &[],
+            &[],
+        );
+        // Dispatches.
+        device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, prep.pipeline);
+        for (set, target) in prep.sets.iter().zip(&prep.targets) {
+            device.cmd_bind_descriptor_sets(
+                cmd,
+                vk::PipelineBindPoint::COMPUTE,
+                prep.pipeline_layout,
+                0,
+                &[*set],
+                &[],
+            );
+            let push = AoPush {
+                radius_m: prep.settings.radius_m,
+                bias_m: prep.settings.bias_m,
+                dir_count: prep.settings.ray_count,
+                point_count: target.count,
+            };
+            device.cmd_push_constants(
+                cmd,
+                prep.pipeline_layout,
+                vk::ShaderStageFlags::COMPUTE,
+                0,
+                bytemuck::bytes_of(&push),
+            );
+            device.cmd_dispatch(cmd, target.count.div_ceil(256), 1, 1);
+        }
+        // Occlusion writes become visible to whatever
+        // consumes them next.
+        let out_barrier = vk::MemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+            .dst_access_mask(vk::AccessFlags::SHADER_READ | vk::AccessFlags::HOST_READ);
+        device.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COMPUTE_SHADER,
+            vk::PipelineStageFlags::ALL_COMMANDS,
+            vk::DependencyFlags::empty(),
+            &[out_barrier],
+            &[],
+            &[],
+        );
+    }
+}
+
+impl VulkanBackend {
+    fn buffer_address(&self, buffer: vk::Buffer) -> u64 {
+        // SAFETY: the buffer was created with
+        // SHADER_DEVICE_ADDRESS on a device created
+        // with bufferDeviceAddress enabled.
+        unsafe {
+            self.device.get_buffer_device_address(
+                &vk::BufferDeviceAddressInfo::default().buffer(buffer),
+            )
+        }
+    }
+
+    /// The AO engine, created on first use.
+    fn ao_engine(&mut self) -> Result<&mut AoEngine, RenderError> {
+        if self.ao_engine.is_none() {
+            let mut as_props = vk::PhysicalDeviceAccelerationStructurePropertiesKHR::default();
+            let mut props2 = vk::PhysicalDeviceProperties2::default().push_next(&mut as_props);
+            // SAFETY: property query on the live
+            // physical device.
+            unsafe {
+                self.instance
+                    .get_physical_device_properties2(self.physical, &mut props2);
+            }
+            let scratch_alignment =
+                u64::from(as_props.min_acceleration_structure_scratch_offset_alignment).max(1);
+            let device = &self.device;
+            let as_dev = ash::khr::acceleration_structure::Device::new(&self.instance, device);
+            let ssbo = vk::DescriptorType::STORAGE_BUFFER;
+            let stage = vk::ShaderStageFlags::COMPUTE;
+            let binding = |b: u32, ty: vk::DescriptorType| {
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(b)
+                    .descriptor_type(ty)
+                    .descriptor_count(1)
+                    .stage_flags(stage)
+            };
+            let bindings = [
+                binding(0, vk::DescriptorType::ACCELERATION_STRUCTURE_KHR),
+                binding(1, ssbo),
+                binding(2, ssbo),
+                binding(3, ssbo),
+                binding(4, ssbo),
+            ];
+            // SAFETY: layout/pipeline/pool creation on
+            // the live device; results checked.
+            let set_layout = unsafe {
+                device.create_descriptor_set_layout(
+                    &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
+                    None,
+                )
+            }
+            .map_err(vk_err("ao set layout"))?;
+            let push_range = [vk::PushConstantRange::default()
+                .stage_flags(stage)
+                .size(std::mem::size_of::<AoPush>() as u32)];
+            let pipeline_layout = unsafe {
+                device.create_pipeline_layout(
+                    &vk::PipelineLayoutCreateInfo::default()
+                        .set_layouts(&[set_layout])
+                        .push_constant_ranges(&push_range),
+                    None,
+                )
+            }
+            .map_err(vk_err("ao pipeline layout"))?;
+            let module = self.shader_module(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/contact_ao.comp.spv"
+            )))?;
+            let pipeline = unsafe {
+                device.create_compute_pipelines(
+                    vk::PipelineCache::null(),
+                    &[vk::ComputePipelineCreateInfo::default()
+                        .stage(
+                            vk::PipelineShaderStageCreateInfo::default()
+                                .stage(stage)
+                                .module(module)
+                                .name(c"main"),
+                        )
+                        .layout(pipeline_layout)],
+                    None,
+                )
+            }
+            .map_err(|(_, e)| vk_err("ao pipeline")(e))?[0];
+            unsafe { device.destroy_shader_module(module, None) };
+            let pool_sizes = [
+                vk::DescriptorPoolSize::default()
+                    .ty(vk::DescriptorType::ACCELERATION_STRUCTURE_KHR)
+                    .descriptor_count(64),
+                vk::DescriptorPoolSize::default()
+                    .ty(ssbo)
+                    .descriptor_count(256),
+            ];
+            let pool = unsafe {
+                device.create_descriptor_pool(
+                    &vk::DescriptorPoolCreateInfo::default()
+                        .max_sets(64)
+                        .pool_sizes(&pool_sizes),
+                    None,
+                )
+            }
+            .map_err(vk_err("ao pool"))?;
+            self.ao_engine = Some(AoEngine {
+                as_dev,
+                pipeline,
+                pipeline_layout,
+                set_layout,
+                pool,
+                scratch_alignment,
+                dirs_cache: Vec::new(),
+            });
+        }
+        Ok(self.ao_engine.as_mut().expect("engine present"))
+    }
+
+    /// The direction-table buffer for a ray count,
+    /// uploaded once per count and cached in the
+    /// engine (the table is data — one upload serves
+    /// every pass at that count).
+    fn ao_dirs_buffer(&mut self, ray_count: u32) -> Result<vk::Buffer, RenderError> {
+        self.ao_engine()?;
+        if let Some(handle) = self
+            .ao_engine
+            .as_ref()
+            .and_then(|e| e.dirs_cache.iter().find(|(n, _)| *n == ray_count))
+            .map(|(_, b)| b.handle)
+        {
+            return Ok(handle);
+        }
+        let table = crate::contactao::direction_table(ray_count);
+        let buffer = self.upload_buffer(
+            bytemuck::cast_slice(&table),
+            vk::BufferUsageFlags::STORAGE_BUFFER,
+        )?;
+        let handle = buffer.handle;
+        self.ao_engine
+            .as_mut()
+            .expect("engine present")
+            .dirs_cache
+            .push((ray_count, buffer));
+        Ok(handle)
+    }
+
+    /// Host-side preparation of one AO pass: BLAS and
+    /// TLAS creation, instance upload, descriptor
+    /// sets. Recorded by `record_ao`; torn down by
+    /// `cleanup_ao` once the submission completes.
+    fn ao_prepare(
+        &mut self,
+        geoms: &[AoGeom],
+        targets: &[AoTarget],
+        copies: &[(vk::Buffer, vk::Buffer, u64)],
+        settings: &crate::contactao::AoSettings,
+    ) -> Result<AoPrepared, RenderError> {
+        if targets.len() > 64 {
+            return Err(be(format!(
+                "contact AO target count {} over the 64-set pool bound",
+                targets.len()
+            )));
+        }
+        if geoms.is_empty() {
+            return Err(be("contact AO pass with no geometry"));
+        }
+        let dirs = self.ao_dirs_buffer(settings.ray_count)?;
+        let (as_dev, pipeline, pipeline_layout, set_layout, pool, scratch_alignment) = {
+            let engine = self.ao_engine()?;
+            (
+                engine.as_dev.clone(),
+                engine.pipeline,
+                engine.pipeline_layout,
+                engine.set_layout,
+                engine.pool,
+                engine.scratch_alignment,
+            )
+        };
+        let device = &self.device;
+        // SAFETY: the previous AO submission has been
+        // waited on (submit discipline), so resetting
+        // the pool cannot free in-flight sets.
+        unsafe {
+            device
+                .reset_descriptor_pool(pool, vk::DescriptorPoolResetFlags::empty())
+                .map_err(vk_err("ao pool reset"))?;
+        }
+        let as_usage = vk::BufferUsageFlags::ACCELERATION_STRUCTURE_STORAGE_KHR
+            | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS;
+        let build_flags = vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE;
+        // -- One BLAS per geometry ----------------------
+        let mut blas = Vec::with_capacity(geoms.len());
+        let mut blas_storage = Vec::with_capacity(geoms.len());
+        let mut blas_addrs = Vec::with_capacity(geoms.len());
+        let mut vertex_addrs = Vec::with_capacity(geoms.len());
+        let mut index_addrs = Vec::with_capacity(geoms.len());
+        let mut scratch_offsets = Vec::with_capacity(geoms.len());
+        let mut scratch_cursor = 0_u64;
+        for g in geoms {
+            let vertex_addr = self.buffer_address(g.vertex_buffer);
+            let index_addr = self.buffer_address(g.index_buffer);
+            vertex_addrs.push(vertex_addr);
+            index_addrs.push(index_addr);
+            let geometry = ao_triangles_geometry(vertex_addr, index_addr, g);
+            let geometries = [geometry];
+            let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
+                .flags(build_flags)
+                .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+                .geometries(&geometries);
+            let prims = g.index_count / 3;
+            let mut sizes = vk::AccelerationStructureBuildSizesInfoKHR::default();
+            // SAFETY: size query for a well-formed
+            // single-geometry build description.
+            unsafe {
+                as_dev.get_acceleration_structure_build_sizes(
+                    vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                    &info,
+                    &[prims],
+                    &mut sizes,
+                );
+            }
+            let storage = self.create_buffer(
+                sizes.acceleration_structure_size.max(1),
+                as_usage,
+                vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                false,
+            )?;
+            // SAFETY: creation on the live device at
+            // the queried size.
+            let handle = unsafe {
+                as_dev.create_acceleration_structure(
+                    &vk::AccelerationStructureCreateInfoKHR::default()
+                        .buffer(storage.handle)
+                        .size(sizes.acceleration_structure_size)
+                        .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL),
+                    None,
+                )
+            }
+            .map_err(vk_err("ao create blas"))?;
+            blas_addrs.push(unsafe {
+                as_dev.get_acceleration_structure_device_address(
+                    &vk::AccelerationStructureDeviceAddressInfoKHR::default()
+                        .acceleration_structure(handle),
+                )
+            });
+            blas.push(handle);
+            blas_storage.push(storage);
+            scratch_cursor = align_up(scratch_cursor, scratch_alignment);
+            scratch_offsets.push(scratch_cursor);
+            scratch_cursor += sizes.build_scratch_size;
+        }
+        // -- Instances ----------------------------------
+        let instances: Vec<vk::AccelerationStructureInstanceKHR> = geoms
+            .iter()
+            .zip(&blas_addrs)
+            .map(|(g, addr)| vk::AccelerationStructureInstanceKHR {
+                transform: vk::TransformMatrixKHR {
+                    matrix: g.transform,
+                },
+                instance_custom_index_and_mask: vk::Packed24_8::new(0, 0xff),
+                instance_shader_binding_table_record_offset_and_flags: vk::Packed24_8::new(
+                    0,
+                    vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE.as_raw() as u8,
+                ),
+                acceleration_structure_reference: vk::AccelerationStructureReferenceKHR {
+                    device_handle: *addr,
+                },
+            })
+            .collect();
+        let instance_bytes =
+            instances.len() * std::mem::size_of::<vk::AccelerationStructureInstanceKHR>();
+        let instances_buf = self.create_buffer(
+            instance_bytes.max(1) as u64,
+            vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
+                | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR,
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            true,
+        )?;
+        // SAFETY: the instances buffer is mapped and
+        // sized for the slice; no GPU work reads it
+        // until the recorded build runs.
+        unsafe {
+            let dst = instances_buf.mapped.expect("instances mapped");
+            std::ptr::copy_nonoverlapping(instances.as_ptr() as *const u8, dst, instance_bytes);
+        }
+        let instances_addr = self.buffer_address(instances_buf.handle);
+        // -- TLAS ---------------------------------------
+        let tlas_geometry = vk::AccelerationStructureGeometryKHR::default()
+            .geometry_type(vk::GeometryTypeKHR::INSTANCES)
+            .geometry(vk::AccelerationStructureGeometryDataKHR {
+                instances: vk::AccelerationStructureGeometryInstancesDataKHR::default()
+                    .array_of_pointers(false)
+                    .data(vk::DeviceOrHostAddressConstKHR {
+                        device_address: instances_addr,
+                    }),
+            })
+            .flags(vk::GeometryFlagsKHR::OPAQUE);
+        let tlas_geometries = [tlas_geometry];
+        let tlas_info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(vk::AccelerationStructureTypeKHR::TOP_LEVEL)
+            .flags(build_flags)
+            .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+            .geometries(&tlas_geometries);
+        let mut tlas_sizes = vk::AccelerationStructureBuildSizesInfoKHR::default();
+        // SAFETY: as the BLAS size query.
+        unsafe {
+            as_dev.get_acceleration_structure_build_sizes(
+                vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                &tlas_info,
+                &[geoms.len() as u32],
+                &mut tlas_sizes,
+            );
+        }
+        let tlas_storage = self.create_buffer(
+            tlas_sizes.acceleration_structure_size.max(1),
+            as_usage,
+            vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            false,
+        )?;
+        // SAFETY: as the BLAS creation.
+        let tlas = unsafe {
+            as_dev.create_acceleration_structure(
+                &vk::AccelerationStructureCreateInfoKHR::default()
+                    .buffer(tlas_storage.handle)
+                    .size(tlas_sizes.acceleration_structure_size)
+                    .ty(vk::AccelerationStructureTypeKHR::TOP_LEVEL),
+                None,
+            )
+        }
+        .map_err(vk_err("ao create tlas"))?;
+        // -- Scratch (one buffer: BLAS builds occupy
+        // aligned regions; the TLAS build reuses
+        // offset 0 behind its barrier).
+        let scratch = self.create_buffer(
+            scratch_cursor.max(tlas_sizes.build_scratch_size).max(1),
+            as_usage,
+            vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            false,
+        )?;
+        // -- Descriptor sets ----------------------------
+        let layouts = vec![set_layout; targets.len()];
+        // SAFETY: allocation from the engine pool,
+        // reset above.
+        let sets = unsafe {
+            device.allocate_descriptor_sets(
+                &vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(pool)
+                    .set_layouts(&layouts),
+            )
+        }
+        .map_err(vk_err("ao allocate sets"))?;
+        for (set, target) in sets.iter().zip(targets) {
+            let buf_info = |buffer: vk::Buffer| {
+                [vk::DescriptorBufferInfo::default()
+                    .buffer(buffer)
+                    .range(vk::WHOLE_SIZE)]
+            };
+            let points_info = buf_info(target.points);
+            let normals_info = buf_info(target.normals);
+            let occ_info = buf_info(target.occlusion);
+            let dirs_info = buf_info(dirs);
+            let ssbo = vk::DescriptorType::STORAGE_BUFFER;
+            let write = |binding: u32| {
+                vk::WriteDescriptorSet::default()
+                    .dst_set(*set)
+                    .dst_binding(binding)
+                    .descriptor_type(ssbo)
+            };
+            let writes = [
+                write(1).buffer_info(&points_info),
+                write(2).buffer_info(&normals_info),
+                write(3).buffer_info(&occ_info),
+                write(4).buffer_info(&dirs_info),
+            ];
+            // SAFETY: all referenced buffers are live
+            // and owned by this pass.
+            unsafe { device.update_descriptor_sets(&writes, &[]) };
+            // The acceleration-structure write carries
+            // its pNext struct; wire it directly (the
+            // ash builder's push_next borrows the
+            // temporary, which an array literal cannot
+            // hold).
+            let as_handles = [tlas];
+            let mut as_info = vk::WriteDescriptorSetAccelerationStructureKHR::default()
+                .acceleration_structures(&as_handles);
+            let mut as_write = vk::WriteDescriptorSet::default()
+                .dst_set(*set)
+                .dst_binding(0)
+                .descriptor_count(1)
+                .descriptor_type(vk::DescriptorType::ACCELERATION_STRUCTURE_KHR);
+            as_write.p_next =
+                &mut as_info as *mut vk::WriteDescriptorSetAccelerationStructureKHR
+                    as *const std::ffi::c_void;
+            // SAFETY: as_info outlives the update call.
+            unsafe { device.update_descriptor_sets(&[as_write], &[]) };
+        }
+        Ok(AoPrepared {
+            as_dev,
+            pipeline,
+            pipeline_layout,
+            pool,
+            geoms: geoms.to_vec(),
+            vertex_addrs,
+            index_addrs,
+            blas,
+            blas_storage,
+            tlas,
+            tlas_storage,
+            scratch,
+            scratch_offsets,
+            instances: instances_buf,
+            instances_addr,
+            sets,
+            targets: targets.to_vec(),
+            copies: copies.to_vec(),
+            settings: *settings,
+        })
+    }
+
+    /// Tear down a prepared AO pass after its
+    /// submission completed.
+    fn cleanup_ao(&self, prep: AoPrepared) {
+        // SAFETY: the submission that recorded the
+        // pass has been waited on; every handle is
+        // destroyed exactly once, here.
+        unsafe {
+            for handle in &prep.blas {
+                prep.as_dev.destroy_acceleration_structure(*handle, None);
+            }
+            prep.as_dev.destroy_acceleration_structure(prep.tlas, None);
+            let device = &self.device;
+            for buffer in prep.blas_storage {
+                buffer.destroy(device);
+            }
+            prep.tlas_storage.destroy(device);
+            prep.scratch.destroy(device);
+            prep.instances.destroy(device);
+            let _ = device.reset_descriptor_pool(
+                prep.pool,
+                vk::DescriptorPoolResetFlags::empty(),
+            );
+        }
+    }
+
+    /// Collect the frame's AO geometry — posed
+    /// character meshes as receivers and occluders,
+    /// visible set pieces as occluders — and prepare
+    /// the pass.
+    fn prepare_frame_ao(&mut self, draw: &DrawFrame) -> Result<AoPrepared, RenderError> {
+        let (geoms, targets, copies, settings) = {
+            let scene = self
+                .scene
+                .as_ref()
+                .ok_or_else(|| be("contact AO before upload"))?;
+            let settings = scene.ao;
+            let mut geoms = Vec::new();
+            let mut targets = Vec::new();
+            let mut copies = Vec::new();
+            for mesh in &scene.meshes {
+                let (Some(ao_pos), Some(ao_idx)) = (&mesh.ao_positions, &mesh.ao_indices)
+                else {
+                    return Err(be("contact AO: scene mesh lacks AS geometry copies"));
+                };
+                copies.push((
+                    mesh.out_positions.handle,
+                    ao_pos.handle,
+                    u64::from(mesh.vertex_count) * 16,
+                ));
+                geoms.push(AoGeom {
+                    vertex_buffer: ao_pos.handle,
+                    vertex_stride: 16,
+                    max_vertex: mesh.vertex_count - 1,
+                    index_buffer: ao_idx.handle,
+                    index_count: mesh.index_count,
+                    transform: AO_IDENTITY,
+                });
+                targets.push(AoTarget {
+                    points: mesh.out_positions.handle,
+                    normals: mesh.out_normals.handle,
+                    occlusion: mesh.occlusion.handle,
+                    count: mesh.vertex_count,
+                });
+            }
+            for (pi, piece) in scene.pieces.iter().enumerate() {
+                let meta = &scene.piece_meta[pi];
+                // The Toy's model matrix is per-frame
+                // draw data; this rung does not chase
+                // it (named limit in crate::contactao).
+                if meta.is_toy || !meta.visible(draw.frame) {
+                    continue;
+                }
+                let (Some(av), Some(ai)) = (&piece.ao_vertex, &piece.ao_index) else {
+                    continue;
+                };
+                let vertex_count = (av.size / 24) as u32;
+                if vertex_count == 0 || piece.index_count == 0 {
+                    continue;
+                }
+                geoms.push(AoGeom {
+                    vertex_buffer: av.handle,
+                    vertex_stride: 24,
+                    max_vertex: vertex_count - 1,
+                    index_buffer: ai.handle,
+                    index_count: piece.index_count,
+                    transform: model_row3x4(meta.model),
+                });
+            }
+            (geoms, targets, copies, settings)
+        };
+        if targets.is_empty() {
+            return Err(be("contact AO: scene has no character meshes"));
+        }
+        self.ao_prepare(&geoms, &targets, &copies, &settings)
+    }
 }
 
 impl Drop for VulkanBackend {
@@ -2541,10 +3707,23 @@ impl Drop for VulkanBackend {
                     mesh.out_normals.destroy(device);
                     mesh.stage_positions.destroy(device);
                     mesh.stage_normals.destroy(device);
+                    mesh.occlusion.destroy(device);
+                    if let Some(buffer) = mesh.ao_positions {
+                        buffer.destroy(device);
+                    }
+                    if let Some(buffer) = mesh.ao_indices {
+                        buffer.destroy(device);
+                    }
                 }
                 for piece in scene.pieces {
                     piece.vertex_buffer.destroy(device);
                     piece.index_buffer.destroy(device);
+                    if let Some(buffer) = piece.ao_vertex {
+                        buffer.destroy(device);
+                    }
+                    if let Some(buffer) = piece.ao_index {
+                        buffer.destroy(device);
+                    }
                 }
                 scene.uniforms.destroy(device);
                 scene.joints.destroy(device);
@@ -2592,6 +3771,16 @@ impl Drop for VulkanBackend {
                 scene.colour.destroy(device);
                 scene.depth.destroy(device);
                 scene.shadow.destroy(device);
+            }
+            if let Some(engine) = self.ao_engine.take() {
+                let device = &self.device;
+                for (_, buffer) in engine.dirs_cache {
+                    buffer.destroy(device);
+                }
+                device.destroy_pipeline(engine.pipeline, None);
+                device.destroy_pipeline_layout(engine.pipeline_layout, None);
+                device.destroy_descriptor_pool(engine.pool, None);
+                device.destroy_descriptor_set_layout(engine.set_layout, None);
             }
             self.device.destroy_fence(self.fence, None);
             self.device.destroy_command_pool(self.cmd_pool, None);
