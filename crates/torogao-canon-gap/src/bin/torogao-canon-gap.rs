@@ -13,6 +13,7 @@
 //!   fill-measurement-evidence --spec <path> --evidence-file <path>
 //!   fill-cup-bindings --spec <path> --bindings-file <path>
 //!   reconcile-cup     --spec <path> --reconciliation-file <path>
+//!   unbind-cup        --spec <path> --unbind-file <path>
 //!   remove-fills      --spec <path>
 
 use std::process::ExitCode;
@@ -22,6 +23,7 @@ use torogao_canon_gap::pyjson;
 use torogao_canon_gap::{
     census, fill_block, fill_cup_bindings, fill_measurement, fill_measurement_evidence,
     fill_morph, fill_palette, fill_palette_values, reconcile_cup, remove_fills,
+    unbind_cup,
     sha256_hex, surface, DEFAULT_LANE, DEFAULT_RECORD,
 };
 
@@ -233,6 +235,21 @@ fn run() -> Result<(), String> {
             let hash = write_spec(&path, &spec)?;
             println!("filled: {} | new sha256: {hash}", py_list(&done));
         }
+        "unbind-cup" => {
+            let path = args.get("--spec").ok_or("--spec required")?;
+            let u_path = args
+                .get("--unbind-file")
+                .ok_or("--unbind-file required")?;
+            let raw_u = std::fs::read(&u_path)
+                .map_err(|e| format!("read {u_path}: {e}"))?;
+            let unb: Value = serde_json::from_slice(&raw_u)
+                .map_err(|e| format!("parse {u_path}: {e}"))?;
+            let (raw, mut spec) = load_spec(&path)?;
+            let pre = sha256_hex(&raw);
+            let done = unbind_cup(&mut spec, &pre, &lane, &record, unb)?;
+            let hash = write_spec(&path, &spec)?;
+            println!("filled: {} | new sha256: {hash}", py_list(&done));
+        }
         "remove-fills" => {
             let path = args.get("--spec").ok_or("--spec required")?;
             let (_raw, mut spec) = load_spec(&path)?;
@@ -248,7 +265,7 @@ fn run() -> Result<(), String> {
             return Err(
                 "usage: torogao-canon-gap <census|fill-palette|fill-palette-values|\
                  fill-morph|fill-block|fill-measurement|fill-measurement-evidence|\
-                 fill-cup-bindings|reconcile-cup|remove-fills> [args]"
+                 fill-cup-bindings|reconcile-cup|unbind-cup|remove-fills> [args]"
                     .to_string(),
             );
         }
