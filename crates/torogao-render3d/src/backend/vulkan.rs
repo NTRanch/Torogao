@@ -1536,10 +1536,14 @@ impl RenderBackend for VulkanBackend {
                 CharPush {
                     // COLOR_1 paint already carries the
                     // material's base colour (measured on
-                    // Prima: hair COLOR_1 == its material
-                    // factor exactly) — multiplying again
-                    // would double-apply it.
-                    base_color: if mesh.paint_from_color1 {
+                    // the retrofit fixture: hair COLOR_1 ==
+                    // its material factor exactly) —
+                    // multiplying again would double-apply
+                    // it. Exception: a constant-white paint
+                    // carries no colour at all, so the
+                    // factor is the colour (the admitted
+                    // pins' convention) and multiplies.
+                    base_color: if mesh.paint_from_color1 && !mesh.paint_is_white {
                         [1.0, 1.0, 1.0, 1.0]
                     } else {
                         material.base_color

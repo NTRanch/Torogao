@@ -134,7 +134,7 @@ fn run() -> Result<(), String> {
             .iter()
             .map(|m| m.default_weights.clone())
             .collect(),
-        visible_meshes: vec![true; model.meshes.len()],
+        visible_meshes: visible_meshes(&model, &args),
         include_set: false,
         toy_model: identity,
     };
@@ -160,6 +160,34 @@ fn run() -> Result<(), String> {
     write_png(&png_path, &image).map_err(|e| e.to_string())?;
     println!("wrote {}", png_path.display());
     Ok(())
+}
+
+/// Per-mesh visibility for the still: construction
+/// geometry (hair guides and other authoring helpers,
+/// hidden on the authoring side) stays out of the frame
+/// unless --show-construction asks for it. The hidden
+/// names print, so the exclusion is inspectable, never
+/// silent.
+fn visible_meshes(model: &torogao_render3d::model::Model, args: &[String]) -> Vec<bool> {
+    if args.iter().any(|a| a == "--show-construction") {
+        return vec![true; model.meshes.len()];
+    }
+    let visible = torogao_render3d::model::default_visible_meshes(model);
+    let hidden: Vec<&str> = model
+        .meshes
+        .iter()
+        .zip(&visible)
+        .filter(|(_, v)| !**v)
+        .map(|(m, _)| m.name.as_str())
+        .collect();
+    if !hidden.is_empty() {
+        println!(
+            "construction meshes hidden ({}): {}",
+            hidden.len(),
+            hidden.join(", ")
+        );
+    }
+    visible
 }
 
 fn main() -> ExitCode {

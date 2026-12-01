@@ -59,6 +59,14 @@ pub struct PackedMesh {
     /// material base-colour factor is then already baked
     /// into the paint and must not multiply again).
     pub paint_from_color1: bool,
+    /// True when COLOR_1's RGB is constant white: the
+    /// paint carries no colour, so the material factor
+    /// is the colour (the Blender pipeline's convention
+    /// on the admitted pins) and must multiply after
+    /// all. A coloured or varying paint keeps the
+    /// factor dropped (the retrofit convention, where
+    /// the paint already carries the factor).
+    pub paint_is_white: bool,
     /// Joint indices widened to u32 (the shader reads
     /// uvec4).
     pub joints: Vec<[u32; 4]>,
@@ -392,6 +400,11 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
                 .map(|(n, c)| [n[0], n[1], n[2], c[3]])
                 .collect(),
             paint_from_color1: mesh.has_color1,
+            paint_is_white: mesh.has_color1
+                && mesh
+                    .color1
+                    .iter()
+                    .all(|c| c[0] > 0.996 && c[1] > 0.996 && c[2] > 0.996),
             joints: mesh
                 .joints
                 .iter()
