@@ -11,6 +11,8 @@
 //!   fill-block        --spec <path> --name <block> --content-file <path> --note <text>
 //!   fill-measurement  --spec <path> --name <measurement>   (always refused, by name)
 //!   fill-measurement-evidence --spec <path> --evidence-file <path>
+//!   fill-cup-bindings --spec <path> --bindings-file <path>
+//!   reconcile-cup     --spec <path> --reconciliation-file <path>
 //!   remove-fills      --spec <path>
 
 use std::process::ExitCode;
@@ -18,9 +20,9 @@ use std::process::ExitCode;
 use serde_json::Value;
 use torogao_canon_gap::pyjson;
 use torogao_canon_gap::{
-    census, fill_block, fill_measurement, fill_measurement_evidence, fill_morph,
-    fill_palette, fill_palette_values, remove_fills, sha256_hex, surface, DEFAULT_LANE,
-    DEFAULT_RECORD,
+    census, fill_block, fill_cup_bindings, fill_measurement, fill_measurement_evidence,
+    fill_morph, fill_palette, fill_palette_values, reconcile_cup, remove_fills,
+    sha256_hex, surface, DEFAULT_LANE, DEFAULT_RECORD,
 };
 
 struct Args(Vec<String>);
@@ -201,6 +203,36 @@ fn run() -> Result<(), String> {
             let hash = write_spec(&path, &spec)?;
             println!("filled: {} | new sha256: {hash}", py_list(&done));
         }
+        "fill-cup-bindings" => {
+            let path = args.get("--spec").ok_or("--spec required")?;
+            let b_path = args
+                .get("--bindings-file")
+                .ok_or("--bindings-file required")?;
+            let raw_b = std::fs::read(&b_path)
+                .map_err(|e| format!("read {b_path}: {e}"))?;
+            let bindings: Value = serde_json::from_slice(&raw_b)
+                .map_err(|e| format!("parse {b_path}: {e}"))?;
+            let (raw, mut spec) = load_spec(&path)?;
+            let pre = sha256_hex(&raw);
+            let done = fill_cup_bindings(&mut spec, &pre, &lane, &record, bindings)?;
+            let hash = write_spec(&path, &spec)?;
+            println!("filled: {} | new sha256: {hash}", py_list(&done));
+        }
+        "reconcile-cup" => {
+            let path = args.get("--spec").ok_or("--spec required")?;
+            let r_path = args
+                .get("--reconciliation-file")
+                .ok_or("--reconciliation-file required")?;
+            let raw_r = std::fs::read(&r_path)
+                .map_err(|e| format!("read {r_path}: {e}"))?;
+            let rec: Value = serde_json::from_slice(&raw_r)
+                .map_err(|e| format!("parse {r_path}: {e}"))?;
+            let (raw, mut spec) = load_spec(&path)?;
+            let pre = sha256_hex(&raw);
+            let done = reconcile_cup(&mut spec, &pre, &lane, &record, rec)?;
+            let hash = write_spec(&path, &spec)?;
+            println!("filled: {} | new sha256: {hash}", py_list(&done));
+        }
         "remove-fills" => {
             let path = args.get("--spec").ok_or("--spec required")?;
             let (_raw, mut spec) = load_spec(&path)?;
@@ -216,7 +248,7 @@ fn run() -> Result<(), String> {
             return Err(
                 "usage: torogao-canon-gap <census|fill-palette|fill-palette-values|\
                  fill-morph|fill-block|fill-measurement|fill-measurement-evidence|\
-                 remove-fills> [args]"
+                 fill-cup-bindings|reconcile-cup|remove-fills> [args]"
                     .to_string(),
             );
         }
