@@ -32,6 +32,7 @@ pub mod mmd_ingest;
 pub mod model;
 pub mod motion_clip;
 pub mod motion_clip_eval;
+pub mod motion_clip_exposure;
 pub mod parse_error;
 pub mod payload;
 pub mod raw;

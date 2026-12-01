@@ -1,0 +1,33 @@
+{
+  "name": "loop-wrap",
+  "range": {
+    "start": 0,
+    "end": 120
+  },
+  "loop": {
+    "start": 0,
+    "end": 40
+  },
+  "exposure": [
+    {
+      "column": "head-cel",
+      "cells": [
+        {
+          "asset": "cel-a",
+          "start": 0,
+          "end": 19
+        },
+        {
+          "asset": "cel-b",
+          "start": 20,
+          "end": 40
+        },
+        {
+          "asset": "cel-c",
+          "start": 41,
+          "end": 120
+        }
+      ]
+    }
+  ]
+}

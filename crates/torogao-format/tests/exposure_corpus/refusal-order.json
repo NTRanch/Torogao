@@ -1,0 +1,20 @@
+{
+  "name": "refusal-order",
+  "range": {
+    "start": 0,
+    "end": 24
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "body",
+      "cells": [
+        {
+          "asset": "a",
+          "start": 10,
+          "end": 5
+        }
+      ]
+    }
+  ]
+}

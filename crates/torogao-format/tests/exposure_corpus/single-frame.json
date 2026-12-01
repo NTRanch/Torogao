@@ -1,0 +1,20 @@
+{
+  "name": "single-frame",
+  "range": {
+    "start": 5,
+    "end": 5
+  },
+  "loop": null,
+  "exposure": [
+    {
+      "column": "solo",
+      "cells": [
+        {
+          "asset": "only",
+          "start": 5,
+          "end": 5
+        }
+      ]
+    }
+  ]
+}

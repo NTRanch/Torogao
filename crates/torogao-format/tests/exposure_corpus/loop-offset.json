@@ -1,0 +1,33 @@
+{
+  "name": "loop-offset",
+  "range": {
+    "start": 100,
+    "end": 130
+  },
+  "loop": {
+    "start": 110,
+    "end": 119
+  },
+  "exposure": [
+    {
+      "column": "prop",
+      "cells": [
+        {
+          "asset": "p1",
+          "start": 100,
+          "end": 109
+        },
+        {
+          "asset": "p2",
+          "start": 110,
+          "end": 124
+        },
+        {
+          "asset": "p3",
+          "start": 125,
+          "end": 130
+        }
+      ]
+    }
+  ]
+}
