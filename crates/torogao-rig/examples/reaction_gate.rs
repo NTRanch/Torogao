@@ -69,11 +69,18 @@ const RECOVERY_SUSTAIN_TICKS: usize = 30;
 ///    itself is a proven no-op here (the
 ///    f4_extraction_noop gate below); only the scale
 ///    moved these hashes.
+/// 3. The post-F4 set was superseded by the
+///    single-channel cure (Owner ruling 2026-11-30;
+///    the fix record's re-issue): the drag derivation
+///    in `derive_region_params` lost its firmness term
+///    (+ 0.05 * firmness), so firmness acts through
+///    the stiffness channel alone and the substrate
+///    signals changed under an unchanged arm B.
 const EXPECTED_B: [(&str, &str); 4] = [
-    ("scripted_spank", "b2e218d5b7da31b2"),
-    ("sustained", "d0a003ec6c172382"),
-    ("unscripted", "b259bc573705e168"),
-    ("low_magnitude_probe", "d6f03a599aec6a8d"),
+    ("scripted_spank", "eb8880782e50292c"),
+    ("sustained", "03fe637fe32b9fb5"),
+    ("unscripted", "df5793821189b3a9"),
+    ("low_magnitude_probe", "f4f45a0807bd5461"),
 ];
 
 /// The trial record at tau 1.4 (metrics-tau14.json),
