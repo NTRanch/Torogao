@@ -1,0 +1,46 @@
+#version 460
+// Soft-tissue jiggle application (Vulkan shader-assets
+// programme, lane V3): applies the CPU-simulated per-region
+// offsets (src/jiggle.rs — the estate spring model, the
+// artefact of record) to skinned positions. The simulation
+// itself is never re-implemented on the GPU: this shader is
+// one multiply-add per region, in region order, mirroring
+// `apply_offsets_f32` in jiggle.rs operation-for-operation.
+//
+// v1 consumes at most 4 regions (weights packed as vec4);
+// the CPU path is unbounded. Region offsets are the applied
+// (post-cap) offsets for ONE frame, uploaded per frame by
+// the host from the CPU run.
+
+layout(local_size_x = 256) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer InPositions {
+    vec4 in_positions[];
+};
+layout(std430, set = 0, binding = 1) readonly buffer RegionWeights {
+    vec4 in_region_weights[];
+};
+layout(std430, set = 0, binding = 2) readonly buffer RegionOffsets {
+    vec4 in_region_offsets[];
+};
+layout(std430, set = 0, binding = 3) buffer OutPositions {
+    vec4 out_positions[];
+};
+
+layout(push_constant) uniform Push {
+    uint vertex_count;
+    uint region_count;
+} push;
+
+void main() {
+    uint v = gl_GlobalInvocationID.x;
+    if (v >= push.vertex_count) {
+        return;
+    }
+    vec3 pos = in_positions[v].xyz;
+    vec4 w = in_region_weights[v];
+    for (uint r = 0; r < push.region_count; r++) {
+        pos += in_region_offsets[r].xyz * w[r];
+    }
+    out_positions[v] = vec4(pos, in_positions[v].w);
+}
