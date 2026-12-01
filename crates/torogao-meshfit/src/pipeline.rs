@@ -18,8 +18,8 @@ use crate::census::{FreezeRecord, FrozenInput};
 use crate::disposition::DispositionPlan;
 use crate::error::{MeshfitError, Result};
 use crate::gates::{
-    GateEntry, GateRecord, census_export, census_export_for_set, judge_m1_ceiling,
-    judge_m1_fidelity, judge_m2_coverage, judge_m2_pose,
+    CorrespondenceProvenance, GateEntry, GateRecord, census_export, census_export_for_set,
+    judge_m1_ceiling, judge_m1_fidelity, judge_m2_coverage, judge_m2_pose,
 };
 use crate::geom::{self, MeshPart, PrimitiveData};
 use crate::glb::GlbDocument;
@@ -124,6 +124,12 @@ pub struct PipelineInputs {
     /// Donor units per metre, for the M2 millimetre conversion
     /// (1.0 when the donor is authored in metres).
     pub units_per_metre: f32,
+    /// One-import correspondence provenance for the run
+    /// record: the version the operator named, or explicitly
+    /// not named. Recorded verbatim in the manifest and the
+    /// gate record; never consulted by any stage, so it cannot
+    /// perturb the export bytes.
+    pub correspondence: CorrespondenceProvenance,
 }
 
 /// The run manifest: the serializable record of every stage.
@@ -134,6 +140,10 @@ pub struct RunManifest {
     pub format: &'static str,
     /// Producing tool.
     pub tool: &'static str,
+    /// One-import correspondence provenance: the version named
+    /// for this run (verbatim, with its SHA-256 when supplied),
+    /// or `not-named` stated explicitly.
+    pub correspondence: CorrespondenceProvenance,
     /// Donor S0 freeze record.
     pub donor_freeze: FreezeRecord,
     /// Base S0 freeze record.
@@ -732,6 +742,7 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
+        correspondence: inputs.correspondence.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
         m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
         m1_fidelity: judge_m1_fidelity(&m1),
@@ -748,6 +759,7 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let manifest = RunManifest {
         format: "meshfit-run/1",
         tool: "torogao-meshfit",
+        correspondence: inputs.correspondence.clone(),
         donor_freeze: inputs.donor.record.clone(),
         base_freeze: inputs.base.record.clone(),
         conformed_freeze: inputs.conformed.as_ref().map(|input| input.record.clone()),
@@ -805,6 +817,12 @@ pub struct TargetPipelineInputs {
     /// carried into the gate record; see
     /// [`PipelineInputs::ceiling`] for the enforcement split.
     pub ceiling: Option<CeilingRecord>,
+    /// One-import correspondence provenance for the run
+    /// record: the version the operator named, or explicitly
+    /// not named. Recorded verbatim in the manifest and the
+    /// gate record; never consulted by any stage, so it cannot
+    /// perturb the export bytes.
+    pub correspondence: CorrespondenceProvenance,
 }
 
 /// Run the middle against a per-character target set (Phase 2).
@@ -997,6 +1015,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
 
     let gates = GateRecord {
         artefact_sha256: export_sha256.clone(),
+        correspondence: inputs.correspondence.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
         m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
         m1_fidelity: judge_m1_fidelity(&m1),
@@ -1014,6 +1033,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     let manifest = RunManifest {
         format: "meshfit-run/2",
         tool: "torogao-meshfit",
+        correspondence: inputs.correspondence.clone(),
         donor_freeze: inputs.donor.record.clone(),
         base_freeze: inputs.rig.record.clone(),
         conformed_freeze: inputs.conformed.as_ref().map(|input| input.record.clone()),

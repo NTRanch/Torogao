@@ -4,11 +4,29 @@
 //! - `intake <file.glb> [variance-note]` — S0 freeze record as
 //!   JSON on stdout.
 //! - `run --donor D --base B --anchors A.json --plan P.json
-//!   [--conformed C] [--m2-reference R] [--units-per-metre 1.0] [--twin]
-//!   --out export.glb --manifest m.json --gates g.json` — the
-//!   full S0–S6 pass; writes the export, manifest, and gate
-//!   record. Exit code 2 when any gate FAILs (the artefacts are
-//!   still written — a failed gate is a record, not a crash).
+//!   [--conformed C] [--m2-reference R] [--units-per-metre 1.0]
+//!   [--correspondence <version> [--correspondence-sha256 <sha256>]]
+//!   [--twin] --out export.glb --manifest m.json --gates g.json`
+//!   — the full S0–S6 pass; writes the export, manifest, and
+//!   gate record. Exit code 2 when any gate FAILs (the
+//!   artefacts are still written — a failed gate is a record,
+//!   not a crash). `--correspondence` names the one-import
+//!   correspondence version this run imports through; it is
+//!   recorded verbatim in both the manifest and the gates
+//!   record (with `--correspondence-sha256` when supplied).
+//!   There is no default version: with the flag absent both
+//!   records state `correspondence: not-named` explicitly.
+//!   The flag is provenance only — it never changes the
+//!   export bytes.
+//! - `run-target --donor D --rig R --plan P.json
+//!   [--conformed C] [--donor-body B] [--registration REG.json]
+//!   [--separation S.json] [--ceiling C.json]
+//!   [--units-per-metre 1.0]
+//!   [--correspondence <version> [--correspondence-sha256 <sha256>]]
+//!   [--twin] --out export.glb --manifest m.json --gates g.json`
+//!   — the Phase 2 (per-character target-set) pass; same
+//!   outputs, exit-code rule, and `--correspondence` provenance
+//!   recording as `run`.
 //! - `separate --donor D --rig R --out-dir DIR` — Phase 4
 //!   part separation + body-composition registration: writes
 //!   the separated part GLBs (donor native space), the
@@ -127,6 +145,36 @@ fn cmd_intake(args: &[String]) -> CliResult<()> {
     print_json(&frozen.record)
 }
 
+/// Read the `--correspondence` / `--correspondence-sha256`
+/// flags into the run record's correspondence provenance.
+/// Absent flag = explicitly not named (never a default
+/// version); a supplied version is recorded verbatim. A
+/// `--correspondence-sha256` without a version, or an empty
+/// version, is a CLI error — provenance is never half-named
+/// or silently dropped.
+fn correspondence_from_flags(
+    flags: &HashMap<String, String>,
+) -> CliResult<torogao_meshfit::gates::CorrespondenceProvenance> {
+    use torogao_meshfit::gates::CorrespondenceProvenance;
+    match flags.get("--correspondence") {
+        None => {
+            if flags.contains_key("--correspondence-sha256") {
+                return Err(
+                    "--correspondence-sha256 requires --correspondence <version>".to_string(),
+                );
+            }
+            Ok(CorrespondenceProvenance::not_named())
+        }
+        Some(version) if version.trim().is_empty() => {
+            Err("--correspondence requires a version value".to_string())
+        }
+        Some(version) => Ok(CorrespondenceProvenance::named(
+            version.clone(),
+            flags.get("--correspondence-sha256").cloned(),
+        )),
+    }
+}
+
 /// Read an optional `--ceiling` flag into an M1-C record.
 /// Absent flag = no record carried (the gate record will say
 /// so); a present flag must parse — a malformed record is a
@@ -241,6 +289,7 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
         m2_reference,
         ceiling: ceiling_from_flags(&flags)?,
         units_per_metre,
+        correspondence: correspondence_from_flags(&flags)?,
     };
     let output = if flags.contains_key("--twin") {
         twin_check(&inputs)
@@ -925,6 +974,7 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
         registration,
         separation,
         ceiling: ceiling_from_flags(&flags)?,
+        correspondence: correspondence_from_flags(&flags)?,
     };
     let output = if flags.contains_key("--twin") {
         torogao_meshfit::pipeline::twin_check_target(&inputs)
