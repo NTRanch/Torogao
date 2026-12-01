@@ -49,6 +49,7 @@ fn main() {
     compile(&shader_dir, &out_dir, "outline.vert", "vertex");
     compile(&shader_dir, &out_dir, "outline.frag", "fragment");
     compile(&shader_dir, &out_dir, "skin.comp", "compute");
+    compile(&shader_dir, &out_dir, "jiggle.comp", "compute");
     compile(&shader_dir, &out_dir, "skin.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.frag", "fragment");

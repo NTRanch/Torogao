@@ -55,3 +55,7 @@ path = "src/bin/light_groups_v2.rs"
 [[bin]]
 name = "env-still"
 path = "src/bin/env_still.rs"
+
+[[bin]]
+name = "render3d-jiggle-trial"
+path = "src/bin/jiggle_trial.rs"

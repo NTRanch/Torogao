@@ -35,6 +35,10 @@ pub mod compare;
 pub mod envset;
 #[forbid(unsafe_code)]
 pub mod error;
+/// Soft-tissue jiggle stage (V3): deterministic spring
+/// secondary motion over skinned positions.
+#[forbid(unsafe_code)]
+pub mod jiggle;
 #[forbid(unsafe_code)]
 pub mod lightgroups;
 #[forbid(unsafe_code)]
