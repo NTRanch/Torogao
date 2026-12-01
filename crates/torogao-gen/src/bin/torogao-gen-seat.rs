@@ -29,7 +29,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -76,6 +76,12 @@ struct Seat {
     next_id: Mutex<u64>,
     model_loaded: AtomicBool,
     engine_error: Mutex<Option<String>>,
+    /// The loaded checkpoint's identity — file name and
+    /// SHA-256 of its bytes, hashed by the worker before the
+    /// load — reported on /health and on every job poll, so
+    /// the broker's provenance record can pin the model
+    /// (generation-record/1, rewrite #8).
+    model: Mutex<Option<(String, String)>>,
 }
 
 fn main() {
@@ -98,6 +104,7 @@ fn main() {
         next_id: Mutex::new(1),
         model_loaded: AtomicBool::new(false),
         engine_error: Mutex::new(None),
+        model: Mutex::new(None),
     });
 
     // The worker thread loads the model, then runs jobs serially.
@@ -105,6 +112,19 @@ fn main() {
     {
         let seat = Arc::clone(&seat);
         std::thread::spawn(move || {
+            let model_sha256 = match sha256_file(&checkpoint) {
+                Ok(sha) => sha,
+                Err(e) => {
+                    *seat.engine_error.lock().unwrap() =
+                        Some(format!("checkpoint hash failed: {e}"));
+                    return;
+                }
+            };
+            let model_id = checkpoint
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| checkpoint.display().to_string());
+            *seat.model.lock().unwrap() = Some((model_id, model_sha256));
             let device = match candle::Device::new_cuda(0) {
                 Ok(d) => d,
                 Err(e) => {
@@ -254,7 +274,7 @@ fn handle(
             respond(
                 stream,
                 200,
-                &json!({"engine": "torogao-gen", "model_loaded": loaded, "error": error}),
+                &json!({"engine": "torogao-gen", "model_loaded": loaded, "error": error, "model": model_json(&seat)}),
             )
         }
         ("GET", "/jobs") => {
@@ -323,6 +343,36 @@ fn submit(
     respond(stream, 202, &json!({"id": id}))
 }
 
+/// The seat's checkpoint identity as a JSON object
+/// (`{"id", "sha256"}`), or null before the worker has
+/// hashed the checkpoint.
+fn model_json(seat: &Seat) -> Value {
+    match seat.model.lock().unwrap().as_ref() {
+        Some((id, sha256)) => json!({"id": id, "sha256": sha256}),
+        None => Value::Null,
+    }
+}
+
+/// SHA-256 of a file's bytes, streamed.
+fn sha256_file(path: &Path) -> std::io::Result<String> {
+    use sha2::Digest;
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = sha2::Sha256::new();
+    let mut buffer = [0u8; 1 << 16];
+    loop {
+        let n = std::io::Read::read(&mut file, &mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
 fn poll(stream: &mut std::net::TcpStream, seat: &Seat, id: &str) -> std::io::Result<()> {
     let jobs = seat.jobs.lock().unwrap();
     let Some(job) = jobs.get(id) else {
@@ -334,6 +384,7 @@ fn poll(stream: &mut std::net::TcpStream, seat: &Seat, id: &str) -> std::io::Res
         "error": job.error,
         "elapsed_ms": job.elapsed_ms,
         "noise_sha256": job.noise_sha256,
+        "model": model_json(seat),
     });
     if let Some(b64) = &job.image_png_base64 {
         out["image_png_base64"] = Value::String(b64.clone());

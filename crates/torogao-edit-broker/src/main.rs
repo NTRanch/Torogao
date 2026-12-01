@@ -72,8 +72,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use torogao_edit_broker::{
-    Artefact, BODY_BYTES_MAX, EditConfig, JobDocument, MaskDocument, MaskShape, base64_encode,
-    collect_artefacts, delivered_artefact, edit_argv, parse_job_document,
+    Artefact, BODY_BYTES_MAX, EditConfig, JobDocument, MaskDocument, MaskShape, ModelFile,
+    base64_encode, collect_artefacts, delivered_artefact, edit_argv, parse_job_document,
+    read_model_provenance,
 };
 
 /// The engine id reported on `/health`. The facade reads
@@ -137,6 +138,10 @@ struct Job {
     cancel: Arc<AtomicBool>,
     elapsed_ms: Option<u64>,
     artefacts: Vec<Artefact>,
+    /// The weight files the driver reported for this job
+    /// (generation-record/1 provenance), read from the
+    /// driver's provenance file at completion.
+    models: Vec<ModelFile>,
 }
 
 struct Broker {
@@ -318,6 +323,7 @@ fn run_one(broker: &Broker, id: &str) {
     match outcome {
         DriverOutcome::Completed(artefacts) => {
             job.artefacts = artefacts;
+            job.models = read_model_provenance(&broker.output_dir, id).unwrap_or_default();
             job.state = JobState::Done;
         }
         DriverOutcome::Failed(message) => {
@@ -696,6 +702,7 @@ fn submit(
             cancel: Arc::new(AtomicBool::new(false)),
             elapsed_ms: None,
             artefacts: Vec::new(),
+            models: Vec::new(),
         },
     );
     broker.queue.lock().unwrap().push_back(id.clone());
@@ -751,6 +758,14 @@ fn poll(stream: &mut TcpStream, broker: &Broker, id: &str) -> std::io::Result<()
             .map(|artefact| Value::from(artefact.kind.name()))
             .unwrap_or(Value::Null);
         out["artefact_error"] = artefact_error;
+        if !job.models.is_empty() {
+            out["models"] = Value::Array(
+                job.models
+                    .iter()
+                    .map(|m| json!({"role": m.role, "file": m.file, "sha256": m.sha256}))
+                    .collect(),
+            );
+        }
     }
     respond(stream, 200, &out)
 }

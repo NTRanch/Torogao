@@ -122,7 +122,9 @@ class Handler(BaseHTTPRequestHandler):
     def seat_poll(self, jid, job):
         body = job["body"]
         out = {"id": jid, "state": job["state"], "error": job.get("error"),
-               "elapsed_ms": 42, "noise_sha256": None}
+               "elapsed_ms": 42, "noise_sha256": None,
+               "model": {"id": "stub-checkpoint.safetensors",
+                         "sha256": "aa" * 32}}
         if job["state"] == "done":
             frame = seat_frame(body)
             import base64
@@ -508,10 +510,38 @@ fn an_origination_job_runs_and_writes_a_complete_sidecar() {
     assert_eq!(done["sidecar_sha256"], sha256_hex(&sidecar_bytes));
     assert_eq!(done["sidecar"], sidecar);
 
+    // The uniform provenance block (generation-record/1):
+    // model, workflow, seed and parameters all of record.
+    let provenance = &sidecar["provenance"];
+    assert_eq!(provenance["record"], "generation-record/1");
+    assert_eq!(provenance["seat"], "torogao-gen-broker");
+    assert_eq!(provenance["models"][0]["id"], "stub-checkpoint.safetensors");
+    assert_eq!(provenance["models"][0]["role"], "checkpoint");
+    assert_eq!(provenance["models"][0]["sha256"], "aa".repeat(32));
+    assert_eq!(provenance["workflow"]["id"], "torogao-gen/origination");
+    assert_eq!(provenance["seed"], 271101);
+    assert_eq!(provenance["reproducibility"]["class"], "same_seat");
+    assert!(
+        provenance["reproducibility"]["residue"]
+            .as_str()
+            .expect("residue named")
+            .contains("seeded counter stream")
+    );
+    assert_eq!(provenance["origin_lane"], "NTRanch");
+    assert_eq!(provenance["content_label"], "nsfw");
+    assert_eq!(provenance["artefacts"][0]["sha256"], sha256_hex(&expected));
+
     // The seat received the recipe, fully explicit.
     let submits = log_lines(&fixture, "seat-submits.log");
     assert_eq!(submits.len(), 1);
     let sent: Value = serde_json::from_str(&submits[0]).expect("seat body json");
+    // The record's parameters are that exact body, and the
+    // workflow hash is its hash.
+    assert_eq!(provenance["parameters"], sent);
+    assert_eq!(
+        provenance["workflow"]["sha256"],
+        sha256_hex(serde_json::to_string(&sent).expect("canonical").as_bytes())
+    );
     assert_eq!(sent["width"], 832);
     assert_eq!(sent["height"], 1216);
     assert_eq!(sent["steps"], 30);
@@ -559,6 +589,20 @@ fn an_edit_job_runs_through_the_t2_broker_and_is_rehashed() {
     );
     assert_eq!(sidecar["upstream_engine"], "torogao-edit-broker");
     assert_eq!(sidecar["canon_pin"], PIN);
+    let provenance = &sidecar["provenance"];
+    assert_eq!(provenance["record"], "generation-record/1");
+    assert_eq!(provenance["workflow"]["id"], "torogao-edit-broker/edit");
+    assert_eq!(provenance["seed"], 2701);
+    assert_eq!(provenance["reproducibility"]["class"], "external_engine");
+    assert_eq!(provenance["models"][0]["role"], "edit_config");
+    assert_eq!(provenance["models"][0]["id"], "faithful");
+    assert!(provenance["models"][0]["sha256"].is_null());
+    assert!(
+        provenance["reproducibility"]["residue"]
+            .as_str()
+            .expect("residue named")
+            .contains("did not report weight hashes")
+    );
 
     // The edit broker received the lane's document verbatim.
     let submits = log_lines(&fixture, "edit-submits.log");

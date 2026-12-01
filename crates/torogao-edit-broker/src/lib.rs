@@ -80,7 +80,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 /// Largest `POST /jobs` body accepted, in bytes. Edit jobs
@@ -799,6 +799,90 @@ pub fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// One weight file of the edit stack, as the sd driver
+/// reports it for the provenance record (generation-record/1,
+/// rewrite #8): its role, its file name of record in the
+/// model tree, and the SHA-256 of its bytes — hashed by the
+/// driver from the files it actually loaded, never remembered
+/// by a caller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelFile {
+    /// The file's role (`diffusion_model`, `text_encoder`,
+    /// `vae`, `lora`).
+    pub role: String,
+    /// The file name, as named in the model tree.
+    pub file: String,
+    /// Lowercase hex SHA-256 of the file's bytes, when the
+    /// driver could hash it.
+    pub sha256: Option<String>,
+}
+
+/// The name of the model-provenance file the sd driver
+/// writes beside a job's artefacts:
+/// `<prefix>_provenance.json`. The artefact collector
+/// ignores it (it matches none of the artefact names), and
+/// the broker reads it at collection time.
+pub fn model_provenance_name(prefix: &str) -> String {
+    format!("{prefix}_provenance.json")
+}
+
+/// SHA-256 of a file's bytes, streamed, lowercase hex.
+pub fn sha256_file_hex(path: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 1 << 16];
+    loop {
+        let n = std::io::Read::read(&mut file, &mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// Write a job's model provenance beside its artefacts, as
+/// `{"models": [{role, file, sha256}]}`.
+pub fn write_model_provenance(
+    dir: &Path,
+    prefix: &str,
+    models: &[ModelFile],
+) -> std::io::Result<()> {
+    let value = json!({
+        "models": models.iter().map(|m| json!({
+            "role": m.role,
+            "file": m.file,
+            "sha256": m.sha256,
+        })).collect::<Vec<_>>(),
+    });
+    let text = serde_json::to_string_pretty(&value)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    std::fs::write(dir.join(model_provenance_name(prefix)), text)
+}
+
+/// Read a job's model provenance, when the driver wrote
+/// one. Absent or malformed is `None` — the Python-driver
+/// route writes none, and its jobs are recorded without
+/// weight hashes, named as such by the caller.
+pub fn read_model_provenance(dir: &Path, prefix: &str) -> Option<Vec<ModelFile>> {
+    let text = std::fs::read_to_string(dir.join(model_provenance_name(prefix))).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value["models"].as_array().map(|files| {
+        files
+            .iter()
+            .map(|f| ModelFile {
+                role: f["role"].as_str().unwrap_or_default().to_string(),
+                file: f["file"].as_str().unwrap_or_default().to_string(),
+                sha256: f["sha256"].as_str().map(str::to_string),
+            })
+            .collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1134,6 +1218,33 @@ mod tests {
     }
 
     // -- Artefacts --------------------------------------------------------
+
+    #[test]
+    fn model_provenance_round_trips_with_hashes() {
+        let dir = std::env::temp_dir().join(format!(
+            "torogao-edit-broker-prov-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        // A weight file with a known hash: sha256("abc").
+        let weights = dir.join("weights.safetensors");
+        std::fs::write(&weights, b"abc").expect("weights");
+        let sha = sha256_file_hex(&weights).expect("hash");
+        assert_eq!(
+            sha,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let models = vec![ModelFile {
+            role: "diffusion_model".to_string(),
+            file: "weights.safetensors".to_string(),
+            sha256: Some(sha),
+        }];
+        write_model_provenance(&dir, "job-7", &models).expect("writes");
+        assert_eq!(read_model_provenance(&dir, "job-7"), Some(models));
+        // A job whose driver wrote none reads as None.
+        assert_eq!(read_model_provenance(&dir, "job-absent"), None);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
 
     #[test]
     fn artefacts_are_classified_ordered_and_hashed() {
