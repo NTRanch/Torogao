@@ -1,0 +1,15 @@
+{
+ "format": "garment-anchors/1",
+ "id": "prima-anchors",
+ "panels": [
+  {
+   "panel": "blouse",
+   "top_z_m": 1.36
+  }
+ ],
+ "provenance": {
+  "class": "derived-from-canon",
+  "note": "blouse top_z_m 1.36 from Prima's construction block garment1.top = 1.36 (estate-records prima/v2/prima_spec.json), the same D-1 override discipline as the Lux anchors (design seam S-2). waist_trim and skirt carry no override and take the D-2 drafting default. No aspect assignments: the outfit's panels are all wrap kind.",
+  "source": "estate-records prima/v2/prima_spec.json garment1 block"
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "format": "body-parameters/1",
+ "id": "prima-body",
+ "provenance": {
+  "class": "derived-from-canon",
+  "note": "Derived by measurement from Prima's admitted pin GLB (sha256 dfb576a84decba79...): horizontal sections of Prima_Body_Torso + Prima_Body_Pelvis on the 1e-4 weld grid; stations at profile extrema (hip = pelvis maximum z 0.99, waist = torso minimum z 1.13, bust = chest maximum z 1.24 at Spine2 height, underbust z 1.19, neck z 1.42). length:torso = Neck joint z 1.406 - Hips joint z 0.999; length:leg = LeftUpLeg joint z 0.955 - LeftFoot joint z 0.119. height from her spec of record. NOT derived from the v2 estate-record torso_sections stack (that stack is identical to Lux's and is not her body).",
+  "source": "primo ~/.local/share/pax/hair-phase3-h6bake-20261130/artefact/rung8/prima-rung6-export-hairv3-h6.glb (the admitted Prima pin)"
+ },
+ "quantities": {
+  "circumference:bust": 0.77,
+  "circumference:hip": 0.9554,
+  "circumference:neck": 0.3415,
+  "circumference:underbust": 0.7062,
+  "circumference:waist": 0.5544,
+  "height": 1.65,
+  "length:leg": 0.836,
+  "length:torso": 0.407
+ },
+ "station_z": {
+  "circumference:bust": 1.24,
+  "circumference:hip": 0.99,
+  "circumference:neck": 1.42,
+  "circumference:underbust": 1.19,
+  "circumference:waist": 1.13
+ }
+}
