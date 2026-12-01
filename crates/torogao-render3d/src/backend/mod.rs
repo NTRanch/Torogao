@@ -87,6 +87,12 @@ pub struct PackedSetPiece {
     pub normal_cols: [[f32; 4]; 3],
     pub albedo_rough: [f32; 4],
     pub emission: [f32; 4],
+    /// Toon-contract constants (env-set/1): x = material ID
+    /// (0..=15) or -1 for the legacy path, y = AO, z = spec,
+    /// w = metal. `pack_scene` fills -1 for unbound pieces,
+    /// so scenes authored before the binding existed upload
+    /// the same shading inputs as before.
+    pub toon: [f32; 4],
     pub is_toy: bool,
     pub visible_from: u32,
     pub visible_until: u32,
@@ -395,6 +401,10 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
                 normal_cols: cols,
                 albedo_rough,
                 emission,
+                toon: match piece.toon {
+                    Some(t) => [f32::from(t.material_id), t.ao, t.spec, t.metal],
+                    None => [-1.0, 1.0, 0.0, 0.0],
+                },
                 is_toy: piece.is_toy,
                 visible_from: piece.visible_from,
                 visible_until: piece.visible_until,

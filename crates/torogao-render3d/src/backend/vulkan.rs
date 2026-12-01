@@ -133,6 +133,11 @@ struct PieceDrawRaw {
     normal_cols: [[f32; 4]; 3],
     albedo_rough: [f32; 4],
     emission: [f32; 4],
+    /// Toon-contract constants (env-set/1), appended last
+    /// so prefix-declaring shaders (setdepth) stay valid:
+    /// x = material ID or -1 (legacy), y = AO, z = spec,
+    /// w = metal.
+    toon: [f32; 4],
 }
 
 struct Buffer {
@@ -1053,6 +1058,12 @@ impl RenderBackend for VulkanBackend {
             binding(0, ubo, v | f),
             binding(1, vk::DescriptorType::COMBINED_IMAGE_SAMPLER, f),
             binding(2, ssbo, v),
+            // Toon contract (env-set/1): the shared ramp, so
+            // a toon-bound set piece shades by the same rows
+            // as the character. Bound always (the 1x1 dummy
+            // ramp when the scene carries no toon data); the
+            // shader reads it only for bound pieces.
+            binding(3, cis, f),
         ];
         let c = vk::ShaderStageFlags::COMPUTE;
         let compute_bindings: Vec<_> = (0..12).map(|i| binding(i, ssbo, c)).collect();
@@ -1520,6 +1531,7 @@ impl RenderBackend for VulkanBackend {
                 normal_cols: p.normal_cols,
                 albedo_rough: p.albedo_rough,
                 emission: p.emission,
+                toon: p.toon,
             })
             .collect();
         draw_data.write(&draw_entries);
@@ -1563,6 +1575,13 @@ impl RenderBackend for VulkanBackend {
             let dd_info = [vk::DescriptorBufferInfo::default()
                 .buffer(draw_data.handle)
                 .range(vk::WHOLE_SIZE)];
+            // The ramp (toon_images[1], linear sampler — the
+            // same pairing the character set's binding 17
+            // writes).
+            let ramp_info = [vk::DescriptorImageInfo::default()
+                .sampler(toon_linear_sampler)
+                .image_view(toon_images[1].view)
+                .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
             let writes = [
                 vk::WriteDescriptorSet::default()
                     .dst_set(set_set)
@@ -1579,6 +1598,11 @@ impl RenderBackend for VulkanBackend {
                     .dst_binding(2)
                     .descriptor_type(ssbo)
                     .buffer_info(&dd_info),
+                vk::WriteDescriptorSet::default()
+                    .dst_set(set_set)
+                    .dst_binding(3)
+                    .descriptor_type(cis)
+                    .image_info(&ramp_info),
             ];
             // SAFETY: referenced resources are live.
             unsafe { device.update_descriptor_sets(&writes, &[]) };
@@ -1952,6 +1976,7 @@ impl RenderBackend for VulkanBackend {
                     normal_cols: cols,
                     albedo_rough,
                     emission,
+                    toon: piece.toon,
                 };
                 let offset = (i * std::mem::size_of::<PieceDrawRaw>()) as isize;
                 // SAFETY: draw_data is persistently mapped

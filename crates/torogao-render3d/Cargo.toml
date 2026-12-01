@@ -51,3 +51,7 @@ path = "src/bin/light_groups.rs"
 [[bin]]
 name = "render3d-light-groups-v2"
 path = "src/bin/light_groups_v2.rs"
+
+[[bin]]
+name = "env-still"
+path = "src/bin/env_still.rs"
