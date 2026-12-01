@@ -43,6 +43,14 @@ pub mod contactao;
 pub mod envset;
 #[forbid(unsafe_code)]
 pub mod error;
+/// Finish tranche surgery and census (finish
+/// programme): the append-only occlusionTexture
+/// bind with flood-fill to white, the texel-exact
+/// census gate set, and the gate (e) accessor
+/// byte-identity verify - the Prima pilot's lane
+/// scripts, promoted (drift item T3).
+#[forbid(unsafe_code)]
+pub mod finish;
 /// Annex B h264 stream parser for the Vulkan Video
 /// decode consumer (A1): parameter sets, slice
 /// headers, POC/DPB tracking, named refusals for

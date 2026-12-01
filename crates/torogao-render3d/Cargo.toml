@@ -79,3 +79,7 @@ path = "src/bin/ao_bake.rs"
 [[bin]]
 name = "render3d-lightmap-uv"
 path = "src/bin/lightmap_uv.rs"
+
+[[bin]]
+name = "render3d-finish"
+path = "src/bin/finish.rs"
