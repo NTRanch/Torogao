@@ -10,6 +10,7 @@
 //!   fill-morph        --spec <path> --name <Fac_...> (--artefact <json> | --artefact-file <path>)
 //!   fill-block        --spec <path> --name <block> --content-file <path> --note <text>
 //!   fill-measurement  --spec <path> --name <measurement>   (always refused, by name)
+//!   fill-measurement-evidence --spec <path> --evidence-file <path>
 //!   remove-fills      --spec <path>
 
 use std::process::ExitCode;
@@ -17,8 +18,9 @@ use std::process::ExitCode;
 use serde_json::Value;
 use torogao_canon_gap::pyjson;
 use torogao_canon_gap::{
-    census, fill_block, fill_measurement, fill_morph, fill_palette, fill_palette_values,
-    remove_fills, sha256_hex, surface, DEFAULT_LANE, DEFAULT_RECORD,
+    census, fill_block, fill_measurement, fill_measurement_evidence, fill_morph,
+    fill_palette, fill_palette_values, remove_fills, sha256_hex, surface, DEFAULT_LANE,
+    DEFAULT_RECORD,
 };
 
 struct Args(Vec<String>);
@@ -182,6 +184,23 @@ fn run() -> Result<(), String> {
             let name = args.get("--name").ok_or("--name required")?;
             fill_measurement(&name)?;
         }
+        "fill-measurement-evidence" => {
+            let path = args.get("--spec").ok_or("--spec required")?;
+            let ev_path = args
+                .get("--evidence-file")
+                .ok_or("--evidence-file required")?;
+            let raw_e = std::fs::read(&ev_path)
+                .map_err(|e| format!("read {ev_path}: {e}"))?;
+            let evidence: Value = serde_json::from_slice(&raw_e)
+                .map_err(|e| format!("parse {ev_path}: {e}"))?;
+            let (raw, mut spec) = load_spec(&path)?;
+            let pre = sha256_hex(&raw);
+            let done = fill_measurement_evidence(
+                &mut spec, &pre, &lane, &record, evidence,
+            )?;
+            let hash = write_spec(&path, &spec)?;
+            println!("filled: {} | new sha256: {hash}", py_list(&done));
+        }
         "remove-fills" => {
             let path = args.get("--spec").ok_or("--spec required")?;
             let (_raw, mut spec) = load_spec(&path)?;
@@ -196,7 +215,8 @@ fn run() -> Result<(), String> {
         _ => {
             return Err(
                 "usage: torogao-canon-gap <census|fill-palette|fill-palette-values|\
-                 fill-morph|fill-block|fill-measurement|remove-fills> [args]"
+                 fill-morph|fill-block|fill-measurement|fill-measurement-evidence|\
+                 remove-fills> [args]"
                     .to_string(),
             );
         }

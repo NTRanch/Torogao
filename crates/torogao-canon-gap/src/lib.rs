@@ -18,7 +18,12 @@
 //! - spec blocks: only the mechanical routes (DEFAULTED_FILL,
 //!   STRUCTURAL_FILL, CANON_ASSEMBLY). AUTHORED_FILL blocks (the
 //!   performance block) are refused by name — never mechanical;
-//! - measurements: fills are REFUSED by name, always.
+//! - measurements: an evidence-less fill is REFUSED by name,
+//!   always. A measurement lands only as a complete evidence
+//!   record (class, delta, residual, instrument, station
+//!   definition, source artefact + sha256) produced by the cured
+//!   routes of the instrument-failure determination, via
+//!   `fill_measurement_evidence` (cups-evidence lane, 2026-12-01).
 //!
 //! Fills land in the spec under their real keys plus a
 //! `canon_gap_fills` block (provenance per fill + the pre-fill file
@@ -544,6 +549,139 @@ pub fn fill_measurement(name: &str) -> Result<Vec<String>, String> {
     ))
 }
 
+/// Governed measurement-evidence fill (cups-evidence lane,
+/// 2026-12-01). The two measurement gaps (`canon_cup`,
+/// `bust_delta_measured`) are two census views of ONE evidence
+/// record — the census reads both off `bust_parametric.cup.class`
+/// — so one call lands both: it writes the evidence into
+/// `bust_parametric.cup` and records one fill entry per gap name,
+/// each carrying the prior cup object verbatim so `remove_fills`
+/// restores the pre-fill state byte-identically (both entries
+/// carry the same prior; restoring it twice is idempotent).
+///
+/// The evidence record is fail-closed. Required fields:
+/// `class` (MEASURED or ESTIMATED — a DERIVED or DEFAULTED value
+/// is not a measurement), `grade` (string, or null when the delta
+/// falls below the ladder), `delta_cm` (number), `residual_cm`
+/// (number), `instrument` (non-empty), `station` (non-empty),
+/// `source_artefact` (non-empty), `source_sha256` (64 lowercase
+/// hex). Optional: `note`, `governance`.
+pub fn fill_measurement_evidence(
+    spec: &mut Value,
+    pre_fill_hash: &str,
+    lane: &str,
+    record: &str,
+    evidence: Value,
+) -> Result<Vec<String>, String> {
+    let ev = evidence
+        .as_object()
+        .ok_or_else(|| "REFUSED: measurement evidence must be a JSON object".to_string())?;
+    let req_str = |k: &str| -> Result<String, String> {
+        ev.get(k)
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .ok_or_else(|| format!("REFUSED: measurement evidence lacks a non-empty {k}"))
+    };
+    let req_num = |k: &str| -> Result<f64, String> {
+        ev.get(k)
+            .and_then(|v| v.as_f64())
+            .ok_or_else(|| format!("REFUSED: measurement evidence lacks a numeric {k}"))
+    };
+    let class = req_str("class")?;
+    if !matches!(class.as_str(), "MEASURED" | "ESTIMATED") {
+        return Err(format!(
+            "REFUSED: measurement evidence class {class} is not a measurement \
+             class (MEASURED or ESTIMATED)"
+        ));
+    }
+    let grade = match ev.get("grade") {
+        Some(Value::Null) => None,
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => {
+            return Err(
+                "REFUSED: measurement evidence lacks a grade (string or null)"
+                    .to_string(),
+            )
+        }
+    };
+    let delta_cm = req_num("delta_cm")?;
+    let residual_cm = req_num("residual_cm")?;
+    let instrument = req_str("instrument")?;
+    let station = req_str("station")?;
+    let source_artefact = req_str("source_artefact")?;
+    let source_sha256 = req_str("source_sha256")?;
+    if source_sha256.len() != 64
+        || !source_sha256
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+    {
+        return Err(
+            "REFUSED: measurement evidence source_sha256 is not 64 lowercase hex"
+                .to_string(),
+        );
+    }
+    if let Some(fills) = spec
+        .get(FILL_BLOCK)
+        .and_then(|b| b.get("fills"))
+        .and_then(|f| f.as_array())
+    {
+        if fills
+            .iter()
+            .any(|f| f["kind"].as_str() == Some("measurement"))
+        {
+            return Err(
+                "REFUSED: a measurement evidence fill is already recorded \
+                 in this spec"
+                    .to_string(),
+            );
+        }
+    }
+    let bust = spec
+        .get_mut("bust_parametric")
+        .and_then(|b| b.as_object_mut())
+        .ok_or_else(|| "REFUSED: spec carries no bust_parametric block".to_string())?;
+    let prior_cup = bust.get("cup").cloned().unwrap_or(Value::Null);
+    let mut cup = Map::new();
+    cup.insert("value".into(), json!(grade));
+    cup.insert("class".into(), json!(class));
+    cup.insert("delta_cm".into(), json!(delta_cm));
+    cup.insert("residual_cm".into(), json!(residual_cm));
+    cup.insert("instrument".into(), json!(instrument));
+    cup.insert("station".into(), json!(station));
+    let mut source = Map::new();
+    source.insert("artefact".into(), json!(source_artefact));
+    source.insert("sha256".into(), json!(source_sha256));
+    cup.insert("source".into(), Value::Object(source));
+    if let Some(note) = ev.get("note").and_then(|v| v.as_str()) {
+        cup.insert("note".into(), json!(note));
+    }
+    if let Some(gov) = ev.get("governance").and_then(|v| v.as_str()) {
+        cup.insert("governance".into(), json!(gov));
+    }
+    cup.insert(
+        "supersedes".into(),
+        json!(
+            "the prior cup read, recorded verbatim as prior_cup in this \
+             fill's canon_gap_fills entries"
+        ),
+    );
+    bust.insert("cup".into(), Value::Object(cup));
+    ensure_fill_block(spec, pre_fill_hash, lane, record);
+    let mut names = Vec::new();
+    for name in ["canon_cup", "bust_delta_measured"] {
+        let mut entry = Map::new();
+        entry.insert("kind".into(), json!("measurement"));
+        entry.insert("name".into(), json!(name));
+        entry.insert("class".into(), json!(class));
+        entry.insert("evidence".into(), evidence.clone());
+        entry.insert("prior_cup".into(), prior_cup.clone());
+        push_fill(spec, Value::Object(entry));
+        names.push(name.to_string());
+    }
+    Ok(names)
+}
+
 /// Remove exactly what the fill block records. Returns the recorded
 /// pre-fill hash.
 pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
@@ -572,6 +710,23 @@ pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
             "spec_block" => {
                 if let Some(o) = spec.as_object_mut() {
                     o.remove(name);
+                }
+            }
+            "measurement" => {
+                // Restore the cup object the evidence fill replaced.
+                // Both measurement entries carry the same prior, so
+                // restoring from either is idempotent.
+                if let Some(prior) = f.get("prior_cup") {
+                    if let Some(bust) = spec
+                        .get_mut("bust_parametric")
+                        .and_then(|b| b.as_object_mut())
+                    {
+                        if prior.is_null() {
+                            bust.remove("cup");
+                        } else {
+                            bust.insert("cup".into(), prior.clone());
+                        }
+                    }
                 }
             }
             _ => {}
@@ -646,6 +801,120 @@ mod tests {
     fn measurement_fill_is_refused_by_name() {
         let err = fill_measurement("canon_cup").unwrap_err();
         assert!(err.starts_with("REFUSED by name: measurement gap canon_cup"));
+    }
+
+    fn evidence(class: &str) -> Value {
+        json!({
+            "class": class,
+            "grade": "B",
+            "delta_cm": 12.3,
+            "residual_cm": 0.12,
+            "instrument": "cure D (areola-anchored stations, tape reads)",
+            "station": "bust = areola centroid height; underbust = bust - 7.16 cm x height scale",
+            "source_artefact": "pin.glb",
+            "source_sha256": "a".repeat(64),
+        })
+    }
+
+    #[test]
+    fn measurement_evidence_fill_lands_and_remove_restores() {
+        // A spec with a NO-EVIDENCE cup and a pre-existing fill
+        // block (an earlier lane's palette fill): the measurement
+        // fill appends, and remove_fills restores the ORIGINAL
+        // serialization byte-identically.
+        let mut spec = json!({
+            "character": "T",
+            "palette": {"Skin": [0.9, 0.8, 0.7, 1]},
+            "morphs": [],
+            "bust_parametric": {"cup": {"value": null, "class": "NO-EVIDENCE"}},
+        });
+        let s = surface();
+        let pristine = pyjson::dumps(&spec);
+        fill_palette(&mut spec, &s, "00", DEFAULT_LANE, DEFAULT_RECORD).unwrap();
+        let done = fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            evidence("ESTIMATED"),
+        )
+        .unwrap();
+        assert_eq!(done, vec!["canon_cup", "bust_delta_measured"]);
+        assert_eq!(spec["bust_parametric"]["cup"]["class"], json!("ESTIMATED"));
+        assert_eq!(spec["bust_parametric"]["cup"]["value"], json!("B"));
+        // ESTIMATED evidence does not close the census MEASURED bar.
+        let c = census(Some(&spec), None, &s);
+        assert!(c["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|g| g["name"] == json!("canon_cup")));
+        remove_fills(&mut spec).unwrap();
+        assert_eq!(pyjson::dumps(&spec), pristine);
+    }
+
+    #[test]
+    fn measurement_evidence_measured_closes_census_gaps() {
+        let mut spec = json!({
+            "character": "T",
+            "palette": {},
+            "morphs": [],
+            "bust_parametric": {"cup": {"value": null, "class": "NO-EVIDENCE"}},
+        });
+        fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            evidence("MEASURED"),
+        )
+        .unwrap();
+        let s = surface();
+        let c = census(Some(&spec), None, &s);
+        assert!(!c["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|g| g["kind"] == json!("measurement")));
+    }
+
+    #[test]
+    fn measurement_evidence_refuses_incomplete_or_ungoverned() {
+        let base = || {
+            json!({
+                "character": "T",
+                "palette": {},
+                "morphs": [],
+                "bust_parametric": {"cup": {"value": null, "class": "NO-EVIDENCE"}},
+            })
+        };
+        // Missing source hash.
+        let mut ev = evidence("ESTIMATED");
+        ev.as_object_mut().unwrap().remove("source_sha256");
+        let mut spec = base();
+        let err = fill_measurement_evidence(
+            &mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, ev,
+        )
+        .unwrap_err();
+        assert!(err.contains("source_sha256"), "{err}");
+        // DERIVED is not a measurement class.
+        let mut spec = base();
+        let err = fill_measurement_evidence(
+            &mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, evidence("DERIVED"),
+        )
+        .unwrap_err();
+        assert!(err.contains("not a measurement class"), "{err}");
+        // Duplicate measurement fill refused.
+        let mut spec = base();
+        fill_measurement_evidence(
+            &mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, evidence("ESTIMATED"),
+        )
+        .unwrap();
+        let err = fill_measurement_evidence(
+            &mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, evidence("ESTIMATED"),
+        )
+        .unwrap_err();
+        assert!(err.contains("already recorded"), "{err}");
     }
 
     #[test]
