@@ -1,0 +1,31 @@
+[package]
+name = "torogao-toolbench"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "Torogao registry toolbench: one Slint hand surface over the torogao-cli tool registry (toolbox / conversion / scene faces) — every registered tool hand-drivable through forms generated from the registry's own input schemas, invoking the same registry::call_tool the CLI, MCP, and A2A faces delegate to. No second copy of any tool's parameters lives here (dual-usability rewrite #9, census surface T1)."
+
+# Standalone-workspace marker (the torogao-creator-ui
+# precedent): builds and gates on this lane's branch; a
+# merge-time integration patch adds it to the workspace
+# member list and drops this section.
+[workspace]
+
+[dependencies]
+# i-slint-backend-testing is a regular dependency (the
+# torogao-creator-ui precedent): its feature set is what
+# lets the std-widgets' embedded SVG resources load in
+# the normal build — as a dev-dependency only, feature
+# unification would mask the missing image support in
+# tests while `cargo run` failed to compile.
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+serde_json = "1"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+torogao = { path = "../torogao-cli" }
+
+[dev-dependencies]
+torogao = { path = "../torogao-cli" }
+
+[build-dependencies]
+slint-build = "=1.19.1"
