@@ -491,3 +491,72 @@ A future `torogao-facecurves/2` is a deliberate, gated
 act, like every entry here: new entry, new goldens, and a
 stated migration for tracks frozen under `/1`. The `/1`
 meaning above never changes.
+
+## ache-replicas/1 — the ache toy-replica registry
+
+Status: **LANDED** 2026-11-30 (Owner ruling, decision
+walk Decision 5; fork F-4 of the ache toy-replica
+programme, adopted 2026-11-30).
+
+Owner of record: `torogao-format` (`src/replicas.rs`;
+committed artefact `data/ache-replicas/1.json`; checker
+`replicas-check`).
+
+### Specification
+
+- Keying: the ache toy name, exactly as ache's
+  `TOYS.md`/README spell it. One entry per replica;
+  a toy published in several sizes carries one entry
+  per size, distinguished by `variant` (Hush 2 carries
+  four). The landed census is 40 entries over 37 toy
+  names.
+- Each entry binds the replica to ache's
+  reported-function contract: the channels ache can
+  drive (ache action, replica channel, ache's range),
+  the features refused a channel by name, the fleet
+  gate verdict, and the provenance — the per-toy spec
+  SHA-256, the GLB SHA-256, the cast rig pin the desk
+  checks ran against, and the ache commit the contract
+  was read from.
+- Source of truth: the per-toy `spec.json`/`gates.json`
+  files in the replica programme's workspace tree of
+  record (`ache-toy-replicas-20261130`). This artefact
+  is generated from them (the tree's
+  `registry/refresh_registry.py` route); it is never
+  hand-edited.
+- Drift gate: the document's `digest` field is the
+  SHA-256 of the entries payload serialized in this
+  crate's canonical D-JSON byte form
+  (`torogao_format::jsonfmt`). `validate_registry`
+  recomputes it and names any mismatch, stating both
+  digests so a deliberate regeneration can re-stamp
+  from the failure output. Unknown fields are refused
+  at parse, so content cannot be smuggled past the
+  digest.
+- GLB policy: the binaries are not carried in this
+  repository. An entry pins its GLB by SHA-256 and
+  names its path in the source tree; the hash is the
+  reference, so any byte change is a different
+  replica.
+- Recorded notes ride verbatim: the Kraken entry
+  carries the ache-vs-physical discrepancy note from
+  its spec (ache lists a Vibrate function; the
+  physical product is a manual egg with no
+  electronics). It is preserved, not resolved —
+  resolution is an Owner act.
+
+### Golden vectors
+
+The committed artefact itself, pinned by
+`tests/replicas_registry.rs`: census (40 entries, 37
+names, all gate verdicts PASS), the Kraken note
+byte-for-byte, and three planted-edit controls — an
+entry edit, a digest edit, and a verdict edit each
+trip the gate by name.
+
+### Successors
+
+A future `ache-replicas/2` is a deliberate, gated
+act, like every entry here: new entry, new artefact,
+and a stated migration for registries consumed under
+`/1`. The `/1` meaning above never changes.

@@ -10,7 +10,10 @@
 //! where the model's format token is classified under ruling
 //! RP1-D1 (see [`validate::classify_format_token`]). And it owns
 //! the `fluid-shot` format — fluid-sim shot documents, their cache
-//! manifests, and the fail-closed loader ([`fluid_shot`]).
+//! manifests, and the fail-closed loader ([`fluid_shot`]). And it
+//! owns the `ache-replicas/1` registry — the ache toy-replica
+//! index, generated from its source tree of record and
+//! drift-gated by digest ([`replicas`]).
 //!
 //! Port phase: RP1 brings the container reader and writer,
 //! the payload record layer, the JSON byte form, and the
@@ -32,6 +35,7 @@ pub mod motion_clip_eval;
 pub mod parse_error;
 pub mod payload;
 pub mod raw;
+pub mod replicas;
 pub mod validate;
 pub mod value;
 
@@ -53,6 +57,10 @@ pub use motion_clip_eval::{
 };
 pub use parse_error::ParseError;
 pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_payload};
+pub use replicas::{
+    REPLICAS_FORMAT, RegistrySummary, ReplicaChannel, ReplicaEntry, ReplicaError, ReplicaGlb,
+    ReplicaRegistry, ReplicaResult, entries_digest, parse_registry, validate_registry,
+};
 pub use validate::parse_model;
 
 #[cfg(test)]
