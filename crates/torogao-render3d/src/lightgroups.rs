@@ -606,6 +606,8 @@ mod tests {
             view_proj: [0.0; 16],
             view: [0.0; 16],
             toon: None,
+            skin: crate::skin::SkinSettings::default(),
+            skin_thickness_map: None,
             albedos: Vec::new(),
             sun: [0.0, 1.0, 0.0, 2.0],
             sun_group: 1,

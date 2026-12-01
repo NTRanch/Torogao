@@ -109,6 +109,25 @@ struct Uniforms {
     /// x: band window lo, y: band window hi, z: band
     /// view dependence (GAP-4), w: reserved.
     toon7: [f32; 4],
+    // Skin extension (V1), appended after the gap-fix
+    // fields, identically in character.frag; the layout
+    // table lives in crate::skin (SkinSettings::
+    // uniforms), from which these are filled.
+    /// x: enabled, y: arousal, z: wetness, w: SSS wrap.
+    skin0: [f32; 4],
+    /// x: transmission strength, y: distortion,
+    /// z: power, w: thickness constant.
+    skin1: [f32; 4],
+    /// xyz: transmission tint, w: thickness source
+    /// (0 constant, 1 map).
+    skin2: [f32; 4],
+    /// x: flush strength, y: flush body weight,
+    /// z: flush specular scale, w: wet specular boost.
+    skin3: [f32; 4],
+    /// xyz: flush colour, w: wet darken.
+    skin4: [f32; 4],
+    /// xyz: drip direction, w: drip strength.
+    skin5: [f32; 4],
 }
 
 #[repr(C)]
@@ -837,12 +856,20 @@ impl RenderBackend for VulkanBackend {
                 dummy([0, 0, 0, 255]),
             ),
         };
+        // Skin extension (V1): the packet's thickness
+        // map, or a white dummy (thickness 1) that the
+        // shader samples only in Map mode.
+        let thickness_tex = match &scene.skin_thickness_map {
+            Some(map) => map.clone(),
+            None => dummy([255, 255, 255, 255]),
+        };
         let toon_images = vec![
             self.upload_image(&packed_tex, vk::Format::R8G8B8A8_UNORM)?,
             self.upload_image(&ramp_tex, vk::Format::R8G8B8A8_UNORM)?,
             self.upload_image(&face_tex, vk::Format::R8G8B8A8_UNORM)?,
             self.upload_image(&sphere_tex, vk::Format::R8G8B8A8_UNORM)?,
             self.upload_image(&params_tex, vk::Format::R8G8B8A8_UNORM)?,
+            self.upload_image(&thickness_tex, vk::Format::R8G8B8A8_UNORM)?,
         ];
         // Family B v2: upload every per-material albedo,
         // plus the white dummy bound for untextured
@@ -1053,6 +1080,8 @@ impl RenderBackend for VulkanBackend {
             binding(22, cis, f),
             binding(23, ssbo, v),
             binding(24, ssbo, v),
+            // Skin extension (V1): thickness map.
+            binding(25, cis, f),
         ];
         let set_bindings = [
             binding(0, ubo, v | f),
@@ -1105,7 +1134,7 @@ impl RenderBackend for VulkanBackend {
                 .descriptor_count(mesh_count * 28 + 16),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-                .descriptor_count(mesh_count * 8 + 8),
+                .descriptor_count(mesh_count * 9 + 8),
         ];
         let pool = unsafe {
             device.create_descriptor_pool(
@@ -1216,6 +1245,11 @@ impl RenderBackend for VulkanBackend {
             0.0,
             0.0,
         ];
+        // Skin extension (V1): the packet's parameter
+        // block, filled from the one layout table in
+        // crate::skin so the Rust and GLSL sides agree
+        // by construction.
+        let [skin0, skin1, skin2, skin3, skin4, skin5] = scene.skin.uniforms();
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1236,6 +1270,12 @@ impl RenderBackend for VulkanBackend {
             toon5,
             toon6,
             toon7,
+            skin0,
+            skin1,
+            skin2,
+            skin3,
+            skin4,
+            skin5,
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(
@@ -1427,6 +1467,7 @@ impl RenderBackend for VulkanBackend {
             let sphere_info = toon_image_info(3, toon_linear_sampler);
             let packed_id_info = toon_image_info(0, toon_nearest_sampler);
             let params_info = toon_image_info(4, toon_nearest_sampler);
+            let thickness_info = toon_image_info(5, toon_linear_sampler);
             let albedo_view = scene.materials[scene.meshes[mi].material]
                 .albedo_slot
                 .map(|slot| albedo_images[slot].view)
@@ -1468,6 +1509,7 @@ impl RenderBackend for VulkanBackend {
                 write(22, cis).image_info(&params_info),
                 write(23, ssbo).buffer_info(&planar_info),
                 write(24, ssbo).buffer_info(&toon_nrm_info),
+                write(25, cis).image_info(&thickness_info),
             ];
             // SAFETY: all referenced buffers/views are live
             // and owned by this scene.

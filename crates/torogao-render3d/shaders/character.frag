@@ -53,6 +53,25 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 toon7; // x: band window lo, y: band window hi,
                 // z: band view dependence (GAP-4),
                 // w: reserved
+    // Skin material extension (Vulkan shader assets
+    // V1), appended after the gap-fix fields; layout
+    // table in skin.rs (SkinSettings::uniforms).
+    vec4 skin0; // x: enabled, y: arousal, z: wetness,
+                // w: SSS wrap amount
+    vec4 skin1; // x: transmission strength,
+                // y: transmission distortion,
+                // z: transmission power,
+                // w: thickness constant
+    vec4 skin2; // xyz: transmission tint (linear),
+                // w: thickness source (0 constant,
+                // 1 map)
+    vec4 skin3; // x: flush strength, y: flush body
+                // weight, z: flush specular scale,
+                // w: wet specular boost
+    vec4 skin4; // xyz: flush colour (linear),
+                // w: wet albedo darkening
+    vec4 skin5; // xyz: drip direction (world, unit),
+                // w: drip strength
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -74,6 +93,10 @@ layout(set = 0, binding = 21) uniform sampler2D albedo_tex;
 // The per-ID parameter table (GAP-1/2/3/5 + hair
 // highlight colour), fetched by texelFetch in toon.glsl.
 layout(set = 0, binding = 22) uniform sampler2D toon_params_tex;
+// Skin thickness map (V1): UV1 space, R = thickness.
+// Bound always; sampled only when skin2.w selects the
+// map source.
+layout(set = 0, binding = 25) uniform sampler2D skin_thickness_tex;
 
 layout(push_constant) uniform Push {
     vec4 base_color;
@@ -88,6 +111,7 @@ layout(push_constant) uniform Push {
 
 #include "shade.glsl"
 #include "toon.glsl"
+#include "skinfx.glsl"
 
 layout(location = 0) in vec3 v_albedo;
 layout(location = 1) in vec3 v_normal;
@@ -146,6 +170,16 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         // then applies over it (GAP-5).
         albedo = prm.back_color;
     }
+    // Skin material extension (V1): the dynamic block
+    // applies to the skin classes only (0 body skin,
+    // 1 face); every other class renders untouched,
+    // and at the neutral block every term below is an
+    // exact identity (skinfx.glsl carries the proof
+    // obligations; the proving gate measures them).
+    bool skin_class = ts.id == 0 || ts.id == 1;
+    bool skin_on = u.skin0.x > 0.5 && skin_class;
+    float face_blush = 0.0;
+    float flush_mask = 0.0;
     float ndl_sun = dot(n, u.sun.xyz);
     float ramp_u = ndl_sun * 0.5 + 0.5;
     if (ts.id == 1) {
@@ -165,6 +199,7 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
             fuv.x = 1.0 - fuv.x;
         }
         vec4 sdf = texture(toon_face, fuv);
+        face_blush = sdf.g;
         float fdotl = dot(hf.xz, u.sun.xyz.xz);
         float sweep = 1.0 - (fdotl * 0.5 + 0.5);
         ramp_u = toon_face_lit(sdf.r, sweep, u.toon1.y);
@@ -173,6 +208,24 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         albedo = mix(albedo, u.toon4.xyz, sdf.g * u.toon4.w);
         albedo *= 1.0 - sdf.b * u.toon6.x;
         albedo = mix(albedo, u.toon5.xyz, sdf.a * u.toon5.w);
+    }
+    if (skin_on) {
+        // Arousal flush: the face flushes through its
+        // painted blush mask (captured above); body
+        // skin through the authored constant weight
+        // (skin3.y — chest/ears read it as authored).
+        flush_mask = ts.id == 1 ? face_blush : u.skin3.y;
+        albedo = mix(albedo, u.skin4.xyz,
+                     flush_mask * u.skin0.y * u.skin3.x);
+        // Wet darkening under the sheen: albedo scales
+        // down as wetness rises (identity at 0).
+        albedo *= 1.0 - u.skin4.w * u.skin0.z;
+        if (ts.id == 0) {
+            // SSS wrap, body skin only: the face's wrap
+            // is authored in its painted SDF, which
+            // already set ramp_u above.
+            ramp_u = skin_wrap_u(ndl_sun, u.skin0.w);
+        }
     }
     // Light-group reception (v2): this pixel's material
     // class may refuse a group; a refused group
@@ -214,12 +267,46 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     // recv_sun.
     float shaded_mask = 1.0 - smoothstep(0.35, 0.65, ramp_u);
     col += u.toon2.xyz * (shaded_mask * u.toon2.w * ts.ao) * recv_sun;
-    col += toon_spec(n, v, u.sun.xyz, ts.spec, ts.metal, albedo,
+    // Flush specular scale (V1): the toon model's
+    // roughness modulation — flushed skin's specular
+    // mask scales with arousal through the flush mask.
+    // Exactly 1.0 unless the skin block is live, so
+    // the two calls below are the pre-extension calls
+    // at the neutral block.
+    float spec_mask = ts.spec;
+    if (skin_on) {
+        spec_mask *= 1.0 + u.skin3.z * u.skin0.y * flush_mask;
+    }
+    col += toon_spec(n, v, u.sun.xyz, spec_mask, ts.metal, albedo,
                      prm.spec_exponent, prm.spec_tint)
         * (u.sun.w * shadow) * recv_sun;
-    col += toon_spec(n, v, u.fill.xyz, ts.spec, ts.metal, albedo,
+    col += toon_spec(n, v, u.fill.xyz, spec_mask, ts.metal, albedo,
                      prm.spec_exponent, prm.spec_tint)
         * u.fill.w * recv_fill;
+    if (skin_on) {
+        // SSS transmission (V1): light through thin
+        // skin toward the viewer. A sun term — it
+        // takes the sun term's mask, recv_sun, like
+        // the GAP-1 transition band above.
+        float thickness = u.skin2.w > 0.5
+            ? texture(skin_thickness_tex, v_uvs.zw).r
+            : u.skin1.w;
+        float trans = skin_transmission(v, u.sun.xyz, n,
+                                        u.skin1.y, u.skin1.z);
+        col += u.skin2.xyz
+            * (trans * thickness * u.skin1.x * u.sun.w
+                * shadow * ts.ao) * recv_sun;
+        // Sweat/wetness sheen (V1): one tight lobe per
+        // light over the skin's own specular, shaped
+        // by the drip convention (skinfx.glsl). Each
+        // light's lobe takes that light's mask.
+        float wet = u.skin0.z * u.skin3.w
+            * skin_flow_factor(n, u.skin5.xyz, u.skin5.w);
+        col += skin_wet_spec(n, v, u.sun.xyz, ts.spec)
+            * (wet * u.sun.w * shadow) * recv_sun;
+        col += skin_wet_spec(n, v, u.fill.xyz, ts.spec)
+            * (wet * u.fill.w) * recv_fill;
+    }
     // Rim (GAP-2): per-ID colour/size/smooth from the
     // parameter table; toon0.w stays the master strength.
     // Still gated by the terminator so it lives at the

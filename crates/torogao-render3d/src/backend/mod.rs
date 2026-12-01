@@ -147,6 +147,20 @@ pub struct PackedScene {
     /// half-Lambert + GGX path bit-identical. `pack_scene`
     /// leaves this `None`; a toon-aware caller fills it.
     pub toon: Option<ToonData>,
+    /// Skin material extension (Vulkan shader assets
+    /// V1): the dynamic skin parameter block for the
+    /// toon path (`crate::skin`). `pack_scene` leaves
+    /// the neutral default — disabled, every dynamic
+    /// value zero — which renders bit-identical to the
+    /// pre-extension frame; a skin-aware caller fills
+    /// it.
+    pub skin: crate::skin::SkinSettings,
+    /// Thickness map for the skin transmission term
+    /// (UV1 space, R = thickness), read when
+    /// `skin.thickness_source` is Map; `None` uploads a
+    /// white dummy (thickness 1) that the shader
+    /// samples only in Map mode.
+    pub skin_thickness_map: Option<ToonImage>,
     /// The model's base-colour textures (Family B v2),
     /// carried from the decoded GLB by `pack_scene`. Each
     /// mesh's material selects its texture through
@@ -422,6 +436,11 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         view_proj,
         view: scene.view.to_f32_cols(),
         toon: None,
+        // Skin extension (V1): pack_scene authors no
+        // skin block; the neutral default (disabled)
+        // is the pre-extension behaviour.
+        skin: crate::skin::SkinSettings::default(),
+        skin_thickness_map: None,
         albedos: model.albedos.clone(),
         sun: [
             scene.sun.to_light.x as f32,
