@@ -29,6 +29,7 @@ pub mod ops;
 pub mod palette;
 pub mod png_io;
 pub mod script;
+pub mod shared_style;
 pub mod stroke;
 pub mod tile;
 
@@ -44,5 +45,6 @@ pub use layer::{BlendMode, LayerId};
 pub use ops::{LayerPropsChange, Op, Rect, SplitPart};
 pub use palette::Palette;
 pub use script::SessionScript;
+pub use shared_style::{ResolvedShared, SharedStyleTable};
 pub use stroke::{Stamp, StampMode, StampStyle, StrokeParams, StrokeSample, build_stamp_run};
 pub use tile::{TILE_BYTES, TILE_PX};
