@@ -347,6 +347,63 @@ pub struct ToonSettings {
     /// full strength at every view angle, 1 = bands
     /// fade out facing the camera.
     pub band_view: f32,
+    /// Wet-cloth master parameter (V2 surface states):
+    /// 0 = dry — renders bit-identical to the pre-V2
+    /// model — 1 = fully wet where the waterline mask
+    /// is open.
+    pub wetness: f32,
+    /// Wet-region waterline in world metres (V2): the
+    /// cloth at and below this height is wet, the band
+    /// softened by `wet_softness_m`. The mask is
+    /// procedural data; no texture is consumed.
+    pub wet_waterline_m: f32,
+    /// Waterline band softness in metres (V2).
+    pub wet_softness_m: f32,
+    /// Wet-cloth transmission strength (V2): the gain
+    /// of the sun-through-cloth term.
+    pub wet_transmission: f32,
+    /// Wet specular exponent scale (V2): the per-ID
+    /// specular exponent is multiplied by this at full
+    /// wetness (the lobe tightens as cloth wets).
+    pub wet_spec_exponent_scale: f32,
+    /// Goosebump micro-normal amount (V2): 0 = off
+    /// (bit-identical), 1 = the full stated
+    /// perturbation of the shading normal.
+    pub goosebumps_amount: f32,
+    /// Goosebump field frequency in cells per metre of
+    /// world space (V2): the bump spacing is 1/scale
+    /// metres.
+    pub goosebumps_scale: f32,
+    /// Anisotropic hair sheen strength (V2): 0 = off,
+    /// 1 = the Kajiya-Kay lobe at full stated gain.
+    pub aniso_strength: f32,
+    /// Anisotropic highlight shift (V2): the strand is
+    /// offset by the shading normal times this before
+    /// the lobe is evaluated (tangent-offset units).
+    pub aniso_shift: f32,
+    /// Anisotropic lobe exponent scale (V2): multiplies
+    /// the per-ID specular exponent for the aniso lobe.
+    pub aniso_exponent_scale: f32,
+    /// Emissive accent colour (V2).
+    pub emissive_color: [f32; 3],
+    /// Emissive accent intensity (V2): 0 = off
+    /// (bit-identical).
+    pub emissive_intensity: f32,
+    /// Material ID the emissive accent applies to (V2);
+    /// negative = no class emits.
+    pub emissive_id: i32,
+    /// Emissive pulse amplitude (V2), 0..=1: the
+    /// intensity oscillates by this fraction of itself.
+    pub emissive_pulse_amplitude: f32,
+    /// Emissive pulse frequency in Hz (V2).
+    pub emissive_pulse_frequency_hz: f32,
+    /// Emissive pulse phase in cycles (V2).
+    pub emissive_pulse_phase: f32,
+    /// Scene time in seconds (V2): carried by the
+    /// render request as data; the pulse curve is
+    /// evaluated at this time. Never a wall clock, so
+    /// a fixed scene time renders identically.
+    pub scene_time_s: f32,
 }
 
 impl Default for ToonSettings {
@@ -379,6 +436,26 @@ impl Default for ToonSettings {
             band_window_lo: 0.15,
             band_window_hi: 0.95,
             band_view: 0.5,
+            // V2 surface states: every default is the
+            // identity, so a default scene renders
+            // bit-identical to the pre-V2 model.
+            wetness: 0.0,
+            wet_waterline_m: 0.0,
+            wet_softness_m: 0.05,
+            wet_transmission: 1.0,
+            wet_spec_exponent_scale: 2.0,
+            goosebumps_amount: 0.0,
+            goosebumps_scale: 300.0,
+            aniso_strength: 0.0,
+            aniso_shift: 0.0,
+            aniso_exponent_scale: 1.0,
+            emissive_color: [1.0, 1.0, 1.0],
+            emissive_intensity: 0.0,
+            emissive_id: -1,
+            emissive_pulse_amplitude: 0.0,
+            emissive_pulse_frequency_hz: 1.0,
+            emissive_pulse_phase: 0.0,
+            scene_time_s: 0.0,
         }
     }
 }
@@ -445,6 +522,52 @@ impl ToonSettings {
             || self.band_window_lo >= self.band_window_hi
         {
             return Err(bad("band_window"));
+        }
+        if !(0.0..=1.0).contains(&self.wetness) {
+            return Err(bad("wetness"));
+        }
+        if !(-10.0..=10.0).contains(&self.wet_waterline_m) {
+            return Err(bad("wet_waterline_m"));
+        }
+        if !(0.001..=2.0).contains(&self.wet_softness_m) {
+            return Err(bad("wet_softness_m"));
+        }
+        if !(0.0..=4.0).contains(&self.wet_transmission)
+            || !(1.0..=8.0).contains(&self.wet_spec_exponent_scale)
+        {
+            return Err(bad("wet transmission/spec scale"));
+        }
+        if !(0.0..=1.0).contains(&self.goosebumps_amount) {
+            return Err(bad("goosebumps_amount"));
+        }
+        if !(1.0..=4000.0).contains(&self.goosebumps_scale) {
+            return Err(bad("goosebumps_scale"));
+        }
+        if !(0.0..=1.0).contains(&self.aniso_strength) {
+            return Err(bad("aniso_strength"));
+        }
+        if !(-1.0..=1.0).contains(&self.aniso_shift)
+            || !(0.05..=8.0).contains(&self.aniso_exponent_scale)
+        {
+            return Err(bad("aniso shift/exponent scale"));
+        }
+        if self.emissive_color.iter().any(|v| !(0.0..=1.0).contains(v)) {
+            return Err(bad("emissive_color"));
+        }
+        if !(0.0..=16.0).contains(&self.emissive_intensity) {
+            return Err(bad("emissive_intensity"));
+        }
+        if !(-1..=15).contains(&self.emissive_id) {
+            return Err(bad("emissive_id"));
+        }
+        if !(0.0..=1.0).contains(&self.emissive_pulse_amplitude)
+            || !(0.0..=16.0).contains(&self.emissive_pulse_frequency_hz)
+            || !(-16.0..=16.0).contains(&self.emissive_pulse_phase)
+        {
+            return Err(bad("emissive pulse"));
+        }
+        if !(0.0..=1_000_000.0).contains(&self.scene_time_s) {
+            return Err(bad("scene_time_s"));
         }
         if self.head_joint >= 0 {
             for axis in [self.head_forward_local, self.head_right_local] {

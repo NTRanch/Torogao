@@ -72,6 +72,26 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
                 // w: wet albedo darkening
     vec4 skin5; // xyz: drip direction (world, unit),
                 // w: drip strength
+    // Surface states (V2, 2026-12-01), appended after
+    // the V1 skin extension: prefix-declaring shaders
+    // (set, depth, outline) stay legal, as with every
+    // extension above.
+    vec4 surf0; // x: wetness (0..1), y: wet waterline
+                // (world Y, m), z: wet band softness
+                // (m), w: wet transmission strength
+    vec4 surf1; // x: goosebumps amount (0..1),
+                // y: goosebumps scale (cells/m),
+                // z: aniso sheen strength, w: aniso
+                // highlight shift
+    vec4 surf2; // xyz: emissive colour, w: emissive
+                // intensity
+    vec4 surf3; // x: emissive pulse amplitude,
+                // y: emissive pulse frequency (Hz),
+                // z: emissive pulse phase (cycles),
+                // w: emissive material ID (-1 = none)
+    vec4 surf4; // x: scene time (s, render data),
+                // y: aniso exponent scale, z: wet
+                // spec exponent scale, w: reserved
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -147,6 +167,44 @@ float shadow_factor(vec3 world_pos, vec3 n) {
     return lit / 9.0;
 }
 
+// Strand direction for the anisotropic sheen (V2):
+// the world-space direction of increasing planar
+// along-length coordinate (TEXCOORD_2) when the mesh
+// carries it — the surface gradient of that
+// coordinate, by the unparametrized-surface
+// construction. Meshes without TEXCOORD_2 take the
+// stated fallback below: gravity-aligned strands.
+vec3 surf_strand_direction(vec3 n_geom) {
+    if (v_planar.z > 0.5) {
+        vec3 qx = dFdx(v_world_pos);
+        vec3 qy = dFdy(v_world_pos);
+        float sx = dFdx(v_planar.y);
+        float sy = dFdy(v_planar.y);
+        vec3 g = cross(qy, n_geom) * sx + cross(n_geom, qx) * sy;
+        float len = length(g);
+        if (len > 1e-8) {
+            return g / len;
+        }
+    }
+    // Fallback convention: gravity-aligned strands —
+    // world down projected onto the tangent plane.
+    // (The first version crossed the normal with the
+    // up axis, which lays strands horizontal on
+    // front-facing hair; the measured sheen response
+    // was ~5e-6 mean luminance, a lobe that almost
+    // never aligns. The projection keeps strands
+    // vertical on the face of the hair mass, where
+    // hair actually runs.) Degenerate at the crown,
+    // where down is parallel to the normal: cross
+    // with the x axis there.
+    vec3 d = vec3(0.0, -1.0, 0.0);
+    vec3 t = d - n_geom * dot(d, n_geom);
+    if (dot(t, t) < 1e-6) {
+        t = cross(n_geom, vec3(1.0, 0.0, 0.0));
+    }
+    return normalize(t);
+}
+
 // The toon model (toon.glsl carries the shared math).
 // The face SDF governs the SUN term and, per the Phase 1
 // render contract (2026-11-30), the face FILL term too:
@@ -180,6 +238,30 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     bool skin_on = u.skin0.x > 0.5 && skin_class;
     float face_blush = 0.0;
     float flush_mask = 0.0;
+    // Surface states (V2): wet cloth. The factor is
+    // zero for the face and hair classes and wherever
+    // the waterline mask closes; every use mixes from
+    // the pre-V2 value by this factor, so wetness 0
+    // (or a dry region) is bit-identical.
+    float wetf = 0.0;
+    if (u.surf0.x > 0.0 && ts.id != 1 && ts.id != 2) {
+        wetf = surf_wet_factor(v_world_pos.y, u.surf0.x, u.surf0.y,
+                              u.surf0.z);
+    }
+    // Wet cloth darkens (saturated fabric albedo).
+    albedo *= mix(1.0, 0.45, wetf);
+    // Wet cloth's specular tightens and strengthens:
+    // the per-ID exponent and mask, wet-scaled.
+    float spec_exp = prm.spec_exponent * mix(1.0, u.surf4.z, wetf);
+    float spec_mask = ts.spec * mix(1.0, 1.6, wetf);
+    // Goosebumps (V2): procedural micro-normal detail
+    // over skin and cloth — never the hair class, whose
+    // normal field is the sheen's input. Guarded, so
+    // amount 0 leaves the shading normal untouched.
+    if (u.surf1.x > 0.0 && ts.id != 2) {
+        n = surf_goosebump_normal(n, v_world_pos, u.surf1.x,
+                                  u.surf1.y);
+    }
     float ndl_sun = dot(n, u.sun.xyz);
     float ramp_u = ndl_sun * 0.5 + 0.5;
     if (ts.id == 1) {
@@ -269,19 +351,22 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     col += u.toon2.xyz * (shaded_mask * u.toon2.w * ts.ao) * recv_sun;
     // Flush specular scale (V1): the toon model's
     // roughness modulation — flushed skin's specular
-    // mask scales with arousal through the flush mask.
-    // Exactly 1.0 unless the skin block is live, so
-    // the two calls below are the pre-extension calls
-    // at the neutral block.
-    float spec_mask = ts.spec;
+    // mask scales with arousal through the flush
+    // mask. It modulates the one spec_mask the calls
+    // below consume (declared in the V2 block above,
+    // where the wet scale is applied); exactly 1.0
+    // unless the skin block is live, and the wet
+    // scale is exactly 1.0 at wetness 0, so at both
+    // neutral blocks the two calls below are the
+    // pre-extension calls.
     if (skin_on) {
         spec_mask *= 1.0 + u.skin3.z * u.skin0.y * flush_mask;
     }
     col += toon_spec(n, v, u.sun.xyz, spec_mask, ts.metal, albedo,
-                     prm.spec_exponent, prm.spec_tint)
+                     spec_exp, prm.spec_tint)
         * (u.sun.w * shadow) * recv_sun;
     col += toon_spec(n, v, u.fill.xyz, spec_mask, ts.metal, albedo,
-                     prm.spec_exponent, prm.spec_tint)
+                     spec_exp, prm.spec_tint)
         * u.fill.w * recv_fill;
     if (skin_on) {
         // SSS transmission (V1): light through thin
@@ -306,6 +391,23 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
             * (wet * u.sun.w * shadow) * recv_sun;
         col += skin_wet_spec(n, v, u.fill.xyz, ts.spec)
             * (wet * u.fill.w) * recv_fill;
+    }
+    // Wet-cloth transmission (V2): sun through wet
+    // cloth toward the camera. Transmission is a
+    // back-light phenomenon: the factor is the view
+    // direction's alignment with the sun direction
+    // reversed, clamped at the horizon — a front-lit
+    // surface transmits nothing, so the term can
+    // never lift a front-lit read (measured: a wrapped
+    // factor brightened the front-lit wet sweep,
+    // defeating the darkening response). It takes the
+    // sun term's reception mask; the shadow map is
+    // the front surface's, so it does not apply here.
+    if (wetf > 0.0) {
+        float through = pow(clamp(dot(v, -u.sun.xyz), 0.0, 1.0),
+                            2.0);
+        col += albedo * (through * wetf * u.surf0.w * u.sun.w
+            * ts.ao) * recv_sun;
     }
     // Rim (GAP-2): per-ID colour/size/smooth from the
     // parameter table; toon0.w stays the master strength.
@@ -343,6 +445,32 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
                 * (bands * prm.highlight_strength * ts.spec * view_term
                     * u.sun.w * shadow) * recv_sun;
         }
+        // Anisotropic sheen (V2): the Kajiya-Kay lobe
+        // over the strand field, beside the sphere-map
+        // sheen (which it does not replace). A sun
+        // highlight like the sheen, it takes the
+        // sheen's mask, recv_sun.
+        if (u.surf1.z > 0.0) {
+            vec3 strand = surf_strand_direction(n_geom);
+            float aniso = surf_hair_aniso(strand, n, u.sun.xyz, v,
+                                          spec_exp * u.surf4.y,
+                                          u.surf1.w);
+            col += prm.highlight_color
+                * (aniso * u.surf1.z * ts.spec * u.sun.w * shadow)
+                * recv_sun;
+        }
+    }
+    // Emissive accents (V2): a self-lit term for the
+    // one material class the settings name — lit
+    // accents (toy LEDs, glow trims). Self-lit: no
+    // light-group reception applies. The pulse is a
+    // curve carried as data, evaluated at the scene
+    // time (surf4.x), never a wall clock.
+    if (u.surf2.w > 0.0 && u.surf3.w > -0.5
+        && int(u.surf3.w + 0.5) == ts.id) {
+        float pulse = surf_pulse(u.surf3.x, u.surf3.y, u.surf3.z,
+                                 u.surf4.x);
+        col += u.surf2.xyz * (u.surf2.w * pulse);
     }
     return col;
 }

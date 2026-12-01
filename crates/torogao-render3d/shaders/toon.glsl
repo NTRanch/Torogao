@@ -194,3 +194,125 @@ vec3 toon_world_calibrate(vec3 rgb, float saturation, float value,
     }
     return base + vec3(v - cc);
 }
+
+// ----------------------------------------------------------------
+// Surface states (Vulkan shader assets V2, 2026-12-01):
+// wet cloth, goosebumps, anisotropic hair sheen and the
+// emissive pulse curve. Pure functions over parameters,
+// like everything in this chunk — character.frag owns
+// the uniform block and the orchestration, and set.frag
+// (which declares only the uniform prefix) keeps
+// compiling. Every effect is constructed so its zero
+// parameter reproduces the pre-V2 shading exactly:
+// additive terms scale by the parameter, multiplicative
+// terms mix from 1.0, and the normal perturbation is
+// guarded by the caller.
+
+// Wet-region factor: the wetness parameter gated by a
+// world-height waterline — full below
+// (waterline - softness), none above
+// (waterline + softness), smooth between. The
+// waterline is the wet-region mask as data (the
+// procedural form; no texture is consumed).
+float surf_wet_factor(float world_y, float wetness, float waterline,
+                      float softness) {
+    float band = 1.0 - smoothstep(waterline - softness,
+                                  waterline + softness, world_y);
+    return wetness * band;
+}
+
+// Integer lattice hash for the goosebump field: a pure
+// function of the lattice coordinate (no texture, no
+// clock), so the field is identical on every run of a
+// fixed adapter.
+float surf_hash(ivec3 p) {
+    uint n = uint(p.x) * 374761393u + uint(p.y) * 668265263u
+        + uint(p.z) * 1440662683u;
+    n = (n ^ (n >> 13)) * 1274126177u;
+    return float(n ^ (n >> 16)) / 4294967295.0;
+}
+
+// Trilinear value noise over the lattice hash.
+float surf_value_noise(vec3 x) {
+    ivec3 i = ivec3(floor(x));
+    vec3 f = fract(x);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    float c000 = surf_hash(i);
+    float c100 = surf_hash(i + ivec3(1, 0, 0));
+    float c010 = surf_hash(i + ivec3(0, 1, 0));
+    float c110 = surf_hash(i + ivec3(1, 1, 0));
+    float c001 = surf_hash(i + ivec3(0, 0, 1));
+    float c101 = surf_hash(i + ivec3(1, 0, 1));
+    float c011 = surf_hash(i + ivec3(0, 1, 1));
+    float c111 = surf_hash(i + ivec3(1, 1, 1));
+    return mix(mix(mix(c000, c100, u.x), mix(c010, c110, u.x), u.y),
+               mix(mix(c001, c101, u.x), mix(c011, c111, u.x), u.y),
+               u.z);
+}
+
+// The goosebump gradient's stated gain: at amount 1
+// the shading normal tilts by up to roughly this many
+// radians against the field gradient.
+const float SURF_GOOSEBUMP_GAIN = 1.5;
+
+// Goosebump normal perturbation: the shading normal is
+// pushed along the noise field's surface gradient by
+// `amount` (0..1). `scale` is the field frequency in
+// cells per metre of world space (the stated bump
+// spacing is 1/scale metres). The gradient is a
+// central difference over one cell. The caller guards
+// amount > 0, so amount = 0 never reaches the
+// normalize here and the unperturbed shading is
+// bit-identical.
+vec3 surf_goosebump_normal(vec3 n, vec3 world_pos, float amount,
+                           float scale) {
+    vec3 x = world_pos * scale;
+    float e = 0.5;
+    vec3 grad = vec3(
+        surf_value_noise(x + vec3(e, 0.0, 0.0))
+            - surf_value_noise(x - vec3(e, 0.0, 0.0)),
+        surf_value_noise(x + vec3(0.0, e, 0.0))
+            - surf_value_noise(x - vec3(0.0, e, 0.0)),
+        surf_value_noise(x + vec3(0.0, 0.0, e))
+            - surf_value_noise(x - vec3(0.0, 0.0, e)));
+    vec3 tangent_grad = grad - n * dot(grad, n);
+    return normalize(n + tangent_grad * (amount * SURF_GOOSEBUMP_GAIN));
+}
+
+// Kajiya-Kay anisotropic highlight: the half-vector's
+// sine against the strand tangent sets the lobe.
+// `shift` offsets the strand by the shading normal
+// before the lobe — the classic primary-highlight
+// shift, in tangent-offset units. The strand direction
+// source convention lives in character.frag
+// (surf_strand_direction).
+float surf_hair_aniso(vec3 strand, vec3 n, vec3 l, vec3 v,
+                      float exponent, float shift) {
+    vec3 t = normalize(strand + n * shift);
+    vec3 h = normalize(l + v);
+    float tdoth = dot(t, h);
+    float sinth = sqrt(max(0.0, 1.0 - tdoth * tdoth));
+    // Directional attenuation, sign-symmetric on
+    // purpose: a strand is an axis, not a direction —
+    // t and -t are the same strand. The first form
+    // used dot(t, l) unsigned, which strangled the
+    // lobe for the common case (downward strands, sun
+    // overhead: dot ~ -1, attenuation ~ 0; measured
+    // response +5e-6 mean luminance, highlight tail
+    // identical). abs() keeps the grazing fade
+    // (light across the axis) without the sign trap.
+    float atten = clamp(abs(dot(t, l)) * 0.5 + 0.5, 0.0, 1.0);
+    return pow(sinth, max(exponent, 1.0)) * atten;
+}
+
+// Emissive pulse: a sinusoid curve carried as data
+// (amplitude, frequency in Hz, phase in cycles),
+// evaluated at the scene time the render request
+// carries — never a wall clock, so a fixed scene time
+// renders identically on every run.
+float surf_pulse(float amplitude, float frequency_hz,
+                 float phase_cycles, float time_s) {
+    float s = sin(6.28318530718
+        * (frequency_hz * time_s + phase_cycles));
+    return max(1.0 + amplitude * s, 0.0);
+}
