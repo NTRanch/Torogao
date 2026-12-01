@@ -26,8 +26,8 @@
 //!   (Blender-stage), M4 export census, M5 twin-run
 //!   determinism. No gate, no ship.
 //!
-//! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
-//! driven through ComfyUI's API per the Owner's 2026-11-29
+//! Front ends: [`generate`] (torogao-owned TRELLIS.2 native
+//! runner, `trellis2-native/1`, per the Owner's 2026-11-29
 //! ruling), [`frameselect`] (video route 1: frames as view
 //! donors), [`photogrammetry`] (video route 2: Meshroom, rigid
 //! subjects only).
