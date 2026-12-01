@@ -24,6 +24,11 @@
 //!   definition, source artefact + sha256) produced by the cured
 //!   routes of the instrument-failure determination, via
 //!   `fill_measurement_evidence` (cups-evidence lane, 2026-12-01).
+//!   A later, stronger measurement supersedes an earlier one only
+//!   through the same verb carrying a `supersedes_measurement`
+//!   claim verified against the recorded read; the superseded
+//!   entries are annotated, never rewritten (cups-measured lane,
+//!   2026-12-01).
 //! - cup consumers: the bindings that consume a cup evidence
 //!   record — the physics spring profile and the lactation flow
 //!   rates — bind only through `fill_cup_bindings`, which checks
@@ -576,6 +581,21 @@ pub fn fill_measurement(name: &str) -> Result<Vec<String>, String> {
 /// (number), `instrument` (non-empty), `station` (non-empty),
 /// `source_artefact` (non-empty), `source_sha256` (64 lowercase
 /// hex). Optional: `note`, `governance`.
+///
+/// Supersession (cups-measured lane, 2026-12-01): a second
+/// measurement fill is refused by name UNLESS the new evidence
+/// carries a `supersedes_measurement` claim — `{grade, class,
+/// delta_cm}` naming the measurement it replaces — that verifies
+/// fail-closed against the cup the body currently carries
+/// (`check_cup_evidence`). On a verified claim, the prior
+/// measurement entries, and any binding or reconciliation entry
+/// whose recorded `cup_evidence` is exactly the superseded
+/// measurement, are annotated `superseded_by` (the ledger's
+/// historical-entry marker: history, carried not checked), and
+/// the new entries record the superseded cup verbatim as
+/// `prior_cup` — the chain stays append-only and auditable. An
+/// unbind entry is never annotated: its `cup_evidence` describes
+/// a no-grade state, never a measurement.
 pub fn fill_measurement_evidence(
     spec: &mut Value,
     pre_fill_hash: &str,
@@ -631,20 +651,30 @@ pub fn fill_measurement_evidence(
                 .to_string(),
         );
     }
-    if let Some(fills) = spec
+    let already_measured = spec
         .get(FILL_BLOCK)
         .and_then(|b| b.get("fills"))
         .and_then(|f| f.as_array())
-    {
-        if fills
-            .iter()
-            .any(|f| f["kind"].as_str() == Some("measurement"))
-        {
-            return Err(
-                "REFUSED: a measurement evidence fill is already recorded \
-                 in this spec"
-                    .to_string(),
-            );
+        .map(|fills| {
+            fills
+                .iter()
+                .any(|f| f["kind"].as_str() == Some("measurement"))
+        })
+        .unwrap_or(false);
+    let mut supersedes_claim: Option<Value> = None;
+    if already_measured {
+        match ev.get("supersedes_measurement") {
+            Some(claim) => {
+                // Fail-closed: the claim must name the cup the
+                // body currently carries, exactly.
+                check_cup_evidence(spec, claim)?;
+                supersedes_claim = Some(claim.clone());
+            }
+            None => {
+                return Err("REFUSED: a measurement evidence fill is already recorded \
+                     in this spec"
+                    .to_string());
+            }
         }
     }
     let bust = spec
@@ -678,6 +708,53 @@ pub fn fill_measurement_evidence(
     );
     bust.insert("cup".into(), Value::Object(cup));
     ensure_fill_block(spec, pre_fill_hash, lane, record);
+    if let Some(claim) = &supersedes_claim {
+        // Annotate the superseded history before appending the
+        // new entries: the prior measurement entries, and any
+        // binding / reconciliation entry that consumed exactly
+        // the superseded measurement.
+        let marker = json!({
+            "lane": lane,
+            "record": record,
+            "class": class,
+            "note": "superseded by a later measurement fill whose \
+                     supersedes_measurement claim verified against \
+                     the cup this entry recorded; this entry is \
+                     history, carried not checked",
+        });
+        let claim_delta = claim.get("delta_cm").and_then(|v| v.as_f64());
+        if let Some(fills) = spec
+            .get_mut(FILL_BLOCK)
+            .and_then(|b| b.get_mut("fills"))
+            .and_then(|f| f.as_array_mut())
+        {
+            for f in fills.iter_mut() {
+                let kind = f["kind"].as_str().unwrap_or("");
+                let annotate = match kind {
+                    "measurement" => true,
+                    "binding" | "reconciliation" => f
+                        .get("cup_evidence")
+                        .map(|ce| {
+                            let delta_match =
+                                match (ce.get("delta_cm").and_then(|v| v.as_f64()), claim_delta) {
+                                    (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+                                    _ => false,
+                                };
+                            ce.get("grade") == claim.get("grade")
+                                && ce.get("class") == claim.get("class")
+                                && delta_match
+                        })
+                        .unwrap_or(false),
+                    _ => false,
+                };
+                if annotate {
+                    if let Some(o) = f.as_object_mut() {
+                        o.insert("superseded_by".into(), marker.clone());
+                    }
+                }
+            }
+        }
+    }
     let mut names = Vec::new();
     for name in ["canon_cup", "bust_delta_measured"] {
         let mut entry = Map::new();
@@ -1493,6 +1570,7 @@ pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
         .unwrap_or("")
         .to_string();
     let fills = block["fills"].as_array().cloned().unwrap_or_default();
+    let mut measurement_restored = false;
     for f in &fills {
         let name = f["name"].as_str().unwrap_or("");
         match f["kind"].as_str().unwrap_or("") {
@@ -1514,16 +1592,24 @@ pub fn remove_fills(spec: &mut Value) -> Result<String, String> {
             "measurement" => {
                 // Restore the cup object the evidence fill replaced.
                 // Both measurement entries carry the same prior, so
-                // restoring from either is idempotent.
-                if let Some(prior) = f.get("prior_cup") {
-                    if let Some(bust) = spec
-                        .get_mut("bust_parametric")
-                        .and_then(|b| b.as_object_mut())
-                    {
-                        if prior.is_null() {
-                            bust.remove("cup");
-                        } else {
-                            bust.insert("cup".into(), prior.clone());
+                // restoring from either is idempotent. With a
+                // supersession chain (cups-measured lane), later
+                // entries' priors are the intermediate cups the
+                // chain passed through: only the FIRST measurement
+                // entry's prior is the pre-measurement cup, and
+                // only it restores — the chain unwinds in one pass.
+                if !measurement_restored {
+                    measurement_restored = true;
+                    if let Some(prior) = f.get("prior_cup") {
+                        if let Some(bust) = spec
+                            .get_mut("bust_parametric")
+                            .and_then(|b| b.as_object_mut())
+                        {
+                            if prior.is_null() {
+                                bust.remove("cup");
+                            } else {
+                                bust.insert("cup".into(), prior.clone());
+                            }
                         }
                     }
                 }
@@ -1847,6 +1933,126 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("already recorded"), "{err}");
+    }
+
+    fn measured_evidence_superseding() -> Value {
+        // The cure-A shape: a MEASURED evidence record whose
+        // supersedes_measurement claim names the ESTIMATED read
+        // the evidence() helper lands (grade B, delta 12.3).
+        json!({
+            "class": "MEASURED",
+            "grade": "B",
+            "delta_cm": 12.42,
+            "residual_cm": 0.03,
+            "instrument": "cure A (authored rings 24/18 on an L4 derivation)",
+            "station": "ring 24 (apex) / ring 18 (underbust), authored stations",
+            "source_artefact": "fill.blend",
+            "source_sha256": "b".repeat(64),
+            "supersedes_measurement": {
+                "grade": "B", "class": "ESTIMATED", "delta_cm": 12.3,
+            },
+        })
+    }
+
+    #[test]
+    fn measurement_supersession_lands_annotates_and_remove_restores() {
+        let mut spec = minted_spec();
+        let pristine = pyjson::dumps(&spec);
+        fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            evidence("ESTIMATED"),
+        )
+        .unwrap();
+        // Bind consumers at the ESTIMATED read, as the fold-in
+        // lane bound the real cast.
+        let bindings = json!({
+            "format": "torogao-canon-gap-cup-bindings/1",
+            "cup_evidence": {"grade": "B", "class": "ESTIMATED", "delta_cm": 12.3},
+            "spring_profile": {
+                "action": "bind",
+                "key": "at_cup_B_softness_0.5_firmness_0.5",
+                "profile": spring_profile_obj(),
+            },
+            "lactation_flow_binding": "bound at her cup (B): drip 0.0057 ml/s",
+        });
+        fill_cup_bindings(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, bindings).unwrap();
+        // Supersede with the MEASURED read.
+        let done = fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            measured_evidence_superseding(),
+        )
+        .unwrap();
+        assert_eq!(done, vec!["canon_cup", "bust_delta_measured"]);
+        assert_eq!(spec["bust_parametric"]["cup"]["class"], json!("MEASURED"));
+        assert_eq!(spec["bust_parametric"]["cup"]["delta_cm"], json!(12.42));
+        let fills = spec["canon_gap_fills"]["fills"].as_array().unwrap();
+        // The two ESTIMATED entries and the binding entry that
+        // consumed them are history now; the two new entries are
+        // not, and their prior is the superseded cup verbatim.
+        let meas: Vec<&Value> = fills
+            .iter()
+            .filter(|f| f["kind"] == json!("measurement"))
+            .collect();
+        assert_eq!(meas.len(), 4);
+        assert!(meas[0].get("superseded_by").is_some());
+        assert!(meas[1].get("superseded_by").is_some());
+        assert!(meas[2].get("superseded_by").is_none());
+        assert_eq!(meas[2]["prior_cup"]["class"], json!("ESTIMATED"));
+        let bind = fills
+            .iter()
+            .find(|f| f["kind"] == json!("binding"))
+            .unwrap();
+        assert!(bind.get("superseded_by").is_some());
+        // MEASURED closes the census gaps.
+        let s = surface();
+        let c = census(Some(&spec), None, &s);
+        assert!(
+            !c["gaps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|g| g["kind"] == json!("measurement"))
+        );
+        // The whole chain unwinds to the pre-fill bytes.
+        remove_fills(&mut spec).unwrap();
+        assert_eq!(pyjson::dumps(&spec), pristine);
+    }
+
+    #[test]
+    fn measurement_supersession_refuses_unclaimed_or_misclaimed() {
+        let mut spec = minted_spec();
+        fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            evidence("ESTIMATED"),
+        )
+        .unwrap();
+        // No claim: the standing refusal, verbatim behaviour.
+        let err = fill_measurement_evidence(
+            &mut spec,
+            "00",
+            DEFAULT_LANE,
+            DEFAULT_RECORD,
+            evidence("MEASURED"),
+        )
+        .unwrap_err();
+        assert!(err.contains("already recorded"), "{err}");
+        // A claim that misnames the recorded read refuses by name.
+        let mut ev = measured_evidence_superseding();
+        ev["supersedes_measurement"]["delta_cm"] = json!(99.9);
+        let err = fill_measurement_evidence(&mut spec, "00", DEFAULT_LANE, DEFAULT_RECORD, ev)
+            .unwrap_err();
+        assert!(err.contains("contradicts"), "{err}");
+        // Nothing landed from either refusal.
+        assert_eq!(spec["bust_parametric"]["cup"]["class"], json!("ESTIMATED"));
     }
 
     fn minted_spec() -> Value {
