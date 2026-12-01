@@ -11,8 +11,8 @@ use candle::Device;
 use serde::Serialize;
 use torogao_gen::pipeline::write_png;
 use torogao_gen::{
-    CnType, ConditioningAssets, ConditioningSpec, ControlSpec, GenParams, IpSpec, LoadReport,
-    LoraSpec, SamplerKind, SchedulerKind, SdxlModel,
+    CnType, ConditioningAssets, ConditioningSpec, ControlSpec, GenParams, Img2ImgParams, IpSpec,
+    LoadReport, LoraSpec, SamplerKind, SchedulerKind, SdxlModel,
 };
 
 /// The D-865 run record written beside every output.
@@ -37,6 +37,9 @@ struct RunRecord {
     /// Stage 2 conditioning provenance (D-936); null on
     /// unconditioned (Stage 1) runs.
     conditioning: Option<torogao_gen::conditioning::ConditioningRecord>,
+    /// Img2img provenance (Lane A, R-2); null on runs
+    /// that were not img2img.
+    img2img: Option<torogao_gen::Img2ImgRecord>,
     /// Map-based load provenance (single-file checkpoint
     /// or LoRA merge); null on the Stage 1 layout path.
     load: Option<LoadReport>,
@@ -76,7 +79,7 @@ fn main() -> ExitCode {
         (w, Some(o), Some(r), Some(i)) => (w, o, r, i),
         _ => {
             eprintln!(
-                "usage: torogao-gen-proof (--weights DIR | --checkpoint FILE [--tokenizers DIR]) --out PNG --record JSON --run-id ID [--prompt S] [--negative S] [--seed N] [--steps N] [--sampler dpmpp_2m|euler_ancestral] [--scheduler karras|normal] [--cfg F] [--width N] [--height N] [--lora FILE[@WEIGHT]]... [--controlnet F --pose PNG [--cn-strength F] [--cn-type T] [--cn-start F] [--cn-end F]] [--ipadapter F --clip-vision F --reference PNG [--ip-scale F]]"
+                "usage: torogao-gen-proof (--weights DIR | --checkpoint FILE [--tokenizers DIR]) --out PNG --record JSON --run-id ID [--prompt S] [--negative S] [--seed N] [--steps N] [--sampler dpmpp_2m|euler_ancestral] [--scheduler karras|normal] [--cfg F] [--width N] [--height N] [--lora FILE[@WEIGHT]]... [--controlnet F --pose PNG [--cn-strength F] [--cn-type T] [--cn-start F] [--cn-end F]] [--ipadapter F --clip-vision F --reference PNG [--ip-scale F]] [--init PNG [--strength F]]"
             );
             return ExitCode::from(2);
         }
@@ -218,6 +221,18 @@ fn main() -> ExitCode {
             .and_then(|v| v.parse().ok())
             .unwrap_or(1024),
     };
+    // Img2img flags (Lane A, R-2): --init names the init
+    // image; --strength is the nudge lever (default 0.5,
+    // the edit route's own default denoise). The output
+    // size is the init image's size.
+    let init = arg(&args, "--init");
+    let strength: f32 = arg(&args, "--strength")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.5);
+    if init.is_some() && spec.is_some() {
+        eprintln!("--init (img2img) does not combine with conditioning flags in the proof driver");
+        return ExitCode::from(2);
+    }
     let device = match Device::new_cuda(0) {
         Ok(d) => d,
         Err(e) => {
@@ -252,12 +267,33 @@ fn main() -> ExitCode {
                 });
             }
         };
-        let img = match spec {
-            Some(spec) => {
+        let img = match (spec, &init) {
+            (Some(spec), _) => {
                 let assets = ConditioningAssets::load(&spec, params.width, params.height, &device)?;
                 model.generate_conditioned(&params, assets)?
             }
-            None => model.generate(&params)?,
+            (None, Some(init_path)) => {
+                let init_img = image::open(init_path).map_err(|e| {
+                    torogao_gen::GenError::Image {
+                        detail: format!("cannot decode init image {init_path}: {e}"),
+                    }
+                })?;
+                let ip = Img2ImgParams {
+                    prompt: params.prompt.clone(),
+                    negative: params.negative.clone(),
+                    seed: params.seed,
+                    steps: params.steps,
+                    sampler: params.sampler,
+                    scheduler: params.scheduler,
+                    cfg: params.cfg,
+                    init_width: init_img.width(),
+                    init_height: init_img.height(),
+                    init_rgb: init_img.to_rgb8().into_raw(),
+                    strength,
+                };
+                model.generate_img2img(&ip)?
+            }
+            (None, None) => model.generate(&params)?,
         };
         write_png(&img, &PathBuf::from(&out))?;
         let record = RunRecord {
@@ -284,9 +320,11 @@ fn main() -> ExitCode {
             scheduler: params.scheduler.name().to_string(),
             steps: params.steps,
             cfg: params.cfg,
-            width: params.width,
-            height: params.height,
-            pipe: if conditioned {
+            width: img.width,
+            height: img.height,
+            pipe: if init.is_some() {
+                "torogao-gen img2img (R-2 lane A)"
+            } else if conditioned {
                 "torogao-gen stage2 (D-936)"
             } else {
                 "torogao-gen stage1 (D-867)"
@@ -296,6 +334,7 @@ fn main() -> ExitCode {
             noise_sha256: img.noise_sha256.clone(),
             elapsed_ms: img.elapsed_ms,
             conditioning: img.conditioning.clone(),
+            img2img: img.img2img.clone(),
             load: model.load_report.clone(),
         };
         let json =

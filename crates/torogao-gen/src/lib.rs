@@ -37,6 +37,9 @@ pub mod text;
 pub use conditioning::{CnType, ConditioningSpec, ControlSpec, IpSpec};
 pub use error::{GenError, Result};
 pub use lora::LoraSpec;
-pub use pipeline::{ConditioningAssets, GenParams, GeneratedImage, LoadReport, SdxlModel};
+pub use pipeline::{
+    ConditioningAssets, GenParams, GeneratedImage, Img2ImgParams, Img2ImgRecord, LoadReport,
+    SdxlModel,
+};
 pub use sampler::SamplerKind;
 pub use schedule::SchedulerKind;

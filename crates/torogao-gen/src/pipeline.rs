@@ -122,6 +122,142 @@ impl GenParams {
     }
 }
 
+/// One img2img request (Lane A, R-2 — the wai img2img
+/// nudge, native): the `GenParams` fields plus the init
+/// image and the strength lever. The output size is the
+/// init image's size; there is deliberately no separate
+/// width/height for the two to disagree about. This is a
+/// nudge path — global texture/finish re-rolls of an
+/// existing image — not an edit path: the route failed
+/// its edit proof historically and is labelled nudge-only.
+#[derive(Debug, Clone)]
+pub struct Img2ImgParams {
+    /// The positive prompt.
+    pub prompt: String,
+    /// The negative prompt (may be empty).
+    pub negative: String,
+    /// Seed for the counter-based noise stream.
+    pub seed: u64,
+    /// Sampler steps (the steps actually walked; the
+    /// ladder they are cut from is longer — see
+    /// `SchedulerKind::ladder_img2img`).
+    pub steps: usize,
+    /// Which sampler walks the ladder.
+    pub sampler: SamplerKind,
+    /// Which ladder the sampler walks.
+    pub scheduler: SchedulerKind,
+    /// Classifier-free guidance scale.
+    pub cfg: f32,
+    /// Init image pixels, packed RGB row-major,
+    /// `init_width * init_height * 3` bytes.
+    pub init_rgb: Vec<u8>,
+    /// Init image width in pixels (multiple of 8).
+    pub init_width: u32,
+    /// Init image height in pixels (multiple of 8).
+    pub init_height: u32,
+    /// The nudge lever, in [0, 1]: 0 returns the init
+    /// image pixel-for-pixel, 1 walks the full ladder
+    /// from pure noise scaled onto the init latent (the
+    /// oracle's denoise semantics). Between, the ladder
+    /// truncates and the init latent shows through in
+    /// proportion.
+    pub strength: f32,
+}
+
+impl Img2ImgParams {
+    /// The equivalent txt2img request (output size =
+    /// init size), for the shared validation and the
+    /// shared generation core.
+    fn gen_params(&self) -> GenParams {
+        GenParams {
+            prompt: self.prompt.clone(),
+            negative: self.negative.clone(),
+            seed: self.seed,
+            steps: self.steps,
+            sampler: self.sampler,
+            scheduler: self.scheduler,
+            cfg: self.cfg,
+            width: self.init_width,
+            height: self.init_height,
+        }
+    }
+
+    /// Check the request against the limits module,
+    /// before any allocation or GPU work.
+    ///
+    /// # Errors
+    /// Returns `gen_limit` naming the first violated
+    /// bound, or `gen_image` when the init buffer does
+    /// not match the declared dimensions.
+    pub fn validate(&self) -> Result<()> {
+        self.gen_params().validate()?;
+        if !self.strength.is_finite() || !(0.0..=1.0).contains(&self.strength) {
+            return Err(GenError::Limit {
+                field: "strength",
+                detail: format!("{} not in [0, 1]", self.strength),
+            });
+        }
+        if self.strength > 0.0 {
+            // The oracle builds its ladder at
+            // int(steps / strength) steps; bound that
+            // allocation by name before it happens.
+            let total = (f64::from(self.steps as u32) / f64::from(self.strength)) as usize;
+            if total > limits::IMG2IMG_TOTAL_STEPS_MAX {
+                return Err(GenError::Limit {
+                    field: "strength",
+                    detail: format!(
+                        "strength {} at {} steps implies a {}-step ladder, over the {} bound",
+                        self.strength,
+                        self.steps,
+                        total,
+                        limits::IMG2IMG_TOTAL_STEPS_MAX
+                    ),
+                });
+            }
+        }
+        let expect = self.init_width as usize * self.init_height as usize * 3;
+        if self.init_rgb.len() != expect {
+            return Err(GenError::Image {
+                detail: format!(
+                    "init buffer is {} bytes; {}x{} RGB needs {expect}",
+                    self.init_rgb.len(),
+                    self.init_width,
+                    self.init_height
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    /// SHA-256 of the init pixel buffer (provenance).
+    fn init_sha256(&self) -> String {
+        sha256_hex(&self.init_rgb)
+    }
+}
+
+/// Provenance of an img2img run (Lane A, R-2); `None` on
+/// a `GeneratedImage` exactly when the run was not
+/// img2img.
+#[derive(Debug, Clone, Serialize)]
+pub struct Img2ImgRecord {
+    /// The caller-specified strength the run walked.
+    pub strength: f32,
+    /// SHA-256 of the init pixel buffer.
+    pub init_sha256: String,
+    /// First sigma of the truncated ladder — the noise
+    /// level the init latent was raised to. 0.0 on the
+    /// identity path (no ladder was walked).
+    pub start_sigma: f64,
+    /// Length of the ladder the truncated ladder was
+    /// cut from (`int(steps / strength)`, or `steps`
+    /// itself at full strength / on the identity path).
+    pub ladder_steps: usize,
+    /// True exactly when strength was 0 and the run
+    /// returned the init pixels untouched: no encode,
+    /// no noise, no sampling.
+    pub identity: bool,
+}
+
 /// A generated image plus the facts its run record needs.
 #[derive(Debug)]
 pub struct GeneratedImage {
@@ -139,6 +275,9 @@ pub struct GeneratedImage {
     /// Stage 2 conditioning provenance (D-936); `None`
     /// exactly when the run was unconditioned (Stage 1).
     pub conditioning: Option<ConditioningRecord>,
+    /// Img2img provenance (Lane A, R-2); `None` exactly
+    /// when the run was not img2img.
+    pub img2img: Option<Img2ImgRecord>,
 }
 
 /// Loaded Stage 2 conditioning assets (D-936), built from
@@ -259,6 +398,16 @@ impl ConditioningAssets {
     }
 }
 
+/// An img2img run's starting point, prepared by
+/// `generate_img2img` before the shared core runs: the
+/// init image's latent (already in the pipeline's
+/// scaled convention) plus the record facts.
+struct Img2ImgStart {
+    latent: Tensor,
+    strength: f32,
+    init_sha256: String,
+}
+
 /// Where the UNet weights come from at generate time.
 enum UnetSource {
     /// A converted-layout directory; the UNet file is
@@ -285,7 +434,7 @@ pub struct LoadReport {
 /// The loaded SDXL model set.
 pub struct SdxlModel {
     unet_source: UnetSource,
-    vae: sd::vae::AutoEncoderKL,
+    vae: crate::sd::vae::AutoEncoderKL,
     clip: sd::clip::ClipTextTransformer,
     clip2: sd::clip::ClipTextTransformer,
     text_projection: Tensor,
@@ -295,6 +444,27 @@ pub struct SdxlModel {
     schedule: Schedule,
     /// Load provenance for map-based loads.
     pub load_report: Option<LoadReport>,
+}
+
+/// The SDXL VAE configuration, as candle's own
+/// `sdxl()` constructor sets it (its `autoencoder`
+/// field is not public, so the values are restated
+/// here; the parity gates judge them).
+fn vae_config() -> crate::sd::vae::AutoEncoderKLConfig {
+    crate::sd::vae::AutoEncoderKLConfig {
+        block_out_channels: vec![128, 256, 512, 512],
+        layers_per_block: 2,
+        latent_channels: 4,
+        norm_num_groups: 32,
+        use_quant_conv: true,
+        use_post_quant_conv: true,
+    }
+}
+
+/// SHA-256 of a byte buffer, lowercase hex.
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(bytes))
 }
 
 /// Repeat a `(1, S, D)` context `times` along the
@@ -341,8 +511,14 @@ impl SdxlModel {
                 })
             }
         };
-        let vae = cfg
-            .build_vae(path("vae.safetensors")?, device, DType::F32)
+        let vae_path = path("vae.safetensors")?;
+        // SAFETY: read-only weights mapping, as in `load_tensor`.
+        #[allow(unsafe_code)]
+        let vae_vb = unsafe {
+            VarBuilder::from_mmaped_safetensors(&[&vae_path], DType::F32, device)
+        }
+        .map_err(GenError::from)?;
+        let vae = crate::sd::vae::AutoEncoderKL::new(vae_vb, 3, 3, vae_config())
             .map_err(GenError::from)?;
         // Residency discipline: the text encoders live on
         // CPU. Encoding 77 tokens costs milliseconds and
@@ -468,23 +644,11 @@ impl SdxlModel {
             lora_reports.push(merged);
         }
         let cfg = sd::StableDiffusionConfig::sdxl(None, None, None);
-        // The SDXL VAE configuration, as candle's own
-        // `sdxl()` constructor sets it (its `autoencoder`
-        // field is not public, so the values are restated
-        // here; the parity gates judge them).
-        let vae_cfg = sd::vae::AutoEncoderKLConfig {
-            block_out_channels: vec![128, 256, 512, 512],
-            layers_per_block: 2,
-            latent_channels: 4,
-            norm_num_groups: 32,
-            use_quant_conv: true,
-            use_post_quant_conv: true,
-        };
-        let vae = sd::vae::AutoEncoderKL::new(
+        let vae = crate::sd::vae::AutoEncoderKL::new(
             VarBuilder::from_tensors(maps.vae, DType::F32, device),
             3,
             3,
-            vae_cfg,
+            vae_config(),
         )
         .map_err(GenError::from)?;
         let cpu = Device::Cpu;
@@ -747,7 +911,76 @@ impl SdxlModel {
     /// Returns limit, tokenizer, and tensor errors typed by
     /// the crate error enum.
     pub fn generate(&self, params: &GenParams) -> Result<GeneratedImage> {
-        self.generate_inner(params, None)
+        self.generate_inner(params, None, None)
+    }
+
+    /// Generate one image by img2img (Lane A, R-2): the
+    /// init image is VAE-encoded to latents, noise is
+    /// added at the first sigma of the strength-truncated
+    /// ladder (the oracle's `noise_scaling` rule), and
+    /// the existing samplers denoise from there.
+    /// Strength 0 is the identity: the init pixels are
+    /// returned untouched, with no encode, noise, or
+    /// sampling — the zero end of the lever means "no
+    /// nudge", exactly.
+    ///
+    /// # Errors
+    /// Returns the same typed errors as `generate`, plus
+    /// `gen_limit` on an out-of-range strength and
+    /// `gen_image` on an init buffer that does not match
+    /// its declared dimensions.
+    pub fn generate_img2img(&self, params: &Img2ImgParams) -> Result<GeneratedImage> {
+        params.validate()?;
+        if params.strength == 0.0 {
+            let started = std::time::Instant::now();
+            return Ok(GeneratedImage {
+                rgb: params.init_rgb.clone(),
+                width: params.init_width,
+                height: params.init_height,
+                elapsed_ms: started.elapsed().as_millis() as u64,
+                // No noise buffer exists on this path;
+                // the hash of the empty buffer says so.
+                noise_sha256: sha256_hex(&[]),
+                conditioning: None,
+                img2img: Some(Img2ImgRecord {
+                    strength: 0.0,
+                    init_sha256: params.init_sha256(),
+                    start_sigma: 0.0,
+                    ladder_steps: params.steps,
+                    identity: true,
+                }),
+            });
+        }
+        let latent = self.encode_init(params)?;
+        let start = Img2ImgStart {
+            latent,
+            strength: params.strength,
+            init_sha256: params.init_sha256(),
+        };
+        self.generate_inner(&params.gen_params(), None, Some(start))
+    }
+
+    /// VAE-encode an init image into the pipeline's
+    /// latent convention: the posterior mean, scaled by
+    /// `VAE_SCALE` — the exact inverse of the decode
+    /// step's division. The mean, not a posterior sample:
+    /// the run's only noise is the seeded counter stream,
+    /// which is what keeps img2img twin-run deterministic
+    /// (upstream candle exposes no seedable sample; the
+    /// vendored VAE's `mean` accessor exists for this).
+    fn encode_init(&self, params: &Img2ImgParams) -> Result<Tensor> {
+        let (w, h) = (params.init_width as usize, params.init_height as usize);
+        let px: Vec<f32> = params
+            .init_rgb
+            .iter()
+            .map(|v| f32::from(*v) / 127.5 - 1.0)
+            .collect();
+        let t = Tensor::from_vec(px, (1, h, w, 3), &Device::Cpu)?
+            .permute((0, 3, 1, 2))?
+            .to_device(&self.device)?
+            .to_dtype(DType::F32)?;
+        let dist = self.vae.encode(&t)?;
+        Ok((dist.mean().clone() * VAE_SCALE)?)
     }
 
     /// Generate one image with Stage 2 conditioning
@@ -764,13 +997,14 @@ impl SdxlModel {
         params: &GenParams,
         assets: ConditioningAssets,
     ) -> Result<GeneratedImage> {
-        self.generate_inner(params, Some(assets))
+        self.generate_inner(params, Some(assets), None)
     }
 
     fn generate_inner(
         &self,
         params: &GenParams,
         assets: Option<ConditioningAssets>,
+        img2img: Option<Img2ImgStart>,
     ) -> Result<GeneratedImage> {
         params.validate()?;
         let started = std::time::Instant::now();
@@ -847,8 +1081,34 @@ impl SdxlModel {
         }
         let noise_sha256 = format!("{:x}", hasher.finalize());
         let noise_t = Tensor::from_vec(noise, (1, 4, lh, lw), &Device::Cpu)?.to_device(dev)?;
-        let sigmas = params.scheduler.ladder(&self.schedule, params.steps);
-        let x0_latent = (noise_t * sigmas[0])?;
+        // Img2img (Lane A, R-2): the ladder truncates by
+        // strength and the walk starts from the init
+        // latent raised by noise at its first sigma —
+        // the oracle's `noise_scaling` (latent + noise *
+        // sigma). Unconditioned txt2img keeps the plain
+        // ladder and the pure-noise start, byte for byte.
+        let (sigmas, img2img_record) = match &img2img {
+            Some(start) => {
+                let (sigmas, total) = params.scheduler.ladder_img2img(
+                    &self.schedule,
+                    params.steps,
+                    f64::from(start.strength),
+                );
+                let record = Img2ImgRecord {
+                    strength: start.strength,
+                    init_sha256: start.init_sha256.clone(),
+                    start_sigma: sigmas[0],
+                    ladder_steps: total,
+                    identity: false,
+                };
+                (sigmas, Some(record))
+            }
+            None => (params.scheduler.ladder(&self.schedule, params.steps), None),
+        };
+        let x0_latent = match &img2img {
+            Some(start) => (&start.latent + &(noise_t * sigmas[0])?)?,
+            None => (noise_t * sigmas[0])?,
+        };
         let context_ref = &context;
         let added_ref = &added;
         let schedule = &self.schedule;
@@ -949,6 +1209,7 @@ impl SdxlModel {
             elapsed_ms: started.elapsed().as_millis() as u64,
             noise_sha256,
             conditioning: record,
+            img2img: img2img_record,
         })
     }
 }
@@ -1132,6 +1393,204 @@ mod battery {
              grad {grad:.3} (floor {GRAD_FLOOR}) — the D-976 collapsed Prima plates \
              measured std_min <= 28.57; a miss here means long-prompt conditioning \
              regressed"
+        );
+    }
+}
+
+#[cfg(test)]
+mod img2img_tests {
+    //! Lane A (R-2) img2img gates. The CPU half is the
+    //! validation suite below — it runs in the default
+    //! `cargo test`. The GPU half is the battery at the
+    //! bottom, in the Stage 1/2 battery's own shape:
+    //! `cargo test -p torogao-gen --release -- --ignored`
+    //! with `TOROGAO_GEN_TEST_CKPT` (single-file SDXL
+    //! checkpoint), `TOROGAO_GEN_TEST_TOK` (tokenizer
+    //! dir), and `TOROGAO_GEN_TEST_OUT` set.
+    use super::*;
+
+    fn params(strength: f32) -> Img2ImgParams {
+        Img2ImgParams {
+            prompt: "nudge".to_string(),
+            negative: String::new(),
+            seed: 2701,
+            steps: 28,
+            sampler: SamplerKind::EulerAncestral,
+            scheduler: SchedulerKind::Karras,
+            cfg: 6.0,
+            init_rgb: vec![0u8; 64 * 64 * 3],
+            init_width: 64,
+            init_height: 64,
+            strength,
+        }
+    }
+
+    #[test]
+    fn strength_bounds_are_enforced_by_name() {
+        // Validation half: the endpoints of the lever
+        // are accepted.
+        assert!(params(0.0).validate().is_ok());
+        assert!(params(1.0).validate().is_ok());
+        assert!(params(0.5).validate().is_ok());
+        // Adversarial half: outside the lever, and the
+        // non-finite values a caller's float math can
+        // produce, are refused as gen_limit(strength).
+        for bad in [-0.25, 1.5, f32::NAN, f32::INFINITY] {
+            let err = params(bad).validate().err();
+            assert!(
+                matches!(err, Some(GenError::Limit { field: "strength", .. })),
+                "strength {bad} gave {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn implied_ladder_is_bounded_by_name() {
+        // strength 0.001 at 60 steps implies a 60_000-step
+        // ladder: refused before any allocation.
+        let mut p = params(0.001);
+        p.steps = 60;
+        let err = p.validate().err();
+        assert!(matches!(err, Some(GenError::Limit { field: "strength", .. })));
+    }
+
+    #[test]
+    fn init_buffer_must_match_declared_dimensions() {
+        let mut p = params(0.5);
+        p.init_rgb.truncate(100);
+        let err = p.validate().err();
+        assert!(matches!(err, Some(GenError::Image { .. })), "{err:?}");
+    }
+
+    #[test]
+    fn init_dimensions_follow_the_genparams_bounds() {
+        // 63 is not a multiple of 8: the shared
+        // GenParams validation refuses it as width.
+        let mut p = params(0.5);
+        p.init_width = 63;
+        p.init_rgb = vec![0u8; 63 * 64 * 3];
+        let err = p.validate().err();
+        assert!(matches!(err, Some(GenError::Limit { field: "width", .. })));
+    }
+
+    /// A deterministic synthetic init image: a smooth
+    /// gradient plus hard-edged blocks, so the VAE sees
+    /// both low- and high-frequency content.
+    fn synthetic_init(width: u32, height: u32) -> Vec<u8> {
+        let mut rgb = Vec::with_capacity((width * height * 3) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let block = if (x / 64 + y / 64) % 2 == 0 { 40u8 } else { 0u8 };
+                rgb.push(((x * 255 / width.max(1)) as u8).saturating_add(block));
+                rgb.push(((y * 255 / height.max(1)) as u8).saturating_add(block));
+                rgb.push(128u8.saturating_add(block));
+            }
+        }
+        rgb
+    }
+
+    /// Mean absolute per-channel pixel delta between two
+    /// same-sized RGB buffers — the battery's one
+    /// distance measure, stated once here.
+    fn mean_abs_delta(a: &[u8], b: &[u8]) -> f64 {
+        assert_eq!(a.len(), b.len());
+        let sum: u64 = a
+            .iter()
+            .zip(b.iter())
+            .map(|(x, y)| u64::from(x.abs_diff(*y)))
+            .sum();
+        sum as f64 / a.len() as f64
+    }
+
+    fn battery_model() -> SdxlModel {
+        let ckpt = std::env::var("TOROGAO_GEN_TEST_CKPT")
+            .expect("TOROGAO_GEN_TEST_CKPT must name the single-file checkpoint");
+        let tok = std::env::var("TOROGAO_GEN_TEST_TOK")
+            .expect("TOROGAO_GEN_TEST_TOK must name the tokenizer dir");
+        let device = Device::new_cuda(0).expect("CUDA device 0");
+        SdxlModel::load_single_file(Path::new(&ckpt), Path::new(&tok), &device, &[])
+            .expect("load checkpoint")
+    }
+
+    fn battery_params(init_rgb: Vec<u8>, strength: f32) -> Img2ImgParams {
+        Img2ImgParams {
+            prompt: "masterpiece, best quality, 1girl, solo, standing, full body"
+                .to_string(),
+            negative: "lowres, bad anatomy, bad hands, worst quality, low quality, \
+                       blurry, deformed, extra fingers, missing fingers"
+                .to_string(),
+            seed: 2701,
+            steps: 28,
+            sampler: SamplerKind::EulerAncestral,
+            scheduler: SchedulerKind::Karras,
+            cfg: 6.0,
+            init_rgb,
+            init_width: 512,
+            init_height: 512,
+            strength,
+        }
+    }
+
+    #[test]
+    #[ignore = "GPU battery: needs the A6000 lane and TOROGAO_GEN_TEST_CKPT/TOK/OUT"]
+    fn battery_img2img_strength_zero_is_identity() {
+        // Positive control: the zero end of the lever
+        // returns the init image pixel-for-pixel.
+        let model = battery_model();
+        let init = synthetic_init(512, 512);
+        let out = model
+            .generate_img2img(&battery_params(init.clone(), 0.0))
+            .expect("img2img at strength 0");
+        assert_eq!(out.rgb, init, "strength 0 must be the identity");
+        let record = out.img2img.expect("img2img record");
+        assert!(record.identity);
+        assert_eq!(record.start_sigma, 0.0);
+    }
+
+    #[test]
+    #[ignore = "GPU battery: needs the A6000 lane and TOROGAO_GEN_TEST_CKPT/TOK/OUT"]
+    fn battery_img2img_determinism_and_monotonic_distance() {
+        let out_dir = std::env::var("TOROGAO_GEN_TEST_OUT")
+            .expect("TOROGAO_GEN_TEST_OUT must name the record output dir");
+        let out_dir = PathBuf::from(out_dir);
+        std::fs::create_dir_all(&out_dir).expect("create out dir");
+        let model = battery_model();
+        let init = synthetic_init(512, 512);
+        // Twin-run determinism at strength 0.5: same
+        // inputs + seed, byte-identical pixels and PNG.
+        let a = model
+            .generate_img2img(&battery_params(init.clone(), 0.5))
+            .expect("img2img run a");
+        let b = model
+            .generate_img2img(&battery_params(init.clone(), 0.5))
+            .expect("img2img run b");
+        assert_eq!(a.rgb, b.rgb, "twin runs must be byte-identical");
+        assert_eq!(a.noise_sha256, b.noise_sha256);
+        write_png(&a, &out_dir.join("battery-img2img-s050-a.png")).expect("write a");
+        write_png(&b, &out_dir.join("battery-img2img-s050-b.png")).expect("write b");
+        let png_a = std::fs::read(out_dir.join("battery-img2img-s050-a.png")).expect("read a");
+        let png_b = std::fs::read(out_dir.join("battery-img2img-s050-b.png")).expect("read b");
+        assert_eq!(png_a, png_b, "twin-run PNG files must be byte-identical");
+        // Monotonic distance: the output's mean abs pixel
+        // delta from the init grows with strength.
+        let d25 = mean_abs_delta(
+            &model
+                .generate_img2img(&battery_params(init.clone(), 0.25))
+                .expect("img2img 0.25")
+                .rgb,
+            &init,
+        );
+        let d50 = mean_abs_delta(&a.rgb, &init);
+        let d75 = mean_abs_delta(
+            &model
+                .generate_img2img(&battery_params(init.clone(), 0.75))
+                .expect("img2img 0.75")
+                .rgb,
+            &init,
+        );
+        assert!(
+            d25 < d50 && d50 < d75,
+            "distance must increase with strength: {d25:.3} < {d50:.3} < {d75:.3}"
         );
     }
 }
