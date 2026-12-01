@@ -67,3 +67,7 @@ path = "src/bin/jiggle_trial.rs"
 [[bin]]
 name = "render3d-ao-trial"
 path = "src/bin/ao_trial.rs"
+
+[[bin]]
+name = "render3d-decode-trial"
+path = "src/bin/decode_trial.rs"
