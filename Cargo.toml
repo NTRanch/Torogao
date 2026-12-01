@@ -12,6 +12,7 @@ members = [
     "crates/torogao-engine",
     "crates/torogao-format",
     "crates/torogao-garment",
+    "crates/torogao-garment-build",
     "crates/torogao-gen",
     "crates/torogao-gen-broker",
     "crates/torogao-gencond",

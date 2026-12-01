@@ -1,0 +1,19 @@
+[package]
+name = "torogao-garment-build"
+version = "0.1.0"
+edition = "2021"
+description = "G-W1 garment foundry builder: drafts resolved garment templates onto body surfaces and lofts fitted, skinned garment GLBs (garment-draft/1, garment-fit-report/1)."
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+torogao-garment = { path = "../torogao-garment" }
+torogao-meshfit = { path = "../torogao-meshfit" }
+
+[[bin]]
+name = "garment-build"
+path = "src/main.rs"
+
+[[bin]]
+name = "garment-base-gen"
+path = "src/bin/garment_base_gen.rs"
