@@ -41,6 +41,10 @@ name = "render3d-toon-still"
 path = "src/bin/toon_still.rs"
 
 [[bin]]
+name = "render3d-plain-still"
+path = "src/bin/plain_still.rs"
+
+[[bin]]
 name = "render3d-light-groups"
 path = "src/bin/light_groups.rs"
 
