@@ -26,6 +26,7 @@ pub mod arc;
 // Vulkan implementation (the crate's one unsafe island:
 // ash calls and mapped-memory writes, each with its
 // safety obligations stated in place).
+pub mod aobake;
 pub mod backend;
 #[forbid(unsafe_code)]
 pub mod cast;
