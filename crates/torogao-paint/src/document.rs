@@ -11,18 +11,33 @@
 //! applying a new op with the cursor mid-log truncates
 //! the redo tail and counts the truncated ops as
 //! provenance (SS3.3).
+//!
+//! Conditioning extension (OpenToonz walk Item 3,
+//! 2026-12-01): the `Condition*` ops transform the
+//! *effective base* — the raw base raster as conditioned
+//! by `ops[..cursor]`, in log order. The raw base is
+//! never mutated (it stays the hash-locked provenance
+//! raster the format stores); the effective base is a
+//! pure function of raw base + log, re-derived by the
+//! same log-walk that rebuilds the layers, and it is
+//! what compositing reads. Undoing a conditioning op
+//! therefore un-conditions exactly, by construction.
 
 use sha2::{Digest, Sha256};
 
 use crate::color::{Rgba, TRANSPARENT, composite_blend, composite_over, lerp_rgba, mul255};
 use crate::error::{PaintError, PaintResult};
 use crate::layer::{Layer, LayerId};
-use crate::ops::{LayerPropsChange, Op};
+use crate::ops::{LayerPropsChange, Op, SplitPart};
 use crate::stroke::{STAMPS_PER_RUN_MAX, stamp_run_additional_bytes};
 use crate::tile::TILE_PX;
 
 /// Canvas edge ceiling in px per axis (SPEC SS3.1).
 pub const CANVAS_DIM_MAX: u32 = 8192;
+/// Conditioning normalize gain ceiling, fixed-point
+/// /256 (i.e. a gain of 16.0). Bounds the u32 channel
+/// product a normalize op can form.
+pub const CONDITION_GAIN_FIXED_MAX: u32 = 16 * 256;
 /// Layer count ceiling (SPEC SS3.1).
 pub const LAYERS_MAX: usize = 64;
 /// Op-log length ceiling: bounds replay work and the
@@ -93,6 +108,7 @@ pub struct Document {
     width: u32,
     height: u32,
     base: BaseRaster,
+    effective_base: BaseRaster,
     layers: Vec<Layer>,
     next_layer_id: u32,
     ops: Vec<Op>,
@@ -194,6 +210,7 @@ impl Document {
         Ok(Document {
             width,
             height,
+            effective_base: base.clone(),
             base,
             layers: Vec::new(),
             next_layer_id: 1,
@@ -219,6 +236,15 @@ impl Document {
     /// The base raster.
     pub fn base(&self) -> &BaseRaster {
         &self.base
+    }
+
+    /// The effective base: the raw base as conditioned by
+    /// the applied prefix of the op log (the `Condition*`
+    /// ops, in log order). Compositing reads this, never
+    /// the raw base. Equals the raw base when the log
+    /// carries no conditioning op.
+    pub fn effective_base(&self) -> &BaseRaster {
+        &self.effective_base
     }
 
     /// The layer stack, bottom first.
@@ -285,12 +311,18 @@ impl Document {
         self.cap_bytes
     }
 
-    /// Resident bytes now: base raster + layer tiles. The
-    /// op log lives on disk and is not counted (SS3.1);
-    /// undo keeps no snapshot cache in this design, so
-    /// history costs no resident bytes either.
+    /// Resident bytes now: base rasters + layer tiles.
+    /// The op log lives on disk and is not counted
+    /// (SS3.1); undo keeps no snapshot cache in this
+    /// design, so history costs no resident bytes either.
+    /// A raster base is resident twice by construction —
+    /// the raw provenance raster and the effective
+    /// (conditioned) raster derived from it — and both
+    /// are counted, honestly.
     pub fn resident_bytes(&self) -> u64 {
-        self.base.resident_bytes() + self.layers.iter().map(Layer::resident_bytes).sum::<u64>()
+        self.base.resident_bytes()
+            + self.effective_base.resident_bytes()
+            + self.layers.iter().map(Layer::resident_bytes).sum::<u64>()
     }
 
     /// The id the next `add_layer` will issue.
@@ -331,9 +363,10 @@ impl Document {
             });
         }
         self.truncate_redo_tail();
-        apply_to_layers(
+        apply_to_state(
             &mut self.layers,
             &mut self.next_layer_id,
+            &mut self.effective_base,
             &op,
             self.width,
             self.height,
@@ -361,7 +394,7 @@ impl Document {
             return false;
         }
         self.cursor -= 1;
-        self.rebuild_layers();
+        self.rebuild_state();
         true
     }
 
@@ -372,21 +405,31 @@ impl Document {
             return false;
         }
         self.cursor += 1;
-        self.rebuild_layers();
+        self.rebuild_state();
         true
     }
 
-    /// Re-derive the layer stack and the id counter from
-    /// base + ops[..cursor] (the log-walk behind undo and
-    /// redo; the module-docs invariant).
-    fn rebuild_layers(&mut self) {
+    /// Re-derive the layer stack, the id counter, and the
+    /// effective base from raw base + ops[..cursor] (the
+    /// log-walk behind undo and redo; the module-docs
+    /// invariant).
+    fn rebuild_state(&mut self) {
         let mut layers: Vec<Layer> = Vec::new();
         let mut next_id = 1u32;
+        let mut effective_base = self.base.clone();
         for op in &self.ops[..self.cursor] {
-            apply_to_layers(&mut layers, &mut next_id, op, self.width, self.height);
+            apply_to_state(
+                &mut layers,
+                &mut next_id,
+                &mut effective_base,
+                op,
+                self.width,
+                self.height,
+            );
         }
         self.layers = layers;
         self.next_layer_id = next_id;
+        self.effective_base = effective_base;
     }
 
     /// Validate an op against the current stack. Every
@@ -474,6 +517,79 @@ impl Document {
                     return Err(PaintError::invalid("layer props change sets nothing"));
                 }
             }
+            Op::ConditionRegister { shift_x, shift_y } => {
+                self.require_raster_base()?;
+                if shift_x.unsigned_abs() >= self.width || shift_y.unsigned_abs() >= self.height {
+                    return Err(PaintError::invalid(format!(
+                        "registration shift ({shift_x}, {shift_y}) meets or exceeds the {}x{} canvas",
+                        self.width, self.height
+                    )));
+                }
+                if *shift_x == 0 && *shift_y == 0 {
+                    return Err(PaintError::invalid(
+                        "registration shift is zero (the log never carries no-ops)",
+                    ));
+                }
+            }
+            Op::ConditionNormalize { gain_fixed } => {
+                self.require_raster_base()?;
+                if *gain_fixed == 0 {
+                    return Err(PaintError::invalid("normalize gain is zero"));
+                }
+                if *gain_fixed > CONDITION_GAIN_FIXED_MAX {
+                    return Err(PaintError::limit(
+                        "normalize gain (fixed-point /256)",
+                        u64::from(*gain_fixed),
+                        u64::from(CONDITION_GAIN_FIXED_MAX),
+                    ));
+                }
+            }
+            Op::ConditionThreshold { ink, .. } => {
+                self.require_raster_base()?;
+                if ink[3] != 255 {
+                    return Err(PaintError::invalid(
+                        "threshold ink colour must be opaque (alpha 255)",
+                    ));
+                }
+            }
+            Op::ConditionSplit { parts } => {
+                self.require_raster_base()?;
+                if parts.is_empty() {
+                    return Err(PaintError::invalid("condition split carries no parts"));
+                }
+                if self.layers.len() + parts.len() > LAYERS_MAX {
+                    return Err(PaintError::limit(
+                        "layer count",
+                        (self.layers.len() + parts.len()) as u64,
+                        LAYERS_MAX as u64,
+                    ));
+                }
+                for (index, part) in parts.iter().enumerate() {
+                    let expected = LayerId(self.next_layer_id + index as u32);
+                    if part.layer != expected {
+                        return Err(PaintError::format(format!(
+                            "condition split part {} has layer id {} out of sequence (next is {})",
+                            index, part.layer.0, expected.0
+                        )));
+                    }
+                    if part.name.is_empty() {
+                        return Err(PaintError::invalid(format!(
+                            "condition split part {index} has an empty layer name"
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Conditioning ops act on the base raster; over an
+    /// empty base they are meaningless and refused.
+    fn require_raster_base(&self) -> PaintResult<()> {
+        if matches!(self.base, BaseRaster::Empty) {
+            return Err(PaintError::invalid(
+                "conditioning op requires a raster base (the document base is empty)",
+            ));
         }
         Ok(())
     }
@@ -515,6 +631,38 @@ impl Document {
                 }
                 Ok(additional)
             }
+            Op::ConditionSplit { parts } => {
+                // Each part creates a fresh (empty) layer, so
+                // every tile a matching pixel touches is new.
+                // Counted exactly, per part, under the same
+                // first-match rule application uses.
+                let BaseRaster::Raster { pixels, .. } = &self.effective_base else {
+                    return Ok(0);
+                };
+                let mut claimed: Vec<bool> =
+                    vec![false; self.width as usize * self.height as usize];
+                let mut additional = 0u64;
+                let tile = TILE_PX;
+                for part in parts {
+                    let mut tiles: std::collections::BTreeSet<(i32, i32)> =
+                        std::collections::BTreeSet::new();
+                    for y in 0..self.height {
+                        for x in 0..self.width {
+                            let at = (y * self.width + x) as usize;
+                            if claimed[at] {
+                                continue;
+                            }
+                            let pixel = base_pixel(pixels, self.width, x, y);
+                            if pixel[3] > 0 && split_matches(part, pixel) {
+                                claimed[at] = true;
+                                tiles.insert(((x / tile) as i32, (y / tile) as i32));
+                            }
+                        }
+                    }
+                    additional += tiles.len() as u64 * crate::tile::TILE_BYTES as u64;
+                }
+                Ok(additional)
+            }
             _ => Ok(0),
         }
     }
@@ -540,7 +688,7 @@ impl Document {
         for ly in 0..height {
             for lx in 0..width {
                 let (gx, gy) = (x + lx, y + ly);
-                let mut pixel = self.base.pixel(gx, gy, self.width);
+                let mut pixel = self.effective_base.pixel(gx, gy, self.width);
                 for layer in &self.layers {
                     if !layer.visible {
                         continue;
@@ -624,11 +772,28 @@ fn intersect_rect(
     Some((x0 as u32, y0 as u32, x1 as u32, y1 as u32))
 }
 
-/// Apply a validated op to a layer stack. Shared by the
-/// live path and by replay, so the two can never drift.
-fn apply_to_layers(
+/// One pixel of a base raster's pixel buffer.
+fn base_pixel(pixels: &[u8], width: u32, x: u32, y: u32) -> Rgba {
+    let at = ((y * width + x) * 4) as usize;
+    [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
+}
+
+/// The split match rule: every colour channel within the
+/// part's tolerance (alpha is not part of the match).
+/// Shared by pre-flight accounting, application, and
+/// the conditioning profile's measurement, so the three
+/// can never disagree about what moves.
+pub(crate) fn split_matches(part: &SplitPart, pixel: Rgba) -> bool {
+    (0..3).all(|channel| pixel[channel].abs_diff(part.color[channel]) <= part.tolerance)
+}
+
+/// Apply a validated op to the document state (layer
+/// stack + effective base). Shared by the live path and
+/// by replay, so the two can never drift.
+fn apply_to_state(
     layers: &mut Vec<Layer>,
     next_layer_id: &mut u32,
+    effective_base: &mut BaseRaster,
     op: &Op,
     width: u32,
     height: u32,
@@ -697,6 +862,69 @@ fn apply_to_layers(
                 .find(|held| held.id == *id)
                 .expect("validated layer exists");
             apply_props(target, change);
+        }
+        Op::ConditionRegister { shift_x, shift_y } => {
+            let BaseRaster::Raster { pixels, .. } = effective_base else {
+                panic!("validated conditioning op over a raster base");
+            };
+            let mut shifted = vec![0u8; pixels.len()];
+            for y in 0..height {
+                for x in 0..width {
+                    let nx = i64::from(x) + i64::from(*shift_x);
+                    let ny = i64::from(y) + i64::from(*shift_y);
+                    if nx < 0 || ny < 0 || nx >= i64::from(width) || ny >= i64::from(height) {
+                        continue;
+                    }
+                    let from = ((y * width + x) * 4) as usize;
+                    let to = ((ny as u32 * width + nx as u32) * 4) as usize;
+                    shifted[to..to + 4].copy_from_slice(&pixels[from..from + 4]);
+                }
+            }
+            *pixels = shifted;
+        }
+        Op::ConditionNormalize { gain_fixed } => {
+            let BaseRaster::Raster { pixels, .. } = effective_base else {
+                panic!("validated conditioning op over a raster base");
+            };
+            for pixel in pixels.chunks_exact_mut(4) {
+                for channel in pixel.iter_mut().take(3) {
+                    let scaled = (u32::from(*channel) * gain_fixed + 128) / 256;
+                    *channel = scaled.min(255) as u8;
+                }
+            }
+        }
+        Op::ConditionThreshold { level, ink } => {
+            let BaseRaster::Raster { pixels, .. } = effective_base else {
+                panic!("validated conditioning op over a raster base");
+            };
+            for pixel in pixels.chunks_exact_mut(4) {
+                let held = [pixel[0], pixel[1], pixel[2], pixel[3]];
+                if held[3] > 0 && crate::color::luminance(held) <= u32::from(*level) {
+                    pixel.copy_from_slice(ink);
+                } else {
+                    pixel.copy_from_slice(&TRANSPARENT);
+                }
+            }
+        }
+        Op::ConditionSplit { parts } => {
+            for part in parts {
+                let mut layer = Layer::new(part.layer, part.name.clone());
+                let BaseRaster::Raster { pixels, .. } = &mut *effective_base else {
+                    panic!("validated conditioning op over a raster base");
+                };
+                for y in 0..height {
+                    for x in 0..width {
+                        let pixel = base_pixel(pixels, width, x, y);
+                        if pixel[3] > 0 && split_matches(part, pixel) {
+                            layer.set_pixel(x, y, pixel);
+                            let at = ((y * width + x) * 4) as usize;
+                            pixels[at..at + 4].copy_from_slice(&TRANSPARENT);
+                        }
+                    }
+                }
+                layers.push(layer);
+                *next_layer_id = (*next_layer_id).max(part.layer.0 + 1);
+            }
         }
     }
 }

@@ -10,6 +10,15 @@ pub type Rgba = [u8; 4];
 /// The fully transparent pixel.
 pub const TRANSPARENT: Rgba = [0, 0, 0, 0];
 
+/// Integer BT.601 luma of a pixel's colour channels:
+/// `(299*R + 587*G + 114*B + 500) / 1000` (round-half-up),
+/// in 0..=255. Alpha plays no part. The conditioning
+/// chain's one luminance definition — measurement and
+/// thresholding share it, so they can never disagree.
+pub fn luminance(pixel: Rgba) -> u32 {
+    (299 * u32::from(pixel[0]) + 587 * u32::from(pixel[1]) + 114 * u32::from(pixel[2]) + 500) / 1000
+}
+
 /// `(a * b) / 255` with round-half-up, for `a, b <= 255`.
 /// Exact over the whole input domain (proven against the
 /// rational definition in the unit tests).

@@ -1,4 +1,11 @@
-//! The op log's vocabulary (SPEC SS3.3), Phase 1 subset.
+//! The op log's vocabulary (SPEC SS3.3), Phase 1 subset
+//! plus the conditioning extension (OpenToonz walk
+//! Item 3, 2026-12-01): the `Condition*` kinds are the
+//! additive minor extension SS3.3 versioning provides
+//! for — they transform the *effective base* (the raw
+//! base raster as conditioned by the log; see
+//! `document`) and never change the meaning of the
+//! Phase 1 kinds.
 //!
 //! An op is a verb-shaped record: fully parameterized,
 //! self-contained, and replayable without any session
@@ -57,6 +64,28 @@ impl LayerPropsChange {
             && self.visible.is_none()
             && self.lock_alpha.is_none()
     }
+}
+
+/// One part of an `Op::ConditionSplit`: the layer a
+/// colour class of the base raster moves into. Pixels
+/// whose RGB channels each sit within `tolerance` of
+/// `color` (alpha ignored in the match; the pixel's own
+/// alpha must be non-zero) move, in part order — a pixel
+/// matching several parts moves into the first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplitPart {
+    /// The layer created for this part (issued by the
+    /// document when the op is first applied; replay
+    /// reuses it, like `Op::LayerAdd`).
+    pub layer: LayerId,
+    /// The new layer's name.
+    pub name: String,
+    /// The colour class to move (RGB matched; alpha byte
+    /// is not part of the match).
+    pub color: Rgba,
+    /// Per-channel match tolerance, 0-255.
+    pub tolerance: u8,
 }
 
 /// One op-log entry.
@@ -119,6 +148,43 @@ pub enum Op {
         /// The properties to set.
         change: LayerPropsChange,
     },
+    /// Conditioning: translate the effective base raster
+    /// by a recorded shift (the registration correction a
+    /// profile measured at intake; replay applies the
+    /// recorded shift, never a re-measurement). Pixels
+    /// shifted off the canvas are dropped; vacated pixels
+    /// become transparent.
+    ConditionRegister {
+        /// Horizontal shift in px (positive moves right).
+        shift_x: i32,
+        /// Vertical shift in px (positive moves down).
+        shift_y: i32,
+    },
+    /// Conditioning: scale the effective base's colour
+    /// channels by a fixed-point gain (`gain_fixed / 256`,
+    /// round-half-up, clamped to 255). Alpha is untouched.
+    ConditionNormalize {
+        /// Fixed-point gain, 1..=4096 (1/256..=16.0).
+        gain_fixed: u32,
+    },
+    /// Conditioning: line extraction on the effective
+    /// base — a pixel at or below `level` luminance
+    /// becomes `ink`; every other pixel becomes
+    /// transparent.
+    ConditionThreshold {
+        /// Luminance level, 0-255 (integer BT.601 luma).
+        level: u8,
+        /// The extracted line colour (opaque).
+        ink: Rgba,
+    },
+    /// Conditioning: split the effective base by colour
+    /// class — each part creates a layer and moves its
+    /// matching base pixels into it (the base pixel
+    /// becomes transparent). Parts apply in order.
+    ConditionSplit {
+        /// The colour classes to separate, in order.
+        parts: Vec<SplitPart>,
+    },
 }
 
 impl Op {
@@ -133,6 +199,10 @@ impl Op {
             Op::LayerRemove { id } => Some(*id),
             Op::LayerReorder { id, .. } => Some(*id),
             Op::LayerProps { id, .. } => Some(*id),
+            Op::ConditionRegister { .. }
+            | Op::ConditionNormalize { .. }
+            | Op::ConditionThreshold { .. }
+            | Op::ConditionSplit { .. } => None,
         }
     }
 }
