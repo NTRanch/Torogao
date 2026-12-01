@@ -22,6 +22,15 @@
 //! a frozen document whose clip carries shaders records each
 //! module's SPIR-V hash in its freeze block (`shader_spirv`),
 //! compiled by the pinned Naga SPIR-V writer.
+//!
+//! Wiring (2026-12-01): validation consumes the `exposure`
+//! section through [`crate::motion_clip_exposure`] — the
+//! census runs inside `validate_document`, after the shader
+//! modules and before the op log (the seat the lumen
+//! sibling's validator gives it), so a malformed section
+//! refuses here and at the freeze with its own
+//! `TG-CLIP-EXPOSURE-*` code, and the report carries the
+//! track and cell counts.
 
 use std::fmt;
 
@@ -61,25 +70,28 @@ pub const TANGENT_MODES: [&str; 6] = [
 
 /// A typed refusal from the motion-clip validator: a stable
 /// `TG-CLIP-` code plus a human message, the shape this crate's
-/// surfaces report.
+/// surfaces report. The code is carried as data, not a static
+/// literal, so a refusal raised by another of the crate's
+/// surfaces (the exposure census, wired in 2026-12-01) keeps
+/// its own code exactly when it is reported through here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClipError {
-    code: &'static str,
+    code: String,
     message: String,
 }
 
 impl ClipError {
-    fn new(code: &'static str, message: impl Into<String>) -> ClipError {
+    fn new(code: impl Into<String>, message: impl Into<String>) -> ClipError {
         ClipError {
-            code,
+            code: code.into(),
             message: message.into(),
         }
     }
 
     /// The stable machine-readable code (for example
     /// `TG-CLIP-FLOAT-FRAME`).
-    pub fn code(&self) -> &'static str {
-        self.code
+    pub fn code(&self) -> &str {
+        &self.code
     }
 
     /// The human-readable explanation.
@@ -120,6 +132,11 @@ pub struct ClipReport {
     pub channels: usize,
     /// Total key count across channels.
     pub keys: usize,
+    /// Exposure track count (0 when the document carries no
+    /// exposure section).
+    pub exposure_tracks: usize,
+    /// Total exposure cell count across tracks.
+    pub exposure_cells: usize,
     /// Shader module names, in document order.
     pub shader_modules: Vec<String>,
     /// The freeze hash, when the document is frozen.
@@ -296,6 +313,16 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         }
     }
 
+    // The exposure census: every track tiles the clip range
+    // exactly. This runs inside validation, so it gates the
+    // freeze (freeze_document validates) as well as the
+    // parse. The census is the exposure module's own; its
+    // refusals carry their TG-CLIP-EXPOSURE-* codes into
+    // this surface unchanged.
+    let exposure = crate::motion_clip_exposure::tracks_from_document(doc, (range_start, range_end))
+        .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
+    let exposure_cells: usize = exposure.iter().map(|track| track.cells.len()).sum();
+
     // Op log: append-only provenance, sequence from zero.
     let op_log = required_array(root, "op_log")?;
     if op_log.is_empty() {
@@ -394,6 +421,8 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         loop_range,
         channels: channels.len(),
         keys: total_keys,
+        exposure_tracks: exposure.len(),
+        exposure_cells,
         shader_modules,
         freeze_sha256,
     })

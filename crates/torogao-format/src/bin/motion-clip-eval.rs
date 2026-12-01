@@ -29,6 +29,13 @@
 //! part-set channel in file order, the bytes of
 //! `{collection}={set}` plus a newline. The numeric digest
 //! above is unchanged by their presence.
+//!
+//! Exposure tracks (wired 2026-12-01) carry asset names the
+//! same way: when a clip carries any, the OK line gains
+//! `exposure=<hex>` — SHA-256 over the same frame sweep;
+//! per frame, per exposure track in file order, the bytes
+//! of `{column}={asset}` plus a newline. The numeric and
+//! selections digests are unchanged by their presence.
 
 use std::io::Write as _;
 use std::process::ExitCode;
@@ -122,6 +129,7 @@ fn main() -> ExitCode {
         keys_total += channel.keys.len();
     }
     let mut sel_hasher = Sha256::new();
+    let mut exp_hasher = Sha256::new();
     for &t in &times {
         if dump.is_some() {
             dump_text.push_str(&format!("frame {t:?}\n"));
@@ -155,6 +163,12 @@ fn main() -> ExitCode {
                 dump_text.push_str(&format!("  part_set:{collection}:set {set}\n"));
             }
         }
+        for (column, asset) in clip.exposure_selections(t) {
+            exp_hasher.update(format!("{column}={asset}\n").as_bytes());
+            if dump.is_some() {
+                dump_text.push_str(&format!("  exposure:{column}:asset {asset}\n"));
+            }
+        }
     }
     if let Some(dump_path) = &dump {
         let mut file = match std::fs::File::create(dump_path) {
@@ -175,14 +189,20 @@ fn main() -> ExitCode {
     } else {
         format!(" selections={}", digest_hex(&sel_hasher.finalize()))
     };
+    let exposure = if clip.exposure.is_empty() {
+        String::new()
+    } else {
+        format!(" exposure={}", digest_hex(&exp_hasher.finalize()))
+    };
     println!(
-        "OK {path} name={} channels={} keys={} samples={} digest={}{}",
+        "OK {path} name={} channels={} keys={} samples={} digest={}{}{}",
         clip.name,
         clip.channels.len() + clip.part_set_channels.len(),
         keys_total,
         times.len(),
         digest_hex(&digest),
-        selections
+        selections,
+        exposure
     );
     ExitCode::SUCCESS
 }

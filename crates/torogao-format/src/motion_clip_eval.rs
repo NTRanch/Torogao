@@ -71,6 +71,17 @@
 //! every unknown kind: a skipped part-set channel would
 //! play the wrong parts and call it the clip.
 //!
+//! A fourth consumption, wired 2026-12-01: the `exposure`
+//! section. The parser stages the section raw (as it does
+//! the `loop` field) and reads it through
+//! [`crate::motion_clip_exposure`] once the range is
+//! known, so a malformed section refuses here with the
+//! census's own `TG-CLIP-EXPOSURE-*` code and a sound one
+//! rides the parsed clip as [`Clip2::exposure`], resolved
+//! by [`Clip2::exposure_selections`]. The validator runs
+//! the same census as one of its own checks; the two
+//! surfaces share the module, not a re-implementation.
+//!
 //! The quaternion arithmetic is replicated
 //! operation-for-operation from `torogao-render3d`'s
 //! `math::Quat` (the source module's dependency for `slerp`
@@ -85,6 +96,9 @@ use crate::limits::{
     CLIP_EVAL_KEYS_TOTAL_MAX, CLIP_NAME_BYTES_MAX,
 };
 use crate::motion_clip::MOTION_CLIP_FORMAT;
+use crate::motion_clip_exposure::{
+    ExposureTrack, resolve as exposure_resolve, tracks_from_section,
+};
 
 /// The motion-clip evaluator's typed error (the crate error).
 pub type ClipEvalError = TorogaoError;
@@ -447,6 +461,10 @@ pub struct Clip2 {
     /// from the numeric channels: their sampled output is
     /// a name map, not numbers (Decision 23).
     pub part_set_channels: Vec<PartSetChannel>,
+    /// Exposure tracks in file order (empty when the
+    /// document carries no exposure section), read through
+    /// the exposure module's census at parse time.
+    pub exposure: Vec<ExposureTrack>,
 }
 
 impl Clip2 {
@@ -525,6 +543,28 @@ impl Clip2 {
             .map(|channel| (channel.target.name.as_str(), channel.sample(resolved)))
             .collect()
     }
+
+    /// The exposure selections at fractional frame `t`:
+    /// one `(column, asset)` pair per exposure track, in
+    /// file order. Time resolves through
+    /// [`Clip2::effective_frame`] exactly as for the
+    /// channels; the resolved playhead exposes the cell of
+    /// the integer frame it falls in — the part-set lookup
+    /// law (the last boundary at or before it) stated for
+    /// holds. A track whose spans miss the frame (only
+    /// possible on a hand-built clip; the census tiles the
+    /// range) contributes nothing.
+    #[must_use]
+    pub fn exposure_selections(&self, t: f64) -> Vec<(&str, &str)> {
+        let resolved = self.effective_frame(t);
+        let frame = resolved.floor() as i64;
+        self.exposure
+            .iter()
+            .filter_map(|track| {
+                exposure_resolve(track, frame).map(|asset| (track.column.as_str(), asset))
+            })
+            .collect()
+    }
 }
 
 #[derive(Deserialize)]
@@ -540,6 +580,13 @@ struct ClipDoc {
     /// it into the JSON parse error.
     #[serde(rename = "loop")]
     loop_raw: Option<serde_json::Value>,
+    /// The `exposure` section, staged raw: the reader
+    /// resolves it through the exposure module once the
+    /// range is known (the module's census needs the
+    /// range), instead of collapsing a malformed section
+    /// into the JSON parse error.
+    #[serde(rename = "exposure")]
+    exposure_raw: Option<serde_json::Value>,
     rig: String,
     channels: Vec<ChannelDoc>,
 }
@@ -783,9 +830,10 @@ fn parse_loop_range(
 /// # Errors
 /// Typed [`ClipEvalError`] on oversize input, malformed JSON,
 /// a zero rate denominator, inverted ranges, a non-object or
-/// out-of-range `loop`, unknown target kinds, empty or
-/// non-ascending key lists, or counts beyond the module
-/// bounds. The `format` string is NOT refused
+/// out-of-range `loop`, unknown target kinds, a malformed
+/// `exposure` section (the census's `TG-CLIP-EXPOSURE-*`
+/// codes), empty or non-ascending key lists, or counts
+/// beyond the module bounds. The `format` string is NOT refused
 /// here — the census reports it and the binding layer
 /// refuses playback, so a foreign document stays inspectable.
 pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
@@ -832,6 +880,10 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
             channels.push(parse_channel(c, i)?);
         }
     }
+    let exposure = match doc.exposure_raw {
+        None => Vec::new(),
+        Some(section) => tracks_from_section(&section, (doc.range.start, doc.range.end))?,
+    };
     Ok(Clip2 {
         format: doc.format,
         name: doc.name,
@@ -847,6 +899,7 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         rig: doc.rig,
         channels,
         part_set_channels,
+        exposure,
     })
 }
 
