@@ -333,6 +333,12 @@ pub fn fill_palette(
     let has_areola = spec["palette"].get("Areola").is_some();
     if !has_areola {
         let skin = spec["palette"]["Skin"].clone();
+        if rgb_of(&skin).len() < 3 {
+            return Err(
+                "REFUSED by name: palette fill derives Areola from the character's own                  Skin slot (areola_from_skin_hsv/1); this spec carries no Skin slot,                  so no DERIVED palette fill is possible"
+                    .to_string(),
+            );
+        }
         let val = areola_from_skin(surface, &rgb_of(&skin));
         spec["palette"]["Areola"] = json!(val);
         let mut entry = Map::new();
@@ -362,6 +368,12 @@ pub fn fill_palette(
                 )
             }
         };
+        if rgb_of(&areola).len() < 3 {
+            return Err(
+                "REFUSED by name: Nipple fill chains on an Areola value with at least                  three colour components (nipple_from_areola_scale/1); the Areola value                  present is not one"
+                    .to_string(),
+            );
+        }
         let val = nipple_from_areola(surface, &rgb_of(&areola));
         spec["palette"]["Nipple"] = json!(val);
         let mut entry = Map::new();
@@ -617,6 +629,17 @@ mod tests {
             let got_n: Vec<f64> = n.iter().take(3).map(|v| v.as_f64().unwrap()).collect();
             assert_eq!(got_n, want_n.to_vec(), "nipple for {skin:?}");
         }
+    }
+
+    #[test]
+    fn palette_fill_without_skin_is_refused_by_name_not_a_panic() {
+        // Regression (foundry-spec-minting lane, 2026-12-01): a spec whose
+        // palette carries no Skin slot (Maren/Solenne/Sable/Wrenna minted
+        // specs) made fill_palette index an empty colour vector and panic.
+        let s = surface();
+        let mut spec = json!({"character": "T", "palette": {"Hair": [0.1, 0.2, 0.3, 1]}, "morphs": []});
+        let err = fill_palette(&mut spec, &s, "00", DEFAULT_LANE, DEFAULT_RECORD).unwrap_err();
+        assert!(err.starts_with("REFUSED by name: palette fill derives Areola"), "{err}");
     }
 
     #[test]
