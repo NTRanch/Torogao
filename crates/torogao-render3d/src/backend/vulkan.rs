@@ -821,13 +821,22 @@ impl RenderBackend for VulkanBackend {
         let albedo_dummy =
             self.upload_image(&dummy([255, 255, 255, 255]), vk::Format::R8G8B8A8_SRGB)?;
         // SAFETY: sampler creation with fixed parameters.
+        // The toon data textures are sampled at the model's
+        // paint UV set, whose islands may live in tiled space
+        // (the canonical base's face island sits at v + 6).
+        // The Blender reference graph samples its image
+        // textures with repeat extension, so the toon
+        // samplers repeat on U/V: CLAMP_TO_EDGE would pin
+        // every out-of-range island to the edge row and
+        // silently kill the SDF's spatial read (Phase 1
+        // render-contract finding, 2026-11-30).
         let make_toon_sampler = |filter: vk::Filter| unsafe {
             device.create_sampler(
                 &vk::SamplerCreateInfo::default()
                     .mag_filter(filter)
                     .min_filter(filter)
-                    .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
-                    .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_u(vk::SamplerAddressMode::REPEAT)
+                    .address_mode_v(vk::SamplerAddressMode::REPEAT)
                     .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE),
                 None,
             )
