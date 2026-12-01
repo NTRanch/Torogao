@@ -54,6 +54,20 @@ pub enum MeshfitError {
     /// An anchor set does not cover the required joint subset, or
     /// names a joint outside the canonical skeleton.
     InvalidAnchorSet { detail: String },
+    /// A fitting record's stored hash does not match its
+    /// content: the record was edited outside the review
+    /// surface (or its adjustment log was rewritten), and the
+    /// hash chain convicts it. The record refuses to open.
+    FittingRecordMismatch {
+        /// The hash the record carries.
+        expected: String,
+        /// The hash its content actually computes to.
+        actual: String,
+    },
+    /// A review-surface operation is invalid against the
+    /// record's current state (an empty undo stack, a chain
+    /// inconsistency, a record of the wrong format).
+    InvalidReview { detail: String },
     /// The M1-C ceiling diagnostic refused this donor: its
     /// aligned silhouette agreement with the rig sits below
     /// the ratified screen floors (front/back 0.65, side
@@ -134,6 +148,16 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::InvalidAnchorSet { detail } => {
                 write!(f, "invalid anchor set: {detail}")
+            }
+            MeshfitError::FittingRecordMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "fitting record hash mismatch: record carries {expected}, \
+                     content hashes to {actual}"
+                )
+            }
+            MeshfitError::InvalidReview { detail } => {
+                write!(f, "invalid review operation: {detail}")
             }
             MeshfitError::CeilingRefused {
                 front_iou,

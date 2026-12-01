@@ -21,6 +21,28 @@
 //!   body in the rig's frame, read aligned against the rig
 //!   body, judged on the ratified screen floors. Writes the
 //!   ceiling record either way; exit 2 when refused.
+//! - `review-init --anchors A.json --plan P.json --out R.json`
+//!   — wrap code-authored S1/S2 inputs in a hash-bound fitting
+//!   record (`fitting-record/1`).
+//! - `review-show --record R.json [--height H]` — present the
+//!   fit in progress: current anchors, dispositions, the
+//!   adjustment stack, and (with `--height`) the S2 fit
+//!   recomputed against the anchors as they now stand.
+//! - `review-adjust --record R.json --command C.json
+//!   [--surface hand|code] [--actor NAME] [--at ISO] [--out R2]`
+//!   — execute one named review command (data payload, e.g.
+//!   `{"command":"set-anchor","joint":"LeftHand","position":[…]}`
+//!   on the record's command stack; writes back in place
+//!   unless `--out` says otherwise.
+//! - `review-undo --record R.json [--out R2]` — undo the most
+//!   recent adjustment, restoring the state it replaced.
+//! - `review-verify --record R.json` — verify the record's
+//!   hash chain end to end; an out-of-record edit refuses by
+//!   name.
+//! - `review-export --record R.json --anchors-out A.json
+//!   --plan-out P.json` — verify, then write the anchor set
+//!   and plan documents the pipeline consumes, byte-identical
+//!   in shape to the code-authored files.
 //! - `frames <dir> --select N` — video route 1 frame census +
 //!   selection record as JSON.
 //! - `meshroom-probe` — video route 2 install state as JSON.
@@ -38,6 +60,7 @@ use torogao_meshfit::frameselect;
 use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, run_pipeline, twin_check};
+use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
 use torogao_meshfit::skeleton::AnchorSet;
 
 type CliResult<T> = Result<T, String>;
@@ -240,6 +263,157 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
     )?;
     print_json(&output.gates)?;
     Ok(if output.gates.no_failures() { 0 } else { 2 })
+}
+
+/// Read a fitting record and open a verified review session
+/// over it. A record whose hash chain does not verify is a
+/// CLI error carrying the chain's own refusal — the surface
+/// never edits evidence it cannot account for.
+fn review_session(path: &str) -> CliResult<ReviewSession> {
+    let record: FittingRecord = serde_json::from_slice(&io_read(path)?)
+        .map_err(|err| format!("fitting record JSON: {err}"))?;
+    ReviewSession::open(record).map_err(|err| err.to_string())
+}
+
+fn write_record(path: &str, record: &FittingRecord) -> CliResult<()> {
+    io_write(
+        path,
+        serde_json::to_string_pretty(record)
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )
+}
+
+/// Current UTC as an ISO-8601 string, for adjustment
+/// timestamps (civil-from-days conversion; the tree carries
+/// no clock crate).
+fn utc_now_iso() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let day_secs = secs % 86_400;
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        day_secs / 3600,
+        (day_secs % 3600) / 60,
+        day_secs % 60
+    )
+}
+
+fn cmd_review_init(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let anchors: AnchorSet = serde_json::from_slice(&io_read(flag(&flags, "anchors")?)?)
+        .map_err(|err| format!("anchors JSON: {err}"))?;
+    let plan: DispositionPlan = serde_json::from_slice(&io_read(flag(&flags, "plan")?)?)
+        .map_err(|err| format!("plan JSON: {err}"))?;
+    let record = FittingRecord::new(anchors, plan);
+    write_record(flag(&flags, "out")?, &record)?;
+    print_json(&serde_json::json!({
+        "format": record.format,
+        "record_hash": record.record_hash,
+        "anchors": record.anchor_set.anchors.len(),
+        "dispositions": record.plan.parts.len(),
+    }))
+}
+
+fn cmd_review_show(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let session = review_session(flag(&flags, "record")?)?;
+    let height = flags
+        .get("--height")
+        .map(|value| value.parse::<f32>())
+        .transpose()
+        .map_err(|_| "--height is not a number".to_string())?;
+    let view = session.view(height).map_err(|err| err.to_string())?;
+    print_json(&view)
+}
+
+fn cmd_review_adjust(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let record_path = flag(&flags, "record")?;
+    let mut session = review_session(record_path)?;
+    let command: ReviewCommand = serde_json::from_slice(&io_read(flag(&flags, "command")?)?)
+        .map_err(|err| format!("command JSON: {err}"))?;
+    let surface = match flags.get("--surface").map(String::as_str) {
+        None | Some("hand") => AdjustmentSurface::Hand,
+        Some("code") => AdjustmentSurface::Code,
+        Some(other) => {
+            return Err(format!("--surface must be hand or code, not {other}"));
+        }
+    };
+    let actor = flags
+        .get("--actor")
+        .map(String::as_str)
+        .unwrap_or("hand-reviewer");
+    let at = flags.get("--at").cloned().unwrap_or_else(utc_now_iso);
+    let adjustment = session
+        .execute(surface, actor, Some(at), command)
+        .map_err(|err| err.to_string())?
+        .clone();
+    let out = flags
+        .get("--out")
+        .map(String::as_str)
+        .unwrap_or(record_path);
+    write_record(out, session.record())?;
+    print_json(&adjustment)
+}
+
+fn cmd_review_undo(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let record_path = flag(&flags, "record")?;
+    let mut session = review_session(record_path)?;
+    let undone = session.undo().map_err(|err| err.to_string())?;
+    let out = flags
+        .get("--out")
+        .map(String::as_str)
+        .unwrap_or(record_path);
+    write_record(out, session.record())?;
+    print_json(&undone)
+}
+
+fn cmd_review_verify(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let session = review_session(flag(&flags, "record")?)?;
+    print_json(&serde_json::json!({
+        "verified": true,
+        "record_hash": session.record().record_hash,
+        "adjustments": session.stack().len(),
+    }))
+}
+
+fn cmd_review_export(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let session = review_session(flag(&flags, "record")?)?;
+    let record = session.record();
+    io_write(
+        flag(&flags, "anchors-out")?,
+        serde_json::to_string_pretty(record.anchor_set())
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    io_write(
+        flag(&flags, "plan-out")?,
+        serde_json::to_string_pretty(record.plan())
+            .map_err(|err| err.to_string())?
+            .as_bytes(),
+    )?;
+    print_json(&serde_json::json!({
+        "record_hash": record.record_hash,
+        "anchors": record.anchor_set().anchors.len(),
+        "dispositions": record.plan().parts.len(),
+    }))
 }
 
 fn cmd_targetset(args: &[String]) -> CliResult<()> {
@@ -881,7 +1055,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
         );
         return ExitCode::from(1);
     };
@@ -898,6 +1072,12 @@ fn main() -> ExitCode {
         "battery" => cmd_battery(rest).map(|()| 0),
         "facestate" => cmd_facestate(rest).map(|()| 0),
         "run" => cmd_run(rest),
+        "review-init" => cmd_review_init(rest).map(|()| 0),
+        "review-show" => cmd_review_show(rest).map(|()| 0),
+        "review-adjust" => cmd_review_adjust(rest).map(|()| 0),
+        "review-undo" => cmd_review_undo(rest).map(|()| 0),
+        "review-verify" => cmd_review_verify(rest).map(|()| 0),
+        "review-export" => cmd_review_export(rest).map(|()| 0),
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),

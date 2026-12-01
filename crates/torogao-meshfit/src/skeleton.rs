@@ -163,7 +163,7 @@ pub const REQUIRED_ANCHORS: &[&str] = &[
 
 /// One anchor: a joint pinned to a landmark measured on the
 /// frozen donor shape (donor model space).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Anchor {
     /// Canonical joint name.
     pub joint: String,
@@ -173,7 +173,7 @@ pub struct Anchor {
 
 /// A named anchor set, bound by W-5 to the geometry it was
 /// measured on.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnchorSet {
     /// Set name (authoring provenance).
     pub name: String,
