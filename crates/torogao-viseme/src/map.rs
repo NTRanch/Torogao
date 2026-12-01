@@ -49,6 +49,20 @@ pub const MAP_ID: &str = "torogao-viseme-map/1";
 /// The shipped mapping data, embedded verbatim.
 pub const MAP_JSON: &str = include_str!("../data/viseme-map-1.json");
 
+/// Hex SHA-256 of the canonical `torogao-viseme-map/1`
+/// data — the one governing table, in fact. The table is
+/// carried identically in this crate and in lumen's
+/// `lumen-viseme` (the independence ruling forbids a
+/// cross-repo build dependency, so neither crate imports
+/// the other); both test suites assert their embedded
+/// copy hashes to this constant, so a unilateral edit to
+/// either copy fails that tree's own tests. Amending the
+/// table is a deliberate act in both trees at once: amend
+/// the data, bump the map id, and update this constant in
+/// both crates in the same act.
+pub const MAP_JSON_SHA256: &str =
+    "650a684f739987b2a0467ddf9ee0db18aa43692d242d1369caa77bcba8f55e4b";
+
 #[derive(Deserialize)]
 struct MapFile {
     channels: Vec<String>,
@@ -148,8 +162,17 @@ impl VisemeMap {
 
 #[cfg(test)]
 mod tests {
-    use super::{MOUTH_CHANNELS, VisemeMap};
+    use super::{MAP_JSON, MAP_JSON_SHA256, MOUTH_CHANNELS, VisemeMap};
     use crate::cue::Shape;
+
+    #[test]
+    fn shipped_map_matches_the_canonical_hash() {
+        // The one governing table, pinned: lumen's
+        // `lumen-viseme` asserts the same constant over
+        // its identical copy. A drift in either tree
+        // fails that tree's tests.
+        assert_eq!(crate::sha256_hex(MAP_JSON.as_bytes()), MAP_JSON_SHA256);
+    }
 
     #[test]
     fn shipped_map_is_complete_and_in_range() {

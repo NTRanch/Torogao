@@ -42,6 +42,19 @@ pub use map::VisemeMap;
 /// is owned by a versioned name).
 pub const CONVERTER_ID: &str = "torogao-viseme/1";
 
+/// The converter's version of record, carried into baked
+/// tracks' provenance beside `CONVERTER_ID`. This
+/// versions the converter contract, not either host
+/// crate's release: until the 2026-12-01 lift the bake
+/// emitted this crate's workspace version, which drifted
+/// on workspace bumps alone (0.5.0 → 0.5.3 with no
+/// bake-law change). The pin fixes it at the value the
+/// shipped bake emitted at the lift (0.5.3), so the lift
+/// changes no byte of any baked track; from here it is
+/// bumped only with a bake-law change — deliberately, in
+/// this crate and in `lumen-viseme` in the same act.
+pub const CONVERTER_VERSION: &str = "0.5.3";
+
 /// Hex SHA-256 of a byte string — the form provenance
 /// records carry (`source_sha256`).
 pub fn sha256_hex(bytes: &[u8]) -> String {
