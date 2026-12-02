@@ -33,6 +33,7 @@ members = [
     "crates/torogao-prop",
     "crates/torogao-rig",
     "crates/torogao-session",
+    "crates/torogao-struct",
     "crates/torogao-tui",
     "crates/torogao-tui-bakeoff-core",
     "crates/torogao-viseme",

@@ -1,0 +1,8 @@
+[package]
+name = "torogao-struct"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Generalized narrative-structure, time and economy mechanism families for torogao (AGW Phase-3, P3-7)"
+
+[dependencies]
