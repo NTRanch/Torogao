@@ -4,6 +4,7 @@ members = [
     "crates/torogao-author",
     "crates/torogao-canon-gap",
     "crates/torogao-cli",
+    "crates/torogao-combat",
     "crates/torogao-comfy",
     "crates/torogao-coin",
     "crates/torogao-coin-android",
