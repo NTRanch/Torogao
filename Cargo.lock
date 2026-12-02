@@ -10101,6 +10101,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-combat"
+version = "0.5.3"
+
+[[package]]
 name = "torogao-comfy"
 version = "0.5.3"
 dependencies = [
@@ -10352,6 +10356,10 @@ dependencies = [
  "torogao-author",
  "tungstenite",
 ]
+
+[[package]]
+name = "torogao-struct"
+version = "0.5.3"
 
 [[package]]
 name = "torogao-tui"
