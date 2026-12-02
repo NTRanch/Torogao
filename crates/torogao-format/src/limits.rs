@@ -49,8 +49,19 @@ pub const CLIP_SHADER_MODULES_MAX: usize = 32;
 pub const CLIP_SHADER_SOURCE_BYTES_MAX: usize = 262_144;
 /// Maximum declared uniforms in one shader module.
 pub const CLIP_UNIFORMS_PER_MODULE_MAX: usize = 64;
+
 /// Maximum op log entries in one clip.
 pub const CLIP_OP_LOG_MAX: usize = 100_000;
+
+// Paired-scene bounds (torogao-paired-scene/1, FORMATS.md).
+/// Maximum rig instances in one paired scene.
+pub const SCENE_INSTANCES_MAX: usize = 4;
+/// Maximum declared contacts on one contact sheet.
+pub const SCENE_CONTACTS_MAX: usize = 64;
+/// Maximum joint-name length on a contact endpoint, in bytes.
+pub const SCENE_JOINT_BYTES_MAX: usize = 128;
+/// Maximum waiver reason length, in bytes.
+pub const SCENE_WAIVER_BYTES_MAX: usize = 256;
 
 // Motion-clip evaluator bounds (torogao-motion-clip/2): the
 // evaluator of record's own parse bounds, carried from the

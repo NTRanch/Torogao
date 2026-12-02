@@ -395,6 +395,96 @@ like every entry here: new entry, new goldens, and a stated
 migration for clips frozen under `/2`. The `/2` meaning
 above never changes.
 
+## torogao-paired-scene/1 — the paired-scene spec (two-body contact authoring)
+
+Status: **adopted 2026-12-02** (animation quality-gap
+programme, Lane GA, G-A items A1+A2). The motion-clip format
+names exactly one rig and has no multi-rig notion; a paired
+scene is the extension that authors *between* rigs. It names
+two or more rig instances, embeds each instance's own
+`torogao-motion-clip/2` clip, places each instance in scene
+space, and carries a **contact sheet**: named contact pairs
+between joints of two instances, each with an integer-frame
+interval, a target separation band, and a stiffness class.
+
+Owner of record: `torogao-format` (`src/paired_scene.rs`:
+`validate_scene`, `freeze_scene_document`; gate tool
+`src/bin/paired-scene-check.rs`). The contact census gate
+(A2) is `tools/contact_census.py` in this repository's root
+`tools/` tree: given a frozen scene and its rig artefacts, it
+measures per frame each declared contact's separation against
+its band and a global two-body interpenetration census over
+sampled body-surface vertices, emitting a mechanical PASS/FAIL
+per contact plus the census table. A scene reports GREEN only
+when every contact is in band or carries an explicit waiver
+(a named reason, stored as data and counted in the report)
+and the penetration census is within tolerance.
+
+### Specification
+
+A paired scene is one canonical JSON document. Its canonical
+form and freeze hash are the clip format's, unchanged: the
+estate canonical JSON writer (`jsonfmt::to_d_json`) over the
+document with the freeze block removed, SHA-256, lowercase
+hex. Fields:
+
+- `format`: the string `torogao-paired-scene/1` (matched at
+  one site, `paired_scene::PAIRED_SCENE_FORMAT`).
+- `name`: the scene's name (at most 128 bytes).
+- `rate`: `{num, den}`, the declared frame rate as a rational
+  of positive integers. Every embedded clip carries the same
+  rate.
+- `range`: `{start, end}`, integer frames, `0 <= start <=
+  end`. Every embedded clip's range lies inside it.
+- `instances`: 2–4 instances. An instance is `{id, rig,
+  artefact_sha256, placement, clip}`: `id` a lowercase slug,
+  unique; `rig` the rig identity its clip was authored
+  against (lowercase hex SHA-256 — for the fleet's GLB rigs,
+  the SHA-256 of the newline-joined skin joint names in skin
+  order, the hierarchy definition the clip names); a mismatch
+  between `rig` and the embedded clip's own `rig` field
+  refuses (`TG-SCENE-RIG-MISMATCH`); `artefact_sha256` the
+  SHA-256 of the rig artefact file the census measures
+  against; `placement` the instance's root placement in scene
+  space (glTF axes, metres): `{translation: [x, y, z],
+  rotation: [x, y, z, w]}`; `clip` a complete embedded
+  `torogao-motion-clip/2` document, validated by the clip
+  pipeline itself. In a frozen scene every embedded clip is
+  itself frozen.
+- `contact_sheet`: 1–64 contacts. A contact is `{name, a, b,
+  frames, band_m, stiffness, waiver}`: `name` unique; `a`/`b`
+  endpoints `{instance, joint, radius_m}` naming an instance
+  id, a joint of that instance's rig, and the surface radius
+  around the joint origin (0–0.5 m) — measured separation is
+  the joint-origin distance minus both radii, i.e. a
+  surface-to-surface reading; `frames` an integer interval
+  inside the scene range; `band_m` `{min, max}` with
+  `0 <= min <= max <= 2`; `stiffness` one of `locked`,
+  `resting`, `sliding` — a `locked` contact's band max may
+  not exceed 0.10 m (locked means the surfaces hold, and the
+  band is the hold's tolerance); `waiver` is `null` or
+  `{reason}` with a named reason of at most 256 bytes.
+  Waivers are data: the validator counts them, the census
+  prints them, and no other mechanism turns a red contact
+  green.
+- `op_log`: the clip format's shape — append-only, `seq`
+  counting from 0 by ones, each entry `{seq, actor, session,
+  op}` with `actor` one of `human`, `converter`, `agent`.
+- `freeze` (frozen documents only): `{sha256, compiler,
+  band}`, as the clip format's. The scene freeze freezes
+  every embedded clip first, through the clip pipeline, and
+  renormalises each placement rotation to unit norm, before
+  hashing — so a frozen scene contains only frozen clips, and
+  the same compiler stamp and band class name both acts.
+
+Bounds live in `torogao-format`'s `limits.rs` (the `SCENE_*`
+constants). Dual-usability: the contact sheet is plain
+readable JSON in the document — an animator edits it by hand
+in a text editor or the Blender bench, and re-freezes with
+`paired-scene-check --freeze`; the code surface authors and
+validates the same document programmatically. There is one
+document, not two surfaces over two documents.
+
 ## torogao-facecurves/1 — per-frame facial blendshape curves
 
 Status: **adopted 2026-11-29**. The format itself predates

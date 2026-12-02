@@ -33,6 +33,7 @@ pub mod model;
 pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_exposure;
+pub mod paired_scene;
 pub mod parse_error;
 pub mod payload;
 pub mod raw;
@@ -55,6 +56,10 @@ pub use motion_clip_eval::{
     Channel as Clip2Channel, Clip2, ClipEvalError, ClipEvalResult, FrameRange as Clip2FrameRange,
     Key as Clip2Key, Rate as Clip2Rate, Target as Clip2Target, TargetKind as Clip2TargetKind,
     parse_clip2,
+};
+pub use paired_scene::{
+    CONTACT_STIFFNESS, PAIRED_SCENE_FORMAT, SceneError, SceneReport, SceneResult,
+    freeze_scene_document, validate_scene, validate_scene_document,
 };
 pub use parse_error::ParseError;
 pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_payload};
