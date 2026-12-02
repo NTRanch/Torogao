@@ -129,6 +129,55 @@ fn planted_unknown_body_quantity_refused() {
 }
 
 #[test]
+fn planted_hip_bound_skirt_refused() {
+    // E2E-4 control: the Prima F3 defect planted into the
+    // Lux seed outfit — a skirt anchored at the waist whose
+    // circumference binds the hip quantity must refuse at
+    // parse time with GTM-STATION-BIND, naming the panel.
+    let text = std::fs::read_to_string(
+        catalogue_dir().join("templates/lux-teal-top-skirt.json"),
+    )
+    .unwrap();
+    let mut value: Value = serde_json::from_str(&text).unwrap();
+    value["panels"][3]["circumference"] =
+        json!({ "body": "circumference:hip", "scale": 1.02 });
+    let err = Template::from_value(&value).unwrap_err();
+    assert_eq!(err.code, "GTM-STATION-BIND", "{err}");
+    assert!(err.message.contains("skirt"), "{err}");
+}
+
+#[test]
+fn waist_bound_skirt_resolves_at_anchor_quantity() {
+    // E2E-4 positive control: the seed outfit's skirt is
+    // waist-bound (scale 1.0, offset 0.01) and resolves to
+    // the waist quantity, not the hip.
+    let catalogue = Catalogue::open(&catalogue_dir()).unwrap();
+    let outfit = catalogue.get("lux-teal-top-skirt").unwrap();
+    let resolved = resolve(&outfit, &lux_body(), &empty_assignment()).unwrap();
+    let panels = resolved["panels"].as_array().unwrap();
+    assert_eq!(
+        panels[3]["circumference_m"].as_f64().unwrap(),
+        0.6532 * 1.0 + 0.01
+    );
+}
+
+#[test]
+fn non_skirt_cross_station_binding_still_parses() {
+    // E2E-4 scope control: the station-binding law binds
+    // skirt panels only. A non-skirt panel sizing from
+    // another station (the corpus's waistband / trouser /
+    // sleeve mechanics) still parses.
+    let text = std::fs::read_to_string(
+        catalogue_dir().join("templates/lux-teal-top-skirt.json"),
+    )
+    .unwrap();
+    let mut value: Value = serde_json::from_str(&text).unwrap();
+    value["panels"][0]["circumference"] =
+        json!({ "body": "circumference:hip", "scale": 1.02 });
+    Template::from_value(&value).expect("bodice cross-station binding parses");
+}
+
+#[test]
 fn planted_assignment_out_of_range_refused() {
     let catalogue = Catalogue::open(&catalogue_dir()).unwrap();
     let outfit = catalogue.get("lux-teal-top-skirt").unwrap();
