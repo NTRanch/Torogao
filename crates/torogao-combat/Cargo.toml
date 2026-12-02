@@ -1,0 +1,8 @@
+[package]
+name = "torogao-combat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Generalized combat/encounter mechanism families for torogao (AGW Phase-3, P3-5)"
+
+[dependencies]
