@@ -10218,6 +10218,10 @@ name = "torogao-jam-laws"
 version = "0.5.3"
 
 [[package]]
+name = "torogao-loops"
+version = "0.5.3"
+
+[[package]]
 name = "torogao-meshfit"
 version = "0.5.3"
 dependencies = [
