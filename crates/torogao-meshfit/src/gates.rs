@@ -74,11 +74,95 @@ impl GateEntry {
     }
 }
 
+/// One-import correspondence provenance for a run record
+/// (D1 item T5): the correspondence version the run imported
+/// through, named by the operator via `--correspondence`
+/// (with an optional `--correspondence-sha256`), or explicitly
+/// not named. The version is recorded verbatim — the pipeline
+/// never supplies a default, so an unnamed correspondence
+/// stays visibly unnamed: it serializes as the string
+/// `not-named`, never as an omitted field and never as a
+/// version the operator did not supply. A named correspondence
+/// serializes as `{version, sha256?}` with the version (and
+/// the hash, when supplied) exactly as given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CorrespondenceProvenance {
+    /// No `--correspondence` flag was supplied for this run.
+    NotNamed,
+    /// The operator named the correspondence version.
+    Named {
+        /// The correspondence version, verbatim as supplied.
+        version: String,
+        /// SHA-256 of the correspondence table, when supplied.
+        sha256: Option<String>,
+    },
+}
+
+impl CorrespondenceProvenance {
+    /// The serialized form of an unnamed correspondence.
+    pub const NOT_NAMED: &'static str = "not-named";
+
+    /// Provenance for a run that did not name a correspondence.
+    pub fn not_named() -> CorrespondenceProvenance {
+        CorrespondenceProvenance::NotNamed
+    }
+
+    /// Provenance naming `version` (and optionally its SHA-256),
+    /// recorded verbatim.
+    pub fn named(version: impl Into<String>, sha256: Option<String>) -> CorrespondenceProvenance {
+        CorrespondenceProvenance::Named {
+            version: version.into(),
+            sha256,
+        }
+    }
+
+    /// True when a correspondence version was named.
+    pub fn is_named(&self) -> bool {
+        matches!(self, CorrespondenceProvenance::Named { .. })
+    }
+
+    /// The named version, verbatim; `None` when not named.
+    pub fn version(&self) -> Option<&str> {
+        match self {
+            CorrespondenceProvenance::NotNamed => None,
+            CorrespondenceProvenance::Named { version, .. } => Some(version),
+        }
+    }
+}
+
+impl Default for CorrespondenceProvenance {
+    fn default() -> CorrespondenceProvenance {
+        CorrespondenceProvenance::NotNamed
+    }
+}
+
+impl Serialize for CorrespondenceProvenance {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        match self {
+            CorrespondenceProvenance::NotNamed => {
+                serializer.serialize_str(CorrespondenceProvenance::NOT_NAMED)
+            }
+            CorrespondenceProvenance::Named { version, sha256 } => {
+                let mut map = serializer.serialize_map(None)?;
+                map.serialize_entry("version", version)?;
+                if let Some(sha256) = sha256 {
+                    map.serialize_entry("sha256", sha256)?;
+                }
+                map.end()
+            }
+        }
+    }
+}
+
 /// The full S5 gate record for one exported artefact.
 #[derive(Debug, Clone, Serialize)]
 pub struct GateRecord {
     /// SHA-256 of the exported GLB the gates ran on.
     pub artefact_sha256: String,
+    /// One-import correspondence provenance: the version named
+    /// for this run, or `not-named` stated explicitly.
+    pub correspondence: CorrespondenceProvenance,
     /// False while M1/M2 thresholds are the ◊ proposals in
     /// `measure::proposed_thresholds` rather than values set
     /// from the blockout proof's measured distribution.
@@ -412,6 +496,7 @@ mod tests {
         );
         let record = GateRecord {
             artefact_sha256: "control".to_string(),
+            correspondence: CorrespondenceProvenance::not_named(),
             thresholds_from_measured_distribution: true,
             m1_ceiling: GateEntry::pass("control".to_string(), json!({})),
             m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
