@@ -88,7 +88,18 @@
 //! with fixed sign conventions). No maps with
 //! hash-order iteration, no RNG, no wall clock:
 //! the same input bytes and parameters produce
-//! byte-identical output.
+//! byte-identical output. The appended JSON
+//! fragments are written as literal text in sorted
+//! key order, never via `serde_json::json!`: a
+//! `json!` object's key order follows serde_json's
+//! `preserve_order` feature, which feature
+//! unification toggles with the build graph, so a
+//! package-scoped build and a workspace-scoped
+//! build once emitted different bytes for the same
+//! input (V2 finding F-3, cured by F23). Only the
+//! accessor min/max number arrays pass through
+//! serde_json — an array carries no keys, so its
+//! encoding cannot depend on `preserve_order`.
 
 use std::collections::BTreeSet;
 
@@ -1747,16 +1758,15 @@ pub fn author_lightmap_uv(
         .unwrap_or(0);
     let mut new_view_texts: Vec<String> = Vec::with_capacity(authored.len());
     for (k, (_, _, uvs)) in authored.iter().enumerate() {
-        new_view_texts.push(
-            serde_json::to_string(&serde_json::json!({
-                "buffer": 0,
-                "byteOffset": append_start + accessor_offsets[k],
-                "byteLength": uvs.len() * 8,
-            }))
-            .map_err(|e| {
-                RenderError::Document(format!("lightmap-uv: fragment encode failed: {e}"))
-            })?,
-        );
+        // Literal fragment text in sorted key order
+        // (see the module header): build-graph-invariant
+        // by construction, unlike a serde_json::json!
+        // object whose key order follows preserve_order.
+        new_view_texts.push(format!(
+            "{{\"buffer\":0,\"byteLength\":{},\"byteOffset\":{}}}",
+            uvs.len() * 8,
+            append_start + accessor_offsets[k],
+        ));
     }
     let mut new_accessor_texts: Vec<String> = Vec::with_capacity(authored.len());
     for (k, (_, _, uvs)) in authored.iter().enumerate() {
@@ -1768,20 +1778,27 @@ pub fn author_lightmap_uv(
                 max[c] = max[c].max(uv[c]);
             }
         }
-        new_accessor_texts.push(
-            serde_json::to_string(&serde_json::json!({
-                "bufferView": new_view_index + k,
-                "byteOffset": 0,
-                "componentType": 5126,
-                "count": uvs.len(),
-                "type": "VEC2",
-                "min": [f64::from(min[0]), f64::from(min[1])],
-                "max": [f64::from(max[0]), f64::from(max[1])],
-            }))
-            .map_err(|e| {
+        // Literal fragment text in sorted key order,
+        // as with the bufferView fragments above. Only
+        // the min/max arrays pass through serde_json:
+        // an array has no keys, so its encoding is
+        // preserve_order-independent, and its numbers
+        // keep serde_json's float formatting exactly.
+        let min_text =
+            serde_json::to_string(&[f64::from(min[0]), f64::from(min[1])]).map_err(|e| {
                 RenderError::Document(format!("lightmap-uv: fragment encode failed: {e}"))
-            })?,
-        );
+            })?;
+        let max_text =
+            serde_json::to_string(&[f64::from(max[0]), f64::from(max[1])]).map_err(|e| {
+                RenderError::Document(format!("lightmap-uv: fragment encode failed: {e}"))
+            })?;
+        new_accessor_texts.push(format!(
+            "{{\"bufferView\":{},\"byteOffset\":0,\"componentType\":5126,\"count\":{},\"max\":{},\"min\":{},\"type\":\"VEC2\"}}",
+            new_view_index + k,
+            uvs.len(),
+            max_text,
+            min_text,
+        ));
     }
     let texcoord_entries: Vec<(usize, usize, usize)> = authored
         .iter()
@@ -2098,6 +2115,47 @@ mod tests {
         let (a, _) = author_lightmap_uv(&glb, &LightmapParams::default()).expect("run A");
         let (b, _) = author_lightmap_uv(&glb, &LightmapParams::default()).expect("run B");
         assert_eq!(a, b, "same input + parameters must give identical bytes");
+    }
+
+    #[test]
+    fn appended_fragments_use_sorted_key_order() {
+        // Regression control for V2 finding F-3: the
+        // appended bufferView/accessor fragments must
+        // carry sorted keys (max before min) regardless
+        // of serde_json's preserve_order feature state,
+        // which the build graph toggles. The fixture's
+        // own objects are built with json! and may carry
+        // either order; only the appended fragments —
+        // the last bufferView and the last accessor —
+        // are asserted.
+        let glb = synthetic_glb(
+            &[[0.0, 0.0, 0.0], [0.4, 0.0, 0.0], [0.0, 0.3, 0.0]],
+            &[0, 1, 2],
+            false,
+        );
+        let (out, _) = author_lightmap_uv(&glb, &LightmapParams::default()).expect("authoring");
+        let read = parse_glb(&out).expect("output parses");
+        let text = &read.json_text;
+        // Appended accessor: the final accessor object,
+        // ending in "type":"VEC2"} just before the
+        // accessors array closes.
+        let acc_end = text
+            .rfind("\"type\":\"VEC2\"}")
+            .expect("appended accessor present");
+        let acc_start = text[..acc_end].rfind('{').expect("accessor object start");
+        let acc = &text[acc_start..=acc_end + "\"type\":\"VEC2\"}".len()];
+        assert!(
+            acc.starts_with("{\"bufferView\":"),
+            "accessor opens with bufferView: {acc}"
+        );
+        let max_at = acc.find("\"max\":").expect("max present");
+        let min_at = acc.find("\"min\":").expect("min present");
+        assert!(max_at < min_at, "sorted order is max before min: {acc}");
+        // Appended bufferView: literal sorted text.
+        assert!(
+            text.contains("{\"buffer\":0,\"byteLength\":24,\"byteOffset\":"),
+            "appended bufferView carries sorted literal keys"
+        );
     }
 
     #[test]
