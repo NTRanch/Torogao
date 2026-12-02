@@ -32,6 +32,7 @@ members = [
     "crates/torogao-plastic",
     "crates/torogao-prop",
     "crates/torogao-rig",
+    "crates/torogao-scene-systems",
     "crates/torogao-session",
     "crates/torogao-struct",
     "crates/torogao-tui",

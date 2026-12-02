@@ -1,0 +1,9 @@
+[package]
+name = "torogao-scene-systems"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Generalized scene/interaction mechanism families for torogao (AGW Phase-3, P3-6)"
+
+[dependencies]
