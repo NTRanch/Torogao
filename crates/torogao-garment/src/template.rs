@@ -807,6 +807,37 @@ fn read_garment(value: &Value) -> GarmentResult<GarmentTemplate> {
                 ));
             }
         };
+        // Station-binding law for skirt panels (E2E-4 cure,
+        // 2026-12-01): a skirt is anchored at its top station
+        // and the builder's anchor-ring law drafts the anchor
+        // ring to the panel's circumference, so a skirt
+        // circumference bound to a different station's
+        // quantity is drafted at that quantity's ratio
+        // against the anchor loop. Prima's F3 skirt bound
+        // hip x1.02 at the waist anchor and was refused
+        // GWB-FIT (clearance min 0.0544 m at ease 1.758;
+        // GARMENTS-RECORD §5). A skirt's circumference must
+        // derive from the quantity at its anchor station;
+        // the flare to the hip is the loft's, as the loft
+        // follows the body rings. Other panel kinds keep the
+        // general binding: waistbands, fractional front/back
+        // panels, trousers and arm-sized sleeves legitimately
+        // size from another station (corpus census, E2E-4).
+        if name.to_lowercase().contains("skirt") {
+            if let Some(Measurement::Body { quantity, .. }) = &circumference {
+                if quantity != &anchor_station {
+                    return Err(refusal(
+                        "GTM-STATION-BIND",
+                        format!(
+                            "{pctx}: skirt panel `{name}` binds its circumference to \
+                             `{quantity}` but is anchored at `{anchor_station}`; a \
+                             skirt's circumference must derive from its anchor \
+                             station's quantity (the loft supplies the flare)"
+                        ),
+                    ));
+                }
+            }
+        }
         let height = read_measurement(pd.need("height")?, &parameters, &format!("{pctx}.height"))?;
         let material = pd.string("material")?;
         if !materials.iter().any(|(s, _)| *s == material) {
