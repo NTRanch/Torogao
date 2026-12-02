@@ -1,22 +1,42 @@
 //! Lightmap UV authoring (B3 follow-on): the
 //! deterministic authoring step that writes a
 //! non-overlapping chart unwrap into a GLB's
-//! TEXCOORD_1 set, so the B3 bake (and any other
-//! lightmap consumer) has a bakeable atlas on real
-//! estate assets.
+//! authored lightmap set — TEXCOORD_1 by default,
+//! TEXCOORD_2 on the finish route (`target_set`) —
+//! so the AO bake (and any other lightmap consumer)
+//! has a bakeable atlas on real estate assets.
 //!
-//! Why this exists: the B3 gate measured that estate
-//! GLBs carry no lightmap UV set — TEXCOORD_0 is an
-//! overlapping paint-space projection on every mesh
-//! and the reserved TEXCOORD_1 set is absent, so a
-//! projection bake is not a consumable asset. This
-//! step authors TEXCOORD_1 and nothing else.
+//! Why this exists, and which set it authors: the
+//! B3 gate measured on the older 4-mesh `prima.glb`
+//! that it carried no lightmap UV set — TEXCOORD_0
+//! an overlapping paint-space projection and
+//! TEXCOORD_1 absent. That census does NOT transfer
+//! to the serving pins (hero-review rule 4): the
+//! finish programme measured the Prima pin
+//! (finish-programme-20261201/PRIMA-RECORD.md) and
+//! found every primitive already carries TEXCOORD_0
+//! **and** TEXCOORD_1 — but TEXCOORD_1 there is a
+//! quadrant-partitioned toon data UV, the toon
+//! path's live data channel, not a lightmap atlas:
+//! as a lightmap set it censuses multi-claim 0.9124
+//! of covered texels at 1024^2 (Body 0.9186, Face
+//! 0.8306, Garment 1.0000, Hair 1.0000), so AO baked
+//! into it is not consumable. The finish route
+//! therefore authors the lightmap set append-only
+//! as TEXCOORD_2 (`--target-set 2`), leaving
+//! TEXCOORD_1 byte-untouched; the default target
+//! set stays 1 for B3-era artefacts, which carry no
+//! TEXCOORD_1. Primitives whose islands cannot be
+//! charted with the rest (the Prima hair chunks)
+//! are excluded by name (`--exclude <name-substr>`,
+//! repeatable) instead of blocking the whole run;
+//! exclusions are recorded in the report.
 //!
 //! Mechanism, and why it has this shape: the step
 //! never splits a vertex (splitting would rewrite
 //! indices, skins and morph targets — everything the
 //! step promises to leave byte-untouched). A vertex
-//! therefore carries exactly one TEXCOORD_1 value,
+//! therefore carries exactly one authored-set value,
 //! so the finest island partition any no-split
 //! assignment admits is the mesh's vertex-connected
 //! components ("islands"). Each island is flattened
@@ -46,9 +66,11 @@
 //! refusal class here.
 //!
 //! GLB surgery is append-only: one buffer view and
-//! one accessor per primitive are appended, the UV
-//! payload is appended to the binary chunk, and
-//! each primitive's attribute map gains TEXCOORD_1.
+//! one accessor per authored primitive are appended,
+//! the UV payload is appended to the binary chunk,
+//! and each authored primitive's attribute map gains
+//! the target set's entry. Excluded primitives gain
+//! nothing and keep every byte they carried.
 //! The JSON chunk is edited by span splice over its
 //! original text, never re-serialized, so every
 //! untouched literal (node transforms, accessor
@@ -102,7 +124,7 @@ const MAX_JACOBI_SWEEPS: usize = 24;
 /// Parameters of the authoring step, stated once
 /// and carried into the report so a bake can cite
 /// the exact state its atlas was authored at.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct LightmapParams {
     /// Texel density target in texels per metre at
     /// `atlas_size`. The achieved density is lower
@@ -114,6 +136,21 @@ pub struct LightmapParams {
     /// Chart padding in texels at `atlas_size`,
     /// reserved on every side of every island.
     pub padding_texels: f64,
+    /// The TEXCOORD set the lightmap atlas is
+    /// authored into: 1 (the default; B3-era
+    /// artefacts, which carry no TEXCOORD_1) or 2
+    /// (the finish route: pins carry TEXCOORD_1 as
+    /// live toon data, so the lightmap set is
+    /// authored append-only as TEXCOORD_2).
+    pub target_set: u8,
+    /// Primitive exclusions by mesh-name substring
+    /// (case-insensitive, repeatable on the bin):
+    /// a primitive whose mesh name contains any of
+    /// these is not authored, gains no target-set
+    /// entry, and is recorded in the report's
+    /// excluded list. The finish route excludes
+    /// hair this way.
+    pub excludes: Vec<String>,
 }
 
 impl Default for LightmapParams {
@@ -122,7 +159,18 @@ impl Default for LightmapParams {
             texel_density: DEFAULT_TEXEL_DENSITY,
             atlas_size: DEFAULT_ATLAS_SIZE,
             padding_texels: DEFAULT_PADDING_TEXELS,
+            target_set: 1,
+            excludes: Vec::new(),
         }
+    }
+}
+
+/// The glTF attribute name of a TEXCOORD set index
+/// this step can author (1 or 2).
+pub fn texcoord_set_name(target_set: u8) -> &'static str {
+    match target_set {
+        2 => "TEXCOORD_2",
+        _ => "TEXCOORD_1",
     }
 }
 
@@ -150,7 +198,37 @@ impl LightmapParams {
                 self.padding_texels
             )));
         }
+        if !matches!(self.target_set, 1 | 2) {
+            return Err(RenderError::Document(format!(
+                "lightmap-uv: target set {} is not 1 or 2",
+                self.target_set
+            )));
+        }
+        for exclude in &self.excludes {
+            if exclude.is_empty() {
+                return Err(RenderError::Document(
+                    "lightmap-uv: an --exclude name substring is empty; an empty \
+                     substring would exclude every primitive"
+                        .to_string(),
+                ));
+            }
+        }
         Ok(())
+    }
+
+    /// The glTF attribute name this step authors.
+    pub fn target_name(&self) -> &'static str {
+        texcoord_set_name(self.target_set)
+    }
+
+    /// The exclusion substring matching `mesh_name`,
+    /// if any (case-insensitive substring match).
+    pub fn exclusion_for(&self, mesh_name: &str) -> Option<&str> {
+        let lowered = mesh_name.to_lowercase();
+        self.excludes
+            .iter()
+            .find(|e| lowered.contains(&e.to_lowercase()))
+            .map(|e| e.as_str())
     }
 }
 
@@ -163,7 +241,7 @@ pub struct PrimitiveReport {
     pub primitive_index: usize,
     /// Mesh name ("" when the mesh is unnamed).
     pub mesh_name: String,
-    /// Vertex count (the TEXCOORD_1 accessor count).
+    /// Vertex count (the authored-set accessor count).
     pub vertices: usize,
     /// Vertices no face references (placed at the
     /// origin point; they carry no surface).
@@ -187,12 +265,36 @@ pub struct PrimitiveReport {
     pub min_gap_texels: f64,
 }
 
+/// One primitive skipped by an `--exclude` name
+/// substring: it was not authored, gained no
+/// target-set entry, and keeps every byte it
+/// carried. Recorded, never silent.
+#[derive(Debug, Clone)]
+pub struct ExcludedPrimitive {
+    /// Mesh index in the GLB.
+    pub mesh_index: usize,
+    /// Primitive index within the mesh.
+    pub primitive_index: usize,
+    /// Mesh name the substring matched.
+    pub mesh_name: String,
+    /// The exclusion substring that matched.
+    pub matched_exclude: String,
+}
+
 /// The authoring step's full report.
 #[derive(Debug, Clone)]
 pub struct AuthorReport {
+    /// The TEXCOORD set authored (1 or 2).
+    pub target_set: u8,
+    /// The exclusion substrings in force, in the
+    /// order given.
+    pub excludes: Vec<String>,
     /// One entry per authored primitive, in
     /// document order.
     pub primitives: Vec<PrimitiveReport>,
+    /// One entry per excluded primitive, in
+    /// document order.
+    pub excluded_primitives: Vec<ExcludedPrimitive>,
     /// SHA-256 of the input GLB bytes.
     pub input_sha256: String,
     /// SHA-256 of the output GLB bytes.
@@ -944,7 +1046,7 @@ fn pack_islands(
     })
 }
 
-/// Author one primitive's TEXCOORD_1 values.
+/// Author one primitive's target-set values.
 fn author_primitive(
     positions: &[[f64; 3]],
     faces: &[[usize; 3]],
@@ -1055,7 +1157,8 @@ fn author_primitive(
     if let Some((a, b)) = first_overlapping_pair(&tris2d, OVERLAP_EPS_UV2) {
         return Err(refusal(format!(
             "mesh {mesh_name} primitive {primitive_index}: packed atlas census \
-             finds faces {a} and {b} overlapping in TEXCOORD_1"
+             finds faces {a} and {b} overlapping in {}",
+            params.target_name()
         )));
     }
     let report = PrimitiveReport {
@@ -1079,8 +1182,9 @@ fn author_primitive(
 // span of every value in the JSON chunk; the authoring step then
 // splices exactly four kinds of edit into the original text —
 // buffer 0's byteLength digits, one appended bufferView, the
-// appended accessors, and one TEXCOORD_1 entry per primitive
-// attribute map — so every other literal survives byte-for-byte.
+// appended accessors, and one target-set entry per authored
+// primitive attribute map — so every other literal survives
+// byte-for-byte.
 
 struct JsonSpan {
     start: usize,
@@ -1322,15 +1426,17 @@ fn scan_json_value(bytes: &[u8], start: usize) -> Result<(JsonSpan, usize), Rend
 }
 
 /// Splice the authoring step's additions into the
-/// original JSON text. `texcoord1` carries
+/// original JSON text. `texcoord_entries` carries
 /// (mesh index, primitive index, accessor index)
-/// in document order.
+/// in document order; each entry is written under
+/// the attribute name `target_name`.
 fn splice_json(
     json_text: &str,
     new_buffer_len: usize,
     new_view_texts: &[String],
     new_accessor_texts: &[String],
-    texcoord1: &[(usize, usize, usize)],
+    texcoord_entries: &[(usize, usize, usize)],
+    target_name: &str,
 ) -> Result<String, RenderError> {
     let bytes = json_text.as_bytes();
     let (root, root_end) = scan_json_value(bytes, 0)?;
@@ -1386,11 +1492,11 @@ fn splice_json(
         };
         edits.push((accessors.end - 1, accessors.end - 1, insert));
     }
-    // One TEXCOORD_1 entry per primitive.
+    // One target-set entry per authored primitive.
     let meshes = root
         .key("meshes")
         .ok_or_else(|| RenderError::GltfParse("GLB JSON carries no meshes".to_string()))?;
-    for &(mesh_index, primitive_index, accessor_index) in texcoord1 {
+    for &(mesh_index, primitive_index, accessor_index) in texcoord_entries {
         let mesh = meshes.elements().get(mesh_index).ok_or_else(|| {
             RenderError::GltfParse(format!("mesh {mesh_index} vanished during surgery"))
         })?;
@@ -1407,9 +1513,9 @@ fn splice_json(
         })?;
         let insert = match &attributes.kind {
             JsonKind::Object(members) if members.is_empty() => {
-                format!("\"TEXCOORD_1\":{accessor_index}")
+                format!("\"{target_name}\":{accessor_index}")
             }
-            JsonKind::Object(_) => format!(",\"TEXCOORD_1\":{accessor_index}"),
+            JsonKind::Object(_) => format!(",\"{target_name}\":{accessor_index}"),
             _ => {
                 return Err(RenderError::GltfParse(
                     "primitive attributes is not an object".to_string(),
@@ -1437,12 +1543,15 @@ fn splice_json(
 // ----------------------------------------------------------------
 // The authoring step: GLB in, GLB + report out.
 
-/// Author TEXCOORD_1 lightmap UVs for every
-/// primitive of a GLB. Append-only surgery: the
-/// returned bytes carry the input's chunks plus one
-/// appended buffer view, one appended accessor per
-/// primitive, and the TEXCOORD_1 attribute entries.
-/// Any refusal aborts the whole step — no partial
+/// Author lightmap UVs into the params' target set
+/// (TEXCOORD_1 by default, TEXCOORD_2 on the finish
+/// route) for every non-excluded primitive of a GLB.
+/// Append-only surgery: the returned bytes carry the
+/// input's chunks plus one appended buffer view, one
+/// appended accessor per authored primitive, and the
+/// target-set attribute entries. Primitives excluded
+/// by name substring are skipped and recorded. Any
+/// refusal aborts the whole step — no partial
 /// output exists.
 pub fn author_lightmap_uv(
     glb_bytes: &[u8],
@@ -1489,10 +1598,12 @@ pub fn author_lightmap_uv(
         return Err(refusal("GLB carries no meshes".to_string()));
     }
 
-    // Author every primitive first; the surgery
-    // happens only once all primitives have UVs.
+    // Author every non-excluded primitive first; the
+    // surgery happens only once all of them have UVs.
+    let target_name = params.target_name();
     let mut authored: Vec<(usize, usize, Vec<[f32; 2]>)> = Vec::new();
     let mut reports: Vec<PrimitiveReport> = Vec::new();
+    let mut excluded_primitives: Vec<ExcludedPrimitive> = Vec::new();
     for (mesh_index, mesh) in meshes.iter().enumerate() {
         let mesh_name = mesh
             .get("name")
@@ -1504,6 +1615,19 @@ pub fn author_lightmap_uv(
             .and_then(|p| p.as_array())
             .ok_or_else(|| refusal(format!("mesh {mesh_name} carries no primitives array")))?;
         for (primitive_index, prim) in primitives.iter().enumerate() {
+            // Exclusion by name comes first: an
+            // excluded primitive is not authored, is
+            // not refused over (even if it already
+            // carries the target set), and is recorded.
+            if let Some(matched) = params.exclusion_for(&mesh_name) {
+                excluded_primitives.push(ExcludedPrimitive {
+                    mesh_index,
+                    primitive_index,
+                    mesh_name: mesh_name.clone(),
+                    matched_exclude: matched.to_string(),
+                });
+                continue;
+            }
             let attributes = prim
                 .get("attributes")
                 .and_then(|a| a.as_object())
@@ -1512,10 +1636,10 @@ pub fn author_lightmap_uv(
                         "mesh {mesh_name} primitive {primitive_index} carries no attributes"
                     ))
                 })?;
-            if attributes.contains_key("TEXCOORD_1") {
+            if attributes.contains_key(target_name) {
                 return Err(refusal(format!(
                     "mesh {mesh_name} primitive {primitive_index} already carries \
-                     TEXCOORD_1; this step authors it, never overwrites it"
+                     {target_name}; this step authors {target_name}, never overwrites it"
                 )));
             }
             let position_index = attributes
@@ -1589,6 +1713,14 @@ pub fn author_lightmap_uv(
         }
     }
 
+    if authored.is_empty() {
+        return Err(refusal(format!(
+            "every primitive was excluded by name ({} excluded); there is \
+             nothing to author {target_name} into",
+            excluded_primitives.len()
+        )));
+    }
+
     // Append-only surgery.
     let mut payload: Vec<u8> = Vec::new();
     let mut accessor_offsets: Vec<usize> = Vec::with_capacity(authored.len());
@@ -1651,7 +1783,7 @@ pub fn author_lightmap_uv(
             })?,
         );
     }
-    let texcoord1: Vec<(usize, usize, usize)> = authored
+    let texcoord_entries: Vec<(usize, usize, usize)> = authored
         .iter()
         .enumerate()
         .map(|(k, (mesh_index, primitive_index, _))| {
@@ -1663,7 +1795,8 @@ pub fn author_lightmap_uv(
         append_start + appended_bytes,
         &new_view_texts,
         &new_accessor_texts,
-        &texcoord1,
+        &texcoord_entries,
+        target_name,
     )?;
     let mut json_bytes = spliced.into_bytes();
     while json_bytes.len() % 4 != 0 {
@@ -1691,7 +1824,10 @@ pub fn author_lightmap_uv(
     Ok((
         out,
         AuthorReport {
+            target_set: params.target_set,
+            excludes: params.excludes.clone(),
             primitives: reports,
+            excluded_primitives,
             input_sha256,
             output_sha256,
             appended_bytes,
@@ -1783,6 +1919,125 @@ mod tests {
         out.extend_from_slice(b"BIN\0");
         out.extend_from_slice(&bin);
         out
+    }
+
+    /// Multi-mesh synthetic GLB: each entry is
+    /// (mesh name, positions, indices, extra UV sets
+    /// carried). Carried sets get deterministic,
+    /// per-vertex distinct values so a byte change
+    /// anywhere in them is visible.
+    fn synthetic_glb_multi(meshes: &[(&str, &[[f32; 3]], &[u32], &[&str])]) -> Vec<u8> {
+        let mut bin: Vec<u8> = Vec::new();
+        let mut accessors: Vec<serde_json::Value> = Vec::new();
+        let mut views: Vec<serde_json::Value> = Vec::new();
+        let mut mesh_docs: Vec<serde_json::Value> = Vec::new();
+        for (name, positions, indices, sets) in meshes {
+            let mut push_view = |bin: &mut Vec<u8>, bytes: &[u8]| -> usize {
+                while bin.len() % 4 != 0 {
+                    bin.push(0);
+                }
+                let offset = bin.len();
+                bin.extend_from_slice(bytes);
+                views.push(serde_json::json!({
+                    "buffer": 0, "byteOffset": offset, "byteLength": bytes.len(),
+                }));
+                views.len() - 1
+            };
+            let mut pos_bytes: Vec<u8> = Vec::new();
+            for p in *positions {
+                for c in p {
+                    pos_bytes.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+            let pos_view = push_view(&mut bin, &pos_bytes);
+            accessors.push(serde_json::json!({
+                "bufferView": pos_view, "componentType": 5126,
+                "count": positions.len(), "type": "VEC3",
+                "min": [-1.0, -1.0, -1.0], "max": [1.0, 1.0, 1.0],
+            }));
+            let position_accessor = accessors.len() - 1;
+            let mut idx_bytes: Vec<u8> = Vec::new();
+            for i in *indices {
+                idx_bytes.extend_from_slice(&i.to_le_bytes());
+            }
+            let idx_view = push_view(&mut bin, &idx_bytes);
+            accessors.push(serde_json::json!({
+                "bufferView": idx_view, "componentType": 5125,
+                "count": indices.len(), "type": "SCALAR",
+            }));
+            let index_accessor = accessors.len() - 1;
+            let mut attributes = serde_json::json!({ "POSITION": position_accessor });
+            for set in *sets {
+                let base: f32 = if *set == "TEXCOORD_1" { 0.125 } else { 0.375 };
+                let mut uv_bytes: Vec<u8> = Vec::new();
+                for (i, _) in positions.iter().enumerate() {
+                    let u = base + 0.0625 * i as f32;
+                    let v = 0.875 - 0.0625 * i as f32;
+                    uv_bytes.extend_from_slice(&u.to_le_bytes());
+                    uv_bytes.extend_from_slice(&v.to_le_bytes());
+                }
+                let uv_view = push_view(&mut bin, &uv_bytes);
+                accessors.push(serde_json::json!({
+                    "bufferView": uv_view, "componentType": 5126,
+                    "count": positions.len(), "type": "VEC2",
+                }));
+                attributes[*set] = serde_json::json!(accessors.len() - 1);
+            }
+            mesh_docs.push(serde_json::json!({
+                "name": name,
+                "primitives": [{ "attributes": attributes, "indices": index_accessor }],
+            }));
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let doc = serde_json::json!({
+            "asset": { "version": "2.0" },
+            "buffers": [{ "byteLength": bin.len() }],
+            "bufferViews": views,
+            "accessors": accessors,
+            "meshes": mesh_docs,
+        });
+        let mut json_bytes = serde_json::to_vec(&doc).expect("json");
+        while json_bytes.len() % 4 != 0 {
+            json_bytes.push(b' ');
+        }
+        let total = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut out = Vec::with_capacity(total);
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2_u32.to_le_bytes());
+        out.extend_from_slice(&(total as u32).to_le_bytes());
+        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"JSON");
+        out.extend_from_slice(&json_bytes);
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&bin);
+        out
+    }
+
+    /// The raw bytes one accessor's payload occupies
+    /// in the binary chunk (VEC2 f32 accessors only —
+    /// the UV sets these tests compare byte-for-byte).
+    fn accessor_bytes(glb: &[u8], accessor_index: usize) -> Vec<u8> {
+        let read = parse_glb(glb).expect("glb parses");
+        let accessor = &read.json["accessors"][accessor_index];
+        let view_index = accessor["bufferView"].as_u64().expect("view") as usize;
+        let view = &read.json["bufferViews"][view_index];
+        let start = view["byteOffset"].as_u64().unwrap_or(0) as usize
+            + accessor["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let count = accessor["count"].as_u64().expect("count") as usize;
+        read.bin[start..start + count * 8].to_vec()
+    }
+
+    fn texcoord_of(glb: &[u8], mesh_index: usize, set_name: &str) -> Option<Vec<[f64; 2]>> {
+        let read = parse_glb(glb).expect("glb parses");
+        let acc = read.json["meshes"][mesh_index]["primitives"][0]["attributes"]
+            .get(set_name)?
+            .as_u64()? as usize;
+        let (values, type_name) = read_accessor(&read.json, &read.bin, acc).expect("read");
+        assert_eq!(type_name, "VEC2");
+        Some(values.chunks_exact(2).map(|c| [c[0], c[1]]).collect())
     }
 
     fn texcoord1_of(glb: &[u8]) -> Vec<[f64; 2]> {
@@ -1896,6 +2151,162 @@ mod tests {
         let err = author_lightmap_uv(&glb, &LightmapParams::default())
             .expect_err("existing TEXCOORD_1 must refuse");
         assert!(err.to_string().contains("already carries TEXCOORD_1"));
+    }
+
+    #[test]
+    fn finish_route_authors_texcoord2_and_preserves_texcoord1_bytes() {
+        // Pin-shaped fixture: a quad already carrying
+        // a TEXCOORD_1 data set with distinct values.
+        let quad: [[f32; 3]; 4] = [
+            [0.0, 0.0, 0.0],
+            [0.3, 0.0, 0.0],
+            [0.0, 0.4, 0.0],
+            [0.3, 0.4, 0.0],
+        ];
+        let glb = synthetic_glb_multi(&[("PinBody", &quad, &[0, 1, 2, 2, 1, 3], &["TEXCOORD_1"])]);
+        let before = parse_glb(&glb).expect("input parses");
+        let tex1_accessor = before.json["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_1"]
+            .as_u64()
+            .expect("TEXCOORD_1 index") as usize;
+        let tex1_bytes_before = accessor_bytes(&glb, tex1_accessor);
+        let params = LightmapParams {
+            target_set: 2,
+            ..LightmapParams::default()
+        };
+        let (out, report) = author_lightmap_uv(&glb, &params).expect("finish authoring");
+        assert_eq!(report.target_set, 2);
+        // TEXCOORD_1 is byte-identical: same accessor
+        // index, same payload bytes, and the whole
+        // original binary chunk survives as a prefix.
+        let after = parse_glb(&out).expect("output parses");
+        assert_eq!(
+            after.json["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_1"]
+                .as_u64()
+                .expect("TEXCOORD_1 still present"),
+            tex1_accessor as u64
+        );
+        assert_eq!(accessor_bytes(&out, tex1_accessor), tex1_bytes_before);
+        assert_eq!(after.bin[..before.bin.len()], before.bin[..]);
+        // TEXCOORD_2 was authored, in range.
+        let uvs = texcoord_of(&out, 0, "TEXCOORD_2").expect("TEXCOORD_2 authored");
+        assert_eq!(uvs.len(), 4);
+        for uv in &uvs {
+            assert!((0.0..=1.0).contains(&uv[0]) && (0.0..=1.0).contains(&uv[1]));
+        }
+    }
+
+    #[test]
+    fn existing_texcoord2_is_refused_for_target_set_2_only() {
+        let glb = synthetic_glb_multi(&[(
+            "PinBody",
+            &[[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.4, 0.0]],
+            &[0, 1, 2],
+            &["TEXCOORD_2"],
+        )]);
+        let params = LightmapParams {
+            target_set: 2,
+            ..LightmapParams::default()
+        };
+        let err = author_lightmap_uv(&glb, &params)
+            .expect_err("existing TEXCOORD_2 must refuse for target set 2");
+        assert!(
+            err.to_string().contains("already carries TEXCOORD_2"),
+            "refusal names the target set: {err}"
+        );
+        // The same fixture under the default target
+        // set authors TEXCOORD_1 without complaint:
+        // the refusal trips for the TARGET set only.
+        let (_out, report) =
+            author_lightmap_uv(&glb, &LightmapParams::default()).expect("target 1 authors");
+        assert_eq!(report.target_set, 1);
+    }
+
+    #[test]
+    fn invalid_target_set_is_refused() {
+        let glb = synthetic_glb(
+            &[[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.4, 0.0]],
+            &[0, 1, 2],
+            false,
+        );
+        let params = LightmapParams {
+            target_set: 3,
+            ..LightmapParams::default()
+        };
+        let err = author_lightmap_uv(&glb, &params).expect_err("target set 3 must refuse");
+        assert!(err.to_string().contains("target set 3 is not 1 or 2"));
+    }
+
+    #[test]
+    fn exclude_skips_named_primitive_and_records_it() {
+        let quad: [[f32; 3]; 4] = [
+            [0.0, 0.0, 0.0],
+            [0.3, 0.0, 0.0],
+            [0.0, 0.4, 0.0],
+            [0.3, 0.4, 0.0],
+        ];
+        let tri: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.4, 0.0]];
+        let glb = synthetic_glb_multi(&[
+            ("Prima_Body", &quad, &[0, 1, 2, 2, 1, 3], &[]),
+            ("Prima_HairChunk", &tri, &[0, 1, 2], &[]),
+        ]);
+        let params = LightmapParams {
+            excludes: vec!["hair".to_string()],
+            ..LightmapParams::default()
+        };
+        let (out, report) = author_lightmap_uv(&glb, &params).expect("authoring with exclusion");
+        // Only the body was authored; the hair
+        // primitive is recorded as excluded (the
+        // lowercase pattern matched case-insensitively).
+        assert_eq!(report.primitives.len(), 1);
+        assert_eq!(report.primitives[0].mesh_name, "Prima_Body");
+        assert_eq!(report.excluded_primitives.len(), 1);
+        assert_eq!(report.excluded_primitives[0].mesh_name, "Prima_HairChunk");
+        assert_eq!(report.excluded_primitives[0].matched_exclude, "hair");
+        assert_eq!(report.excludes, vec!["hair".to_string()]);
+        // The output agrees: body carries the authored
+        // set, hair carries nothing new.
+        assert!(texcoord_of(&out, 0, "TEXCOORD_1").is_some());
+        assert!(texcoord_of(&out, 1, "TEXCOORD_1").is_none());
+    }
+
+    #[test]
+    fn excluded_primitive_carrying_target_set_does_not_refuse() {
+        // The Prima shape: the hair primitive already
+        // carries TEXCOORD_1. Excluded by name, it must
+        // not trip the existing-set refusal, and its
+        // TEXCOORD_1 bytes stay untouched.
+        let tri: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.4, 0.0]];
+        let glb = synthetic_glb_multi(&[
+            ("Prima_Body", &tri, &[0, 1, 2], &[]),
+            ("Prima_HairChunk", &tri, &[0, 1, 2], &["TEXCOORD_1"]),
+        ]);
+        let before = parse_glb(&glb).expect("input parses");
+        let hair_tex1 = before.json["meshes"][1]["primitives"][0]["attributes"]["TEXCOORD_1"]
+            .as_u64()
+            .expect("hair TEXCOORD_1") as usize;
+        let hair_bytes = accessor_bytes(&glb, hair_tex1);
+        let params = LightmapParams {
+            excludes: vec!["Hair".to_string()],
+            ..LightmapParams::default()
+        };
+        let (out, report) = author_lightmap_uv(&glb, &params).expect("exclusion avoids refusal");
+        assert_eq!(report.primitives.len(), 1);
+        assert_eq!(accessor_bytes(&out, hair_tex1), hair_bytes);
+    }
+
+    #[test]
+    fn excluding_everything_is_refused() {
+        let glb = synthetic_glb(
+            &[[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.4, 0.0]],
+            &[0, 1, 2],
+            false,
+        );
+        let params = LightmapParams {
+            excludes: vec!["Synthetic".to_string()],
+            ..LightmapParams::default()
+        };
+        let err = author_lightmap_uv(&glb, &params).expect_err("excluding all must refuse");
+        assert!(err.to_string().contains("every primitive was excluded"));
     }
 
     #[test]

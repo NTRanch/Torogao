@@ -19,8 +19,32 @@
 //!           [--settings FILE]
 //!       Bake mesh N (default 0) of the GLB against
 //!       all of the model's triangles, in the named
-//!       UV set (default 0; 1 is the lightmap atlas
-//!       authored by render3d-lightmap-uv). Gates: twin
+//!       UV set. UV-set roles, per current practice
+//!       (finish-programme-20261201/PRIMA-RECORD.md):
+//!       set 0 is the paint projection (the default;
+//!       the B1/B3 controls bake on it); set 1 is the
+//!       authored lightmap ONLY on B3-era artefacts
+//!       (authored there by render3d-lightmap-uv at
+//!       its default --target-set 1) — on finished
+//!       artefacts and pins, set 1 is the pin's toon
+//!       data UV (quadrant-partitioned, multi-claim
+//!       0.9124 as a lightmap on the Prima pin), NOT a
+//!       lightmap, and a bake into it is not
+//!       consumable; set 2 is the finish lightmap set
+//!       (authored append-only by
+//!       render3d-lightmap-uv --target-set 2).
+//!
+//!       Finish cross-check recipe (Cycles is the
+//!       finish bake of record; this bin is the
+//!       estimator cross-check on the shared set):
+//!         render3d-lightmap-uv --in PIN.glb \
+//!             --out PIN-uv2.glb --target-set 2 \
+//!             --exclude Hair
+//!         render3d-ao-bake --mesh PIN-uv2.glb \
+//!             --out DIR --uv-set 2 [--size 512]
+//!       The resulting bake binds as the material's
+//!       occlusionTexture at texCoord 2.
+//!       Gates: twin
 //!       GPU bakes hash-identical (grid hash over the
 //!       raw occlusion), and a deterministic subset
 //!       of covered texels (every 37th) agrees with
