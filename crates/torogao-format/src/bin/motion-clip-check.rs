@@ -14,13 +14,21 @@
 //!       canonical writer over the document without its
 //!       freeze block) — the exact bytes the freeze hash
 //!       covers.
+//!   motion-clip-check --help | -h
+//!       Print the usage line to stdout and exit 0.
 
 use std::process::ExitCode;
 
 use torogao_format::motion_clip::{canonical_bytes, freeze_document, validate_clip};
 
+const USAGE: &str = "usage: motion-clip-check [--freeze <compiler> <band> | --canonical] <file>...";
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
     if args.len() >= 4 && args[0] == "--freeze" {
         return freeze(&args[1], &args[2], &args[3]);
     }
@@ -28,7 +36,7 @@ fn main() -> ExitCode {
         return canonical(&args[1]);
     }
     if args.is_empty() {
-        eprintln!("usage: motion-clip-check [--freeze <compiler> <band> | --canonical] <file>...");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
     let mut failed = false;
