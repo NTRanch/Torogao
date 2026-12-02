@@ -1,0 +1,8 @@
+[package]
+name = "torogao-loops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Generalized session/evidence/dual-protagonist loop mechanism families for torogao (AGW Phase-3, P3-8 top-up)"
+
+[dependencies]

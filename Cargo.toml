@@ -18,6 +18,7 @@ members = [
     "crates/torogao-gen-broker",
     "crates/torogao-gencond",
     "crates/torogao-jam-laws",
+    "crates/torogao-loops",
     "crates/torogao-meshfit",
     "crates/torogao-mobile-core",
     "crates/torogao-mobile-slint",
