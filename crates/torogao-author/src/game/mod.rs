@@ -47,6 +47,7 @@ pub mod decide;
 pub mod expr;
 pub mod model;
 pub mod op;
+pub mod relstats;
 pub mod save;
 pub mod simulate;
 pub mod state;
