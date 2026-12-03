@@ -1,0 +1,49 @@
+{
+  "devices": {
+    "sm_86": 1,
+    "sm_89": 0
+  },
+  "kernels": [
+    {
+      "fixtures": {
+        "ply": "~/.local/share/pax/render3d-splat-fixtures-20261125/bonsai-7000/point_cloud.ply"
+      },
+      "fp_mode": "contract=off",
+      "gate": {
+        "command": [
+          "cargo",
+          "run",
+          "--release",
+          "-q",
+          "-p",
+          "torogao-render3d",
+          "--bin",
+          "splat_mojo_bench",
+          "--",
+          "--ply",
+          "{ply}",
+          "--mojo-bin",
+          "{binary}",
+          "--work",
+          "{work}",
+          "--device-id",
+          "{device_id}",
+          "{limit_args}"
+        ],
+        "expected": "expected.bin",
+        "output": "kernel-out.bin",
+        "pass_marker": "GATE: BIT-EXACT",
+        "timing_keys": [
+          "H2D_MS",
+          "KERNEL_MEDIAN_MS",
+          "KERNEL_MIN_MS",
+          "D2H_MS"
+        ]
+      },
+      "name": "splat_project",
+      "source": "../splat_project.mojo"
+    }
+  ],
+  "mojo": "~/.local/share/pax/mojo-ptx-20261127/venv/bin/mojo",
+  "workdir": "../../../.."
+}
