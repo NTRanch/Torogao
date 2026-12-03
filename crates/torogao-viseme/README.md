@@ -119,3 +119,53 @@ track hash (`tests/conformance_tests.rs`). Amending the
 table or the bake law is a deliberate act in both trees in
 the same act — data, map id or `CONVERTER_VERSION`, and the
 recorded hashes together.
+
+## The pyoko converter (`torogao-pyoko/1`)
+
+Adopted 2026-12-03 as the estate's second lip-sync
+route (spike + adoption record:
+`~/workspace/pyoko-spike-20261203/`). `pyoko-bake`
+converts a pyoko IR document — the offline export of
+pyoko 0.5.0 (pin `137bc0ab`, MIT OR Apache-2.0) — into
+the same `torogao-viseme-track/1` document the Rhubarb
+route emits:
+
+```
+pyoko-bake <ir-file> <track-file> [--duration <seconds>]
+```
+
+The conversion law (normative, in `src/pyoko.rs`):
+
+- Input is validated totally: IR version 1, 100 ticks
+  per second, exactly pyoko's fifteen canonical
+  parameters (resolved by name, any order), strictly
+  increasing keyframe ticks from 0, finite values, and
+  per-parameter ranges (unit parameters [0, 1], head
+  pitch/yaw [−1, 1]). Every violation is a typed `TP-`
+  refusal — nothing is clamped, substituted, or
+  defaulted.
+- The IR's keyframes are a thinning of the dense
+  100 Hz signal (linear-interpolation error ≤ the
+  export tolerance, 0.012 at the pyoko CLI default).
+  The converter reconstructs by linear interpolation
+  between keyframes, holding the last keyframe's values
+  to the document's end — so a carried channel
+  reproduces pyoko's dense signal within the export
+  tolerance by construction.
+- Sampling is this crate's canonical 60 Hz bake law.
+- Channel weights come from the mapping table
+  `torogao-pyoko-map/1` (`data/pyoko-map-1.json`,
+  hash-pinned in the test suite): carriage, not
+  retargeting — every non-zero weight is 1.0. Nine
+  channels are carried (five vowels, blink, eye-wide,
+  two brow channels); six parameters have no governed
+  Fac_ home and are ledgered in the table with reasons
+  (jaw_open, lip_seal, smile, breath, head_pitch,
+  head_yaw) and named in every conversion report.
+- Retargeting judgement lives one layer up, in the
+  pyoko profile `data/pyoko-fac-profile-1.json`, which
+  drives the full 29-channel Fac_ panel from pyoko's
+  parameters at runtime (smile onto the lip corners,
+  blink complement onto eye-open, and so on). The
+  profile is data for pyoko's own profile engine; the
+  converter never reads it.

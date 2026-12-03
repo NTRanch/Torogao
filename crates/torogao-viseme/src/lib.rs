@@ -24,6 +24,15 @@
 //! that already exist, and this crate consumes the
 //! oracle's cue files. Audio is handled as files, never
 //! played (the audio silence rule).
+//!
+//! Since the pyoko adoption (2026-12-03) the crate
+//! carries a second converter (`pyoko`,
+//! `torogao-pyoko/1`): pyoko 0.5.0's IR documents convert
+//! through the `torogao-pyoko-map/1` table into the same
+//! 60 Hz track shape, so both lip-sync routes land in
+//! the runtime as the same kind of document. The spike
+//! and adoption record live in
+//! `~/workspace/pyoko-spike-20261203/`.
 
 #![forbid(unsafe_code)]
 
@@ -31,11 +40,15 @@ pub mod bake;
 pub mod cue;
 pub mod error;
 pub mod map;
+pub mod pyoko;
+pub mod pyoko_map;
 
 pub use bake::{BakeReport, BakedTrack, bake};
 pub use cue::{Cue, Shape, parse_cues_json, parse_cues_tsv};
 pub use error::{VisemeError, VisemeResult};
 pub use map::VisemeMap;
+pub use pyoko::{ConvertReport, ConvertedTrack, IrDocument, convert, parse_ir};
+pub use pyoko_map::PyokoMap;
 
 /// This converter's id, as named in baked tracks'
 /// provenance (the named-converter contract: a conversion
@@ -54,6 +67,19 @@ pub const CONVERTER_ID: &str = "torogao-viseme/1";
 /// bumped only with a bake-law change — deliberately, in
 /// this crate and in `lumen-viseme` in the same act.
 pub const CONVERTER_VERSION: &str = "0.5.3";
+
+/// The pyoko converter's id, recorded in the provenance
+/// of every track it converts (the same named-converter
+/// contract as `CONVERTER_ID`). The `/1` is the
+/// conversion law's version: the IR reading, the linear
+/// reconstruction, and the sampling law in `pyoko`.
+pub const PYOKO_CONVERTER_ID: &str = "torogao-pyoko/1";
+
+/// The pyoko converter's version of record, carried
+/// into converted tracks' provenance beside
+/// `PYOKO_CONVERTER_ID`; bumped only with a
+/// conversion-law change, deliberately.
+pub const PYOKO_CONVERTER_VERSION: &str = "1.0.0";
 
 /// Hex SHA-256 of a byte string — the form provenance
 /// records carry (`source_sha256`).
