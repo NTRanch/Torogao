@@ -1,0 +1,19 @@
+[package]
+name = "torogao-skin-deform"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Shared-core skin+deform stage: host harness (CPU reference of record for the stage) for the Mojo GPU kernel combining linear-blend skinning with deformer-approx/1 basis evaluation. Mechanism only; no character data. Zero dependencies."
+
+# Detached from the torogao workspace on purpose: this crate is a
+# self-contained shared-core mechanism, bundled-copy consumable by
+# torogao and lumen independently (neither engine is a runtime
+# dependency of the other). It builds and tests standalone.
+[workspace]
+
+[[bin]]
+name = "skin-deform-bench"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
