@@ -62,6 +62,16 @@ pub const SCENE_CONTACTS_MAX: usize = 64;
 pub const SCENE_JOINT_BYTES_MAX: usize = 128;
 /// Maximum waiver reason length, in bytes.
 pub const SCENE_WAIVER_BYTES_MAX: usize = 256;
+/// Maximum prop instances in one paired scene.
+pub const SCENE_PROPS_MAX: usize = 32;
+/// Maximum channels on one prop instance.
+pub const SCENE_PROP_CHANNELS_MAX: usize = 64;
+/// Maximum keys in one prop channel.
+pub const SCENE_PROP_KEYS_PER_CHANNEL_MAX: usize = 4096;
+/// Maximum prop channel name length, in bytes.
+pub const SCENE_PROP_CHANNEL_NAME_BYTES_MAX: usize = 128;
+/// Maximum prop channel unit length, in bytes.
+pub const SCENE_PROP_CHANNEL_UNIT_BYTES_MAX: usize = 32;
 
 // Motion-clip evaluator bounds (torogao-motion-clip/2): the
 // evaluator of record's own parse bounds, carried from the

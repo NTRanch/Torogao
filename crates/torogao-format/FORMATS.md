@@ -467,6 +467,38 @@ hex. Fields:
   Waivers are data: the validator counts them, the census
   prints them, and no other mechanism turns a red contact
   green.
+- `props` (optional): the **prop-instance variant** (Lane
+  GD2, 2026-12-02) — rig-less prop instances that ride the
+  paired-scene freeze alongside the characters. At most 32
+  props (`SCENE_PROPS_MAX`). A prop is exactly `{id,
+  placement, channels}`: `id` a lowercase slug, unique across
+  **both** the rig instances and the props
+  (`TG-SCENE-PROP-ID`); `placement` the same shape and law
+  as an instance placement (`TG-SCENE-PROP-PLACEMENT`);
+  `channels` an array (possibly empty, at most 64) of
+  `{name, unit, keys}` — `name` at most 128 bytes and unique
+  on the prop, `unit` at most 32 bytes
+  (`TG-SCENE-PROP-CHANNEL`), and `keys` 1–4096
+  `[frame, value]` pairs whose frames are integers,
+  strictly increasing, and inside the scene range, and
+  whose values are finite numbers (`TG-SCENE-PROP-KEYS`).
+  A prop has no rig, no artefact and no clip: carrying a
+  `rig`, `artefact_sha256` or `clip` field refuses
+  (`TG-SCENE-PROP-FORBIDDEN`). Channel evaluation is the
+  module's one sampler (`sample_prop_channel`): linear
+  interpolation between keys, exact at the keys, clamped to
+  the end values outside the key span — consumers do not
+  invent their own evaluation. Props have no clips to
+  freeze; at scene freeze their placement rotations are
+  renormalised exactly as instance rotations are, and the
+  props are inside the scene freeze hash by construction
+  (the hash covers the whole document minus the freeze
+  block). The validator's report carries the prop ids in
+  document order. **Contact limit, stated honestly:**
+  contact endpoints resolve against rig instance ids only —
+  a contact naming a prop refuses
+  (`TG-SCENE-CONTACT-ENDPOINT`). Character↔prop contact is
+  not part of this variant; there is no prop contact census.
 - `op_log`: the clip format's shape — append-only, `seq`
   counting from 0 by ones, each entry `{seq, actor, session,
   op}` with `actor` one of `human`, `converter`, `agent`.
