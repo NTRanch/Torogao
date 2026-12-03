@@ -23,6 +23,16 @@
 //! the clip pipeline itself, so a frozen scene contains only
 //! frozen clips.
 //!
+//! A scene may also carry **prop instances** (the prop
+//! variant, Lane GD2): rig-less entries `{id, placement,
+//! channels}` in an optional top-level `props` array. A prop
+//! has no rig, no artefact and no clip — carrying any of
+//! those fields refuses — and its channels are plain keyed
+//! scalar tracks (`{name, unit, keys}`) evaluated by this
+//! module's one sampler ([`sample_prop_channel`]). Contact
+//! endpoints resolve against rig instances only: a contact
+//! naming a prop refuses.
+//!
 //! A contact may carry a **waiver** — a named reason recorded
 //! as data. The validator counts waivers in its report; the
 //! contact census (A2, `tools/contact_census.py`) is the
@@ -40,7 +50,9 @@ use serde_json::Value;
 
 use crate::limits::{
     CLIP_NAME_BYTES_MAX, CLIP_OP_LOG_MAX, SCENE_CONTACTS_MAX, SCENE_INSTANCES_MAX,
-    SCENE_JOINT_BYTES_MAX, SCENE_WAIVER_BYTES_MAX,
+    SCENE_JOINT_BYTES_MAX, SCENE_PROP_CHANNEL_NAME_BYTES_MAX, SCENE_PROP_CHANNEL_UNIT_BYTES_MAX,
+    SCENE_PROP_CHANNELS_MAX, SCENE_PROP_KEYS_PER_CHANNEL_MAX, SCENE_PROPS_MAX,
+    SCENE_WAIVER_BYTES_MAX,
 };
 use crate::motion_clip::{freeze_document as freeze_clip_document, freeze_hash, validate_document};
 
@@ -101,6 +113,9 @@ pub struct SceneReport {
     pub name: String,
     /// Instance ids, in document order.
     pub instances: Vec<String>,
+    /// Prop ids, in document order (empty when the scene
+    /// carries no `props` array).
+    pub props: Vec<String>,
     /// Contact names, in document order.
     pub contacts: Vec<String>,
     /// How many contacts carry an explicit waiver.
@@ -195,6 +210,261 @@ fn vec_of_f64(value: &Value, len: usize, code: &str, what: &str) -> SceneResult<
     Ok(out)
 }
 
+fn is_slug(id: &str) -> bool {
+    id.bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+/// Validates a `{translation: [x, y, z], rotation: [x, y, z,
+/// w]}` placement (glTF axes, metres) under the caller's
+/// refusal code: finite components, rotation not the zero
+/// quaternion.
+fn validate_placement(
+    object: &serde_json::Map<String, Value>,
+    code: &str,
+    what: &str,
+) -> SceneResult<()> {
+    let placement = as_object(
+        object
+            .get("placement")
+            .ok_or_else(|| SceneError::new(code, format!("{what} is missing its placement")))?,
+        code,
+        "placement",
+    )?;
+    let translation = placement
+        .get("translation")
+        .ok_or_else(|| SceneError::new(code, format!("{what} placement is missing translation")))?;
+    vec_of_f64(translation, 3, code, "placement translation")?;
+    let rotation = placement
+        .get("rotation")
+        .ok_or_else(|| SceneError::new(code, format!("{what} placement is missing rotation")))?;
+    let quat = vec_of_f64(rotation, 4, code, "placement rotation")?;
+    let norm = quat.iter().map(|c| c * c).sum::<f64>().sqrt();
+    if norm < 1e-6 {
+        return err(
+            code,
+            format!("{what} placement rotation is the zero quaternion"),
+        );
+    }
+    Ok(())
+}
+
+/// Renormalises an entry's placement rotation to unit norm,
+/// in place, when it carries one. The freeze-time act shared
+/// by rig instances and props.
+fn renormalize_placement_rotation(object: &mut serde_json::Map<String, Value>) {
+    if let Some(placement) = object.get_mut("placement").and_then(Value::as_object_mut) {
+        if let Some(rotation) = placement.get_mut("rotation").and_then(Value::as_array_mut) {
+            let norm = rotation
+                .iter()
+                .filter_map(Value::as_f64)
+                .map(|c| c * c)
+                .sum::<f64>()
+                .sqrt();
+            if norm >= 1e-6 {
+                for component in rotation.iter_mut() {
+                    if let Some(v) = component.as_f64() {
+                        *component = serde_json::json!(v / norm);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The deterministic evaluation of one prop channel: linear
+/// interpolation between keys, clamped to the end values
+/// outside the key span, exact at the keys themselves. This
+/// is the module's one sampler — consumers must not each
+/// invent evaluation. `keys` is a validated channel's key
+/// list: non-empty, frames strictly increasing (the
+/// validator's law, `TG-SCENE-PROP-KEYS`).
+pub fn sample_prop_channel(keys: &[(i64, f64)], frame: i64) -> f64 {
+    assert!(!keys.is_empty(), "a prop channel carries at least one key");
+    if frame <= keys[0].0 {
+        return keys[0].1;
+    }
+    let last = keys[keys.len() - 1];
+    if frame >= last.0 {
+        return last.1;
+    }
+    let idx = keys.partition_point(|key| key.0 <= frame);
+    let (f0, v0) = keys[idx - 1];
+    let (f1, v1) = keys[idx];
+    if frame == f0 {
+        return v0;
+    }
+    let t = (frame - f0) as f64 / (f1 - f0) as f64;
+    v0 + t * (v1 - v0)
+}
+
+/// Validates the optional top-level `props` array: rig-less
+/// prop instances `{id, placement, channels}`. Ids are slugs
+/// unique across both the rig instances (`instance_ids`) and
+/// the props. A prop carrying `rig`, `artefact_sha256` or
+/// `clip` refuses — those are exactly what a prop does not
+/// have. Returns the prop ids in document order.
+fn validate_props(
+    root: &serde_json::Map<String, Value>,
+    instance_ids: &BTreeSet<String>,
+    range_start: i64,
+    range_end: i64,
+) -> SceneResult<Vec<String>> {
+    let props = match root.get("props") {
+        None => return Ok(Vec::new()),
+        Some(value) => value
+            .as_array()
+            .ok_or_else(|| SceneError::new("TG-SCENE-PROP", "scene props is not an array"))?,
+    };
+    if props.len() > SCENE_PROPS_MAX {
+        return err(
+            "TG-SCENE-PROP",
+            format!(
+                "scene names {} props; a paired scene names at most {SCENE_PROPS_MAX}",
+                props.len()
+            ),
+        );
+    }
+    let mut prop_ids: Vec<String> = Vec::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for (index, prop) in props.iter().enumerate() {
+        let what = format!("prop {index}");
+        let object = as_object(prop, "TG-SCENE-PROP", &what)?;
+        for field in ["rig", "artefact_sha256", "clip"] {
+            if object.contains_key(field) {
+                return err(
+                    "TG-SCENE-PROP-FORBIDDEN",
+                    format!("{what} carries field {field}; a prop has no rig, artefact or clip"),
+                );
+            }
+        }
+        let id = required_string(object, "id", 32, "TG-SCENE-PROP-ID", &what)?;
+        if !is_slug(&id) {
+            return err(
+                "TG-SCENE-PROP-ID",
+                format!("prop id {id:?} is not a lowercase slug"),
+            );
+        }
+        if instance_ids.contains(&id) || !seen.insert(id.clone()) {
+            return err(
+                "TG-SCENE-PROP-ID",
+                format!("prop id {id:?} collides with an instance or prop id"),
+            );
+        }
+        validate_placement(object, "TG-SCENE-PROP-PLACEMENT", &what)?;
+        let channels = object
+            .get("channels")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                SceneError::new(
+                    "TG-SCENE-PROP-CHANNELS",
+                    format!("{what} is missing its channels array"),
+                )
+            })?;
+        if channels.len() > SCENE_PROP_CHANNELS_MAX {
+            return err(
+                "TG-SCENE-PROP-CHANNELS",
+                format!(
+                    "{what} names {} channels; a prop names at most {SCENE_PROP_CHANNELS_MAX}",
+                    channels.len()
+                ),
+            );
+        }
+        let mut channel_names: BTreeSet<String> = BTreeSet::new();
+        for (cindex, channel) in channels.iter().enumerate() {
+            let cwhat = format!("{what} channel {cindex}");
+            let channel = as_object(channel, "TG-SCENE-PROP-CHANNEL", &cwhat)?;
+            let name = required_string(
+                channel,
+                "name",
+                SCENE_PROP_CHANNEL_NAME_BYTES_MAX,
+                "TG-SCENE-PROP-CHANNEL",
+                &cwhat,
+            )?;
+            if !channel_names.insert(name.clone()) {
+                return err(
+                    "TG-SCENE-PROP-CHANNEL",
+                    format!("{cwhat} name {name:?} is named twice on this prop"),
+                );
+            }
+            required_string(
+                channel,
+                "unit",
+                SCENE_PROP_CHANNEL_UNIT_BYTES_MAX,
+                "TG-SCENE-PROP-CHANNEL",
+                &cwhat,
+            )?;
+            let keys = channel
+                .get("keys")
+                .and_then(Value::as_array)
+                .ok_or_else(|| {
+                    SceneError::new(
+                        "TG-SCENE-PROP-KEYS",
+                        format!("{cwhat} is missing its keys array"),
+                    )
+                })?;
+            if keys.is_empty() || keys.len() > SCENE_PROP_KEYS_PER_CHANNEL_MAX {
+                return err(
+                    "TG-SCENE-PROP-KEYS",
+                    format!(
+                        "{cwhat} names {} keys; a channel names 1..={SCENE_PROP_KEYS_PER_CHANNEL_MAX}",
+                        keys.len()
+                    ),
+                );
+            }
+            let mut previous: Option<i64> = None;
+            for key in keys {
+                let pair = key.as_array().ok_or_else(|| {
+                    SceneError::new(
+                        "TG-SCENE-PROP-KEYS",
+                        format!("{cwhat} carries a key that is not a [frame, value] pair"),
+                    )
+                })?;
+                if pair.len() != 2 {
+                    return err(
+                        "TG-SCENE-PROP-KEYS",
+                        format!("{cwhat} carries a key that is not a [frame, value] pair"),
+                    );
+                }
+                let frame = pair[0].as_i64().ok_or_else(|| {
+                    SceneError::new(
+                        "TG-SCENE-PROP-KEYS",
+                        format!("{cwhat} carries a key whose frame is not an integer"),
+                    )
+                })?;
+                match pair[1].as_f64() {
+                    Some(v) if v.is_finite() => {}
+                    _ => {
+                        return err(
+                            "TG-SCENE-PROP-KEYS",
+                            format!("{cwhat} carries a key with a non-finite value"),
+                        );
+                    }
+                }
+                if frame < range_start || frame > range_end {
+                    return err(
+                        "TG-SCENE-PROP-KEYS",
+                        format!(
+                            "{cwhat} key frame {frame} is outside the scene range {range_start}..={range_end}"
+                        ),
+                    );
+                }
+                if let Some(prev) = previous {
+                    if frame <= prev {
+                        return err(
+                            "TG-SCENE-PROP-KEYS",
+                            format!("{cwhat} key frames are not strictly increasing"),
+                        );
+                    }
+                }
+                previous = Some(frame);
+            }
+        }
+        prop_ids.push(id);
+    }
+    Ok(prop_ids)
+}
+
 /// Validates a paired-scene document from its bytes. A
 /// document carrying a freeze block is held to the frozen
 /// rules (embedded clips frozen, hash reproduces); one
@@ -280,10 +550,7 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
         let what = format!("instance {index}");
         let object = as_object(instance, "TG-SCENE-INSTANCE", &what)?;
         let id = required_string(object, "id", 32, "TG-SCENE-INSTANCE-ID", &what)?;
-        if !id
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
-        {
+        if !is_slug(&id) {
             return err(
                 "TG-SCENE-INSTANCE-ID",
                 format!("instance id {id:?} is not a lowercase slug"),
@@ -310,47 +577,7 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
             );
         }
         // Placement in scene space (glTF axes, metres).
-        let placement = as_object(
-            object.get("placement").ok_or_else(|| {
-                SceneError::new(
-                    "TG-SCENE-PLACEMENT",
-                    format!("{what} is missing its placement"),
-                )
-            })?,
-            "TG-SCENE-PLACEMENT",
-            "instance placement",
-        )?;
-        let translation = placement.get("translation").ok_or_else(|| {
-            SceneError::new(
-                "TG-SCENE-PLACEMENT",
-                format!("{what} placement is missing translation"),
-            )
-        })?;
-        vec_of_f64(
-            translation,
-            3,
-            "TG-SCENE-PLACEMENT",
-            "instance placement translation",
-        )?;
-        let rotation = placement.get("rotation").ok_or_else(|| {
-            SceneError::new(
-                "TG-SCENE-PLACEMENT",
-                format!("{what} placement is missing rotation"),
-            )
-        })?;
-        let quat = vec_of_f64(
-            rotation,
-            4,
-            "TG-SCENE-PLACEMENT",
-            "instance placement rotation",
-        )?;
-        let norm = quat.iter().map(|c| c * c).sum::<f64>().sqrt();
-        if norm < 1e-6 {
-            return err(
-                "TG-SCENE-PLACEMENT",
-                format!("{what} placement rotation is the zero quaternion"),
-            );
-        }
+        validate_placement(object, "TG-SCENE-PLACEMENT", &what)?;
         // The embedded clip: a full motion-clip/2 document,
         // validated by the clip pipeline itself.
         let clip = object
@@ -395,6 +622,12 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
         }
         instance_ids.push(id);
     }
+
+    // Props: the optional rig-less prop instances. Contact
+    // endpoints below resolve against `ids` — the rig
+    // instance ids only — so a contact naming a prop refuses
+    // as an unknown instance (TG-SCENE-CONTACT-ENDPOINT).
+    let prop_ids = validate_props(root, &ids, range_start, range_end)?;
 
     // The contact sheet.
     let sheet = root
@@ -610,6 +843,7 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
     Ok(SceneReport {
         name,
         instances: instance_ids,
+        props: prop_ids,
         contacts,
         waivers,
         freeze_sha256,
@@ -647,23 +881,7 @@ pub fn freeze_scene_document(doc: &Value, compiler: &str, band: &str) -> SceneRe
             .as_object_mut()
             .ok_or_else(|| SceneError::new("TG-SCENE-INSTANCE", "an instance is not an object"))?;
         // Renormalise the placement rotation.
-        if let Some(placement) = object.get_mut("placement").and_then(Value::as_object_mut) {
-            if let Some(rotation) = placement.get_mut("rotation").and_then(Value::as_array_mut) {
-                let norm = rotation
-                    .iter()
-                    .filter_map(Value::as_f64)
-                    .map(|c| c * c)
-                    .sum::<f64>()
-                    .sqrt();
-                if norm >= 1e-6 {
-                    for component in rotation.iter_mut() {
-                        if let Some(v) = component.as_f64() {
-                            *component = serde_json::json!(v / norm);
-                        }
-                    }
-                }
-            }
-        }
+        renormalize_placement_rotation(object);
         // Freeze the embedded clip with the clip pipeline.
         let clip = object
             .get("clip")
@@ -682,6 +900,16 @@ pub fn freeze_scene_document(doc: &Value, compiler: &str, band: &str) -> SceneRe
                     )
                 })?;
             object.insert("clip".to_string(), frozen_clip);
+        }
+    }
+    // Props carry no clips to freeze; their placement
+    // rotations renormalise exactly as instance rotations do.
+    if let Some(props) = root.get_mut("props").and_then(Value::as_array_mut) {
+        for prop in props.iter_mut() {
+            let object = prop
+                .as_object_mut()
+                .ok_or_else(|| SceneError::new("TG-SCENE-PROP", "a prop is not an object"))?;
+            renormalize_placement_rotation(object);
         }
     }
     let hash = freeze_hash(&frozen_doc);
@@ -823,6 +1051,148 @@ mod tests {
             serde_json::json!({"reason": "hair shell crosses the line at the hold"});
         let report = validate_scene_document(&scene).expect("waived scene validates");
         assert_eq!(report.waivers, 1);
+    }
+
+    fn scene_with_prop() -> Value {
+        let mut scene = working_scene();
+        scene["props"] = serde_json::json!([{
+            "id": "desk-device",
+            "placement": {"translation": [1.7, -1.5, 0.79], "rotation": [0.0, 0.0, 0.0, 2.0]},
+            "channels": [
+                {"name": "lid_open", "unit": "0..1",
+                 "keys": [[0, 0.0], [12, 0.0], [24, 1.0]]},
+                {"name": "glow", "unit": "0..1",
+                 "keys": [[0, 0.2], [24, 1.0]]}
+            ]
+        }]);
+        scene
+    }
+
+    #[test]
+    fn prop_scene_validates() {
+        let report = validate_scene_document(&scene_with_prop()).expect("prop scene validates");
+        assert_eq!(report.props, vec!["desk-device".to_string()]);
+        assert_eq!(
+            report.instances,
+            vec!["prima".to_string(), "wrenna".to_string()]
+        );
+    }
+
+    #[test]
+    fn scenereport_props_empty_without_props() {
+        let report = validate_scene_document(&working_scene()).expect("scene validates");
+        assert!(report.props.is_empty());
+    }
+
+    #[test]
+    fn prop_with_rig_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["rig"] = serde_json::json!("a".repeat(64));
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-FORBIDDEN");
+    }
+
+    #[test]
+    fn prop_with_artefact_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["artefact_sha256"] = serde_json::json!("a".repeat(64));
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-FORBIDDEN");
+    }
+
+    #[test]
+    fn prop_with_clip_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["clip"] = scene["instances"][0]["clip"].clone();
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-FORBIDDEN");
+    }
+
+    #[test]
+    fn prop_missing_placement_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("placement");
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-PLACEMENT");
+    }
+
+    #[test]
+    fn prop_channel_keys_non_increasing_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["channels"][0]["keys"] =
+            serde_json::json!([[0, 0.0], [12, 0.0], [12, 1.0]]);
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-KEYS");
+    }
+
+    #[test]
+    fn prop_channel_key_outside_range_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["channels"][0]["keys"] = serde_json::json!([[0, 0.0], [25, 1.0]]);
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-KEYS");
+    }
+
+    #[test]
+    fn prop_id_colliding_with_instance_refuses() {
+        let mut scene = scene_with_prop();
+        scene["props"][0]["id"] = serde_json::json!("prima");
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-PROP-ID");
+    }
+
+    #[test]
+    fn contact_endpoint_naming_prop_refuses() {
+        let mut scene = scene_with_prop();
+        scene["contact_sheet"][0]["a"]["instance"] = serde_json::json!("desk-device");
+        let refused = validate_scene_document(&scene);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-CONTACT-ENDPOINT");
+    }
+
+    #[test]
+    fn prop_freeze_is_deterministic_and_renormalises() {
+        let frozen1 = freeze_scene_document(&scene_with_prop(), "test-compiler 0", "tier2-1e-6")
+            .expect("freeze 1");
+        let frozen2 = freeze_scene_document(&scene_with_prop(), "test-compiler 0", "tier2-1e-6")
+            .expect("freeze 2");
+        assert_eq!(frozen1, frozen2, "twin freezes must be identical documents");
+        let report = validate_scene_document(&frozen1).expect("frozen prop scene validates");
+        assert_eq!(report.props, vec!["desk-device".to_string()]);
+        assert!(report.freeze_sha256.is_some());
+        // The prop's non-unit rotation renormalised at freeze,
+        // exactly as an instance rotation would.
+        assert_eq!(
+            frozen1["props"][0]["placement"]["rotation"],
+            serde_json::json!([0.0, 0.0, 0.0, 1.0])
+        );
+    }
+
+    #[test]
+    fn tampered_frozen_prop_scene_refuses() {
+        let mut frozen = freeze_scene_document(&scene_with_prop(), "test-compiler 0", "tier2-1e-6")
+            .expect("freeze");
+        frozen["props"][0]["channels"][0]["keys"][2][1] = serde_json::json!(0.5);
+        let refused = validate_scene_document(&frozen);
+        assert_eq!(refused.unwrap_err().code(), "TG-SCENE-FREEZE-MISMATCH");
+    }
+
+    #[test]
+    fn sampler_is_exact_linear_and_clamped() {
+        let keys = [(0, 0.0), (24, 0.0), (48, 1.0), (72, 1.0)];
+        // Exact at the keys.
+        assert_eq!(sample_prop_channel(&keys, 0), 0.0);
+        assert_eq!(sample_prop_channel(&keys, 24), 0.0);
+        assert_eq!(sample_prop_channel(&keys, 48), 1.0);
+        assert_eq!(sample_prop_channel(&keys, 72), 1.0);
+        // Linear mid-span.
+        assert_eq!(sample_prop_channel(&keys, 36), 0.5);
+        assert_eq!(sample_prop_channel(&keys, 30), 0.25);
+        // Clamped to the end values outside the key span.
+        assert_eq!(sample_prop_channel(&keys, -10), 0.0);
+        assert_eq!(sample_prop_channel(&keys, 100), 1.0);
     }
 
     #[test]
