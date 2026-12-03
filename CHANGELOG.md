@@ -5,7 +5,11 @@
 Cut from the mobile release line (pax/torogao-mobile-20261126,
 tip a14dc2d) over the 0.5.3 CLI release line; re-cut on main
 2026-12-02 (Owner ruling, 2026-12-02) — the original tag commit
-268eca5f is preserved on branch pax/torogao-0.6.0-20261127.
+268eca5f's line (branch pax/torogao-0.6.0-20261127) was retired
+2026-12-03 under containment verification (Owner ruling,
+2026-12-03): the content of its two unique commits was verified
+present on main before deletion. Evidence:
+torogao-v060-recut-20261202/RECORD.md.
 Contents, each with its record of record:
 
 - **Torogao Mobile completed** — the Slint Android app ships the
