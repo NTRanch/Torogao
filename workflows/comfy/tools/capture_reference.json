@@ -9,8 +9,8 @@
    "note": "local-manga-pages skill pipeline; primo moondeep-doujin-proof-20261128 copy byte-identical (verified 2026-11-29)"
   },
   "build_submit.py": {
-   "sha256": "d8948f356acdae7d3a8a82da35090d71cefea3579d974663d0e3bdc3645926b9",
-   "note": "primo ~/.local/share/pax/img2-3d-blockout-proof-20261129/work/build_submit.py (blockout proof lane)"
+   "sha256": "c1753019212b185bfc7d9682a3c6de0ed0e6720e82b663ec2f4a00e8afe5445c",
+   "note": "primo ~/.local/share/pax/img2-3d-blockout-proof-20261129/work/build_submit.py (blockout proof lane); 2026-12-03 BEN3 integration: nodes 2/3 emit the BEN3 pair (LoadBEN3Model/BEN3RemoveBackground over ben3.pth) for trellis2-blockout/2; the v1 driver (d8948f35...) is backed up in the ben3-integration seat"
   },
   "page-001.json": {
    "sha256": "c8a7fe2333fd1945afc319aeaef6c3f1d6f60574bf33910f13279e0262a9ba93",

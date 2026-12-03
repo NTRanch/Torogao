@@ -47,11 +47,15 @@ sha256 = "4079668d850f22759de73edf3c06ae71db7aad54d470097224a03af8165f4237"
 
 [[workflow]]
 name = "trellis2-blockout"
-version = "1"
+version = "2"
 class = "production"
 dir = "trellis2-blockout"
 graph = "graph.json"
-graph_sha256 = "546a36f52717f8ed080f48358d8a309c79fb6595906a7608ccd8451929fce104"
+graph_sha256 = "0e63de8e2a90ad81f013112d479715abff5e518435d3ae84c37763829f423d45"
+[[workflow.variants]]
+name = "birefnet"
+file = "variants/birefnet.json"
+sha256 = "546a36f52717f8ed080f48358d8a309c79fb6595906a7608ccd8451929fce104"
 
 [[workflow]]
 name = "trials-20261103"
@@ -82,6 +86,13 @@ manifest_sha256 = "4992c9e9cb09bd228beeb281bdcff42418e664f237b45443ec737c7de59da
 files = 3
 licence = "unrecorded"
 disposition = "CENSUSED, NOT PINNED into any registered workflow (M0 finding F-1): present in the clone, landed 2026-11-09, no registered graph uses its nodes; its node types are NOT on the registry allowlist, so a graph needing it refuses at lint until a registration dispositions it"
+
+[[pack]]
+name = "torogao-ben3"
+manifest_sha256 = "91df2eed5a644f39bb9c2a07174df7ca4c12125259fa4c06ccab01d162208238"
+files = 4
+licence = "MIT (BEN3 code + generator, per the HF card); the checkpoint embeds DINOv3 weights under the DINOv3 License - see the pack README and ADOPTION-RECORD.md section 1"
+disposition = "estate pack (torogao), source of record in-tree at workflows/comfy/packs/torogao-ben3, symlinked into the clone's custom_nodes; pinned 2026-12-03 (BEN3 integration); declared by trellis2-blockout from version 2; manifest form: registry canonicalisation (json-sort-keys-compact-utf8-v1) of the {relative_path: sha256} map over the pack's files (__init__.py, nodes.py, ben3.py, README.md)"
 
 # R-6 pinned artefacts (DESIGN amendment 2026-11-29 15:02 PT): the wan-video
 # tree stays, as the registry-pinned artefacts of route R-6 (asset-factory

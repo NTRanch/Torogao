@@ -9,6 +9,10 @@ substrings = ["download", "http", "url", "shell", "exec", "script", "webhook", "
 note = "checked case-insensitively against every class_type before the allowlist; a hit refuses registration (node_not_allowlisted)"
 
 [[node_types]]
+name = "BEN3RemoveBackground"
+provider = "torogao-ben3"
+
+[[node_types]]
 name = "CFGOverride"
 provider = "core"
 
@@ -75,6 +79,10 @@ provider = "core"
 [[node_types]]
 name = "KSampler"
 provider = "core"
+
+[[node_types]]
+name = "LoadBEN3Model"
+provider = "torogao-ben3"
 
 [[node_types]]
 name = "LoadBackgroundRemovalModel"

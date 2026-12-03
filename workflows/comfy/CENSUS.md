@@ -66,3 +66,11 @@ the M1 census dispositions each:
 - No instance was started, no route was re-pointed, and nothing
   was deleted by M1. The blockout lane's :8188 clone route is
   untouched.
+
+## Addendum 2026-12-03 — torogao-ben3 pack (BEN3 integration)
+
+| Pack | Disposition |
+|---|---|
+| `torogao-ben3` (estate pack, in-tree) | **Pinned** (manifest SHA-256 `91df2eed5a644f39bb9c2a07174df7ca4c12125259fa4c06ccab01d162208238` in `REGISTRY.toml`); source of record `workflows/comfy/packs/torogao-ben3/` (4 files: `__init__.py`, `nodes.py`, `ben3.py`, `README.md`), symlinked into the clone's `custom_nodes`. Vendored `ben3.py` byte-identical to PramaLLC/BEN3 @ `7b3e49e2`; `nodes.py` carries the estate transformers-5.x key-layout shim. Declared by `trellis2-blockout` from version 2 (BEN3 background removal, BiRefNet retained as the v1 fallback variant). Adoption record: `~/workspace/ben3-spike-20261203/ADOPTION-RECORD.md`. |
+
+**Workflow mint (same date):** `trellis2-blockout/2` — graph `0e63de8e...` captured from the updated driver of record (`build_submit.py` c1753019...; nodes 2/3 emit the BEN3 pair, all other registered graphs reproduced byte-identical in the same capture). The v1 graph is retained verbatim as `trellis2-blockout/variants/birefnet.json` (hash `546a36f5...`, the fallback). `workflow.toml` declares `ben3.pth` as the `background_removal` artefact (sha256 `9cdac727...`) and `birefnet.safetensors` as `background_removal_fallback`; `nodes.toml` pins the pack; the two node types are allowlisted with provider `torogao-ben3`.
