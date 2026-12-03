@@ -45,6 +45,7 @@ pub mod facesolve;
 pub mod facetrack;
 pub mod limits;
 pub mod model;
+pub mod pen3;
 pub mod raw;
 pub mod uclip;
 pub mod validate;

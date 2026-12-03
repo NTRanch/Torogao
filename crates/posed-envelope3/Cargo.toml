@@ -1,0 +1,20 @@
+[package]
+name = "posed-envelope3"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Deterministic runtime evaluator for posed-envelope/3 frozen artefacts (pose-dependent garment displacement: SVD basis of delta fields x a tiny bias-free MLP over rest-relative joint-chain rotation vectors; see SPEC.md). MECHANISM ONLY - this crate contains no character data; its fixtures are synthetic test vectors."
+
+[dependencies]
+serde_json = "1"
+
+[lib]
+name = "posed_envelope3"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pen3-eval"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
