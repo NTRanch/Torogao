@@ -5,6 +5,8 @@
 //!   build   inputs -> garment GLB + garment-draft/1 +
 //!           garment-fit-report/1 in an output directory
 //!   verify  a built GLB against its fit report
+//!   check   a built GLB against the authoring-spec
+//!           acceptance bars (U1/G3/M1)
 //!   hash    a JSON document's freeze (dialect A or B)
 //!
 //! Inputs are always verified: the resolved document and the
@@ -15,13 +17,13 @@
 use std::collections::HashMap;
 use std::process::ExitCode;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use torogao_garment_build::body::BodySurface;
 use torogao_garment_build::build::{self, Thresholds};
 use torogao_garment_build::canonical::{freeze_a, freeze_b, parse_exact, sha256_hex};
 use torogao_garment_build::draft::Draft;
 use torogao_garment_build::inputs::{
-    load_constants, load_unpinned, verify_freeze, AnchorsDoc, BodyDoc, ResolvedDoc,
+    load_constants, load_unpinned, verify_freeze, AnchorsDoc, BodyDoc, MaterialsDoc, ResolvedDoc,
 };
 use torogao_garment_build::{GwbError, GwbResult};
 
@@ -39,12 +41,13 @@ fn main() -> ExitCode {
 fn run(args: &[String]) -> GwbResult<()> {
     let (cmd, rest) = args
         .split_first()
-        .ok_or_else(|| GwbError::field("usage: garment-build <draft|build|verify|hash> [options]".into()))?;
+        .ok_or_else(|| GwbError::field("usage: garment-build <draft|build|verify|check|hash> [options]".into()))?;
     let opts = parse_opts(rest);
     match cmd.as_str() {
         "draft" => cmd_draft(&opts),
         "build" => cmd_build(&opts),
         "verify" => cmd_verify(&opts),
+        "check" => cmd_check(&opts),
         "hash" => cmd_hash(&opts),
         other => Err(GwbError::field(format!("unknown subcommand `{other}`"))),
     }
@@ -238,6 +241,29 @@ fn cmd_build(opts: &HashMap<String, String>) -> GwbResult<()> {
         }
         None => None,
     };
+    // Clothing-harvest surface (AUTHORING-SPEC §4):
+    // output form, material resolution, UV generation.
+    let materials = match opts.get("materials") {
+        Some(path) => {
+            let text = read_text(path)?;
+            Some(MaterialsDoc::parse(load_unpinned(&text)?)?)
+        }
+        None => None,
+    };
+    let form = match opts.get("output").map(|s| s.as_str()) {
+        None | Some("sewn") => build::OutputForm::Sewn,
+        Some("pieces") => build::OutputForm::Pieces,
+        Some(other) => {
+            return Err(GwbError::field(format!(
+                "unknown --output form `{other}` (sewn|pieces)"
+            )));
+        }
+    };
+    let options = build::BuildOptions {
+        form,
+        materials,
+        uv: !opts.contains_key("no-uv"),
+    };
     let mut report_sink: Option<Value> = None;
     let result = build::build(
         &inputs.resolved,
@@ -247,6 +273,7 @@ fn cmd_build(opts: &HashMap<String, String>) -> GwbResult<()> {
         &inputs.constants,
         &thresholds,
         draft_override,
+        &options,
         &mut report_sink,
     );
     match result {
@@ -324,6 +351,118 @@ fn cmd_verify(opts: &HashMap<String, String>) -> GwbResult<()> {
     println!("verify: glb sha256 {}", sha256_hex(&bytes));
     Ok(())
 }
+
+/// The authoring-spec acceptance bars as a standalone
+/// check (clothing-harvest AUTHORING-SPEC §4):
+///   U1  every primitive carries TEXCOORD_0
+///   G3  every primitive whose material declares a
+///       normal map carries TANGENT
+///   M1  with --materials: every GLB material resolves
+///       in the document and carries baseColorTexture
+/// A clean result is meaningful only with its planted
+/// controls in the same session (the verifier clause):
+/// pre-change outputs and --no-uv builds must FAIL.
+fn cmd_check(opts: &HashMap<String, String>) -> GwbResult<()> {
+    let glb_path = req(opts, "glb")?;
+    let bytes = read_file(&glb_path)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes)
+        .map_err(|e| GwbError::field(format!("GLB parse: {e}")))?;
+    let materials_doc = match opts.get("materials") {
+        Some(path) => {
+            let text = read_text(path)?;
+            Some(MaterialsDoc::parse(load_unpinned(&text)?)?)
+        }
+        None => None,
+    };
+    let materials_json = doc
+        .json
+        .get("materials")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let meshes = doc
+        .json
+        .get("meshes")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut failures: Vec<String> = Vec::new();
+    for (mi, mesh) in meshes.iter().enumerate() {
+        let name = mesh.get("name").and_then(Value::as_str).unwrap_or("");
+        let prims = mesh
+            .get("primitives")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut verts = 0usize;
+        for (pi, prim) in prims.iter().enumerate() {
+            let attrs = prim.get("attributes").cloned().unwrap_or(json!({}));
+            if attrs.get("TEXCOORD_0").is_none() {
+                failures.push(format!(
+                    "GWB-CHECK-UV: mesh {mi} (`{name}`) primitive {pi} lacks \
+                     TEXCOORD_0 (bar U1)"
+                ));
+            }
+            let mat_idx = prim
+                .get("material")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as usize;
+            let has_normal = materials_json
+                .get(mat_idx)
+                .and_then(|m| m.get("normalTexture"))
+                .is_some();
+            if has_normal && attrs.get("TANGENT").is_none() {
+                failures.push(format!(
+                    "GWB-CHECK-TANGENT: mesh {mi} (`{name}`) primitive {pi}: \
+                     material declares a normal map but the primitive \
+                     lacks TANGENT (bar G3)"
+                ));
+            }
+            if let Some(pos) = attrs.get("POSITION").and_then(Value::as_u64) {
+                verts += doc.accessor_count(pos as usize).unwrap_or(0);
+            }
+        }
+        println!("check: mesh {mi} `{name}`: {verts} vertices");
+    }
+    if let Some(mdoc) = &materials_doc {
+        for (mi, m) in materials_json.iter().enumerate() {
+            let style = m.get("name").and_then(Value::as_str).unwrap_or("");
+            match mdoc.style(style) {
+                Some(ms) if ms.albedo.is_some() => {
+                    let has_tex = m
+                        .get("pbrMetallicRoughness")
+                        .and_then(|p| p.get("baseColorTexture"))
+                        .is_some();
+                    if !has_tex {
+                        failures.push(format!(
+                            "GWB-CHECK-MATERIAL: material {mi} (`{style}`) \
+                             resolves in the materials document but carries \
+                             no baseColorTexture (bar M1)"
+                        ));
+                    }
+                }
+                _ => failures.push(format!(
+                    "GWB-CHECK-MATERIAL: material {mi} (`{style}`) does not \
+                     resolve with an albedo in the materials document \
+                     (bar M1)"
+                )),
+            }
+        }
+    }
+    if failures.is_empty() {
+        println!("check: PASS ({} meshes)", meshes.len());
+        Ok(())
+    } else {
+        for f in &failures {
+            eprintln!("check: FAIL {f}");
+        }
+        Err(GwbError::new(
+            "GWB-CHECK",
+            format!("{} acceptance check(s) failed", failures.len()),
+        ))
+    }
+}
+
 
 fn cmd_hash(opts: &HashMap<String, String>) -> GwbResult<()> {
     let text = read_text(&req(opts, "file")?)?;
