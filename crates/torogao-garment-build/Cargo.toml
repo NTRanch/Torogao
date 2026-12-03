@@ -17,3 +17,7 @@ path = "src/main.rs"
 [[bin]]
 name = "garment-base-gen"
 path = "src/bin/garment_base_gen.rs"
+
+[[bin]]
+name = "census-mojo-bench"
+path = "src/bin/census_mojo_bench.rs"
