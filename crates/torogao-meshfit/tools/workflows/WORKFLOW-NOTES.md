@@ -10,6 +10,19 @@ against primo's ComfyUI 0.42.0 `/object_info` and the shipped
 template and replaced with the native node wiring. v2 asset
 sha256 `e6f650212fa9c332c7cb2c22c41555bbecb964e081c03859e1cdd17453651a7b`;
 v3 asset sha256 `924d92de6e8c467aa35aadcbc82f3eb89d268643d61841986358869e5b0ed6f1`.
+**v4 (2026-12-03, BEN3 integration):** the background-removal
+pair is swapped from BiRefNet (`LoadBackgroundRemovalModel` /
+`RemoveBackground` over `birefnet.safetensors`) to BEN3
+(`LoadBEN3Model` / `BEN3RemoveBackground` over `ben3.pth`,
+torogao-ben3 pack) — the same swap as the registry's
+`trellis2-blockout/2`, riding on that integration's staged
+regression, twin-run determinism, fallback regression, and
+end-to-end smoke gates (`~/workspace/ben3-spike-20261203/ADOPTION-RECORD.md`
+section 5). Stage shape, seeds, and the placeholder contract are
+unchanged. v4 asset sha256 `7d40f149a433c389167daf0ae8789620a95c06b9091591d02ff84788928244da`.
+v3 remains the version of record for generations run before
+this swap; the BiRefNet fallback lives on as the registry's
+`trellis2-blockout` variant `variants/birefnet.json`.
 **Landed in-tree 2026-11-30** on branch `pax/trellis-graph-v3-20261130` (local commit only; merge is the Owner's act) and re-verified live the same day — see the landing note at the end of the live-verification section.
 
 **Ownership (Owner ruling, Matt, 2026-11-29 14:05 PT).** Any

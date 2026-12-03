@@ -1,14 +1,14 @@
 # trellis2-blockout/1 — TRELLIS.2 image-to-3D blockout route (R-4).
 name = "trellis2-blockout"
-version = "1"
+version = "2"
 lane = "nsfw"
 class = "production"
-purpose = "Construction-class blockout GLBs for the mesh pipeline (Lana blockout lana_blockout_00001_.glb produced by this graph). BiRefNet background removal, crop-to-mask, TRELLIS.2 structure/shape stages at fixed seeds. Output is construction-class until the meshfit gates pass (presentation rule, 2026-11-29)."
+purpose = "Construction-class blockout GLBs for the mesh pipeline (the v1 graph produced the Lana blockout lana_blockout_00001_.glb). BEN3 background removal (v2, adopted 2026-12-03; BiRefNet retained as the fallback variant variants/birefnet.json), crop-to-mask, TRELLIS.2 structure/shape stages at fixed seeds. Output is construction-class until the meshfit gates pass (presentation rule, 2026-11-29)."
 driver = "build_submit.py — primo ~/.local/share/pax/img2-3d-blockout-proof-20261129/work/build_submit.py (blockout proof lane)"
-driver_sha256 = "d8948f356acdae7d3a8a82da35090d71cefea3579d974663d0e3bdc3645926b9"
-capture = "builder executed by tools/capture_graphs.py with the network stubbed: /object_info/SaveGLB answered from the clone source schema (comfy_extras/nodes_save_3d.py, ComfyUI 0.42.0 — SaveGLB inputs are mesh: MultiType MESH|FILE_3D*, filename_prefix: String) and /prompt intercepted before any send. Node 24 wiring follows the driver rule on that schema: the mesh type list contains FILE_3D, so mesh binds MeshToFile3D (node 23). Corroboration: the executed GLB (sha256 a3d594a7..., 217,948,144 B) embeds no prompt metadata, matching SaveGLB File3D path (bytes stored as-is); the MESH path embeds the prompt in GLB metadata."
+driver_sha256 = "c1753019212b185bfc7d9682a3c6de0ed0e6720e82b663ec2f4a00e8afe5445c"
+capture = "builder executed by tools/capture_graphs.py with the network stubbed: /object_info/SaveGLB answered from the clone source schema (comfy_extras/nodes_save_3d.py, ComfyUI 0.42.0 — SaveGLB inputs are mesh: MultiType MESH|FILE_3D*, filename_prefix: String) and /prompt intercepted before any send. Node 24 wiring follows the driver rule on that schema: the mesh type list contains FILE_3D, so mesh binds MeshToFile3D (node 23). Corroboration: the executed GLB (sha256 a3d594a7..., 217,948,144 B) embeds no prompt metadata, matching SaveGLB File3D path (bytes stored as-is); the MESH path embeds the prompt in GLB metadata. Version 2 captured 2026-12-03 by the same route from the updated driver: nodes 2/3 emit the BEN3 pair (LoadBEN3Model over ben3.pth, BEN3RemoveBackground); every other registered graph reproduced byte-identical in the same capture run."
 graph = "graph.json"
-graph_sha256 = "546a36f52717f8ed080f48358d8a309c79fb6595906a7608ccd8451929fce104"
+graph_sha256 = "0e63de8e2a90ad81f013112d479715abff5e518435d3ae84c37763829f423d45"
 requires_canvas = false
 
 [[parameters]]
@@ -45,6 +45,13 @@ note = "captured run value 3d/lana_blockout"
 
 [[artefacts]]
 role = "background_removal"
+file = "ben3.pth"
+sha256 = "9cdac727cb8df75158fc996af8c311b5f61590e638710b6b8af3c6eee4f90e97"
+bytes = 464534494
+path = "~/ComfyUI/models/background_removal/ben3.pth"
+
+[[artefacts]]
+role = "background_removal_fallback"
 file = "birefnet.safetensors"
 sha256 = "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154"
 bytes = 444473596

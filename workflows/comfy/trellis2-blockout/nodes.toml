@@ -1,1 +1,8 @@
-core_only = true
+core_only = false
+
+[[packs]]
+name = "torogao-ben3"
+manifest_sha256 = "91df2eed5a644f39bb9c2a07174df7ca4c12125259fa4c06ccab01d162208238"
+files = 4
+licence = "MIT (BEN3 code + generator, per the HF card); checkpoint embeds DINOv3 weights under the DINOv3 License - see the pack README"
+manifest_form = "registry canonicalisation (json-sort-keys-compact-utf8-v1) of the {relative_path: sha256} map over the pack's files (__init__.py, nodes.py, ben3.py, README.md)"
