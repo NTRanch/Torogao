@@ -58,7 +58,13 @@ members = [
 # manifest, so it carries its own [workspace] (with the seat
 # workspace's clippy lints) and its own gate runs. Bundled-copy
 # landing pack: pax/combat-data-landing-20261204 (B4 record).
-exclude = ["crates/torogao-accel", "crates/torogao-combat-data"]
+# torogao-segments is likewise standalone-gated: the bundled copy
+# of the B1 cinematic-segments crate of record (seat:
+# pure-onyx-builds-20261204/b1-cinematic-segments), byte-identical
+# apart from the standalone [workspace] block in its own manifest,
+# carrying its own gate runs. Bundled-copy landing pack:
+# pax/t7-seg-landing-20261204 (T7 tranche 2).
+exclude = ["crates/torogao-accel", "crates/torogao-combat-data", "crates/torogao-segments"]
 resolver = "3"
 
 [workspace.package]

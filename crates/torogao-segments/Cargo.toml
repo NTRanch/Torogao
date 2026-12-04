@@ -1,0 +1,22 @@
+[package]
+name = "cinematic-segments"
+version = "0.1.0"
+edition = "2021"
+description = "segment-manifest/1 format and deterministic multi-actor scene player (mechanism only)."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[[bin]]
+name = "seg-player"
+path = "src/bin/seg-player.rs"
+
+# Bundled-copy landing (pax/t7-seg-landing-20261204): standalone
+# workspace, following the torogao-accel / torogao-combat-data
+# precedent in this tree. This block (and only this block) differs
+# from the seat crate of record; every source, test, and fixture
+# file is byte-identical.
+[workspace]
