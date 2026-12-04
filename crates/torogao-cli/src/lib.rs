@@ -9,6 +9,7 @@
 
 pub mod a2a;
 pub mod app;
+pub mod attack;
 pub mod audiobake;
 pub mod audioproc;
 pub mod controllers;

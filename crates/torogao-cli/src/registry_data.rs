@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 60 registered tools, transcribed from the
+//! all 61 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -565,5 +565,14 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "attack_record_validate",
+        namespace: "combat",
+        title: "Validate an attack record",
+        description: "Validate an attack/1 record document against the combat-data crate: parse + shape validation, plus binding validation when any registry argument (clip_ids, collider_sets, templates) is supplied. Refusals name the CombatError variant.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"clip_ids\":{\"description\":\"Known motion-clip/2 clip ids for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"collider_sets\":{\"description\":\"collider-set/1 documents (raw document texts) for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"record_text\":{\"description\":\"The attack/1 record as raw document text; the format lexer refusals (DuplicateKey, TrailingContent, NonIntegerNumber) are only reachable over the document bytes.\",\"type\":\"string\"},\"templates\":{\"description\":\"A state-templates/1 document (raw document text); the builtin library is in force when bindings run without one.\",\"type\":\"string\"}},\"required\":[\"record_text\"],\"type\":\"object\"}",
     },
 ];

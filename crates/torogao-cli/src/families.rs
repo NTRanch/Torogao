@@ -2109,6 +2109,7 @@ fn tool_video_export(args: &Value) -> ToolResult {
 pub fn dispatch_family(name: &str, args: &Value) -> ToolResult {
     match name {
         "apply-state" => tool_apply_state(args),
+        "attack_record_validate" => crate::attack::tool_attack_record_validate(args),
         "audio-bake" => tool_audio_bake(args),
         "audio-render" => tool_audio_render(args),
         "audio-validate" => tool_audio_validate(args),
