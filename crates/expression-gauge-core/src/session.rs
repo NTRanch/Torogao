@@ -128,11 +128,7 @@ impl GaugeSession {
     pub fn new(panel: Panel) -> GaugeSession {
         let target: Vec<f32> = panel.channels.iter().map(|c| c.neutral).collect();
         let current = target.clone();
-        let smoothing: Vec<f32> = panel
-            .channels
-            .iter()
-            .map(|c| c.default_smoothing)
-            .collect();
+        let smoothing: Vec<f32> = panel.channels.iter().map(|c| c.default_smoothing).collect();
         GaugeSession {
             panel,
             target,
@@ -267,7 +263,9 @@ impl GaugeSession {
         if sum > 1.0 + PATTERN_SUM_TOLERANCE {
             return Err(GaugeError::new(
                 "GAUGE-PATTERN-SUM",
-                format!("iris pattern weights would sum to {sum}, over 1 + {PATTERN_SUM_TOLERANCE}"),
+                format!(
+                    "iris pattern weights would sum to {sum}, over 1 + {PATTERN_SUM_TOLERANCE}"
+                ),
             ));
         }
         Ok(())
@@ -554,13 +552,16 @@ impl GaugeSession {
             cursor: usize,
             commands: Vec<Command>,
         }
-        let doc: StackDoc = serde_json::from_slice(bytes).map_err(|e| {
-            GaugeError::new("GAUGE-STACK-FORMAT", format!("stack JSON: {e}"))
-        })?;
+        let doc: StackDoc = serde_json::from_slice(bytes)
+            .map_err(|e| GaugeError::new("GAUGE-STACK-FORMAT", format!("stack JSON: {e}")))?;
         if doc.cursor > doc.commands.len() {
             return Err(GaugeError::new(
                 "GAUGE-STACK-FORMAT",
-                format!("stack cursor {} is past its {} commands", doc.cursor, doc.commands.len()),
+                format!(
+                    "stack cursor {} is past its {} commands",
+                    doc.cursor,
+                    doc.commands.len()
+                ),
             ));
         }
         let mut session = GaugeSession::new(panel);
@@ -586,14 +587,20 @@ impl GaugeSession {
                 if self.target[i] != *before {
                     return Err(GaugeError::new(
                         "GAUGE-STACK-FORMAT",
-                        format!("set-key {key:?} before {before} does not match state {}", self.target[i]),
+                        format!(
+                            "set-key {key:?} before {before} does not match state {}",
+                            self.target[i]
+                        ),
                     ));
                 }
                 let ch = &self.panel.channels[i];
                 if !after.is_finite() || *after < ch.min || *after > ch.max {
                     return Err(GaugeError::new(
                         "GAUGE-VALUE-RANGE",
-                        format!("set-key {key:?} after {after} is outside {}..={}", ch.min, ch.max),
+                        format!(
+                            "set-key {key:?} after {after} is outside {}..={}",
+                            ch.min, ch.max
+                        ),
                     ));
                 }
                 self.target[i] = *after;
@@ -603,7 +610,10 @@ impl GaugeSession {
                 if self.smoothing[i] != *before {
                     return Err(GaugeError::new(
                         "GAUGE-STACK-FORMAT",
-                        format!("set-smoothing {key:?} before {before} does not match state {}", self.smoothing[i]),
+                        format!(
+                            "set-smoothing {key:?} before {before} does not match state {}",
+                            self.smoothing[i]
+                        ),
                     ));
                 }
                 validate_smoothing(key, *after)?;
@@ -621,14 +631,20 @@ impl GaugeSession {
                     if self.target[i] != *bv {
                         return Err(GaugeError::new(
                             "GAUGE-STACK-FORMAT",
-                            format!("apply-preset {bk:?} before {bv} does not match state {}", self.target[i]),
+                            format!(
+                                "apply-preset {bk:?} before {bv} does not match state {}",
+                                self.target[i]
+                            ),
                         ));
                     }
                     let ch = &self.panel.channels[i];
                     if !av.is_finite() || *av < ch.min || *av > ch.max {
                         return Err(GaugeError::new(
                             "GAUGE-VALUE-RANGE",
-                            format!("apply-preset {bk:?} after {av} is outside {}..={}", ch.min, ch.max),
+                            format!(
+                                "apply-preset {bk:?} after {av} is outside {}..={}",
+                                ch.min, ch.max
+                            ),
                         ));
                     }
                 }
@@ -640,7 +656,10 @@ impl GaugeSession {
                     if self.target[i] != *value {
                         return Err(GaugeError::new(
                             "GAUGE-STACK-FORMAT",
-                            format!("reset-all {key:?} before {value} does not match state {}", self.target[i]),
+                            format!(
+                                "reset-all {key:?} before {value} does not match state {}",
+                                self.target[i]
+                            ),
                         ));
                     }
                 }
