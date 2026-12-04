@@ -14,7 +14,7 @@ pub struct GaugeError {
 }
 
 impl GaugeError {
-    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> GaugeError {
+    pub fn new(code: &'static str, message: impl Into<String>) -> GaugeError {
         GaugeError {
             code,
             message: message.into(),
