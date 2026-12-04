@@ -298,6 +298,50 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   `TG-CLIP-EXPOSURE-*` code on both surfaces. A document
   without the section is the pre-wiring shape and validates
   and evaluates exactly as before.
+- `events` (optional; **PROPOSAL — amendment proposed
+  2026-12-04, Pure Onyx audit lane B5; NOT adopted. Format
+  adoption is an Owner act; this bullet describes the
+  proposal exactly as implemented and gated on the
+  proposal branch, and the `/2` meaning of record is
+  unchanged until the Owner adopts it**): the event lane —
+  timed named events on the clip timeline (module
+  `motion_clip_events.rs`). 0–4096 events, each
+  `{frame, name, payload?}`: `frame` an integer inside
+  `range` (outside refuses `TG-CLIP-EVENT-RANGE`); `name`
+  from the closed Pure Onyx fixture vocabulary —
+  `hit_detect_on`, `hit_detect_off`, `hitbox_preset_swap`,
+  `interrupt_check`, `projectile_fire`,
+  `invincibility_on`, `invincibility_off`, `flash`
+  (anything else refuses `TG-CLIP-EVENT-NAME`); events in
+  non-decreasing frame order (`TG-CLIP-EVENT-ORDER`);
+  **the duplicate rule: the same name at the same frame
+  refuses (`TG-CLIP-EVENT-DUPLICATE`); distinct names at
+  the same frame are legal and fire in document order.**
+  `payload` is a string of at most 128 bytes, required
+  for `hitbox_preset_swap` (the hitbox preset's name),
+  optional for `projectile_fire`, and refused for every
+  other name (`TG-CLIP-EVENT-PAYLOAD`). The lane is
+  additive: a document without it validates, freezes, and
+  evaluates exactly as before, and the freeze hash covers
+  the lane as it covers every other section. The
+  evaluator carries the lane on the parsed clip and
+  resolves it by the standing loop / clamp-and-hold law
+  (`Clip2::events_at`).
+- Evaluator hitstop clock (**PROPOSAL, same lane and
+  status as the `events` bullet above**): the evaluator
+  accepts an OPT-IN hitstop schedule
+  (`HitstopSchedule` / `HitstopWindow` in
+  `motion_clip_eval.rs`) — windows stated in session time
+  as `{start, duration, speed}`, the (speed, duration)
+  pair an attack record carries, validated at
+  construction (finite, non-negative, sorted,
+  non-overlapping; `TG-CLIP-EVAL-HITSTOP-*`). Session
+  time maps to clip time by integrating the piecewise
+  speed (1.0 outside windows), then the ordinary
+  `effective_frame` law applies
+  (`Clip2::effective_frame_with_hitstop`). With no
+  schedule supplied, evaluation is bit-identical to the
+  evaluator before the proposal.
 - `op_log`: the append-only authoring record, 1–100000
   entries, `seq` counting from 0 by ones; each entry names
   its `actor` (`human`, `converter`, or `agent`), a
@@ -372,6 +416,13 @@ Freeze hashes (compiler `torogao-format motion_clip h0
 - `partset` (a joint channel and a part-set channel stepping
   face02 → face01 → face02; Decision 23, 2026-11-30):
   `8b78b59305578f23e26a3d9ac87e92c5e82af2f59bfaa626a0cd3a11604d4513`
+
+Proposal golden (lane B5, 2026-12-04; pins the PROPOSAL
+above, not the adopted format): `events` (one joint
+channel plus the eight-name fixture event lane;
+source / frozen / canonical forms committed beside the
+goldens above, gated by `tests/motion_clip_events.rs`):
+`a7c0bb4a327cdfcd81023db49aed567674241c6f73335d38461f6f47beb4c147`
 
 The deliberately malformed set (same directory, `malformed/`)
 refuses with its typed codes: a float frame
