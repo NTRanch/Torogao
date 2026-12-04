@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn tool_definitions_cover_the_registry_with_baseline_hints() {
         let tools = registry::list_tools();
-        assert_eq!(tools.len(), 60);
+        assert_eq!(tools.len(), 61);
         for tool in &tools {
             let definition = tool_definition(tool);
             assert_eq!(definition.name.as_ref(), tool.name);
