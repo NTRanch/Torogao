@@ -1,0 +1,278 @@
+// Torogao Expression Gauge — the hand surface over one
+// expression-gauge-core session. A live character view
+// beside a scrollable stack of parameter cards, one per
+// panel channel, in the VTube Studio panel's shape: name,
+// slider, IN/OUT readouts with a range graph, smoothing.
+//
+// UI motion: NONE. This is a high-frequency workbench
+// surface; per the estate Slint motion standards it
+// declares no animate blocks and no transitions. What
+// moves is the character — content, driven by the core's
+// smoothing ticks — never the chrome.
+//
+// Every edit leaves through a callback; the window holds
+// no write path of its own (the editor command-stack
+// standard). A slider drag reports `changed` (the host
+// previews it as view state) and commits on `released`
+// as one command.
+
+import { Button, LineEdit, ScrollView, Slider, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct CardRow {
+    name: string,
+    minimum: float,
+    maximum: float,
+    target: float,
+    current: float,
+    target-label: string,
+    current-label: string,
+    target-frac: float,
+    current-frac: float,
+    smoothing: float,
+    smoothing-label: string,
+}
+
+export component GaugeWindow inherits Window {
+    title: "Torogao Expression Gauge";
+    background: #14101c;
+    preferred-width: 1180px;
+    preferred-height: 800px;
+
+    in property <[CardRow]> cards;
+    in property <string> title-line: "";
+    in property <string> status-text: "";
+    in property <string> stack-text: "";
+    in property <image> preview;
+    in property <bool> has-preview: false;
+    in-out property <string> preset-name: "";
+
+    callback slider-changed(string, float);
+    callback slider-released(string, float);
+    callback smoothing-changed(string, float);
+    callback smoothing-released(string, float);
+    callback key-reset(string);
+    callback preset-save(string);
+    callback preset-apply(string);
+    callback undo-clicked();
+    callback redo-clicked();
+    callback settle-clicked();
+    callback reset-all-clicked();
+    callback still-clicked();
+
+    VerticalBox {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalBox {
+            spacing: 8px;
+            Text {
+                text: title-line;
+                color: #e8e2f0;
+                font-size: 17px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Text {
+                text: status-text;
+                color: #d8a24a;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalBox {
+            spacing: 10px;
+
+            VerticalBox {
+                spacing: 6px;
+                horizontal-stretch: 3;
+
+                Rectangle {
+                    background: #0b0812;
+                    min-height: 460px;
+                    vertical-stretch: 1;
+                    Image {
+                        source: preview;
+                        visible: has-preview;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: contain;
+                    }
+                    Text {
+                        text: has-preview ? "" : "no frame rendered yet";
+                        color: #8f86a3;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalBox {
+                    spacing: 6px;
+                    Button {
+                        text: "Undo";
+                        clicked => { undo-clicked(); }
+                    }
+                    Button {
+                        text: "Redo";
+                        clicked => { redo-clicked(); }
+                    }
+                    Button {
+                        text: "Settle";
+                        clicked => { settle-clicked(); }
+                    }
+                    Button {
+                        text: "Reset all";
+                        clicked => { reset-all-clicked(); }
+                    }
+                    Button {
+                        text: "Save still";
+                        clicked => { still-clicked(); }
+                    }
+                }
+
+                Text {
+                    text: "Command stack";
+                    color: #e8e2f0;
+                    font-size: 13px;
+                    font-weight: 700;
+                }
+                ScrollView {
+                    height: 130px;
+                    Text {
+                        text: stack-text;
+                        color: #b7aec9;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            VerticalBox {
+                spacing: 6px;
+                horizontal-stretch: 2;
+
+                HorizontalBox {
+                    spacing: 6px;
+                    LineEdit {
+                        text <=> preset-name;
+                        placeholder-text: "preset name";
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "Save preset";
+                        clicked => { preset-save(preset-name); }
+                    }
+                    Button {
+                        text: "Apply preset";
+                        clicked => { preset-apply(preset-name); }
+                    }
+                }
+
+                Text {
+                    text: "Panel (generated from the character's own census — nothing hardcoded)";
+                    color: #e8e2f0;
+                    font-size: 13px;
+                    font-weight: 700;
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalBox {
+                        spacing: 6px;
+                        for row in cards: Rectangle {
+                            background: #1b1526;
+                            border-radius: 4px;
+                            VerticalBox {
+                                padding: 6px;
+                                spacing: 3px;
+
+                                HorizontalBox {
+                                    spacing: 6px;
+                                    Text {
+                                        text: row.name;
+                                        width: 168px;
+                                        color: #cfc6de;
+                                        font-size: 11px;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: "IN " + row.target-label;
+                                        color: #d8a24a;
+                                        font-size: 10px;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: "OUT " + row.current-label;
+                                        color: #7fd4a8;
+                                        font-size: 10px;
+                                        vertical-alignment: center;
+                                    }
+                                    Button {
+                                        text: "reset";
+                                        clicked => { key-reset(row.name); }
+                                    }
+                                }
+
+                                Slider {
+                                    minimum: row.minimum;
+                                    maximum: row.maximum;
+                                    value: row.target;
+                                    changed(v) => { slider-changed(row.name, v); }
+                                    released(v) => { slider-released(row.name, v); }
+                                }
+
+                                track := Rectangle {
+                                    height: 10px;
+                                    background: #241c33;
+                                    border-radius: 2px;
+                                    Rectangle {
+                                        width: 2px;
+                                        height: 12px;
+                                        y: -1px;
+                                        background: #d8a24a;
+                                        x: (track.width - 2px) * row.target-frac;
+                                    }
+                                    Rectangle {
+                                        width: 2px;
+                                        height: 12px;
+                                        y: -1px;
+                                        background: #7fd4a8;
+                                        x: (track.width - 2px) * row.current-frac;
+                                    }
+                                }
+
+                                HorizontalBox {
+                                    spacing: 6px;
+                                    Text {
+                                        text: "smoothing";
+                                        color: #8f86a3;
+                                        font-size: 10px;
+                                        vertical-alignment: center;
+                                    }
+                                    Slider {
+                                        minimum: 0;
+                                        maximum: 0.95;
+                                        step: 0.05;
+                                        value: row.smoothing;
+                                        horizontal-stretch: 1;
+                                        changed(v) => { smoothing-changed(row.name, v); }
+                                        released(v) => { smoothing-released(row.name, v); }
+                                    }
+                                    Text {
+                                        text: row.smoothing-label;
+                                        width: 36px;
+                                        color: #8f86a3;
+                                        font-size: 10px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

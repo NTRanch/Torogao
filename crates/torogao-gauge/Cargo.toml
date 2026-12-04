@@ -1,0 +1,56 @@
+[package]
+name = "torogao-gauge"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "The Torogao expression gauge: a Slint GUI and a ratatui TUI over one expression-gauge-core session, rendering through torogao-render3d — drive a character's Fac_ panel by hand (or by script) and see the expression live. The gauge is an editor surface: every mutation flows through the core's command stack."
+
+# Standalone-workspace marker (the torogao-toolbench /
+# torogao-trial-ui precedent): builds and gates on this
+# lane's branch; a merge-time integration patch adds it to
+# the workspace member list and drops this section.
+[workspace]
+
+[dependencies]
+crossterm = "=0.28.1"
+expression-gauge-core = { path = "../expression-gauge-core" }
+# i-slint-backend-testing is a regular dependency (the
+# torogao-toolbench precedent): its feature set is what
+# lets the std-widgets' embedded SVG resources load in the
+# normal build.
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+ratatui = "=0.30.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit"] }
+torogao-render3d = { path = "../torogao-render3d" }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# i-slint-backend-testing stays a REGULAR dependency (the
+# torogao-toolbench precedent): its feature set is what
+# lets the std-widgets' embedded SVG resources load in the
+# normal build. The lib target does not name it — the
+# parity gate's window tests do — so cargo's
+# unused-dependencies lint is allowed here by name, with
+# the reason on record.
+[lints.cargo]
+unused_dependencies = "allow"
+
+[[bin]]
+name = "gauge-gui"
+path = "src/bin/gauge_gui.rs"
+
+[[bin]]
+name = "gauge-tui"
+path = "src/bin/gauge_tui.rs"
+
+[[bin]]
+name = "gauge-panel"
+path = "src/bin/gauge_panel.rs"
+
+[[bin]]
+name = "gauge-census"
+path = "src/bin/gauge_census.rs"
