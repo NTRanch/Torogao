@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/deform-approx",
+    "crates/lane-gate",
     "crates/posed-envelope3",
     "crates/torogao-app",
     "crates/torogao-author",

@@ -85,6 +85,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+pub mod lane;
+
 use torogao_edit_broker::{
     JobDocument as EditJobDocument, parse_job_document as parse_edit_document,
 };
@@ -316,7 +318,8 @@ pub struct ComfyDocument {
 }
 
 /// A validated gen-broker job: one route block, the canon
-/// pin, and the declared VRAM class. Produced only by
+/// pin, the declared VRAM class, and the declared content
+/// class where one is declared. Produced only by
 /// [`parse_job_document`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct GenJobDocument {
@@ -326,6 +329,10 @@ pub struct GenJobDocument {
     pub canon_pin: String,
     /// The declared VRAM class, if any.
     pub vram_class: Option<VramClass>,
+    /// The job's declared content class, where one is
+    /// declared: the top-level `lane` for the seat routes, the
+    /// comfy declaration's lane for a comfy job.
+    pub lane: Option<lane_gate::ContentClass>,
     /// The origination request (route = Origination).
     pub origination: Option<OriginationDocument>,
     /// The edit request, validated by the T2 broker's own
@@ -558,7 +565,10 @@ pub fn parse_canon_pin(value: Option<&Value>) -> Result<String, Refusal> {
 
 /// Parse and validate a `POST /jobs` body into a
 /// [`GenJobDocument`]. Rejection leaves no trace: no job, no
-/// files, no queue entry.
+/// files, no queue entry. A job that declares a content class
+/// — the top-level `lane`, or its comfy declaration's lane —
+/// is checked by the lane-eligibility gate (`lane-eligibility/1`,
+/// see [`lane`]) before the document is returned.
 pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
     let object = body
         .as_object()
@@ -569,6 +579,7 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
             "route",
             "canon_pin",
             "vram_class",
+            "lane",
             "origination",
             "edit",
             "comfy",
@@ -602,6 +613,19 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
             }
         },
         Some(_) => return Err(refuse("vram_class must be a string")),
+    };
+
+    let lane = match object.get("lane") {
+        None => None,
+        Some(Value::String(name)) => match lane_gate::ContentClass::parse(name) {
+            Some(class) => Some(class),
+            None => {
+                return Err(refuse(format!(
+                    "unknown lane {name:?}: expected \"sfw\" or \"nsfw\""
+                )));
+            }
+        },
+        Some(_) => return Err(refuse("lane must be a string")),
     };
 
     let (origination, edit, edit_body, comfy) = match route {
@@ -681,15 +705,66 @@ pub fn parse_job_document(body: &Value) -> Result<GenJobDocument, Refusal> {
         }
     };
 
+    // The job's declared content class. A comfy job's class
+    // is its declaration's (the C1 parser requires it there);
+    // a top-level `lane` on a comfy job must agree with it —
+    // one job, one lane, as with the canon pin.
+    let declared_lane = match route {
+        Route::Comfy => {
+            let declaration = &comfy.as_ref().expect("comfy document").declaration;
+            let declared = match declaration.lane {
+                torogao_comfy::Lane::Sfw => lane_gate::ContentClass::Sfw,
+                torogao_comfy::Lane::Nsfw => lane_gate::ContentClass::Nsfw,
+            };
+            if let Some(top) = lane {
+                if top != declared {
+                    return Err(refuse(format!(
+                        "lane mismatch: the job document declares {:?} but the comfy \
+                         declaration declares {:?} — one job, one lane",
+                        top.as_str(),
+                        declared.as_str()
+                    )));
+                }
+            }
+            Some(declared)
+        }
+        _ => lane,
+    };
+
     let document = GenJobDocument {
         route,
         canon_pin,
         vram_class,
+        lane: declared_lane,
         origination,
         edit,
         edit_body,
         comfy,
     };
+    // The lane-eligibility gate (lane-eligibility/1): a job
+    // with a declared class is checked against its route's
+    // terms; a denial is refused with the gate's own reason. A
+    // comfy graph with no table entry is not gate-decided —
+    // the C1 driver refuses unregistered graphs against the
+    // live registry at submit.
+    if let Some(class) = declared_lane {
+        let entry = match route {
+            Route::Comfy => lane::comfy_entry(
+                &document
+                    .comfy
+                    .as_ref()
+                    .expect("comfy document")
+                    .declaration
+                    .workflow_sha256,
+            ),
+            _ => lane::seat_entry(route),
+        };
+        if let Some(entry) = entry {
+            if let lane_gate::Decision::Deny { code, reason } = lane::check(&entry, class) {
+                return Err(refuse(format!("lane gate ({code}): {reason}")));
+            }
+        }
+    }
     if let Some(class) = vram_class {
         let need = document.cold_need_mib();
         if need > class.ceiling_mib() {
@@ -1514,6 +1589,51 @@ mod tests {
         body["comfy"]["canon_pin"] = json!("f".repeat(64));
         let refusal = parse_job_document(&body).expect_err("pin mismatch refused");
         assert!(refusal.0.contains("canon_pin mismatch"), "{refusal}");
+    }
+
+    // -- The lane gate ---------------------------------------------------
+
+    #[test]
+    fn a_declared_lane_is_parsed_onto_the_document() {
+        let mut body = origination_body();
+        body["lane"] = json!("nsfw");
+        let doc = parse_job_document(&body).expect("a declared lane parses");
+        assert_eq!(doc.lane, Some(lane_gate::ContentClass::Nsfw));
+    }
+
+    #[test]
+    fn an_unknown_lane_is_refused_by_name() {
+        let mut body = origination_body();
+        body["lane"] = json!("adult");
+        let refusal = parse_job_document(&body).expect_err("unknown lane refused");
+        assert!(refusal.0.contains("unknown lane"), "{refusal}");
+    }
+
+    #[test]
+    fn a_comfy_job_on_a_production_workflow_passes_the_gate() {
+        let mut body = comfy_body();
+        body["comfy"]["workflow"] =
+            json!("75a650b4fa648eb4efbb77bb607c9a62009b1227fb0d198361289b823283ead5");
+        let doc = parse_job_document(&body).expect("production workflow admitted");
+        assert_eq!(doc.lane, Some(lane_gate::ContentClass::Nsfw));
+    }
+
+    #[test]
+    fn a_comfy_job_on_an_evidence_graph_is_refused_by_the_gate() {
+        let mut body = comfy_body();
+        body["comfy"]["workflow"] =
+            json!("810b98e2e9f628c320a63ac7566b83f84c2f9c82863acb9dfa23279e7df9a527");
+        let refusal = parse_job_document(&body).expect_err("evidence graph refused");
+        assert!(refusal.0.contains("route_disabled"), "{refusal}");
+        assert!(refusal.0.contains("trials-20261103"), "{refusal}");
+    }
+
+    #[test]
+    fn a_top_level_lane_disagreeing_with_the_declaration_is_refused() {
+        let mut body = comfy_body();
+        body["lane"] = json!("sfw");
+        let refusal = parse_job_document(&body).expect_err("lane mismatch refused");
+        assert!(refusal.0.contains("lane mismatch"), "{refusal}");
     }
 
     #[test]
