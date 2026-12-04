@@ -1,0 +1,10 @@
+enter-zone -60..60
+blockers close
+wave 1 spawn 3 boss=false
+wave 1 cleared defeated=3
+gates open after wave 1
+blockers open
+wave 1
+spawn sentry guard left -6
+spawn sentry guard right 19
+spawn sentry guard left -70

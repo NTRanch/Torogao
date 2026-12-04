@@ -64,7 +64,13 @@ members = [
 # apart from the standalone [workspace] block in its own manifest,
 # carrying its own gate runs. Bundled-copy landing pack:
 # pax/t7-seg-landing-20261204 (T7 tranche 2).
-exclude = ["crates/torogao-accel", "crates/torogao-combat-data", "crates/torogao-segments"]
+# torogao-wave is likewise standalone-gated: the bundled copy
+# of the B3 wave1 crate of record (seat:
+# pure-onyx-builds-20261204/b3-encounters), byte-identical
+# apart from the standalone [workspace] block in its own
+# manifest, carrying its own gate runs. Bundled-copy landing
+# pack: pax/t7-wave-landing-20261204 (T7 tranche 3 landing).
+exclude = ["crates/torogao-accel", "crates/torogao-combat-data", "crates/torogao-segments", "crates/torogao-wave"]
 resolver = "3"
 
 [workspace.package]
