@@ -365,8 +365,8 @@ pub fn verify_pins(
             pins.base_delta_sha256
         )));
     }
-    let art = Pen3Artefact::load(dir)?;
-    if hex(&art.basis_sha256) != pins.basis_sha256 {
+    let art = Pen3Any::load(dir)?;
+    if hex(&art.basis_sha256()) != pins.basis_sha256 {
         return Err(Pen3Error::Hash(
             "basis sha256 does not match manifest pin".into(),
         ));
@@ -382,4 +382,412 @@ pub fn verify_pins(
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+// ---------------------------------------------------------------------
+// Payload version 2 — per-shell blocks (SPEC.md, "Payload PEN3
+// version 2"). Additive: the version-1 types and arithmetic
+// above are unchanged. A v2 artefact carries one independent
+// v1-shaped field per block, each over its own region and
+// driven by its own chain; the evaluated field is the
+// concatenation of the blocks' fields in block order.
+// ---------------------------------------------------------------------
+
+/// One block of a version-2 artefact.
+pub struct Pen3Block {
+    /// Region vertex count for this block.
+    pub region_verts: usize,
+    /// Basis count for this block.
+    pub k: usize,
+    /// MLP hidden size.
+    pub hidden: usize,
+    /// Number of pose inputs (9).
+    pub n_inputs: usize,
+    /// Feature dimension (27).
+    pub feature_dim: usize,
+    in_lo: Vec<f64>,
+    in_hi: Vec<f64>,
+    in_scale: Vec<f64>,
+    w1: Vec<f64>,
+    w2: Vec<f64>,
+    basis: Vec<f64>,
+    /// sha256 of this block's slice of basis.f64le.
+    pub basis_sha256: [u8; 32],
+}
+
+impl Pen3Block {
+    /// Feature expansion (SPEC.md): per input
+    /// `[u, u^3, sin(pi u)]`, `u = x / in_scale`. Vanishes at 0.
+    fn expand(&self, x: &[f64]) -> Vec<f64> {
+        let mut out = Vec::with_capacity(self.feature_dim);
+        let u: Vec<f64> = x
+            .iter()
+            .zip(self.in_scale.iter())
+            .map(|(v, s)| v / s)
+            .collect();
+        out.extend_from_slice(&u);
+        out.extend(u.iter().map(|v| v * v * v));
+        out.extend(u.iter().map(|v| (std::f64::consts::PI * v).sin()));
+        out
+    }
+
+    /// Block pose -> basis weights. Refuses (PEN3-RANGE,
+    /// naming the block and the input) on any non-finite
+    /// input or any input outside its fitted range.
+    pub fn weights(&self, block_idx: usize, x: &[f64]) -> Result<Vec<f64>, Pen3Error> {
+        if x.len() != self.n_inputs {
+            return Err(fmt_err(format!(
+                "block {block_idx} expects {} inputs, got {}",
+                self.n_inputs,
+                x.len()
+            )));
+        }
+        for (i, &v) in x.iter().enumerate() {
+            if !v.is_finite() {
+                return Err(Pen3Error::Range(format!(
+                    "block {block_idx} input {i} is non-finite; \
+                     evaluation refused"
+                )));
+            }
+            if v < self.in_lo[i] || v > self.in_hi[i] {
+                return Err(Pen3Error::Range(format!(
+                    "block {block_idx} input {i} value {v} outside \
+                     fitted range [{}, {}]; extrapolation refused",
+                    self.in_lo[i], self.in_hi[i]
+                )));
+            }
+        }
+        let feats = self.expand(x);
+        let mut h = vec![0.0f64; self.hidden];
+        for j in 0..self.hidden {
+            let mut acc = 0.0f64;
+            for (i, f) in feats.iter().enumerate() {
+                acc += f * self.w1[i * self.hidden + j];
+            }
+            h[j] = acc.tanh();
+        }
+        let mut w = vec![0.0f64; self.k];
+        for c in 0..self.k {
+            let mut acc = 0.0f64;
+            for j in 0..self.hidden {
+                acc += h[j] * self.w2[j * self.k + c];
+            }
+            w[c] = acc;
+        }
+        Ok(w)
+    }
+
+    /// Blend this block's weights into its field
+    /// (region_verts x 3 f64).
+    pub fn blend(&self, w: &[f64]) -> Vec<f64> {
+        let r3 = self.region_verts * 3;
+        let mut out = vec![0.0f64; r3];
+        for (c, &wc) in w.iter().enumerate() {
+            let base = c * r3;
+            for v in 0..r3 {
+                out[v] += wc * self.basis[base + v];
+            }
+        }
+        out
+    }
+}
+
+/// A loaded, hash-verified version-2 posed-envelope/3
+/// artefact (per-shell blocks).
+pub struct Pen3ArtefactV2 {
+    /// The artefact's blocks, in manifest order.
+    pub blocks: Vec<Pen3Block>,
+    /// Total region entries (sum of block region sizes).
+    pub region_verts: usize,
+    /// Total pose inputs (sum of block inputs).
+    pub n_inputs: usize,
+    /// sha256 of the whole basis.f64le, as pinned in the
+    /// payload trailer and the manifest.
+    pub basis_sha256: [u8; 32],
+}
+
+impl Pen3ArtefactV2 {
+    /// Load a version-2 artefact directory, verifying the
+    /// whole basis payload and each block's slice against
+    /// their pins (PEN3-HASH) and the payload layout against
+    /// its declared sizes (PEN3-FORMAT).
+    pub fn load(dir: &Path) -> Result<Pen3ArtefactV2, Pen3Error> {
+        let mbuf = read_file(dir, "model.bin")?;
+        if mbuf.len() < 4 || &mbuf[0..4] != b"PEN3" {
+            return Err(fmt_err("model.bin magic mismatch (expected PEN3)"));
+        }
+        let mut rd = Reader { buf: &mbuf, pos: 4 };
+        let version = rd.u32()?;
+        if version != 2 {
+            return Err(fmt_err(format!(
+                "unsupported model.bin version {version} (expected 2)"
+            )));
+        }
+        let n_blocks = rd.u32()? as usize;
+        if n_blocks == 0 {
+            return Err(fmt_err("version-2 payload declares zero blocks"));
+        }
+        // First pass: payload sections (basis values are
+        // sliced out of basis.f64le below, once its size and
+        // hashes are verified).
+        struct RawBlock {
+            region_verts: usize,
+            k: usize,
+            hidden: usize,
+            n_inputs: usize,
+            feature_dim: usize,
+            in_lo: Vec<f64>,
+            in_hi: Vec<f64>,
+            in_scale: Vec<f64>,
+            w1: Vec<f64>,
+            w2: Vec<f64>,
+            basis_sha256: [u8; 32],
+        }
+        let mut raw: Vec<RawBlock> = Vec::with_capacity(n_blocks);
+        for bi in 0..n_blocks {
+            let region_verts = rd.u32()? as usize;
+            let k = rd.u32()? as usize;
+            let hidden = rd.u32()? as usize;
+            let n_inputs = rd.u32()? as usize;
+            let feature_dim = rd.u32()? as usize;
+            if region_verts == 0 || k == 0 {
+                return Err(fmt_err(format!(
+                    "block {bi} declares region_verts {region_verts}, k {k}"
+                )));
+            }
+            if n_inputs != 9 || feature_dim != 3 * n_inputs {
+                return Err(fmt_err(format!(
+                    "block {bi} feature-dimension mismatch: \
+                     n_inputs {n_inputs}, feature_dim {feature_dim}"
+                )));
+            }
+            let in_lo = rd.f64s(n_inputs)?;
+            let in_hi = rd.f64s(n_inputs)?;
+            let in_scale = rd.f64s(n_inputs)?;
+            let w1 = rd.f64s(feature_dim * hidden)?;
+            let w2 = rd.f64s(hidden * k)?;
+            let pin: [u8; 32] = rd.bytes(32)?.try_into().unwrap();
+            raw.push(RawBlock {
+                region_verts,
+                k,
+                hidden,
+                n_inputs,
+                feature_dim,
+                in_lo,
+                in_hi,
+                in_scale,
+                w1,
+                w2,
+                basis_sha256: pin,
+            });
+        }
+        let trailer: [u8; 32] = rd.bytes(32)?.try_into().unwrap();
+        if rd.pos != mbuf.len() {
+            return Err(fmt_err(format!(
+                "model.bin has {} trailing bytes",
+                mbuf.len() - rd.pos
+            )));
+        }
+        let bbuf = read_file(dir, "basis.f64le")?;
+        if sha256::sha256(&bbuf) != trailer {
+            return Err(Pen3Error::Hash(
+                "basis.f64le sha256 does not match model.bin pin; \
+                 artefact refused"
+                    .into(),
+            ));
+        }
+        let expect: usize = raw.iter().map(|b| b.k * b.region_verts * 3 * 8).sum();
+        if bbuf.len() != expect {
+            return Err(fmt_err(format!(
+                "basis size {} does not match layout ({expect} bytes)",
+                bbuf.len()
+            )));
+        }
+        let mut blocks: Vec<Pen3Block> = Vec::with_capacity(n_blocks);
+        let mut off = 0usize;
+        for (bi, rb) in raw.into_iter().enumerate() {
+            let nbytes = rb.k * rb.region_verts * 3 * 8;
+            let slice = &bbuf[off..off + nbytes];
+            if sha256::sha256(slice) != rb.basis_sha256 {
+                return Err(Pen3Error::Hash(format!(
+                    "block {bi} basis slice sha256 does not match \
+                     model.bin pin; artefact refused"
+                )));
+            }
+            let basis: Vec<f64> = slice
+                .chunks_exact(8)
+                .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+                .collect();
+            off += nbytes;
+            blocks.push(Pen3Block {
+                region_verts: rb.region_verts,
+                k: rb.k,
+                hidden: rb.hidden,
+                n_inputs: rb.n_inputs,
+                feature_dim: rb.feature_dim,
+                in_lo: rb.in_lo,
+                in_hi: rb.in_hi,
+                in_scale: rb.in_scale,
+                w1: rb.w1,
+                w2: rb.w2,
+                basis,
+                basis_sha256: rb.basis_sha256,
+            });
+        }
+        let region_verts = blocks.iter().map(|b| b.region_verts).sum();
+        let n_inputs = blocks.iter().map(|b| b.n_inputs).sum();
+        Ok(Pen3ArtefactV2 {
+            blocks,
+            region_verts,
+            n_inputs,
+            basis_sha256: trailer,
+        })
+    }
+
+    /// Pose (all blocks' inputs concatenated, block order)
+    /// -> concatenated block weight vectors.
+    pub fn weights(&self, x: &[f64]) -> Result<Vec<f64>, Pen3Error> {
+        if x.len() != self.n_inputs {
+            return Err(fmt_err(format!(
+                "artefact expects {} inputs, got {}",
+                self.n_inputs,
+                x.len()
+            )));
+        }
+        let mut out = Vec::new();
+        let mut off = 0usize;
+        for (bi, b) in self.blocks.iter().enumerate() {
+            let w = b.weights(bi, &x[off..off + b.n_inputs])?;
+            out.extend_from_slice(&w);
+            off += b.n_inputs;
+        }
+        Ok(out)
+    }
+
+    /// Blend concatenated block weights into the field
+    /// (region entries in block order).
+    pub fn blend(&self, w: &[f64]) -> Vec<f64> {
+        let mut out = Vec::with_capacity(self.region_verts * 3);
+        let mut off = 0usize;
+        for b in &self.blocks {
+            out.extend_from_slice(&b.blend(&w[off..off + b.k]));
+            off += b.k;
+        }
+        out
+    }
+
+    /// Pose -> delta field over the region entries
+    /// (region_verts x 3 f64, metres, bind frame).
+    pub fn evaluate(&self, x: &[f64]) -> Result<Vec<f64>, Pen3Error> {
+        let w = self.weights(x)?;
+        Ok(self.blend(&w))
+    }
+}
+
+/// A loaded artefact of either payload version. The CLI and
+/// the consumer-side pin check dispatch through this type;
+/// the version-1 public API above is untouched.
+pub enum Pen3Any {
+    /// Payload version 1 (single chain).
+    V1(Pen3Artefact),
+    /// Payload version 2 (per-shell blocks).
+    V2(Pen3ArtefactV2),
+}
+
+impl Pen3Any {
+    /// Load an artefact directory of either payload version,
+    /// dispatching on the payload's version field.
+    pub fn load(dir: &Path) -> Result<Pen3Any, Pen3Error> {
+        let mbuf = read_file(dir, "model.bin")?;
+        if mbuf.len() < 4 || &mbuf[0..4] != b"PEN3" {
+            return Err(fmt_err("model.bin magic mismatch (expected PEN3)"));
+        }
+        if mbuf.len() < 8 {
+            return Err(fmt_err("model.bin truncated (version)"));
+        }
+        let version = u32::from_le_bytes(mbuf[4..8].try_into().unwrap());
+        match version {
+            1 => Ok(Pen3Any::V1(Pen3Artefact::load(dir)?)),
+            2 => Ok(Pen3Any::V2(Pen3ArtefactV2::load(dir)?)),
+            v => Err(fmt_err(format!("unsupported model.bin version {v}"))),
+        }
+    }
+
+    /// Payload version (1 or 2).
+    pub fn version(&self) -> u32 {
+        match self {
+            Pen3Any::V1(_) => 1,
+            Pen3Any::V2(_) => 2,
+        }
+    }
+
+    /// Total region entries.
+    pub fn region_verts(&self) -> usize {
+        match self {
+            Pen3Any::V1(a) => a.region_verts,
+            Pen3Any::V2(a) => a.region_verts,
+        }
+    }
+
+    /// Total pose inputs.
+    pub fn n_inputs(&self) -> usize {
+        match self {
+            Pen3Any::V1(a) => a.n_inputs,
+            Pen3Any::V2(a) => a.n_inputs,
+        }
+    }
+
+    /// sha256 of basis.f64le (the manifest pin target).
+    pub fn basis_sha256(&self) -> [u8; 32] {
+        match self {
+            Pen3Any::V1(a) => a.basis_sha256,
+            Pen3Any::V2(a) => a.basis_sha256,
+        }
+    }
+
+    /// Pose -> concatenated basis weights.
+    pub fn weights(&self, x: &[f64]) -> Result<Vec<f64>, Pen3Error> {
+        match self {
+            Pen3Any::V1(a) => {
+                if x.len() != a.n_inputs {
+                    return Err(fmt_err(format!(
+                        "artefact expects {} inputs, got {}",
+                        a.n_inputs,
+                        x.len()
+                    )));
+                }
+                let mut xa = [0.0f64; 9];
+                xa.copy_from_slice(x);
+                a.weights(&xa)
+            }
+            Pen3Any::V2(a) => a.weights(x),
+        }
+    }
+
+    /// Pose -> delta field over the region entries.
+    pub fn evaluate(&self, x: &[f64]) -> Result<Vec<f64>, Pen3Error> {
+        match self {
+            Pen3Any::V1(a) => {
+                if x.len() != a.n_inputs {
+                    return Err(fmt_err(format!(
+                        "artefact expects {} inputs, got {}",
+                        a.n_inputs,
+                        x.len()
+                    )));
+                }
+                let mut xa = [0.0f64; 9];
+                xa.copy_from_slice(x);
+                a.evaluate(&xa)
+            }
+            Pen3Any::V2(a) => a.evaluate(x),
+        }
+    }
+
+    /// Blend concatenated weights into the field.
+    pub fn blend(&self, w: &[f64]) -> Vec<f64> {
+        match self {
+            Pen3Any::V1(a) => a.blend(w),
+            Pen3Any::V2(a) => a.blend(w),
+        }
+    }
 }

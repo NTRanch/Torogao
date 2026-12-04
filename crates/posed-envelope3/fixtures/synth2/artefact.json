@@ -1,0 +1,96 @@
+{
+ "base_field": {
+  "delta_sha256": "abababababababababababababababababababababababababababababababab",
+  "format": "posed-envelope/2"
+ },
+ "blocks": [
+  {
+   "basis_sha256": "8850a610db168228262c895211b8f30344eeb8f5663cd969b02de1227dad462d",
+   "chain": [
+    "synth:arm_l:a",
+    "synth:arm_l:b",
+    "synth:arm_l:c"
+   ],
+   "feature_dim": 27,
+   "hidden": 4,
+   "inputs": [
+    "synth:arm_l:a.rotvec.x",
+    "synth:arm_l:a.rotvec.y",
+    "synth:arm_l:a.rotvec.z",
+    "synth:arm_l:b.rotvec.x",
+    "synth:arm_l:b.rotvec.y",
+    "synth:arm_l:b.rotvec.z",
+    "synth:arm_l:c.rotvec.x",
+    "synth:arm_l:c.rotvec.y",
+    "synth:arm_l:c.rotvec.z"
+   ],
+   "k": 2,
+   "name": "arm_l",
+   "region": {
+    "indices": [
+     0,
+     1,
+     2
+    ],
+    "vertex_count": 3
+   },
+   "shell": "Synth_L"
+  },
+  {
+   "basis_sha256": "233857cb41f95b12fa9351668e8fae7495c830b15f7ea1ecf00b249afb051574",
+   "chain": [
+    "synth:arm_r:a",
+    "synth:arm_r:b",
+    "synth:arm_r:c"
+   ],
+   "feature_dim": 27,
+   "hidden": 4,
+   "inputs": [
+    "synth:arm_r:a.rotvec.x",
+    "synth:arm_r:a.rotvec.y",
+    "synth:arm_r:a.rotvec.z",
+    "synth:arm_r:b.rotvec.x",
+    "synth:arm_r:b.rotvec.y",
+    "synth:arm_r:b.rotvec.z",
+    "synth:arm_r:c.rotvec.x",
+    "synth:arm_r:c.rotvec.y",
+    "synth:arm_r:c.rotvec.z"
+   ],
+   "k": 1,
+   "name": "arm_r",
+   "region": {
+    "indices": [
+     10,
+     11
+    ],
+    "vertex_count": 2
+   },
+   "shell": "Synth_R"
+  }
+ ],
+ "envelope": null,
+ "fit": {
+  "note": "synthetic fixture; not a fit"
+ },
+ "fitted_states": [
+  "worn"
+ ],
+ "format": "posed-envelope/3",
+ "garment_glb_sha256": "e5796a2c7feef4036dc6c2d6cdf0588e9c0540f0ee0ac741a51cd21802819ad4",
+ "model": {
+  "basis_sha256": "6a4423f750774133b0395a861addf13460a0a3ffcb147744017ca435e985d815",
+  "model_sha256": "e6cff07a4abbda78442706ef3f2f32f955873933919d7adfb2037e60c4e3fb46",
+  "payload": "PEN3",
+  "version": 2
+ },
+ "region": {
+  "indices": [
+   0,
+   1,
+   2,
+   10,
+   11
+  ],
+  "vertex_count": 5
+ }
+}
