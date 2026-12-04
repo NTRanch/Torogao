@@ -51,6 +51,7 @@ pub mod video;
 pub mod viseme;
 pub mod walk;
 pub mod wav;
+pub mod waves;
 pub mod writer;
 pub mod writerlane;
 

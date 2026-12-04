@@ -26,6 +26,10 @@ cinematic-segments = { path = "../torogao-segments", version = "0.1.0" }
 # T7 tranche 2: attack_record_validate runs over the merged
 # combat-data crate (B4 landing) in its in-tree bundled home.
 combat-data = { path = "../torogao-combat-data", version = "0.1.0" }
+# T7 tranche 3 landing: the wave/1 encounter tools
+# (encounter_wave_validate / _census / _roundtrip) run over
+# the bundled wave1 crate of record.
+wave1 = { path = "../torogao-wave", version = "0.1.0" }
 # WS2-W5 (D-113): the `mcp` mode's framing moves to the official
 # Rust MCP SDK, modern era only (2026-07-28). The version pin is
 # the fleet pin — one rmcp version across every estate server;
