@@ -1,0 +1,20 @@
+[package]
+name = "expression-gauge-core"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+rust-version = "1.85"
+description = "Expression gauge session core: one facestate session (panel, target/current values, per-key smoothing, presets, and the editor command stack) shared by the gauge's GUI and TUI surfaces. Mechanism only — no character data lives here. Built to be vendored byte-identically into lumen for tranche 2 (the canon-core discipline)."
+
+# Standalone-workspace marker (the torogao-toolbench /
+# torogao-trial-ui precedent): builds and gates on this
+# lane's branch; a merge-time integration patch adds it to
+# the workspace member list and drops this section.
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+serde_json = "1"
