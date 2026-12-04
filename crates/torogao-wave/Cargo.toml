@@ -1,0 +1,28 @@
+[package]
+name = "wave1"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "wave1"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wave1"
+path = "src/main.rs"
+
+[dependencies]
+# Bundled-copy landing (pax/t7-wave-landing-20261204): standalone
+# workspace, following the torogao-accel / torogao-combat-data /
+# torogao-segments precedent in this tree. This block (and only
+# this block) differs from the seat crate of record; every source,
+# test, fixture, and conformance file is byte-identical. The one
+# lints entry below is part of this block: the seat crate carries
+# no lints table, and its SplitMix64 generator's `next` is a
+# domain method, not an Iterator impl — the allow keeps the
+# bundled copy clippy-clean under -D warnings without touching
+# a source byte.
+[workspace]
+
+[lints.clippy]
+should_implement_trait = "allow"

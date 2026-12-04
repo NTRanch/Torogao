@@ -1386,6 +1386,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cinematic-segments"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1527,6 +1536,10 @@ name = "color_quant"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
+
+[[package]]
+name = "combat-data"
+version = "0.1.0"
 
 [[package]]
 name = "combine"
@@ -10046,6 +10059,8 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 name = "torogao"
 version = "0.6.0"
 dependencies = [
+ "cinematic-segments",
+ "combat-data",
  "rmcp",
  "serde_json",
  "sha2 0.10.9",
@@ -10053,6 +10068,7 @@ dependencies = [
  "torogao-author",
  "torogao-engine",
  "torogao-format",
+ "wave1",
 ]
 
 [[package]]
@@ -11117,6 +11133,10 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
 ]
+
+[[package]]
+name = "wave1"
+version = "0.1.0"
 
 [[package]]
 name = "wayland-backend"

@@ -64,11 +64,25 @@ members = [
 # landed under Owner ruling 2026-12-04 (see the landing section of
 # ACTOR-INSPECTION-RECORD.md). actor-machine depends on the bundled
 # torogao-combat-data copy by path; both carry their own gate runs.
+# torogao-segments is likewise standalone-gated: the bundled copy
+# of the B1 cinematic-segments crate of record (seat:
+# pure-onyx-builds-20261204/b1-cinematic-segments), byte-identical
+# apart from the standalone [workspace] block in its own manifest,
+# carrying its own gate runs. Bundled-copy landing pack:
+# pax/t7-seg-landing-20261204 (T7 tranche 2).
+# torogao-wave is likewise standalone-gated: the bundled copy
+# of the B3 wave1 crate of record (seat:
+# pure-onyx-builds-20261204/b3-encounters), byte-identical
+# apart from the standalone [workspace] block in its own
+# manifest, carrying its own gate runs. Bundled-copy landing
+# pack: pax/t7-wave-landing-20261204 (T7 tranche 3 landing).
 exclude = [
     "crates/torogao-accel",
     "crates/torogao-actor-machine",
     "crates/torogao-actor-mcp",
     "crates/torogao-combat-data",
+    "crates/torogao-segments",
+    "crates/torogao-wave",
 ]
 resolver = "3"
 

@@ -1,0 +1,16 @@
+wave/1
+name boss-at-gate
+seed boss-seed 13
+mode waves
+zone -50 50
+offscreen-distance 20
+role sentry guard
+role sentry brute
+wave boss=true first=true boss-first=true process-default=false
+comp sentry brute 1
+comp sentry guard 1
+end
+wave boss=false first=false boss-first=false process-default=false
+comp sentry guard 2
+end
+gate enemy-count >= 4

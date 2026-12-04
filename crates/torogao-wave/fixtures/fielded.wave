@@ -1,0 +1,15 @@
+wave/1
+name fielded-post
+seed field-seed 7
+mode fielded
+zone -60 60
+offscreen-distance 25
+role sentry guard
+role sentry brute
+default-wave boss=false first=true boss-first=false process-default=false
+comp sentry guard 3
+end
+wave boss=false first=false boss-first=false process-default=true
+comp sentry brute 2
+end
+gate enemy-count >= 3

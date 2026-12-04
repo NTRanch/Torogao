@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 57 registered tools, transcribed from the
+//! all 64 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -538,5 +538,68 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "export",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"character\":{\"description\":\"Path to a character record (torogao-character/1).\",\"type\":\"string\"},\"force\":{\"description\":\"Allow overwriting an existing output file (the output guard's --force). Never lifts the refusal to overwrite an input.\",\"type\":\"boolean\"},\"kink\":{\"description\":\"The requested kink (must be in the character's vector).\",\"type\":\"string\"},\"out\":{\"description\":\"Optional output path for the scaffold/gap document (export-class).\",\"type\":\"string\"},\"pack\":{\"description\":\"Lane pack name (adult, all-ages).\",\"type\":\"string\"},\"sfx\":{\"description\":\"SFX library entry ids to attach.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"stage\":{\"description\":\"Arc ladder stage (0-based).\",\"type\":\"integer\"}},\"required\":[\"character\",\"pack\",\"kink\",\"stage\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_manifest_freeze",
+        namespace: "scene",
+        title: "Freeze a segment manifest",
+        description: "Validate and freeze a segment-manifest/1 document: returns the frozen document in canonical bytes (text) plus its freeze hash. A tampered frozen document is refused SEG-FREEZE-MISMATCH.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_play",
+        namespace: "scene",
+        title: "Play a segment manifest",
+        description: "Play a segment-manifest/1 document through the generic scene player (one director clock, surrender/restore, embargo) and return the deterministic segment-trace/1 document.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"inputs\":{\"additionalProperties\":false,\"description\":\"Play inputs: per-segment loop counts and the interrupt / clock-budget signals.\",\"properties\":{\"interrupt_at_tick\":{\"minimum\":0,\"type\":\"integer\"},\"loops\":{\"additionalProperties\":{\"minimum\":0,\"type\":\"integer\"},\"type\":\"object\"},\"max_ticks\":{\"minimum\":0,\"type\":\"integer\"}},\"type\":\"object\"},\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_manifest_validate",
+        namespace: "scene",
+        title: "Validate a segment manifest",
+        description: "Validate a segment-manifest/1 document against the format's typed rules. Returns {\"valid\": true} or an isError result naming the SEG-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "attack_record_validate",
+        namespace: "combat",
+        title: "Validate an attack record",
+        description: "Validate an attack/1 record document against the combat-data crate: parse + shape validation, plus binding validation when any registry argument (clip_ids, collider_sets, templates) is supplied. Refusals name the CombatError variant.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"clip_ids\":{\"description\":\"Known motion-clip/2 clip ids for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"collider_sets\":{\"description\":\"collider-set/1 documents (raw document texts) for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"record_text\":{\"description\":\"The attack/1 record as raw document text; the format lexer refusals (DuplicateKey, TrailingContent, NonIntegerNumber) are only reachable over the document bytes.\",\"type\":\"string\"},\"templates\":{\"description\":\"A state-templates/1 document (raw document text); the builtin library is in force when bindings run without one.\",\"type\":\"string\"}},\"required\":[\"record_text\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_validate",
+        namespace: "combat",
+        title: "Validate a wave encounter",
+        description: "Parse and validate a wave/1 encounter document against the ratified format rules (roster/flag references, mode rules, the boss-placement rule). Returns {\"valid\": true, \"name\": ...} or an isError refusal carrying the wave1 CLI's refusal text.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_census",
+        namespace: "combat",
+        title: "Census a wave encounter",
+        description: "Parse, validate, and deterministically simulate a wave/1 encounter, returning the census text (event trace + spawn census) exactly as the wave1 CLI prints it, with its sha256. Refusals carry the wave1 CLI's refusal text.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_roundtrip",
+        namespace: "combat",
+        title: "Roundtrip a wave encounter",
+        description: "Parse a wave/1 document and return its canonical form, with byte_identical reporting whether the input already was the canonical bytes (the CLI encodes a mismatch as exit 1 + 'differs'; the tool returns the verdict as data).",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
     },
 ];
