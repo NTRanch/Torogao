@@ -50,7 +50,14 @@ members = [
 # rather than by accident. Its version tracks the workspace version
 # below (kept in step by hand; see the 2026-11-01 version correction
 # in CHANGELOG.md).
-exclude = ["crates/torogao-accel"]
+# torogao-combat-data is likewise standalone-gated for now: it is the
+# bundled copy of the tranche-1 combat-data crate of record (seat:
+# remake-adaptation-20261203/tranche1), kept byte-identical to that
+# crate apart from the standalone [workspace] block in its own
+# manifest, so it carries its own [workspace] (with the seat
+# workspace's clippy lints) and its own gate runs. Bundled-copy
+# landing pack: pax/combat-data-landing-20261204 (B4 record).
+exclude = ["crates/torogao-accel", "crates/torogao-combat-data"]
 resolver = "3"
 
 [workspace.package]
