@@ -38,6 +38,7 @@ pub mod registry;
 pub mod registry_data;
 pub mod rigexport;
 pub mod scenes;
+pub mod segments;
 pub mod sessionbuild;
 pub mod specials;
 pub mod subliminal;

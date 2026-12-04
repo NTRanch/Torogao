@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 57 registered tools, transcribed from the
+//! all 60 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -538,5 +538,32 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "export",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"character\":{\"description\":\"Path to a character record (torogao-character/1).\",\"type\":\"string\"},\"force\":{\"description\":\"Allow overwriting an existing output file (the output guard's --force). Never lifts the refusal to overwrite an input.\",\"type\":\"boolean\"},\"kink\":{\"description\":\"The requested kink (must be in the character's vector).\",\"type\":\"string\"},\"out\":{\"description\":\"Optional output path for the scaffold/gap document (export-class).\",\"type\":\"string\"},\"pack\":{\"description\":\"Lane pack name (adult, all-ages).\",\"type\":\"string\"},\"sfx\":{\"description\":\"SFX library entry ids to attach.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"stage\":{\"description\":\"Arc ladder stage (0-based).\",\"type\":\"integer\"}},\"required\":[\"character\",\"pack\",\"kink\",\"stage\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_manifest_freeze",
+        namespace: "scene",
+        title: "Freeze a segment manifest",
+        description: "Validate and freeze a segment-manifest/1 document: returns the frozen document in canonical bytes (text) plus its freeze hash. A tampered frozen document is refused SEG-FREEZE-MISMATCH.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_play",
+        namespace: "scene",
+        title: "Play a segment manifest",
+        description: "Play a segment-manifest/1 document through the generic scene player (one director clock, surrender/restore, embargo) and return the deterministic segment-trace/1 document.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"inputs\":{\"additionalProperties\":false,\"description\":\"Play inputs: per-segment loop counts and the interrupt / clock-budget signals.\",\"properties\":{\"interrupt_at_tick\":{\"minimum\":0,\"type\":\"integer\"},\"loops\":{\"additionalProperties\":{\"minimum\":0,\"type\":\"integer\"},\"type\":\"object\"},\"max_ticks\":{\"minimum\":0,\"type\":\"integer\"}},\"type\":\"object\"},\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "segment_manifest_validate",
+        namespace: "scene",
+        title: "Validate a segment manifest",
+        description: "Validate a segment-manifest/1 document against the format's typed rules. Returns {\"valid\": true} or an isError result naming the SEG-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"manifest\":{\"description\":\"A segment-manifest/1 document (unfrozen or frozen).\",\"type\":\"object\"}},\"required\":[\"manifest\"],\"type\":\"object\"}",
     },
 ];
