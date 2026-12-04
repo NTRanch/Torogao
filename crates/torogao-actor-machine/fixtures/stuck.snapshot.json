@@ -1,0 +1,1 @@
+{"format":"actor-snapshot/1","frame":7,"current":{"name":"tpl-leash-idle","kind":"leash_idle","entered_frame":0,"frames_in_state":7},"history":[],"queue":[{"target":"","mode":"pop","reason":"resume interrupted engagement"}],"trace":["f=0 enter tpl-leash-idle (initial)"],"strategies":null}

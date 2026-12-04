@@ -1,0 +1,23 @@
+[package]
+name = "actor-mcp"
+version = "0.1.0"
+edition = "2021"
+description = "MCP tool surface over actor-machine: read-only inspection (snapshot / current / history / pending / guard evaluation / dry-run / strategy) over actor-snapshot/1 documents. Mechanism only."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+actor-machine = { path = "../torogao-actor-machine" }
+# rmcp: the fleet-standard MCP SDK, pinned exactly as the ghost
+# programme pins it (the fleet's rmcp version of record).
+rmcp = { version = "=3.8.0", features = ["server", "transport-io", "client", "transport-child-process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "io-std", "sync", "time", "process"] }
+
+[[bin]]
+name = "actor-mcp"
+path = "src/main.rs"
+
+[[bin]]
+name = "actor-mcp-probe"
+path = "src/bin/actor-mcp-probe.rs"

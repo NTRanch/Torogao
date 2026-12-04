@@ -1,0 +1,1 @@
+{"format":"actor-pending/1","frame":16,"count":1,"pending":[{"index":0,"request":{"target":"tpl-engage","mode":"push","reason":"re-engage after the stun"},"verdict":"applies","blocked_by":null}],"state_hash":"697598403ebc2e81"}

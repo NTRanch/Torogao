@@ -58,7 +58,18 @@ members = [
 # manifest, so it carries its own [workspace] (with the seat
 # workspace's clippy lints) and its own gate runs. Bundled-copy
 # landing pack: pax/combat-data-landing-20261204 (B4 record).
-exclude = ["crates/torogao-accel", "crates/torogao-combat-data"]
+# torogao-actor-machine and torogao-actor-mcp are likewise
+# standalone-gated: the bundled copies of the B2 actor-machine crate
+# and its MCP inspection face (seat: pure-onyx-builds-20261204),
+# landed under Owner ruling 2026-12-04 (see the landing section of
+# ACTOR-INSPECTION-RECORD.md). actor-machine depends on the bundled
+# torogao-combat-data copy by path; both carry their own gate runs.
+exclude = [
+    "crates/torogao-accel",
+    "crates/torogao-actor-machine",
+    "crates/torogao-actor-mcp",
+    "crates/torogao-combat-data",
+]
 resolver = "3"
 
 [workspace.package]

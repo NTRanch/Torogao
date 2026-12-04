@@ -1,0 +1,1 @@
+{"format":"actor-snapshot/1","frame":4,"current":{"name":"tpl-defend","kind":"defend","entered_frame":0,"frames_in_state":4},"history":[],"queue":[],"trace":["f=0 enter tpl-defend (initial)"],"strategies":{"connection":{"name":"default-connection","max_range_milli":6000},"hit":{"name":"boss-hit"},"selected_by":"actor type: boss (MEC-5 boss-as-type selection)"}}
