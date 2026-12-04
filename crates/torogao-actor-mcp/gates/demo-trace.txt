@@ -1,0 +1,12 @@
+f=0 enter tpl-leash-idle (initial)
+f=3 push tpl-leash-idle -> tpl-engage (history depth 1) (target in range)
+f=5 pop tpl-engage -> tpl-leash-idle
+f=6 replace tpl-leash-idle -> tpl-short-stun (hit connects)
+f=35 expire tpl-short-stun -> tpl-leash-idle
+f=36 director enter (preserved tpl-leash-idle, history depth 1)
+f=41 pop slaved_to_director -> tpl-leash-idle
+f=41 replace tpl-leash-idle -> tpl-launched (launch hit)
+f=76 expire tpl-launched -> tpl-knocked-down
+f=124 expire tpl-knocked-down -> tpl-getting-up
+f=148 expire tpl-getting-up -> tpl-leash-idle
+trace-hash a4e7e91cfcdd58a5

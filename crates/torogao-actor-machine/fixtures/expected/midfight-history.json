@@ -1,0 +1,1 @@
+{"format":"actor-history/1","frame":16,"depth":2,"stack":[{"name":"tpl-leash-idle","kind":"leash_idle","entered_frame":0,"frames_in_state":2},{"name":"tpl-engage","kind":"engage","entered_frame":2,"frames_in_state":1}],"state_hash":"697598403ebc2e81"}

@@ -1,0 +1,1 @@
+{"format":"actor-pending/1","frame":7,"count":1,"pending":[{"index":0,"request":{"target":"","mode":"pop","reason":"resume interrupted engagement"},"verdict":"blocked","blocked_by":"history-nonempty"}],"state_hash":"1b662d70f363efef"}

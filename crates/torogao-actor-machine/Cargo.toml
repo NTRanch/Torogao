@@ -1,0 +1,29 @@
+[package]
+name = "actor-machine"
+version = "0.1.0"
+edition = "2021"
+description = "shared-core actor state machine (current + history stack + queued change requests, deterministic tick) running state-templates/1, plus MEC-5 connection/hit strategy traits (boss hit strategy as a distinct type)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+# Input of record, reused — not forked: the bundled combat-data copy
+# in this tree (crates/torogao-combat-data) owns the state-templates/1
+# format and the built-in template document; it is byte-identical to
+# the tranche-1 seat crate this crate was built against.
+combat-data = { path = "../torogao-combat-data" }
+
+[lints]
+workspace = true
+
+# Bundled-copy landing (pax/actor-inspection-landing-20261204): standalone
+# workspace, following the torogao-combat-data precedent in this tree. This
+# block (and the combat-data path above) is all that differs from the seat
+# crate of record; every source, test, and fixture file is byte-identical.
+# The lints below reproduce the seat workspace's [workspace.lints.clippy]
+# verbatim, so this crate's `[lints] workspace = true` above resolves
+# exactly as it did in the seat.
+[workspace]
+
+[workspace.lints.clippy]
+all = "deny"
+pedantic = "warn"
