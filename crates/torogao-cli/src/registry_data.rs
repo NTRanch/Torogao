@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 61 registered tools, transcribed from the
+//! all 64 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -574,5 +574,32 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"clip_ids\":{\"description\":\"Known motion-clip/2 clip ids for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"collider_sets\":{\"description\":\"collider-set/1 documents (raw document texts) for binding validation.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"record_text\":{\"description\":\"The attack/1 record as raw document text; the format lexer refusals (DuplicateKey, TrailingContent, NonIntegerNumber) are only reachable over the document bytes.\",\"type\":\"string\"},\"templates\":{\"description\":\"A state-templates/1 document (raw document text); the builtin library is in force when bindings run without one.\",\"type\":\"string\"}},\"required\":[\"record_text\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_validate",
+        namespace: "combat",
+        title: "Validate a wave encounter",
+        description: "Parse and validate a wave/1 encounter document against the ratified format rules (roster/flag references, mode rules, the boss-placement rule). Returns {\"valid\": true, \"name\": ...} or an isError refusal carrying the wave1 CLI's refusal text.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_census",
+        namespace: "combat",
+        title: "Census a wave encounter",
+        description: "Parse, validate, and deterministically simulate a wave/1 encounter, returning the census text (event trace + spawn census) exactly as the wave1 CLI prints it, with its sha256. Refusals carry the wave1 CLI's refusal text.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "encounter_wave_roundtrip",
+        namespace: "combat",
+        title: "Roundtrip a wave encounter",
+        description: "Parse a wave/1 document and return its canonical form, with byte_identical reporting whether the input already was the canonical bytes (the CLI encodes a mismatch as exit 1 + 'differs'; the tool returns the verdict as data).",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
     },
 ];

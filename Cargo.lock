@@ -10068,6 +10068,7 @@ dependencies = [
  "torogao-author",
  "torogao-engine",
  "torogao-format",
+ "wave1",
 ]
 
 [[package]]
@@ -11132,6 +11133,10 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
 ]
+
+[[package]]
+name = "wave1"
+version = "0.1.0"
 
 [[package]]
 name = "wayland-backend"
