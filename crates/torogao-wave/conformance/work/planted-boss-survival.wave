@@ -1,0 +1,16 @@
+wave/1
+name long-watch
+seed watch-seed 99
+mode survival
+max-wave 4
+zone -80 80
+offscreen-distance 30
+role sentry guard
+role sentry brute
+default-wave boss=true first=true boss-first=false process-default=false
+comp sentry guard 2
+end
+wave boss=false first=false boss-first=false process-default=false
+comp sentry brute 2
+end
+gate wave-number >= 4
