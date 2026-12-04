@@ -1,0 +1,36 @@
+{
+ "format": "sim2freeze-test-rig/1",
+ "joints": [
+  {
+   "name": "ClothMid",
+   "parent": "ClothRoot",
+   "rest_translation_m": [
+    0.0,
+    0.0,
+    1.2
+   ]
+  },
+  {
+   "name": "ClothTip",
+   "parent": "ClothMid",
+   "rest_translation_m": [
+    0.0,
+    0.0,
+    -0.45
+   ]
+  },
+  {
+   "name": "Buoy",
+   "parent": null,
+   "rest_translation_m": [
+    0.1,
+    0.1,
+    0.04
+   ]
+  }
+ ],
+ "parameters": [
+  "ClothSag"
+ ],
+ "note": "Test rig for the sim-to-freeze pipeline only; not a character rig. The clip rig pin is the SHA-256 of this file."
+}
