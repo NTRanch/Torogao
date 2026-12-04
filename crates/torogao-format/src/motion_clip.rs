@@ -137,6 +137,9 @@ pub struct ClipReport {
     pub exposure_tracks: usize,
     /// Total exposure cell count across tracks.
     pub exposure_cells: usize,
+    /// Event count on the event lane (0 when the document
+    /// carries no `events` section; proposal, lane B5).
+    pub events: usize,
     /// Shader module names, in document order.
     pub shader_modules: Vec<String>,
     /// The freeze hash, when the document is frozen.
@@ -323,6 +326,16 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
     let exposure_cells: usize = exposure.iter().map(|track| track.cells.len()).sum();
 
+    // The event lane census (PROPOSAL, lane B5, 2026-12-04):
+    // an optional `events` section of timed named events,
+    // gated here after the exposure census and before the
+    // op log, exactly as the exposure section is gated. A
+    // document without the section validates exactly as
+    // before. Its refusals carry their TG-CLIP-EVENT-* codes
+    // into this surface unchanged.
+    let events = crate::motion_clip_events::events_from_document(doc, (range_start, range_end))
+        .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
+
     // Op log: append-only provenance, sequence from zero.
     let op_log = required_array(root, "op_log")?;
     if op_log.is_empty() {
@@ -423,6 +436,7 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         keys: total_keys,
         exposure_tracks: exposure.len(),
         exposure_cells,
+        events: events.len(),
         shader_modules,
         freeze_sha256,
     })
