@@ -96,6 +96,7 @@ use crate::limits::{
     CLIP_EVAL_KEYS_TOTAL_MAX, CLIP_NAME_BYTES_MAX,
 };
 use crate::motion_clip::MOTION_CLIP_FORMAT;
+use crate::motion_clip_events::{ClipEvent, events_from_section};
 use crate::motion_clip_exposure::{
     ExposureTrack, resolve as exposure_resolve, tracks_from_section,
 };
@@ -465,6 +466,11 @@ pub struct Clip2 {
     /// document carries no exposure section), read through
     /// the exposure module's census at parse time.
     pub exposure: Vec<ExposureTrack>,
+    /// Timed named events on the event lane, in file order
+    /// (empty when the document carries no `events`
+    /// section; PROPOSAL, lane B5, 2026-12-04), read through
+    /// the event module's census at parse time.
+    pub events: Vec<ClipEvent>,
 }
 
 impl Clip2 {
@@ -565,6 +571,133 @@ impl Clip2 {
             })
             .collect()
     }
+
+    /// The events firing at fractional frame `t`: time
+    /// resolves through [`Clip2::effective_frame`] exactly as
+    /// for the channels, and the events of the integer frame
+    /// the resolved playhead falls in are returned, in file
+    /// order.
+    #[must_use]
+    pub fn events_at(&self, t: f64) -> Vec<&ClipEvent> {
+        let resolved = self.effective_frame(t);
+        let frame = resolved.floor() as i64;
+        crate::motion_clip_events::events_at(&self.events, frame)
+    }
+
+    /// The frame a playhead at session frame `t` evaluates
+    /// under an OPT-IN hitstop schedule (PROPOSAL, lane B5,
+    /// 2026-12-04). With `None`, this is exactly
+    /// [`Clip2::effective_frame`] — bit-identical to the
+    /// evaluator before this lane. With a schedule, the
+    /// session time is first mapped through the schedule's
+    /// piecewise-linear clock (see [`HitstopSchedule`]),
+    /// then the ordinary loop / clamp-and-hold law applies
+    /// to the mapped clip time.
+    #[must_use]
+    pub fn effective_frame_with_hitstop(&self, t: f64, schedule: Option<&HitstopSchedule>) -> f64 {
+        match schedule {
+            None => self.effective_frame(t),
+            Some(schedule) => self.effective_frame(schedule.clip_time(t)),
+        }
+    }
+}
+
+/// One hitstop window, in the (speed, duration) shape an
+/// attack record carries (Pure Onyx `DBAttackData`:
+/// `hitStopSpeed` / `hitStopDuration`, PACK section 8.2 —
+/// mechanism only). The window is stated in SESSION time:
+/// it opens at session frame `start`, lasts `duration`
+/// session frames, and while it is open the clip clock
+/// advances at `speed` (0.0 freezes the clip, 1.0 is real
+/// time, values in between slow it).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitstopWindow {
+    /// Session frame the window opens at.
+    pub start: f64,
+    /// Window length in session frames (non-negative).
+    pub duration: f64,
+    /// Clip-clock speed inside the window (non-negative,
+    /// finite; 0.0 is a full stop).
+    pub speed: f64,
+}
+
+/// An opt-in hitstop schedule: a list of windows in session
+/// time, sorted by start and non-overlapping, validated at
+/// construction. The mapping from session time to clip time
+/// is the integral of the piecewise speed: outside every
+/// window the speed is 1.0, inside a window it is that
+/// window's speed. The arithmetic is a fixed-order f64
+/// accumulation over the windows, so a twin run over the
+/// same schedule is bit-identical.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HitstopSchedule {
+    windows: Vec<HitstopWindow>,
+}
+
+impl HitstopSchedule {
+    /// Build and validate a schedule: every value finite,
+    /// durations and speeds non-negative, windows sorted by
+    /// start and non-overlapping.
+    ///
+    /// # Errors
+    /// Typed `TG-CLIP-EVAL-HITSTOP-*` refusals.
+    pub fn new(windows: Vec<HitstopWindow>) -> ClipEvalResult<HitstopSchedule> {
+        for (index, window) in windows.iter().enumerate() {
+            if !window.start.is_finite()
+                || !window.duration.is_finite()
+                || !window.speed.is_finite()
+            {
+                return refuse(
+                    "TG-CLIP-EVAL-HITSTOP-NONFINITE",
+                    format!("hitstop window {index}: start, duration and speed must be finite"),
+                );
+            }
+            if window.duration < 0.0 || window.speed < 0.0 {
+                return refuse(
+                    "TG-CLIP-EVAL-HITSTOP-RANGE",
+                    format!("hitstop window {index}: duration and speed must be non-negative"),
+                );
+            }
+            if index > 0 {
+                let previous = &windows[index - 1];
+                if window.start < previous.start + previous.duration {
+                    return refuse(
+                        "TG-CLIP-EVAL-HITSTOP-OVERLAP",
+                        format!(
+                            "hitstop window {index} opens at {}, before window {} closes at {}",
+                            window.start,
+                            index - 1,
+                            previous.start + previous.duration
+                        ),
+                    );
+                }
+            }
+        }
+        Ok(HitstopSchedule { windows })
+    }
+
+    /// The schedule's windows, in order.
+    #[must_use]
+    pub fn windows(&self) -> &[HitstopWindow] {
+        &self.windows
+    }
+
+    /// Map a session frame to the clip frame the clock has
+    /// reached: session time minus, for each window, the
+    /// session time spent inside it weighted by
+    /// `(1 - speed)`.
+    #[must_use]
+    pub fn clip_time(&self, t: f64) -> f64 {
+        let mut clip = t;
+        for window in &self.windows {
+            if t <= window.start {
+                break;
+            }
+            let inside = (t - window.start).min(window.duration);
+            clip -= inside * (1.0 - window.speed);
+        }
+        clip
+    }
 }
 
 #[derive(Deserialize)]
@@ -587,6 +720,10 @@ struct ClipDoc {
     /// into the JSON parse error.
     #[serde(rename = "exposure")]
     exposure_raw: Option<serde_json::Value>,
+    /// The `events` lane, staged raw: the reader resolves
+    /// it through the event module once the range is known.
+    #[serde(rename = "events")]
+    events_raw: Option<serde_json::Value>,
     rig: String,
     channels: Vec<ChannelDoc>,
 }
@@ -884,6 +1021,10 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         None => Vec::new(),
         Some(section) => tracks_from_section(&section, (doc.range.start, doc.range.end))?,
     };
+    let events = match doc.events_raw {
+        None => Vec::new(),
+        Some(section) => events_from_section(&section, (doc.range.start, doc.range.end))?,
+    };
     Ok(Clip2 {
         format: doc.format,
         name: doc.name,
@@ -900,6 +1041,7 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         channels,
         part_set_channels,
         exposure,
+        events,
     })
 }
 
