@@ -24,6 +24,7 @@ members = [
     "crates/torogao-osc",
     "crates/torogao-paint",
     "crates/torogao-pen",
+    "crates/torogao-reactions",
     "crates/torogao-rig",
     "crates/torogao-session",
     "crates/torogao-tui",
