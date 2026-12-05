@@ -190,6 +190,12 @@ struct Uniforms {
     /// x: enabled (0/1), y: strength, z: radius (m),
     /// w: bias (m).
     ao0: [f32; 4],
+    // C-3 bake-set extension, appended after the
+    // light-group block: x: bake-set gate (1 = the scene
+    // carries a resolved bake-set; 0 = the bake samplers
+    // hold the spec defaults and no bake term runs, so
+    // pre-C-3 frames stay bit-identical).
+    bake0: [f32; 4],
 }
 
 #[repr(C)]
@@ -346,6 +352,12 @@ struct SceneGpu {
     toon_images: Vec<ImageRes>,
     /// The Family B albedo textures (one per slot).
     albedo_images: Vec<ImageRes>,
+    /// The C-3 bake-set textures (eleven, in BakeSlot
+    /// order): the scene's resolved set, or the spec's
+    /// 1x1 defaults when the scene carries none (the
+    /// descriptors must stay valid; the bake gate is off
+    /// then and nothing samples them).
+    bake_images: Vec<ImageRes>,
     /// White 1x1 bound for untextured materials.
     albedo_dummy: ImageRes,
     toon_linear_sampler: vk::Sampler,
@@ -1038,6 +1050,19 @@ impl RenderBackend for VulkanBackend {
             self.upload_image(&params_tex, vk::Format::R8G8B8A8_UNORM)?,
             self.upload_image(&thickness_tex, vk::Format::R8G8B8A8_UNORM)?,
         ];
+        // -- Bake-set textures (C-3) ----------------------
+        // The scene's resolved set, or the spec's defaults
+        // resolved from an empty set (1x1 dummies carrying
+        // the default pixels; the bake gate stays off and
+        // nothing samples them).
+        let bake_resolved = match &scene.bake_set {
+            Some(resolved) => resolved.clone(),
+            None => crate::bakeset::CharacterBakeSet::default().resolved(),
+        };
+        let mut bake_images = Vec::new();
+        for tex in bake_resolved.images() {
+            bake_images.push(self.upload_image(tex, vk::Format::R8G8B8A8_UNORM)?);
+        }
         // Family B v2: upload every per-material albedo,
         // plus the white dummy bound for untextured
         // materials (factor x white = factor, so a mesh
@@ -1253,6 +1278,27 @@ impl RenderBackend for VulkanBackend {
             // written by the ray-query pass, read by
             // the vertex stage.
             binding(26, ssbo, v),
+            // C-3: the bake-set’s eleven samplers in
+            // BakeSlot order (fragment stage; the
+            // outline-width sampler is vertex-stage
+            // too — outline.vert samples it with
+            // textureLod), then the vertex-colour
+            // control rows (vertex stage: character +
+            // outline). Main’s extensions hold
+            // 22..=26, so the bake set takes the free
+            // range 27..=37 and the control rows 38.
+            binding(27, cis, f),
+            binding(28, cis, f),
+            binding(29, cis, f),
+            binding(30, cis, f),
+            binding(31, cis, f),
+            binding(32, cis, f),
+            binding(33, cis, f),
+            binding(34, cis, f),
+            binding(35, cis, f),
+            binding(36, cis, f),
+            binding(37, cis, v | f),
+            binding(38, ssbo, v),
         ];
         let set_bindings = [
             binding(0, ubo, v | f),
@@ -1291,7 +1337,7 @@ impl RenderBackend for VulkanBackend {
         .map_err(vk_err("compute layout"))?;
 
         // Pool sizes scale with the mesh count: per mesh
-        // the char set carries 16 SSBOs + 8 samplers and
+        // the char set carries 18 SSBOs + 20 samplers and
         // the compute set 12 SSBOs; the set-piece set adds
         // one of each kind. Slack covers the shared UBO
         // writes.
@@ -1302,10 +1348,10 @@ impl RenderBackend for VulkanBackend {
                 .descriptor_count(16),
             vk::DescriptorPoolSize::default()
                 .ty(ssbo)
-                .descriptor_count(mesh_count * 29 + 16),
+                .descriptor_count(mesh_count * 31 + 16),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
-                .descriptor_count(mesh_count * 9 + 8),
+                .descriptor_count(mesh_count * 20 + 8),
         ];
         let pool = unsafe {
             device.create_descriptor_pool(
@@ -1507,6 +1553,14 @@ impl RenderBackend for VulkanBackend {
             surf3,
             surf4,
             ao0,
+            // The C-3 bake gate: on exactly when the scene
+            // carries a resolved bake-set.
+            bake0: [
+                if scene.bake_set.is_some() { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+                0.0,
+            ],
         };
         uniforms_buffer.write(&[uniforms]);
         let joints_buffer = self.create_buffer(
@@ -1637,6 +1691,11 @@ impl RenderBackend for VulkanBackend {
             // the present flag down.
             let planar_b = sbuf(bytemuck::cast_slice(&mesh.planar))?;
             let toon_nrm_b = sbuf(bytemuck::cast_slice(&mesh.toon_normal))?;
+            // C-3 control rows: always uploaded (the
+            // loader packs neutral rows for meshes without
+            // the attribute, and the bake gate keeps them
+            // inert when the scene carries no bake-set).
+            let control_b = sbuf(bytemuck::cast_slice(&mesh.control))?;
             let index_buffer = self.upload_buffer(bytemuck::cast_slice(&mesh.indices), usage)?;
             let out_positions = self.create_buffer(
                 (mesh.vertex_count as u64) * 16,
@@ -1710,6 +1769,19 @@ impl RenderBackend for VulkanBackend {
             let planar_info = info(&planar_b);
             let toon_nrm_info = info(&toon_nrm_b);
             let occ_info = info(&occlusion);
+            let control_info = info(&control_b);
+            // The bake-set samplers are scene-level: the
+            // same eleven views for every mesh, in
+            // BakeSlot order (bindings 27..=37).
+            let bake_infos: Vec<[vk::DescriptorImageInfo; 1]> = bake_images
+                .iter()
+                .map(|image| {
+                    [vk::DescriptorImageInfo::default()
+                        .sampler(toon_linear_sampler)
+                        .image_view(image.view)
+                        .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)]
+                })
+                .collect();
             let shadow_info = [vk::DescriptorImageInfo::default()
                 .sampler(shadow_sampler)
                 .image_view(shadow.view)
@@ -1770,7 +1842,7 @@ impl RenderBackend for VulkanBackend {
                 write(24, ssbo).buffer_info(&toon_nrm_info),
                 write(25, cis).image_info(&thickness_info),
                 write(26, ssbo).buffer_info(&occ_info),
-            ];
+                write(38, ssbo).buffer_info(&control_info),                write(27, cis).image_info(&bake_infos[0]),                write(28, cis).image_info(&bake_infos[1]),                write(29, cis).image_info(&bake_infos[2]),                write(30, cis).image_info(&bake_infos[3]),                write(31, cis).image_info(&bake_infos[4]),                write(32, cis).image_info(&bake_infos[5]),                write(33, cis).image_info(&bake_infos[6]),                write(34, cis).image_info(&bake_infos[7]),                write(35, cis).image_info(&bake_infos[8]),                write(36, cis).image_info(&bake_infos[9]),                write(37, cis).image_info(&bake_infos[10]),            ];
             // SAFETY: all referenced buffers/views are live
             // and owned by this scene.
             unsafe { device.update_descriptor_sets(&writes, &[]) };
@@ -1809,7 +1881,7 @@ impl RenderBackend for VulkanBackend {
                 vertex_count: mesh.vertex_count,
                 statics: vec![
                     positions, normals, color0, color1, joints_b, weights_b, ranges, targets, dpos,
-                    dnrm, uv_b, outline_b,
+                    dnrm, uv_b, outline_b, control_b,
                 ],
                 out_positions,
                 out_normals,
@@ -2233,6 +2305,7 @@ impl RenderBackend for VulkanBackend {
             compute_pipeline,
             toon_images,
             albedo_images,
+            bake_images,
             albedo_dummy,
             toon_linear_sampler,
             toon_nearest_sampler,
@@ -3753,6 +3826,9 @@ impl Drop for VulkanBackend {
                     image.destroy(device);
                 }
                 for image in scene.albedo_images {
+                    image.destroy(device);
+                }
+                for image in scene.bake_images {
                     image.destroy(device);
                 }
                 scene.albedo_dummy.destroy(device);

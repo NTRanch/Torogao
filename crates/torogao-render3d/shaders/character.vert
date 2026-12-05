@@ -10,6 +10,82 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 fill;       // xyz: direction to light, w: energy
     vec4 world;      // xyz: ambient colour
     vec4 camera_pos; // xyz
+    // The toon + light-group + C-3 extensions, declared
+    // in full so the bake gate (bake0.x) is readable in
+    // the vertex stage; the buffer always carries the
+    // full block (see character.frag).
+    mat4 view;
+    vec4 toon0;
+    vec4 toon1;
+    vec4 head_forward;
+    vec4 head_right;
+    uvec4 reception[4];
+    vec4 light_groups;
+    // The intervening fields of the full block
+    // (character.frag’s order) are declared here
+    // too, so bake0 lands at its true offset; this
+    // stage reads only bake0 of them.
+    vec4 toon2; // xyz: shadow tint colour (GAP-6),
+                // w: shadow tint factor
+    vec4 toon3; // x: exposure, y: world saturation,
+                // z: world value, w: value enhance (GAP-7)
+    vec4 toon4; // xyz: blush colour, w: blush strength
+                // (GAP-9)
+    vec4 toon5; // xyz: lip colour, w: lip strength
+                // (GAP-9)
+    vec4 toon6; // x: nose strength (GAP-9), y: band
+                // frequency, z: band mix, w: band offset
+                // (GAP-4)
+    vec4 toon7; // x: band window lo, y: band window hi,
+                // z: band view dependence (GAP-4),
+                // w: reserved
+    // Skin material extension (Vulkan shader assets
+    // V1), appended after the gap-fix fields; layout
+    // table in skin.rs (SkinSettings::uniforms).
+    vec4 skin0; // x: enabled, y: arousal, z: wetness,
+                // w: SSS wrap amount
+    vec4 skin1; // x: transmission strength,
+                // y: transmission distortion,
+                // z: transmission power,
+                // w: thickness constant
+    vec4 skin2; // xyz: transmission tint (linear),
+                // w: thickness source (0 constant,
+                // 1 map)
+    vec4 skin3; // x: flush strength, y: flush body
+                // weight, z: flush specular scale,
+                // w: wet specular boost
+    vec4 skin4; // xyz: flush colour (linear),
+                // w: wet albedo darkening
+    vec4 skin5; // xyz: drip direction (world, unit),
+                // w: drip strength
+    // Surface states (V2, 2026-12-01), appended after
+    // the V1 skin extension: prefix-declaring shaders
+    // (set, depth, outline) stay legal, as with every
+    // extension above.
+    vec4 surf0; // x: wetness (0..1), y: wet waterline
+                // (world Y, m), z: wet band softness
+                // (m), w: wet transmission strength
+    vec4 surf1; // x: goosebumps amount (0..1),
+                // y: goosebumps scale (cells/m),
+                // z: aniso sheen strength, w: aniso
+                // highlight shift
+    vec4 surf2; // xyz: emissive colour, w: emissive
+                // intensity
+    vec4 surf3; // x: emissive pulse amplitude,
+                // y: emissive pulse frequency (Hz),
+                // z: emissive pulse phase (cycles),
+                // w: emissive material ID (-1 = none)
+    vec4 surf4; // x: scene time (s, render data),
+                // y: aniso exponent scale, z: wet
+                // spec exponent scale, w: reserved
+    // Contact-AO extension (review item B1), appended
+    // after the V2 surface fields; layout table in
+    // contactao.rs (AoSettings::uniforms). Radius and
+    // bias ride along for debug surfaces; the shade
+    // side reads x/y only.
+    vec4 ao0;   // x: enabled (0/1), y: strength,
+                // z: radius (m), w: bias (m)
+    vec4 bake0; // x: bake-set gate (1 = bake-set bound)
 } u;
 
 layout(std430, set = 0, binding = 1) readonly buffer JointMatrices {
@@ -71,6 +147,12 @@ layout(std430, set = 0, binding = 24) readonly buffer ToonNormals {
 // the AO block is disabled anyway).
 layout(std430, set = 0, binding = 26) readonly buffer AoOcclusion {
     float in_ao_occlusion[];
+layout(std430, set = 0, binding = 16) readonly buffer OutlineData {
+    vec4 in_outline[];
+};
+// The C-3 control rows (spec: src/bakeset.rs).
+layout(std430, set = 0, binding = 38) readonly buffer Control {
+    vec4 in_control[];
 };
 
 layout(push_constant) uniform Push {
@@ -96,6 +178,7 @@ layout(location = 6) out vec4 v_toon_normal;
 // Contact occlusion (B1), interpolated to the
 // fragment side like every other per-vertex channel.
 layout(location = 7) out float v_ao_occ;
+layout(location = 8) out vec4 v_control;
 
 void main() {
     uint v = uint(gl_VertexIndex);
@@ -124,6 +207,27 @@ void main() {
         v_toon_normal = vec4(len > 1e-8 ? acc / len : nrm, 1.0);
     } else {
         v_toon_normal = vec4(0.0, 0.0, 0.0, 0.0);
+    }
+    // The C-3 control row rides along for the fragment
+    // terms; its B channel (the smooth-normal blend)
+    // applies here, where both normal sets are at hand:
+    // the outline (smooth) normal is skinned by the same
+    // joint weights, exactly as the outline pass skins
+    // it (morph deltas do not bend it, the same declared
+    // v1 limitation). Neutral rows carry B = 0, so
+    // control-less meshes are untouched even gated on.
+    vec4 ctrl = in_control[v];
+    v_control = ctrl;
+    if (u.bake0.x > 0.5 && ctrl.z > 0.0) {
+        vec3 onrm = vec3(0.0);
+        uvec4 joints = in_joints[v];
+        vec4 w = in_weights[v];
+        for (int i = 0; i < 4; i++) {
+            onrm += w[i] * (mat3(in_joint_matrices[joints[i]]) * in_outline[v].xyz);
+        }
+        float nl = length(onrm);
+        onrm = nl > 1e-8 ? onrm / nl : nrm;
+        nrm = normalize(mix(nrm, onrm, ctrl.z));
     }
     // xy: TEXCOORD_0 (face SDF space); zw: TEXCOORD_1
     // (packed-lightmap space). Consumed by the toon

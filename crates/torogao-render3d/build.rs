@@ -56,7 +56,7 @@ fn main() {
     let shader_dir = manifest.join("shaders");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("out dir"));
     // Shared chunks: touching one recompiles every consumer.
-    for chunk in ["skin.glsl", "shade.glsl", "skinfx.glsl", "toon.glsl"] {
+    for chunk in ["skin.glsl", "shade.glsl", "skinfx.glsl", "toon.glsl", "bakeset.glsl"] {
         println!(
             "cargo:rerun-if-changed={}",
             shader_dir.join(chunk).display()

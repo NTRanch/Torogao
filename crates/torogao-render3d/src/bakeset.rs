@@ -99,7 +99,7 @@ use crate::toon::ToonImage;
 
 /// One named texture input of the bake-set. The
 /// declaration order is the shader binding order
-/// (bindings 23..=33 in `character.frag`); do not
+/// (bindings 27..=37 in `character.frag`); do not
 /// reorder without updating `shaders/bakeset.glsl`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BakeSlot {
@@ -241,9 +241,9 @@ impl CharacterBakeSet {
     /// when any input is present. The first present input
     /// (binding order) sets it.
     pub fn dimensions(&self) -> Option<(u32, u32)> {
-        BakeSlot::ALL.into_iter().find_map(|s| {
-            self.get(s).map(|img| (img.width, img.height))
-        })
+        BakeSlot::ALL
+            .into_iter()
+            .find_map(|s| self.get(s).map(|img| (img.width, img.height)))
     }
 
     /// Slots whose dimensions differ from the set's
@@ -680,7 +680,10 @@ mod tests {
         assert!(report.conforming(), "problems: {:?}", report.problems);
         // The substituted default is the open mask.
         let resolved = set.resolved();
-        assert_eq!(resolved.image(BakeSlot::GlossMask).rgba, vec![255, 255, 255, 255]);
+        assert_eq!(
+            resolved.image(BakeSlot::GlossMask).rgba,
+            vec![255, 255, 255, 255]
+        );
     }
 
     #[test]
@@ -840,18 +843,22 @@ mod tests {
     fn dimension_mismatch_is_named_in_error_and_report() {
         let (mut set, assignment, rows) = fixture_character_set();
         set.pattern = Some(ToonImage::solid(8, 8, [1, 2, 3, 4]).unwrap());
-        let err = set.validate().expect_err("mismatched set must not validate");
+        let err = set
+            .validate()
+            .expect_err("mismatched set must not validate");
         assert!(
             format!("{err}").contains("pattern"),
             "error names the slot: {err}"
         );
         let report = check_character_set(&set, &assignment, ColourSet::Color0, Some(&rows), true);
         assert!(
-            report.problems.contains(&ConformanceProblem::DimensionMismatch {
-                slot: BakeSlot::Pattern,
-                expected: (4, 4),
-                found: (8, 8),
-            }),
+            report
+                .problems
+                .contains(&ConformanceProblem::DimensionMismatch {
+                    slot: BakeSlot::Pattern,
+                    expected: (4, 4),
+                    found: (8, 8),
+                }),
             "problems: {:?}",
             report.problems
         );

@@ -99,6 +99,13 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     // side reads x/y only.
     vec4 ao0;   // x: enabled (0/1), y: strength,
                 // z: radius (m), w: bias (m)
+    // C-3 bake-set extension, appended after the
+    // light-group block: x: bake-set gate (1 = the scene
+    // carries a character bake-set; the bake samplers
+    // below then hold its textures, otherwise the spec's
+    // defaults, which are never sampled — the gate is
+    // what keeps pre-C-3 frames bit-identical).
+    vec4 bake0;
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -124,6 +131,22 @@ layout(set = 0, binding = 22) uniform sampler2D toon_params_tex;
 // Bound always; sampled only when skin2.w selects the
 // map source.
 layout(set = 0, binding = 25) uniform sampler2D skin_thickness_tex;
+// The C-3 character bake-set (bindings in BakeSlot::ALL
+// order; see bakeset.glsl). Bound always — the resolved
+// set when the scene carries one, the spec's 1x1
+// defaults otherwise — and sampled only under the
+// bake0.x gate.
+layout(set = 0, binding = 27) uniform sampler2D bake_diffuse;
+layout(set = 0, binding = 28) uniform sampler2D bake_normal;
+layout(set = 0, binding = 29) uniform sampler2D bake_shadow_tint;
+layout(set = 0, binding = 30) uniform sampler2D bake_shadow_color;
+layout(set = 0, binding = 31) uniform sampler2D bake_pattern;
+layout(set = 0, binding = 32) uniform sampler2D bake_gloss;
+layout(set = 0, binding = 33) uniform sampler2D bake_gloss_mask;
+layout(set = 0, binding = 34) uniform sampler2D bake_self_lit;
+layout(set = 0, binding = 35) uniform sampler2D bake_reflection;
+layout(set = 0, binding = 36) uniform sampler2D bake_reflection_mask;
+layout(set = 0, binding = 37) uniform sampler2D bake_outline_width;
 
 layout(push_constant) uniform Push {
     vec4 base_color;
@@ -139,6 +162,7 @@ layout(push_constant) uniform Push {
 #include "shade.glsl"
 #include "toon.glsl"
 #include "skinfx.glsl"
+#include "bakeset.glsl"
 
 layout(location = 0) in vec3 v_albedo;
 layout(location = 1) in vec3 v_normal;
@@ -153,6 +177,10 @@ layout(location = 6) in vec4 v_toon_normal;
 // Contact occlusion (B1): per-vertex ray-query
 // occlusion from binding 26, interpolated.
 layout(location = 7) in float v_ao_occ;
+// The C-3 control row (vertex stage already applied
+// its B channel to v_normal; the fragment terms read
+// G and A here).
+layout(location = 8) in vec4 v_control;
 
 layout(location = 0) out vec4 out_colour;
 
@@ -239,6 +267,25 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     vec4 packed_linear = texture(toon_packed, v_uvs.zw);
     float id_alpha = texture(toon_packed_id, v_uvs.zw).a;
     ToonSample ts = toon_decode(packed_linear, id_alpha);
+    // The C-3 bake-set layer (spec: src/bakeset.rs). All
+    // of it is gated: with no bake-set in the scene the
+    // terms below are skipped whole and the frame is the
+    // pre-C-3 frame bit-for-bit. The bake set samples in
+    // TEXCOORD_0 (the authoring space).
+    bool bake_on = u.bake0.x > 0.5;
+    BakeControl bc = bake_decode(v_control);
+    vec2 buv = v_uvs.xy;
+    if (bake_on) {
+        // The authored albedo layer and the printed
+        // pattern multiply the paint, like every other
+        // albedo factor in this shader.
+        albedo *= texture(bake_diffuse, buv).rgb;
+        albedo *= texture(bake_pattern, buv).rgb;
+        // The authored normal map perturbs the shading
+        // normal (its B-channel control blend already
+        // ran in the vertex stage).
+        vec3 tn = texture(bake_normal, buv).rgb * 2.0 - 1.0;
+        n = bake_apply_normal(n, v_world_pos, buv, tn);
     ToonParams prm = toon_params(toon_params_tex, ts.id);
     if (!front_facing) {
         // Back faces take the per-ID back colour as
@@ -327,6 +374,19 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
             ramp_u = skin_wrap_u(ndl_sun, u.skin0.w);
         }
     }
+    // The control row's G channel pivots the ramp
+    // coordinate (the self-shadow threshold), and the
+    // shadow side of the pivoted coordinate drives the
+    // two authored shadow inputs: the tint multiplies
+    // the albedo as the shadow side claims the pixel,
+    // the shadow colour replaces the lit colour there
+    // (applied after the lit terms, below).
+    float shadow_side = 0.0;
+    if (bake_on) {
+        ramp_u = bake_shadow_pivot(ramp_u, bc.shadow_threshold);
+        shadow_side = 1.0 - ramp_u;
+        albedo *= mix(vec3(1.0), texture(bake_shadow_tint, buv).rgb, shadow_side);
+    }
     // Light-group reception (v2): this pixel's material
     // class may refuse a group; a refused group
     // contributes exactly zero to this class, here in
@@ -380,12 +440,21 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     if (skin_on) {
         spec_mask *= 1.0 + u.skin3.z * u.skin0.y * flush_mask;
     }
+    // The authored gloss (C-3): the gloss texture
+    // x its mask scale both specular lobes (the
+    // packed spec mask still gates where specular
+    // may live at all).
+    float gloss_scale = 1.0;
+    if (bake_on) {
+        gloss_scale = texture(bake_gloss, buv).r
+            * texture(bake_gloss_mask, buv).r;
+    }
     col += toon_spec(n, v, u.sun.xyz, spec_mask, ts.metal, albedo,
                      spec_exp, prm.spec_tint)
-        * (u.sun.w * shadow) * recv_sun;
+        * (u.sun.w * shadow) * recv_sun * gloss_scale;
     col += toon_spec(n, v, u.fill.xyz, spec_mask, ts.metal, albedo,
                      spec_exp, prm.spec_tint)
-        * u.fill.w * recv_fill;
+        * u.fill.w * recv_fill * gloss_scale;
     if (skin_on) {
         // SSS transmission (V1): light through thin
         // skin toward the viewer. A sun term — it
@@ -489,6 +558,24 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         float pulse = surf_pulse(u.surf3.x, u.surf3.y, u.surf3.z,
                                  u.surf4.x);
         col += u.surf2.xyz * (u.surf2.w * pulse);
+    }
+    if (bake_on) {
+        // The authored shadow colour: on the shadow side
+        // the pixel falls toward albedo x shadow colour
+        // (over the ambient floor), at 0.8 weight so the
+        // ramp's own shadow rows still read underneath.
+        vec3 shadow_col = albedo * texture(bake_shadow_color, buv).rgb
+            * (u.world.rgb + vec3(0.08)) * ts.ao;
+        col = mix(col, shadow_col, shadow_side * 0.8);
+        // Self-lit: the mask's texels emit their diffuse
+        // colour unlit, scaled by the control row's A.
+        col += albedo * texture(bake_self_lit, buv).r * bc.self_lit_scale;
+        // Fake reflection: the painted reflection plate,
+        // gated by its mask and a soft fresnel so it
+        // lives at grazing angles, sun group only.
+        col += texture(bake_reflection, buv).rgb
+            * texture(bake_reflection_mask, buv).r
+            * (0.25 + 0.75 * fres) * recv_sun;
     }
     return col;
 }
