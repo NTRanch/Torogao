@@ -609,6 +609,7 @@ mod tests {
             skin: crate::skin::SkinSettings::default(),
             ao: crate::contactao::AoSettings::default(),
             skin_thickness_map: None,
+            bake_set: None,
             albedos: Vec::new(),
             sun: [0.0, 1.0, 0.0, 2.0],
             sun_group: 1,
