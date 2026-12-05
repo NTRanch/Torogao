@@ -199,6 +199,22 @@ fn main() {
                 .iter()
                 .map(|c| c.as_str().expect("panel channel").to_string())
                 .collect();
+            // Stage 5: the job may declare the target base's
+            // material receivers as a {channel: property}
+            // object; absent means the base receives none and
+            // material channels census as named drops.
+            let material_receivers = match job["material_receivers"].as_object() {
+                Some(map) => torogao_motion_clip::MaterialReceiverSet::build(map.iter().map(
+                    |(channel, property)| {
+                        (
+                            channel.clone(),
+                            property.as_str().expect("receiver property").to_string(),
+                        )
+                    },
+                ))
+                .expect("material receivers build"),
+                None => torogao_motion_clip::MaterialReceiverSet::default(),
+            };
             let compiled = compile_face_script(&FaceScriptInput {
                 clip_id: job["clip_id"].as_str().expect("clip id").to_string(),
                 skeleton_def: job["skeleton"]["def"]
@@ -216,6 +232,7 @@ fn main() {
                 expressions,
                 tongue,
                 material,
+                material_receivers,
                 panel,
             })
             .expect("face script compiles");

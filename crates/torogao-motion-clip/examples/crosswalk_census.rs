@@ -15,7 +15,8 @@
 //!
 //! Exit status is 0 when the census reports zero unnamed
 //! drops, 1 otherwise. Named drops are visibility, not
-//! failure — they are the standing Stage 5 gap, in numbers.
+//! failure — they are the standing unlanded-receiver gaps
+//! (crosswalk section 5), in numbers.
 
 use std::process::ExitCode;
 

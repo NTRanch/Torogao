@@ -12,8 +12,13 @@
 //! defect by definition here, so channels a beat names but
 //! the panel lacks are censused too, and material channels
 //! are never emitted into a base that has no receiver for
-//! them (CONTRACT.md section 4: the receivers are Stage 5
-//! work; until then the drop is named, never silent).
+//! them (CONTRACT.md section 4). The receivers are Stage 5
+//! work ([`crate::matrecv`]): a base declares them in the
+//! script input's receiver set, and the census separates a
+//! channel with no receiver from a received channel whose
+//! emission is blocked by the clip format's id grammar —
+//! both named drops, never silent ones, with different
+//! causes and different cures.
 //!
 //! Compilation is deterministic (D-1397 twin law): the
 //! solvers are pure, the expression envelopes are pure, and
@@ -32,8 +37,10 @@ use crate::facesolve::{
     tongue_bone_track, tongue_channel_track,
 };
 use crate::facetrack::{
-    BlinkBlock, FaceChannelClass, FaceContractError, classify_face_channel, validate_material_value,
+    BlinkBlock, FaceChannelClass, FaceContractError, classify_face_channel,
+    validate_material_value, validate_pattern_sum,
 };
+use crate::matrecv::MaterialReceiverSet;
 use crate::model::{BoneTrack, ChannelTrack, Interpolation, ScalarKey};
 use crate::validate::parse_document;
 
@@ -91,9 +98,18 @@ pub struct FaceScriptInput {
     /// Tongue performance beats.
     pub tongue: Vec<TongueBeat>,
     /// Intended material channels (id -> constant value).
-    /// Censused as named drops until the target base has
-    /// receivers (Stage 5); never emitted in this stage.
+    /// Censused against the target base's receivers in
+    /// `material_receivers` (Stage 5): no receiver is the
+    /// Stage 4 named drop; a declared receiver is a named
+    /// drop of a different cause — the /1 format's id
+    /// grammar cannot carry a dotted channel name, so
+    /// emission waits on the format ruling.
     pub material: Vec<(String, f64)>,
+    /// The target base's material receivers (Stage 5,
+    /// [`crate::matrecv`]): the material analogue of the
+    /// panel census. A base that declares none drops every
+    /// material channel by name, exactly as before Stage 5.
+    pub material_receivers: MaterialReceiverSet,
     /// The target base's panel census: every morph channel
     /// the base carries.
     pub panel: Vec<String>,
@@ -348,18 +364,62 @@ pub fn compile_face_script(input: &FaceScriptInput) -> Result<FaceScriptOutput, 
     }
 
     // Material intent: validated against the contract
-    // table, then censused as a named drop — the target
-    // base has no receivers until Stage 5 (CONTRACT.md
-    // section 4), and emitting into a void silently is the
-    // one outcome the census exists to prevent.
+    // table (each value in range; the three iris pattern
+    // weights additionally sum to <= 1 per CONTRACT.md
+    // section 4), then censused against the target base's
+    // Stage 5 receivers. Two distinct named drops remain
+    // possible, and the census keeps them apart:
+    //
+    // - No receiver declared for the channel on this base:
+    //   the Stage 4 drop, unchanged.
+    // - A receiver is declared, but the channel still
+    //   cannot be emitted into a torogao-motion-clip/1
+    //   document: the format's id grammar (SPEC.md section
+    //   1.3, TMC-201: `[A-Za-z0-9_-]{1,64}`, no dots) rejects
+    //   every dotted `mat.*` name as a track target —
+    //   reproduced in this crate's own validator. Emission
+    //   waits on a format ruling (a dotted-name amendment,
+    //   a governed undotted vocabulary, or the motion-clip/2
+    //   document); this compiler does not invent a spelling
+    //   and does not emit a document its own validator
+    //   refuses. The drop names the receiver it waits with.
+    let pattern_weight = |id: &str| -> f32 {
+        input
+            .material
+            .iter()
+            .find(|(channel, _)| channel == id)
+            .map(|(_, value)| *value as f32)
+            .unwrap_or(0.0)
+    };
+    if input
+        .material
+        .iter()
+        .any(|(channel, _)| channel.starts_with("mat.iris_pattern_"))
+    {
+        validate_pattern_sum(
+            pattern_weight("mat.iris_pattern_natural"),
+            pattern_weight("mat.iris_pattern_heart"),
+            pattern_weight("mat.iris_pattern_spiral"),
+        )?;
+    }
     for (channel, value) in &input.material {
         match classify_face_channel(channel)? {
             FaceChannelClass::Material(_) => {
                 validate_material_value(channel, *value as f32)?;
-                note_drop(
-                    channel,
-                    "missing material receiver on the target base (Stage 5 lands the receivers)",
-                );
+                if let Some(receiver) = input.material_receivers.receiver(channel) {
+                    note_drop(
+                        channel,
+                        &format!(
+                            "material receiver declared (property `{}`); torogao-motion-clip/1 ids cannot carry a dotted channel name (SPEC 1.3, TMC-201) — emission waits on the format ruling",
+                            receiver.property
+                        ),
+                    );
+                } else {
+                    note_drop(
+                        channel,
+                        "missing material receiver on the target base (Stage 5 receivers are declared per base)",
+                    );
+                }
             }
             FaceChannelClass::Morph => {
                 note_drop(channel, "not a material channel");
@@ -535,6 +595,7 @@ mod tests {
                 lateral: 0.2,
             }],
             material: vec![("mat.flush".to_string(), 0.6)],
+            material_receivers: MaterialReceiverSet::default(),
             panel: vec![
                 "Fac_Ebr_L_Pinch".to_string(),
                 "Fac_Eye_CheekRaise".to_string(),
@@ -648,6 +709,82 @@ mod tests {
             compile_face_script(&bad),
             Err(FaceScriptError::Contract(
                 FaceContractError::UnknownMaterialChannel { .. }
+            ))
+        ));
+    }
+
+    #[test]
+    fn material_channel_with_a_receiver_drops_for_the_format_reason() {
+        // Stage 5 control: the same script whose mat.flush
+        // dropped above for a missing receiver drops, once
+        // the base declares the receiver, for the *format*
+        // reason instead — the two causes are mechanically
+        // distinguishable in the census, and no invalid
+        // document is emitted in either case.
+        let mut input = script();
+        input.material_receivers =
+            MaterialReceiverSet::build([("mat.flush".to_string(), "blush_intensity".to_string())])
+                .expect("receiver set builds");
+        let out = compile_face_script(&input).expect("compiles");
+        let flush = census_of(&out, "mat.flush");
+        assert!(!flush.emitted);
+        let reason = flush.reason.expect("reason");
+        assert!(reason.contains("material receiver declared"), "{reason}");
+        assert!(reason.contains("blush_intensity"), "{reason}");
+        assert!(reason.contains("TMC-201"), "{reason}");
+        // The compiled clip still validates and carries no
+        // mat.* track (its own validator would refuse one).
+        let clip = parse_document(out.clip_json.as_bytes()).expect("clip validates");
+        let tracks = clip.face_tracks().expect("face group");
+        assert!(tracks.iter().all(|t| !t.channel.starts_with("mat.")));
+        // The census still covers panel + extras, no more.
+        assert_eq!(out.census.len(), 9);
+    }
+
+    #[test]
+    fn dotted_channel_track_is_refused_by_the_clip_validator() {
+        // The reproduction behind the format-reason drop
+        // above: a /1 document whose face group carries a
+        // dotted channel name is refused by the crate's own
+        // validator (SPEC 1.3 id grammar, TMC-201).
+        let mut input = script();
+        input.material = vec![];
+        input.material_receivers = MaterialReceiverSet::default();
+        let out = compile_face_script(&input).expect("compiles");
+        let mut document: serde_json::Value =
+            serde_json::from_str(&out.clip_json).expect("clip json parses");
+        document["groups"]
+            .as_array_mut()
+            .expect("groups")
+            .iter_mut()
+            .find(|group| group["kind"] == "face")
+            .expect("face group")["tracks"]
+            .as_array_mut()
+            .expect("tracks")
+            .push(serde_json::json!({
+                "channel": "mat.flush",
+                "keys": [{ "frame": 0, "value": 0.6 }],
+            }));
+        let bytes = serde_json::to_string(&document).expect("serializes");
+        let error = parse_document(bytes.as_bytes()).expect_err("dotted channel must refuse");
+        assert_eq!(error.code(), "TMC-201");
+    }
+
+    #[test]
+    fn pattern_weights_over_one_are_refused() {
+        // CONTRACT.md section 4: the three iris pattern
+        // weights sum to <= 1 at every frame; constant
+        // material intent is checked before any emission.
+        let mut input = script();
+        input.material = vec![
+            ("mat.iris_pattern_heart".to_string(), 0.7),
+            ("mat.iris_pattern_spiral".to_string(), 0.7),
+        ];
+        input.material_receivers = crate::matrecv::full_receiver_set();
+        assert!(matches!(
+            compile_face_script(&input),
+            Err(FaceScriptError::Contract(
+                FaceContractError::PatternSumExceeded { .. }
             ))
         ));
     }
