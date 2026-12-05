@@ -21,10 +21,13 @@
 //! A drop is *unnamed* only when an authored beat carries no
 //! mechanism ID; crosswalk rows are named by construction.
 //! A clean census reports zero unnamed drops. Named drops are
-//! visibility, not failure: the material channels' receivers
-//! are Stage 5 work, and until they land every `mat.*`
-//! reference is an honest named drop (the facescript census
-//! discipline, standing over the whole crosswalk).
+//! visibility, not failure: they are the standing gaps the
+//! census exists to keep in numbers (the facescript census
+//! discipline, standing over the whole crosswalk). The
+//! material channels' receivers landed as Stage 5
+//! ([`crate::matrecv`]), so a `mat.*` reference to a reserved
+//! channel is landed in [`current_registry`]; a `mat.*` id
+//! outside the contract table is still caught by name.
 //!
 //! Deterministic (D-1397): all collections are B-tree ordered
 //! and the report renders in sorted order, so twin runs are
@@ -154,15 +157,26 @@ pub struct ReceiverRegistry {
 /// `TG-CLIPBODY` (this crate, motion-clip/1), `TG-HYPNO`
 /// (torogao-author hypnosis/session, torogao-session/2).
 ///
-/// Not landed: every `mat.*` receiver (Stage 5 work — the
-/// contract is in [`MATERIAL_CHANNELS`], the receivers are
-/// not), `TG-SCENE` (no scene-spec receiver in the tree),
-/// and all three sub-receivers (crosswalk section 5, gaps
-/// 2–4). `TG-NARR` is never a receiver question: it is the
-/// by-design no-consumer category and is counted separately.
+/// Landed since: every `mat.*` receiver in the contract
+/// table (Stage 5, [`crate::matrecv`]: the receiver
+/// mechanism receives the whole [`MATERIAL_CHANNELS`] table
+/// and the face-script compiler emits a channel whenever
+/// the target base declares its receiver; the registry
+/// records the mechanism's landing — a base declaring a
+/// smaller set is censused against its own set by the
+/// compiler, not by this registry).
+///
+/// Not landed: `TG-SCENE` (no scene-spec receiver in the
+/// tree), and all three sub-receivers (crosswalk section 5,
+/// gaps 2–4). `TG-NARR` is never a receiver question: it is
+/// the by-design no-consumer category and is counted
+/// separately.
 pub fn current_registry() -> ReceiverRegistry {
     ReceiverRegistry {
-        material_receivers: BTreeSet::new(),
+        material_receivers: crate::matrecv::full_receiver_set()
+            .channel_ids()
+            .into_iter()
+            .collect(),
         category_receivers: [
             "TG-FACECURVES",
             "TG-FACESTATE",
@@ -423,7 +437,7 @@ pub struct Beat {
 /// Census authored beats against the registry and the face
 /// contract. A `mat.*` channel not in [`MATERIAL_CHANNELS`]
 /// is an unknown-channel drop; a known one with no landed
-/// receiver is a named drop until Stage 5 lands. A morph
+/// receiver is a named drop. A morph
 /// channel the contract accepts has a landed receiver (the
 /// panel). A beat with no mechanism ID produces unnamed
 /// drops — counted, never hidden.
