@@ -11,14 +11,17 @@
 //! the base and in the engine alike". Until a base declares
 //! a receiver for a channel, a script naming that channel is
 //! censused as a named drop by the face-script compiler
-//! (Stage 4 discipline); with a receiver declared, the
-//! census's cause changes — the receiver exists, and what
-//! remains is the clip format's own constraint (a
-//! torogao-motion-clip/1 document cannot carry a dotted
-//! channel name; see the compiler's census) — and the
-//! crosswalk census counts the reference as landed, because
-//! the receiving surface this stage was commissioned to
-//! build is this declaration surface.
+//! (Stage 4 discipline). With a receiver declared, the
+//! channel is emitted into the compile's companion
+//! motion-clip/2 document (Owner format ruling, 2026-12-04;
+//! [`crate::matclip2`]) — a torogao-motion-clip/1 document
+//! cannot carry a dotted channel name (SPEC 1.3, TMC-201),
+//! and the /1 grammar was not amended — and this same set
+//! is the landing surface that binds a /2 document's
+//! material tracks back to their properties. The crosswalk
+//! census counts the reference as landed: the receiving
+//! surface this stage was commissioned to build is this
+//! declaration surface.
 //!
 //! Dual surface (estate dual-usability doctrine): the code
 //! surface is this typed API ([`MaterialReceiverSet::build`]

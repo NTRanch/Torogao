@@ -160,11 +160,14 @@ pub struct ReceiverRegistry {
 /// Landed since: every `mat.*` receiver in the contract
 /// table (Stage 5, [`crate::matrecv`]: the receiver
 /// mechanism receives the whole [`MATERIAL_CHANNELS`] table
-/// and the face-script compiler emits a channel whenever
-/// the target base declares its receiver; the registry
-/// records the mechanism's landing — a base declaring a
-/// smaller set is censused against its own set by the
-/// compiler, not by this registry).
+/// and the face-script compiler emits a channel — into
+/// the compile's companion motion-clip/2 document
+/// ([`crate::matclip2`], Owner format ruling 2026-12-04;
+/// a /1 document's id grammar admits no dotted names) —
+/// whenever the target base declares its receiver; the
+/// registry records the mechanism's landing — a base
+/// declaring a smaller set is censused against its own
+/// set by the compiler, not by this registry).
 ///
 /// Not landed: `TG-SCENE` (no scene-spec receiver in the
 /// tree), and all three sub-receivers (crosswalk section 5,

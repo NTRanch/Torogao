@@ -14,11 +14,14 @@
 //! are never emitted into a base that has no receiver for
 //! them (CONTRACT.md section 4). The receivers are Stage 5
 //! work ([`crate::matrecv`]): a base declares them in the
-//! script input's receiver set, and the census separates a
-//! channel with no receiver from a received channel whose
-//! emission is blocked by the clip format's id grammar —
-//! both named drops, never silent ones, with different
-//! causes and different cures.
+//! script input's receiver set. A channel with no receiver
+//! is a named drop; a received channel is EMITTED — into
+//! the compile's companion motion-clip/2 document
+//! ([`crate::matclip2`]), because a /1 track id cannot
+//! carry a dotted channel name (SPEC.md section 1.3,
+//! TMC-201) and the Owner format ruling of 2026-12-04
+//! carries `mat.*` tracks in /2. The census's `emitted`
+//! spans both output documents.
 //!
 //! Compilation is deterministic (D-1397 twin law): the
 //! solvers are pure, the expression envelopes are pure, and
@@ -40,6 +43,7 @@ use crate::facetrack::{
     BlinkBlock, FaceChannelClass, FaceContractError, classify_face_channel,
     validate_material_value, validate_pattern_sum,
 };
+use crate::matclip2::{MaterialClip2Error, emit_material_clip2};
 use crate::matrecv::MaterialReceiverSet;
 use crate::model::{BoneTrack, ChannelTrack, Interpolation, ScalarKey};
 use crate::validate::parse_document;
@@ -100,10 +104,12 @@ pub struct FaceScriptInput {
     /// Intended material channels (id -> constant value).
     /// Censused against the target base's receivers in
     /// `material_receivers` (Stage 5): no receiver is the
-    /// Stage 4 named drop; a declared receiver is a named
-    /// drop of a different cause — the /1 format's id
-    /// grammar cannot carry a dotted channel name, so
-    /// emission waits on the format ruling.
+    /// Stage 4 named drop; a declared receiver means the
+    /// channel is emitted into the compile's companion
+    /// motion-clip/2 document ([`crate::matclip2`]) — the
+    /// /1 format's id grammar cannot carry a dotted
+    /// channel name (SPEC 1.3, TMC-201), and the Owner
+    /// ruling of 2026-12-04 carries `mat.*` tracks in /2.
     pub material: Vec<(String, f64)>,
     /// The target base's material receivers (Stage 5,
     /// [`crate::matrecv`]): the material analogue of the
@@ -125,6 +131,10 @@ pub enum FaceScriptError {
     /// The assembled document failed the crate's own clip
     /// validation — a compiler defect, reported, not hidden.
     Clip(ClipError),
+    /// The companion motion-clip/2 emission refused (a
+    /// duplicate material channel, or the /2 validator
+    /// rejecting the assembled companion document).
+    MaterialClip2(MaterialClip2Error),
 }
 
 impl std::fmt::Display for FaceScriptError {
@@ -133,6 +143,9 @@ impl std::fmt::Display for FaceScriptError {
             FaceScriptError::Solve(error) => write!(f, "solver: {error}"),
             FaceScriptError::Contract(error) => write!(f, "contract: {error}"),
             FaceScriptError::Clip(error) => write!(f, "clip validation: {error}"),
+            FaceScriptError::MaterialClip2(error) => {
+                write!(f, "material clip/2 emission: {error}")
+            }
         }
     }
 }
@@ -157,6 +170,12 @@ impl From<ClipError> for FaceScriptError {
     }
 }
 
+impl From<MaterialClip2Error> for FaceScriptError {
+    fn from(error: MaterialClip2Error) -> Self {
+        FaceScriptError::MaterialClip2(error)
+    }
+}
+
 /// One channel's census line (CONTRACT.md section 8).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CensusEntry {
@@ -175,6 +194,13 @@ pub struct FaceScriptOutput {
     /// crate validator accepted it; re-parsing this string
     /// reproduces it byte for byte).
     pub clip_json: String,
+    /// The companion `torogao-motion-clip/2` document
+    /// carrying the received material channels as
+    /// parameter tracks ([`crate::matclip2`]), canonical
+    /// serialization (the torogao-format validator
+    /// accepted it); `None` when no material channel had
+    /// a receiver on the target base.
+    pub material_clip2_json: Option<String>,
     /// The channel census, sorted by channel id.
     pub census: Vec<CensusEntry>,
     /// Bone tracks emitted into the body group, in clip
@@ -367,22 +393,18 @@ pub fn compile_face_script(input: &FaceScriptInput) -> Result<FaceScriptOutput, 
     // table (each value in range; the three iris pattern
     // weights additionally sum to <= 1 per CONTRACT.md
     // section 4), then censused against the target base's
-    // Stage 5 receivers. Two distinct named drops remain
-    // possible, and the census keeps them apart:
-    //
-    // - No receiver declared for the channel on this base:
-    //   the Stage 4 drop, unchanged.
-    // - A receiver is declared, but the channel still
-    //   cannot be emitted into a torogao-motion-clip/1
-    //   document: the format's id grammar (SPEC.md section
-    //   1.3, TMC-201: `[A-Za-z0-9_-]{1,64}`, no dots) rejects
-    //   every dotted `mat.*` name as a track target —
-    //   reproduced in this crate's own validator. Emission
-    //   waits on a format ruling (a dotted-name amendment,
-    //   a governed undotted vocabulary, or the motion-clip/2
-    //   document); this compiler does not invent a spelling
-    //   and does not emit a document its own validator
-    //   refuses. The drop names the receiver it waits with.
+    // Stage 5 receivers. A channel with no receiver is
+    // the Stage 4 named drop, unchanged. A received
+    // channel is emitted — into the companion
+    // motion-clip/2 document assembled below
+    // ([`crate::matclip2`]): a torogao-motion-clip/1
+    // document can never carry it, because the format's
+    // id grammar (SPEC.md section 1.3, TMC-201:
+    // `[A-Za-z0-9_-]{1,64}`, no dots) rejects every
+    // dotted `mat.*` name as a track target — reproduced
+    // in this crate's own validator — and the Owner
+    // format ruling of 2026-12-04 carries `mat.*` tracks
+    // in motion-clip/2 instead of amending that grammar.
     let pattern_weight = |id: &str| -> f32 {
         input
             .material
@@ -402,18 +424,13 @@ pub fn compile_face_script(input: &FaceScriptInput) -> Result<FaceScriptOutput, 
             pattern_weight("mat.iris_pattern_spiral"),
         )?;
     }
+    let mut material_received: Vec<(String, f64)> = Vec::new();
     for (channel, value) in &input.material {
         match classify_face_channel(channel)? {
             FaceChannelClass::Material(_) => {
                 validate_material_value(channel, *value as f32)?;
-                if let Some(receiver) = input.material_receivers.receiver(channel) {
-                    note_drop(
-                        channel,
-                        &format!(
-                            "material receiver declared (property `{}`); torogao-motion-clip/1 ids cannot carry a dotted channel name (SPEC 1.3, TMC-201) — emission waits on the format ruling",
-                            receiver.property
-                        ),
-                    );
+                if input.material_receivers.receives(channel) {
+                    material_received.push((channel.clone(), *value));
                 } else {
                     note_drop(
                         channel,
@@ -471,6 +488,28 @@ pub fn compile_face_script(input: &FaceScriptInput) -> Result<FaceScriptOutput, 
     let clip = parse_document(bytes.as_bytes())?;
     let clip_json = clip.to_canonical_json();
 
+    // The material companion: the received channels ride
+    // a motion-clip/2 document (Owner ruling 2026-12-04;
+    // [`crate::matclip2`]). Emission runs the /2
+    // validator over the assembled document before
+    // anything is returned, so an invalid companion is a
+    // compile error here, never an output — the same law
+    // the /1 document above is held to.
+    let material_clip2_json = if material_received.is_empty() {
+        None
+    } else {
+        Some(emit_material_clip2(
+            &input.clip_id,
+            &input.skeleton_sha256,
+            input.frames,
+            &material_received,
+        )?)
+    };
+    let material_emitted: Vec<String> = material_received
+        .iter()
+        .map(|(channel, _)| channel.clone())
+        .collect();
+
     // Census: the whole panel, then every extra channel a
     // beat or the material list named.
     let emitted: Vec<&str> = face_tracks.iter().map(|t| t.channel.as_str()).collect();
@@ -516,10 +555,23 @@ pub fn compile_face_script(input: &FaceScriptInput) -> Result<FaceScriptOutput, 
             });
         }
     }
+    // Material channels emitted into the companion /2
+    // document are censused as emitted (the census spans
+    // both output documents; see the module docs).
+    for channel in &material_emitted {
+        if !censused.contains(channel) {
+            census.push(CensusEntry {
+                channel: channel.clone(),
+                emitted: true,
+                reason: None,
+            });
+        }
+    }
     census.sort_by(|a, b| a.channel.cmp(&b.channel));
 
     Ok(FaceScriptOutput {
         clip_json,
+        material_clip2_json,
         census,
         bones_emitted: body_tracks.iter().map(|t| t.bone.clone()).collect(),
     })
@@ -619,6 +671,9 @@ mod tests {
     #[test]
     fn full_script_compiles_and_censuses() {
         let out = compile_face_script(&script()).expect("compiles");
+        // No receiver for mat.flush in this script, so no
+        // companion document is emitted.
+        assert_eq!(out.material_clip2_json, None);
         // The clip re-validates from its canonical form.
         let clip = parse_document(out.clip_json.as_bytes()).expect("clip validates");
         assert_eq!(clip.to_canonical_json(), out.clip_json);
@@ -714,39 +769,92 @@ mod tests {
     }
 
     #[test]
-    fn material_channel_with_a_receiver_drops_for_the_format_reason() {
-        // Stage 5 control: the same script whose mat.flush
-        // dropped above for a missing receiver drops, once
-        // the base declares the receiver, for the *format*
-        // reason instead — the two causes are mechanically
-        // distinguishable in the census, and no invalid
-        // document is emitted in either case.
+    fn material_channel_with_a_receiver_emits_into_the_clip2_companion() {
+        // The format ruling of record (Owner, 2026-12-04):
+        // mat.* tracks ride motion-clip/2. The same script
+        // whose mat.flush dropped above for a missing
+        // receiver now EMITS the channel once the base
+        // declares the receiver — into the /2 companion,
+        // never into the /1 clip (whose own validator
+        // refuses a dotted track, TMC-201, reproduced in
+        // the validator test below) — and the census
+        // counts it emitted, not dropped.
         let mut input = script();
         input.material_receivers =
             MaterialReceiverSet::build([("mat.flush".to_string(), "blush_intensity".to_string())])
                 .expect("receiver set builds");
         let out = compile_face_script(&input).expect("compiles");
         let flush = census_of(&out, "mat.flush");
-        assert!(!flush.emitted);
-        let reason = flush.reason.expect("reason");
-        assert!(reason.contains("material receiver declared"), "{reason}");
-        assert!(reason.contains("blush_intensity"), "{reason}");
-        assert!(reason.contains("TMC-201"), "{reason}");
+        assert!(flush.emitted);
+        assert_eq!(flush.reason, None);
         // The compiled clip still validates and carries no
         // mat.* track (its own validator would refuse one).
         let clip = parse_document(out.clip_json.as_bytes()).expect("clip validates");
         let tracks = clip.face_tracks().expect("face group");
         assert!(tracks.iter().all(|t| !t.channel.starts_with("mat.")));
+        // The companion carries the channel and lands back
+        // on the receiver with the identical value.
+        let companion = out.material_clip2_json.clone().expect("companion emitted");
+        let landed = crate::matclip2::land_material_clip2(&companion, &input.material_receivers)
+            .expect("companion lands");
+        assert_eq!(
+            landed,
+            vec![crate::matclip2::LandedMaterial {
+                channel: "mat.flush".to_string(),
+                property: "blush_intensity".to_string(),
+                value: 0.6,
+            }]
+        );
         // The census still covers panel + extras, no more.
         assert_eq!(out.census.len(), 9);
     }
 
     #[test]
+    fn material_full_set_compiles_emits_and_lands() {
+        // The end-to-end gate for the ruling: every
+        // contract channel as script intent, the full
+        // receiver set as the base — the companion carries
+        // all six and the landing reproduces the intent
+        // exactly (channel, property, value).
+        let mut input = script();
+        input.material = vec![
+            ("mat.iris_emissive_hue".to_string(), 200.0),
+            ("mat.iris_emissive_intensity".to_string(), 0.8),
+            ("mat.iris_pattern_natural".to_string(), 0.2),
+            ("mat.iris_pattern_heart".to_string(), 0.3),
+            ("mat.iris_pattern_spiral".to_string(), 0.1),
+            ("mat.flush".to_string(), 0.6),
+        ];
+        input.material_receivers = crate::matrecv::full_receiver_set();
+        let out = compile_face_script(&input).expect("compiles");
+        for (channel, _) in &input.material {
+            let entry = census_of(&out, channel);
+            assert!(entry.emitted, "{channel} censused emitted");
+            assert_eq!(entry.reason, None);
+        }
+        let companion = out.material_clip2_json.clone().expect("companion emitted");
+        let landed = crate::matclip2::land_material_clip2(&companion, &input.material_receivers)
+            .expect("companion lands");
+        assert_eq!(landed.len(), input.material.len());
+        for (channel, value) in &input.material {
+            let entry = landed
+                .iter()
+                .find(|l| &l.channel == channel)
+                .unwrap_or_else(|| panic!("{channel} landed"));
+            assert_eq!(entry.value, *value, "{channel} value identical");
+        }
+    }
+
+    #[test]
     fn dotted_channel_track_is_refused_by_the_clip_validator() {
-        // The reproduction behind the format-reason drop
-        // above: a /1 document whose face group carries a
-        // dotted channel name is refused by the crate's own
-        // validator (SPEC 1.3 id grammar, TMC-201).
+        // The reproduction behind the companion route: a
+        // /1 document whose face group carries a dotted
+        // channel name is refused by the crate's own
+        // validator (SPEC 1.3 id grammar, TMC-201) — which
+        // is why received material channels ride the
+        // motion-clip/2 companion (Owner ruling,
+        // 2026-12-04) instead of a /1 track; the /1 grammar
+        // was not amended.
         let mut input = script();
         input.material = vec![];
         input.material_receivers = MaterialReceiverSet::default();
