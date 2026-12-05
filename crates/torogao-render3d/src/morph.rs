@@ -103,6 +103,8 @@ mod tests {
             toon_normal: Vec::new(),
             has_toon_normal: false,
             outline_normal: vec![[0.0, 0.0, 1.0]; 4],
+            control: vec![crate::bakeset::NEUTRAL_CONTROL; 4],
+            has_control: false,
             joints: vec![[0; 4]; 4],
             weights: vec![[1.0, 0.0, 0.0, 0.0]; 4],
             indices: vec![0, 1, 2],

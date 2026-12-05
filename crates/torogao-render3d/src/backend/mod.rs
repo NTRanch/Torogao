@@ -55,6 +55,12 @@ pub struct PackedMesh {
     /// COLOR_0 alpha — the width channel lives in COLOR_0
     /// regardless of which colour set is the paint.
     pub outline: Vec<[f32; 4]>,
+    /// Vertex-colour control rows (C-3 convention, see
+    /// `crate::bakeset`): R outline width scale, G
+    /// self-shadow threshold, B smooth-normal blend, A
+    /// self-lit scale. Neutral rows for meshes without
+    /// the `_CONTROL` attribute.
+    pub control: Vec<[f32; 4]>,
     /// True when the paint came from COLOR_1 (the
     /// material base-colour factor is then already baked
     /// into the paint and must not multiply again).
@@ -180,6 +186,14 @@ pub struct PackedScene {
     /// white dummy (thickness 1) that the shader
     /// samples only in Map mode.
     pub skin_thickness_map: Option<ToonImage>,
+    /// The character bake-set (C-3), resolved: the eleven
+    /// named textures the toon path binds, defaults
+    /// already substituted for absent slots (see
+    /// `crate::bakeset`). `None` keeps every pre-C-3 path
+    /// bit-identical — the backend binds the spec's
+    /// defaults and the bake gate stays off. `pack_scene`
+    /// leaves this `None`; a bake-aware caller fills it.
+    pub bake_set: Option<crate::bakeset::ResolvedBakeSet>,
     /// The model's base-colour textures (Family B v2),
     /// carried from the decoded GLB by `pack_scene`. Each
     /// mesh's material selects its texture through
@@ -399,6 +413,7 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
                 .zip(&mesh.color0)
                 .map(|(n, c)| [n[0], n[1], n[2], c[3]])
                 .collect(),
+            control: mesh.control.clone(),
             paint_from_color1: mesh.has_color1,
             paint_is_white: mesh.has_color1
                 && mesh
@@ -488,6 +503,7 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         // is the pre-extension behaviour.
         ao: crate::contactao::AoSettings::default(),
         skin_thickness_map: None,
+        bake_set: None,
         albedos: model.albedos.clone(),
         sun: [
             scene.sun.to_light.x as f32,

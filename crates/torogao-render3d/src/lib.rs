@@ -29,6 +29,8 @@ pub mod arc;
 pub mod aobake;
 pub mod backend;
 #[forbid(unsafe_code)]
+pub mod bakeset;
+#[forbid(unsafe_code)]
 pub mod cast;
 #[forbid(unsafe_code)]
 pub mod compare;

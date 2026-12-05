@@ -432,6 +432,8 @@ mod tests {
             toon_normal: Vec::new(),
             has_toon_normal: false,
             outline_normal: Vec::new(),
+            control: Vec::new(),
+            has_control: false,
             joints: Vec::new(),
             weights: Vec::new(),
             indices: Vec::new(),

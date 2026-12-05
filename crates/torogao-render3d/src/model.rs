@@ -82,6 +82,17 @@ pub struct Mesh {
     /// attribute, then TANGENT xyz, then the geometric
     /// normal as the declared fallback.
     pub outline_normal: Vec<[f32; 3]>,
+    /// Vertex-colour control rows (C-3 convention, see
+    /// `crate::bakeset`): the `_CONTROL` custom attribute
+    /// decoded to RGBA (a VEC3 source gains alpha 1.0, the
+    /// decode the spec fixes for alpha-less formats).
+    /// Meshes without the attribute carry
+    /// [`crate::bakeset::NEUTRAL_CONTROL`] rows, so the
+    /// shader path reads one shape either way.
+    pub control: Vec<[f32; 4]>,
+    /// Whether the GLB actually carried `_CONTROL` (vs
+    /// the neutral-filled fallback).
+    pub has_control: bool,
     pub joints: Vec<[u16; 4]>,
     pub weights: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
@@ -217,6 +228,17 @@ fn read_colors<'a>(
 /// non-GLB inputs carry no chunk and yield an empty map
 /// (the loader then falls back to TANGENT / NORMAL).
 fn outline_normal_accessors(bytes: &[u8]) -> std::collections::HashMap<(usize, usize), usize> {
+    custom_attribute_accessors(bytes, "_OUTLINE_NORMAL")
+}
+
+/// Accessor indices of one named custom vertex
+/// attribute, keyed by (mesh index, primitive index) —
+/// the shared JSON-chunk scan behind
+/// `outline_normal_accessors` and the `_CONTROL` reader.
+fn custom_attribute_accessors(
+    bytes: &[u8],
+    attribute: &str,
+) -> std::collections::HashMap<(usize, usize), usize> {
     let mut out = std::collections::HashMap::new();
     if bytes.len() < 20 || &bytes[0..4] != b"glTF" {
         return out;
@@ -236,7 +258,7 @@ fn outline_normal_accessors(bytes: &[u8]) -> std::collections::HashMap<(usize, u
         for (prim_index, prim) in prims.iter().enumerate() {
             let index = prim
                 .get("attributes")
-                .and_then(|a| a.get("_OUTLINE_NORMAL"))
+                .and_then(|a| a.get(attribute))
                 .and_then(serde_json::Value::as_u64);
             if let Some(index) = index {
                 out.insert((mesh_index, prim_index), index as usize);
@@ -281,6 +303,49 @@ fn read_outline_normals(
     Ok(normals.to_vec())
 }
 
+/// The control rows for one primitive (C-3 convention,
+/// `crate::bakeset`): the `_CONTROL` custom attribute
+/// when present and well-sized — VEC4 read directly,
+/// VEC3 with the spec's alpha fill of 1.0 — else neutral
+/// rows, with `has_control` saying which happened. A
+/// mis-sized or unreadable attribute falls back to
+/// neutral rather than failing the load: control is an
+/// authoring refinement, and the conformance check (not
+/// the loader) is where a bad control set is named.
+fn read_control_rows(
+    custom: &std::collections::HashMap<(usize, usize), usize>,
+    mesh_index: usize,
+    prim_index: usize,
+    document: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+    count: usize,
+) -> (Vec<[f32; 4]>, bool) {
+    let neutral = vec![crate::bakeset::NEUTRAL_CONTROL; count];
+    let Some(&accessor_index) = custom.get(&(mesh_index, prim_index)) else {
+        return (neutral, false);
+    };
+    let Some(accessor) = document.accessors().nth(accessor_index) else {
+        return (neutral, false);
+    };
+    let rows = match accessor.dimensions() {
+        gltf::accessor::Dimensions::Vec4 => {
+            read_rows::<4>(document, buffers, &accessor).ok()
+        }
+        gltf::accessor::Dimensions::Vec3 => read_rows::<3>(document, buffers, &accessor)
+            .ok()
+            .map(|rows| {
+                rows.into_iter()
+                    .map(|c| [c[0], c[1], c[2], 1.0])
+                    .collect::<Vec<[f32; 4]>>()
+            }),
+        _ => None,
+    };
+    match rows {
+        Some(rows) if rows.len() == count => (rows, true),
+        _ => (neutral, false),
+    }
+}
+
 /// The engine blend class for a glTF alpha mode: only
 /// BLEND routes to the alpha-overlay pass. OPAQUE is
 /// opaque; MASK renders opaque too (its cutoff is not
@@ -293,6 +358,7 @@ fn alpha_overlay_for(mode: gltf::material::AlphaMode) -> bool {
 /// Load and decode a GLB from memory.
 pub fn load_model(bytes: &[u8]) -> Result<Model, RenderError> {
     let custom_outline = outline_normal_accessors(bytes);
+    let custom_control = custom_attribute_accessors(bytes, "_CONTROL");
     let (document, buffers, images) =
         gltf::import_slice(bytes).map_err(|e| RenderError::GltfParse(e.to_string()))?;
 
@@ -526,6 +592,14 @@ pub fn load_model(bytes: &[u8]) -> Result<Model, RenderError> {
                 &prim,
                 &normals,
             )?;
+            let (control, has_control) = read_control_rows(
+                &custom_control,
+                mesh_gltf.index(),
+                prim_index,
+                &document,
+                &buffers,
+                count,
+            );
             let indices_acc = prim.indices().ok_or(RenderError::Missing("indices"))?;
             let indices = read_indices(&document, &buffers, &indices_acc)?;
             for (what, len) in [
@@ -539,6 +613,7 @@ pub fn load_model(bytes: &[u8]) -> Result<Model, RenderError> {
                 ("TEXCOORD_2", texcoord2.len()),
                 ("TEXCOORD_3", toon_normal.len()),
                 ("OUTLINE_NORMAL", outline_normal.len()),
+                ("_CONTROL", control.len()),
             ] {
                 if len != count {
                     return Err(RenderError::Document(format!(
@@ -621,6 +696,8 @@ pub fn load_model(bytes: &[u8]) -> Result<Model, RenderError> {
                 toon_normal,
                 has_toon_normal,
                 outline_normal,
+                control,
+                has_control,
                 joints,
                 weights,
                 indices,
