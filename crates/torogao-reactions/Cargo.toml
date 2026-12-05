@@ -8,6 +8,8 @@ description = "Deterministic reaction/expression mechanisms harvested clean-room
 
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
 
 [lib]
 name = "torogao_reactions"

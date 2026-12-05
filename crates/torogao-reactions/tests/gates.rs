@@ -1,12 +1,11 @@
 //! Per-system gates for the harvest fan-out item ④ adaptations.
-//! Each test names the measured evidence it reproduces; a system
-//! whose source-parameter evidence was not available to this lane
-//! (game #17) gates its mechanism only, and its fidelity verdict is
-//! recorded NOT RUN in the game's harvest addendum — not claimed here.
+//! Each test names the measured evidence it reproduces. Game #17's
+//! gate is the faithful-adaptation battery in `skit_gates.rs`
+//! (G1–G5), which supersedes the mechanism-only gate that stood
+//! here before the fidelity re-check (RECORD.md §§12–13).
 
 use torogao_reactions::fixtures;
 use torogao_reactions::portrait::PortraitRuntime;
-use torogao_reactions::skit::SkitFace;
 use torogao_reactions::voice_lottery::{Lottery, Sequence};
 use torogao_reactions::voicebox::ReactionCategory;
 
@@ -97,39 +96,6 @@ fn blackshadow_five_level_scale_structure() {
             assert!(level.slider_rgb.iter().all(|c| (0.0..=1.0).contains(c)));
         }
     }
-}
-
-/// #17 — MECHANISM gate only (source-parameter fidelity NOT RUN:
-/// the seat's TRPSkitData.json was unreachable from this lane).
-/// Blink closes the eyes periodically and reopens them; lip-sync is
-/// silent when not speaking and oscillates within amplitude while
-/// speaking; evaluation is a pure function of time.
-#[test]
-fn apocalypse_skit_mechanism() {
-    let params = fixtures::apocalypse_skit_params();
-    let face = SkitFace::new(params.clone());
-    assert_eq!(
-        face.evaluate(0.05, false).eye_open,
-        0.0,
-        "closed during blink"
-    );
-    assert_eq!(
-        face.evaluate(1.0, false).eye_open,
-        1.0,
-        "open between blinks"
-    );
-    assert_eq!(
-        face.evaluate(1.0, false).mouth_open,
-        0.0,
-        "silent mouth shut"
-    );
-    let speaking = face.evaluate(1.0, true);
-    assert!(speaking.mouth_open >= 0.0 && speaking.mouth_open <= params.lip_sync.open_amplitude);
-    assert_eq!(
-        face.evaluate(2.5, true),
-        face.evaluate(2.5, true),
-        "pure function of time"
-    );
 }
 
 /// #5 — routing matches the censused sets exactly: packs
