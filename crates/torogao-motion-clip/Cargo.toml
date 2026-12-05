@@ -10,6 +10,7 @@ description = "Parser, validator, and deterministic layer-replay evaluator for t
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"
+torogao-format = { path = "../torogao-format", version = "0.6.0" }
 
 [lib]
 name = "torogao_motion_clip"

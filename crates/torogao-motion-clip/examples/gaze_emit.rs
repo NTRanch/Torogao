@@ -238,6 +238,7 @@ fn main() {
             .expect("face script compiles");
             json!({
                 "clip": compiled.clip_json,
+                "material_clip2": compiled.material_clip2_json,
                 "census": compiled.census.iter().map(|entry| json!({
                     "channel": entry.channel,
                     "emitted": entry.emitted,

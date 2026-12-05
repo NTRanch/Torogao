@@ -44,6 +44,7 @@ pub mod facescript;
 pub mod facesolve;
 pub mod facetrack;
 pub mod limits;
+pub mod matclip2;
 pub mod matrecv;
 pub mod model;
 pub mod pen3;
@@ -78,6 +79,7 @@ pub use facetrack::{
     SaccadeRateClass, classify_face_channel, validate_face_blocks, validate_material_value,
     validate_pattern_sum,
 };
+pub use matclip2::{LandedMaterial, MaterialClip2Error, emit_material_clip2, land_material_clip2};
 pub use matrecv::{
     MaterialReceiver, MaterialReceiverError, MaterialReceiverSet, full_receiver_set,
     parse_receiver_declarations,
