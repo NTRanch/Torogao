@@ -331,6 +331,7 @@ mod gpu {
                 .unwrap(),
                 face_sdf: ToonImage::solid(4, 4, [128, 0, 0, 0]).unwrap(),
                 sphere: ToonImage::solid(4, 4, [255, 255, 255, 255]).unwrap(),
+                params: None,
             },
             settings: ToonSettings {
                 outline_width_m,

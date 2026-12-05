@@ -286,6 +286,7 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         // ran in the vertex stage).
         vec3 tn = texture(bake_normal, buv).rgb * 2.0 - 1.0;
         n = bake_apply_normal(n, v_world_pos, buv, tn);
+    }
     ToonParams prm = toon_params(toon_params_tex, ts.id);
     if (!front_facing) {
         // Back faces take the per-ID back colour as
@@ -560,6 +561,11 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         col += u.surf2.xyz * (u.surf2.w * pulse);
     }
     if (bake_on) {
+        // The bake fresnel (C-3 declared it beside
+        // its rim term; on this lineage the rim is
+        // GAP-2’s, so it is declared at its
+        // remaining use, the reflection term below).
+        float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
         // The authored shadow colour: on the shadow side
         // the pixel falls toward albedo x shadow colour
         // (over the ambient floor), at 0.8 weight so the

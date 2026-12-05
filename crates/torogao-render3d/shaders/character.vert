@@ -147,6 +147,7 @@ layout(std430, set = 0, binding = 24) readonly buffer ToonNormals {
 // the AO block is disabled anyway).
 layout(std430, set = 0, binding = 26) readonly buffer AoOcclusion {
     float in_ao_occlusion[];
+};
 layout(std430, set = 0, binding = 16) readonly buffer OutlineData {
     vec4 in_outline[];
 };
