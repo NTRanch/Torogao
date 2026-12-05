@@ -1,0 +1,14 @@
+[package]
+name = "assembly-core"
+version = "0.1.0"
+edition = "2021"
+description = "Shared-core runtime character assembly: one shared skeleton, skinned part slots, morph-conforming wearables, sockets, hide-under-clothing masking. Engine-neutral; bundled by copy into torogao and lumen, never a dependency of either on the other."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+# std only, by design: the crate must build identically inside either engine.
+
+[workspace]
+# Detached on purpose: shared-core crates are self-contained and are
+# bundled by copy into each engine tree; they never join an engine
+# workspace and never make one engine depend on the other.
