@@ -327,19 +327,18 @@ fn read_control_rows(
     let Some(accessor) = document.accessors().nth(accessor_index) else {
         return (neutral, false);
     };
-    let rows = match accessor.dimensions() {
-        gltf::accessor::Dimensions::Vec4 => {
-            read_rows::<4>(document, buffers, &accessor).ok()
-        }
-        gltf::accessor::Dimensions::Vec3 => read_rows::<3>(document, buffers, &accessor)
-            .ok()
-            .map(|rows| {
-                rows.into_iter()
-                    .map(|c| [c[0], c[1], c[2], 1.0])
-                    .collect::<Vec<[f32; 4]>>()
-            }),
-        _ => None,
-    };
+    let rows =
+        match accessor.dimensions() {
+            gltf::accessor::Dimensions::Vec4 => read_rows::<4>(document, buffers, &accessor).ok(),
+            gltf::accessor::Dimensions::Vec3 => read_rows::<3>(document, buffers, &accessor)
+                .ok()
+                .map(|rows| {
+                    rows.into_iter()
+                        .map(|c| [c[0], c[1], c[2], 1.0])
+                        .collect::<Vec<[f32; 4]>>()
+                }),
+            _ => None,
+        };
     match rows {
         Some(rows) if rows.len() == count => (rows, true),
         _ => (neutral, false),
