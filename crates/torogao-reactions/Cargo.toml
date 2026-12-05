@@ -1,0 +1,14 @@
+[package]
+name = "torogao-reactions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Deterministic reaction/expression mechanisms harvested clean-room (harvest fan-out item 4, 2026-12-05): timed portrait expression overrides, voice lottery/sequence selection over profile packs with 5-level scales, skit blink/lip-sync timing, per-character voicebox reaction routing, and meter-driven reaction selection. Mechanisms and measured parameters only; no source-game assets or content."
+
+[dependencies]
+serde = { workspace = true }
+
+[lib]
+name = "torogao_reactions"
+path = "src/lib.rs"

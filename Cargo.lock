@@ -10261,6 +10261,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-reactions"
+version = "0.5.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "torogao-render3d"
 version = "0.5.0"
 dependencies = [
