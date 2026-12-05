@@ -1842,7 +1842,19 @@ impl RenderBackend for VulkanBackend {
                 write(24, ssbo).buffer_info(&toon_nrm_info),
                 write(25, cis).image_info(&thickness_info),
                 write(26, ssbo).buffer_info(&occ_info),
-                write(38, ssbo).buffer_info(&control_info),                write(27, cis).image_info(&bake_infos[0]),                write(28, cis).image_info(&bake_infos[1]),                write(29, cis).image_info(&bake_infos[2]),                write(30, cis).image_info(&bake_infos[3]),                write(31, cis).image_info(&bake_infos[4]),                write(32, cis).image_info(&bake_infos[5]),                write(33, cis).image_info(&bake_infos[6]),                write(34, cis).image_info(&bake_infos[7]),                write(35, cis).image_info(&bake_infos[8]),                write(36, cis).image_info(&bake_infos[9]),                write(37, cis).image_info(&bake_infos[10]),            ];
+                write(38, ssbo).buffer_info(&control_info),
+                write(27, cis).image_info(&bake_infos[0]),
+                write(28, cis).image_info(&bake_infos[1]),
+                write(29, cis).image_info(&bake_infos[2]),
+                write(30, cis).image_info(&bake_infos[3]),
+                write(31, cis).image_info(&bake_infos[4]),
+                write(32, cis).image_info(&bake_infos[5]),
+                write(33, cis).image_info(&bake_infos[6]),
+                write(34, cis).image_info(&bake_infos[7]),
+                write(35, cis).image_info(&bake_infos[8]),
+                write(36, cis).image_info(&bake_infos[9]),
+                write(37, cis).image_info(&bake_infos[10]),
+            ];
             // SAFETY: all referenced buffers/views are live
             // and owned by this scene.
             unsafe { device.update_descriptor_sets(&writes, &[]) };

@@ -238,6 +238,8 @@ fn quad_model(planar: bool, toon_normal: bool, reversed: bool) -> Model {
         toon_normal: tn,
         has_toon_normal: toon_normal,
         outline_normal: normals,
+        control: vec![torogao_render3d::bakeset::NEUTRAL_CONTROL; 4],
+        has_control: false,
         joints: vec![[0, 0, 0, 0]; 4],
         weights: vec![[1.0, 0.0, 0.0, 0.0]; 4],
         indices,

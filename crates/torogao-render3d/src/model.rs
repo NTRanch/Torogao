@@ -1094,6 +1094,8 @@ mod orientation_tests {
             toon_normal: Vec::new(),
             has_toon_normal: false,
             outline_normal: normals,
+            control: Vec::new(),
+            has_control: false,
             joints: Vec::new(),
             weights: Vec::new(),
             indices,

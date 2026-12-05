@@ -361,6 +361,8 @@ pub fn control_bake_mesh() -> (Mesh, Vec<Triangle>) {
         toon_normal: vec![[0.0; 4]; count],
         has_toon_normal: false,
         outline_normal: vec![[0.0; 3]; count],
+        control: vec![crate::bakeset::NEUTRAL_CONTROL; count],
+        has_control: false,
         joints: vec![[0; 4]; count],
         weights: vec![[0.0; 4]; count],
         indices,
