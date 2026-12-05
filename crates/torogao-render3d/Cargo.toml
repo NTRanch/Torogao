@@ -49,6 +49,10 @@ name = "render3d-plain-still"
 path = "src/bin/plain_still.rs"
 
 [[bin]]
+name = "render3d-bakeset-check"
+path = "src/bin/bakeset_check.rs"
+
+[[bin]]
 name = "render3d-light-groups"
 path = "src/bin/light_groups.rs"
 
