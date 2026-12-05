@@ -35,6 +35,7 @@ members = [
     "crates/torogao-pen",
     "crates/torogao-plastic",
     "crates/torogao-prop",
+    "crates/torogao-reactions",
     "crates/torogao-rig",
     "crates/torogao-scene-systems",
     "crates/torogao-session",
