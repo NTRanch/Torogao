@@ -68,18 +68,26 @@
 //!   --seed-shape N --prefix P --out file.glb` — torogao-owned
 //!   TRELLIS.2 generation through ComfyUI's API; the output is
 //!   written raw and its S0 freeze record printed.
+//! - `unwrap --in in.obj --out out.obj [--work DIR]
+//!   [--bin PATH]` — the OptCuts UV unwrap stage: validates the
+//!   input (exit 2 on degenerate faces, 3 on non-manifold
+//!   input), unwraps per connected component with the vendored
+//!   binary (`tools/optcuts`), and merges the results; exit 4
+//!   on partial coverage. Prints the coverage record as JSON.
 
 use std::collections::HashMap;
 use std::process::ExitCode;
 
 use torogao_meshfit::census::{self, FrozenInput};
 use torogao_meshfit::disposition::DispositionPlan;
+use torogao_meshfit::error::MeshfitError;
 use torogao_meshfit::frameselect;
 use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, run_pipeline, twin_check};
 use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
 use torogao_meshfit::skeleton::AnchorSet;
+use torogao_meshfit::unwrap;
 
 type CliResult<T> = Result<T, String>;
 
@@ -1101,11 +1109,51 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     }))
 }
 
+fn cmd_unwrap(args: &[String]) -> CliResult<u8> {
+    let flags = parse_flags(args);
+    let input = flag(&flags, "in")?;
+    let output = flag(&flags, "out")?;
+    let work = flags.get("--work").map(std::path::PathBuf::from);
+    let explicit = flags.get("--bin").map(std::path::PathBuf::from);
+    let binary = unwrap::resolve_binary(explicit.as_deref()).ok_or_else(|| {
+        format!(
+            "OptCuts stage binary not found: build tools/optcuts (build.sh) or set ${}",
+            unwrap::OPTCUTS_BIN_ENV
+        )
+    })?;
+    match unwrap::unwrap(
+        &binary,
+        std::path::Path::new(input),
+        std::path::Path::new(output),
+        work.as_deref(),
+    ) {
+        Ok(report) => {
+            print_json(&serde_json::json!({
+                "components": report.components,
+                "component_faces": report.component_faces,
+                "covered_faces": report.covered_faces,
+                "total_faces": report.total_faces,
+                "output": report.output.to_string_lossy(),
+            }))?;
+            Ok(if report.coverage_complete() { 0 } else { 4 })
+        }
+        Err(err @ MeshfitError::UnwrapDegenerate { .. }) => {
+            eprintln!("meshfit: {err}");
+            Ok(2)
+        }
+        Err(err @ MeshfitError::UnwrapNonManifold { .. }) => {
+            eprintln!("meshfit: {err}");
+            Ok(3)
+        }
+        Err(err) => Err(err.to_string()),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|unwrap> ..."
         );
         return ExitCode::from(1);
     };
@@ -1131,6 +1179,7 @@ fn main() -> ExitCode {
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),
+        "unwrap" => cmd_unwrap(rest),
         other => Err(format!("unknown subcommand {other}")),
     };
     match result {

@@ -5,6 +5,7 @@
 //! child is always reaped.
 
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -68,12 +69,28 @@ fn drain(
 /// is reported in the outcome and the caller decides what it
 /// means for its stage.
 pub fn run_bounded(tool: &'static str, argv: &[String], deadline_ms: u64) -> Result<StageOutput> {
+    run_bounded_in(tool, argv, deadline_ms, None)
+}
+
+/// [`run_bounded`] with an optional working directory for the
+/// child (the OptCuts stage binary writes its outputs into its
+/// working directory).
+pub fn run_bounded_in(
+    tool: &'static str,
+    argv: &[String],
+    deadline_ms: u64,
+    cwd: Option<&Path>,
+) -> Result<StageOutput> {
     assert!(
         !argv.is_empty(),
         "run_bounded needs at least the program name"
     );
-    let mut child = Command::new(&argv[0])
-        .args(&argv[1..])
+    let mut command = Command::new(&argv[0]);
+    command.args(&argv[1..]);
+    if let Some(dir) = cwd {
+        command.current_dir(dir);
+    }
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

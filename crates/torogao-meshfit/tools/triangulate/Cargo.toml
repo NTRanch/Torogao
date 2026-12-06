@@ -1,0 +1,28 @@
+# meshfit-triangulate — estate replacement for the igl::triangle /
+# Shewchuk Triangle dependency of the OptCuts unwrap stage.
+#
+# Standalone crate (own workspace) producing a static library with a
+# small C ABI (include/meshfit_triangulate.h), linked into the vendored
+# OptCuts binary by tools/optcuts' CMake build. The triangulation
+# engine is spade (MIT OR Apache-2.0; the estate elects MIT),
+# pinned exactly. spade is built without its `std` feature so its
+# internal hash maps use the deterministic hashbrown hasher —
+# run-to-run byte determinism is a stage gate, not a hope.
+[package]
+name = "meshfit-triangulate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Constrained-Delaunay quality triangulation with Triangle 'qY' semantics, for the meshfit OptCuts stage. Estate-authored; engine: spade."
+
+[workspace]
+
+[lib]
+name = "meshfit_triangulate"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+spade = { version = "=2.15.1", default-features = false }
+
+[profile.release]
+debug = false
