@@ -14,11 +14,20 @@ Register semantics:
   "sum" over its rows' scaled values, per frame.
 - The combined value clamps to the estate key's slider range;
   clamped frames are counted and returned, never silent.
+- Bone channels are a third class, carried — never routed,
+  scaled or combined. A register declares the bone channels it
+  carries in bone_passthrough; a document's bone channels must
+  be a subset of that declaration, and the bake keys them
+  verbatim (radians / metres, unclamped) onto the pose bones of
+  the same names. Declaring a channel the document does not use
+  is a rig capability statement, not an error; using one the
+  register does not declare refuses.
 - Accounting is total or the computation refuses: every document
-  channel must be routed by a row or listed in arkit_unmapped,
-  and every panel key must be driven or listed in
-  estate_undriven. This is the no-silent-loss law at register
-  level.
+  blendshape channel must be routed by a row or listed in
+  arkit_unmapped, every document bone channel must be declared
+  in bone_passthrough, and every panel key must be driven or
+  listed in estate_undriven. This is the no-silent-loss law at
+  register level.
 
 Pure stdlib; no Blender imports, so it runs in either host.
 """
@@ -29,6 +38,32 @@ MAX_CHANNELS = 512
 MAX_FRAMES = 100_000
 MAX_ROWS = 512
 COMBINE_RULES = ("max", "mean", "sum")
+
+# The bone registry, mirrored from the Rust half's BONE_CHANNELS
+# (crates/torogao-a2f-bridge/src/curves.rs). One closed set in two
+# languages: a channel whose name is in this list is a bone
+# channel wherever it appears, and the Rust validate() enforces
+# the same classification on its side.
+BONE_CHANNELS = (
+    "eyeLeft.rotation.x",
+    "eyeLeft.rotation.y",
+    "eyeRight.rotation.x",
+    "eyeRight.rotation.y",
+    "jaw.rotation.x",
+    "jaw.rotation.y",
+    "jaw.rotation.z",
+    "tongue.translation.x",
+    "tongue.translation.y",
+    "tongue.translation.z",
+)
+
+
+def channel_class(name):
+    """The class a channel name belongs to, by registry: "bone"
+    for bone-registry names, "blendshape" for everything else
+    (accounting refuses unregistered blendshape names downstream,
+    exactly as it always has)."""
+    return "bone" if name in BONE_CHANNELS else "blendshape"
 
 
 class CrosswalkError(ValueError):
@@ -55,6 +90,12 @@ def load_curves(path):
             raise CrosswalkError(
                 f"channel {ch['name']}: {len(ch['values'])} values != {frames} frames"
             )
+        kind = ch.get("kind")
+        if kind is not None and kind != channel_class(ch["name"]):
+            raise CrosswalkError(
+                f"channel {ch['name']}: kind {kind!r} disagrees with the "
+                f"registry class {channel_class(ch['name'])!r}"
+            )
     return doc
 
 
@@ -72,15 +113,31 @@ def load_register(path):
     for estate, rule in reg["combine"].items():
         if rule not in COMBINE_RULES:
             raise CrosswalkError(f"estate key {estate}: unknown combine rule {rule!r}")
+    declared = set()
+    for entry in reg.get("bone_passthrough", []):
+        name = entry["channel"]
+        if name not in BONE_CHANNELS:
+            raise CrosswalkError(
+                f"bone_passthrough names a channel in no bone registry: {name}"
+            )
+        if name in declared:
+            raise CrosswalkError(f"bone_passthrough declares {name} twice")
+        declared.add(name)
     return reg
 
 
 def account(reg, doc, panel_keys):
     """Refuse unless register, document and panel account for
     each other completely. panel_keys excludes Basis."""
-    doc_names = {ch["name"] for ch in doc["channels"]}
+    doc_names = {
+        ch["name"] for ch in doc["channels"] if channel_class(ch["name"]) == "blendshape"
+    }
+    doc_bones = {
+        ch["name"] for ch in doc["channels"] if channel_class(ch["name"]) == "bone"
+    }
     routed = {row["arkit"] for row in reg["rows"]}
     unmapped = {entry["arkit"] for entry in reg["arkit_unmapped"]}
+    declared = {entry["channel"] for entry in reg.get("bone_passthrough", [])}
     driven = {row["estate"] for row in reg["rows"]}
     undriven = {entry["estate"] for entry in reg["estate_undriven"]}
     panel = set(panel_keys)
@@ -94,6 +151,15 @@ def account(reg, doc, panel_keys):
         problems.append(f"rows route channels the document lacks: {sorted(routed - doc_names)}")
     if unmapped - doc_names:
         problems.append(f"unmapped lists channels the document lacks: {sorted(unmapped - doc_names)}")
+    bone_set = set(BONE_CHANNELS)
+    if (routed | unmapped) & bone_set:
+        problems.append(
+            f"blendshape classes name bone channels: {sorted((routed | unmapped) & bone_set)}"
+        )
+    if doc_bones - declared:
+        problems.append(
+            f"document bone channels the register does not carry: {sorted(doc_bones - declared)}"
+        )
     if driven & undriven:
         problems.append(f"estate keys both driven and undriven: {sorted(driven & undriven)}")
     if panel - driven - undriven:
@@ -120,6 +186,20 @@ def account(reg, doc, panel_keys):
         "unmapped_arkit": sorted(unmapped),
         "driven_estate": sorted(driven),
         "undriven_estate": sorted(undriven),
+        "carried_bones": sorted(doc_bones & declared),
+        "declared_bones": sorted(declared),
+    }
+
+
+def bone_curves(doc):
+    """The document's bone channels, verbatim: {name: values}.
+    Carried channels are never scaled, combined or clamped —
+    bone values are radians / metres, not unit weights — so the
+    bake and the verifier read them straight from the document."""
+    return {
+        ch["name"]: ch["values"]
+        for ch in doc["channels"]
+        if channel_class(ch["name"]) == "bone"
     }
 
 

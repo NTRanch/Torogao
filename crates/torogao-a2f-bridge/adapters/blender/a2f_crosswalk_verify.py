@@ -4,8 +4,10 @@ the census read-back of the baked .blend (a2f_census.py output).
 
 PASS requires: every driven estate key present in the census,
 per-key max abs drift within tolerance, no undriven key carrying
-a curve, and no unexpected channels in the census. Plain
-CPython, no Blender:
+a curve, every bone channel the register carried present in the
+census with per-channel drift within tolerance against the
+document's verbatim values, and no unexpected channels in the
+census. Plain CPython, no Blender:
 
   python3 a2f_crosswalk_verify.py curves.json crosswalk.json \
       census.facecurves.json <report.json>
@@ -50,6 +52,9 @@ def main():
     }
     expected, _ = core.compute_estate_curves(reg, doc, ranges)
     got = {ch["name"]: ch["values"] for ch in census["channels"]}
+    got_bones = {
+        name: values for name, values in got.items() if core.channel_class(name) == "bone"
+    }
 
     drift = {}
     problems = []
@@ -63,9 +68,26 @@ def main():
     for name in summary["undriven_estate"]:
         if name in got:
             problems.append(f"undriven key carries a curve in the bake: {name}")
-    for name in sorted(set(got) - set(summary["driven_estate"])):
-        if name not in summary["undriven_estate"]:
-            problems.append(f"unexpected channel in census: {name}")
+    # Carried bone channels ride verbatim: the census must return
+    # the document's own values, frame for frame.
+    expected_bones = core.bone_curves(doc)
+    bone_drift = {}
+    for name in summary["carried_bones"]:
+        if name not in got_bones:
+            problems.append(f"carried bone channel missing from census: {name}")
+            continue
+        bone_drift[name] = max(
+            abs(a - b) for a, b in zip(expected_bones[name], got_bones[name])
+        )
+        if bone_drift[name] > DRIFT_TOLERANCE:
+            problems.append(f"bone drift on {name}: {bone_drift[name]} > {DRIFT_TOLERANCE}")
+    accounted = (
+        set(summary["driven_estate"])
+        | set(summary["undriven_estate"])
+        | set(summary["carried_bones"])
+    )
+    for name in sorted(set(got) - accounted):
+        problems.append(f"unexpected channel in census: {name}")
 
     report = {
         "format": "torogao-facecrosswalk-verify/1",
@@ -74,12 +96,18 @@ def main():
         "driven_checked": len(drift),
         "max_drift": max(drift.values()) if drift else None,
         "drift": drift,
+        "bones_checked": len(bone_drift),
+        "max_bone_drift": max(bone_drift.values()) if bone_drift else None,
+        "bone_drift": bone_drift,
         "problems": problems,
         "verdict": "PASS" if not problems else "FAIL",
     }
     with open(report_path, "w") as fh:
         json.dump(report, fh, indent=1, sort_keys=True)
-    print(f"VERIFY_{report['verdict']} driven={len(drift)} max_drift={report['max_drift']}")
+    print(
+        f"VERIFY_{report['verdict']} driven={len(drift)} max_drift={report['max_drift']} "
+        f"bones={len(bone_drift)} max_bone_drift={report['max_bone_drift']}"
+    )
     if problems:
         for p in problems:
             print(f"  PROBLEM {p}")

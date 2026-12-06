@@ -48,8 +48,9 @@ fn envelope(t: f32, start: f32, end: f32, peak: f32) -> f32 {
 /// - 0.9 s and 2.1 s: 4-frame blinks (both eyes).
 /// - 1.2–2.8 s: smile arc rising to 0.8, cheeks squinting along.
 /// - 2.2–2.9 s: browInnerUp + outer brow raise (the "oh!" beat).
-/// - gaze: eyes sweep left->right across the whole take (bone
-///   channels), jaw bone counter-rotates slightly with jawOpen.
+/// - gaze: eyes pitch down->up across the whole take (bone
+///   channels — see the axis note at the sweep), jaw bone
+///   counter-rotates slightly with jawOpen.
 pub fn fixture() -> Result<CurveSet, BridgeError> {
     let n = FIXTURE_FRAMES;
     let mut set = CurveSet::new(
@@ -107,9 +108,26 @@ pub fn fixture() -> Result<CurveSet, BridgeError> {
         put(&mut values, "eyeWideLeft", f, brow * 0.6);
         put(&mut values, "eyeWideRight", f, brow * 0.6);
         // Gaze sweep on the bone channels: -0.3 .. +0.3 rad.
+        //
+        // AXIS SEMANTICS — measured, never re-derive from the
+        // channel names. The registry's per-eye pair is
+        // (rotation.x, rotation.y); which component carries gaze
+        // depends on the rig's eye-bone orientation. The bridge
+        // test face (adapters/blender/a2f_testface.py) points its
+        // eye bones forward, local Y along the gaze axis: there
+        // rotation.x is pitch — real gaze travel — and
+        // rotation.y is roll about the gaze axis, which displaces
+        // the iris not at all (measured 0.00° at +0.3 rad; see
+        // GAZE-SOURCE-20261205.md §1). This sweep therefore rides
+        // rotation.x. On vertical eye bones (local Y up — e.g.
+        // the authored Wrenna rig) the same pair reads
+        // rotation.y = yaw, rotation.x = pitch. A sweep's name is
+        // never evidence of what it moves; this pairing is proven
+        // by measuring iris travel on the test face itself
+        // (CROSSWALK-CURE-20261205.md).
         let sweep = -0.3 + 0.6 * (f as f32 / (n - 1) as f32);
-        put(&mut values, "eyeLeft.rotation.y", f, sweep);
-        put(&mut values, "eyeRight.rotation.y", f, sweep);
+        put(&mut values, "eyeLeft.rotation.x", f, sweep);
+        put(&mut values, "eyeRight.rotation.x", f, sweep);
         put(&mut values, "jaw.rotation.x", f, jaw * 0.12);
     }
 

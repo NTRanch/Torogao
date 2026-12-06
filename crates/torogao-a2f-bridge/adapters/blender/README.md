@@ -55,9 +55,9 @@ accounting law. The pipeline:
 
     $BL -b <estate.blend> -noaudio --python a2f_crosswalk_bake.py -- \
         curves.facecurves.json ../../crosswalks/<face>.crosswalk.json \
-        baked.blend crosswalk-bake-report.json <TargetObject>
+        baked.blend crosswalk-bake-report.json <TargetObject> [Armature]
     $BL -b baked.blend -noaudio --python a2f_census.py -- \
-        census.facecurves.json <TargetObject>
+        census.facecurves.json <TargetObject> <Armature>
     python3 a2f_crosswalk_verify.py curves.facecurves.json \
         ../../crosswalks/<face>.crosswalk.json \
         census.facecurves.json crosswalk-verify-report.json
@@ -67,8 +67,16 @@ accounting law. The pipeline:
     $BL -b baked.blend -noaudio --python a2f_crosswalk_render.py -- \
         curves.facecurves.json pack/ <TargetObject>
 
+Bone channels the register declares in `bone_passthrough`
+are keyed verbatim onto the armature's pose bones in the same
+bake pass (no projection, no second pass); the census reads
+them back and the verifier checks them against the document.
+With no armature argument the bake requires exactly one
+armature carrying every carried bone, and fails loud otherwise.
+
 `a2f_crosswalk_core.py` is the single implementation of the
 register semantics (rows, combine rules, clamps, accounting),
 shared by the bake and the verifier. First register of record:
-Wrenna (26 of 52 ARKit channels routed, 21 of 36 panel keys
-driven; the rest accounted by name - see the register).
+Wrenna (39 of 52 ARKit channels routed, 34 of 49 panel keys
+driven, 4 bone channels carried; the rest accounted by name -
+see the register).

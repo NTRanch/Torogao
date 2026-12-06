@@ -49,9 +49,23 @@ without touching code.
   a driven key, idiom shape, or a signal ARKit does not
   carry). This list is also where it is recorded which keys
   A2F can never drive.
+- `bone_passthrough` — the bone channels (the closed registry
+  in `crates/torogao-a2f-bridge/src/curves.rs`) this face's rig
+  carries on pose bones of the same names. The bake keys them
+  **verbatim** in the same pass as the panel: no scale, no
+  combine rule, no clamp — bone values are radians / metres,
+  not unit weights. A document's bone channels must be a
+  subset of this list; declaring a channel the document does
+  not use is a rig capability statement, not an error, and
+  *not* declaring one the document uses refuses the bake.
+  Axis semantics belong to the rig, never the register: the
+  per-eye (rotation.x, rotation.y) pair reads pitch/yaw on
+  vertical eye bones and pitch/roll on forward-pointing ones.
+  The register carries values; it does not interpret them.
 
-Accounting is total or the bake refuses: document channels =
-routed + unmapped; panel keys = driven + undriven;
+Accounting is total or the bake refuses: document blendshape
+channels = routed + unmapped; document bone channels ⊆
+bone_passthrough; panel keys = driven + undriven;
 measurements = panel. Adding a girl means measuring her panel
 and authoring a new register file — no code changes. Growing
 a panel (Wrenna 36 → 48–56 keys) means re-measuring and
