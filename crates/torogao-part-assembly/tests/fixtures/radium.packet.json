@@ -1,0 +1,8511 @@
+{
+ "format": "cubism-creation-handoff/1",
+ "spec_version": 1,
+ "alignment": "Field shapes aligned to C6 extraction-to-build-spec/1 + part-spec/1 (see field_mapping); this packet is the Live2D-class instance those schemas do not yet carry — the gap the F3 amendment proposal addresses.",
+ "subject": {
+  "name": "atomholly (Dollhouse Radium)",
+  "source_title": "Radium_live2d asset pack by puercatena",
+  "medium_class": "live2d-class",
+  "content_label": "sfw",
+  "origin_lane": "originals-cleanroom-programme #212 / character-method-census F3"
+ },
+ "provenance": {
+  "holding": "primo ~/.local/share/ntranch/remakes/originals/Radium_live2d/ (read-only census)",
+  "record": "~/workspace/originals-cleanroom-programme-20261204/radium-live2d/RECORD.md",
+  "artefact_sha256": {
+   "Model.psd": "ef33ac381dbf6b45daece60704a25feb6563a6cb5048808a88a97f1147823fd8",
+   "atomholly.moc3": "660dea9141026fc92f75a8db61290ea47686285ee5b63f59cbb86421d302f197",
+   "atomholly.model3.json": "965b4b00f382dd1ab6bd93bbedf31c809700838f85216c2bcdc049e14918a939",
+   "atomholly.cdi3.json": "2ec2b7c0686befed2a9f9231065eabe8f80d18d45d8121e7b74f90fea4f16f37",
+   "atomholly.physics3.json": "76528b5872bee8213450ac72a731458b09b8191fdb9719785c85f6378b5e8d92"
+  },
+  "licence": "CC0 (LICENSE.txt in holding, sha256 685a3f16… per RECORD.md §1; §3 PASSES per RECORD.md — no sexual content in the work)",
+  "bloch": "Structure, counts and mappings only. No art, texture pixels, or PSD image data in this packet."
+ },
+ "counts_verified": {
+  "parts": 29,
+  "drawables": 128,
+  "deformers": 100,
+  "warp_deformers": 62,
+  "rotation_deformers": 38,
+  "parameters": 69,
+  "parameter_groups": 7,
+  "psd_layer_records_model_psd": 157,
+  "physics_settings": 12,
+  "keyforms": {
+   "count_table_fields": {
+    "part_keyforms_field6": 29,
+    "warp_keyforms_field7": 638,
+    "rotation_keyforms_field8": 108,
+    "art_mesh_keyforms_field9": 744
+   },
+   "window_sums_measured": {
+    "art_mesh": 471,
+    "warp": 354,
+    "rotation": 108
+   },
+   "note": "DISCREPANCY (see F3.md §1): the census of record's '638 keyforms' is count-table field 7, which the lumen field map names the WARP keyform table size — not a cross-class total. Window sums and table sizes are both carried here; neither is forced to agree."
+  }
+ },
+ "canvas": {
+  "width_px": 3000,
+  "height_px": 5500,
+  "pixels_per_unit": 3000.0,
+  "origin": "canvas centre",
+  "psd_canvas_px": [
+   3000,
+   5500
+  ]
+ },
+ "psd_source": {
+  "file": "Model.psd",
+  "canvas_px": [
+   3000,
+   5500
+  ],
+  "layer_record_count": 157,
+  "layers_top_to_bottom": [
+   {
+    "name": "neckwearup",
+    "rect_top_left_bottom_right": [
+     1235,
+     1409,
+     1307,
+     1618
+    ]
+   },
+   {
+    "name": "back hair",
+    "rect_top_left_bottom_right": [
+     339,
+     975,
+     1269,
+     2052
+    ]
+   },
+   {
+    "name": "back hair light",
+    "rect_top_left_bottom_right": [
+     302,
+     668,
+     1304,
+     2359
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "neckcolor",
+    "rect_top_left_bottom_right": [
+     1016,
+     1424,
+     1421,
+     1603
+    ]
+   },
+   {
+    "name": "neck shadow",
+    "rect_top_left_bottom_right": [
+     991,
+     1341,
+     1266,
+     1703
+    ]
+   },
+   {
+    "name": "neck",
+    "rect_top_left_bottom_right": [
+     1015,
+     1272,
+     1423,
+     1755
+    ]
+   },
+   {
+    "name": "neck",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Lower arm 2",
+    "rect_top_left_bottom_right": [
+     1556,
+     1102,
+     2836,
+     2383
+    ]
+   },
+   {
+    "name": "Upper arm 2",
+    "rect_top_left_bottom_right": [
+     1411,
+     1678,
+     2105,
+     2052
+    ]
+   },
+   {
+    "name": "Hand 2",
+    "rect_top_left_bottom_right": [
+     2607,
+     2183,
+     3216,
+     2550
+    ]
+   },
+   {
+    "name": "arm 2",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "lower arm 1",
+    "rect_top_left_bottom_right": [
+     1985,
+     644,
+     2836,
+     1142
+    ]
+   },
+   {
+    "name": "upper arm 1",
+    "rect_top_left_bottom_right": [
+     1411,
+     975,
+     2105,
+     1349
+    ]
+   },
+   {
+    "name": "hand 1",
+    "rect_top_left_bottom_right": [
+     2607,
+     477,
+     3216,
+     844
+    ]
+   },
+   {
+    "name": "arm 1",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "arms",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "foot 2",
+    "rect_top_left_bottom_right": [
+     4624,
+     1546,
+     5076,
+     1794
+    ]
+   },
+   {
+    "name": "legs low 2",
+    "rect_top_left_bottom_right": [
+     3437,
+     1570,
+     4714,
+     1882
+    ]
+   },
+   {
+    "name": "legs up 2",
+    "rect_top_left_bottom_right": [
+     2564,
+     1540,
+     3639,
+     1922
+    ]
+   },
+   {
+    "name": "leg 2",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "foot 1",
+    "rect_top_left_bottom_right": [
+     4624,
+     1233,
+     5076,
+     1481
+    ]
+   },
+   {
+    "name": "legs low 1",
+    "rect_top_left_bottom_right": [
+     3437,
+     1145,
+     4714,
+     1457
+    ]
+   },
+   {
+    "name": "legs up 1",
+    "rect_top_left_bottom_right": [
+     2564,
+     1105,
+     3639,
+     1487
+    ]
+   },
+   {
+    "name": "leg 1",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "legs",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "body",
+    "rect_top_left_bottom_right": [
+     1246,
+     1062,
+     2903,
+     1965
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "base",
+    "rect_top_left_bottom_right": [
+     1726,
+     1453,
+     1848,
+     1574
+    ]
+   },
+   {
+    "name": "radsign",
+    "rect_top_left_bottom_right": [
+     1741,
+     1461,
+     1840,
+     1566
+    ]
+   },
+   {
+    "name": "radsign line",
+    "rect_top_left_bottom_right": [
+     1724,
+     1452,
+     1849,
+     1575
+    ]
+   },
+   {
+    "name": "radsign",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "body",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "face base",
+    "rect_top_left_bottom_right": [
+     387,
+     1200,
+     1240,
+     1827
+    ]
+   },
+   {
+    "name": "fake shadow",
+    "rect_top_left_bottom_right": [
+     581,
+     1006,
+     1368,
+     2021
+    ]
+   },
+   {
+    "name": "head line",
+    "rect_top_left_bottom_right": [
+     386,
+     1199,
+     1244,
+     1828
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "hair sh 1",
+    "rect_top_left_bottom_right": [
+     683,
+     1444,
+     945,
+     1565
+    ]
+   },
+   {
+    "name": "hair sh 2",
+    "rect_top_left_bottom_right": [
+     617,
+     1510,
+     922,
+     1653
+    ]
+   },
+   {
+    "name": "hair sh 3",
+    "rect_top_left_bottom_right": [
+     657,
+     1382,
+     905,
+     1489
+    ]
+   },
+   {
+    "name": "hair sh 4",
+    "rect_top_left_bottom_right": [
+     630,
+     1611,
+     883,
+     1703
+    ]
+   },
+   {
+    "name": "hair sh 5",
+    "rect_top_left_bottom_right": [
+     625,
+     1676,
+     879,
+     1836
+    ]
+   },
+   {
+    "name": "hair sh 6",
+    "rect_top_left_bottom_right": [
+     677,
+     1297,
+     864,
+     1395
+    ]
+   },
+   {
+    "name": "hair sh 7",
+    "rect_top_left_bottom_right": [
+     652,
+     1160,
+     900,
+     1318
+    ]
+   },
+   {
+    "name": "hair sh",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "nose mask",
+    "rect_top_left_bottom_right": [
+     1047,
+     1490,
+     1095,
+     1537
+    ]
+   },
+   {
+    "name": "nose line",
+    "rect_top_left_bottom_right": [
+     499,
+     1511,
+     1082,
+     1516
+    ]
+   },
+   {
+    "name": "nose blush",
+    "rect_top_left_bottom_right": [
+     1010,
+     1485,
+     1049,
+     1542
+    ]
+   },
+   {
+    "name": "nose light",
+    "rect_top_left_bottom_right": [
+     1029,
+     1504,
+     1054,
+     1523
+    ]
+   },
+   {
+    "name": "nose",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "double eyelid 2",
+    "rect_top_left_bottom_right": [
+     864,
+     1626,
+     899,
+     1804
+    ]
+   },
+   {
+    "name": "eyebrow shadow 2",
+    "rect_top_left_bottom_right": [
+     801,
+     1587,
+     869,
+     1736
+    ]
+   },
+   {
+    "name": "eye white 2",
+    "rect_top_left_bottom_right": [
+     893,
+     1611,
+     1036,
+     1774
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "iris 2",
+    "rect_top_left_bottom_right": [
+     901,
+     1626,
+     1032,
+     1738
+    ]
+   },
+   {
+    "name": "big light 2",
+    "rect_top_left_bottom_right": [
+     979,
+     1628,
+     1031,
+     1734
+    ]
+   },
+   {
+    "name": "big light 2 2",
+    "rect_top_left_bottom_right": [
+     977,
+     1630,
+     987,
+     1736
+    ]
+   },
+   {
+    "name": "lil light 2",
+    "rect_top_left_bottom_right": [
+     994,
+     1666,
+     1013,
+     1694
+    ]
+   },
+   {
+    "name": "pupil light 2",
+    "rect_top_left_bottom_right": [
+     934,
+     1646,
+     1008,
+     1715
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pupil",
+    "rect_top_left_bottom_right": [
+     964,
+     1675,
+     977,
+     1687
+    ]
+   },
+   {
+    "name": "pupil mini 6",
+    "rect_top_left_bottom_right": [
+     994,
+     1676,
+     1004,
+     1685
+    ]
+   },
+   {
+    "name": "pupil mini 5",
+    "rect_top_left_bottom_right": [
+     979,
+     1656,
+     989,
+     1665
+    ]
+   },
+   {
+    "name": "pupil mini 4",
+    "rect_top_left_bottom_right": [
+     948,
+     1658,
+     958,
+     1666
+    ]
+   },
+   {
+    "name": "pupil mini 3",
+    "rect_top_left_bottom_right": [
+     934,
+     1677,
+     945,
+     1686
+    ]
+   },
+   {
+    "name": "pupil mini 2",
+    "rect_top_left_bottom_right": [
+     949,
+     1697,
+     959,
+     1705
+    ]
+   },
+   {
+    "name": "pupil mini 1",
+    "rect_top_left_bottom_right": [
+     981,
+     1696,
+     991,
+     1704
+    ]
+   },
+   {
+    "name": "pupil",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "iris",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "lower eyelid 2",
+    "rect_top_left_bottom_right": [
+     984,
+     1618,
+     1056,
+     1773
+    ]
+   },
+   {
+    "name": "lower eyelash 2",
+    "rect_top_left_bottom_right": [
+     1026,
+     1669,
+     1059,
+     1746
+    ]
+   },
+   {
+    "name": "eye corner 2",
+    "rect_top_left_bottom_right": [
+     886,
+     1763,
+     984,
+     1800
+    ]
+   },
+   {
+    "name": "eyelid 2",
+    "rect_top_left_bottom_right": [
+     875,
+     1610,
+     931,
+     1814
+    ]
+   },
+   {
+    "name": "eyelesh 2",
+    "rect_top_left_bottom_right": [
+     843,
+     1664,
+     896,
+     1764
+    ]
+   },
+   {
+    "name": "eyebrow 2",
+    "rect_top_left_bottom_right": [
+     798,
+     1597,
+     835,
+     1741
+    ]
+   },
+   {
+    "name": "eye 2",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "double eyelid 1",
+    "rect_top_left_bottom_right": [
+     864,
+     1223,
+     899,
+     1401
+    ]
+   },
+   {
+    "name": "eyebrow shadow 1",
+    "rect_top_left_bottom_right": [
+     800,
+     1282,
+     868,
+     1437
+    ]
+   },
+   {
+    "name": "eye white 1",
+    "rect_top_left_bottom_right": [
+     893,
+     1253,
+     1036,
+     1416
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "iris 1",
+    "rect_top_left_bottom_right": [
+     901,
+     1289,
+     1032,
+     1401
+    ]
+   },
+   {
+    "name": "big light 1",
+    "rect_top_left_bottom_right": [
+     979,
+     1293,
+     1031,
+     1399
+    ]
+   },
+   {
+    "name": "biglight 1 2",
+    "rect_top_left_bottom_right": [
+     977,
+     1291,
+     987,
+     1397
+    ]
+   },
+   {
+    "name": "lil light 1",
+    "rect_top_left_bottom_right": [
+     994,
+     1333,
+     1013,
+     1361
+    ]
+   },
+   {
+    "name": "pupil light 1",
+    "rect_top_left_bottom_right": [
+     934,
+     1312,
+     1008,
+     1381
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "pupil",
+    "rect_top_left_bottom_right": [
+     940,
+     1340,
+     977,
+     1352
+    ]
+   },
+   {
+    "name": "pupil mini 6",
+    "rect_top_left_bottom_right": [
+     994,
+     1342,
+     1004,
+     1351
+    ]
+   },
+   {
+    "name": "pupil mini 5",
+    "rect_top_left_bottom_right": [
+     974,
+     1323,
+     991,
+     1343
+    ]
+   },
+   {
+    "name": "pupil mini 4",
+    "rect_top_left_bottom_right": [
+     949,
+     1322,
+     959,
+     1330
+    ]
+   },
+   {
+    "name": "pupil mini 3",
+    "rect_top_left_bottom_right": [
+     934,
+     1341,
+     945,
+     1350
+    ]
+   },
+   {
+    "name": "pupil mini 2",
+    "rect_top_left_bottom_right": [
+     948,
+     1361,
+     958,
+     1369
+    ]
+   },
+   {
+    "name": "pupil mini 1",
+    "rect_top_left_bottom_right": [
+     979,
+     1362,
+     989,
+     1371
+    ]
+   },
+   {
+    "name": "pupil",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "iris",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "lower eyelid 1",
+    "rect_top_left_bottom_right": [
+     984,
+     1254,
+     1056,
+     1409
+    ]
+   },
+   {
+    "name": "lower eyelash 1",
+    "rect_top_left_bottom_right": [
+     1026,
+     1281,
+     1059,
+     1358
+    ]
+   },
+   {
+    "name": "eye corner 1",
+    "rect_top_left_bottom_right": [
+     886,
+     1227,
+     984,
+     1264
+    ]
+   },
+   {
+    "name": "eyelid 1",
+    "rect_top_left_bottom_right": [
+     875,
+     1213,
+     931,
+     1417
+    ]
+   },
+   {
+    "name": "eyelash 1",
+    "rect_top_left_bottom_right": [
+     843,
+     1263,
+     896,
+     1363
+    ]
+   },
+   {
+    "name": "eyebrow 1",
+    "rect_top_left_bottom_right": [
+     798,
+     1286,
+     835,
+     1430
+    ]
+   },
+   {
+    "name": "eye 1",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "eyes",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "inner mouth",
+    "rect_top_left_bottom_right": [
+     1115,
+     1448,
+     1190,
+     1579
+    ]
+   },
+   {
+    "name": "bk mouth",
+    "rect_top_left_bottom_right": [
+     1152,
+     1475,
+     1171,
+     1552
+    ]
+   },
+   {
+    "name": "tongue",
+    "rect_top_left_bottom_right": [
+     1149,
+     1483,
+     1185,
+     1544
+    ]
+   },
+   {
+    "name": "teeth up",
+    "rect_top_left_bottom_right": [
+     1114,
+     1444,
+     1148,
+     1583
+    ]
+   },
+   {
+    "name": "teeth low",
+    "rect_top_left_bottom_right": [
+     1157,
+     1467,
+     1191,
+     1560
+    ]
+   },
+   {
+    "name": "INNERMOUTH",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "lip low",
+    "rect_top_left_bottom_right": [
+     1118,
+     1440,
+     1199,
+     1587
+    ]
+   },
+   {
+    "name": "lip up",
+    "rect_top_left_bottom_right": [
+     1092,
+     1439,
+     1152,
+     1588
+    ]
+   },
+   {
+    "name": "mouth",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "hair mid",
+    "rect_top_left_bottom_right": [
+     377,
+     1182,
+     942,
+     1845
+    ]
+   },
+   {
+    "name": "hair mid 2",
+    "rect_top_left_bottom_right": [
+     357,
+     1166,
+     827,
+     1861
+    ]
+   },
+   {
+    "name": "bangmid low",
+    "rect_top_left_bottom_right": [
+     540,
+     1465,
+     868,
+     1608
+    ]
+   },
+   {
+    "name": "bangmid",
+    "rect_top_left_bottom_right": [
+     536,
+     1434,
+     906,
+     1559
+    ]
+   },
+   {
+    "name": "band right",
+    "rect_top_left_bottom_right": [
+     541,
+     1544,
+     892,
+     1650
+    ]
+   },
+   {
+    "name": "bang right 2",
+    "rect_top_left_bottom_right": [
+     544,
+     1628,
+     843,
+     1721
+    ]
+   },
+   {
+    "name": "bang right 4",
+    "rect_top_left_bottom_right": [
+     570,
+     1695,
+     888,
+     1847
+    ]
+   },
+   {
+    "name": "bang right 3",
+    "rect_top_left_bottom_right": [
+     543,
+     1688,
+     860,
+     1819
+    ]
+   },
+   {
+    "name": "bang left 4",
+    "rect_top_left_bottom_right": [
+     594,
+     1182,
+     888,
+     1287
+    ]
+   },
+   {
+    "name": "bang left 3",
+    "rect_top_left_bottom_right": [
+     569,
+     1234,
+     853,
+     1321
+    ]
+   },
+   {
+    "name": "bang left 2",
+    "rect_top_left_bottom_right": [
+     547,
+     1271,
+     854,
+     1413
+    ]
+   },
+   {
+    "name": "bang left",
+    "rect_top_left_bottom_right": [
+     572,
+     1340,
+     871,
+     1471
+    ]
+   },
+   {
+    "name": "side bang 2",
+    "rect_top_left_bottom_right": [
+     527,
+     1696,
+     1139,
+     1900
+    ]
+   },
+   {
+    "name": "side bang 1",
+    "rect_top_left_bottom_right": [
+     527,
+     1127,
+     1139,
+     1331
+    ]
+   },
+   {
+    "name": "side bang 2 2",
+    "rect_top_left_bottom_right": [
+     537,
+     1844,
+     1178,
+     1974
+    ]
+   },
+   {
+    "name": "Sidebang 2 1",
+    "rect_top_left_bottom_right": [
+     537,
+     1053,
+     1178,
+     1183
+    ]
+   },
+   {
+    "name": "ahoge",
+    "rect_top_left_bottom_right": [
+     96,
+     1469,
+     344,
+     1558
+    ]
+   },
+   {
+    "name": "bangs",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "bangs light",
+    "rect_top_left_bottom_right": [
+     302,
+     668,
+     1304,
+     2359
+    ]
+   },
+   {
+    "name": "hair",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "</Layer group>",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "horn sh 2",
+    "rect_top_left_bottom_right": [
+     518,
+     1123,
+     774,
+     1233
+    ]
+   },
+   {
+    "name": "horn 2",
+    "rect_top_left_bottom_right": [
+     181,
+     1130,
+     752,
+     1361
+    ]
+   },
+   {
+    "name": "horn sh 1",
+    "rect_top_left_bottom_right": [
+     518,
+     1794,
+     774,
+     1904
+    ]
+   },
+   {
+    "name": "horn 1",
+    "rect_top_left_bottom_right": [
+     181,
+     1666,
+     752,
+     1897
+    ]
+   },
+   {
+    "name": "horns",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "head",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Layer6",
+    "rect_top_left_bottom_right": [
+     180,
+     125,
+     5089,
+     2874
+    ]
+   },
+   {
+    "name": "Layer7",
+    "rect_top_left_bottom_right": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "note": "'</Layer group>' records are PSD group-end markers in the layer record stream; group-start records carry the group name. Layer names are construction names (segments: arm 1/2 upper/lower/hand, leg 1/2 upper/lower/foot, eye 1/2 sub-construction, INNERMOUTH set, bangs set, horns set)."
+ },
+ "parts": [
+  {
+   "part_id": "head",
+   "name": "head",
+   "index": 0,
+   "parent_part_index": -1,
+   "parent_part_id": null
+  },
+  {
+   "part_id": "body",
+   "name": "body",
+   "index": 1,
+   "parent_part_index": -1,
+   "parent_part_id": null
+  },
+  {
+   "part_id": "legs",
+   "name": "legs",
+   "index": 2,
+   "parent_part_index": -1,
+   "parent_part_id": null
+  },
+  {
+   "part_id": "arms",
+   "name": "arms",
+   "index": 3,
+   "parent_part_index": -1,
+   "parent_part_id": null
+  },
+  {
+   "part_id": "neck",
+   "name": "neck",
+   "index": 4,
+   "parent_part_index": -1,
+   "parent_part_id": null
+  },
+  {
+   "part_id": "horns",
+   "name": "horns",
+   "index": 5,
+   "parent_part_index": 0,
+   "parent_part_id": "head"
+  },
+  {
+   "part_id": "hair",
+   "name": "hair",
+   "index": 6,
+   "parent_part_index": 0,
+   "parent_part_id": "head"
+  },
+  {
+   "part_id": "eyes",
+   "name": "eyes",
+   "index": 7,
+   "parent_part_index": 0,
+   "parent_part_id": "head"
+  },
+  {
+   "part_id": "nose",
+   "name": "nose",
+   "index": 8,
+   "parent_part_index": 0,
+   "parent_part_id": "head"
+  },
+  {
+   "part_id": "mouth",
+   "name": "mouth",
+   "index": 9,
+   "parent_part_index": 0,
+   "parent_part_id": "head"
+  },
+  {
+   "part_id": "radsign",
+   "name": "radsign",
+   "index": 10,
+   "parent_part_index": 1,
+   "parent_part_id": "body"
+  },
+  {
+   "part_id": "Part4",
+   "name": "leg 1",
+   "index": 11,
+   "parent_part_index": 2,
+   "parent_part_id": "legs"
+  },
+  {
+   "part_id": "Part5",
+   "name": "leg 2",
+   "index": 12,
+   "parent_part_index": 2,
+   "parent_part_id": "legs"
+  },
+  {
+   "part_id": "Part6",
+   "name": "arm 1",
+   "index": 13,
+   "parent_part_index": 3,
+   "parent_part_id": "arms"
+  },
+  {
+   "part_id": "Part7",
+   "name": "arm 2",
+   "index": 14,
+   "parent_part_index": 3,
+   "parent_part_id": "arms"
+  },
+  {
+   "part_id": "bangs",
+   "name": "bangs",
+   "index": 15,
+   "parent_part_index": 6,
+   "parent_part_id": "hair"
+  },
+  {
+   "part_id": "Part2",
+   "name": "eye 1",
+   "index": 16,
+   "parent_part_index": 7,
+   "parent_part_id": "eyes"
+  },
+  {
+   "part_id": "Part",
+   "name": "eye 1",
+   "index": 17,
+   "parent_part_index": 7,
+   "parent_part_id": "eyes"
+  },
+  {
+   "part_id": "INNERMOUTH",
+   "name": "INNERMOUTH",
+   "index": 18,
+   "parent_part_index": 9,
+   "parent_part_id": "mouth"
+  },
+  {
+   "part_id": "ArtMesh6_Skinning",
+   "name": "side bang 1(Skinning)",
+   "index": 19,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs"
+  },
+  {
+   "part_id": "Part10",
+   "name": "side bang 1(Rotation)",
+   "index": 20,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs"
+  },
+  {
+   "part_id": "ArtMesh4_Skinning",
+   "name": "Sidebang 2 1(Skinning)",
+   "index": 21,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs"
+  },
+  {
+   "part_id": "Part8",
+   "name": "Sidebang 2 1(Rotation)",
+   "index": 22,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs"
+  },
+  {
+   "part_id": "iris2",
+   "name": "iris",
+   "index": 23,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2"
+  },
+  {
+   "part_id": "iris",
+   "name": "iris",
+   "index": 24,
+   "parent_part_index": 17,
+   "parent_part_id": "Part"
+  },
+  {
+   "part_id": "ArtMesh4_Skinning2",
+   "name": "Sidebang 2 1(Skinning)",
+   "index": 25,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning"
+  },
+  {
+   "part_id": "Part9",
+   "name": "Sidebang 2 1(Rotation)",
+   "index": 26,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning"
+  },
+  {
+   "part_id": "pupil3",
+   "name": "pupil",
+   "index": 27,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2"
+  },
+  {
+   "part_id": "pupil",
+   "name": "pupil",
+   "index": 28,
+   "parent_part_index": 24,
+   "parent_part_id": "iris"
+  }
+ ],
+ "deformers": [
+  {
+   "deformer_id": "Rotation4",
+   "index": 0,
+   "kind": "rotation",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": -1,
+   "parent_deformer_id": null,
+   "binding_index": 7,
+   "base_angle": 0.0,
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp61",
+   "index": 1,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 0,
+   "parent_deformer_id": "Rotation4",
+   "binding_index": 8,
+   "grid": {
+    "rows": 17,
+    "columns": 8
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp58",
+   "index": 2,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 1,
+   "parent_deformer_id": "Warp61",
+   "binding_index": 9,
+   "grid": {
+    "rows": 17,
+    "columns": 8
+   },
+   "keyform_window_count": 2
+  },
+  {
+   "deformer_id": "Rotation",
+   "index": 3,
+   "kind": "rotation",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "binding_index": 10,
+   "base_angle": 0.0,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Warp",
+   "index": 4,
+   "kind": "warp",
+   "parent_part_index": 4,
+   "parent_part_id": "neck",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "binding_index": 10,
+   "grid": {
+    "rows": 13,
+    "columns": 8
+   },
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Warp57",
+   "index": 5,
+   "kind": "warp",
+   "parent_part_index": 10,
+   "parent_part_id": "radsign",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "binding_index": 7,
+   "grid": {
+    "rows": 12,
+    "columns": 11
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp59",
+   "index": 6,
+   "kind": "warp",
+   "parent_part_index": 11,
+   "parent_part_id": "Part4",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "binding_index": 7,
+   "grid": {
+    "rows": 13,
+    "columns": 8
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp60",
+   "index": 7,
+   "kind": "warp",
+   "parent_part_index": 12,
+   "parent_part_id": "Part5",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "binding_index": 7,
+   "grid": {
+    "rows": 13,
+    "columns": 8
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp19",
+   "index": 8,
+   "kind": "warp",
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 3,
+   "parent_deformer_id": "Rotation",
+   "binding_index": 6,
+   "grid": {
+    "rows": 19,
+    "columns": 20
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp20",
+   "index": 9,
+   "kind": "warp",
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 3,
+   "parent_deformer_id": "Rotation",
+   "binding_index": 6,
+   "grid": {
+    "rows": 13,
+    "columns": 16
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp25",
+   "index": 10,
+   "kind": "warp",
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 3,
+   "parent_deformer_id": "Rotation",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp33",
+   "index": 11,
+   "kind": "warp",
+   "parent_part_index": -1,
+   "parent_part_id": null,
+   "parent_deformer_index": 3,
+   "parent_deformer_id": "Rotation",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp34",
+   "index": 12,
+   "kind": "warp",
+   "parent_part_index": -1,
+   "parent_part_id": null,
+   "parent_deformer_index": 3,
+   "parent_deformer_id": "Rotation",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp18",
+   "index": 13,
+   "kind": "warp",
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 8,
+   "parent_deformer_id": "Warp19",
+   "binding_index": 6,
+   "grid": {
+    "rows": 18,
+    "columns": 20
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp29",
+   "index": 14,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "binding_index": 6,
+   "grid": {
+    "rows": 5,
+    "columns": 10
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp30",
+   "index": 15,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "binding_index": 6,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp31",
+   "index": 16,
+   "kind": "warp",
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 6
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp38",
+   "index": 17,
+   "kind": "warp",
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "binding_index": 6,
+   "grid": {
+    "rows": 8,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp9",
+   "index": 18,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 14,
+   "parent_deformer_id": "Warp29",
+   "binding_index": 2,
+   "grid": {
+    "rows": 5,
+    "columns": 10
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp10",
+   "index": 19,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 14,
+   "parent_deformer_id": "Warp29",
+   "binding_index": 5,
+   "grid": {
+    "rows": 5,
+    "columns": 10
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp6",
+   "index": 20,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 15,
+   "parent_deformer_id": "Warp30",
+   "binding_index": 11,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp12",
+   "index": 21,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 15,
+   "parent_deformer_id": "Warp30",
+   "binding_index": 11,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp26",
+   "index": 22,
+   "kind": "warp",
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 15,
+   "parent_deformer_id": "Warp30",
+   "binding_index": 6,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp3",
+   "index": 23,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 20,
+   "parent_deformer_id": "Warp6",
+   "binding_index": 3,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp8",
+   "index": 24,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 20,
+   "parent_deformer_id": "Warp6",
+   "binding_index": 0,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp4",
+   "index": 25,
+   "kind": "warp",
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 24,
+   "parent_deformer_id": "Warp8",
+   "binding_index": 3,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp14",
+   "index": 26,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 21,
+   "parent_deformer_id": "Warp12",
+   "binding_index": 4,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp13",
+   "index": 27,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 21,
+   "parent_deformer_id": "Warp12",
+   "binding_index": 0,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp11",
+   "index": 28,
+   "kind": "warp",
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 27,
+   "parent_deformer_id": "Warp13",
+   "binding_index": 4,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp2",
+   "index": 29,
+   "kind": "warp",
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 22,
+   "parent_deformer_id": "Warp26",
+   "binding_index": 11,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp15",
+   "index": 30,
+   "kind": "warp",
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 22,
+   "parent_deformer_id": "Warp26",
+   "binding_index": 11,
+   "grid": {
+    "rows": 7,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp5",
+   "index": 31,
+   "kind": "warp",
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 29,
+   "parent_deformer_id": "Warp2",
+   "binding_index": 3,
+   "grid": {
+    "rows": 3,
+    "columns": 2
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp7",
+   "index": 32,
+   "kind": "warp",
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 31,
+   "parent_deformer_id": "Warp5",
+   "binding_index": 0,
+   "grid": {
+    "rows": 6,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp28",
+   "index": 33,
+   "kind": "warp",
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 32,
+   "parent_deformer_id": "Warp7",
+   "binding_index": 6,
+   "grid": {
+    "rows": 6,
+    "columns": 6
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp16",
+   "index": 34,
+   "kind": "warp",
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 30,
+   "parent_deformer_id": "Warp15",
+   "binding_index": 4,
+   "grid": {
+    "rows": 3,
+    "columns": 2
+   },
+   "keyform_window_count": 6
+  },
+  {
+   "deformer_id": "Warp17",
+   "index": 35,
+   "kind": "warp",
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 34,
+   "parent_deformer_id": "Warp16",
+   "binding_index": 0,
+   "grid": {
+    "rows": 6,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp27",
+   "index": 36,
+   "kind": "warp",
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 35,
+   "parent_deformer_id": "Warp17",
+   "binding_index": 6,
+   "grid": {
+    "rows": 6,
+    "columns": 6
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp32",
+   "index": 37,
+   "kind": "warp",
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 16,
+   "parent_deformer_id": "Warp31",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 6
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp40",
+   "index": 38,
+   "kind": "warp",
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 17,
+   "parent_deformer_id": "Warp38",
+   "binding_index": 1,
+   "grid": {
+    "rows": 8,
+    "columns": 7
+   },
+   "keyform_window_count": 12
+  },
+  {
+   "deformer_id": "Warp41",
+   "index": 39,
+   "kind": "warp",
+   "parent_part_index": 9,
+   "parent_part_id": "mouth",
+   "parent_deformer_index": 17,
+   "parent_deformer_id": "Warp38",
+   "binding_index": 0,
+   "grid": {
+    "rows": 8,
+    "columns": 7
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp42",
+   "index": 40,
+   "kind": "warp",
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 17,
+   "parent_deformer_id": "Warp38",
+   "binding_index": 0,
+   "grid": {
+    "rows": 8,
+    "columns": 7
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp39",
+   "index": 41,
+   "kind": "warp",
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 38,
+   "parent_deformer_id": "Warp40",
+   "binding_index": 6,
+   "grid": {
+    "rows": 8,
+    "columns": 7
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp22",
+   "index": 42,
+   "kind": "warp",
+   "parent_part_index": 6,
+   "parent_part_id": "hair",
+   "parent_deformer_index": 9,
+   "parent_deformer_id": "Warp20",
+   "binding_index": 6,
+   "grid": {
+    "rows": 13,
+    "columns": 16
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp23",
+   "index": 43,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 9,
+   "parent_deformer_id": "Warp20",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp24",
+   "index": 44,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 9,
+   "parent_deformer_id": "Warp20",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp49",
+   "index": 45,
+   "kind": "warp",
+   "parent_part_index": 6,
+   "parent_part_id": "hair",
+   "parent_deformer_index": 42,
+   "parent_deformer_id": "Warp22",
+   "binding_index": 0,
+   "grid": {
+    "rows": 13,
+    "columns": 16
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp35",
+   "index": 46,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 6,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp36",
+   "index": 47,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 12,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Warp43",
+   "index": 48,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp44",
+   "index": 49,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp45",
+   "index": 50,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp46",
+   "index": 51,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 13,
+    "columns": 8
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp47",
+   "index": 52,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 9
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp48",
+   "index": 53,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 11,
+    "columns": 8
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp50",
+   "index": 54,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 8
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp51",
+   "index": 55,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 9
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp52",
+   "index": 56,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 8
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp53",
+   "index": 57,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 7
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp55",
+   "index": 58,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 8,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp56",
+   "index": 59,
+   "kind": "warp",
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 43,
+   "parent_deformer_id": "Warp23",
+   "binding_index": 0,
+   "grid": {
+    "rows": 8,
+    "columns": 6
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation_1_ArtMesh4",
+   "index": 60,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 46,
+   "parent_deformer_id": "Warp35",
+   "binding_index": 13,
+   "base_angle": -166.81373596191406,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_1_ArtMesh5",
+   "index": 61,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 46,
+   "parent_deformer_id": "Warp35",
+   "binding_index": 13,
+   "base_angle": 166.81373596191406,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_2_ArtMesh4",
+   "index": 62,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 60,
+   "parent_deformer_id": "Rotation_1_ArtMesh4",
+   "binding_index": 14,
+   "base_angle": -3.9584503173828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_3_ArtMesh4",
+   "index": 63,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 62,
+   "parent_deformer_id": "Rotation_2_ArtMesh4",
+   "binding_index": 15,
+   "base_angle": -6.8688812255859375,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_4_ArtMesh4",
+   "index": 64,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 63,
+   "parent_deformer_id": "Rotation_3_ArtMesh4",
+   "binding_index": 16,
+   "base_angle": 353.0711975097656,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_5_ArtMesh4",
+   "index": 65,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 64,
+   "parent_deformer_id": "Rotation_4_ArtMesh4",
+   "binding_index": 17,
+   "base_angle": -4.848602294921875,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_6_ArtMesh4",
+   "index": 66,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 65,
+   "parent_deformer_id": "Rotation_5_ArtMesh4",
+   "binding_index": 18,
+   "base_angle": 2.29425048828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_7_ArtMesh4",
+   "index": 67,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 66,
+   "parent_deformer_id": "Rotation_6_ArtMesh4",
+   "binding_index": 19,
+   "base_angle": -352.7686462402344,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_8_ArtMesh4",
+   "index": 68,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 67,
+   "parent_deformer_id": "Rotation_7_ArtMesh4",
+   "binding_index": 20,
+   "base_angle": 4.0986328125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_9_ArtMesh4",
+   "index": 69,
+   "kind": "rotation",
+   "parent_part_index": 22,
+   "parent_part_id": "Part8",
+   "parent_deformer_index": 68,
+   "parent_deformer_id": "Rotation_8_ArtMesh4",
+   "binding_index": 21,
+   "base_angle": 0.666534423828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_2_ArtMesh5",
+   "index": 70,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 61,
+   "parent_deformer_id": "Rotation_1_ArtMesh5",
+   "binding_index": 14,
+   "base_angle": 3.9584503173828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_3_ArtMesh5",
+   "index": 71,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 70,
+   "parent_deformer_id": "Rotation_2_ArtMesh5",
+   "binding_index": 15,
+   "base_angle": 6.8688812255859375,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_4_ArtMesh5",
+   "index": 72,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 71,
+   "parent_deformer_id": "Rotation_3_ArtMesh5",
+   "binding_index": 16,
+   "base_angle": -353.0711975097656,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_5_ArtMesh5",
+   "index": 73,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 72,
+   "parent_deformer_id": "Rotation_4_ArtMesh5",
+   "binding_index": 17,
+   "base_angle": 4.848602294921875,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_6_ArtMesh5",
+   "index": 74,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 73,
+   "parent_deformer_id": "Rotation_5_ArtMesh5",
+   "binding_index": 18,
+   "base_angle": -2.29425048828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_7_ArtMesh5",
+   "index": 75,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 74,
+   "parent_deformer_id": "Rotation_6_ArtMesh5",
+   "binding_index": 19,
+   "base_angle": 352.7686462402344,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_8_ArtMesh5",
+   "index": 76,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 75,
+   "parent_deformer_id": "Rotation_7_ArtMesh5",
+   "binding_index": 20,
+   "base_angle": -4.0986328125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_9_ArtMesh5",
+   "index": 77,
+   "kind": "rotation",
+   "parent_part_index": 26,
+   "parent_part_id": "Part9",
+   "parent_deformer_index": 76,
+   "parent_deformer_id": "Rotation_8_ArtMesh5",
+   "binding_index": 21,
+   "base_angle": -0.666534423828125,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_1_ArtMesh6",
+   "index": 78,
+   "kind": "rotation",
+   "parent_part_index": 20,
+   "parent_part_id": "Part10",
+   "parent_deformer_index": 47,
+   "parent_deformer_id": "Warp36",
+   "binding_index": 22,
+   "base_angle": -163.7737274169922,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_1_ArtMesh7",
+   "index": 79,
+   "kind": "rotation",
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 47,
+   "parent_deformer_id": "Warp36",
+   "binding_index": 22,
+   "base_angle": 163.7737274169922,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_2_ArtMesh6",
+   "index": 80,
+   "kind": "rotation",
+   "parent_part_index": 20,
+   "parent_part_id": "Part10",
+   "parent_deformer_index": 78,
+   "parent_deformer_id": "Rotation_1_ArtMesh6",
+   "binding_index": 23,
+   "base_angle": -11.811264038085938,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_3_ArtMesh6",
+   "index": 81,
+   "kind": "rotation",
+   "parent_part_index": 20,
+   "parent_part_id": "Part10",
+   "parent_deformer_index": 80,
+   "parent_deformer_id": "Rotation_2_ArtMesh6",
+   "binding_index": 24,
+   "base_angle": 341.8484802246094,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_4_ArtMesh6",
+   "index": 82,
+   "kind": "rotation",
+   "parent_part_index": 20,
+   "parent_part_id": "Part10",
+   "parent_deformer_index": 81,
+   "parent_deformer_id": "Rotation_3_ArtMesh6",
+   "binding_index": 25,
+   "base_angle": -8.8677978515625,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_5_ArtMesh6",
+   "index": 83,
+   "kind": "rotation",
+   "parent_part_index": 20,
+   "parent_part_id": "Part10",
+   "parent_deformer_index": 82,
+   "parent_deformer_id": "Rotation_4_ArtMesh6",
+   "binding_index": 26,
+   "base_angle": -1.7479095458984375,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_2_ArtMesh7",
+   "index": 84,
+   "kind": "rotation",
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 79,
+   "parent_deformer_id": "Rotation_1_ArtMesh7",
+   "binding_index": 23,
+   "base_angle": 11.811264038085938,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_3_ArtMesh7",
+   "index": 85,
+   "kind": "rotation",
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 84,
+   "parent_deformer_id": "Rotation_2_ArtMesh7",
+   "binding_index": 24,
+   "base_angle": -341.8484802246094,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_4_ArtMesh7",
+   "index": 86,
+   "kind": "rotation",
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 85,
+   "parent_deformer_id": "Rotation_3_ArtMesh7",
+   "binding_index": 25,
+   "base_angle": 8.8677978515625,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation_5_ArtMesh7",
+   "index": 87,
+   "kind": "rotation",
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 86,
+   "parent_deformer_id": "Rotation_4_ArtMesh7",
+   "binding_index": 26,
+   "base_angle": 1.7479095458984375,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Warp37",
+   "index": 88,
+   "kind": "warp",
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 10,
+   "parent_deformer_id": "Warp25",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp54",
+   "index": 89,
+   "kind": "warp",
+   "parent_part_index": -1,
+   "parent_part_id": null,
+   "parent_deformer_index": 11,
+   "parent_deformer_id": "Warp33",
+   "binding_index": 0,
+   "grid": {
+    "rows": 10,
+    "columns": 12
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Warp21",
+   "index": 90,
+   "kind": "warp",
+   "parent_part_index": 4,
+   "parent_part_id": "neck",
+   "parent_deformer_index": 4,
+   "parent_deformer_id": "Warp",
+   "binding_index": 6,
+   "grid": {
+    "rows": 9,
+    "columns": 6
+   },
+   "keyform_window_count": 9
+  },
+  {
+   "deformer_id": "Rotation2",
+   "index": 91,
+   "kind": "rotation",
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 5,
+   "parent_deformer_id": "Warp57",
+   "binding_index": 27,
+   "base_angle": 0.0,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Rotation3",
+   "index": 92,
+   "kind": "rotation",
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 5,
+   "parent_deformer_id": "Warp57",
+   "binding_index": 28,
+   "base_angle": 0.0,
+   "keyform_window_count": 3
+  },
+  {
+   "deformer_id": "Warp62",
+   "index": 93,
+   "kind": "warp",
+   "parent_part_index": 1,
+   "parent_part_id": "body",
+   "parent_deformer_index": 5,
+   "parent_deformer_id": "Warp57",
+   "binding_index": 0,
+   "grid": {
+    "rows": 14,
+    "columns": 11
+   },
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation5",
+   "index": 94,
+   "kind": "rotation",
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 91,
+   "parent_deformer_id": "Rotation2",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation6",
+   "index": 95,
+   "kind": "rotation",
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 91,
+   "parent_deformer_id": "Rotation2",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation7",
+   "index": 96,
+   "kind": "rotation",
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 91,
+   "parent_deformer_id": "Rotation2",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation8",
+   "index": 97,
+   "kind": "rotation",
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 92,
+   "parent_deformer_id": "Rotation3",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation9",
+   "index": 98,
+   "kind": "rotation",
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 92,
+   "parent_deformer_id": "Rotation3",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  },
+  {
+   "deformer_id": "Rotation10",
+   "index": 99,
+   "kind": "rotation",
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 92,
+   "parent_deformer_id": "Rotation3",
+   "binding_index": 0,
+   "base_angle": 0.0,
+   "keyform_window_count": 1
+  }
+ ],
+ "drawables": [
+  {
+   "drawable_id": "ArtMesh",
+   "index": 0,
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 10,
+   "parent_deformer_id": "Warp25",
+   "vertex_count": 56,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 127
+  },
+  {
+   "drawable_id": "ArtMesh0",
+   "index": 1,
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 88,
+   "parent_deformer_id": "Warp37",
+   "vertex_count": 29,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    -1,
+    -1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    -1,
+    -1,
+    -1
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 126
+  },
+  {
+   "drawable_id": "ArtMesh1",
+   "index": 2,
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 10,
+   "parent_deformer_id": "Warp25",
+   "vertex_count": 50,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 125
+  },
+  {
+   "drawable_id": "ArtMesh2",
+   "index": 3,
+   "parent_part_index": 5,
+   "parent_part_id": "horns",
+   "parent_deformer_index": 88,
+   "parent_deformer_id": "Warp37",
+   "vertex_count": 29,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    -1,
+    -1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    -1,
+    -1,
+    -1
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 124
+  },
+  {
+   "drawable_id": "ArtMesh8",
+   "index": 4,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 54,
+   "parent_deformer_id": "Warp50",
+   "vertex_count": 40,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 110
+  },
+  {
+   "drawable_id": "ArtMesh9",
+   "index": 5,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 55,
+   "parent_deformer_id": "Warp51",
+   "vertex_count": 43,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 109
+  },
+  {
+   "drawable_id": "ArtMesh10",
+   "index": 6,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 56,
+   "parent_deformer_id": "Warp52",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 108
+  },
+  {
+   "drawable_id": "ArtMesh11",
+   "index": 7,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 57,
+   "parent_deformer_id": "Warp53",
+   "vertex_count": 40,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 107
+  },
+  {
+   "drawable_id": "ArtMesh12",
+   "index": 8,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 48,
+   "parent_deformer_id": "Warp43",
+   "vertex_count": 43,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 106
+  },
+  {
+   "drawable_id": "ArtMesh13",
+   "index": 9,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 49,
+   "parent_deformer_id": "Warp44",
+   "vertex_count": 43,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 105
+  },
+  {
+   "drawable_id": "ArtMesh14",
+   "index": 10,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 50,
+   "parent_deformer_id": "Warp45",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 104
+  },
+  {
+   "drawable_id": "ArtMesh15",
+   "index": 11,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 51,
+   "parent_deformer_id": "Warp46",
+   "vertex_count": 43,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 103
+  },
+  {
+   "drawable_id": "bangmid",
+   "index": 12,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 52,
+   "parent_deformer_id": "Warp47",
+   "vertex_count": 46,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 102
+  },
+  {
+   "drawable_id": "ArtMesh16",
+   "index": 13,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 53,
+   "parent_deformer_id": "Warp48",
+   "vertex_count": 43,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 101
+  },
+  {
+   "drawable_id": "ArtMesh17",
+   "index": 14,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 44,
+   "parent_deformer_id": "Warp24",
+   "vertex_count": 72,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 82
+  },
+  {
+   "drawable_id": "ArtMesh18",
+   "index": 15,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 44,
+   "parent_deformer_id": "Warp24",
+   "vertex_count": 90,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 81
+  },
+  {
+   "drawable_id": "ArtMesh3",
+   "index": 16,
+   "parent_part_index": 6,
+   "parent_part_id": "hair",
+   "parent_deformer_index": 45,
+   "parent_deformer_id": "Warp49",
+   "vertex_count": 93,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    -1,
+    -1,
+    -1,
+    -1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 123
+  },
+  {
+   "drawable_id": "ArtMesh21",
+   "index": 17,
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 41,
+   "parent_deformer_id": "Warp39",
+   "vertex_count": 19,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    21
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 27
+  },
+  {
+   "drawable_id": "ArtMesh22",
+   "index": 18,
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 40,
+   "parent_deformer_id": "Warp42",
+   "vertex_count": 17,
+   "keyform_window_count": 12,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    21
+   ],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 26
+  },
+  {
+   "drawable_id": "tongue",
+   "index": 19,
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 41,
+   "parent_deformer_id": "Warp39",
+   "vertex_count": 13,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    21
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 25
+  },
+  {
+   "drawable_id": "ArtMesh23",
+   "index": 20,
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 41,
+   "parent_deformer_id": "Warp39",
+   "vertex_count": 17,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    21
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 24
+  },
+  {
+   "drawable_id": "ArtMesh24",
+   "index": 21,
+   "parent_part_index": 18,
+   "parent_part_id": "INNERMOUTH",
+   "parent_deformer_index": 39,
+   "parent_deformer_id": "Warp41",
+   "vertex_count": 16,
+   "keyform_window_count": 12,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 23
+  },
+  {
+   "drawable_id": "ArtMesh19",
+   "index": 22,
+   "parent_part_index": 9,
+   "parent_part_id": "mouth",
+   "parent_deformer_index": 39,
+   "parent_deformer_id": "Warp41",
+   "vertex_count": 128,
+   "keyform_window_count": 12,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    50
+   ],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 29
+  },
+  {
+   "drawable_id": "ArtMesh20",
+   "index": 23,
+   "parent_part_index": 9,
+   "parent_part_id": "mouth",
+   "parent_deformer_index": 39,
+   "parent_deformer_id": "Warp41",
+   "vertex_count": 138,
+   "keyform_window_count": 12,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    50
+   ],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 28
+  },
+  {
+   "drawable_id": "ArtMesh31",
+   "index": 24,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 53
+  },
+  {
+   "drawable_id": "ArtMesh32",
+   "index": 25,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 52
+  },
+  {
+   "drawable_id": "ArtMesh33",
+   "index": 26,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 51
+  },
+  {
+   "drawable_id": "ArtMesh34",
+   "index": 27,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 50
+  },
+  {
+   "drawable_id": "ArtMesh35",
+   "index": 28,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 49
+  },
+  {
+   "drawable_id": "ArtMesh36",
+   "index": 29,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 48
+  },
+  {
+   "drawable_id": "pupil2",
+   "index": 30,
+   "parent_part_index": 28,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 47
+  },
+  {
+   "drawable_id": "ArtMesh37",
+   "index": 31,
+   "parent_part_index": 24,
+   "parent_part_id": "iris",
+   "parent_deformer_index": 33,
+   "parent_deformer_id": "Warp28",
+   "vertex_count": 24,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 46
+  },
+  {
+   "drawable_id": "ArtMesh38",
+   "index": 32,
+   "parent_part_index": 24,
+   "parent_part_id": "iris",
+   "parent_deformer_index": 32,
+   "parent_deformer_id": "Warp7",
+   "vertex_count": 34,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 45
+  },
+  {
+   "drawable_id": "ArtMesh39",
+   "index": 33,
+   "parent_part_index": 24,
+   "parent_part_id": "iris",
+   "parent_deformer_index": 32,
+   "parent_deformer_id": "Warp7",
+   "vertex_count": 22,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 44
+  },
+  {
+   "drawable_id": "ArtMesh40",
+   "index": 34,
+   "parent_part_index": 24,
+   "parent_part_id": "iris",
+   "parent_deformer_index": 32,
+   "parent_deformer_id": "Warp7",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 43
+  },
+  {
+   "drawable_id": "ArtMesh41",
+   "index": 35,
+   "parent_part_index": 24,
+   "parent_part_id": "iris",
+   "parent_deformer_index": 32,
+   "parent_deformer_id": "Warp7",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    42
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 42
+  },
+  {
+   "drawable_id": "ArtMesh25",
+   "index": 36,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 18,
+   "parent_deformer_id": "Warp9",
+   "vertex_count": 40,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 59
+  },
+  {
+   "drawable_id": "ArtMesh26",
+   "index": 37,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 25,
+   "parent_deformer_id": "Warp4",
+   "vertex_count": 53,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 58
+  },
+  {
+   "drawable_id": "ArtMesh27",
+   "index": 38,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 24,
+   "parent_deformer_id": "Warp8",
+   "vertex_count": 85,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 57
+  },
+  {
+   "drawable_id": "ArtMesh28",
+   "index": 39,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 20,
+   "parent_deformer_id": "Warp6",
+   "vertex_count": 31,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 56
+  },
+  {
+   "drawable_id": "ArtMesh29",
+   "index": 40,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 23,
+   "parent_deformer_id": "Warp3",
+   "vertex_count": 44,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 55
+  },
+  {
+   "drawable_id": "ArtMesh30",
+   "index": 41,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 23,
+   "parent_deformer_id": "Warp3",
+   "vertex_count": 58,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 54
+  },
+  {
+   "drawable_id": "ArtMesh42",
+   "index": 42,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 20,
+   "parent_deformer_id": "Warp6",
+   "vertex_count": 97,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 41
+  },
+  {
+   "drawable_id": "ArtMesh43",
+   "index": 43,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "vertex_count": 49,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 40
+  },
+  {
+   "drawable_id": "ArtMesh44",
+   "index": 44,
+   "parent_part_index": 17,
+   "parent_part_id": "Part",
+   "parent_deformer_index": 20,
+   "parent_deformer_id": "Warp6",
+   "vertex_count": 49,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 39
+  },
+  {
+   "drawable_id": "ArtMesh65",
+   "index": 45,
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 16,
+   "parent_deformer_id": "Warp31",
+   "vertex_count": 39,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 38
+  },
+  {
+   "drawable_id": "ArtMesh66",
+   "index": 46,
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 37,
+   "parent_deformer_id": "Warp32",
+   "vertex_count": 14,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 36
+  },
+  {
+   "drawable_id": "ArtMesh68",
+   "index": 47,
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 16,
+   "parent_deformer_id": "Warp31",
+   "vertex_count": 28,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 35
+  },
+  {
+   "drawable_id": "ArtMesh76",
+   "index": 48,
+   "parent_part_index": 0,
+   "parent_part_id": "head",
+   "parent_deformer_index": 8,
+   "parent_deformer_id": "Warp19",
+   "vertex_count": 109,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 12,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 32
+  },
+  {
+   "drawable_id": "ArtMesh77",
+   "index": 49,
+   "parent_part_index": 0,
+   "parent_part_id": "head",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "vertex_count": 83,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    50
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 31
+  },
+  {
+   "drawable_id": "ArtMesh78",
+   "index": 50,
+   "parent_part_index": 0,
+   "parent_part_id": "head",
+   "parent_deformer_index": 8,
+   "parent_deformer_id": "Warp19",
+   "vertex_count": 370,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 22
+  },
+  {
+   "drawable_id": "ArtMesh79",
+   "index": 51,
+   "parent_part_index": 10,
+   "parent_part_id": "radsign",
+   "parent_deformer_index": 93,
+   "parent_deformer_id": "Warp62",
+   "vertex_count": 69,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 21
+  },
+  {
+   "drawable_id": "radsign2",
+   "index": 52,
+   "parent_part_index": 10,
+   "parent_part_id": "radsign",
+   "parent_deformer_index": 93,
+   "parent_deformer_id": "Warp62",
+   "vertex_count": 72,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 20
+  },
+  {
+   "drawable_id": "base",
+   "index": 53,
+   "parent_part_index": 10,
+   "parent_part_id": "radsign",
+   "parent_deformer_index": 93,
+   "parent_deformer_id": "Warp62",
+   "vertex_count": 80,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 19
+  },
+  {
+   "drawable_id": "ArtMesh80",
+   "index": 54,
+   "parent_part_index": 11,
+   "parent_part_id": "Part4",
+   "parent_deformer_index": 6,
+   "parent_deformer_id": "Warp59",
+   "vertex_count": 239,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 17
+  },
+  {
+   "drawable_id": "ArtMesh81",
+   "index": 55,
+   "parent_part_index": 11,
+   "parent_part_id": "Part4",
+   "parent_deformer_index": 6,
+   "parent_deformer_id": "Warp59",
+   "vertex_count": 160,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 16
+  },
+  {
+   "drawable_id": "ArtMesh82",
+   "index": 56,
+   "parent_part_index": 11,
+   "parent_part_id": "Part4",
+   "parent_deformer_index": 6,
+   "parent_deformer_id": "Warp59",
+   "vertex_count": 310,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 15
+  },
+  {
+   "drawable_id": "ArtMesh83",
+   "index": 57,
+   "parent_part_index": 12,
+   "parent_part_id": "Part5",
+   "parent_deformer_index": 7,
+   "parent_deformer_id": "Warp60",
+   "vertex_count": 231,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 14
+  },
+  {
+   "drawable_id": "ArtMesh84",
+   "index": 58,
+   "parent_part_index": 12,
+   "parent_part_id": "Part5",
+   "parent_deformer_index": 7,
+   "parent_deformer_id": "Warp60",
+   "vertex_count": 160,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 13
+  },
+  {
+   "drawable_id": "ArtMesh85",
+   "index": 59,
+   "parent_part_index": 12,
+   "parent_part_id": "Part5",
+   "parent_deformer_index": 7,
+   "parent_deformer_id": "Warp60",
+   "vertex_count": 200,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 12
+  },
+  {
+   "drawable_id": "ArtMesh86",
+   "index": 60,
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 96,
+   "parent_deformer_id": "Rotation7",
+   "vertex_count": 363,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 11
+  },
+  {
+   "drawable_id": "ArtMesh87",
+   "index": 61,
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 94,
+   "parent_deformer_id": "Rotation5",
+   "vertex_count": 215,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 10
+  },
+  {
+   "drawable_id": "ArtMesh88",
+   "index": 62,
+   "parent_part_index": 13,
+   "parent_part_id": "Part6",
+   "parent_deformer_index": 95,
+   "parent_deformer_id": "Rotation6",
+   "vertex_count": 216,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 9
+  },
+  {
+   "drawable_id": "ArtMesh89",
+   "index": 63,
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 97,
+   "parent_deformer_id": "Rotation8",
+   "vertex_count": 336,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 8
+  },
+  {
+   "drawable_id": "ArtMesh90",
+   "index": 64,
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 98,
+   "parent_deformer_id": "Rotation9",
+   "vertex_count": 213,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 7
+  },
+  {
+   "drawable_id": "ArtMesh91",
+   "index": 65,
+   "parent_part_index": 14,
+   "parent_part_id": "Part7",
+   "parent_deformer_index": 99,
+   "parent_deformer_id": "Rotation10",
+   "vertex_count": 118,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 6
+  },
+  {
+   "drawable_id": "neck2",
+   "index": 66,
+   "parent_part_index": 4,
+   "parent_part_id": "neck",
+   "parent_deformer_index": 4,
+   "parent_deformer_id": "Warp",
+   "vertex_count": 155,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 5
+  },
+  {
+   "drawable_id": "ArtMesh92",
+   "index": 67,
+   "parent_part_index": 4,
+   "parent_part_id": "neck",
+   "parent_deformer_index": 90,
+   "parent_deformer_id": "Warp21",
+   "vertex_count": 250,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    68
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 4
+  },
+  {
+   "drawable_id": "neckcolor",
+   "index": 68,
+   "parent_part_index": 4,
+   "parent_part_id": "neck",
+   "parent_deformer_index": 4,
+   "parent_deformer_id": "Warp",
+   "vertex_count": 245,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 3
+  },
+  {
+   "drawable_id": "ArtMesh93",
+   "index": 69,
+   "parent_part_index": -1,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 12,
+   "parent_deformer_id": "Warp34",
+   "vertex_count": 93,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    70
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 1
+  },
+  {
+   "drawable_id": "ArtMesh94",
+   "index": 70,
+   "parent_part_index": -1,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 89,
+   "parent_deformer_id": "Warp54",
+   "vertex_count": 441,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 0
+  },
+  {
+   "drawable_id": "neckwearup",
+   "index": 71,
+   "parent_part_index": -1,
+   "parent_part_id": "pupil",
+   "parent_deformer_index": 5,
+   "parent_deformer_id": "Warp57",
+   "vertex_count": 25,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 2
+  },
+  {
+   "drawable_id": "ArtMesh64",
+   "index": 72,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 21,
+   "parent_deformer_id": "Warp12",
+   "vertex_count": 49,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 60
+  },
+  {
+   "drawable_id": "ArtMesh63",
+   "index": 73,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 13,
+   "parent_deformer_id": "Warp18",
+   "vertex_count": 49,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 61
+  },
+  {
+   "drawable_id": "ArtMesh62",
+   "index": 74,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 21,
+   "parent_deformer_id": "Warp12",
+   "vertex_count": 97,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 62
+  },
+  {
+   "drawable_id": "ArtMesh61",
+   "index": 75,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2",
+   "parent_deformer_index": 35,
+   "parent_deformer_id": "Warp17",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 63
+  },
+  {
+   "drawable_id": "ArtMesh60",
+   "index": 76,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2",
+   "parent_deformer_index": 35,
+   "parent_deformer_id": "Warp17",
+   "vertex_count": 37,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 64
+  },
+  {
+   "drawable_id": "ArtMesh59",
+   "index": 77,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2",
+   "parent_deformer_index": 35,
+   "parent_deformer_id": "Warp17",
+   "vertex_count": 22,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 65
+  },
+  {
+   "drawable_id": "ArtMesh58",
+   "index": 78,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2",
+   "parent_deformer_index": 35,
+   "parent_deformer_id": "Warp17",
+   "vertex_count": 34,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 66
+  },
+  {
+   "drawable_id": "ArtMesh57",
+   "index": 79,
+   "parent_part_index": 23,
+   "parent_part_id": "iris2",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 24,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 67
+  },
+  {
+   "drawable_id": "pupil4",
+   "index": 80,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 68
+  },
+  {
+   "drawable_id": "ArtMesh56",
+   "index": 81,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 69
+  },
+  {
+   "drawable_id": "ArtMesh55",
+   "index": 82,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 70
+  },
+  {
+   "drawable_id": "ArtMesh54",
+   "index": 83,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 71
+  },
+  {
+   "drawable_id": "ArtMesh53",
+   "index": 84,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 72
+  },
+  {
+   "drawable_id": "ArtMesh52",
+   "index": 85,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 73
+  },
+  {
+   "drawable_id": "ArtMesh51",
+   "index": 86,
+   "parent_part_index": 27,
+   "parent_part_id": "pupil3",
+   "parent_deformer_index": 36,
+   "parent_deformer_id": "Warp27",
+   "vertex_count": 16,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    74
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 74
+  },
+  {
+   "drawable_id": "ArtMesh50",
+   "index": 87,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 26,
+   "parent_deformer_id": "Warp14",
+   "vertex_count": 58,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 75
+  },
+  {
+   "drawable_id": "ArtMesh49",
+   "index": 88,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 26,
+   "parent_deformer_id": "Warp14",
+   "vertex_count": 44,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 76
+  },
+  {
+   "drawable_id": "ArtMesh48",
+   "index": 89,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 21,
+   "parent_deformer_id": "Warp12",
+   "vertex_count": 31,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 77
+  },
+  {
+   "drawable_id": "ArtMesh47",
+   "index": 90,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 27,
+   "parent_deformer_id": "Warp13",
+   "vertex_count": 85,
+   "keyform_window_count": 6,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 78
+  },
+  {
+   "drawable_id": "ArtMesh46",
+   "index": 91,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 28,
+   "parent_deformer_id": "Warp11",
+   "vertex_count": 53,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 79
+  },
+  {
+   "drawable_id": "ArtMesh45",
+   "index": 92,
+   "parent_part_index": 16,
+   "parent_part_id": "Part2",
+   "parent_deformer_index": 19,
+   "parent_deformer_id": "Warp10",
+   "vertex_count": 40,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 80
+  },
+  {
+   "drawable_id": "ArtMesh95",
+   "index": 93,
+   "parent_part_index": 9,
+   "parent_part_id": "mouth",
+   "parent_deformer_index": 39,
+   "parent_deformer_id": "Warp41",
+   "vertex_count": 20,
+   "keyform_window_count": 12,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    50
+   ],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 30
+  },
+  {
+   "drawable_id": "ArtMesh67",
+   "index": 94,
+   "parent_part_index": 8,
+   "parent_part_id": "nose",
+   "parent_deformer_index": 16,
+   "parent_deformer_id": "Warp31",
+   "vertex_count": 73,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [
+    47
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 37
+  },
+  {
+   "drawable_id": "mask",
+   "index": 95,
+   "parent_part_index": 0,
+   "parent_part_id": "head",
+   "parent_deformer_index": 2,
+   "parent_deformer_id": "Warp58",
+   "vertex_count": 26,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 34
+  },
+  {
+   "drawable_id": "ArtMesh96",
+   "index": 96,
+   "parent_part_index": 0,
+   "parent_part_id": "head",
+   "parent_deformer_index": 8,
+   "parent_deformer_id": "Warp19",
+   "vertex_count": 109,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 12,
+   "mask_drawable_indices": [
+    95
+   ],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 33
+  },
+  {
+   "drawable_id": "ArtMesh97",
+   "index": 97,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 60,
+   "parent_deformer_id": "Rotation_1_ArtMesh4",
+   "vertex_count": 30,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 91
+  },
+  {
+   "drawable_id": "ArtMesh98",
+   "index": 98,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 62,
+   "parent_deformer_id": "Rotation_2_ArtMesh4",
+   "vertex_count": 30,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 90
+  },
+  {
+   "drawable_id": "ArtMesh99",
+   "index": 99,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 63,
+   "parent_deformer_id": "Rotation_3_ArtMesh4",
+   "vertex_count": 37,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 89
+  },
+  {
+   "drawable_id": "ArtMesh100",
+   "index": 100,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 64,
+   "parent_deformer_id": "Rotation_4_ArtMesh4",
+   "vertex_count": 46,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 88
+  },
+  {
+   "drawable_id": "ArtMesh101",
+   "index": 101,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 65,
+   "parent_deformer_id": "Rotation_5_ArtMesh4",
+   "vertex_count": 46,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 87
+  },
+  {
+   "drawable_id": "ArtMesh102",
+   "index": 102,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 66,
+   "parent_deformer_id": "Rotation_6_ArtMesh4",
+   "vertex_count": 42,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 86
+  },
+  {
+   "drawable_id": "ArtMesh103",
+   "index": 103,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 67,
+   "parent_deformer_id": "Rotation_7_ArtMesh4",
+   "vertex_count": 31,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 85
+  },
+  {
+   "drawable_id": "ArtMesh104",
+   "index": 104,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 68,
+   "parent_deformer_id": "Rotation_8_ArtMesh4",
+   "vertex_count": 27,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 84
+  },
+  {
+   "drawable_id": "ArtMesh105",
+   "index": 105,
+   "parent_part_index": 21,
+   "parent_part_id": "ArtMesh4_Skinning",
+   "parent_deformer_index": 69,
+   "parent_deformer_id": "Rotation_9_ArtMesh4",
+   "vertex_count": 34,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 83
+  },
+  {
+   "drawable_id": "ArtMesh114",
+   "index": 106,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 77,
+   "parent_deformer_id": "Rotation_9_ArtMesh5",
+   "vertex_count": 34,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 92
+  },
+  {
+   "drawable_id": "ArtMesh113",
+   "index": 107,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 76,
+   "parent_deformer_id": "Rotation_8_ArtMesh5",
+   "vertex_count": 27,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 93
+  },
+  {
+   "drawable_id": "ArtMesh112",
+   "index": 108,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 75,
+   "parent_deformer_id": "Rotation_7_ArtMesh5",
+   "vertex_count": 31,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 94
+  },
+  {
+   "drawable_id": "ArtMesh111",
+   "index": 109,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 74,
+   "parent_deformer_id": "Rotation_6_ArtMesh5",
+   "vertex_count": 42,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 95
+  },
+  {
+   "drawable_id": "ArtMesh110",
+   "index": 110,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 73,
+   "parent_deformer_id": "Rotation_5_ArtMesh5",
+   "vertex_count": 46,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 96
+  },
+  {
+   "drawable_id": "ArtMesh109",
+   "index": 111,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 72,
+   "parent_deformer_id": "Rotation_4_ArtMesh5",
+   "vertex_count": 46,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 97
+  },
+  {
+   "drawable_id": "ArtMesh108",
+   "index": 112,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 71,
+   "parent_deformer_id": "Rotation_3_ArtMesh5",
+   "vertex_count": 37,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 98
+  },
+  {
+   "drawable_id": "ArtMesh107",
+   "index": 113,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 70,
+   "parent_deformer_id": "Rotation_2_ArtMesh5",
+   "vertex_count": 30,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 99
+  },
+  {
+   "drawable_id": "ArtMesh106",
+   "index": 114,
+   "parent_part_index": 25,
+   "parent_part_id": "ArtMesh4_Skinning2",
+   "parent_deformer_index": 61,
+   "parent_deformer_id": "Rotation_1_ArtMesh5",
+   "vertex_count": 30,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 100
+  },
+  {
+   "drawable_id": "ArtMesh115",
+   "index": 115,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 78,
+   "parent_deformer_id": "Rotation_1_ArtMesh6",
+   "vertex_count": 68,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 115
+  },
+  {
+   "drawable_id": "ArtMesh116",
+   "index": 116,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 80,
+   "parent_deformer_id": "Rotation_2_ArtMesh6",
+   "vertex_count": 64,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 114
+  },
+  {
+   "drawable_id": "ArtMesh117",
+   "index": 117,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 81,
+   "parent_deformer_id": "Rotation_3_ArtMesh6",
+   "vertex_count": 55,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 113
+  },
+  {
+   "drawable_id": "ArtMesh118",
+   "index": 118,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 82,
+   "parent_deformer_id": "Rotation_4_ArtMesh6",
+   "vertex_count": 67,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 112
+  },
+  {
+   "drawable_id": "ArtMesh119",
+   "index": 119,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 83,
+   "parent_deformer_id": "Rotation_5_ArtMesh6",
+   "vertex_count": 49,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 111
+  },
+  {
+   "drawable_id": "ArtMesh124",
+   "index": 120,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 87,
+   "parent_deformer_id": "Rotation_5_ArtMesh7",
+   "vertex_count": 49,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 116
+  },
+  {
+   "drawable_id": "ArtMesh123",
+   "index": 121,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 86,
+   "parent_deformer_id": "Rotation_4_ArtMesh7",
+   "vertex_count": 67,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 117
+  },
+  {
+   "drawable_id": "ArtMesh122",
+   "index": 122,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 85,
+   "parent_deformer_id": "Rotation_3_ArtMesh7",
+   "vertex_count": 55,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 118
+  },
+  {
+   "drawable_id": "ArtMesh121",
+   "index": 123,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 84,
+   "parent_deformer_id": "Rotation_2_ArtMesh7",
+   "vertex_count": 64,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 119
+  },
+  {
+   "drawable_id": "ArtMesh120",
+   "index": 124,
+   "parent_part_index": 19,
+   "parent_part_id": "ArtMesh6_Skinning",
+   "parent_deformer_index": 79,
+   "parent_deformer_id": "Rotation_1_ArtMesh7",
+   "vertex_count": 68,
+   "keyform_window_count": 9,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0,
+    500.0
+   ],
+   "render_order_position": 120
+  },
+  {
+   "drawable_id": "ahoge2",
+   "index": 125,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 58,
+   "parent_deformer_id": "Warp55",
+   "vertex_count": 5,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 121
+  },
+  {
+   "drawable_id": "ahoge3",
+   "index": 126,
+   "parent_part_index": 15,
+   "parent_part_id": "bangs",
+   "parent_deformer_index": 59,
+   "parent_deformer_id": "Warp56",
+   "vertex_count": 5,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 122
+  },
+  {
+   "drawable_id": "body2",
+   "index": 127,
+   "parent_part_index": 1,
+   "parent_part_id": "body",
+   "parent_deformer_index": 93,
+   "parent_deformer_id": "Warp62",
+   "vertex_count": 273,
+   "keyform_window_count": 1,
+   "texture_number": 0,
+   "drawable_flag": 4,
+   "mask_drawable_indices": [],
+   "keyform_draw_orders": [
+    500.0
+   ],
+   "render_order_position": 18
+  }
+ ],
+ "parameters": [
+  {
+   "parameter_id": "Param",
+   "index": 0,
+   "name": "eye l p 1",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param2",
+   "index": 1,
+   "name": "eye l p 2",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param3",
+   "index": 2,
+   "name": "eye l p 3",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param5",
+   "index": 3,
+   "name": "eye r p 1",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param6",
+   "index": 4,
+   "name": "eye r p 2",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param7",
+   "index": 5,
+   "name": "eye r p 3",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "ParamEyeLOpen",
+   "index": 6,
+   "name": "EyeL Open",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": 0.0,
+   "max": 1.399999976158142,
+   "default": 1.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 50
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamEyeLSmile",
+   "index": 7,
+   "name": "EyeL Smile",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamEyeROpen",
+   "index": 8,
+   "name": "EyeR Open",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": 0.0,
+   "max": 1.399999976158142,
+   "default": 1.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 50
+    },
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 0
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamEyeRSmile",
+   "index": 9,
+   "name": "EyeR Smile",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamEyeBallX",
+   "index": 10,
+   "name": "Eyeball X",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 10
+    },
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 10
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamEyeBallY",
+   "index": 11,
+   "name": "Eyeball Y",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting1",
+     "weight": 20
+    },
+    {
+     "setting": "PhysicsSetting2",
+     "weight": 20
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBrowLY",
+   "index": 12,
+   "name": "BrowL Y",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBrowLForm",
+   "index": 13,
+   "name": "BrowL Form",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBrowRY",
+   "index": 14,
+   "name": "BrowR Y",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBrowRForm",
+   "index": 15,
+   "name": "BrowR Form",
+   "group_id": "ParamGroup",
+   "group_name": "eyes",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamMouthForm",
+   "index": 16,
+   "name": "Mouth Form",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamMouthOpenY",
+   "index": 17,
+   "name": "Mouth Open",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthX",
+   "index": 18,
+   "name": "MouthX",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthPressLipOpen",
+   "index": 19,
+   "name": "MouthPressLipOpen",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthPucker",
+   "index": 20,
+   "name": "MouthPucker",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthFunnel",
+   "index": 21,
+   "name": "MouthFunnel",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthShrug",
+   "index": 22,
+   "name": "MouthShrug",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "MouthJawOpen",
+   "index": 23,
+   "name": "MouthJawOpen",
+   "group_id": "ParamGroup2",
+   "group_name": "mouth",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "Param4",
+   "index": 24,
+   "name": "head x1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param8",
+   "index": 25,
+   "name": "head x2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param9",
+   "index": 26,
+   "name": "head x3",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param10",
+   "index": 27,
+   "name": "head y1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param11",
+   "index": 28,
+   "name": "head y2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param12",
+   "index": 29,
+   "name": "2head x1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param13",
+   "index": 30,
+   "name": "2head x2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param14",
+   "index": 31,
+   "name": "2head x3",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param15",
+   "index": 32,
+   "name": "2head y1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param16",
+   "index": 33,
+   "name": "2head y2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param18",
+   "index": 34,
+   "name": "body x1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param19",
+   "index": 35,
+   "name": "body x2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param20",
+   "index": 36,
+   "name": "body x3",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param22",
+   "index": 37,
+   "name": "body y1",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param21",
+   "index": 38,
+   "name": "body y2",
+   "group_id": "ParamGroup3",
+   "group_name": "Physics",
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "ParamAngleX",
+   "index": 39,
+   "name": "Angle X",
+   "group_id": "",
+   "group_name": null,
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 0
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamAngleY",
+   "index": 40,
+   "name": "Angle Y",
+   "group_id": "",
+   "group_name": null,
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 100
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamAngleZ",
+   "index": 41,
+   "name": "Angle Z",
+   "group_id": "",
+   "group_name": null,
+   "min": -30.0,
+   "max": 30.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 100
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamCheek",
+   "index": 42,
+   "name": "Cheek",
+   "group_id": "",
+   "group_name": null,
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBodyAngleX",
+   "index": 43,
+   "name": "Body X",
+   "group_id": "",
+   "group_name": null,
+   "min": -10.0,
+   "max": 10.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting9",
+     "weight": 50
+    },
+    {
+     "setting": "PhysicsSetting10",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 50
+    },
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 50
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBodyAngleY",
+   "index": 44,
+   "name": "Body Y",
+   "group_id": "",
+   "group_name": null,
+   "min": -10.0,
+   "max": 10.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting9",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting10",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 50
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamBodyAngleZ",
+   "index": 45,
+   "name": "Body Z",
+   "group_id": "",
+   "group_name": null,
+   "min": -10.0,
+   "max": 10.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting9",
+     "weight": 50
+    },
+    {
+     "setting": "PhysicsSetting10",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 50
+    },
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 50
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "Param17",
+   "index": 46,
+   "name": "hip",
+   "group_id": "",
+   "group_name": null,
+   "min": -10.0,
+   "max": 10.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting9",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param23",
+   "index": 47,
+   "name": "leg up",
+   "group_id": "",
+   "group_name": null,
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting10",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "ParamBreath",
+   "index": 48,
+   "name": "Breath",
+   "group_id": "",
+   "group_name": null,
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [
+    {
+     "setting": "PhysicsSetting3",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting6",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting7",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting8",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting9",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting10",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 0
+    },
+    {
+     "setting": "PhysicsSetting12",
+     "weight": 0
+    }
+   ],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamHairFront",
+   "index": 49,
+   "name": "Hair Move Front",
+   "group_id": "",
+   "group_name": null,
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamHairSide",
+   "index": 50,
+   "name": "Hair Move Side",
+   "group_id": "",
+   "group_name": null,
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "ParamHairBack",
+   "index": 51,
+   "name": "Hair Move Back",
+   "group_id": "",
+   "group_name": null,
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "CheekPuff",
+   "index": 52,
+   "name": "CheekPuff",
+   "group_id": "",
+   "group_name": null,
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "moc3_binding_count": 0,
+   "physics_inputs": [],
+   "physics_outputs": []
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_1_ArtMesh4",
+   "index": 53,
+   "name": "[0]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_2_ArtMesh4",
+   "index": 54,
+   "name": "[1]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_3_ArtMesh4",
+   "index": 55,
+   "name": "[2]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_4_ArtMesh4",
+   "index": 56,
+   "name": "[3]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_5_ArtMesh4",
+   "index": 57,
+   "name": "[4]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_6_ArtMesh4",
+   "index": 58,
+   "name": "[5]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_7_ArtMesh4",
+   "index": 59,
+   "name": "[6]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_8_ArtMesh4",
+   "index": 60,
+   "name": "[7]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_9_ArtMesh4",
+   "index": 61,
+   "name": "[8]Sidebang 2 1",
+   "group_id": "ParamGroup4",
+   "group_name": "Sidebang 2 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_1_ArtMesh6",
+   "index": 62,
+   "name": "[0]side bang 1",
+   "group_id": "ParamGroup5",
+   "group_name": "side bang 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_2_ArtMesh6",
+   "index": 63,
+   "name": "[1]side bang 1",
+   "group_id": "ParamGroup5",
+   "group_name": "side bang 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_3_ArtMesh6",
+   "index": 64,
+   "name": "[2]side bang 1",
+   "group_id": "ParamGroup5",
+   "group_name": "side bang 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_4_ArtMesh6",
+   "index": 65,
+   "name": "[3]side bang 1",
+   "group_id": "ParamGroup5",
+   "group_name": "side bang 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation_5_ArtMesh6",
+   "index": 66,
+   "name": "[4]side bang 1",
+   "group_id": "ParamGroup5",
+   "group_name": "side bang 1",
+   "min": -45.0,
+   "max": 45.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting4",
+     "weight": 100
+    },
+    {
+     "setting": "PhysicsSetting5",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation2",
+   "index": 67,
+   "name": "[0]arm 1 Rotation",
+   "group_id": "ParamGroup6",
+   "group_name": "arm 1 Rotation",
+   "min": -40.0,
+   "max": 40.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 100
+    }
+   ]
+  },
+  {
+   "parameter_id": "Param_Angle_Rotation3",
+   "index": 68,
+   "name": "[0]arm 2 Rotation",
+   "group_id": "ParamGroup7",
+   "group_name": "arm 2 Rotation",
+   "min": -40.0,
+   "max": 40.0,
+   "default": 0.0,
+   "moc3_binding_count": 1,
+   "physics_inputs": [],
+   "physics_outputs": [
+    {
+     "setting": "PhysicsSetting11",
+     "weight": 100
+    }
+   ]
+  }
+ ],
+ "parameter_groups": [
+  {
+   "group_id": "ParamGroup",
+   "name": "eyes",
+   "parameter_ids": [
+    "Param",
+    "Param2",
+    "Param3",
+    "Param5",
+    "Param6",
+    "Param7",
+    "ParamEyeLOpen",
+    "ParamEyeLSmile",
+    "ParamEyeROpen",
+    "ParamEyeRSmile",
+    "ParamEyeBallX",
+    "ParamEyeBallY",
+    "ParamBrowLY",
+    "ParamBrowLForm",
+    "ParamBrowRY",
+    "ParamBrowRForm"
+   ]
+  },
+  {
+   "group_id": "ParamGroup2",
+   "name": "mouth",
+   "parameter_ids": [
+    "ParamMouthForm",
+    "ParamMouthOpenY",
+    "MouthX",
+    "MouthPressLipOpen",
+    "MouthPucker",
+    "MouthFunnel",
+    "MouthShrug",
+    "MouthJawOpen"
+   ]
+  },
+  {
+   "group_id": "ParamGroup3",
+   "name": "Physics",
+   "parameter_ids": [
+    "Param4",
+    "Param8",
+    "Param9",
+    "Param10",
+    "Param11",
+    "Param12",
+    "Param13",
+    "Param14",
+    "Param15",
+    "Param16",
+    "Param18",
+    "Param19",
+    "Param20",
+    "Param22",
+    "Param21"
+   ]
+  },
+  {
+   "group_id": "ParamGroup4",
+   "name": "Sidebang 2 1",
+   "parameter_ids": [
+    "Param_Angle_Rotation_1_ArtMesh4",
+    "Param_Angle_Rotation_2_ArtMesh4",
+    "Param_Angle_Rotation_3_ArtMesh4",
+    "Param_Angle_Rotation_4_ArtMesh4",
+    "Param_Angle_Rotation_5_ArtMesh4",
+    "Param_Angle_Rotation_6_ArtMesh4",
+    "Param_Angle_Rotation_7_ArtMesh4",
+    "Param_Angle_Rotation_8_ArtMesh4",
+    "Param_Angle_Rotation_9_ArtMesh4"
+   ]
+  },
+  {
+   "group_id": "ParamGroup5",
+   "name": "side bang 1",
+   "parameter_ids": [
+    "Param_Angle_Rotation_1_ArtMesh6",
+    "Param_Angle_Rotation_2_ArtMesh6",
+    "Param_Angle_Rotation_3_ArtMesh6",
+    "Param_Angle_Rotation_4_ArtMesh6",
+    "Param_Angle_Rotation_5_ArtMesh6"
+   ]
+  },
+  {
+   "group_id": "ParamGroup6",
+   "name": "arm 1 Rotation",
+   "parameter_ids": [
+    "Param_Angle_Rotation2"
+   ]
+  },
+  {
+   "group_id": "ParamGroup7",
+   "name": "arm 2 Rotation",
+   "parameter_ids": [
+    "Param_Angle_Rotation3"
+   ]
+  },
+  {
+   "group_id": null,
+   "name": "(ungrouped in cdi3)",
+   "parameter_ids": [
+    "ParamAngleX",
+    "ParamAngleY",
+    "ParamAngleZ",
+    "ParamCheek",
+    "ParamBodyAngleX",
+    "ParamBodyAngleY",
+    "ParamBodyAngleZ",
+    "Param17",
+    "Param23",
+    "ParamBreath",
+    "ParamHairFront",
+    "ParamHairSide",
+    "ParamHairBack",
+    "CheekPuff"
+   ]
+  }
+ ],
+ "model3_groups": [
+  {
+   "Target": "Parameter",
+   "Name": "EyeBlink",
+   "Ids": [
+    "ParamEyeLOpen",
+    "ParamEyeROpen"
+   ]
+  },
+  {
+   "Target": "Parameter",
+   "Name": "LipSync",
+   "Ids": []
+  }
+ ],
+ "combined_parameters": [
+  [
+   "ParamMouthForm",
+   "ParamMouthOpenY"
+  ]
+ ],
+ "physics": {
+  "meta": {
+   "PhysicsSettingCount": 12,
+   "TotalInputCount": 48,
+   "TotalOutputCount": 53,
+   "VertexCount": 44,
+   "Fps": 60,
+   "EffectiveForces": {
+    "Gravity": {
+     "X": 0,
+     "Y": -1
+    },
+    "Wind": {
+     "X": 0,
+     "Y": 0
+    }
+   },
+   "PhysicsDictionary": [
+    {
+     "Id": "PhysicsSetting1",
+     "Name": "eye l p"
+    },
+    {
+     "Id": "PhysicsSetting2",
+     "Name": "eye r p"
+    },
+    {
+     "Id": "PhysicsSetting3",
+     "Name": "head x"
+    },
+    {
+     "Id": "PhysicsSetting4",
+     "Name": "sidebangs x"
+    },
+    {
+     "Id": "PhysicsSetting5",
+     "Name": "sidebangs y"
+    },
+    {
+     "Id": "PhysicsSetting6",
+     "Name": "head y"
+    },
+    {
+     "Id": "PhysicsSetting7",
+     "Name": "2head x"
+    },
+    {
+     "Id": "PhysicsSetting8",
+     "Name": "2head y"
+    },
+    {
+     "Id": "PhysicsSetting9",
+     "Name": "hip"
+    },
+    {
+     "Id": "PhysicsSetting10",
+     "Name": "leg up"
+    },
+    {
+     "Id": "PhysicsSetting11",
+     "Name": "arms"
+    },
+    {
+     "Id": "PhysicsSetting12",
+     "Name": "boobs"
+    }
+   ]
+  },
+  "settings": [
+   {
+    "Id": "PhysicsSetting1",
+    "inputs": [
+     [
+      "ParamEyeLOpen",
+      0
+     ],
+     [
+      "ParamEyeROpen",
+      50
+     ],
+     [
+      "ParamEyeBallX",
+      10
+     ],
+     [
+      "ParamEyeBallY",
+      20
+     ]
+    ],
+    "outputs": [
+     [
+      "Param",
+      100
+     ],
+     [
+      "Param2",
+      100
+     ],
+     [
+      "Param3",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting2",
+    "inputs": [
+     [
+      "ParamEyeLOpen",
+      50
+     ],
+     [
+      "ParamEyeROpen",
+      0
+     ],
+     [
+      "ParamEyeBallX",
+      10
+     ],
+     [
+      "ParamEyeBallY",
+      20
+     ]
+    ],
+    "outputs": [
+     [
+      "Param5",
+      100
+     ],
+     [
+      "Param6",
+      100
+     ],
+     [
+      "Param7",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting3",
+    "inputs": [
+     [
+      "ParamAngleX",
+      100
+     ],
+     [
+      "ParamAngleY",
+      0
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param4",
+      100
+     ],
+     [
+      "Param8",
+      100
+     ],
+     [
+      "Param9",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting4",
+    "inputs": [
+     [
+      "ParamAngleX",
+      100
+     ],
+     [
+      "ParamAngleY",
+      0
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param_Angle_Rotation_1_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_2_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_3_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_4_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_5_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_6_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_7_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_8_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_9_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_1_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_2_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_3_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_4_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_5_ArtMesh6",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting5",
+    "inputs": [
+     [
+      "ParamAngleX",
+      0
+     ],
+     [
+      "ParamAngleY",
+      100
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param_Angle_Rotation_1_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_2_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_3_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_4_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_5_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_6_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_7_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_8_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_9_ArtMesh4",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_1_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_2_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_3_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_4_ArtMesh6",
+      100
+     ],
+     [
+      "Param_Angle_Rotation_5_ArtMesh6",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting6",
+    "inputs": [
+     [
+      "ParamAngleX",
+      0
+     ],
+     [
+      "ParamAngleY",
+      100
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param10",
+      100
+     ],
+     [
+      "Param11",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting7",
+    "inputs": [
+     [
+      "ParamAngleX",
+      100
+     ],
+     [
+      "ParamAngleY",
+      0
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param12",
+      100
+     ],
+     [
+      "Param13",
+      100
+     ],
+     [
+      "Param14",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting8",
+    "inputs": [
+     [
+      "ParamAngleX",
+      0
+     ],
+     [
+      "ParamAngleY",
+      100
+     ],
+     [
+      "ParamAngleZ",
+      100
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param15",
+      100
+     ],
+     [
+      "Param16",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting9",
+    "inputs": [
+     [
+      "ParamBodyAngleX",
+      50
+     ],
+     [
+      "ParamBodyAngleY",
+      0
+     ],
+     [
+      "ParamBodyAngleZ",
+      50
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param17",
+      100
+     ]
+    ],
+    "vertex_count": 2
+   },
+   {
+    "Id": "PhysicsSetting10",
+    "inputs": [
+     [
+      "ParamBodyAngleX",
+      100
+     ],
+     [
+      "ParamBodyAngleY",
+      0
+     ],
+     [
+      "ParamBodyAngleZ",
+      0
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param23",
+      100
+     ]
+    ],
+    "vertex_count": 2
+   },
+   {
+    "Id": "PhysicsSetting11",
+    "inputs": [
+     [
+      "ParamBodyAngleX",
+      50
+     ],
+     [
+      "ParamBodyAngleY",
+      0
+     ],
+     [
+      "ParamBodyAngleZ",
+      50
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param_Angle_Rotation2",
+      100
+     ],
+     [
+      "Param_Angle_Rotation3",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   },
+   {
+    "Id": "PhysicsSetting12",
+    "inputs": [
+     [
+      "ParamBodyAngleX",
+      50
+     ],
+     [
+      "ParamBodyAngleY",
+      50
+     ],
+     [
+      "ParamBodyAngleZ",
+      50
+     ],
+     [
+      "ParamBreath",
+      0
+     ]
+    ],
+    "outputs": [
+     [
+      "Param18",
+      100
+     ],
+     [
+      "Param19",
+      100
+     ],
+     [
+      "Param20",
+      100
+     ],
+     [
+      "Param22",
+      100
+     ],
+     [
+      "Param21",
+      100
+     ]
+    ],
+    "vertex_count": 4
+   }
+  ]
+ },
+ "draw_order": {
+  "source": "moc3 draw-order group table (entries 81-87), read with the C2/lumen section map",
+  "group_minimum": 500,
+  "group_maximum": 500,
+  "objects_in_render_order": [
+   {
+    "type": "art_mesh",
+    "index": 70,
+    "drawable_id": "ArtMesh94"
+   },
+   {
+    "type": "art_mesh",
+    "index": 69,
+    "drawable_id": "ArtMesh93"
+   },
+   {
+    "type": "art_mesh",
+    "index": 71,
+    "drawable_id": "neckwearup"
+   },
+   {
+    "type": "art_mesh",
+    "index": 68,
+    "drawable_id": "neckcolor"
+   },
+   {
+    "type": "art_mesh",
+    "index": 67,
+    "drawable_id": "ArtMesh92"
+   },
+   {
+    "type": "art_mesh",
+    "index": 66,
+    "drawable_id": "neck2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 65,
+    "drawable_id": "ArtMesh91"
+   },
+   {
+    "type": "art_mesh",
+    "index": 64,
+    "drawable_id": "ArtMesh90"
+   },
+   {
+    "type": "art_mesh",
+    "index": 63,
+    "drawable_id": "ArtMesh89"
+   },
+   {
+    "type": "art_mesh",
+    "index": 62,
+    "drawable_id": "ArtMesh88"
+   },
+   {
+    "type": "art_mesh",
+    "index": 61,
+    "drawable_id": "ArtMesh87"
+   },
+   {
+    "type": "art_mesh",
+    "index": 60,
+    "drawable_id": "ArtMesh86"
+   },
+   {
+    "type": "art_mesh",
+    "index": 59,
+    "drawable_id": "ArtMesh85"
+   },
+   {
+    "type": "art_mesh",
+    "index": 58,
+    "drawable_id": "ArtMesh84"
+   },
+   {
+    "type": "art_mesh",
+    "index": 57,
+    "drawable_id": "ArtMesh83"
+   },
+   {
+    "type": "art_mesh",
+    "index": 56,
+    "drawable_id": "ArtMesh82"
+   },
+   {
+    "type": "art_mesh",
+    "index": 55,
+    "drawable_id": "ArtMesh81"
+   },
+   {
+    "type": "art_mesh",
+    "index": 54,
+    "drawable_id": "ArtMesh80"
+   },
+   {
+    "type": "art_mesh",
+    "index": 127,
+    "drawable_id": "body2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 53,
+    "drawable_id": "base"
+   },
+   {
+    "type": "art_mesh",
+    "index": 52,
+    "drawable_id": "radsign2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 51,
+    "drawable_id": "ArtMesh79"
+   },
+   {
+    "type": "art_mesh",
+    "index": 50,
+    "drawable_id": "ArtMesh78"
+   },
+   {
+    "type": "art_mesh",
+    "index": 21,
+    "drawable_id": "ArtMesh24"
+   },
+   {
+    "type": "art_mesh",
+    "index": 20,
+    "drawable_id": "ArtMesh23"
+   },
+   {
+    "type": "art_mesh",
+    "index": 19,
+    "drawable_id": "tongue"
+   },
+   {
+    "type": "art_mesh",
+    "index": 18,
+    "drawable_id": "ArtMesh22"
+   },
+   {
+    "type": "art_mesh",
+    "index": 17,
+    "drawable_id": "ArtMesh21"
+   },
+   {
+    "type": "art_mesh",
+    "index": 23,
+    "drawable_id": "ArtMesh20"
+   },
+   {
+    "type": "art_mesh",
+    "index": 22,
+    "drawable_id": "ArtMesh19"
+   },
+   {
+    "type": "art_mesh",
+    "index": 93,
+    "drawable_id": "ArtMesh95"
+   },
+   {
+    "type": "art_mesh",
+    "index": 49,
+    "drawable_id": "ArtMesh77"
+   },
+   {
+    "type": "art_mesh",
+    "index": 48,
+    "drawable_id": "ArtMesh76"
+   },
+   {
+    "type": "art_mesh",
+    "index": 96,
+    "drawable_id": "ArtMesh96"
+   },
+   {
+    "type": "art_mesh",
+    "index": 95,
+    "drawable_id": "mask"
+   },
+   {
+    "type": "art_mesh",
+    "index": 47,
+    "drawable_id": "ArtMesh68"
+   },
+   {
+    "type": "art_mesh",
+    "index": 46,
+    "drawable_id": "ArtMesh66"
+   },
+   {
+    "type": "art_mesh",
+    "index": 94,
+    "drawable_id": "ArtMesh67"
+   },
+   {
+    "type": "art_mesh",
+    "index": 45,
+    "drawable_id": "ArtMesh65"
+   },
+   {
+    "type": "art_mesh",
+    "index": 44,
+    "drawable_id": "ArtMesh44"
+   },
+   {
+    "type": "art_mesh",
+    "index": 43,
+    "drawable_id": "ArtMesh43"
+   },
+   {
+    "type": "art_mesh",
+    "index": 42,
+    "drawable_id": "ArtMesh42"
+   },
+   {
+    "type": "art_mesh",
+    "index": 35,
+    "drawable_id": "ArtMesh41"
+   },
+   {
+    "type": "art_mesh",
+    "index": 34,
+    "drawable_id": "ArtMesh40"
+   },
+   {
+    "type": "art_mesh",
+    "index": 33,
+    "drawable_id": "ArtMesh39"
+   },
+   {
+    "type": "art_mesh",
+    "index": 32,
+    "drawable_id": "ArtMesh38"
+   },
+   {
+    "type": "art_mesh",
+    "index": 31,
+    "drawable_id": "ArtMesh37"
+   },
+   {
+    "type": "art_mesh",
+    "index": 30,
+    "drawable_id": "pupil2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 29,
+    "drawable_id": "ArtMesh36"
+   },
+   {
+    "type": "art_mesh",
+    "index": 28,
+    "drawable_id": "ArtMesh35"
+   },
+   {
+    "type": "art_mesh",
+    "index": 27,
+    "drawable_id": "ArtMesh34"
+   },
+   {
+    "type": "art_mesh",
+    "index": 26,
+    "drawable_id": "ArtMesh33"
+   },
+   {
+    "type": "art_mesh",
+    "index": 25,
+    "drawable_id": "ArtMesh32"
+   },
+   {
+    "type": "art_mesh",
+    "index": 24,
+    "drawable_id": "ArtMesh31"
+   },
+   {
+    "type": "art_mesh",
+    "index": 41,
+    "drawable_id": "ArtMesh30"
+   },
+   {
+    "type": "art_mesh",
+    "index": 40,
+    "drawable_id": "ArtMesh29"
+   },
+   {
+    "type": "art_mesh",
+    "index": 39,
+    "drawable_id": "ArtMesh28"
+   },
+   {
+    "type": "art_mesh",
+    "index": 38,
+    "drawable_id": "ArtMesh27"
+   },
+   {
+    "type": "art_mesh",
+    "index": 37,
+    "drawable_id": "ArtMesh26"
+   },
+   {
+    "type": "art_mesh",
+    "index": 36,
+    "drawable_id": "ArtMesh25"
+   },
+   {
+    "type": "art_mesh",
+    "index": 72,
+    "drawable_id": "ArtMesh64"
+   },
+   {
+    "type": "art_mesh",
+    "index": 73,
+    "drawable_id": "ArtMesh63"
+   },
+   {
+    "type": "art_mesh",
+    "index": 74,
+    "drawable_id": "ArtMesh62"
+   },
+   {
+    "type": "art_mesh",
+    "index": 75,
+    "drawable_id": "ArtMesh61"
+   },
+   {
+    "type": "art_mesh",
+    "index": 76,
+    "drawable_id": "ArtMesh60"
+   },
+   {
+    "type": "art_mesh",
+    "index": 77,
+    "drawable_id": "ArtMesh59"
+   },
+   {
+    "type": "art_mesh",
+    "index": 78,
+    "drawable_id": "ArtMesh58"
+   },
+   {
+    "type": "art_mesh",
+    "index": 79,
+    "drawable_id": "ArtMesh57"
+   },
+   {
+    "type": "art_mesh",
+    "index": 80,
+    "drawable_id": "pupil4"
+   },
+   {
+    "type": "art_mesh",
+    "index": 81,
+    "drawable_id": "ArtMesh56"
+   },
+   {
+    "type": "art_mesh",
+    "index": 82,
+    "drawable_id": "ArtMesh55"
+   },
+   {
+    "type": "art_mesh",
+    "index": 83,
+    "drawable_id": "ArtMesh54"
+   },
+   {
+    "type": "art_mesh",
+    "index": 84,
+    "drawable_id": "ArtMesh53"
+   },
+   {
+    "type": "art_mesh",
+    "index": 85,
+    "drawable_id": "ArtMesh52"
+   },
+   {
+    "type": "art_mesh",
+    "index": 86,
+    "drawable_id": "ArtMesh51"
+   },
+   {
+    "type": "art_mesh",
+    "index": 87,
+    "drawable_id": "ArtMesh50"
+   },
+   {
+    "type": "art_mesh",
+    "index": 88,
+    "drawable_id": "ArtMesh49"
+   },
+   {
+    "type": "art_mesh",
+    "index": 89,
+    "drawable_id": "ArtMesh48"
+   },
+   {
+    "type": "art_mesh",
+    "index": 90,
+    "drawable_id": "ArtMesh47"
+   },
+   {
+    "type": "art_mesh",
+    "index": 91,
+    "drawable_id": "ArtMesh46"
+   },
+   {
+    "type": "art_mesh",
+    "index": 92,
+    "drawable_id": "ArtMesh45"
+   },
+   {
+    "type": "art_mesh",
+    "index": 15,
+    "drawable_id": "ArtMesh18"
+   },
+   {
+    "type": "art_mesh",
+    "index": 14,
+    "drawable_id": "ArtMesh17"
+   },
+   {
+    "type": "art_mesh",
+    "index": 105,
+    "drawable_id": "ArtMesh105"
+   },
+   {
+    "type": "art_mesh",
+    "index": 104,
+    "drawable_id": "ArtMesh104"
+   },
+   {
+    "type": "art_mesh",
+    "index": 103,
+    "drawable_id": "ArtMesh103"
+   },
+   {
+    "type": "art_mesh",
+    "index": 102,
+    "drawable_id": "ArtMesh102"
+   },
+   {
+    "type": "art_mesh",
+    "index": 101,
+    "drawable_id": "ArtMesh101"
+   },
+   {
+    "type": "art_mesh",
+    "index": 100,
+    "drawable_id": "ArtMesh100"
+   },
+   {
+    "type": "art_mesh",
+    "index": 99,
+    "drawable_id": "ArtMesh99"
+   },
+   {
+    "type": "art_mesh",
+    "index": 98,
+    "drawable_id": "ArtMesh98"
+   },
+   {
+    "type": "art_mesh",
+    "index": 97,
+    "drawable_id": "ArtMesh97"
+   },
+   {
+    "type": "art_mesh",
+    "index": 106,
+    "drawable_id": "ArtMesh114"
+   },
+   {
+    "type": "art_mesh",
+    "index": 107,
+    "drawable_id": "ArtMesh113"
+   },
+   {
+    "type": "art_mesh",
+    "index": 108,
+    "drawable_id": "ArtMesh112"
+   },
+   {
+    "type": "art_mesh",
+    "index": 109,
+    "drawable_id": "ArtMesh111"
+   },
+   {
+    "type": "art_mesh",
+    "index": 110,
+    "drawable_id": "ArtMesh110"
+   },
+   {
+    "type": "art_mesh",
+    "index": 111,
+    "drawable_id": "ArtMesh109"
+   },
+   {
+    "type": "art_mesh",
+    "index": 112,
+    "drawable_id": "ArtMesh108"
+   },
+   {
+    "type": "art_mesh",
+    "index": 113,
+    "drawable_id": "ArtMesh107"
+   },
+   {
+    "type": "art_mesh",
+    "index": 114,
+    "drawable_id": "ArtMesh106"
+   },
+   {
+    "type": "art_mesh",
+    "index": 13,
+    "drawable_id": "ArtMesh16"
+   },
+   {
+    "type": "art_mesh",
+    "index": 12,
+    "drawable_id": "bangmid"
+   },
+   {
+    "type": "art_mesh",
+    "index": 11,
+    "drawable_id": "ArtMesh15"
+   },
+   {
+    "type": "art_mesh",
+    "index": 10,
+    "drawable_id": "ArtMesh14"
+   },
+   {
+    "type": "art_mesh",
+    "index": 9,
+    "drawable_id": "ArtMesh13"
+   },
+   {
+    "type": "art_mesh",
+    "index": 8,
+    "drawable_id": "ArtMesh12"
+   },
+   {
+    "type": "art_mesh",
+    "index": 7,
+    "drawable_id": "ArtMesh11"
+   },
+   {
+    "type": "art_mesh",
+    "index": 6,
+    "drawable_id": "ArtMesh10"
+   },
+   {
+    "type": "art_mesh",
+    "index": 5,
+    "drawable_id": "ArtMesh9"
+   },
+   {
+    "type": "art_mesh",
+    "index": 4,
+    "drawable_id": "ArtMesh8"
+   },
+   {
+    "type": "art_mesh",
+    "index": 119,
+    "drawable_id": "ArtMesh119"
+   },
+   {
+    "type": "art_mesh",
+    "index": 118,
+    "drawable_id": "ArtMesh118"
+   },
+   {
+    "type": "art_mesh",
+    "index": 117,
+    "drawable_id": "ArtMesh117"
+   },
+   {
+    "type": "art_mesh",
+    "index": 116,
+    "drawable_id": "ArtMesh116"
+   },
+   {
+    "type": "art_mesh",
+    "index": 115,
+    "drawable_id": "ArtMesh115"
+   },
+   {
+    "type": "art_mesh",
+    "index": 120,
+    "drawable_id": "ArtMesh124"
+   },
+   {
+    "type": "art_mesh",
+    "index": 121,
+    "drawable_id": "ArtMesh123"
+   },
+   {
+    "type": "art_mesh",
+    "index": 122,
+    "drawable_id": "ArtMesh122"
+   },
+   {
+    "type": "art_mesh",
+    "index": 123,
+    "drawable_id": "ArtMesh121"
+   },
+   {
+    "type": "art_mesh",
+    "index": 124,
+    "drawable_id": "ArtMesh120"
+   },
+   {
+    "type": "art_mesh",
+    "index": 125,
+    "drawable_id": "ahoge2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 126,
+    "drawable_id": "ahoge3"
+   },
+   {
+    "type": "art_mesh",
+    "index": 16,
+    "drawable_id": "ArtMesh3"
+   },
+   {
+    "type": "art_mesh",
+    "index": 3,
+    "drawable_id": "ArtMesh2"
+   },
+   {
+    "type": "art_mesh",
+    "index": 2,
+    "drawable_id": "ArtMesh1"
+   },
+   {
+    "type": "art_mesh",
+    "index": 1,
+    "drawable_id": "ArtMesh0"
+   },
+   {
+    "type": "art_mesh",
+    "index": 0,
+    "drawable_id": "ArtMesh"
+   }
+  ],
+  "note": "Every drawable's keyform draw-order scalar is 500.0 (measured, all 471 windowed mesh keyforms); the ORDER is the group object list, not the scalar."
+ },
+ "field_mapping": [
+  {
+   "packet_field": "parts[]",
+   "c6_target": "extraction-to-build-spec/1 part_inventory[] + part-spec/1 parts[]",
+   "evidence": "measured (moc3 part id table entry 3 + cdi3 Parts; the two agree exactly)"
+  },
+  {
+   "packet_field": "drawables[]",
+   "c6_target": "part_inventory[] entries (kind=face/body/hair by parent part — consumer-assigned, not in packet)",
+   "evidence": "measured (moc3 drawable id table entry 33, parent part entry 39, parent deformer entry 40, vertex counts entry 43, masks entries 47/48/80)"
+  },
+  {
+   "packet_field": "deformers[]",
+   "c6_target": "no C6 counterpart — the Live2D-class equivalent of anchors[] (named pivots/carriers)",
+   "evidence": "measured (entries 11/15/16/17; warp grid rows/cols entries 23/24; rotation base angles entry 28)"
+  },
+  {
+   "packet_field": "parameters[]",
+   "c6_target": "face_panel (names/ranges carried; Fac_ namespace does not apply — Cubism ids carried as-is)",
+   "evidence": "measured (moc3 entries 50-53 + cdi3 names/groups)"
+  },
+  {
+   "packet_field": "draw_order",
+   "c6_target": "part_inventory[].draw_order / part-spec/1 parts[].draw_order (declared total order)",
+   "evidence": "measured (moc3 entries 81-87; render_order_position per drawable)"
+  },
+  {
+   "packet_field": "psd_source.layers_top_to_bottom",
+   "c6_target": "part-spec/1 parts[].source_locator (layer path per part)",
+   "evidence": "measured at PSD level; the per-part PSD-layer→drawable correspondence is a GAP (below), not a field"
+  },
+  {
+   "packet_field": "physics",
+   "c6_target": "physics_summary (extended: full setting input/output mapping, C1 skill §7 shape)",
+   "evidence": "measured (physics3.json full parse)"
+  },
+  {
+   "packet_field": "canvas",
+   "c6_target": "part-spec/1 grid{}",
+   "evidence": "measured (moc3 canvas entry 1 == PSD canvas 3000x5500)"
+  }
+ ],
+ "gaps": [
+  {
+   "field": "parts[].pivot (part-spec/1 pivot {x,y,space})",
+   "gap": "moc3 carries no per-part pivot point; rotation deformer keyform origins exist per keyform (entries 63/64) but are deformer data, not part pivots. NOT supplied — a creation lane authors pivots natively (C1 skill §3)."
+  },
+  {
+   "field": "psd_layer -> drawable correspondence",
+   "gap": "No artefact field links a PSD layer to a moc3 drawable: PSD construction names (157 records) and drawable ids (ArtMesh…/bangmid/tongue/pupil2…) share only a few names. Correspondence is derived-by-name where names match, unproven elsewhere. NOT asserted in this packet."
+  },
+  {
+   "field": "palette (part-spec/1 palette_ref / build-spec palette_materials)",
+   "gap": "Colour lives in the single 8192x8192 texture atlas; no palette list exists in any artefact. palette_anchor is therefore NOT declared — a C6 verifier would name PALETTE_ANCHOR_ABSENT, correctly."
+  },
+  {
+   "field": "parts[].seam_margin_px (part-spec/1)",
+   "gap": "Under-overlap completion margins are an authoring property of the PSD artwork; no artefact measures them. NOT supplied."
+  },
+  {
+   "field": "keyforms total",
+   "gap": "Count-table keyform table sizes (warp 638 / art-mesh 744 / rotation 108) do not reconcile with per-item keyform window sums (354 / 471 / 108) under the lumen/C2 section map; rotation reconciles exactly, warp and mesh do not. Both figures are carried in counts_verified.keyforms; the total is NOT asserted."
+  },
+  {
+   "field": "per-parameter keyform grids (which keyforms of a drawable belong to which parameter combination)",
+   "gap": "Derivable in principle from the binding tables (entries 56/57, 72-77), but the estate C2 reader does not publish it and this lane's window read does not reconstruct the grid assignment. Named, not improvised."
+  },
+  {
+   "field": "expressions / motions",
+   "gap": "None shipped (model3 expressions [] and motions [] — measured absence, not missing data). A creation hand-off lists them as to-author, per C1 skill §8."
+  }
+ ],
+ "hash_binding": {
+  "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, UTF-8) of the instance minus hash_binding (W-5 style, as C6)",
+  "spec_hash": "a5f4fe401fb7bbf1763c8763fb2605406e44f749d0511853e7ef4ae582dc0bee"
+ }
+}

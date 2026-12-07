@@ -1,0 +1,92 @@
+{
+ "format": "part-spec/1",
+ "spec_version": 1,
+ "subject": {
+  "name": "fixture-character",
+  "medium_class": "pixel",
+  "origin_lane": "c6-fixture",
+  "content_label": "sfw"
+ },
+ "provenance": {
+  "source_locator": "c6 fixture — hand-authored schema control, no source art",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+ },
+ "grid": {
+  "canvas_px": [
+   128,
+   128
+  ],
+  "space": "canvas px, origin top-left, pivot space = part-local px offset from canvas origin"
+ },
+ "palette_ref": {
+  "locator": "fixture palette-of-record",
+  "colours": [
+   "#1a1a2e",
+   "#e8c39e",
+   "#7a1f2b"
+  ]
+ },
+ "proportion_ref": {
+  "locator": "fixture keeper",
+  "basis": "head = 1/6 of canvas height"
+ },
+ "parts": [
+  {
+   "part_id": "hair-back",
+   "source_locator": "layer:hair_back",
+   "pivot": {
+    "x": 64,
+    "y": 20,
+    "space": "canvas px"
+   },
+   "seam_margin_px": 4,
+   "draw_order": 0,
+   "palette_colours": [
+    "#7a1f2b"
+   ],
+   "proportion": "falls to 0.45 of height",
+   "swap_group": "hair",
+   "variants": [
+    "hair-back-short"
+   ]
+  },
+  {
+   "part_id": "head",
+   "source_locator": "layer:head",
+   "pivot": {
+    "x": 64,
+    "y": 28,
+    "space": "canvas px"
+   },
+   "seam_margin_px": 3,
+   "draw_order": 1,
+   "palette_colours": [
+    "#e8c39e"
+   ],
+   "proportion": "1/6 of height",
+   "swap_group": null,
+   "variants": []
+  },
+  {
+   "part_id": "hair-front",
+   "source_locator": "layer:hair_front",
+   "pivot": {
+    "x": 64,
+    "y": 20,
+    "space": "canvas px"
+   },
+   "seam_margin_px": 4,
+   "draw_order": 2,
+   "palette_colours": [
+    "#7a1f2b"
+   ],
+   "proportion": "fringe to brow line",
+   "swap_group": "hair",
+   "variants": []
+  }
+ ],
+ "hash_binding": {
+  "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, UTF-8) of the instance minus hash_binding (W-5 style)",
+  "spec_hash": "49080ca83fdca9e47e26802b16ca4ab9399eb8f118cbff838b4cb282f5d17f60"
+ }
+}
