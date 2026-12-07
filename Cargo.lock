@@ -10096,6 +10096,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-atlas"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-author"
 version = "0.6.0"
 dependencies = [
