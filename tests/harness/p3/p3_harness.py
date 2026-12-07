@@ -151,10 +151,11 @@ def main():
                  "writer-scaffold", "voice-check", "sfx-list"}
     check("registry version (3.0.0 at P3; 4.0.0 at P4; 5.0.0 since P5)",
           reg["version"] == "5.0.0")
-    # Count re-pinned 57 -> 72 by Lane F (2026-12-07): the registry
-    # grew by the 7 T7 tools and the 8 interaction define faces.
-    check("registry holds 72 tools (57 at P5, +7 T7, +8 Lane F defines)",
-          len(reg["tools"]) == 72,
+    # Expected total pinned from the census of record
+    # (Lane A verification, 2026-12-07; Lane F faces, 2026-12-07): 76 tools /
+    # 10 namespaces. Re-pin only against a fresh census.
+    check("registry holds 76 tools (25 at P3, +11 in P4, +21 in P5, +7 T7, +4 Lane F spec faces, +8 Lane F defines)",
+          len(reg["tools"]) == 76,
           f"got {len(reg['tools'])}")
     check("all 12 P3 tools registered", new_tools <= names,
           f"missing {new_tools - names}")

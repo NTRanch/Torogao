@@ -1,0 +1,112 @@
+[
+  {
+    "args": {
+      "volume": 2
+    },
+    "command_id": "cmd_play_chime",
+    "type": "command",
+    "via": "node:n_start"
+  },
+  {
+    "data": {
+      "note_text": "synthetic note",
+      "weight": 1
+    },
+    "node_id": "n_start",
+    "slot_id": "s_note",
+    "type": "payload",
+    "type_id": "scene_note"
+  },
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "idle",
+      "sub_states": []
+    },
+    "character_id": "char_ada",
+    "node_id": "n_start",
+    "speaker": "char_ada",
+    "text": "Synthetic greeting line one.",
+    "type": "node"
+  },
+  {
+    "choice_id": "c_warm",
+    "node_id": "n_start",
+    "points": 3,
+    "points_character": "char_ada",
+    "points_total": 3,
+    "target_node": "n_gate",
+    "text": "Synthetic warm reply.",
+    "type": "choice"
+  },
+  {
+    "data": {
+      "location_id": "synthetic_gatehouse"
+    },
+    "node_id": "n_gate",
+    "slot_id": "s_loc",
+    "type": "payload",
+    "type_id": "location_ref"
+  },
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "wave",
+      "sub_states": []
+    },
+    "character_id": "char_bryn",
+    "node_id": "n_gate",
+    "speaker": "char_bryn",
+    "text": "Synthetic gate line.",
+    "type": "node"
+  },
+  {
+    "mission_id": "msn_warm",
+    "type": "mission_complete"
+  },
+  {
+    "args": {
+      "reason": "synthetic"
+    },
+    "command_id": "cmd_open_gate",
+    "type": "command",
+    "via": "mission:msn_warm"
+  },
+  {
+    "choice_id": "c_gated",
+    "node_id": "n_gate",
+    "points": 1,
+    "points_character": "char_bryn",
+    "points_total": 1,
+    "target_node": "n_end_a",
+    "text": "Synthetic gated reply.",
+    "type": "choice"
+  },
+  {
+    "args": {},
+    "command_id": "cmd_open_gate",
+    "type": "command",
+    "via": "node:n_end_a"
+  },
+  {
+    "anim": {
+      "pose_index": 2,
+      "state": "smile",
+      "sub_states": []
+    },
+    "character_id": "char_ada",
+    "node_id": "n_end_a",
+    "speaker": "char_ada",
+    "text": "Synthetic ending line A.",
+    "type": "node"
+  },
+  {
+    "node_id": "n_end_a",
+    "points": {
+      "char_ada": 3,
+      "char_bryn": 1
+    },
+    "reason": "end_node",
+    "type": "end"
+  }
+]

@@ -376,6 +376,109 @@
       ]
     },
     {
+      "id": "tool.battle_evaluate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "battle_evaluate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "battle_evaluate document {document} [frame rows {frame_rows}]",
+        "battle_evaluate document {document}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "frame_rows",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.battle_table_validate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "battle_table_validate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "battle_table_validate [buffs {buffs}] document {document} [frame rows {frame_rows}] [skills {skills}]",
+        "battle_table_validate document {document}"
+      ],
+      "slots": [
+        {
+          "name": "buffs",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "frame_rows",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "skills",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.conversation_graph_validate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "conversation_graph_validate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "conversation_graph_validate document {document}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.conversation_graph_walk",
+      "target": {
+        "kind": "registry-tool",
+        "name": "conversation_graph_walk"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "conversation_graph_walk document {document} script {script}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "script",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "tool.create-character",
       "target": {
         "kind": "registry-tool",

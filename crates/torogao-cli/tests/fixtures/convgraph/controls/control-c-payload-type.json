@@ -1,0 +1,237 @@
+{
+  "channel": "face_to_face",
+  "characters": [
+    {
+      "character_id": "char_ada"
+    },
+    {
+      "character_id": "char_bryn"
+    }
+  ],
+  "commands_declared": [
+    "cmd_play_chime",
+    "cmd_open_gate"
+  ],
+  "entry_node": "n_start",
+  "graph_id": "synthetic-control-payload-type",
+  "initial_flags": [],
+  "missions": [
+    {
+      "mission_id": "msn_warm",
+      "on_complete": [
+        {
+          "args": {
+            "reason": "synthetic"
+          },
+          "command_id": "cmd_open_gate"
+        }
+      ],
+      "predicate_id": "pred_ada_warm"
+    }
+  ],
+  "nodes": [
+    {
+      "anim": {
+        "pose_index": 0,
+        "state": "idle",
+        "sub_states": []
+      },
+      "character_id": "char_ada",
+      "choices": [
+        {
+          "choice_id": "c_warm",
+          "points": 3,
+          "target_node": "n_gate",
+          "text": {
+            "en": "Synthetic warm reply."
+          }
+        },
+        {
+          "choice_id": "c_plain",
+          "points": 0,
+          "target_node": "n_plain",
+          "text": {
+            "en": "Synthetic plain reply."
+          }
+        }
+      ],
+      "node_id": "n_start",
+      "on_enter": [
+        {
+          "args": {
+            "volume": 2
+          },
+          "command_id": "cmd_play_chime"
+        }
+      ],
+      "payloads": [
+        {
+          "data": {
+            "note_text": "synthetic note",
+            "weight": 1
+          },
+          "slot_id": "s_note",
+          "type_id": "type_never_declared"
+        }
+      ],
+      "text": {
+        "en": "Synthetic greeting line one.",
+        "fr": "Ligne synthetique un."
+      }
+    },
+    {
+      "anim": {
+        "pose_index": 1,
+        "state": "idle",
+        "sub_states": [
+          "blink"
+        ]
+      },
+      "character_id": "char_ada",
+      "choices": [
+        {
+          "choice_id": "c_onward",
+          "points": 0,
+          "target_node": "n_gate",
+          "text": {
+            "en": "Synthetic onward reply."
+          }
+        }
+      ],
+      "node_id": "n_plain",
+      "text": {
+        "en": "Synthetic aside line."
+      }
+    },
+    {
+      "anim": {
+        "pose_index": 0,
+        "state": "wave",
+        "sub_states": []
+      },
+      "character_id": "char_bryn",
+      "choices": [
+        {
+          "choice_id": "c_gated",
+          "points": 1,
+          "requirement": "pred_ada_warm",
+          "target_node": "n_end_a",
+          "text": {
+            "en": "Synthetic gated reply."
+          }
+        },
+        {
+          "choice_id": "c_open",
+          "points": 0,
+          "target_node": "n_end_b",
+          "text": {
+            "en": "Synthetic open reply."
+          }
+        }
+      ],
+      "node_id": "n_gate",
+      "payloads": [
+        {
+          "data": {
+            "location_id": "synthetic_gatehouse"
+          },
+          "slot_id": "s_loc",
+          "type_id": "location_ref"
+        }
+      ],
+      "set_flags": [
+        "gate_open"
+      ],
+      "text": {
+        "en": "Synthetic gate line."
+      }
+    },
+    {
+      "anim": {
+        "pose_index": 2,
+        "state": "smile",
+        "sub_states": []
+      },
+      "character_id": "char_ada",
+      "choices": [],
+      "is_end": true,
+      "node_id": "n_end_a",
+      "on_enter": [
+        {
+          "args": {},
+          "command_id": "cmd_open_gate"
+        }
+      ],
+      "text": {
+        "en": "Synthetic ending line A."
+      }
+    },
+    {
+      "anim": {
+        "pose_index": 0,
+        "state": "idle",
+        "sub_states": []
+      },
+      "character_id": "char_bryn",
+      "choices": [],
+      "is_end": true,
+      "node_id": "n_end_b",
+      "text": {
+        "en": "Synthetic ending line B."
+      }
+    }
+  ],
+  "payload_types": [
+    {
+      "fields": [
+        {
+          "kind": "string",
+          "name": "note_text"
+        },
+        {
+          "kind": "int",
+          "name": "weight"
+        }
+      ],
+      "type_id": "scene_note"
+    },
+    {
+      "fields": [
+        {
+          "kind": "string",
+          "name": "location_id"
+        }
+      ],
+      "type_id": "location_ref"
+    }
+  ],
+  "predicates": [
+    {
+      "expr": {
+        "lhs": {
+          "points": "char_ada"
+        },
+        "op": "ge",
+        "rhs": 3
+      },
+      "predicate_id": "pred_ada_warm"
+    },
+    {
+      "expr": {
+        "name": "gate_open",
+        "op": "flag"
+      },
+      "predicate_id": "pred_gate_open"
+    }
+  ],
+  "scheduled_events": [
+    {
+      "event_id": "evt_bell",
+      "one_shot": true,
+      "schedule_key": "synthetic-bell-slot",
+      "target_node": "n_gate"
+    }
+  ],
+  "schema": "conversation-graph/1",
+  "spec_version": "1.0"
+}

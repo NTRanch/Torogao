@@ -178,7 +178,10 @@ mod tests {
     #[test]
     fn tool_definitions_cover_the_registry_with_baseline_hints() {
         let tools = registry::list_tools();
-        assert_eq!(tools.len(), 72);
+        // Coverage is equality with the registry's own list;
+        // the count derives from the live registry, never a
+        // pinned literal (post-cure discipline, 2026-12-07).
+        assert_eq!(tools.len(), crate::registry_data::TOOL_META.len());
         for tool in &tools {
             let definition = tool_definition(tool);
             assert_eq!(definition.name.as_ref(), tool.name);

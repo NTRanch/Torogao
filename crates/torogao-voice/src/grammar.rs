@@ -17,7 +17,7 @@ pub const GRAMMAR_VERSION: &str = "torogao-voice-grammar/1";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Target {
-    /// One of the 57 registry tools, called through
+    /// One of the registry tools, called through
     /// `torogao_cli::registry::call_tool`.
     RegistryTool {
         /// The registry tool name.

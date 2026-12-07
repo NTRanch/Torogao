@@ -1,0 +1,11 @@
+{
+  "language": "en",
+  "steps": [
+    {
+      "fire_event": "evt_bell"
+    },
+    {
+      "choose": 1
+    }
+  ]
+}
