@@ -549,6 +549,42 @@ pub fn build(
     // profile is a property of the approximation, not of the
     // fit (record §4 amendment).
     let clearance = measure_clearance(&verts, body);
+    // Per-shell floor (builder census fix, 2026-12-06;
+    // BIND-REPORT-AREOLA section 8, root fix (ii)): the
+    // fit floor is judged per shell at sub-shell corners,
+    // not by the merged-soup M0 alone -- M0 read Prima's
+    // areola groove +0.8..+4.4 mm clear where the
+    // volumetric truth was -1.2..-7.2 mm, and the Torso
+    // boundary-loop triplet feasible while they sat
+    // -18.7..-23.0 mm inside the Torso volume. The gate's
+    // per-vertex floor is the worse of the M0 reading and
+    // the arbitrated per-shell census reading, and an
+    // arbitrated-inside vertex fails the gate outright,
+    // naming its shell.
+    let clearance = {
+        let grid = SoupGrid::build(body);
+        let shells = shell_set(body);
+        let tri_shell = tri_shell_map(body, &shells);
+        let (per_shell, flips, flip_worst) =
+            arbitrated_census(&grid, body, &shells, &tri_shell, &verts);
+        if flips > 0 {
+            let (w, name) = flip_worst.unwrap();
+            return Err(GwbError::new(
+                "GWB-FIT",
+                format!(
+                    "clearance gate: {flips} vertex(es) volumetrically inside shell \
+                     `{name}` under winding+parity arbitration (worst {w:.4} m) that \
+                     the closest-triangle measures read clear -- bind-position \
+                     penetration (builder census fix, 2026-12-06)"
+                ),
+            ));
+        }
+        clearance
+            .iter()
+            .zip(per_shell.iter())
+            .map(|(m0, ps)| m0.min(ps.signed_m))
+            .collect::<Vec<f64>>()
+    };
     let mut panel_clearance: Vec<PanelClearance> = Vec::new();
     for (pi, panel) in draft.panels.iter().enumerate() {
         let mut pc = PanelClearance::default();
@@ -1026,6 +1062,1663 @@ fn strip_mins(rows: &[Vec<[f32; 3]>], wrap: bool, body: &BodySurface) -> (f64, f
 /// of that ring's span. Panel indices are rebuilt with
 /// the loft's own triangulation rule, re-applying the
 /// recorded outward-flip decision per panel.
+
+// ---------------------------------------------------------------------
+// CORRIDOR BAND — the per-shell (G4) fit-tranche cure.
+//
+// The strip ladder refines against the merged-soup signed
+// measure (M0): the closest body triangle overall, signed by
+// that triangle's local normal. The G4 gate reads per-shell
+// (per_shell_clearance): inside a shell is a volumetric fact
+// (closest-signed negative AND winding number over one half).
+// The two measures diverge on the estate's split factory
+// shells — a strip can be M0-clean and still carry densified
+// samples inside a shell (Prima's blouse Torso band: present
+// at bind, pose-invariant, vertex census clean — a static
+// mesh-resolution sag of flat chords against a faceted
+// shell, spans whose merged-soup snap target is the wrong
+// patch of the shell the sheet rides on, and sub-shells
+// protruding through the riding shell's offset surface).
+//
+// This pass runs after the ladder, per strip, on the ladder's
+// chosen sheet, and is judged throughout by the gate's own
+// per-shell census. A sheet that already passes is returned
+// untouched — the pass is a no-op wherever the gate passes,
+// so garments without the defect build byte-identically.
+// A failing sheet is repaired in two phases:
+//
+// 1. Subdivision on the builder's own placement. Rounds
+//    of uniform row halving, inserted rows placed by the
+//    builder's own M0 snap (the ladder's placement, whose
+//    vertices are M0-feasible by construction — they sit
+//    on the ladder's offset surface at the interpolated
+//    clearance), censused per round under the gate's
+//    per-shell measure. The best censused sheet is kept
+//    and handed to phase 2. (Column gaps are never split:
+//    the loft rebuild requires uniform row lengths across
+//    the panel's shared rings; along-ring failures are
+//    phase 2's to lift.)
+//
+// 2. Three-stage polish. Stage A polishes the
+//    per-shell census alone: every negative sample
+//    displaces its support vertices along the
+//    implicated shell's outward normal at the sample's
+//    closest point, by the measured deficit plus a
+//    small margin, damped (with a slack target above
+//    the bar, so stage B has room to work). Stage B
+//    then lifts the vertices stage A left under the
+//    builder's M0 floor, each lift sample-preserving:
+//    it lands only where the vertex and every sample
+//    it supports stay per-shell clear, along the wedge
+//    bisector, the M0 normal, or the iterated-
+//    projection target, with cross-neighbour patch
+//    lifts for vertices that cannot move alone, and
+//    blame-driven row splits when a vertex's blockers
+//    sit a row-gap away. Stage C slides the vertices
+//    still under the floor along their local span
+//    direction to their own best M0 reading -- the
+//    facet plane shadow is a band across the span, and
+//    the slide is how a vertex leaves it; stage A
+//    re-cleans the samples the slides break. The
+//    stages cycle until a sheet passes both measures,
+//    or the cycle budget ends. Inserted
+//    vertices are freely movable; the loft's original
+//    ring vertices move only when a negative sample's
+//    support is entirely ring vertices — a ring edge
+//    whose own chord cuts the shell, whose midpoint no
+//    inserted vertex can influence — and those ring
+//    moves are written back to the shared vertex list,
+//    so the neighbouring strips and the panel outline
+//    see one geometry. Blame-driven row splits resume a
+//    stalled stage A with fresh movable vertices.
+//    Iterations are bounded and the best sheet seen is
+//    kept.
+//
+// Adoption requires the repaired sheet to pass BOTH of
+// the builder's gates as the builder applies them: the
+// per-shell census outright (G4), and every vertex over
+// the M0 floor (the GWB-FIT clearance gate). Otherwise
+// the ladder sheet stands — reported,
+// never worsened, the builder's standing discipline.
+// ---------------------------------------------------------------------
+
+const BAND_MAX_ROUNDS: usize = 6;
+const BAND_MAX_ROWS: usize = 257;
+const BAND_AB_CYCLES: usize = 10;
+const BAND_STAGE_A: usize = 48;
+const BAND_WEDGE_M: f64 = 0.0015;
+const BAND_TARGET_M: f64 = 0.0004;
+const BAND_B_SPLITS: usize = 3;
+const BAND_GUARD_MARGIN_M: f64 = 0.0002;
+const BAND_SPLIT_CYCLES: usize = 3;
+const BAND_COHERENCE_M: f64 = 0.008;
+const BAND_MARGIN_M: f64 = 0.0001;
+const BAND_DAMPING: f64 = 0.8;
+
+struct BandCtx {
+    grid: SoupGrid,
+    shells: ShellSet,
+    tri_shell: Vec<u32>,
+}
+
+impl BandCtx {
+    fn build(body: &BodySurface) -> BandCtx {
+        let shells = shell_set(body);
+        let tri_shell = tri_shell_map(body, &shells);
+        BandCtx {
+            grid: SoupGrid::build(body),
+            shells,
+            tri_shell,
+        }
+    }
+}
+
+fn band_debug() -> bool {
+    std::env::var_os("GWB_BAND_DEBUG").is_some()
+}
+
+fn band_vsub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn band_vcross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// One densified sample of a sheet: its position and its
+/// SUPPORT — the sheet vertices the sample's position is
+/// a function of (a vertex sample: itself; an edge
+/// midpoint: the edge's two endpoints; a centroid: the
+/// triangle's three vertices). Push-out displaces exactly
+/// the support: moving every support vertex by a vector
+/// moves the sample by the same vector.
+struct BandSample {
+    pt: [f32; 3],
+    support: Vec<(usize, usize)>,
+}
+
+/// The densified sample set of a sheet (rows of points),
+/// the gate's own set: every interior vertex, plus each
+/// triangle's three edge midpoints and centroid.
+fn band_sheet_samples(sheet: &[Vec<[f32; 3]>], wrap: bool) -> Vec<BandSample> {
+    let f = |p: [f32; 3]| [p[0] as f64, p[1] as f64, p[2] as f64];
+    let g = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
+    let mut samples: Vec<BandSample> = Vec::new();
+    if sheet.len() > 2 {
+        for (r, row) in sheet.iter().enumerate().skip(1).take(sheet.len() - 2) {
+            for (c, p) in row.iter().enumerate() {
+                samples.push(BandSample {
+                    pt: *p,
+                    support: vec![(r, c)],
+                });
+            }
+        }
+    }
+    for k in 0..sheet.len() - 1 {
+        let (ra, rb) = (&sheet[k], &sheet[k + 1]);
+        let cnt = ra.len();
+        let top_i = if wrap { cnt } else { cnt - 1 };
+        for i in 0..top_i {
+            let i2 = (i + 1) % cnt;
+            let quad = [
+                ((k, i), f(ra[i])),
+                ((k, i2), f(ra[i2])),
+                ((k + 1, i2), f(rb[i2])),
+                ((k + 1, i), f(rb[i])),
+            ];
+            for tri in [[0, 1, 2], [0, 2, 3]] {
+                let (p, q, r) = (
+                    quad[tri[0]].1,
+                    quad[tri[1]].1,
+                    quad[tri[2]].1,
+                );
+                let (vp, vq, vr) = (quad[tri[0]].0, quad[tri[1]].0, quad[tri[2]].0);
+                let mid = |a: [f64; 3], b: [f64; 3]| {
+                    [
+                        (a[0] + b[0]) / 2.0,
+                        (a[1] + b[1]) / 2.0,
+                        (a[2] + b[2]) / 2.0,
+                    ]
+                };
+                samples.push(BandSample {
+                    pt: g(mid(p, q)),
+                    support: vec![vp, vq],
+                });
+                samples.push(BandSample {
+                    pt: g(mid(q, r)),
+                    support: vec![vq, vr],
+                });
+                samples.push(BandSample {
+                    pt: g(mid(r, p)),
+                    support: vec![vr, vp],
+                });
+                samples.push(BandSample {
+                    pt: g([
+                        (p[0] + q[0] + r[0]) / 3.0,
+                        (p[1] + q[1] + r[1]) / 3.0,
+                        (p[2] + q[2] + r[2]) / 3.0,
+                    ]),
+                    support: vec![vp, vq, vr],
+                });
+            }
+        }
+    }
+    samples
+}
+
+/// Per-sample per-shell readings over a sheet: (signed
+/// clearance, implicated shell when negative).
+fn band_census_full(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    sheet: &[Vec<[f32; 3]>],
+    wrap: bool,
+) -> (Vec<BandSample>, Vec<(f64, Option<usize>)>) {
+    let samples = band_sheet_samples(sheet, wrap);
+    let points: Vec<[f32; 3]> = samples.iter().map(|s| s.pt).collect();
+    let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &points, false)
+        .iter()
+        .map(|r| (r.signed_m, r.shell))
+        .collect();
+    (samples, readings)
+}
+
+/// Worst per-shell reading over a sheet's densified
+/// samples: (worst signed clearance, negative count).
+fn band_worst(readings: &[(f64, Option<usize>)]) -> (f64, usize) {
+    let mut worst = f64::MAX;
+    let mut negatives = 0usize;
+    for r in readings {
+        if r.0 < worst {
+            worst = r.0;
+        }
+        if r.0 < 0.0 {
+            negatives += 1;
+        }
+    }
+    (worst, negatives)
+}
+
+/// Signed clearance of `p` against ONE shell, with that
+/// shell's closest hit: the per-shell semantics of
+/// per_shell_clearance restricted to shell `s` — the grid
+/// walk considers only the shell's triangles; the sign is
+/// the closest triangle's local sign, corrected by the
+/// shell's winding number when the point reads inside.
+fn band_shell_clearance(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    s: usize,
+    p: [f64; 3],
+) -> (f64, Option<(u32, [f64; 3])>) {
+    let grid = &ctx.grid;
+    let mut best: (f64, u32, [f64; 3]) = (f64::MAX, 0, [0.0; 3]);
+    let consider = |ti: u32, best: &mut (f64, u32, [f64; 3])| {
+        let q = point_triangle_closest(p, SoupGrid::tri_pts(body, ti)).0;
+        let d = band_vsub(q, p);
+        let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if d2 < best.0 {
+            *best = (d2, ti, q);
+        }
+    };
+    for &ti in &grid.large {
+        if ctx.tri_shell[ti as usize] as usize == s {
+            consider(ti, &mut best);
+        }
+    }
+    let key = |p: [f64; 3]| -> (i64, i64, i64) {
+        (
+            (p[0] / grid.cell).floor() as i64,
+            (p[1] / grid.cell).floor() as i64,
+            (p[2] / grid.cell).floor() as i64,
+        )
+    };
+    let c0 = key(p);
+    let mut seen: std::collections::HashSet<(i64, i64, i64)> =
+        std::collections::HashSet::new();
+    let mut ring = 0i64;
+    loop {
+        for dx in -ring..=ring {
+            for dy in -ring..=ring {
+                for dz in -ring..=ring {
+                    if dx.abs().max(dy.abs()).max(dz.abs()) != ring {
+                        continue;
+                    }
+                    let ck = (c0.0 + dx, c0.1 + dy, c0.2 + dz);
+                    if !seen.insert(ck) {
+                        continue;
+                    }
+                    if let Some(tris) = grid.grid.get(&ck) {
+                        for &ti in tris {
+                            if ctx.tri_shell[ti as usize] as usize == s {
+                                consider(ti, &mut best);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let radius = (ring as f64 + 1.0) * grid.cell;
+        let settled = best.0 <= radius * radius;
+        let outside = (0..3).any(|a| p[a] - radius > grid.hi[a]);
+        if settled || (outside && best.0 < f64::MAX) || ring > 4096 {
+            break;
+        }
+        ring += 1;
+    }
+    if best.0 == f64::MAX {
+        // The shell has no triangles near the point (or none
+        // at all in the grid): direct search over its range.
+        let (start, count) = ctx.shells.ranges[s];
+        for ti in (start / 3)..((start + count) / 3) {
+            consider(ti as u32, &mut best);
+        }
+    }
+    if best.0 == f64::MAX {
+        return (f64::MAX, None);
+    }
+    let d = best.0.sqrt();
+    let signed = signed_from(body, p, best);
+    if signed < 0.0 && shell_winding(body, &ctx.shells, s, p) > 0.5 {
+        (signed, Some((best.1, best.2)))
+    } else {
+        (d, Some((best.1, best.2)))
+    }
+}
+
+
+/// A point's governing shell: the shell it rides closest
+/// to, with its per-shell clearance against it. Shells are
+/// tried in bounding-box-distance order and skipped once
+/// the box distance exceeds the best clearance found (a
+/// shell cannot govern from farther than the incumbent).
+fn band_governing(ctx: &BandCtx, body: &BodySurface, p: [f32; 3]) -> (usize, f64) {
+    let pf = [p[0] as f64, p[1] as f64, p[2] as f64];
+    let box_dist = |s: usize| -> f64 {
+        let mut d2 = 0.0f64;
+        for a in 0..3 {
+            let lo = ctx.shells.lo[s][a];
+            let hi = ctx.shells.hi[s][a];
+            let dd = if pf[a] < lo {
+                lo - pf[a]
+            } else if pf[a] > hi {
+                pf[a] - hi
+            } else {
+                0.0
+            };
+            d2 += dd * dd;
+        }
+        d2.sqrt()
+    };
+    let mut order: Vec<usize> = (0..ctx.shells.ranges.len()).collect();
+    order.sort_by(|&a, &b| {
+        box_dist(a)
+            .partial_cmp(&box_dist(b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut best: (usize, f64) = (0, f64::MAX);
+    for s in order {
+        if box_dist(s) > best.1 {
+            break;
+        }
+        let (sd, _) = band_shell_clearance(ctx, body, s, pf);
+        if sd < best.1 {
+            best = (s, sd);
+        }
+    }
+    best
+}
+
+/// The builder's own merged-soup reading of one point
+/// (the measure of the builder's GWB-FIT clearance gate,
+/// which binds every panel vertex at the ladder floor).
+fn band_m0(body: &BodySurface, p: [f32; 3]) -> ClearanceSample {
+    measure_signed_clearance(&[p], body).into_iter().next().unwrap()
+}
+
+
+
+/// Blame assignment: every row gap adjacent to a negative
+/// sample's vertices is marked for splitting. (Column gaps
+/// are never split: the loft rebuild requires uniform row
+/// lengths across the panel's shared rings, so along-ring
+/// resolution is the ladder's own column count; failures
+/// that run along the ring are cured by the polish lifting
+/// the inserted rows' vertices over them.)
+fn band_blame(
+    samples: &[BandSample],
+    readings: &[(f64, Option<usize>)],
+    nrows: usize,
+) -> Vec<bool> {
+    let mut row_blame: Vec<bool> = vec![false; nrows - 1];
+    for (sample, reading) in samples.iter().zip(readings.iter()) {
+        if reading.0 >= 0.0 {
+            continue;
+        }
+        for &(r, _) in sample.support.iter() {
+            if r > 0 {
+                row_blame[r - 1] = true;
+            }
+            if r + 1 < nrows {
+                row_blame[r] = true;
+            }
+        }
+    }
+    row_blame
+}
+
+/// Place `raw` on the merged-soup offset surface at
+/// clearance `tau`: the builder's own snap (the ladder's
+/// placement), whose vertices are M0-feasible by
+/// construction — they sit on the same offset surface
+/// the ladder commits, at the interpolated clearance.
+fn band_snap_m0(body: &BodySurface, raw: [f32; 3], tau: f64) -> [f32; 3] {
+    let smp = band_m0(body, raw);
+    let n = smp.normal;
+    let ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if ln <= 0.0 {
+        return raw;
+    }
+    [
+        (smp.closest[0] + n[0] / ln * tau) as f32,
+        (smp.closest[1] + n[1] / ln * tau) as f32,
+        (smp.closest[2] + n[2] / ln * tau) as f32,
+    ]
+}
+
+/// Iterated projection of a point onto the M0-feasible
+/// set (signed clearance >= floor + margin): snap,
+/// re-measure, snap again. One snap escapes the closest
+/// facet's plane shadow only to land in a neighbour
+/// facet's; the iteration walks the corner where the
+/// shadows meet. Bounded; returns the last point
+/// reached (feasible whenever the iteration settles).
+fn band_project_m0(body: &BodySurface, p: [f32; 3]) -> [f32; 3] {
+    let mut cur = p;
+    for _ in 0..12 {
+        let s = band_m0(body, cur);
+        if s.signed_m >= STRIP_SAMPLE_FLOOR_M + BAND_MARGIN_M {
+            break;
+        }
+        cur = band_snap_m0(body, cur, STRIP_SAMPLE_FLOOR_M + BAND_MARGIN_M);
+    }
+    cur
+}
+
+/// Insert one M0-placed row into every marked row
+/// gap. Returns (rows, governing data, parent flags).
+fn band_insert_rows(
+    body: &BodySurface,
+    rows: &[Vec<[f32; 3]>],
+    fixed: &[Vec<bool>],
+    gaps: &[bool],
+) -> (Vec<Vec<[f32; 3]>>, Vec<Vec<bool>>) {
+    let nrows = rows.len();
+    let ncols = rows[0].len();
+    // M0 clearances of every row point (the placement's
+    // interpolation anchors).
+    let row_clear: Vec<Vec<f64>> = rows
+        .iter()
+        .map(|r| {
+            measure_signed_clearance(r, body)
+                .iter()
+                .map(|s| s.signed_m)
+                .collect()
+        })
+        .collect();
+    let added = gaps.iter().filter(|&&b| b).count();
+    let mut new_rows: Vec<Vec<[f32; 3]>> = Vec::with_capacity(nrows + added);
+    let mut new_fixed: Vec<Vec<bool>> = Vec::with_capacity(nrows + added);
+    for k in 0..nrows {
+        new_rows.push(rows[k].clone());
+        new_fixed.push(fixed[k].clone());
+        if k + 1 < nrows && gaps[k] {
+            let mut mid: Vec<[f32; 3]> = Vec::with_capacity(ncols);
+            for j in 0..ncols {
+                let (a, b) = (rows[k][j], rows[k + 1][j]);
+                let raw = [
+                    (a[0] + b[0]) / 2.0,
+                    (a[1] + b[1]) / 2.0,
+                    (a[2] + b[2]) / 2.0,
+                ];
+                let tau = (row_clear[k][j] + row_clear[k + 1][j]) / 2.0;
+                mid.push(band_snap_m0(body, raw, tau));
+            }
+            new_rows.push(mid);
+            new_fixed.push(vec![false; ncols]);
+        }
+    }
+    (new_rows, new_fixed)
+}
+
+/// Apply accumulated displacements to the sheet. For
+/// PINNED vertices (the set stage B has lifted to M0
+/// feasibility in this polish call) an M0 guard binds:
+/// no step may push a pinned vertex that currently
+/// meets the builder's M0 floor under it, nor worsen a
+/// pinned one already under. The guard is a first-order
+/// estimate from the iteration's exact M0 snapshot
+/// (signed distance plus the displacement's component
+/// along the closest triangle's normal); the snapshot
+/// is re-measured exactly every iteration and adoption
+/// re-verifies exactly, so an estimate that lies is
+/// caught one iteration later and treated as bad from
+/// then on. Without the guard, stage A's per-shell
+/// requests re-break the valley vertices stage B just
+/// lifted, every cycle (measured: a 30-vertex plateau
+/// with ~60 vertices churning per cycle). Movable
+/// vertices take the largest guarded scale; a fixed
+/// (ring) vertex's move must additionally verify
+/// per-shell before it lands, since a moved ring vertex
+/// is read by every consumer of the ring.
+fn band_apply_disp(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    rows: &mut [Vec<[f32; 3]>],
+    fixed: &[Vec<bool>],
+    disp: &std::collections::HashMap<(usize, usize), [f64; 3]>,
+    m0_snap: &[Vec<ClearanceSample>],
+    pinned: &std::collections::HashSet<(usize, usize)>,
+) {
+    let guard = |cur: &ClearanceSample, d: &[f64; 3], scale: f64| -> bool {
+        let est = cur.signed_m
+            + (d[0] * cur.normal[0]
+                + d[1] * cur.normal[1]
+                + d[2] * cur.normal[2])
+                * scale;
+        // A feasibility margin on top of the floor: the
+        // estimate is first-order, and in the faceted
+        // valley its error is the whole game — a step
+        // the estimate calls exactly-feasible lands
+        // under the floor when the closest triangle
+        // switches mid-step.
+        est >= STRIP_SAMPLE_FLOOR_M + BAND_GUARD_MARGIN_M
+            || (cur.signed_m < STRIP_SAMPLE_FLOOR_M && est >= cur.signed_m)
+    };
+    for ((r, c), d) in disp {
+        let cur = rows[*r][*c];
+        let cur_m0 = &m0_snap[*r][*c];
+        // The guard binds only pinned vertices (stage
+        // B's lifted set): the polish's other moves must
+        // stay free, since the bust band's sample cure
+        // routes through positions that are temporarily
+        // M0-bad — stage B repairs those afterwards. What
+        // the guard forbids is the measured churn: stage
+        // A re-breaking the vertices stage B already
+        // lifted, cycle after cycle.
+        let guarded = pinned.contains(&(*r, *c));
+        let mut scale = 1.0f64;
+        while scale > 0.0625 {
+            if !guarded || guard(cur_m0, d, scale) {
+                let cand = [
+                    (cur[0] as f64 + d[0] * scale) as f32,
+                    (cur[1] as f64 + d[1] * scale) as f32,
+                    (cur[2] as f64 + d[2] * scale) as f32,
+                ];
+                if !fixed[*r][*c] {
+                    rows[*r][*c] = cand;
+                    break;
+                }
+                let readings = shell_census(
+                    &ctx.grid,
+                    body,
+                    &ctx.shells,
+                    &ctx.tri_shell,
+                    &[cand],
+                    false,
+                );
+                if readings[0].signed_m >= 0.0 {
+                    rows[*r][*c] = cand;
+                    break;
+                }
+            }
+            scale *= 0.5;
+        }
+    }
+}
+
+/// Stage B of the polish: lift every vertex under the
+/// builder's M0 floor along its wedge exit direction,
+/// by the deficit plus the margin, damped. A lift is
+/// SAMPLE-PRESERVING: a step lands only where the vertex
+/// itself stays per-shell clear AND every densified
+/// sample the vertex supports stays per-shell clear —
+/// stage A's census is never traded away for M0 (the
+/// un-preserved alternation measured divergent: stage
+/// B's lifts broke 64 samples stage A could not
+/// re-clean). Returns how many vertices were lifted.
+fn band_m0_lift(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    rows: &mut [Vec<[f32; 3]>],
+    samples: &[BandSample],
+    wrap: bool,
+) -> (usize, Vec<(usize, usize)>, Vec<(usize, usize)>) {
+    // Vertex -> the samples it supports (recomputed
+    // points below use the CURRENT sheet, so the map
+    // stays valid as lifts land).
+    let mut vert_samples: std::collections::HashMap<(usize, usize), Vec<usize>> =
+        std::collections::HashMap::new();
+    for (i, s) in samples.iter().enumerate() {
+        for v in &s.support {
+            vert_samples.entry(*v).or_default().push(i);
+        }
+    }
+    let flat: Vec<[f32; 3]> = rows.iter().flat_map(|r| r.iter().copied()).collect();
+    let m0 = measure_signed_clearance(&flat, body);
+    let ncols = rows[0].len();
+    let mut lifted = 0usize;
+    let mut lifted_verts: Vec<(usize, usize)> = Vec::new();
+    let mut stuck: Vec<(usize, usize)> = Vec::new();
+    for (idx, s) in m0.iter().enumerate() {
+        if s.signed_m >= STRIP_SAMPLE_FLOOR_M {
+            continue;
+        }
+        let (r, c) = (idx / ncols, idx % ncols);
+        let cur = rows[r][c];
+        let mag =
+            (STRIP_SAMPLE_FLOOR_M - s.signed_m + BAND_MARGIN_M) * BAND_DAMPING;
+        // Direction: the summed outward normals of
+        // every shell whose clearance at the vertex is
+        // within BAND_WEDGE_M of the floor. At a crease
+        // wedge (the bust band, where the nipple shells
+        // protrude through the torso's offset surface)
+        // the exit is the binding shells' bisector:
+        // either shell's normal alone points across the
+        // wedge into the other shell, and the per-shell
+        // verification below refuses it at every scale.
+        let p64 = [cur[0] as f64, cur[1] as f64, cur[2] as f64];
+        let mut n = [0.0f64; 3];
+        for sh in 0..ctx.shells.ranges.len() {
+            let (dsh, hit) = band_shell_clearance(ctx, body, sh, p64);
+            if dsh < STRIP_SAMPLE_FLOOR_M + BAND_WEDGE_M {
+                if let Some((ti, _)) = hit {
+                    let t = SoupGrid::tri_pts(body, ti);
+                    let tn = band_vcross(band_vsub(t[1], t[0]), band_vsub(t[2], t[0]));
+                    n[0] += tn[0];
+                    n[1] += tn[1];
+                    n[2] += tn[2];
+                }
+            }
+        }
+        let mut ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        if ln <= 0.0 {
+            n = s.normal;
+            ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if ln <= 0.0 {
+                continue;
+            }
+        }
+        let d = [n[0] / ln * mag, n[1] / ln * mag, n[2] / ln * mag];
+        // Second direction: the M0 closest triangle's own
+        // normal — the direction that moves the M0
+        // reading itself at full rate, for vertices whose
+        // wedge is one-sided.
+        let ln2 = (s.normal[0] * s.normal[0]
+            + s.normal[1] * s.normal[1]
+            + s.normal[2] * s.normal[2])
+            .sqrt();
+        let d2 = if ln2 > 0.0 {
+            [
+                s.normal[0] / ln2 * mag,
+                s.normal[1] / ln2 * mag,
+                s.normal[2] / ln2 * mag,
+            ]
+        } else {
+            d
+        };
+        // First direction: the iterated-projection
+        // target -- a point that is M0-feasible by
+        // construction, reached along whatever curved
+        // path escapes the facet shadows. The step
+        // toward it is not est-gated (the path is not
+        // first-order in any one facet's normal); the
+        // per-shell and sample checks below are its
+        // gate, and the halving ladder walks the vertex
+        // along the straight segment to the target as
+        // far as the samples allow, pass by pass.
+        let tgt = band_project_m0(body, cur);
+        let d0 = [
+            tgt[0] as f64 - cur[0] as f64,
+            tgt[1] as f64 - cur[1] as f64,
+            tgt[2] as f64 - cur[2] as f64,
+        ];
+        let mut landed = false;
+        let mut blocker: Option<([f32; 3], f64, Option<usize>)> = None;
+        for (dir, use_est) in [(d0, false), (d, true), (d2, true)] {
+            let mut scale = 1.0f64;
+            while scale > 0.0625 {
+                // The lift must actually progress: the
+                // candidate's estimated M0 (first-order
+                // from this vertex's own snapshot sample)
+                // has to improve on the current reading.
+                // (Requiring arrival at the floor in one
+                // step was tried and is unreachable by
+                // construction — the damped step is
+                // 0.8 x (deficit + margin), which lands
+                // short of the floor for any deficit over
+                // ~0.4 mm; deep vertices drain over
+                // repeated passes instead, and the pin
+                // set keeps stage A from undoing them.)
+                if use_est {
+                    let est = s.signed_m
+                        + (dir[0] * s.normal[0]
+                            + dir[1] * s.normal[1]
+                            + dir[2] * s.normal[2])
+                            * scale;
+                    if est <= s.signed_m {
+                        scale *= 0.5;
+                        continue;
+                    }
+                }
+                let cand = [
+                    (cur[0] as f64 + dir[0] * scale) as f32,
+                    (cur[1] as f64 + dir[1] * scale) as f32,
+                    (cur[2] as f64 + dir[2] * scale) as f32,
+                ];
+                let readings = shell_census(
+                    &ctx.grid,
+                    body,
+                    &ctx.shells,
+                    &ctx.tri_shell,
+                    &[cand],
+                    false,
+                );
+                let mut ok = readings[0].signed_m >= 0.0;
+                let mut first_block: Option<([f32; 3], f64, Option<usize>)> = None;
+                if !ok {
+                    first_block = Some((cand, readings[0].signed_m, readings[0].shell));
+                }
+                if ok {
+                    if let Some(aff) = vert_samples.get(&(r, c)) {
+                        for &si in aff {
+                            let sup = &samples[si].support;
+                            let mut acc = [0.0f64; 3];
+                            for v in sup {
+                                let p = if *v == (r, c) {
+                                    cand
+                                } else {
+                                    rows[v.0][v.1]
+                                };
+                                acc[0] += p[0] as f64;
+                                acc[1] += p[1] as f64;
+                                acc[2] += p[2] as f64;
+                            }
+                            let nv = sup.len() as f64;
+                            let pt = [
+                                (acc[0] / nv) as f32,
+                                (acc[1] / nv) as f32,
+                                (acc[2] / nv) as f32,
+                            ];
+                            let rd = shell_census(
+                                &ctx.grid,
+                                body,
+                                &ctx.shells,
+                                &ctx.tri_shell,
+                                &[pt],
+                                false,
+                            );
+                            if rd[0].signed_m < 0.0 {
+                                ok = false;
+                                if first_block.is_none() {
+                                    first_block =
+                                        Some((pt, rd[0].signed_m, rd[0].shell));
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                if ok {
+                    rows[r][c] = cand;
+                    lifted += 1;
+                    lifted_verts.push((r, c));
+                    landed = true;
+                    break;
+                }
+                if scale == 1.0 && !use_est && blocker.is_none() {
+                    blocker = first_block;
+                }
+                scale *= 0.5;
+            }
+            if landed {
+                break;
+            }
+        }
+        if !landed {
+            stuck.push((r, c));
+        }
+        if !landed && std::env::var("GWB_BAND_DEBUG").is_ok() {
+            let mut parts = String::new();
+            for sh in 0..ctx.shells.ranges.len() {
+                let (dsh, _) = band_shell_clearance(ctx, body, sh, p64);
+                if dsh < 0.005 {
+                    parts += &format!(" shell{} {:+.4}", sh, dsh);
+                }
+            }
+            let snap = [
+                s.closest[0] + s.normal[0] * (STRIP_SAMPLE_FLOOR_M + BAND_MARGIN_M),
+                s.closest[1] + s.normal[1] * (STRIP_SAMPLE_FLOOR_M + BAND_MARGIN_M),
+                s.closest[2] + s.normal[2] * (STRIP_SAMPLE_FLOOR_M + BAND_MARGIN_M),
+            ];
+            eprintln!(
+                "garment-build: BAND-DEBUG stageB stuck vertex ({:.4},{:.4},{:.4}) m0 {:+.4}{} snap ({:.4},{:.4},{:.4}) blocker {:?}",
+                cur[0], cur[1], cur[2], s.signed_m, parts, snap[0], snap[1], snap[2], blocker
+            );
+        }
+    }
+    // Patch lifts: a vertex whose feasible move is
+    // tangential cannot move alone — it drags its
+    // along-slope samples with it. Move the vertex with
+    // its cross neighbours (same row, adjacent columns;
+    // same column, adjacent rows) by one vector, verified
+    // as a group: every patch vertex per-shell clear and
+    // every sample any patch vertex supports still clear.
+    if !stuck.is_empty() {
+        let nrows = rows.len();
+        let ncols = rows[0].len();
+        let flat: Vec<[f32; 3]> =
+            rows.iter().flat_map(|r| r.iter().copied()).collect();
+        let m0 = measure_signed_clearance(&flat, body);
+        let mut remaining: Vec<(usize, usize)> = Vec::new();
+        for &(r, c) in &stuck {
+            let s = &m0[r * ncols + c];
+            if s.signed_m >= STRIP_SAMPLE_FLOOR_M {
+                continue;
+            }
+            let cur = rows[r][c];
+            let mag = (STRIP_SAMPLE_FLOOR_M - s.signed_m + BAND_MARGIN_M)
+                * BAND_DAMPING;
+            let p64 = [cur[0] as f64, cur[1] as f64, cur[2] as f64];
+            let mut n = [0.0f64; 3];
+            for sh in 0..ctx.shells.ranges.len() {
+                let (dsh, hit) = band_shell_clearance(ctx, body, sh, p64);
+                if dsh < STRIP_SAMPLE_FLOOR_M + BAND_WEDGE_M {
+                    if let Some((ti, _)) = hit {
+                        let t = SoupGrid::tri_pts(body, ti);
+                        let tn = band_vcross(
+                            band_vsub(t[1], t[0]),
+                            band_vsub(t[2], t[0]),
+                        );
+                        n[0] += tn[0];
+                        n[1] += tn[1];
+                        n[2] += tn[2];
+                    }
+                }
+            }
+            let mut ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if ln <= 0.0 {
+                n = s.normal;
+                ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            }
+            if ln <= 0.0 {
+                remaining.push((r, c));
+                continue;
+            }
+            let d = [n[0] / ln * mag, n[1] / ln * mag, n[2] / ln * mag];
+            // Prefer the projection target as the patch
+            // direction: feasible by construction, where
+            // the bisector is a first-order guess.
+            let tgt = band_project_m0(body, cur);
+            let dt = [
+                tgt[0] as f64 - cur[0] as f64,
+                tgt[1] as f64 - cur[1] as f64,
+                tgt[2] as f64 - cur[2] as f64,
+            ];
+            let anchor_is_target =
+                dt[0] * dt[0] + dt[1] * dt[1] + dt[2] * dt[2] > 1e-12;
+            let d = if anchor_is_target { dt } else { d };
+            // The patch: the vertex and its cross
+            // neighbours.
+            let mut patch: Vec<(usize, usize)> = vec![(r, c)];
+            if wrap {
+                patch.push((r, (c + 1) % ncols));
+                patch.push((r, (c + ncols - 1) % ncols));
+            } else {
+                if c + 1 < ncols {
+                    patch.push((r, c + 1));
+                }
+                if c > 0 {
+                    patch.push((r, c - 1));
+                }
+            }
+            if r > 0 {
+                patch.push((r - 1, c));
+            }
+            if r + 1 < nrows {
+                patch.push((r + 1, c));
+            }
+            // Samples touched by the patch.
+            let mut aff: Vec<usize> = Vec::new();
+            for v in &patch {
+                if let Some(list) = vert_samples.get(v) {
+                    for &si in list {
+                        if !aff.contains(&si) {
+                            aff.push(si);
+                        }
+                    }
+                }
+            }
+            let mut landed = false;
+            let mut scale = 1.0f64;
+            while scale > 0.0625 && !landed {
+                // Estimate guard over the patch, from the
+                // pass's M0 snapshot: the anchor must
+                // reach the floor; every other member must
+                // not cross under it, nor worsen if
+                // already under (a patch that re-breaks
+                // its neighbours is the churn mechanism —
+                // measured as a persistent ~29 collateral
+                // vertices around the stuck core).
+                let mut guard_ok = true;
+                for &(pr, pc) in &patch {
+                    let ms = &m0[pr * ncols + pc];
+                    let est = ms.signed_m
+                        + (d[0] * ms.normal[0]
+                            + d[1] * ms.normal[1]
+                            + d[2] * ms.normal[2])
+                            * scale;
+                    if (pr, pc) == (r, c) {
+                        if !anchor_is_target && est <= ms.signed_m {
+                            guard_ok = false;
+                            break;
+                        }
+                    } else if est < STRIP_SAMPLE_FLOOR_M
+                        && (ms.signed_m >= STRIP_SAMPLE_FLOOR_M
+                            || est < ms.signed_m)
+                    {
+                        guard_ok = false;
+                        break;
+                    }
+                }
+                if !guard_ok {
+                    scale *= 0.5;
+                    continue;
+                }
+                let cand: Vec<[f32; 3]> = patch
+                    .iter()
+                    .map(|&(pr, pc)| {
+                        let p = rows[pr][pc];
+                        [
+                            (p[0] as f64 + d[0] * scale) as f32,
+                            (p[1] as f64 + d[1] * scale) as f32,
+                            (p[2] as f64 + d[2] * scale) as f32,
+                        ]
+                    })
+                    .collect();
+                let vread =
+                    shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &cand, false);
+                let mut ok = vread.iter().all(|x| x.signed_m >= 0.0);
+                if ok {
+                    for &si in &aff {
+                        let sup = &samples[si].support;
+                        let mut acc = [0.0f64; 3];
+                        for v in sup {
+                            let p = match patch.iter().position(|x| x == v) {
+                                Some(k) => cand[k],
+                                None => rows[v.0][v.1],
+                            };
+                            acc[0] += p[0] as f64;
+                            acc[1] += p[1] as f64;
+                            acc[2] += p[2] as f64;
+                        }
+                        let nv = sup.len() as f64;
+                        let pt = [
+                            (acc[0] / nv) as f32,
+                            (acc[1] / nv) as f32,
+                            (acc[2] / nv) as f32,
+                        ];
+                        let rd = shell_census(
+                            &ctx.grid,
+                            body,
+                            &ctx.shells,
+                            &ctx.tri_shell,
+                            &[pt],
+                            false,
+                        );
+                        if rd[0].signed_m < 0.0 {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if ok {
+                    for (k, &(pr, pc)) in patch.iter().enumerate() {
+                        rows[pr][pc] = cand[k];
+                        lifted_verts.push((pr, pc));
+                    }
+                    lifted += 1;
+                    landed = true;
+                }
+                scale *= 0.5;
+            }
+            if !landed {
+                remaining.push((r, c));
+            }
+        }
+        stuck = remaining;
+    }
+    (lifted, lifted_verts, stuck)
+}
+
+/// Stage C of the polish: span slides. For every
+/// interior vertex under the M0 floor, slide it along
+/// its local span direction (the row-to-row direction
+/// at its column) by the step, from a fixed ladder,
+/// that maximizes its own M0 reading; apply the best
+/// improving step. Samples are NOT preserved here: the
+/// facet plane shadow is a band across the span, and
+/// sliding along the span -- roughly tangent to the
+/// body -- is how a vertex leaves it. Stage A re-cleans
+/// whatever samples the slides break, next cycle; the
+/// alternation converges where every sample-preserving
+/// variant plateaus (measured offline on the bust band:
+/// 27 bad vertices -> 0 in three slide/repair cycles,
+/// after a 30-vertex plateau under stages A+B alone).
+fn band_span_slide(
+    body: &BodySurface,
+    rows: &mut [Vec<[f32; 3]>],
+) -> usize {
+    let nrows = rows.len();
+    let ncols = rows[0].len();
+    if nrows < 3 {
+        return 0;
+    }
+    // Span directions from the current sheet.
+    let mut dirs: Vec<Vec<[f64; 3]>> = Vec::with_capacity(nrows);
+    for k in 0..nrows {
+        let a = &rows[k.saturating_sub(1)];
+        let b = &rows[(k + 1).min(nrows - 1)];
+        let mut row = Vec::with_capacity(ncols);
+        for j in 0..ncols {
+            let d = [
+                b[j][0] as f64 - a[j][0] as f64,
+                b[j][1] as f64 - a[j][1] as f64,
+                b[j][2] as f64 - a[j][2] as f64,
+            ];
+            let ln = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            row.push(if ln > 0.0 {
+                [d[0] / ln, d[1] / ln, d[2] / ln]
+            } else {
+                [0.0; 3]
+            });
+        }
+        dirs.push(row);
+    }
+    let flat: Vec<[f32; 3]> =
+        rows.iter().flat_map(|r| r.iter().copied()).collect();
+    let m0 = measure_signed_clearance(&flat, body);
+    let mut slid = 0usize;
+    for k in 1..nrows - 1 {
+        for j in 0..ncols {
+            let cur_m = m0[k * ncols + j].signed_m;
+            if cur_m >= STRIP_SAMPLE_FLOOR_M {
+                continue;
+            }
+            let w = dirs[k][j];
+            if w == [0.0; 3] {
+                continue;
+            }
+            let p = rows[k][j];
+            let mut best_s = 0.0f64;
+            let mut best_m = cur_m;
+            for s in [
+                0.0005, 0.001, 0.002, 0.0035, 0.005, 0.0075,
+                -0.0005, -0.001, -0.002, -0.0035, -0.005, -0.0075,
+            ] {
+                let cand = [
+                    (p[0] as f64 + w[0] * s) as f32,
+                    (p[1] as f64 + w[1] * s) as f32,
+                    (p[2] as f64 + w[2] * s) as f32,
+                ];
+                let m = band_m0(body, cand).signed_m;
+                if m > best_m {
+                    best_m = m;
+                    best_s = s;
+                }
+            }
+            if best_s != 0.0 {
+                rows[k][j] = [
+                    (p[0] as f64 + w[0] * best_s) as f32,
+                    (p[1] as f64 + w[1] * best_s) as f32,
+                    (p[2] as f64 + w[2] * best_s) as f32,
+                ];
+                slid += 1;
+            }
+        }
+    }
+    slid
+}
+
+fn band_polish_sheet(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    rows_in: Vec<Vec<[f32; 3]>>,
+    fixed_in: Vec<Vec<bool>>,
+    wrap: bool,
+    dbg: bool,
+) -> Option<Vec<Vec<[f32; 3]>>> {
+    let mut rows = rows_in;
+    let mut fixed = fixed_in;
+    let mut cured = false;
+    // ---- Phase 2: two-stage polish ----
+    // Stage A polishes the per-shell census alone
+    // (support-exact push-out; it converges quickly on
+    // every observed strip). Stage B then lifts the few
+    // vertices stage A left under the builder's M0 floor,
+    // each lift verified per-shell at the vertex, and the
+    // cycle repeats: stage A re-cleans any samples stage
+    // B's lifts disturbed. The stages alternate because
+    // the two measures' feasible sets meet only in a thin
+    // wedge over a crease — a single loop that insists on
+    // both at every step freezes there (measured: three
+    // designs in a row), while stage A alone leaves a
+    // handful of M0-bad vertices (exactly one, at
+    // -3.63 mm, on the blouse's bust band) for stage B to
+    // drain.
+    if !cured {
+        // A sheet with no movable vertex (a two-ring strip
+        // handed over bare) cannot be polished at all:
+        // insert one M0-placed row into every gap first.
+        if fixed.iter().flatten().all(|&f| f) {
+            let gaps: Vec<bool> = vec![true; rows.len() - 1];
+            let (r2, f2) = band_insert_rows(body, &rows, &fixed, &gaps);
+            rows = r2;
+            fixed = f2;
+        }
+        let m0_bad = |sheet: &[Vec<[f32; 3]>]| -> usize {
+            let flat: Vec<[f32; 3]> =
+                sheet.iter().flat_map(|r| r.iter().copied()).collect();
+            measure_signed_clearance(&flat, body)
+                .iter()
+                .filter(|s| s.signed_m < STRIP_SAMPLE_FLOOR_M)
+                .count()
+        };
+        let mut best_rows = rows.clone();
+        let mut best_key: (usize, usize, f64) = {
+            let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+            let (w, nneg) = band_worst(&readings);
+            (nneg, m0_bad(&rows), -w)
+        };
+        let mut b_splits_left = BAND_B_SPLITS;
+        let mut pinned: std::collections::HashSet<(usize, usize)> =
+            std::collections::HashSet::new();
+        'cycles: for _cycle in 0..BAND_AB_CYCLES {
+            // ---- Stage A: per-shell polish ----
+            let mut stall = 0usize;
+            let mut splits_left = BAND_SPLIT_CYCLES;
+            let mut a_key: (usize, f64) = (usize::MAX, f64::MAX);
+            let mut stage_a_clean = false;
+            for _ in 0..BAND_STAGE_A {
+                let (samples, readings) = band_census_full(ctx, body, &rows, wrap);
+                let (w, nneg) = band_worst(&readings);
+                // The iteration's exact M0 snapshot: the
+                // best-sheet key reads it, and
+                // band_apply_disp's guard is anchored on
+                // it.
+                let m0_snap: Vec<Vec<ClearanceSample>> = {
+                    let flat: Vec<[f32; 3]> =
+                        rows.iter().flat_map(|r| r.iter().copied()).collect();
+                    let m0 = measure_signed_clearance(&flat, body);
+                    let mut it = m0.into_iter();
+                    rows.iter()
+                        .map(|r| it.by_ref().take(r.len()).collect())
+                        .collect()
+                };
+                if dbg {
+                    eprintln!(
+                        "garment-build: BAND-DEBUG phase2A sheet {}x{} worst {:+.5} neg {}",
+                        rows.len(),
+                        rows[0].len(),
+                        w,
+                        nneg
+                    );
+                }
+                if w >= BAND_TARGET_M {
+                    stage_a_clean = true;
+                    break;
+                }
+                {
+                    let nbad = m0_snap
+                        .iter()
+                        .flatten()
+                        .filter(|s| s.signed_m < STRIP_SAMPLE_FLOOR_M)
+                        .count();
+                    let key = (nneg, nbad, -w);
+                    if key < best_key {
+                        best_key = key;
+                        best_rows = rows.clone();
+                    }
+                }
+                let nlow = readings
+                    .iter()
+                    .filter(|r| r.0 < BAND_TARGET_M)
+                    .count();
+                if (nlow, -w) < a_key {
+                    a_key = (nlow, -w);
+                    stall = 0;
+                } else {
+                    stall += 1;
+                }
+                if stall >= 8 {
+                    if splits_left == 0 || w >= 0.0 {
+                        break;
+                    }
+                    splits_left -= 1;
+                    stall = 0;
+                    let shifted: Vec<(f64, Option<usize>)> = readings
+                        .iter()
+                        .map(|r| (r.0 - BAND_TARGET_M, r.1))
+                        .collect();
+                    let row_blame = band_blame(&samples, &shifted, rows.len());
+                    let mut changed = false;
+                    let blamed_rows = row_blame.iter().filter(|&&b| b).count();
+                    if blamed_rows > 0 && rows.len() + blamed_rows <= BAND_MAX_ROWS {
+                        let (r2, f2) =
+                            band_insert_rows(body, &rows, &fixed, &row_blame);
+                        rows = r2;
+                        fixed = f2;
+                        // Row indices shifted: pins name
+                        // other vertices now.
+                        pinned.clear();
+                        changed = true;
+                    }
+                    if !changed {
+                        break;
+                    }
+                    continue;
+                }
+                // Accumulate per-vertex push-out: the
+                // largest requested displacement wins per
+                // vertex.
+                let mut disp: std::collections::HashMap<(usize, usize), [f64; 3]> =
+                    std::collections::HashMap::new();
+                for (sample, reading) in samples.iter().zip(readings.iter()) {
+                    if reading.0 >= BAND_TARGET_M {
+                        continue;
+                    }
+                    let s = match reading.1 {
+                        Some(s) => s,
+                        None => continue,
+                    };
+                    let (_, hit) = band_shell_clearance(
+                        ctx,
+                        body,
+                        s,
+                        [
+                            sample.pt[0] as f64,
+                            sample.pt[1] as f64,
+                            sample.pt[2] as f64,
+                        ],
+                    );
+                    let (ti, _q) = match hit {
+                        Some(h) => h,
+                        None => continue,
+                    };
+                    let t = SoupGrid::tri_pts(body, ti);
+                    let n = band_vcross(band_vsub(t[1], t[0]), band_vsub(t[2], t[0]));
+                    let ln = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                    if ln <= 0.0 {
+                        continue;
+                    }
+                    // Requests for samples already past
+                    // the bar are slack-building for stage
+                    // B: half heat, since a shallow sheet
+                    // oscillates under full-size slack
+                    // steps (measured on the bust band).
+                    let heat = if reading.0 >= 0.0 { 0.5 } else { 1.0 };
+                    let mag = (BAND_TARGET_M - reading.0 + BAND_MARGIN_M)
+                        * BAND_DAMPING
+                        * heat;
+                    let d = [
+                        n[0] / ln * mag,
+                        n[1] / ln * mag,
+                        n[2] / ln * mag,
+                    ];
+                    // Targets: the sample's movable
+                    // support vertices. If the support is
+                    // entirely fixed (a ring edge's own
+                    // midpoint), the fixed vertices
+                    // themselves move — a ring move,
+                    // written back to the shared vertex
+                    // list by the caller.
+                    let any_movable =
+                        sample.support.iter().any(|v| !fixed[v.0][v.1]);
+                    for v in &sample.support {
+                        if any_movable && fixed[v.0][v.1] {
+                            continue;
+                        }
+                        let e = disp.entry(*v).or_insert([0.0; 3]);
+                        let cur =
+                            (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+                        if mag > cur {
+                            *e = d;
+                        }
+                    }
+                }
+                if disp.is_empty() {
+                    break;
+                }
+                band_apply_disp(ctx, body, &mut rows, &fixed, &disp, &m0_snap, &pinned);
+            }
+            // Stage B starts from the best sheet stage A
+            // censused, not the last one: the slack pass
+            // can oscillate on a shallow sheet, and its
+            // excursions must not poison stage B's input.
+            {
+                let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+                let (w, nneg) = band_worst(&readings);
+                let key = (nneg, m0_bad(&rows), -w);
+                if key >= best_key {
+                    rows = best_rows.clone();
+                }
+            }
+            if !stage_a_clean {
+                let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+                let (w, _) = band_worst(&readings);
+                if w < 0.0 {
+                    break 'cycles;
+                }
+            }
+            // ---- Stage B: M0 vertex lift ----
+            let (samples_now, _) = band_census_full(ctx, body, &rows, wrap);
+            let (l1, v1, s1) = band_m0_lift(ctx, body, &mut rows, &samples_now, wrap);
+            let (l2, v2, s2) = band_m0_lift(ctx, body, &mut rows, &samples_now, wrap);
+            let lifted = l1 + l2;
+            for v in v1.into_iter().chain(v2) {
+                pinned.insert(v);
+            }
+            let mut stuck = s1;
+            for v in s2 {
+                if !stuck.contains(&v) {
+                    stuck.push(v);
+                }
+            }
+            let nbad = m0_bad(&rows);
+            if dbg {
+                eprintln!(
+                    "garment-build: BAND-DEBUG phase2B lifted {}, {} still under floor",
+                    lifted, nbad
+                );
+            }
+            if nbad == 0 {
+                let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+                let (w, _) = band_worst(&readings);
+                if w >= 0.0 {
+                    cured = true;
+                    break 'cycles;
+                }
+            }
+            if nbad > 0 && m0_bad(&rows) > 0 && !stuck.is_empty() && b_splits_left > 0 {
+                // Stage-B blame split: a stuck vertex's
+                // feasible move is tangential, and it
+                // drags its along-slope samples into the
+                // shell because the chords beside it are
+                // long. Halve those chords: insert
+                // M0-placed rows in the gaps beside every
+                // stuck vertex, then let stage A re-clean
+                // the finer sheet (measured: the blockers
+                // sit one row-gap from the stuck vertex).
+                let mut gaps = vec![false; rows.len() - 1];
+                for &(r, _) in &stuck {
+                    if r > 0 {
+                        gaps[r - 1] = true;
+                    }
+                    if r + 1 < rows.len() {
+                        gaps[r] = true;
+                    }
+                }
+                let n_new = gaps.iter().filter(|&&g| g).count();
+                if n_new > 0 && rows.len() + n_new <= BAND_MAX_ROWS {
+                    let (r2, f2) = band_insert_rows(body, &rows, &fixed, &gaps);
+                    rows = r2;
+                    fixed = f2;
+                    pinned.clear();
+                    b_splits_left -= 1;
+                    continue 'cycles;
+                }
+            }
+            // ---- Stage C: span slides ----
+            let mut slid = 0usize;
+            if nbad > 0 {
+                slid = band_span_slide(body, &mut rows);
+                if dbg {
+                    eprintln!(
+                        "garment-build: BAND-DEBUG stageC slid {}",
+                        slid
+                    );
+                }
+            }
+            if lifted == 0 && slid == 0 && nbad > 0 {
+                // Neither stage B nor stage C can move
+                // the remaining bad vertices; further
+                // cycles will not help.
+                break 'cycles;
+            }
+        }
+        if !cured {
+            // Adopt the best sheet seen only if IT passes
+            // both measures; otherwise the ladder sheet
+            // stands.
+            let (_, readings) = band_census_full(ctx, body, &best_rows, wrap);
+            let (w, _) = band_worst(&readings);
+            let flat: Vec<[f32; 3]> =
+                best_rows.iter().flat_map(|r| r.iter().copied()).collect();
+            let m0 = measure_signed_clearance(&flat, body);
+            if w >= 0.0
+                && m0.iter().all(|s| s.signed_m >= STRIP_SAMPLE_FLOOR_M)
+            {
+                rows = best_rows;
+                cured = true;
+            }
+        }
+    }
+    if cured {
+        Some(rows)
+    } else {
+        None
+    }
+}
+
+/// The corridor-band repair of one strip's sheet. Returns
+/// (refined MID rows — the sheet without its parent rows,
+/// the refined sheet's M0 vertex/sample minima, the ladder
+/// sheet's per-shell worst, ring moves) when the repaired
+/// sheet passes the per-shell census and stays
+/// committable under M0; None when the ladder sheet
+/// already passes, or when no repair within the budgets
+/// qualifies (the ladder sheet then stands). Ring moves
+/// are (is_bottom, column, new position) for ring-row
+/// vertices the polish displaced — the caller writes them
+/// into the shared vertex list.
+fn band_refine_sheet(
+    ctx: &BandCtx,
+    body: &BodySurface,
+    sheet: &[Vec<[f32; 3]>],
+    wrap: bool,
+) -> Option<(
+    Vec<Vec<[f32; 3]>>,
+    f64,
+    f64,
+    f64,
+    Vec<(bool, usize, [f32; 3])>,
+)> {
+    if sheet.len() < 2 || sheet.iter().any(|r| r.len() != sheet[0].len()) {
+        return None;
+    }
+    let (_, readings0) = band_census_full(ctx, body, sheet, wrap);
+    let (worst0, _) = band_worst(&readings0);
+    if worst0 >= 0.0 {
+        return None;
+    }
+    let dbg = band_debug();
+    let mut rows: Vec<Vec<[f32; 3]>> = sheet.to_vec();
+    // Movability is per-vertex: the ladder sheet's ring-row
+    // vertices are fixed (they are the loft's skeleton,
+    // shared with the neighbouring strips); every other
+    // vertex — the ladder's inserted rows, and anything
+    // this pass inserts, ring rows included — is movable.
+    let mut fixed: Vec<Vec<bool>> = rows
+        .iter()
+        .enumerate()
+        .map(|(r, row)| {
+            vec![r == 0 || r == rows.len() - 1; row.len()]
+        })
+        .collect();
+    let mut cured = false;
+    let ladder_rows = rows.clone();
+    let ladder_fixed = fixed.clone();
+    // ---- Phase 1: subdivision on the builder's own
+    // placement ----
+    // Rounds of uniform row halving, inserted rows placed
+    // by the builder's own M0 snap (the ladder's
+    // placement, whose vertices are M0-feasible by
+    // construction), censused per round under the gate's
+    // per-shell measure. The
+    // best censused sheet is kept: a round that makes the
+    // census worse (a bridge span, whose inserted midpoints
+    // multiply inside-samples faster than they lift) hands
+    // its predecessor to phase 2 instead.
+    {
+        let mut best_rows = rows.clone();
+        let mut best_fixed = fixed.clone();
+        // Sheets are compared by negative count, then
+        // depth. (A fraction key was tried: subdivision
+        // dilutes the fraction even when it deepens the
+        // worst sample — the bridge class — and handed
+        // phase 2 a maximal sheet whose censuses cost 4x.
+        // Count-first keeps the substrate small; phase 2's
+        // movable-vertex guarantee covers the bare-sheet
+        // case the count key can produce.)
+        let mut best_key: (usize, f64) = {
+            let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+            let (w, nneg) = band_worst(&readings);
+            (nneg, -w)
+        };
+        for _round in 0..BAND_MAX_ROUNDS {
+            let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+            let (w, nneg) = band_worst(&readings);
+            if dbg {
+                eprintln!(
+                    "garment-build: BAND-DEBUG phase1 sheet {}x{} worst {:+.5} neg {}",
+                    rows.len(),
+                    rows[0].len(),
+                    w,
+                    nneg
+                );
+            }
+            if w >= 0.0 {
+                cured = true;
+                break;
+            }
+            let key = (nneg, -w);
+            if key < best_key {
+                best_key = key;
+                best_rows = rows.clone();
+                best_fixed = fixed.clone();
+            }
+            let mut changed = false;
+            if rows.len() < BAND_MAX_ROWS {
+                let gaps: Vec<bool> = vec![true; rows.len() - 1];
+                let (r2, f2) = band_insert_rows(body, &rows, &fixed, &gaps);
+                if r2.len() <= BAND_MAX_ROWS {
+                    rows = r2;
+                    fixed = f2;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        if !cured {
+            // Phase 2 starts from the best sheet phase 1
+            // censused (the ladder sheet is the round-0
+            // candidate, so phase 2 never starts worse
+            // than the ladder).
+            let (_, readings) = band_census_full(ctx, body, &rows, wrap);
+            let (w, nneg) = band_worst(&readings);
+            if (nneg, -w) >= best_key {
+                rows = best_rows;
+                fixed = best_fixed;
+            }
+        }
+    }
+    if !cured {
+        match band_polish_sheet(ctx, body, rows.clone(), fixed.clone(), wrap, dbg) {
+            Some(r) => {
+                rows = r;
+                cured = true;
+            }
+            None => {
+                // Second attempt from the ladder sheet
+                // itself. Phase 1's subdivided substrates
+                // cure the deep-sag strips, but the bust
+                // band's polish converged only from the
+                // ladder sheet plus its guarantee row —
+                // the subdivided sheets' inserted vertices
+                // sit in the crease wedge, where stage B
+                // cannot drain them (measured v19/v20).
+                if let Some(r) = band_polish_sheet(
+                    ctx,
+                    body,
+                    ladder_rows.clone(),
+                    ladder_fixed.clone(),
+                    wrap,
+                    dbg,
+                ) {
+                    rows = r;
+                    cured = true;
+                }
+            }
+        }
+    }
+    if !cured {
+        return None;
+    }
+    // Committability is dual, mirroring the builder's own
+    // gates: the per-shell census above (the G4 verdict)
+    // AND the merged-soup vertex floor — the builder's
+    // GWB-FIT clearance gate binds every panel vertex at
+    // M0 >= floor, so a repaired sheet must pre-satisfy
+    // it here (the polish enforces it iteration by
+    // iteration; this is the final verification). The
+    // ring-move guard below binds moved ring vertices at
+    // the same bar, since the neighbouring strips' ladder
+    // reads them as snap anchors.
+    let (vmin, smin) = strip_mins(&rows, wrap, body);
+    if dbg {
+        eprintln!(
+            "garment-build: BAND-DEBUG adoption gate: M0 vmin {:+.5} smin {:+.5}",
+            vmin, smin
+        );
+    }
+    if vmin < STRIP_SAMPLE_FLOOR_M {
+        return None;
+    }
+    // The gate's vertex census includes the ring rows:
+    // verify them per-shell on the repaired sheet (the
+    // polish may have moved ring vertices).
+    {
+        let ring_pts: Vec<[f32; 3]> = rows[0]
+            .iter()
+            .chain(rows[rows.len() - 1].iter())
+            .copied()
+            .collect();
+        let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &ring_pts, false);
+        if let Some((bad, pt)) = readings
+            .iter()
+            .zip(ring_pts.iter())
+            .find(|(r, _)| r.signed_m < 0.0)
+        {
+            if dbg {
+                eprintln!(
+                    "garment-build: BAND-DEBUG ring check failed: {:+.5} shell {:?} at {:?}",
+                    bad.signed_m, bad.shell, pt
+                );
+            }
+            return None;
+        }
+    }
+    // Ring write-back: ring-row vertices whose final
+    // position differs from the ladder sheet's. (The
+    // repaired sheet's first/last rows are the input
+    // sheet's first/last rows — the rings — whatever the
+    // repaired sheet's row count.)
+    let mut ring_moves: Vec<(bool, usize, [f32; 3])> = Vec::new();
+    for (is_bottom, r, sr) in [
+        (false, 0usize, 0usize),
+        (true, rows.len() - 1, sheet.len() - 1),
+    ] {
+        for (c, p) in rows[r].iter().enumerate() {
+            if *p != sheet[sr][c] {
+                ring_moves.push((is_bottom, c, *p));
+            }
+        }
+    }
+    if !ring_moves.is_empty() {
+        let moved: Vec<[f32; 3]> = ring_moves.iter().map(|m| m.2).collect();
+        let smp = measure_signed_clearance(&moved, body);
+        if smp.iter().any(|s| s.signed_m < STRIP_SAMPLE_FLOOR_M) {
+            if dbg {
+                eprintln!("garment-build: BAND-DEBUG ring-move M0 guard refused");
+            }
+            return None;
+        }
+    }
+    Some((
+        rows[1..rows.len() - 1].to_vec(),
+        vmin,
+        smin,
+        worst0,
+        ring_moves,
+    ))
+}
+
 fn refine_loft_strips(
     verts: &mut Vec<[f32; 3]>,
     vert_home: &mut Vec<(usize, usize)>,
@@ -1041,6 +2734,10 @@ fn refine_loft_strips(
         inserted: 0,
         worst_sample_m: f64::MAX,
     };
+    // The corridor band's per-shell context (the G4
+    // gate's own measure machinery), built once per
+    // refine pass over the body.
+    let band_ctx = BandCtx::build(body);
     // The loft's weld map, rebuilt from the welded vertex
     // list (first index wins, as in the loft).
     let mut weld: std::collections::HashMap<(i64, i64, i64), usize> =
@@ -1137,6 +2834,45 @@ fn refine_loft_strips(
                             chosen_min = smin2;
                         }
                     }
+                }
+            }
+            // CORRIDOR BAND: census the ladder's chosen
+            // sheet per-shell (the G4 measure) and repair it
+            // against the implicated shells when it fails
+            // there. A sheet the gate already passes is
+            // untouched, byte for byte. Ring moves are
+            // written back into the shared vertex list
+            // before welding, so every consumer of the ring
+            // sees the repaired geometry.
+            {
+                let mut sheet: Vec<Vec<[f32; 3]>> = Vec::with_capacity(chosen.len() + 2);
+                sheet.push(pa.clone());
+                sheet.extend(chosen.iter().cloned());
+                sheet.push(pb.clone());
+                if let Some((mids, bv, bs, bw, ring_moves)) =
+                    band_refine_sheet(&band_ctx, body, &sheet, wrap)
+                {
+                    for (is_bottom, col, pos) in &ring_moves {
+                        let ring = if *is_bottom {
+                            &rows[k + 1]
+                        } else {
+                            &rows[k]
+                        };
+                        verts[ring[*col]] = *pos;
+                    }
+                    eprintln!(
+                        "garment-build: BAND-REFINE panel {} strip {} -> {} rows, per-shell {:+.4} m cured (M0 vertex min {:+.4} m, sample min {:+.4} m, {} ring moves)",
+                        pi,
+                        k,
+                        mids.len() + 2,
+                        bw,
+                        bv,
+                        bs,
+                        ring_moves.len()
+                    );
+                    chosen = mids;
+                    chosen_n = chosen.len() + 1;
+                    chosen_min = bs;
                 }
             }
             stats.worst_sample_m = stats.worst_sample_m.min(chosen_min);
@@ -1502,6 +3238,22 @@ struct ShellSet {
     lo: Vec<[f64; 3]>,
     hi: Vec<[f64; 3]>,
     names: Vec<String>,
+    /// Patch classification (builder census fix, 2026-12-06):
+    /// a shell whose sampled winding ceiling (see
+    /// `shell_winding_ceiling`) stays below
+    /// `PATCH_WINDING_CEILING` is a PATCH: a surface whose
+    /// winding number cannot reach the inside test's 0.5
+    /// bar anywhere in its volume, however deep a point
+    /// sits -- Prima's Areola caps (120 disjoint triangles,
+    /// no shared edges; ceiling 0.398, BIND-REPORT-AREOLA
+    /// section 4). Patch shells are censused at vertices
+    /// by the parity fallback in `per_shell_clearance`
+    /// instead, and named in the census output.
+    patch: Vec<bool>,
+    /// Area-weighted mean facet normal per patch shell
+    /// (the body's outward winding convention, the same one
+    /// `signed_from` relies on); zero for closed shells.
+    patch_normal: Vec<[f64; 3]>,
 }
 
 fn shell_set(body: &BodySurface) -> ShellSet {
@@ -1533,11 +3285,99 @@ fn shell_set(body: &BodySurface) -> ShellSet {
                 .unwrap_or_else(|| "body".to_string())
         })
         .collect();
+    let mut patch = Vec::with_capacity(ranges.len());
+    let mut patch_normal = Vec::with_capacity(ranges.len());
+    for &(start, count) in &ranges {
+        let is_patch = shell_winding_ceiling(body, start, count) < PATCH_WINDING_CEILING;
+        patch.push(is_patch);
+        patch_normal.push(if is_patch {
+            shell_mean_normal(body, start, count)
+        } else {
+            [0.0, 0.0, 0.0]
+        });
+    }
     ShellSet {
         ranges,
         lo,
         hi,
         names,
+        patch,
+        patch_normal,
+    }
+}
+
+/// A shell is censused by the winding leg only when its
+/// winding number can actually reach the leg's 0.5 bar
+/// somewhere in its volume. The ceiling is sampled, not
+/// assumed: probes sit just inside up to 48 of the shell's
+/// facets, and the ceiling is the largest winding magnitude
+/// seen. A closed shell probes ~1.0 at every facet; a
+/// connected open surface (the pyramid bulge fixture)
+/// probes high near its facets too. Prima's Areola caps
+/// peak at 0.398 (BIND-REPORT-AREOLA section 4): they are
+/// disjoint-facet samplings (120 triangles, no shared
+/// edges), and no probe of them gets near the bar. The
+/// classification bar sits midway between the regimes.
+/// (The structural property -- no shared edges -- is the
+/// caps' own; it does not classify on this body, whose
+/// every part is exported as unindexed triangle soup.)
+const PATCH_WINDING_CEILING: f64 = 0.75;
+
+/// Sampled winding ceiling of one shell (see above).
+fn shell_winding_ceiling(body: &BodySurface, start: usize, count: usize) -> f64 {
+    let tris = count / 3;
+    if tris == 0 {
+        return 0.0;
+    }
+    let probes = tris.min(48);
+    let mut ceiling = 0.0f64;
+    for k in 0..probes {
+        let ti = (start / 3 + k * tris / probes) as u32;
+        let t = SoupGrid::tri_pts(body, ti);
+        let u = crate::body::sub(t[1], t[0]);
+        let w = crate::body::sub(t[2], t[0]);
+        let n = crate::body::cross(u, w);
+        let len = crate::body::dot(n, n).sqrt();
+        if len == 0.0 {
+            continue;
+        }
+        let area = 0.5 * len;
+        let eps = 0.25 * area.sqrt();
+        let c = [
+            (t[0][0] + t[1][0] + t[2][0]) / 3.0,
+            (t[0][1] + t[1][1] + t[2][1]) / 3.0,
+            (t[0][2] + t[1][2] + t[2][2]) / 3.0,
+        ];
+        let p = [
+            c[0] - n[0] / len * eps,
+            c[1] - n[1] / len * eps,
+            c[2] - n[2] / len * eps,
+        ];
+        ceiling = ceiling.max(shell_winding_signed(body, start, count, p).abs());
+    }
+    ceiling
+}
+
+/// Area-weighted mean facet normal of one shell,
+/// normalized (the zero vector when the shell's facets
+/// cancel out; the parity fallback then reads no point
+/// inside, fail-closed).
+fn shell_mean_normal(body: &BodySurface, start: usize, count: usize) -> [f64; 3] {
+    let mut acc = [0.0f64; 3];
+    for ti in (start / 3)..((start + count) / 3) {
+        let t = SoupGrid::tri_pts(body, ti as u32);
+        let u = crate::body::sub(t[1], t[0]);
+        let w = crate::body::sub(t[2], t[0]);
+        let n = crate::body::cross(u, w);
+        for a in 0..3 {
+            acc[a] += n[a];
+        }
+    }
+    let len = crate::body::dot(acc, acc).sqrt();
+    if len == 0.0 {
+        [0.0, 0.0, 0.0]
+    } else {
+        [acc[0] / len, acc[1] / len, acc[2] / len]
     }
 }
 
@@ -1566,12 +3406,18 @@ struct ShellClearance {
 
 /// Per-shell census of a point set: one clearance per
 /// point, in input order, sharing one scratch buffer.
+/// `patch_parity` selects the patch-shell inside test
+/// (see `per_shell_clearance`): ON for bind-vertex point
+/// sets (the verdict censuses), OFF for densified
+/// surface samples and for the corridor-band polish,
+/// whose behaviour is unchanged from before the fix.
 fn shell_census(
     grid: &SoupGrid,
     body: &BodySurface,
     shells: &ShellSet,
     tri_shell: &[u32],
     points: &[[f32; 3]],
+    patch_parity: bool,
 ) -> Vec<ShellClearance> {
     let mut best: Vec<Option<(f64, u32, [f64; 3])>> = vec![None; shells.ranges.len()];
     points
@@ -1584,44 +3430,61 @@ fn shell_census(
                 tri_shell,
                 [p[0] as f64, p[1] as f64, p[2] as f64],
                 &mut best,
+                patch_parity,
             )
         })
         .collect()
 }
 
-/// One point's per-shell signed clearance. Candidate
-/// shells are the parts whose bounding box contains the
-/// point (a point inside a shell is inside its box). A
-/// point is inside a candidate shell when BOTH of the
-/// shell's own tests agree: its closest-triangle signed
-/// distance to the shell is negative, and the shell's
-/// generalized winding number at the point exceeds one
-/// half. Neither test suffices alone on these bodies:
-/// the sign is a plane test, and it reads a point 93 mm
-/// clear of Prima's diagonal arm tube, inside the arm
-/// part's bounding slab, as -93 mm of penetration;
-/// column parity (draft.rs `column_inside`) fails the
-/// other way on shells with a horizontal opening -- the
-/// Torso part's open bottom rim makes columns that clip
-/// the torso and exit the rim read odd for points in
-/// front of the chest. The winding number is the
-/// volumetric truth both approximate: ~1 inside a shell
-/// (open rims discount it only by their solid angle),
-/// ~0 at distance, whatever the openings. Inside, the
-/// signed clearance is the closest-triangle signed
-/// distance; outside every shell it is the unsigned
-/// distance to the closest body triangle, positive,
-/// with no shell named.
-fn per_shell_clearance(
+/// How far beyond a patch shell's bounding box its
+/// inside region can extend, and how deep a parity
+/// reading against it can reach (metres). A patch
+/// encloses no volume of its own: the region behind it
+/// (Prima's Areola vertices sit below the cap's box,
+/// inside the volume the cap and the chest enclose) is
+/// bounded by the neighbouring shells, and 30 mm is the
+/// divergence band of record -- the same reach the
+/// volumetric arbitration uses. Beyond it a point's
+/// clearance is some other shell's business.
+const PATCH_CANDIDATE_MARGIN_M: f64 = 0.030;
+
+/// How deep a patch parity reading can reach (metres):
+/// the patch inside test is a NEAR-SURFACE instrument.
+/// A ray from a point far behind a disjoint patch can
+/// leak through the gaps between facets and read odd
+/// where the point is another shell's business entirely
+/// (the fix's first gate run read a vertex 28.8 mm from
+/// Prima's Areola_R cap as inside it, through exactly
+/// such a leak). The patch penetrations of record are
+/// 1.2--7.2 mm deep; past 10 mm the point sits behind
+/// the neighbouring volumetric shell's surface as well,
+/// and that shell's own legs name it there.
+const PATCH_INSIDE_REACH_M: f64 = 0.010;
+
+/// The grid walk both per-shell readers share: the
+/// candidate shells for `p` (bounding box contains it),
+/// each candidate's closest-triangle hit, and the global
+/// closest hit, gathered with one expanding-ring walk
+/// plus a direct-search fallback for any candidate the
+/// walk's radius cap could not reach. `best` is scratch,
+/// reset on entry, sized to the shell count.
+fn collect_hits(
     grid: &SoupGrid,
     body: &BodySurface,
     shells: &ShellSet,
     tri_shell: &[u32],
     p: [f64; 3],
     best: &mut Vec<Option<(f64, u32, [f64; 3])>>,
-) -> ShellClearance {
+) -> (Vec<usize>, Option<(f64, u32, [f64; 3])>) {
     let cand: Vec<usize> = (0..shells.ranges.len())
-        .filter(|&s| (0..3).all(|a| shells.lo[s][a] <= p[a] && p[a] <= shells.hi[s][a]))
+        .filter(|&s| {
+            (0..3).all(|a| shells.lo[s][a] <= p[a] && p[a] <= shells.hi[s][a])
+                || (shells.patch[s]
+                    && (0..3).all(|a| {
+                        shells.lo[s][a] - PATCH_CANDIDATE_MARGIN_M <= p[a]
+                            && p[a] <= shells.hi[s][a] + PATCH_CANDIDATE_MARGIN_M
+                    }))
+        })
         .collect();
     for slot in best.iter_mut() {
         *slot = None;
@@ -1695,6 +3558,42 @@ fn per_shell_clearance(
             best[s] = b;
         }
     }
+    (cand, global)
+}
+
+/// One point's per-shell signed clearance. Candidate
+/// shells are the parts whose bounding box contains the
+/// point (a point inside a shell is inside its box). A
+/// point is inside a candidate shell when BOTH of the
+/// shell's own tests agree: its closest-triangle signed
+/// distance to the shell is negative, and the shell's
+/// generalized winding number at the point exceeds one
+/// half. Neither test suffices alone on these bodies:
+/// the sign is a plane test, and it reads a point 93 mm
+/// clear of Prima's diagonal arm tube, inside the arm
+/// part's bounding slab, as -93 mm of penetration;
+/// column parity (draft.rs `column_inside`) fails the
+/// other way on shells with a horizontal opening -- the
+/// Torso part's open bottom rim makes columns that clip
+/// the torso and exit the rim read odd for points in
+/// front of the chest. The winding number is the
+/// volumetric truth both approximate: ~1 inside a shell
+/// (open rims discount it only by their solid angle),
+/// ~0 at distance, whatever the openings. Inside, the
+/// signed clearance is the closest-triangle signed
+/// distance; outside every shell it is the unsigned
+/// distance to the closest body triangle, positive,
+/// with no shell named.
+fn per_shell_clearance(
+    grid: &SoupGrid,
+    body: &BodySurface,
+    shells: &ShellSet,
+    tri_shell: &[u32],
+    p: [f64; 3],
+    best: &mut Vec<Option<(f64, u32, [f64; 3])>>,
+    patch_parity: bool,
+) -> ShellClearance {
+    let (cand, global) = collect_hits(grid, body, shells, tri_shell, p, best);
     if cand.is_empty() {
         return ShellClearance {
             signed_m: global.map_or(f64::MAX, |(d, _, _)| d),
@@ -1705,7 +3604,28 @@ fn per_shell_clearance(
     for &s in &cand {
         if let Some(hit) = best[s] {
             let signed = signed_from(body, p, hit);
-            let v = if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
+            let v = if shells.patch[s] {
+                // Patch shell: in a VERTEX census the
+                // parity fallback decides (see
+                // `patch_inside`) -- the winding leg is no
+                // verdict there, its ceiling being under
+                // the bar. In a SAMPLE census the parity
+                // fallback does not run (it reads a patch's
+                // rim shadow as inside: 69 graze/shadow
+                // samples on Prima's composed blouse, every
+                // groove vertex cured); samples keep the
+                // winding leg, which is sound where it can
+                // fire at all (a sample deep in a patch's
+                // throat) and silent in the low-winding
+                // region where the vertex class lives.
+                if patch_parity && patch_inside(body, shells, s, p, hit) {
+                    -hit.0
+                } else if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
+                    signed
+                } else {
+                    hit.0
+                }
+            } else if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
                 signed
             } else {
                 hit.0
@@ -1765,6 +3685,14 @@ fn signed_from(body: &BodySurface, p: [f64; 3], hit: (f64, u32, [f64; 3])) -> f6
 /// closest-triangle sign.
 fn shell_winding(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -> f64 {
     let (start, count) = shells.ranges[s];
+    shell_winding_signed(body, start, count, p).abs()
+}
+
+/// Signed generalized winding number of one shell given
+/// by index range (no absolute value: the sign carries
+/// which side of the shell's winding orientation `p`
+/// sits on).
+fn shell_winding_signed(body: &BodySurface, start: usize, count: usize, p: [f64; 3]) -> f64 {
     let mut sum = 0.0f64;
     for ti in (start / 3)..((start + count) / 3) {
         let t = SoupGrid::tri_pts(body, ti as u32);
@@ -1781,7 +3709,144 @@ fn shell_winding(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -
             + crate::body::dot(c, a) * lb;
         sum += 2.0 * num.atan2(den);
     }
-    (sum / (4.0 * std::f64::consts::PI)).abs()
+    sum / (4.0 * std::f64::consts::PI)
+}
+
+/// Inside test for a PATCH shell (see `ShellSet::patch`):
+/// the winding leg can never fire on a patch, and the
+/// closest facet's plane sign is facet-dependent on
+/// disjoint facets, so neither is consulted. Two legs,
+/// both patch-global (BIND-REPORT-AREOLA sections 1, 4):
+/// (1) Side: the point lies on the inner side of the
+/// patch's mean plane -- the dot of (p - closest point)
+/// with the patch's area-weighted mean facet normal is
+/// negative. (The caps' facets wind inconsistently, so
+/// the mean is a direction of record rather than an
+/// orientation proof; the legs were calibrated on the
+/// body of record -- they separate Prima's Areola five
+/// from their clear neighbour by millimetres.) (2) Parity: a ray from the point crosses
+/// the patch's triangles an odd number of times along at
+/// least one of seven directions -- the six axes and the
+/// mean normal. A patch is a one-sided surface, so no
+/// single ray direction sees every point behind it:
+/// Prima's Areola five sit under the cap's lower rim,
+/// invisible to the +Y and mean-normal rays, and are seen
+/// by the medial (+X, toward the midline) ray, which
+/// exits through the cap's medial slope; the clear
+/// neighbour 19699 crosses evenly on every axis and
+/// fails the side leg besides. A point in front of,
+/// above, or lateral to the patch reads even or fails
+/// the side leg and stays clear. The reading is
+/// reach-guarded: past `PATCH_CANDIDATE_MARGIN_M` the
+/// point's clearance is some other shell's business.
+fn patch_inside(
+    body: &BodySurface,
+    shells: &ShellSet,
+    s: usize,
+    p: [f64; 3],
+    hit: (f64, u32, [f64; 3]),
+) -> bool {
+    if hit.0 > PATCH_INSIDE_REACH_M {
+        return false;
+    }
+    let n = shells.patch_normal[s];
+    if crate::body::dot(n, n) == 0.0 {
+        return false;
+    }
+    if crate::body::dot(crate::body::sub(p, hit.2), n) >= 0.0 {
+        return false;
+    }
+    let (start, count) = shells.ranges[s];
+    if ray_crossings(body, start, count, p, n) % 2 == 1 {
+        return true;
+    }
+    // The +Y ray is deliberately NOT a leg: a patch's
+    // overhang shadow falls along it -- points below the
+    // patch's rim, outside its volume and clear of every
+    // shell, read odd on the vertical ray alone (the
+    // fix's first gate run flagged Prima's underbust row
+    // against Areola_R on exactly that leg). The remaining
+    // axes and the mean normal see the defect classes of
+    // record (medial ray for the rim-under points, front
+    // ray for the shallow pair).
+    let dirs = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    dirs.iter()
+        .any(|d| ray_crossings(body, start, count, p, *d) % 2 == 1)
+}
+
+/// Crossings of the ray `p + t * dir` (t beyond a hair)
+/// with one shell's triangles: Moeller-Trumbore, the
+/// `union_parity_inside` formulation, range-limited to
+/// the shell.
+fn ray_crossings(
+    body: &BodySurface,
+    start: usize,
+    count: usize,
+    p: [f64; 3],
+    dir: [f64; 3],
+) -> usize {
+    let mut crossings = 0usize;
+    for ti in (start / 3)..((start + count) / 3) {
+        let t = SoupGrid::tri_pts(body, ti as u32);
+        let e1 = crate::body::sub(t[1], t[0]);
+        let e2 = crate::body::sub(t[2], t[0]);
+        let pv = [
+            dir[1] * e2[2] - dir[2] * e2[1],
+            dir[2] * e2[0] - dir[0] * e2[2],
+            dir[0] * e2[1] - dir[1] * e2[0],
+        ];
+        let det = crate::body::dot(e1, pv);
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let inv = 1.0 / det;
+        let tv = crate::body::sub(p, t[0]);
+        let u = crate::body::dot(tv, pv) * inv;
+        if !(0.0..=1.0).contains(&u) {
+            continue;
+        }
+        let qv = [
+            tv[1] * e1[2] - tv[2] * e1[1],
+            tv[2] * e1[0] - tv[0] * e1[2],
+            tv[0] * e1[1] - tv[1] * e1[0],
+        ];
+        let v = crate::body::dot(dir, qv) * inv;
+        if v < 0.0 || u + v > 1.0 {
+            continue;
+        }
+        let tdist = crate::body::dot(e2, qv) * inv;
+        if tdist > 1e-9 {
+            crossings += 1;
+        }
+    }
+    crossings
+}
+
+/// Six-axis parity vote for one shell: on how many of
+/// the six axis rays from `p` the shell's crossing count
+/// is odd. The volumetric arbitration's second leg --
+/// parity in one direction can be fooled by openings and
+/// stacked shells (the L-220 record); a majority of axes
+/// is the robust form.
+fn shell_parity_votes(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -> usize {
+    let (start, count) = shells.ranges[s];
+    let dirs = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    dirs.iter()
+        .filter(|d| ray_crossings(body, start, count, p, **d) % 2 == 1)
+        .count()
 }
 
 /// Union ray-parity inside test (DIAGNOSTIC ONLY -- never
@@ -1901,6 +3966,33 @@ pub struct DensifiedCensus {
     /// DIAGNOSTIC: deepest union-parity reading (negative
     /// metres; None when parity reads no sample inside).
     pub union_worst_m: Option<f64>,
+    /// Vertex-census readings overturned by volumetric
+    /// arbitration (see `arbitrated_census`): vertices the
+    /// base per-shell measure read clear that winding AND
+    /// parity both read inside a named shell. The flipped
+    /// readings are already folded into `vertex_negative`
+    /// and `vertex_worst_m`; this count is the divergence
+    /// surfaced, never silent.
+    pub vertex_divergence: usize,
+    /// Worst (minimum) overturned reading, metres (None
+    /// when no vertex was overturned).
+    pub vertex_divergence_worst_m: Option<f64>,
+    /// Shells censused by the parity fallback because
+    /// their winding ceiling cannot reach the inside
+    /// test's bar (patch shells), in part order. Patch
+    /// shells are censused by the parity fallback at
+    /// VERTICES (this census's vertex leg and the
+    /// boundary-loop census). The densified sample leg
+    /// judges a patch by the winding leg alone: parity
+    /// at samples reads the patch's rim shadow and its
+    /// sub-millimetre facet grazes as inside (measured
+    /// on Prima's composed blouse: 69 flagged samples
+    /// against Areola_L, 0.05--0.9 mm from the surface,
+    /// with every groove vertex cured), so a surface-only
+    /// cut through a patch's low-winding region between
+    /// clear vertices is outside this census's reach, a
+    /// stated limit.
+    pub patch_shells: Vec<String>,
 }
 
 /// Signed censuses (vertex + densified, bar G4) of a garment
@@ -1914,7 +4006,16 @@ pub fn densified_census(
     let grid = SoupGrid::build(body);
     let shells = shell_set(body);
     let tri_shell = tri_shell_map(body, &shells);
-    let v = shell_census(&grid, body, &shells, &tri_shell, verts);
+    let (v, vertex_divergence, divergence_worst) =
+        arbitrated_census(&grid, body, &shells, &tri_shell, verts);
+    let vertex_divergence_worst_m = divergence_worst.map(|(w, _)| w);
+    let patch_shells: Vec<String> = shells
+        .patch
+        .iter()
+        .enumerate()
+        .filter(|(_, &is_patch)| is_patch)
+        .map(|(i, _)| shells.names[i].clone())
+        .collect();
     let vertex_negative = v.iter().filter(|s| s.signed_m < 0.0).count();
     let (vertex_worst_m, vertex_worst_shell) = v
         .iter()
@@ -1944,7 +4045,7 @@ pub fn densified_census(
             (a[2] + b[2] + c[2]) / 3.0,
         ]);
     }
-    let s = shell_census(&grid, body, &shells, &tri_shell, &samples);
+    let s = shell_census(&grid, body, &shells, &tri_shell, &samples, false);
     let negative = s.iter().filter(|x| x.signed_m < 0.0).count();
     let (worst_m, worst_shell) = s
         .iter()
@@ -2006,6 +4107,175 @@ pub fn densified_census(
         } else {
             None
         },
+        vertex_divergence,
+        vertex_divergence_worst_m,
+        patch_shells,
+    }
+}
+
+/// Volumetric arbitration over a point census (builder
+/// census fix, 2026-12-06): the per-shell measure's inside
+/// test ANDs the closest-triangle sign with the winding
+/// number, so a vertex volumetrically inside a shell but
+/// sitting on the positive side of its closest triangle --
+/// Prima's boundary-loop triplet 93/94/95, inside the
+/// Torso volume against the shoulder-slope patch whose
+/// plane they clear by +0.055/+1.391/+3.234 mm -- reads as
+/// its unsigned distance (+18.7/+21.1/+23.0 mm) and never
+/// surfaces in any verdict. For every point the base
+/// census reads clear, arbitration re-asks the volumetric
+/// question per candidate (non-patch) shell: the shell's
+/// winding number at the point AND a six-axis ray-parity
+/// majority must BOTH read inside, and the shell's closest
+/// distance must lie inside the stated band -- beyond
+/// `ARBITRATION_TOLERANCE_M` (at or under it, the reading
+/// is a sub-bar clearance case for the clearance gates,
+/// not a volumetric flip) and within
+/// `ARBITRATION_REACH_M` (the divergence class on record
+/// sits at 18.7--23.0 mm). Both legs agreeing flips the
+/// reading to the negative distance with the shell named;
+/// flips are counted and returned, never silent. Patch
+/// shells are skipped here: the base measure already
+/// censuses them by parity.
+const ARBITRATION_TOLERANCE_M: f64 = 0.0005;
+const ARBITRATION_REACH_M: f64 = 0.030;
+
+fn arbitrated_census(
+    grid: &SoupGrid,
+    body: &BodySurface,
+    shells: &ShellSet,
+    tri_shell: &[u32],
+    points: &[[f32; 3]],
+) -> (Vec<ShellClearance>, usize, Option<(f64, String)>) {
+    let mut out = shell_census(grid, body, shells, tri_shell, points, true);
+    let mut best: Vec<Option<(f64, u32, [f64; 3])>> = vec![None; shells.ranges.len()];
+    let mut flips = 0usize;
+    let mut worst: Option<(f64, String)> = None;
+    for (i, pt) in points.iter().enumerate() {
+        if out[i].signed_m < 0.0 {
+            continue;
+        }
+        let p = [pt[0] as f64, pt[1] as f64, pt[2] as f64];
+        let (cand, _global) = collect_hits(grid, body, shells, tri_shell, p, &mut best);
+        for &s in &cand {
+            if shells.patch[s] {
+                continue;
+            }
+            let Some(hit) = best[s] else { continue };
+            if hit.0 <= ARBITRATION_TOLERANCE_M || hit.0 > ARBITRATION_REACH_M {
+                continue;
+            }
+            if shell_winding(body, shells, s, p) <= 0.5 {
+                continue;
+            }
+            if shell_parity_votes(body, shells, s, p) < 4 {
+                continue;
+            }
+            if -hit.0 < out[i].signed_m {
+                out[i] = ShellClearance {
+                    signed_m: -hit.0,
+                    shell: Some(s),
+                };
+            }
+        }
+        if out[i].signed_m < 0.0 {
+            flips += 1;
+            if worst.as_ref().map_or(true, |(w, _)| out[i].signed_m < *w) {
+                worst = Some((out[i].signed_m, shells.names[out[i].shell.unwrap()].clone()));
+            }
+        }
+    }
+    (out, flips, worst)
+}
+
+/// Census of a garment's boundary-loop vertices (builder
+/// census fix, 2026-12-06): the vertices on edges with
+/// exactly one incident triangle -- the panel boundary
+/// loops, whose vertices the build's closure path places
+/// and the bind-position defect class lives on (the Torso
+/// triplet 93/94/95 are boundary-loop vertices). The FULL
+/// loops are censused, not a sample of them, under the
+/// same arbitrated per-shell measure as the vertex
+/// census.
+pub struct BoundaryLoopCensus {
+    /// Boundary-loop vertices censused.
+    pub vertices: usize,
+    /// Boundary-loop vertices reading inside a named shell.
+    pub negative: usize,
+    /// Worst (minimum) boundary-loop reading, metres.
+    pub worst_m: f64,
+    /// Shell the worst boundary-loop vertex penetrates
+    /// (None when the boundary census is clean).
+    pub worst_shell: Option<String>,
+}
+
+pub fn boundary_loop_census(
+    verts: &[[f32; 3]],
+    tris: &[[[f32; 3]; 3]],
+    body: &BodySurface,
+) -> BoundaryLoopCensus {
+    use std::collections::HashMap;
+    let index_of: HashMap<[u32; 3], usize> = verts
+        .iter()
+        .enumerate()
+        .map(|(i, v)| ([v[0].to_bits(), v[1].to_bits(), v[2].to_bits()], i))
+        .collect();
+    let mut edge_count: HashMap<(usize, usize), usize> = HashMap::new();
+    for tri in tris {
+        let idx: Vec<usize> = tri
+            .iter()
+            .filter_map(|v| {
+                index_of
+                    .get(&[v[0].to_bits(), v[1].to_bits(), v[2].to_bits()])
+                    .copied()
+            })
+            .collect();
+        if idx.len() != 3 {
+            continue;
+        }
+        for k in 0..3 {
+            let (a, b) = (idx[k], idx[(k + 1) % 3]);
+            *edge_count.entry((a.min(b), a.max(b))).or_default() += 1;
+        }
+    }
+    let mut on_boundary: Vec<bool> = vec![false; verts.len()];
+    for (&(a, b), &n) in &edge_count {
+        if n == 1 {
+            on_boundary[a] = true;
+            on_boundary[b] = true;
+        }
+    }
+    let points: Vec<[f32; 3]> = verts
+        .iter()
+        .zip(on_boundary.iter())
+        .filter(|(_, &b)| b)
+        .map(|(v, _)| *v)
+        .collect();
+    let grid = SoupGrid::build(body);
+    let shells = shell_set(body);
+    let tri_shell = tri_shell_map(body, &shells);
+    let (readings, _flips, _flip_worst) =
+        arbitrated_census(&grid, body, &shells, &tri_shell, &points);
+    let negative = readings.iter().filter(|r| r.signed_m < 0.0).count();
+    let (worst_m, worst_shell) = readings
+        .iter()
+        .min_by(|a, b| a.signed_m.partial_cmp(&b.signed_m).unwrap())
+        .map(|r| {
+            (
+                r.signed_m,
+                if r.signed_m < 0.0 {
+                    r.shell.map(|i| shells.names[i].clone())
+                } else {
+                    None
+                },
+            )
+        })
+        .unwrap_or((f64::MAX, None));
+    BoundaryLoopCensus {
+        vertices: points.len(),
+        negative,
+        worst_m,
+        worst_shell,
     }
 }
 
@@ -3799,5 +6069,225 @@ mod densified_census_tests {
             c.m0_negative >= 1,
             "M0 diagnostic must show the plane reading"
         );
+    }
+
+    fn baffle_body() -> BodySurface {
+        // One shell: a closed box plus ONE interior baffle
+        // triangle floating under the box's top face, wound
+        // so its normal points UP -- toward a point resting
+        // between baffle and top. Such a point is
+        // volumetrically inside the shell, yet its closest
+        // triangle is the baffle and the plane sign reads
+        // it CLEAR: the shoulder-slope veto in miniature
+        // (the Torso triplet 93/94/95's shape).
+        let mut positions = Vec::new();
+        let mut indices = Vec::new();
+        push_box(
+            &mut positions,
+            &mut indices,
+            [-0.10, 0.90, -0.10],
+            [0.10, 1.10, 0.10],
+            false,
+        );
+        let baffle_base = positions.len() as u32;
+        positions.extend_from_slice(&[
+            [-0.08f32, 1.06, -0.08],
+            [0.0, 1.06, 0.08],
+            [0.08, 1.06, -0.08],
+        ]);
+        indices.extend_from_slice(&[baffle_base, baffle_base + 1, baffle_base + 2]);
+        let total = indices.len();
+        BodySurface {
+            positions,
+            indices,
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: vec!["Ctl_Body_Baffle".to_string()],
+            part_index_ranges: vec![(0, total)],
+            vertex_count_total: 11,
+        }
+    }
+
+    #[test]
+    fn densified_census_arbitration_catches_plane_vetoed_vertex() {
+        // Planted control (builder census fix, 2026-12-06):
+        // a garment triangle inside the shell but on the
+        // positive side of its closest (baffle) triangle.
+        // The base per-shell measure reads every vertex
+        // clear (+15 mm); winding+parity arbitration must
+        // overturn all three vertex readings to -15 mm
+        // naming the shell, and report the divergence.
+        // Densified samples are NOT arbitrated (vertices
+        // only -- samples are not bind geometry) and stay
+        // clear.
+        let body = baffle_body();
+        let verts = vec![
+            [0.0f32, 1.075, -0.005],
+            [0.01, 1.075, 0.005],
+            [-0.01, 1.075, 0.005],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(
+            c.vertex_negative, 3,
+            "arbitration must flip all three vertices"
+        );
+        assert_eq!(c.vertex_worst_shell.as_deref(), Some("Ctl_Body_Baffle"));
+        assert!(
+            (c.vertex_worst_m + 0.015).abs() < 0.002,
+            "worst {}",
+            c.vertex_worst_m
+        );
+        assert_eq!(c.vertex_divergence, 3);
+        assert_eq!(c.negative, 0, "densified samples keep the base measure");
+        assert!(
+            c.patch_shells.is_empty(),
+            "a closed box shell is not a patch shell"
+        );
+    }
+
+    fn patch_cap_body() -> BodySurface {
+        // Two shells: a closed box (a real shell) and a
+        // PATCH -- four disjoint triangles forming an open
+        // pyramid cap, vertices duplicated per facet so no
+        // edge is shared (Prima's Areola cap in miniature:
+        // 120 disjoint triangles, winding ceiling 0.398 --
+        // the winding leg can never fire on it).
+        let mut positions = Vec::new();
+        let mut indices = Vec::new();
+        push_box(
+            &mut positions,
+            &mut indices,
+            [-0.10, 0.40, -0.10],
+            [0.10, 0.60, 0.10],
+            false,
+        );
+        let box_count = indices.len();
+        // A shallow dome of small disjoint facets -- the
+        // real cap's structure (120 small triangles over a
+        // wide, low dome), NOT a four-facet pyramid: a
+        // point just under a coarse pyramid's apex reads
+        // winding > 0.5 from the huge facets alone, while
+        // under the real cap's small facets the winding
+        // stays well under the bar everywhere -- the
+        // property the parity fallback exists for.
+        let dome = |x: f32, z: f32| 1.01f32 - 0.1667 * x.abs().max(z.abs());
+        for gx in 0..5usize {
+            for gz in 0..5usize {
+                let x0 = -0.06 + 0.024 * gx as f32;
+                let x1 = x0 + 0.024;
+                let z0 = -0.06 + 0.024 * gz as f32;
+                let z1 = z0 + 0.024;
+                let corners = [
+                    [x0, dome(x0, z0), z0],
+                    [x1, dome(x1, z0), z0],
+                    [x1, dome(x1, z1), z1],
+                    [x0, dome(x0, z1), z1],
+                ];
+                // Two triangles per quad, vertices
+                // duplicated per triangle (no shared
+                // indices: the patch's disjointness).
+                // (0,2,1) / (0,3,2): outward (up) winding.
+                for tri in [[0, 2, 1], [0, 3, 2]] {
+                    let base = positions.len() as u32;
+                    for k in tri {
+                        positions.push(corners[k]);
+                    }
+                    indices.extend_from_slice(&[base, base + 1, base + 2]);
+                }
+            }
+        }
+        let total = indices.len();
+        BodySurface {
+            positions,
+            indices,
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: vec!["Ctl_Body_Mass".to_string(), "Ctl_Body_Cap".to_string()],
+            part_index_ranges: vec![(0, box_count), (box_count, total - box_count)],
+            vertex_count_total: 158,
+        }
+    }
+
+    #[test]
+    fn densified_census_patch_shell_uses_parity_fallback() {
+        // Planted control (builder census fix, 2026-12-06):
+        // a garment triangle inside the patch cap's volume.
+        // The cap's winding ceiling is under the inside
+        // test's bar, so the winding leg can never count
+        // it; the parity fallback must -- naming the cap,
+        // at vertex AND densified level (the fallback lives
+        // in the base per-shell measure, over vertices).
+        let body = patch_cap_body();
+        // Inside the cap's volume near its RIM, ~8 mm
+        // under the surface: the groove's leg geometry --
+        // Prima's five sit at the cap's lower rim, where
+        // the dome subtends too little solid angle for
+        // the winding leg to reach its bar (their measured
+        // winding: 0.013--0.048), which is what makes the
+        // parity fallback the only leg that can see these
+        // vertices. (Points merely 2 mm under a wide
+        // surface read winding ~0.5 from the local facet
+        // alone -- the bar's boundary case, not this
+        // class.)
+        let verts = vec![
+            [0.045f32, 0.9945, 0.005],
+            [0.05, 0.9940, -0.01],
+            [0.038, 0.9957, -0.014],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(
+            c.patch_shells,
+            vec!["Ctl_Body_Cap".to_string()],
+            "the disjoint cap must classify as a patch shell"
+        );
+        assert_eq!(c.vertex_negative, 3, "parity fallback must count the vertices");
+        assert_eq!(c.vertex_worst_shell.as_deref(), Some("Ctl_Body_Cap"));
+        assert!(c.vertex_worst_m < 0.0, "worst {}", c.vertex_worst_m);
+        // Densified samples are not parity-censused (the
+        // stated limit, DensifiedCensus::patch_shells):
+        // the sample leg judges a patch by the winding
+        // leg alone, and this dome's winding is under the
+        // bar at the sample points too.
+        assert_eq!(c.negative, 0, "samples keep the winding leg for patches");
+    }
+
+    #[test]
+    fn densified_census_patch_shell_outside_point_is_clean() {
+        // The parity fallback's other direction: a garment
+        // triangle just ABOVE the cap's surface (outside
+        // its volume, inside its bounding box) must stay
+        // clear -- the fallback introduces no false-positive
+        // class over the patch.
+        let body = patch_cap_body();
+        // (Placed over the cap's flank, clear of the apex:
+        // a chord straddling the apex would genuinely cut
+        // the convex cap, and the census would be right to
+        // count it.)
+        let verts = vec![
+            [0.03f32, 1.03, 0.005],
+            [0.04, 1.03, -0.005],
+            [0.025, 1.03, -0.01],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(c.vertex_negative, 0, "above the cap must read clear");
+        assert_eq!(c.negative, 0, "above the cap must read clear");
+        assert!(c.vertex_worst_m > 0.0, "worst {}", c.vertex_worst_m);
     }
 }
