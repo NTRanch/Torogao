@@ -1,0 +1,4863 @@
+{
+ "format": "extraction-to-build-spec/1",
+ "spec_version": 1,
+ "subject": {
+  "name": "Yanagi",
+  "source_title": "Zenless Zone Zero (official MMD model distribution, HoYoverse)",
+  "medium_class": "3d-mesh",
+  "origin_lane": "ntranch-re",
+  "content_label": "sfw-study (source terms: no redistribution, no commercial/adult use — spec carries names, counts and hashes only, no geometry or pixels)"
+ },
+ "provenance": {
+  "census_locator": "/home/phaedrus/.local/share/pax/buildspec-t3-20261207/census.json",
+  "census_sha256": "e438c35ccd9d2bee1fff2ca6571edb9e47ab4bb821a6533958aa287107c2204f",
+  "census_tool": "zenless-models-20261102 pmx census probe (census.json; cross-check set for the D-618 pmx-census prototype, ZENLESS-REPORT.md §3)",
+  "entry_locator": "census.json entry model_name_en='Yanagi', file='extracted/1.3_1730777466116/月城柳.pmx'",
+  "geometry_hash": "80371b912f338fd4b9cf37afb4f021b9e7a5ab603aa2a1734895003d694f3728"
+ },
+ "units": {
+  "native": "PMX native units, Y-up (height_units as censused); ratios in proportions are unit-free",
+  "evidence": "measured"
+ },
+ "proportions": {
+  "height_native": 21.4595,
+  "height_evidence": "measured",
+  "stations": [
+   {
+    "foundry_station": "root.centre_z",
+    "ratio_to_height": 0.523516,
+    "evidence": "measured",
+    "source": "bone センター pos.y=11.2344 / height_units=21.4595 (centre/root bone)"
+   },
+   {
+    "foundry_station": "pelvis_cap_z",
+    "ratio_to_height": 0.597241,
+    "evidence": "measured",
+    "source": "bone 腰 pos.y=12.8165 / height_units=21.4595 (waist bone — pelvis/torso section boundary)"
+   },
+   {
+    "foundry_station": "neck_z",
+    "ratio_to_height": 0.843174,
+    "evidence": "measured",
+    "source": "bone 首 pos.y=18.0941 / height_units=21.4595 (neck bone — torso_sections top)"
+   },
+   {
+    "foundry_station": "head_z",
+    "ratio_to_height": 0.882933,
+    "evidence": "measured",
+    "source": "bone 頭 pos.y=18.9473 / height_units=21.4595 (head bone — face.* reference frame origin)"
+   },
+   {
+    "foundry_station": "face.eye_z",
+    "ratio_to_height": 0.916116,
+    "evidence": "measured",
+    "source": "bone 左目,右目 pos.y=19.6594 / height_units=21.4595 (eye bones, mean of L/R)"
+   },
+   {
+    "foundry_station": "arm.shoulder",
+    "ratio_to_height": 0.825825,
+    "evidence": "measured",
+    "source": "bone 左肩 pos.y=17.7218 / height_units=21.4595 (shoulder bone (character-left))"
+   },
+   {
+    "foundry_station": "arm.elbow",
+    "ratio_to_height": 0.73327,
+    "evidence": "measured",
+    "source": "bone 左ひじ pos.y=15.7356 / height_units=21.4595 (elbow bone (character-left))"
+   },
+   {
+    "foundry_station": "arm.wrist",
+    "ratio_to_height": 0.64556,
+    "evidence": "measured",
+    "source": "bone 左手首 pos.y=13.8534 / height_units=21.4595 (wrist bone (character-left))"
+   },
+   {
+    "foundry_station": "leg.hip",
+    "ratio_to_height": 0.572315,
+    "evidence": "measured",
+    "source": "bone 左足 pos.y=12.2816 / height_units=21.4595 (hip/leg bone (character-left))"
+   },
+   {
+    "foundry_station": "leg.knee",
+    "ratio_to_height": 0.330823,
+    "evidence": "measured",
+    "source": "bone 左ひざ pos.y=7.0993 / height_units=21.4595 (knee bone (character-left))"
+   },
+   {
+    "foundry_station": "leg.ankle",
+    "ratio_to_height": 0.073902,
+    "evidence": "measured",
+    "source": "bone 左足首 pos.y=1.5859 / height_units=21.4595 (ankle bone (character-left))"
+   }
+  ]
+ },
+ "part_inventory": [
+  {
+   "part_id": "part:0:颜",
+   "kind": "face",
+   "source_materials": [
+    "颜"
+   ],
+   "surface_index_count": 4710,
+   "draw_order": 0,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:1:颜2",
+   "kind": "face",
+   "source_materials": [
+    "颜2"
+   ],
+   "surface_index_count": 180,
+   "draw_order": 1,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:2:口线",
+   "kind": "face",
+   "source_materials": [
+    "口线"
+   ],
+   "surface_index_count": 180,
+   "draw_order": 2,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:3:白目",
+   "kind": "face",
+   "source_materials": [
+    "白目"
+   ],
+   "surface_index_count": 282,
+   "draw_order": 3,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:4:二重",
+   "kind": "face",
+   "source_materials": [
+    "二重"
+   ],
+   "surface_index_count": 216,
+   "draw_order": 4,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:5:目光",
+   "kind": "face",
+   "source_materials": [
+    "目光"
+   ],
+   "surface_index_count": 258,
+   "draw_order": 5,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:6:目",
+   "kind": "face",
+   "source_materials": [
+    "目"
+   ],
+   "surface_index_count": 678,
+   "draw_order": 6,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:7:眉睫",
+   "kind": "face",
+   "source_materials": [
+    "眉睫"
+   ],
+   "surface_index_count": 1206,
+   "draw_order": 7,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:8:口舌",
+   "kind": "face",
+   "source_materials": [
+    "口舌"
+   ],
+   "surface_index_count": 1386,
+   "draw_order": 8,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:9:齿",
+   "kind": "face",
+   "source_materials": [
+    "齿"
+   ],
+   "surface_index_count": 456,
+   "draw_order": 9,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:10:目影",
+   "kind": "face",
+   "source_materials": [
+    "目影"
+   ],
+   "surface_index_count": 114,
+   "draw_order": 10,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:11:体",
+   "kind": "body",
+   "source_materials": [
+    "体"
+   ],
+   "surface_index_count": 26076,
+   "draw_order": 11,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:4:腰",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:12:首",
+   "kind": "body",
+   "source_materials": [
+    "首"
+   ],
+   "surface_index_count": 1356,
+   "draw_order": 12,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:9:首",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:13:肌",
+   "kind": "body",
+   "source_materials": [
+    "肌"
+   ],
+   "surface_index_count": 5238,
+   "draw_order": 13,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:4:腰",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:14:肌2",
+   "kind": "body",
+   "source_materials": [
+    "肌2"
+   ],
+   "surface_index_count": 672,
+   "draw_order": 14,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:4:腰",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:15:裙",
+   "kind": "garment",
+   "source_materials": [
+    "裙"
+   ],
+   "surface_index_count": 2145,
+   "draw_order": 15,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:4:腰",
+   "separation": "garment_shell"
+  },
+  {
+   "part_id": "part:16:饰",
+   "kind": "accessory",
+   "source_materials": [
+    "饰"
+   ],
+   "surface_index_count": 17520,
+   "draw_order": 16,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:4:腰",
+   "separation": "attached"
+  },
+  {
+   "part_id": "part:17:头饰",
+   "kind": "accessory",
+   "source_materials": [
+    "头饰"
+   ],
+   "surface_index_count": 3576,
+   "draw_order": 17,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "attached"
+  },
+  {
+   "part_id": "part:18:髮",
+   "kind": "hair",
+   "source_materials": [
+    "髮"
+   ],
+   "surface_index_count": 7293,
+   "draw_order": 18,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "hair_shell"
+  },
+  {
+   "part_id": "part:19:髮+",
+   "kind": "hair",
+   "source_materials": [
+    "髮+"
+   ],
+   "surface_index_count": 7293,
+   "draw_order": 19,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "hair_shell"
+  },
+  {
+   "part_id": "part:20:镜片",
+   "kind": "accessory",
+   "source_materials": [
+    "镜片"
+   ],
+   "surface_index_count": 372,
+   "draw_order": 20,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:10:頭",
+   "separation": "attached"
+  }
+ ],
+ "anchors": [
+  {
+   "anchor_id": "bone:0:全ての親",
+   "source_bone": "全ての親",
+   "position_native": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent_anchor": null,
+   "kind": "root"
+  },
+  {
+   "anchor_id": "bone:1:操作中心",
+   "source_bone": "操作中心",
+   "position_native": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parent_anchor": null,
+   "kind": "root"
+  },
+  {
+   "anchor_id": "bone:2:センター",
+   "source_bone": "センター",
+   "position_native": [
+    0.0,
+    11.2344,
+    0.0
+   ],
+   "parent_anchor": "bone:0:全ての親",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:3:グルーブ",
+   "source_bone": "グルーブ",
+   "position_native": [
+    0.0,
+    11.3709,
+    0.0
+   ],
+   "parent_anchor": "bone:2:センター",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:4:腰",
+   "source_bone": "腰",
+   "position_native": [
+    0.0,
+    12.8165,
+    1.0281
+   ],
+   "parent_anchor": "bone:3:グルーブ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:5:下半身",
+   "source_bone": "下半身",
+   "position_native": [
+    0.0,
+    12.9733,
+    0.0026
+   ],
+   "parent_anchor": "bone:4:腰",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:6:上半身",
+   "source_bone": "上半身",
+   "position_native": [
+    0.0,
+    13.0429,
+    -0.0061
+   ],
+   "parent_anchor": "bone:4:腰",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:7:上半身1",
+   "source_bone": "上半身1",
+   "position_native": [
+    0.0,
+    14.5508,
+    -0.1892
+   ],
+   "parent_anchor": "bone:6:上半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:8:上半身2",
+   "source_bone": "上半身2",
+   "position_native": [
+    0.0,
+    15.5602,
+    -0.1853
+   ],
+   "parent_anchor": "bone:7:上半身1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:9:首",
+   "source_bone": "首",
+   "position_native": [
+    0.0,
+    18.0941,
+    0.5881
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:10:頭",
+   "source_bone": "頭",
+   "position_native": [
+    0.0,
+    18.9473,
+    0.5157
+   ],
+   "parent_anchor": "bone:9:首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:11:両目",
+   "source_bone": "両目",
+   "position_native": [
+    0.0,
+    22.303,
+    -0.2121
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:12:右目",
+   "source_bone": "右目",
+   "position_native": [
+    -0.3576,
+    19.6594,
+    -0.0569
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:13:左目",
+   "source_bone": "左目",
+   "position_native": [
+    0.3576,
+    19.6594,
+    -0.0569
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:14:右目先",
+   "source_bone": "右目先",
+   "position_native": [
+    -0.4409,
+    19.6308,
+    -0.3499
+   ],
+   "parent_anchor": "bone:12:右目",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:15:左目先",
+   "source_bone": "左目先",
+   "position_native": [
+    0.4409,
+    19.6308,
+    -0.3499
+   ],
+   "parent_anchor": "bone:13:左目",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:16:腰キャンセル左",
+   "source_bone": "腰キャンセル左",
+   "position_native": [
+    1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:17:左足",
+   "source_bone": "左足",
+   "position_native": [
+    1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:16:腰キャンセル左",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:18:左ひざ",
+   "source_bone": "左ひざ",
+   "position_native": [
+    1.3433,
+    7.0993,
+    -0.0061
+   ],
+   "parent_anchor": "bone:17:左足",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:19:左足首",
+   "source_bone": "左足首",
+   "position_native": [
+    1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:18:左ひざ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:20:左つま先",
+   "source_bone": "左つま先",
+   "position_native": [
+    1.423,
+    0.2868,
+    -0.9493
+   ],
+   "parent_anchor": "bone:19:左足首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:21:腰キャンセル右",
+   "source_bone": "腰キャンセル右",
+   "position_native": [
+    -1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:22:右足",
+   "source_bone": "右足",
+   "position_native": [
+    -1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:21:腰キャンセル右",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:23:右ひざ",
+   "source_bone": "右ひざ",
+   "position_native": [
+    -1.3433,
+    7.0993,
+    -0.0061
+   ],
+   "parent_anchor": "bone:22:右足",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:24:右足首",
+   "source_bone": "右足首",
+   "position_native": [
+    -1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:23:右ひざ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:25:右つま先",
+   "source_bone": "右つま先",
+   "position_native": [
+    -1.423,
+    0.2868,
+    -0.9493
+   ],
+   "parent_anchor": "bone:24:右足首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:26:左尻上",
+   "source_bone": "左尻上",
+   "position_native": [
+    1.1188,
+    12.7113,
+    1.2113
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:27:左尻下",
+   "source_bone": "左尻下",
+   "position_native": [
+    1.1892,
+    11.7845,
+    1.3097
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:28:右尻上",
+   "source_bone": "右尻上",
+   "position_native": [
+    -1.1188,
+    12.7113,
+    1.2113
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:29:右尻下",
+   "source_bone": "右尻下",
+   "position_native": [
+    -1.1892,
+    11.7845,
+    1.3097
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:30:Skn_Card",
+   "source_bone": "Skn_Card",
+   "position_native": [
+    0.9948,
+    13.9449,
+    -0.6975
+   ],
+   "parent_anchor": "bone:6:上半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:31:Ctr_Acc",
+   "source_bone": "Ctr_Acc",
+   "position_native": [
+    -1.0096,
+    13.7983,
+    -0.6955
+   ],
+   "parent_anchor": "bone:6:上半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:32:Ctr_Acc_02",
+   "source_bone": "Ctr_Acc_02",
+   "position_native": [
+    -0.9695,
+    13.5552,
+    -0.7731
+   ],
+   "parent_anchor": "bone:31:Ctr_Acc",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:33:Ctr_Acc_04",
+   "source_bone": "Ctr_Acc_04",
+   "position_native": [
+    -1.048,
+    13.1933,
+    -0.7998
+   ],
+   "parent_anchor": "bone:32:Ctr_Acc_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:34:Ctr_Acc_01",
+   "source_bone": "Ctr_Acc_01",
+   "position_native": [
+    -1.1345,
+    13.5821,
+    -0.6511
+   ],
+   "parent_anchor": "bone:31:Ctr_Acc",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:35:Ctr_Acc_03",
+   "source_bone": "Ctr_Acc_03",
+   "position_native": [
+    -1.213,
+    13.2202,
+    -0.6778
+   ],
+   "parent_anchor": "bone:34:Ctr_Acc_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:36:Ctr_Belt",
+   "source_bone": "Ctr_Belt",
+   "position_native": [
+    -0.7588,
+    15.0494,
+    -0.9135
+   ],
+   "parent_anchor": "bone:7:上半身1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:37:左肩P",
+   "source_bone": "左肩P",
+   "position_native": [
+    0.2359,
+    17.7218,
+    0.5931
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:38:左肩",
+   "source_bone": "左肩",
+   "position_native": [
+    0.2359,
+    17.7218,
+    0.5931
+   ],
+   "parent_anchor": "bone:37:左肩P",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:39:左肩C",
+   "source_bone": "左肩C",
+   "position_native": [
+    1.3176,
+    17.4438,
+    0.5439
+   ],
+   "parent_anchor": "bone:38:左肩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:40:左腕",
+   "source_bone": "左腕",
+   "position_native": [
+    1.3176,
+    17.4438,
+    0.5439
+   ],
+   "parent_anchor": "bone:39:左肩C",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:41:左腕捩",
+   "source_bone": "左腕捩",
+   "position_native": [
+    2.5697,
+    16.4189,
+    0.6516
+   ],
+   "parent_anchor": "bone:40:左腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:42:左腕捩1",
+   "source_bone": "左腕捩1",
+   "position_native": [
+    1.9432,
+    16.9317,
+    0.5977
+   ],
+   "parent_anchor": "bone:40:左腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:43:左腕捩2",
+   "source_bone": "左腕捩2",
+   "position_native": [
+    2.3746,
+    16.5786,
+    0.6348
+   ],
+   "parent_anchor": "bone:40:左腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:44:左腕捩3",
+   "source_bone": "左腕捩3",
+   "position_native": [
+    2.806,
+    16.2254,
+    0.6719
+   ],
+   "parent_anchor": "bone:40:左腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:45:左ひじ",
+   "source_bone": "左ひじ",
+   "position_native": [
+    3.4044,
+    15.7356,
+    0.6582
+   ],
+   "parent_anchor": "bone:41:左腕捩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:46:左手捩",
+   "source_bone": "左手捩",
+   "position_native": [
+    4.7839,
+    14.6063,
+    0.637
+   ],
+   "parent_anchor": "bone:45:左ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:47:左手捩1",
+   "source_bone": "左手捩1",
+   "position_native": [
+    3.8974,
+    15.332,
+    0.6506
+   ],
+   "parent_anchor": "bone:45:左ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:48:左手捩2",
+   "source_bone": "左手捩2",
+   "position_native": [
+    4.4381,
+    14.8893,
+    0.6423
+   ],
+   "parent_anchor": "bone:45:左ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:49:左手捩3",
+   "source_bone": "左手捩3",
+   "position_native": [
+    4.9789,
+    14.4466,
+    0.634
+   ],
+   "parent_anchor": "bone:45:左ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:50:左手首",
+   "source_bone": "左手首",
+   "position_native": [
+    5.7036,
+    13.8534,
+    0.6229
+   ],
+   "parent_anchor": "bone:46:左手捩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:51:左ダミー",
+   "source_bone": "左ダミー",
+   "position_native": [
+    5.9435,
+    13.3756,
+    0.6229
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:52:左親指０",
+   "source_bone": "左親指０",
+   "position_native": [
+    5.7762,
+    13.7086,
+    0.4593
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:53:左親指１",
+   "source_bone": "左親指１",
+   "position_native": [
+    6.0248,
+    13.3601,
+    0.1735
+   ],
+   "parent_anchor": "bone:52:左親指０",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:54:左親指２",
+   "source_bone": "左親指２",
+   "position_native": [
+    6.182,
+    13.1514,
+    0.0591
+   ],
+   "parent_anchor": "bone:53:左親指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:55:左人指１",
+   "source_bone": "左人指１",
+   "position_native": [
+    6.4534,
+    13.3106,
+    0.4026
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:56:左人指２",
+   "source_bone": "左人指２",
+   "position_native": [
+    6.7771,
+    13.0782,
+    0.41
+   ],
+   "parent_anchor": "bone:55:左人指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:57:左人指３",
+   "source_bone": "左人指３",
+   "position_native": [
+    6.9873,
+    12.9442,
+    0.4148
+   ],
+   "parent_anchor": "bone:56:左人指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:58:左中指１",
+   "source_bone": "左中指１",
+   "position_native": [
+    6.4734,
+    13.3052,
+    0.5953
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:59:左中指２",
+   "source_bone": "左中指２",
+   "position_native": [
+    6.7834,
+    13.0855,
+    0.6079
+   ],
+   "parent_anchor": "bone:58:左中指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:60:左中指３",
+   "source_bone": "左中指３",
+   "position_native": [
+    7.03,
+    12.9086,
+    0.618
+   ],
+   "parent_anchor": "bone:59:左中指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:61:左薬指１",
+   "source_bone": "左薬指１",
+   "position_native": [
+    6.3948,
+    13.3149,
+    0.7848
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:62:左薬指２",
+   "source_bone": "左薬指２",
+   "position_native": [
+    6.6991,
+    13.0757,
+    0.7939
+   ],
+   "parent_anchor": "bone:61:左薬指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:63:左薬指３",
+   "source_bone": "左薬指３",
+   "position_native": [
+    6.9301,
+    12.9178,
+    0.8012
+   ],
+   "parent_anchor": "bone:62:左薬指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:64:左小指１",
+   "source_bone": "左小指１",
+   "position_native": [
+    6.2669,
+    13.2715,
+    0.9386
+   ],
+   "parent_anchor": "bone:50:左手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:65:左小指２",
+   "source_bone": "左小指２",
+   "position_native": [
+    6.5331,
+    13.0756,
+    0.9506
+   ],
+   "parent_anchor": "bone:64:左小指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:66:左小指３",
+   "source_bone": "左小指３",
+   "position_native": [
+    6.6718,
+    12.9728,
+    0.9568
+   ],
+   "parent_anchor": "bone:65:左小指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:67:Ctr_NecktieB_01",
+   "source_bone": "Ctr_NecktieB_01",
+   "position_native": [
+    0.083,
+    17.9377,
+    -0.0563
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:68:Ctr_NecktieB_02",
+   "source_bone": "Ctr_NecktieB_02",
+   "position_native": [
+    0.1119,
+    17.6461,
+    -0.3976
+   ],
+   "parent_anchor": "bone:67:Ctr_NecktieB_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:69:Ctr_NecktieB_03",
+   "source_bone": "Ctr_NecktieB_03",
+   "position_native": [
+    0.1616,
+    17.3291,
+    -0.9165
+   ],
+   "parent_anchor": "bone:68:Ctr_NecktieB_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:70:Ctr_NecktieA_01",
+   "source_bone": "Ctr_NecktieA_01",
+   "position_native": [
+    -0.0487,
+    17.9455,
+    -0.0627
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:71:Ctr_NecktieA_02",
+   "source_bone": "Ctr_NecktieA_02",
+   "position_native": [
+    -0.0807,
+    17.6524,
+    -0.4035
+   ],
+   "parent_anchor": "bone:70:Ctr_NecktieA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:72:Ctr_NecktieA_03",
+   "source_bone": "Ctr_NecktieA_03",
+   "position_native": [
+    -0.1374,
+    17.3181,
+    -0.9737
+   ],
+   "parent_anchor": "bone:71:Ctr_NecktieA_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:73:Ctr_NecktieD_01",
+   "source_bone": "Ctr_NecktieD_01",
+   "position_native": [
+    0.081,
+    18.192,
+    0.0963
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:74:Ctr_NecktieC_01",
+   "source_bone": "Ctr_NecktieC_01",
+   "position_native": [
+    -0.0893,
+    18.1949,
+    0.099
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:75:右肩P",
+   "source_bone": "右肩P",
+   "position_native": [
+    -0.2359,
+    17.7218,
+    0.5931
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:76:右肩",
+   "source_bone": "右肩",
+   "position_native": [
+    -0.2359,
+    17.7218,
+    0.5931
+   ],
+   "parent_anchor": "bone:75:右肩P",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:77:右肩C",
+   "source_bone": "右肩C",
+   "position_native": [
+    -1.3176,
+    17.4438,
+    0.5439
+   ],
+   "parent_anchor": "bone:76:右肩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:78:右腕",
+   "source_bone": "右腕",
+   "position_native": [
+    -1.3176,
+    17.4438,
+    0.5439
+   ],
+   "parent_anchor": "bone:77:右肩C",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:79:右腕捩",
+   "source_bone": "右腕捩",
+   "position_native": [
+    -2.5697,
+    16.4189,
+    0.6539
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:80:右腕捩1",
+   "source_bone": "右腕捩1",
+   "position_native": [
+    -1.781,
+    17.0645,
+    0.5846
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:81:右腕捩2",
+   "source_bone": "右腕捩2",
+   "position_native": [
+    -2.2665,
+    16.6671,
+    0.6273
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:82:右腕捩3",
+   "source_bone": "右腕捩3",
+   "position_native": [
+    -2.752,
+    16.2697,
+    0.67
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:83:右ひじ",
+   "source_bone": "右ひじ",
+   "position_native": [
+    -3.4044,
+    15.7356,
+    0.6582
+   ],
+   "parent_anchor": "bone:79:右腕捩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:84:右手捩",
+   "source_bone": "右手捩",
+   "position_native": [
+    -4.7839,
+    14.6063,
+    0.637
+   ],
+   "parent_anchor": "bone:83:右ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:85:右手捩1",
+   "source_bone": "右手捩1",
+   "position_native": [
+    -3.8974,
+    15.332,
+    0.6506
+   ],
+   "parent_anchor": "bone:83:右ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:86:右手捩2",
+   "source_bone": "右手捩2",
+   "position_native": [
+    -4.4381,
+    14.8893,
+    0.6423
+   ],
+   "parent_anchor": "bone:83:右ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:87:右手捩3",
+   "source_bone": "右手捩3",
+   "position_native": [
+    -4.9789,
+    14.4466,
+    0.634
+   ],
+   "parent_anchor": "bone:83:右ひじ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:88:右手首",
+   "source_bone": "右手首",
+   "position_native": [
+    -5.7036,
+    13.8534,
+    0.6228
+   ],
+   "parent_anchor": "bone:84:右手捩",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:89:右ダミー",
+   "source_bone": "右ダミー",
+   "position_native": [
+    -5.9435,
+    13.3756,
+    0.6228
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:90:右親指０",
+   "source_bone": "右親指０",
+   "position_native": [
+    -5.7762,
+    13.7086,
+    0.4593
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:91:右親指１",
+   "source_bone": "右親指１",
+   "position_native": [
+    -6.0248,
+    13.3601,
+    0.1735
+   ],
+   "parent_anchor": "bone:90:右親指０",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:92:右親指２",
+   "source_bone": "右親指２",
+   "position_native": [
+    -6.182,
+    13.1514,
+    0.0591
+   ],
+   "parent_anchor": "bone:91:右親指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:93:右人指１",
+   "source_bone": "右人指１",
+   "position_native": [
+    -6.4534,
+    13.3106,
+    0.4026
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:94:右人指２",
+   "source_bone": "右人指２",
+   "position_native": [
+    -6.7771,
+    13.0782,
+    0.4099
+   ],
+   "parent_anchor": "bone:93:右人指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:95:右人指３",
+   "source_bone": "右人指３",
+   "position_native": [
+    -6.9873,
+    12.9442,
+    0.4148
+   ],
+   "parent_anchor": "bone:94:右人指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:96:右中指１",
+   "source_bone": "右中指１",
+   "position_native": [
+    -6.4734,
+    13.3052,
+    0.5952
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:97:右中指２",
+   "source_bone": "右中指２",
+   "position_native": [
+    -6.7834,
+    13.0855,
+    0.6078
+   ],
+   "parent_anchor": "bone:96:右中指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:98:右中指３",
+   "source_bone": "右中指３",
+   "position_native": [
+    -7.03,
+    12.9086,
+    0.618
+   ],
+   "parent_anchor": "bone:97:右中指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:99:右薬指１",
+   "source_bone": "右薬指１",
+   "position_native": [
+    -6.3948,
+    13.3149,
+    0.7848
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:100:右薬指２",
+   "source_bone": "右薬指２",
+   "position_native": [
+    -6.6991,
+    13.0757,
+    0.7939
+   ],
+   "parent_anchor": "bone:99:右薬指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:101:右薬指３",
+   "source_bone": "右薬指３",
+   "position_native": [
+    -6.9301,
+    12.9178,
+    0.8012
+   ],
+   "parent_anchor": "bone:100:右薬指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:102:右小指１",
+   "source_bone": "右小指１",
+   "position_native": [
+    -6.2669,
+    13.2715,
+    0.9385
+   ],
+   "parent_anchor": "bone:88:右手首",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:103:右小指２",
+   "source_bone": "右小指２",
+   "position_native": [
+    -6.5331,
+    13.0756,
+    0.9505
+   ],
+   "parent_anchor": "bone:102:右小指１",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:104:右小指３",
+   "source_bone": "右小指３",
+   "position_native": [
+    -6.6718,
+    12.9728,
+    0.9567
+   ],
+   "parent_anchor": "bone:103:右小指２",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:105:Ctr_ShoulderC",
+   "source_bone": "Ctr_ShoulderC",
+   "position_native": [
+    -2.1779,
+    18.1475,
+    0.4748
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:106:Ctr_ShoulderC_String1",
+   "source_bone": "Ctr_ShoulderC_String1",
+   "position_native": [
+    -2.9243,
+    16.0248,
+    -0.517
+   ],
+   "parent_anchor": "bone:105:Ctr_ShoulderC",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:107:Ctr_ShoulderC_String2",
+   "source_bone": "Ctr_ShoulderC_String2",
+   "position_native": [
+    -3.9778,
+    16.5338,
+    0.8333
+   ],
+   "parent_anchor": "bone:105:Ctr_ShoulderC",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:108:右腕甲",
+   "source_bone": "右腕甲",
+   "position_native": [
+    -2.3497,
+    17.6391,
+    0.913
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:109:Ctr_ShoulderA",
+   "source_bone": "Ctr_ShoulderA",
+   "position_native": [
+    -2.0981,
+    17.4464,
+    1.6309
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:110:Ctr_Jian_StringA_01",
+   "source_bone": "Ctr_Jian_StringA_01",
+   "position_native": [
+    -2.0325,
+    16.7547,
+    0.1645
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:111:Ctr_Jian_StringA_02",
+   "source_bone": "Ctr_Jian_StringA_02",
+   "position_native": [
+    -2.0325,
+    15.514,
+    0.0653
+   ],
+   "parent_anchor": "bone:110:Ctr_Jian_StringA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:112:Ctr_Jian_StringA_03",
+   "source_bone": "Ctr_Jian_StringA_03",
+   "position_native": [
+    -2.0325,
+    14.5445,
+    -0.0122
+   ],
+   "parent_anchor": "bone:111:Ctr_Jian_StringA_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:113:Ctr_CardB",
+   "source_bone": "Ctr_CardB",
+   "position_native": [
+    -2.0325,
+    16.7547,
+    -0.0244
+   ],
+   "parent_anchor": "bone:110:Ctr_Jian_StringA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:114:Ctr_Jian_StringD_01",
+   "source_bone": "Ctr_Jian_StringD_01",
+   "position_native": [
+    -1.701,
+    16.9175,
+    1.2711
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:115:Ctr_Jian_StringD_02",
+   "source_bone": "Ctr_Jian_StringD_02",
+   "position_native": [
+    -1.7697,
+    15.6903,
+    1.4787
+   ],
+   "parent_anchor": "bone:114:Ctr_Jian_StringD_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:116:Ctr_Jian_StringD_03",
+   "source_bone": "Ctr_Jian_StringD_03",
+   "position_native": [
+    -1.7874,
+    14.2651,
+    1.6925
+   ],
+   "parent_anchor": "bone:115:Ctr_Jian_StringD_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:117:Ctr_Jian_StringD_04",
+   "source_bone": "Ctr_Jian_StringD_04",
+   "position_native": [
+    -1.8362,
+    13.0162,
+    2.0109
+   ],
+   "parent_anchor": "bone:116:Ctr_Jian_StringD_03",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:118:Ctr_B_CardA",
+   "source_bone": "Ctr_B_CardA",
+   "position_native": [
+    -1.701,
+    16.9341,
+    1.4593
+   ],
+   "parent_anchor": "bone:114:Ctr_Jian_StringD_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:119:Ctr_R_Earring",
+   "source_bone": "Ctr_R_Earring",
+   "position_native": [
+    -0.8075,
+    19.3346,
+    0.3695
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:120:Ctr_L_Earring",
+   "source_bone": "Ctr_L_Earring",
+   "position_native": [
+    0.8075,
+    19.3346,
+    0.3695
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:121:Ctr_HairD_01",
+   "source_bone": "Ctr_HairD_01",
+   "position_native": [
+    0.7894,
+    20.4159,
+    -0.3159
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:122:Ctr_HairD_02",
+   "source_bone": "Ctr_HairD_02",
+   "position_native": [
+    0.8399,
+    19.6879,
+    -0.2506
+   ],
+   "parent_anchor": "bone:121:Ctr_HairD_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:123:Ctr_HairD_03",
+   "source_bone": "Ctr_HairD_03",
+   "position_native": [
+    0.6924,
+    19.0754,
+    -0.24
+   ],
+   "parent_anchor": "bone:122:Ctr_HairD_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:124:Ctr_HairC_01",
+   "source_bone": "Ctr_HairC_01",
+   "position_native": [
+    -0.0508,
+    20.8047,
+    -0.7587
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:125:Ctr_HairC_02",
+   "source_bone": "Ctr_HairC_02",
+   "position_native": [
+    -0.0893,
+    20.3158,
+    -0.892
+   ],
+   "parent_anchor": "bone:124:Ctr_HairC_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:126:Ctr_HairC_03",
+   "source_bone": "Ctr_HairC_03",
+   "position_native": [
+    -0.0493,
+    19.9441,
+    -0.8485
+   ],
+   "parent_anchor": "bone:125:Ctr_HairC_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:127:Ctr_HairE_01",
+   "source_bone": "Ctr_HairE_01",
+   "position_native": [
+    -0.831,
+    20.2077,
+    -0.3898
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:128:Ctr_HairE_02",
+   "source_bone": "Ctr_HairE_02",
+   "position_native": [
+    -0.7948,
+    19.5354,
+    -0.3478
+   ],
+   "parent_anchor": "bone:127:Ctr_HairE_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:129:Ctr_HairE_03",
+   "source_bone": "Ctr_HairE_03",
+   "position_native": [
+    -0.6231,
+    19.1259,
+    -0.3668
+   ],
+   "parent_anchor": "bone:128:Ctr_HairE_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:130:Ctr_HairF_01",
+   "source_bone": "Ctr_HairF_01",
+   "position_native": [
+    -0.9445,
+    20.2351,
+    -0.0395
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:131:Ctr_HairF_02",
+   "source_bone": "Ctr_HairF_02",
+   "position_native": [
+    -0.9817,
+    19.5315,
+    -0.0406
+   ],
+   "parent_anchor": "bone:130:Ctr_HairF_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:132:Ctr_HairF_03",
+   "source_bone": "Ctr_HairF_03",
+   "position_native": [
+    -0.8433,
+    19.0359,
+    -0.0668
+   ],
+   "parent_anchor": "bone:131:Ctr_HairF_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:133:Ctr_HairF_04",
+   "source_bone": "Ctr_HairF_04",
+   "position_native": [
+    -0.7094,
+    18.6428,
+    -0.1411
+   ],
+   "parent_anchor": "bone:132:Ctr_HairF_03",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:134:Ctr_HairF_05",
+   "source_bone": "Ctr_HairF_05",
+   "position_native": [
+    -0.5575,
+    18.3787,
+    -0.1998
+   ],
+   "parent_anchor": "bone:133:Ctr_HairF_04",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:135:Ctr_HairG_01",
+   "source_bone": "Ctr_HairG_01",
+   "position_native": [
+    -0.9729,
+    18.9895,
+    0.1424
+   ],
+   "parent_anchor": "bone:131:Ctr_HairF_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:136:Ctr_HairG_02",
+   "source_bone": "Ctr_HairG_02",
+   "position_native": [
+    -0.8172,
+    18.358,
+    0.1199
+   ],
+   "parent_anchor": "bone:135:Ctr_HairG_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:137:Ctr_HairG_03",
+   "source_bone": "Ctr_HairG_03",
+   "position_native": [
+    -0.6391,
+    17.9564,
+    0.0038
+   ],
+   "parent_anchor": "bone:136:Ctr_HairG_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:138:口左",
+   "source_bone": "口左",
+   "position_native": [
+    0.1434,
+    18.9934,
+    -0.3559
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:139:口中",
+   "source_bone": "口中",
+   "position_native": [
+    0.0,
+    18.9854,
+    -0.3559
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:140:口右",
+   "source_bone": "口右",
+   "position_native": [
+    -0.1434,
+    18.9934,
+    -0.3559
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:141:Ctr_Grass",
+   "source_bone": "Ctr_Grass",
+   "position_native": [
+    -0.0,
+    19.5815,
+    -0.5439
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:142:右足IK親",
+   "source_bone": "右足IK親",
+   "position_native": [
+    -1.5845,
+    0.0,
+    0.5758
+   ],
+   "parent_anchor": "bone:0:全ての親",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:143:右足ＩＫ",
+   "source_bone": "右足ＩＫ",
+   "position_native": [
+    -1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:142:右足IK親",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:144:右つま先ＩＫ",
+   "source_bone": "右つま先ＩＫ",
+   "position_native": [
+    -1.423,
+    0.2868,
+    -0.9493
+   ],
+   "parent_anchor": "bone:143:右足ＩＫ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:145:左足IK親",
+   "source_bone": "左足IK親",
+   "position_native": [
+    1.5845,
+    0.0,
+    0.5758
+   ],
+   "parent_anchor": "bone:0:全ての親",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:146:左足ＩＫ",
+   "source_bone": "左足ＩＫ",
+   "position_native": [
+    1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:145:左足IK親",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:147:左つま先ＩＫ",
+   "source_bone": "左つま先ＩＫ",
+   "position_native": [
+    1.423,
+    0.2868,
+    -0.9493
+   ],
+   "parent_anchor": "bone:146:左足ＩＫ",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:148:おっぱい調整",
+   "source_bone": "おっぱい調整",
+   "position_native": [
+    0.0,
+    16.1886,
+    0.1253
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:149:左胸上",
+   "source_bone": "左胸上",
+   "position_native": [
+    0.8086,
+    16.9789,
+    -0.038
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:150:左胸上2",
+   "source_bone": "左胸上2",
+   "position_native": [
+    0.8703,
+    16.8693,
+    -0.9513
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:151:左胸先",
+   "source_bone": "左胸先",
+   "position_native": [
+    0.8108,
+    15.9053,
+    -1.0284
+   ],
+   "parent_anchor": "bone:150:左胸上2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:152:左胸下",
+   "source_bone": "左胸下",
+   "position_native": [
+    0.7137,
+    15.7897,
+    0.0256
+   ],
+   "parent_anchor": "bone:148:おっぱい調整",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:153:左胸下先",
+   "source_bone": "左胸下先",
+   "position_native": [
+    0.8137,
+    15.9052,
+    -1.0222
+   ],
+   "parent_anchor": "bone:152:左胸下",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:154:右胸上",
+   "source_bone": "右胸上",
+   "position_native": [
+    -0.8086,
+    16.9789,
+    -0.038
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:155:右胸上2",
+   "source_bone": "右胸上2",
+   "position_native": [
+    -0.8703,
+    16.8693,
+    -0.9513
+   ],
+   "parent_anchor": "bone:8:上半身2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:156:右胸先",
+   "source_bone": "右胸先",
+   "position_native": [
+    -0.8108,
+    15.9053,
+    -1.0284
+   ],
+   "parent_anchor": "bone:155:右胸上2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:157:右胸下",
+   "source_bone": "右胸下",
+   "position_native": [
+    -0.7137,
+    15.7897,
+    0.0256
+   ],
+   "parent_anchor": "bone:148:おっぱい調整",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:158:右胸下先",
+   "source_bone": "右胸下先",
+   "position_native": [
+    -0.8137,
+    15.9052,
+    -1.0222
+   ],
+   "parent_anchor": "bone:157:右胸下",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:159:HF1",
+   "source_bone": "HF1",
+   "position_native": [
+    0.0,
+    20.3677,
+    1.2064
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:160:Ctr_HairA",
+   "source_bone": "Ctr_HairA",
+   "position_native": [
+    0.0,
+    21.0202,
+    1.0971
+   ],
+   "parent_anchor": "bone:10:頭",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:161:HF_0_1",
+   "source_bone": "HF_0_1",
+   "position_native": [
+    0.0,
+    19.675,
+    1.4605
+   ],
+   "parent_anchor": "bone:159:HF1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:162:HF_1_1",
+   "source_bone": "HF_1_1",
+   "position_native": [
+    0.0,
+    19.0502,
+    1.6331
+   ],
+   "parent_anchor": "bone:161:HF_0_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:163:HF_2_1",
+   "source_bone": "HF_2_1",
+   "position_native": [
+    0.0,
+    18.4623,
+    1.7817
+   ],
+   "parent_anchor": "bone:162:HF_1_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:164:HF_3_1",
+   "source_bone": "HF_3_1",
+   "position_native": [
+    0.0,
+    17.9013,
+    1.9096
+   ],
+   "parent_anchor": "bone:163:HF_2_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:165:HF_4_1",
+   "source_bone": "HF_4_1",
+   "position_native": [
+    0.0,
+    17.3584,
+    2.0198
+   ],
+   "parent_anchor": "bone:164:HF_3_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:166:HF_5_1",
+   "source_bone": "HF_5_1",
+   "position_native": [
+    0.0,
+    16.8259,
+    2.1151
+   ],
+   "parent_anchor": "bone:165:HF_4_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:167:HF_6_1",
+   "source_bone": "HF_6_1",
+   "position_native": [
+    0.0,
+    16.2972,
+    2.1983
+   ],
+   "parent_anchor": "bone:166:HF_5_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:168:HF_7_1",
+   "source_bone": "HF_7_1",
+   "position_native": [
+    0.0,
+    15.7667,
+    2.2715
+   ],
+   "parent_anchor": "bone:167:HF_6_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:169:HF_8_1",
+   "source_bone": "HF_8_1",
+   "position_native": [
+    0.0,
+    15.23,
+    2.3369
+   ],
+   "parent_anchor": "bone:168:HF_7_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:170:HF_9_1",
+   "source_bone": "HF_9_1",
+   "position_native": [
+    0.0,
+    14.6839,
+    2.3963
+   ],
+   "parent_anchor": "bone:169:HF_8_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:171:HF_10_1",
+   "source_bone": "HF_10_1",
+   "position_native": [
+    0.0,
+    14.1259,
+    2.4516
+   ],
+   "parent_anchor": "bone:170:HF_9_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:172:HF_11_1",
+   "source_bone": "HF_11_1",
+   "position_native": [
+    -0.0,
+    13.555,
+    2.5039
+   ],
+   "parent_anchor": "bone:171:HF_10_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:173:HF_12_1",
+   "source_bone": "HF_12_1",
+   "position_native": [
+    -0.0,
+    12.9712,
+    2.5546
+   ],
+   "parent_anchor": "bone:172:HF_11_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:174:HF_13_1",
+   "source_bone": "HF_13_1",
+   "position_native": [
+    -0.0,
+    12.3755,
+    2.6046
+   ],
+   "parent_anchor": "bone:173:HF_12_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:175:HF_14_1",
+   "source_bone": "HF_14_1",
+   "position_native": [
+    -0.0,
+    11.7699,
+    2.6546
+   ],
+   "parent_anchor": "bone:174:HF_13_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:176:HF_15_1",
+   "source_bone": "HF_15_1",
+   "position_native": [
+    0.0,
+    11.1579,
+    2.705
+   ],
+   "parent_anchor": "bone:175:HF_14_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:177:HF_16_1",
+   "source_bone": "HF_16_1",
+   "position_native": [
+    0.0,
+    10.5437,
+    2.7562
+   ],
+   "parent_anchor": "bone:176:HF_15_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:178:HF_17_1",
+   "source_bone": "HF_17_1",
+   "position_native": [
+    0.0,
+    9.9327,
+    2.8081
+   ],
+   "parent_anchor": "bone:177:HF_16_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:179:HF_18_1",
+   "source_bone": "HF_18_1",
+   "position_native": [
+    0.0,
+    9.3314,
+    2.8605
+   ],
+   "parent_anchor": "bone:178:HF_17_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:180:HF_19_1",
+   "source_bone": "HF_19_1",
+   "position_native": [
+    0.0,
+    8.7476,
+    2.9129
+   ],
+   "parent_anchor": "bone:179:HF_18_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:181:HF_20_1",
+   "source_bone": "HF_20_1",
+   "position_native": [
+    0.0,
+    8.1899,
+    2.9647
+   ],
+   "parent_anchor": "bone:180:HF_19_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:182:Ctr_HairB_StringB_01",
+   "source_bone": "Ctr_HairB_StringB_01",
+   "position_native": [
+    -0.2917,
+    15.1264,
+    2.3401
+   ],
+   "parent_anchor": "bone:168:HF_7_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:183:Ctr_HairB_StringB_02",
+   "source_bone": "Ctr_HairB_StringB_02",
+   "position_native": [
+    -0.3738,
+    14.5907,
+    2.4086
+   ],
+   "parent_anchor": "bone:182:Ctr_HairB_StringB_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:184:Ctr_HairB_StringA_01",
+   "source_bone": "Ctr_HairB_StringA_01",
+   "position_native": [
+    0.2918,
+    15.1264,
+    2.3401
+   ],
+   "parent_anchor": "bone:168:HF_7_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:185:Ctr_HairB_StringA_02",
+   "source_bone": "Ctr_HairB_StringA_02",
+   "position_native": [
+    0.3738,
+    14.5907,
+    2.4086
+   ],
+   "parent_anchor": "bone:184:Ctr_HairB_StringA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:186:Ctr_HairbandB_01",
+   "source_bone": "Ctr_HairbandB_01",
+   "position_native": [
+    0.0014,
+    16.6228,
+    2.4339
+   ],
+   "parent_anchor": "bone:166:HF_5_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:187:Ctr_HairbandB_02",
+   "source_bone": "Ctr_HairbandB_02",
+   "position_native": [
+    0.4734,
+    16.6599,
+    2.6222
+   ],
+   "parent_anchor": "bone:186:Ctr_HairbandB_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:188:Ctr_HairbandA_01",
+   "source_bone": "Ctr_HairbandA_01",
+   "position_native": [
+    0.0014,
+    16.6228,
+    2.4339
+   ],
+   "parent_anchor": "bone:166:HF_5_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:189:Ctr_HairbandA_02",
+   "source_bone": "Ctr_HairbandA_02",
+   "position_native": [
+    -0.4154,
+    16.6332,
+    2.6506
+   ],
+   "parent_anchor": "bone:188:Ctr_HairbandA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:190:Ctr_HairC_03錘",
+   "source_bone": "Ctr_HairC_03錘",
+   "position_native": [
+    -0.0693,
+    19.7583,
+    -0.9167
+   ],
+   "parent_anchor": "bone:126:Ctr_HairC_03",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:191:Ctr_HairC_02錘",
+   "source_bone": "Ctr_HairC_02錘",
+   "position_native": [
+    -0.1626,
+    19.2628,
+    -0.9717
+   ],
+   "parent_anchor": "bone:125:Ctr_HairC_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:192:Ctr_HairD_03錘",
+   "source_bone": "Ctr_HairD_03錘",
+   "position_native": [
+    0.8433,
+    18.7692,
+    -0.2453
+   ],
+   "parent_anchor": "bone:123:Ctr_HairD_03",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:193:Ctr_HairD_02錘",
+   "source_bone": "Ctr_HairD_02錘",
+   "position_native": [
+    1.1104,
+    17.9527,
+    -0.2699
+   ],
+   "parent_anchor": "bone:122:Ctr_HairD_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:194:Ctr_HairD_01錘",
+   "source_bone": "Ctr_HairD_01錘",
+   "position_native": [
+    0.6519,
+    17.706,
+    -0.4937
+   ],
+   "parent_anchor": "bone:121:Ctr_HairD_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:195:Ctr_HairA錘",
+   "source_bone": "Ctr_HairA錘",
+   "position_native": [
+    0.0,
+    20.5202,
+    0.8471
+   ],
+   "parent_anchor": "bone:160:Ctr_HairA",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:196:Ctr_ShoulderC錘",
+   "source_bone": "Ctr_ShoulderC錘",
+   "position_native": [
+    -1.0377,
+    17.3495,
+    0.8051
+   ],
+   "parent_anchor": "bone:105:Ctr_ShoulderC",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:197:Ctr_ShoulderA錘",
+   "source_bone": "Ctr_ShoulderA錘",
+   "position_native": [
+    -1.7726,
+    16.2406,
+    1.44
+   ],
+   "parent_anchor": "bone:109:Ctr_ShoulderA",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:198:PF_0_1",
+   "source_bone": "PF_0_1",
+   "position_native": [
+    -2.3382,
+    16.7126,
+    1.3279
+   ],
+   "parent_anchor": "bone:78:右腕",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:199:PF_1_1",
+   "source_bone": "PF_1_1",
+   "position_native": [
+    -2.3247,
+    16.2954,
+    1.3604
+   ],
+   "parent_anchor": "bone:198:PF_0_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:200:PF_2_1",
+   "source_bone": "PF_2_1",
+   "position_native": [
+    -2.3227,
+    15.8782,
+    1.4053
+   ],
+   "parent_anchor": "bone:199:PF_1_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:201:PF_3_1",
+   "source_bone": "PF_3_1",
+   "position_native": [
+    -2.3277,
+    15.461,
+    1.4603
+   ],
+   "parent_anchor": "bone:200:PF_2_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:202:PF_4_1",
+   "source_bone": "PF_4_1",
+   "position_native": [
+    -2.336,
+    15.0438,
+    1.523
+   ],
+   "parent_anchor": "bone:201:PF_3_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:203:PF_5_1",
+   "source_bone": "PF_5_1",
+   "position_native": [
+    -2.3445,
+    14.6266,
+    1.5917
+   ],
+   "parent_anchor": "bone:202:PF_4_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:204:PF_6_1",
+   "source_bone": "PF_6_1",
+   "position_native": [
+    -2.351,
+    14.2094,
+    1.6645
+   ],
+   "parent_anchor": "bone:203:PF_5_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:205:PF_7_1",
+   "source_bone": "PF_7_1",
+   "position_native": [
+    -2.3537,
+    13.7922,
+    1.7399
+   ],
+   "parent_anchor": "bone:204:PF_6_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:206:PF_8_1",
+   "source_bone": "PF_8_1",
+   "position_native": [
+    -2.3516,
+    13.375,
+    1.8166
+   ],
+   "parent_anchor": "bone:205:PF_7_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:207:PF_9_1",
+   "source_bone": "PF_9_1",
+   "position_native": [
+    -2.3444,
+    12.9578,
+    1.8935
+   ],
+   "parent_anchor": "bone:206:PF_8_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:208:PF_10_1",
+   "source_bone": "PF_10_1",
+   "position_native": [
+    -2.3324,
+    12.5406,
+    1.9696
+   ],
+   "parent_anchor": "bone:207:PF_9_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:209:PF_11_1",
+   "source_bone": "PF_11_1",
+   "position_native": [
+    -2.3167,
+    12.1234,
+    2.0443
+   ],
+   "parent_anchor": "bone:208:PF_10_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:210:PF_12_1",
+   "source_bone": "PF_12_1",
+   "position_native": [
+    -2.2989,
+    11.7062,
+    2.1172
+   ],
+   "parent_anchor": "bone:209:PF_11_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:211:PF_13_1",
+   "source_bone": "PF_13_1",
+   "position_native": [
+    -2.2814,
+    11.289,
+    2.1879
+   ],
+   "parent_anchor": "bone:210:PF_12_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:212:PF_14_1",
+   "source_bone": "PF_14_1",
+   "position_native": [
+    -2.2673,
+    10.8717,
+    2.2564
+   ],
+   "parent_anchor": "bone:211:PF_13_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:213:PF_15_1",
+   "source_bone": "PF_15_1",
+   "position_native": [
+    -2.2602,
+    10.4545,
+    2.3228
+   ],
+   "parent_anchor": "bone:212:PF_14_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:214:PF_16_1",
+   "source_bone": "PF_16_1",
+   "position_native": [
+    -2.2646,
+    10.0373,
+    2.3876
+   ],
+   "parent_anchor": "bone:213:PF_15_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:215:PF_17_1",
+   "source_bone": "PF_17_1",
+   "position_native": [
+    -2.2856,
+    9.6201,
+    2.4513
+   ],
+   "parent_anchor": "bone:214:PF_16_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:216:Ctr_NecktieA_02錘",
+   "source_bone": "Ctr_NecktieA_02錘",
+   "position_native": [
+    -0.0524,
+    17.4853,
+    -0.1104
+   ],
+   "parent_anchor": "bone:71:Ctr_NecktieA_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:217:Ctr_NecktieA_01錘",
+   "source_bone": "Ctr_NecktieA_01錘",
+   "position_native": [
+    0.01,
+    17.0678,
+    0.568
+   ],
+   "parent_anchor": "bone:70:Ctr_NecktieA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:218:Ctr_NecktieB_02錘",
+   "source_bone": "Ctr_NecktieB_02錘",
+   "position_native": [
+    0.087,
+    17.4876,
+    -0.1461
+   ],
+   "parent_anchor": "bone:68:Ctr_NecktieB_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:219:Ctr_NecktieB_01錘",
+   "source_bone": "Ctr_NecktieB_01錘",
+   "position_native": [
+    0.03,
+    17.065,
+    0.579
+   ],
+   "parent_anchor": "bone:67:Ctr_NecktieB_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:220:右足D",
+   "source_bone": "右足D",
+   "position_native": [
+    -1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:21:腰キャンセル右",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:221:右ひざD",
+   "source_bone": "右ひざD",
+   "position_native": [
+    -1.3433,
+    7.0993,
+    -0.0061
+   ],
+   "parent_anchor": "bone:220:右足D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:222:右足首D",
+   "source_bone": "右足首D",
+   "position_native": [
+    -1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:221:右ひざD",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:223:右足先EX",
+   "source_bone": "右足先EX",
+   "position_native": [
+    -1.4768,
+    0.3,
+    -0.5188
+   ],
+   "parent_anchor": "bone:222:右足首D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:224:左足D",
+   "source_bone": "左足D",
+   "position_native": [
+    1.1131,
+    12.2816,
+    0.1405
+   ],
+   "parent_anchor": "bone:16:腰キャンセル左",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:225:左ひざD",
+   "source_bone": "左ひざD",
+   "position_native": [
+    1.3433,
+    7.0993,
+    -0.0061
+   ],
+   "parent_anchor": "bone:224:左足D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:226:左足首D",
+   "source_bone": "左足首D",
+   "position_native": [
+    1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:225:左ひざD",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:227:左足先EX",
+   "source_bone": "左足先EX",
+   "position_native": [
+    1.4768,
+    0.3,
+    -0.5188
+   ],
+   "parent_anchor": "bone:226:左足首D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:228:左ひざ補助",
+   "source_bone": "左ひざ補助",
+   "position_native": [
+    1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:226:左足首D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:229:右ひざ補助",
+   "source_bone": "右ひざ補助",
+   "position_native": [
+    -1.5845,
+    1.5859,
+    0.5758
+   ],
+   "parent_anchor": "bone:222:右足首D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:230:Ctr_StringC_01",
+   "source_bone": "Ctr_StringC_01",
+   "position_native": [
+    1.832,
+    11.6264,
+    -0.4852
+   ],
+   "parent_anchor": "bone:224:左足D",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:231:Ctr_StringC_02",
+   "source_bone": "Ctr_StringC_02",
+   "position_native": [
+    1.8855,
+    11.174,
+    -0.5114
+   ],
+   "parent_anchor": "bone:230:Ctr_StringC_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:232:Ctr_StringB_01",
+   "source_bone": "Ctr_StringB_01",
+   "position_native": [
+    1.6427,
+    13.4257,
+    0.3763
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:233:Ctr_StringB_02",
+   "source_bone": "Ctr_StringB_02",
+   "position_native": [
+    1.9314,
+    12.5602,
+    0.4619
+   ],
+   "parent_anchor": "bone:232:Ctr_StringB_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:234:Ctr_StringB_03",
+   "source_bone": "Ctr_StringB_03",
+   "position_native": [
+    2.0703,
+    11.8221,
+    0.5217
+   ],
+   "parent_anchor": "bone:233:Ctr_StringB_02",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:235:Ctr_StringA_01",
+   "source_bone": "Ctr_StringA_01",
+   "position_native": [
+    1.5979,
+    13.3427,
+    -0.2181
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:236:Ctr_StringA_02",
+   "source_bone": "Ctr_StringA_02",
+   "position_native": [
+    1.8729,
+    12.604,
+    -0.1789
+   ],
+   "parent_anchor": "bone:235:Ctr_StringA_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:237:B_HipCovering_01",
+   "source_bone": "B_HipCovering_01",
+   "position_native": [
+    0.0,
+    11.8644,
+    1.8127
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:238:F_HipCovering_01右",
+   "source_bone": "F_HipCovering_01右",
+   "position_native": [
+    0.0,
+    12.0571,
+    -0.8689
+   ],
+   "parent_anchor": "bone:5:下半身",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:239:F_HipCovering_01",
+   "source_bone": "F_HipCovering_01",
+   "position_native": [
+    0.0,
+    12.0571,
+    -0.8689
+   ],
+   "parent_anchor": "bone:238:F_HipCovering_01右",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:240:F_HipCovering_02右",
+   "source_bone": "F_HipCovering_02右",
+   "position_native": [
+    -0.0,
+    11.4516,
+    -0.8589
+   ],
+   "parent_anchor": "bone:239:F_HipCovering_01",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:241:F_HipCovering_02",
+   "source_bone": "F_HipCovering_02",
+   "position_native": [
+    -0.0,
+    11.4516,
+    -0.8589
+   ],
+   "parent_anchor": "bone:240:F_HipCovering_02右",
+   "kind": "joint"
+  }
+ ],
+ "palette_materials": [
+  {
+   "material_id": "mat:0:颜",
+   "source_name": "颜",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": "tex\\颜.png",
+   "palette_anchor": true
+  },
+  {
+   "material_id": "mat:1:颜2",
+   "source_name": "颜2",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:2:口线",
+   "source_name": "口线",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:3:白目",
+   "source_name": "白目",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:4:二重",
+   "source_name": "二重",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:5:目光",
+   "source_name": "目光",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:6:目",
+   "source_name": "目",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:7:眉睫",
+   "source_name": "眉睫",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:8:口舌",
+   "source_name": "口舌",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:9:齿",
+   "source_name": "齿",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:10:目影",
+   "source_name": "目影",
+   "role": "face",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:11:体",
+   "source_name": "体",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": "skin.bmp",
+   "palette_anchor": true
+  },
+  {
+   "material_id": "mat:12:首",
+   "source_name": "首",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:13:肌",
+   "source_name": "肌",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:14:肌2",
+   "source_name": "肌2",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:15:裙",
+   "source_name": "裙",
+   "role": "garment",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:16:饰",
+   "source_name": "饰",
+   "role": "accessory",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:17:头饰",
+   "source_name": "头饰",
+   "role": "accessory",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:18:髮",
+   "source_name": "髮",
+   "role": "hair",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": "hair.bmp",
+   "palette_anchor": true
+  },
+  {
+   "material_id": "mat:19:髮+",
+   "source_name": "髮+",
+   "role": "hair",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:20:镜片",
+   "source_name": "镜片",
+   "role": "accessory",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  }
+ ],
+ "face_panel": {
+  "morph_count": 52,
+  "evidence": "measured",
+  "fac_names_carried": [
+   "Fac_Ebr_Angry",
+   "Fac_Ebr_Down",
+   "Fac_Ebr_L_Up",
+   "Fac_Ebr_R_Up",
+   "Fac_Ebr_Relax",
+   "Fac_Ebr_Sad",
+   "Fac_Eye_Angry",
+   "Fac_Eye_Close",
+   "Fac_Eye_HalfClose",
+   "Fac_Eye_L_Open",
+   "Fac_Eye_L_Wink",
+   "Fac_Eye_LowlidUp",
+   "Fac_Eye_MidDown",
+   "Fac_Eye_MidUp",
+   "Fac_Eye_R_Open",
+   "Fac_Eye_R_Wink",
+   "Fac_Eye_Sad",
+   "Fac_Mth_Aa1",
+   "Fac_Mth_Aa2",
+   "Fac_Mth_AaShout",
+   "Fac_Mth_AaTalk",
+   "Fac_Mth_Down",
+   "Fac_Mth_Ee",
+   "Fac_Mth_Ii",
+   "Fac_Mth_L_Down",
+   "Fac_Mth_L_In",
+   "Fac_Mth_L_Out",
+   "Fac_Mth_L_Up",
+   "Fac_Mth_Laugh1",
+   "Fac_Mth_Laugh2",
+   "Fac_Mth_Left",
+   "Fac_Mth_Oo",
+   "Fac_Mth_R_Down",
+   "Fac_Mth_R_In",
+   "Fac_Mth_R_Out",
+   "Fac_Mth_R_Up",
+   "Fac_Mth_Right",
+   "Fac_Mth_Triangle",
+   "Fac_Mth_Up",
+   "Fac_Mth_Uu",
+   "Fac_Mth_UuOo"
+  ]
+ },
+ "separation_plan": {
+  "body_parts": [
+   "part:0:颜",
+   "part:1:颜2",
+   "part:2:口线",
+   "part:3:白目",
+   "part:4:二重",
+   "part:5:目光",
+   "part:6:目",
+   "part:7:眉睫",
+   "part:8:口舌",
+   "part:9:齿",
+   "part:10:目影",
+   "part:11:体",
+   "part:12:首",
+   "part:13:肌",
+   "part:14:肌2"
+  ],
+  "garment_parts": [
+   "part:15:裙"
+  ],
+  "hair_parts": [
+   "part:18:髮",
+   "part:19:髮+"
+  ],
+  "method": "PMX material split is the separation the census carries: body / garment / hair are distinct materials with distinct surface sets, so the donor is already part-separated at material granularity (body-composition/1 donor precondition).",
+  "evidence": "derived"
+ },
+ "physics_summary": {
+  "rigid_body_count": 150,
+  "evidence": "measured"
+ },
+ "bindpose_proportions": {
+  "derived_from": "bindpose-translations",
+  "evidence": "derived",
+  "method": "segment length = euclidean distance between a bone's and its parent's bindpose translations in the census; head unit = assembled height minus the head bone's height above ground (bbox_min.y)",
+  "assembled_height_native": 21.4595,
+  "ground_native_y": 0.0401,
+  "head_bone": "頭",
+  "head_unit_native": 2.5523,
+  "head_unit_ratio": 0.118936,
+  "total_head_units": 8.407907,
+  "segments": [
+   {
+    "bone": "センター",
+    "parent": "全ての親",
+    "length_native": 11.2344,
+    "ratio_to_height": 0.523516
+   },
+   {
+    "bone": "グルーブ",
+    "parent": "センター",
+    "length_native": 0.1365,
+    "ratio_to_height": 0.006361
+   },
+   {
+    "bone": "腰",
+    "parent": "グルーブ",
+    "length_native": 1.773908,
+    "ratio_to_height": 0.082663
+   },
+   {
+    "bone": "下半身",
+    "parent": "腰",
+    "length_native": 1.037418,
+    "ratio_to_height": 0.048343
+   },
+   {
+    "bone": "上半身",
+    "parent": "腰",
+    "length_native": 1.058691,
+    "ratio_to_height": 0.049334
+   },
+   {
+    "bone": "上半身1",
+    "parent": "上半身",
+    "length_native": 1.518976,
+    "ratio_to_height": 0.070783
+   },
+   {
+    "bone": "上半身2",
+    "parent": "上半身1",
+    "length_native": 1.009408,
+    "ratio_to_height": 0.047038
+   },
+   {
+    "bone": "首",
+    "parent": "上半身2",
+    "length_native": 2.649301,
+    "ratio_to_height": 0.123456
+   },
+   {
+    "bone": "頭",
+    "parent": "首",
+    "length_native": 0.856266,
+    "ratio_to_height": 0.039902
+   },
+   {
+    "bone": "両目",
+    "parent": "頭",
+    "length_native": 3.433717,
+    "ratio_to_height": 0.160009
+   },
+   {
+    "bone": "右目",
+    "parent": "頭",
+    "length_native": 0.981242,
+    "ratio_to_height": 0.045725
+   },
+   {
+    "bone": "左目",
+    "parent": "頭",
+    "length_native": 0.981242,
+    "ratio_to_height": 0.045725
+   },
+   {
+    "bone": "右目先",
+    "parent": "右目",
+    "length_native": 0.305951,
+    "ratio_to_height": 0.014257
+   },
+   {
+    "bone": "左目先",
+    "parent": "左目",
+    "length_native": 0.305951,
+    "ratio_to_height": 0.014257
+   },
+   {
+    "bone": "腰キャンセル左",
+    "parent": "下半身",
+    "length_native": 1.317747,
+    "ratio_to_height": 0.061406
+   },
+   {
+    "bone": "左足",
+    "parent": "腰キャンセル左",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "左ひざ",
+    "parent": "左足",
+    "length_native": 5.189481,
+    "ratio_to_height": 0.241827
+   },
+   {
+    "bone": "左足首",
+    "parent": "左ひざ",
+    "length_native": 5.549267,
+    "ratio_to_height": 0.258593
+   },
+   {
+    "bone": "左つま先",
+    "parent": "左足首",
+    "length_native": 2.009894,
+    "ratio_to_height": 0.09366
+   },
+   {
+    "bone": "腰キャンセル右",
+    "parent": "下半身",
+    "length_native": 1.317747,
+    "ratio_to_height": 0.061406
+   },
+   {
+    "bone": "右足",
+    "parent": "腰キャンセル右",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "右ひざ",
+    "parent": "右足",
+    "length_native": 5.189481,
+    "ratio_to_height": 0.241827
+   },
+   {
+    "bone": "右足首",
+    "parent": "右ひざ",
+    "length_native": 5.549267,
+    "ratio_to_height": 0.258593
+   },
+   {
+    "bone": "右つま先",
+    "parent": "右足首",
+    "length_native": 2.009894,
+    "ratio_to_height": 0.09366
+   },
+   {
+    "bone": "左尻上",
+    "parent": "下半身",
+    "length_native": 1.667727,
+    "ratio_to_height": 0.077715
+   },
+   {
+    "bone": "左尻下",
+    "parent": "下半身",
+    "length_native": 2.129778,
+    "ratio_to_height": 0.099246
+   },
+   {
+    "bone": "右尻上",
+    "parent": "下半身",
+    "length_native": 1.667727,
+    "ratio_to_height": 0.077715
+   },
+   {
+    "bone": "右尻下",
+    "parent": "下半身",
+    "length_native": 2.129778,
+    "ratio_to_height": 0.099246
+   },
+   {
+    "bone": "Skn_Card",
+    "parent": "上半身",
+    "length_native": 1.510386,
+    "ratio_to_height": 0.070383
+   },
+   {
+    "bone": "Ctr_Acc",
+    "parent": "上半身",
+    "length_native": 1.437078,
+    "ratio_to_height": 0.066967
+   },
+   {
+    "bone": "Ctr_Acc_02",
+    "parent": "Ctr_Acc",
+    "length_native": 0.258316,
+    "ratio_to_height": 0.012037
+   },
+   {
+    "bone": "Ctr_Acc_04",
+    "parent": "Ctr_Acc_02",
+    "length_native": 0.371277,
+    "ratio_to_height": 0.017301
+   },
+   {
+    "bone": "Ctr_Acc_01",
+    "parent": "Ctr_Acc",
+    "length_native": 0.253602,
+    "ratio_to_height": 0.011818
+   },
+   {
+    "bone": "Ctr_Acc_03",
+    "parent": "Ctr_Acc_01",
+    "length_native": 0.371277,
+    "ratio_to_height": 0.017301
+   },
+   {
+    "bone": "Ctr_Belt",
+    "parent": "上半身1",
+    "length_native": 1.16146,
+    "ratio_to_height": 0.054123
+   },
+   {
+    "bone": "左肩P",
+    "parent": "上半身2",
+    "length_native": 2.309561,
+    "ratio_to_height": 0.107624
+   },
+   {
+    "bone": "左肩",
+    "parent": "左肩P",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "左肩C",
+    "parent": "左肩",
+    "length_native": 1.117935,
+    "ratio_to_height": 0.052095
+   },
+   {
+    "bone": "左腕",
+    "parent": "左肩C",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "左腕捩",
+    "parent": "左腕",
+    "length_native": 1.621658,
+    "ratio_to_height": 0.075568
+   },
+   {
+    "bone": "左腕捩1",
+    "parent": "左腕",
+    "length_native": 0.810257,
+    "ratio_to_height": 0.037757
+   },
+   {
+    "bone": "左腕捩2",
+    "parent": "左腕",
+    "length_native": 1.368971,
+    "ratio_to_height": 0.063793
+   },
+   {
+    "bone": "左腕捩3",
+    "parent": "左腕",
+    "length_native": 1.927749,
+    "ratio_to_height": 0.089832
+   },
+   {
+    "bone": "左ひじ",
+    "parent": "左腕捩",
+    "length_native": 1.078734,
+    "ratio_to_height": 0.050268
+   },
+   {
+    "bone": "左手捩",
+    "parent": "左ひじ",
+    "length_native": 1.782916,
+    "ratio_to_height": 0.083083
+   },
+   {
+    "bone": "左手捩1",
+    "parent": "左ひじ",
+    "length_native": 0.637181,
+    "ratio_to_height": 0.029692
+   },
+   {
+    "bone": "左手捩2",
+    "parent": "左ひじ",
+    "length_native": 1.336043,
+    "ratio_to_height": 0.062259
+   },
+   {
+    "bone": "左手捩3",
+    "parent": "左ひじ",
+    "length_native": 2.034983,
+    "ratio_to_height": 0.094829
+   },
+   {
+    "bone": "左手首",
+    "parent": "左手捩",
+    "length_native": 1.188657,
+    "ratio_to_height": 0.055391
+   },
+   {
+    "bone": "左ダミー",
+    "parent": "左手首",
+    "length_native": 0.534645,
+    "ratio_to_height": 0.024914
+   },
+   {
+    "bone": "左親指０",
+    "parent": "左手首",
+    "length_native": 0.230223,
+    "ratio_to_height": 0.010728
+   },
+   {
+    "bone": "左親指１",
+    "parent": "左親指０",
+    "length_native": 0.514719,
+    "ratio_to_height": 0.023986
+   },
+   {
+    "bone": "左親指２",
+    "parent": "左親指１",
+    "length_native": 0.285228,
+    "ratio_to_height": 0.013291
+   },
+   {
+    "bone": "左人指１",
+    "parent": "左手首",
+    "length_native": 0.951506,
+    "ratio_to_height": 0.04434
+   },
+   {
+    "bone": "左人指２",
+    "parent": "左人指１",
+    "length_native": 0.398555,
+    "ratio_to_height": 0.018572
+   },
+   {
+    "bone": "左人指３",
+    "parent": "左人指２",
+    "length_native": 0.249325,
+    "ratio_to_height": 0.011618
+   },
+   {
+    "bone": "左中指１",
+    "parent": "左手首",
+    "length_native": 0.945451,
+    "ratio_to_height": 0.044057
+   },
+   {
+    "bone": "左中指２",
+    "parent": "左中指１",
+    "length_native": 0.380167,
+    "ratio_to_height": 0.017716
+   },
+   {
+    "bone": "左中指３",
+    "parent": "左中指２",
+    "length_native": 0.303656,
+    "ratio_to_height": 0.01415
+   },
+   {
+    "bone": "左薬指１",
+    "parent": "左手首",
+    "length_native": 0.891039,
+    "ratio_to_height": 0.041522
+   },
+   {
+    "bone": "左薬指２",
+    "parent": "左薬指１",
+    "length_native": 0.387167,
+    "ratio_to_height": 0.018042
+   },
+   {
+    "bone": "左薬指３",
+    "parent": "左薬指２",
+    "length_native": 0.279905,
+    "ratio_to_height": 0.013043
+   },
+   {
+    "bone": "左小指１",
+    "parent": "左手首",
+    "length_native": 0.869242,
+    "ratio_to_height": 0.040506
+   },
+   {
+    "bone": "左小指２",
+    "parent": "左小指１",
+    "length_native": 0.330731,
+    "ratio_to_height": 0.015412
+   },
+   {
+    "bone": "左小指３",
+    "parent": "左小指２",
+    "length_native": 0.172754,
+    "ratio_to_height": 0.00805
+   },
+   {
+    "bone": "Ctr_NecktieB_01",
+    "parent": "上半身2",
+    "length_native": 2.382443,
+    "ratio_to_height": 0.11102
+   },
+   {
+    "bone": "Ctr_NecktieB_02",
+    "parent": "Ctr_NecktieB_01",
+    "length_native": 0.449835,
+    "ratio_to_height": 0.020962
+   },
+   {
+    "bone": "Ctr_NecktieB_03",
+    "parent": "Ctr_NecktieB_02",
+    "length_native": 0.610095,
+    "ratio_to_height": 0.02843
+   },
+   {
+    "bone": "Ctr_NecktieA_01",
+    "parent": "上半身2",
+    "length_native": 2.388945,
+    "ratio_to_height": 0.111323
+   },
+   {
+    "bone": "Ctr_NecktieA_02",
+    "parent": "Ctr_NecktieA_01",
+    "length_native": 0.45064,
+    "ratio_to_height": 0.021
+   },
+   {
+    "bone": "Ctr_NecktieA_03",
+    "parent": "Ctr_NecktieA_02",
+    "length_native": 0.6634,
+    "ratio_to_height": 0.030914
+   },
+   {
+    "bone": "Ctr_NecktieD_01",
+    "parent": "上半身2",
+    "length_native": 2.648062,
+    "ratio_to_height": 0.123398
+   },
+   {
+    "bone": "Ctr_NecktieC_01",
+    "parent": "上半身2",
+    "length_native": 2.651499,
+    "ratio_to_height": 0.123558
+   },
+   {
+    "bone": "右肩P",
+    "parent": "上半身2",
+    "length_native": 2.309561,
+    "ratio_to_height": 0.107624
+   },
+   {
+    "bone": "右肩",
+    "parent": "右肩P",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "右肩C",
+    "parent": "右肩",
+    "length_native": 1.117935,
+    "ratio_to_height": 0.052095
+   },
+   {
+    "bone": "右腕",
+    "parent": "右肩C",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "右腕捩",
+    "parent": "右腕",
+    "length_native": 1.621812,
+    "ratio_to_height": 0.075575
+   },
+   {
+    "bone": "右腕捩1",
+    "parent": "右腕",
+    "length_native": 0.60022,
+    "ratio_to_height": 0.02797
+   },
+   {
+    "bone": "右腕捩2",
+    "parent": "右腕",
+    "length_native": 1.229077,
+    "ratio_to_height": 0.057274
+   },
+   {
+    "bone": "右腕捩3",
+    "parent": "右腕",
+    "length_native": 1.857933,
+    "ratio_to_height": 0.086579
+   },
+   {
+    "bone": "右ひじ",
+    "parent": "右腕捩",
+    "length_native": 1.078722,
+    "ratio_to_height": 0.050268
+   },
+   {
+    "bone": "右手捩",
+    "parent": "右ひじ",
+    "length_native": 1.782916,
+    "ratio_to_height": 0.083083
+   },
+   {
+    "bone": "右手捩1",
+    "parent": "右ひじ",
+    "length_native": 0.637181,
+    "ratio_to_height": 0.029692
+   },
+   {
+    "bone": "右手捩2",
+    "parent": "右ひじ",
+    "length_native": 1.336043,
+    "ratio_to_height": 0.062259
+   },
+   {
+    "bone": "右手捩3",
+    "parent": "右ひじ",
+    "length_native": 2.034983,
+    "ratio_to_height": 0.094829
+   },
+   {
+    "bone": "右手首",
+    "parent": "右手捩",
+    "length_native": 1.188658,
+    "ratio_to_height": 0.055391
+   },
+   {
+    "bone": "右ダミー",
+    "parent": "右手首",
+    "length_native": 0.534645,
+    "ratio_to_height": 0.024914
+   },
+   {
+    "bone": "右親指０",
+    "parent": "右手首",
+    "length_native": 0.230152,
+    "ratio_to_height": 0.010725
+   },
+   {
+    "bone": "右親指１",
+    "parent": "右親指０",
+    "length_native": 0.514719,
+    "ratio_to_height": 0.023986
+   },
+   {
+    "bone": "右親指２",
+    "parent": "右親指１",
+    "length_native": 0.285228,
+    "ratio_to_height": 0.013291
+   },
+   {
+    "bone": "右人指１",
+    "parent": "右手首",
+    "length_native": 0.951483,
+    "ratio_to_height": 0.044339
+   },
+   {
+    "bone": "右人指２",
+    "parent": "右人指１",
+    "length_native": 0.398553,
+    "ratio_to_height": 0.018572
+   },
+   {
+    "bone": "右人指３",
+    "parent": "右人指２",
+    "length_native": 0.249327,
+    "ratio_to_height": 0.011618
+   },
+   {
+    "bone": "右中指１",
+    "parent": "右手首",
+    "length_native": 0.945451,
+    "ratio_to_height": 0.044057
+   },
+   {
+    "bone": "右中指２",
+    "parent": "右中指１",
+    "length_native": 0.380167,
+    "ratio_to_height": 0.017716
+   },
+   {
+    "bone": "右中指３",
+    "parent": "右中指２",
+    "length_native": 0.30366,
+    "ratio_to_height": 0.01415
+   },
+   {
+    "bone": "右薬指１",
+    "parent": "右手首",
+    "length_native": 0.891058,
+    "ratio_to_height": 0.041523
+   },
+   {
+    "bone": "右薬指２",
+    "parent": "右薬指１",
+    "length_native": 0.387167,
+    "ratio_to_height": 0.018042
+   },
+   {
+    "bone": "右薬指３",
+    "parent": "右薬指２",
+    "length_native": 0.279905,
+    "ratio_to_height": 0.013043
+   },
+   {
+    "bone": "右小指１",
+    "parent": "右手首",
+    "length_native": 0.869242,
+    "ratio_to_height": 0.040506
+   },
+   {
+    "bone": "右小指２",
+    "parent": "右小指１",
+    "length_native": 0.330731,
+    "ratio_to_height": 0.015412
+   },
+   {
+    "bone": "右小指３",
+    "parent": "右小指２",
+    "length_native": 0.172754,
+    "ratio_to_height": 0.00805
+   },
+   {
+    "bone": "Ctr_ShoulderC",
+    "parent": "右腕",
+    "length_native": 1.113591,
+    "ratio_to_height": 0.051893
+   },
+   {
+    "bone": "Ctr_ShoulderC_String1",
+    "parent": "Ctr_ShoulderC",
+    "length_native": 2.458991,
+    "ratio_to_height": 0.114588
+   },
+   {
+    "bone": "Ctr_ShoulderC_String2",
+    "parent": "Ctr_ShoulderC",
+    "length_native": 2.443806,
+    "ratio_to_height": 0.11388
+   },
+   {
+    "bone": "右腕甲",
+    "parent": "右腕",
+    "length_native": 1.113377,
+    "ratio_to_height": 0.051883
+   },
+   {
+    "bone": "Ctr_ShoulderA",
+    "parent": "右腕",
+    "length_native": 1.338191,
+    "ratio_to_height": 0.062359
+   },
+   {
+    "bone": "Ctr_Jian_StringA_01",
+    "parent": "右腕",
+    "length_native": 1.062961,
+    "ratio_to_height": 0.049533
+   },
+   {
+    "bone": "Ctr_Jian_StringA_02",
+    "parent": "Ctr_Jian_StringA_01",
+    "length_native": 1.244659,
+    "ratio_to_height": 0.058
+   },
+   {
+    "bone": "Ctr_Jian_StringA_03",
+    "parent": "Ctr_Jian_StringA_02",
+    "length_native": 0.972593,
+    "ratio_to_height": 0.045322
+   },
+   {
+    "bone": "Ctr_CardB",
+    "parent": "Ctr_Jian_StringA_01",
+    "length_native": 0.1889,
+    "ratio_to_height": 0.008803
+   },
+   {
+    "bone": "Ctr_Jian_StringD_01",
+    "parent": "右腕",
+    "length_native": 0.976118,
+    "ratio_to_height": 0.045487
+   },
+   {
+    "bone": "Ctr_Jian_StringD_02",
+    "parent": "Ctr_Jian_StringD_01",
+    "length_native": 1.24653,
+    "ratio_to_height": 0.058088
+   },
+   {
+    "bone": "Ctr_Jian_StringD_03",
+    "parent": "Ctr_Jian_StringD_02",
+    "length_native": 1.441256,
+    "ratio_to_height": 0.067162
+   },
+   {
+    "bone": "Ctr_Jian_StringD_04",
+    "parent": "Ctr_Jian_StringD_03",
+    "length_native": 1.289772,
+    "ratio_to_height": 0.060103
+   },
+   {
+    "bone": "Ctr_B_CardA",
+    "parent": "Ctr_Jian_StringD_01",
+    "length_native": 0.188931,
+    "ratio_to_height": 0.008804
+   },
+   {
+    "bone": "Ctr_R_Earring",
+    "parent": "頭",
+    "length_native": 0.907432,
+    "ratio_to_height": 0.042286
+   },
+   {
+    "bone": "Ctr_L_Earring",
+    "parent": "頭",
+    "length_native": 0.907432,
+    "ratio_to_height": 0.042286
+   },
+   {
+    "bone": "Ctr_HairD_01",
+    "parent": "頭",
+    "length_native": 1.863195,
+    "ratio_to_height": 0.086824
+   },
+   {
+    "bone": "Ctr_HairD_02",
+    "parent": "Ctr_HairD_01",
+    "length_native": 0.732665,
+    "ratio_to_height": 0.034142
+   },
+   {
+    "bone": "Ctr_HairD_03",
+    "parent": "Ctr_HairD_02",
+    "length_native": 0.630099,
+    "ratio_to_height": 0.029362
+   },
+   {
+    "bone": "Ctr_HairC_01",
+    "parent": "頭",
+    "length_native": 2.253134,
+    "ratio_to_height": 0.104995
+   },
+   {
+    "bone": "Ctr_HairC_02",
+    "parent": "Ctr_HairC_01",
+    "length_native": 0.508207,
+    "ratio_to_height": 0.023682
+   },
+   {
+    "bone": "Ctr_HairC_03",
+    "parent": "Ctr_HairC_02",
+    "length_native": 0.376368,
+    "ratio_to_height": 0.017539
+   },
+   {
+    "bone": "Ctr_HairE_01",
+    "parent": "頭",
+    "length_native": 1.760426,
+    "ratio_to_height": 0.082035
+   },
+   {
+    "bone": "Ctr_HairE_02",
+    "parent": "Ctr_HairE_01",
+    "length_native": 0.674583,
+    "ratio_to_height": 0.031435
+   },
+   {
+    "bone": "Ctr_HairE_03",
+    "parent": "Ctr_HairE_02",
+    "length_native": 0.444446,
+    "ratio_to_height": 0.020711
+   },
+   {
+    "bone": "Ctr_HairF_01",
+    "parent": "頭",
+    "length_native": 1.690786,
+    "ratio_to_height": 0.07879
+   },
+   {
+    "bone": "Ctr_HairF_02",
+    "parent": "Ctr_HairF_01",
+    "length_native": 0.704584,
+    "ratio_to_height": 0.032833
+   },
+   {
+    "bone": "Ctr_HairF_03",
+    "parent": "Ctr_HairF_02",
+    "length_native": 0.515228,
+    "ratio_to_height": 0.024009
+   },
+   {
+    "bone": "Ctr_HairF_04",
+    "parent": "Ctr_HairF_03",
+    "length_native": 0.421874,
+    "ratio_to_height": 0.019659
+   },
+   {
+    "bone": "Ctr_HairF_05",
+    "parent": "Ctr_HairF_04",
+    "length_native": 0.310271,
+    "ratio_to_height": 0.014458
+   },
+   {
+    "bone": "Ctr_HairG_01",
+    "parent": "Ctr_HairF_02",
+    "length_native": 0.572128,
+    "ratio_to_height": 0.026661
+   },
+   {
+    "bone": "Ctr_HairG_02",
+    "parent": "Ctr_HairG_01",
+    "length_native": 0.6508,
+    "ratio_to_height": 0.030327
+   },
+   {
+    "bone": "Ctr_HairG_03",
+    "parent": "Ctr_HairG_02",
+    "length_native": 0.454402,
+    "ratio_to_height": 0.021175
+   },
+   {
+    "bone": "口左",
+    "parent": "頭",
+    "length_native": 0.88452,
+    "ratio_to_height": 0.041218
+   },
+   {
+    "bone": "口中",
+    "parent": "頭",
+    "length_native": 0.872432,
+    "ratio_to_height": 0.040655
+   },
+   {
+    "bone": "口右",
+    "parent": "頭",
+    "length_native": 0.88452,
+    "ratio_to_height": 0.041218
+   },
+   {
+    "bone": "Ctr_Grass",
+    "parent": "頭",
+    "length_native": 1.234893,
+    "ratio_to_height": 0.057545
+   },
+   {
+    "bone": "右足IK親",
+    "parent": "全ての親",
+    "length_native": 1.685878,
+    "ratio_to_height": 0.078561
+   },
+   {
+    "bone": "右足ＩＫ",
+    "parent": "右足IK親",
+    "length_native": 1.5859,
+    "ratio_to_height": 0.073902
+   },
+   {
+    "bone": "右つま先ＩＫ",
+    "parent": "右足ＩＫ",
+    "length_native": 2.009894,
+    "ratio_to_height": 0.09366
+   },
+   {
+    "bone": "左足IK親",
+    "parent": "全ての親",
+    "length_native": 1.685878,
+    "ratio_to_height": 0.078561
+   },
+   {
+    "bone": "左足ＩＫ",
+    "parent": "左足IK親",
+    "length_native": 1.5859,
+    "ratio_to_height": 0.073902
+   },
+   {
+    "bone": "左つま先ＩＫ",
+    "parent": "左足ＩＫ",
+    "length_native": 2.009894,
+    "ratio_to_height": 0.09366
+   },
+   {
+    "bone": "おっぱい調整",
+    "parent": "上半身2",
+    "length_native": 0.70097,
+    "ratio_to_height": 0.032665
+   },
+   {
+    "bone": "左胸上",
+    "parent": "上半身2",
+    "length_native": 1.639586,
+    "ratio_to_height": 0.076404
+   },
+   {
+    "bone": "左胸上2",
+    "parent": "上半身2",
+    "length_native": 1.748691,
+    "ratio_to_height": 0.081488
+   },
+   {
+    "bone": "左胸先",
+    "parent": "左胸上2",
+    "length_native": 0.968907,
+    "ratio_to_height": 0.04515
+   },
+   {
+    "bone": "左胸下",
+    "parent": "おっぱい調整",
+    "length_native": 0.823668,
+    "ratio_to_height": 0.038382
+   },
+   {
+    "bone": "左胸下先",
+    "parent": "左胸下",
+    "length_native": 1.058879,
+    "ratio_to_height": 0.049343
+   },
+   {
+    "bone": "右胸上",
+    "parent": "上半身2",
+    "length_native": 1.639586,
+    "ratio_to_height": 0.076404
+   },
+   {
+    "bone": "右胸上2",
+    "parent": "上半身2",
+    "length_native": 1.748691,
+    "ratio_to_height": 0.081488
+   },
+   {
+    "bone": "右胸先",
+    "parent": "右胸上2",
+    "length_native": 0.968907,
+    "ratio_to_height": 0.04515
+   },
+   {
+    "bone": "右胸下",
+    "parent": "おっぱい調整",
+    "length_native": 0.823668,
+    "ratio_to_height": 0.038382
+   },
+   {
+    "bone": "右胸下先",
+    "parent": "右胸下",
+    "length_native": 1.058879,
+    "ratio_to_height": 0.049343
+   },
+   {
+    "bone": "HF1",
+    "parent": "頭",
+    "length_native": 1.579431,
+    "ratio_to_height": 0.073601
+   },
+   {
+    "bone": "Ctr_HairA",
+    "parent": "頭",
+    "length_native": 2.152891,
+    "ratio_to_height": 0.100323
+   },
+   {
+    "bone": "HF_0_1",
+    "parent": "HF1",
+    "length_native": 0.737835,
+    "ratio_to_height": 0.034383
+   },
+   {
+    "bone": "HF_1_1",
+    "parent": "HF_0_1",
+    "length_native": 0.648202,
+    "ratio_to_height": 0.030206
+   },
+   {
+    "bone": "HF_2_1",
+    "parent": "HF_1_1",
+    "length_native": 0.60639,
+    "ratio_to_height": 0.028257
+   },
+   {
+    "bone": "HF_3_1",
+    "parent": "HF_2_1",
+    "length_native": 0.575395,
+    "ratio_to_height": 0.026813
+   },
+   {
+    "bone": "HF_4_1",
+    "parent": "HF_3_1",
+    "length_native": 0.553972,
+    "ratio_to_height": 0.025815
+   },
+   {
+    "bone": "HF_5_1",
+    "parent": "HF_4_1",
+    "length_native": 0.540961,
+    "ratio_to_height": 0.025208
+   },
+   {
+    "bone": "HF_6_1",
+    "parent": "HF_5_1",
+    "length_native": 0.535206,
+    "ratio_to_height": 0.02494
+   },
+   {
+    "bone": "HF_7_1",
+    "parent": "HF_6_1",
+    "length_native": 0.535526,
+    "ratio_to_height": 0.024955
+   },
+   {
+    "bone": "HF_8_1",
+    "parent": "HF_7_1",
+    "length_native": 0.54067,
+    "ratio_to_height": 0.025195
+   },
+   {
+    "bone": "HF_9_1",
+    "parent": "HF_8_1",
+    "length_native": 0.549321,
+    "ratio_to_height": 0.025598
+   },
+   {
+    "bone": "HF_10_1",
+    "parent": "HF_9_1",
+    "length_native": 0.560734,
+    "ratio_to_height": 0.02613
+   },
+   {
+    "bone": "HF_11_1",
+    "parent": "HF_10_1",
+    "length_native": 0.573291,
+    "ratio_to_height": 0.026715
+   },
+   {
+    "bone": "HF_12_1",
+    "parent": "HF_11_1",
+    "length_native": 0.585997,
+    "ratio_to_height": 0.027307
+   },
+   {
+    "bone": "HF_13_1",
+    "parent": "HF_12_1",
+    "length_native": 0.597795,
+    "ratio_to_height": 0.027857
+   },
+   {
+    "bone": "HF_14_1",
+    "parent": "HF_13_1",
+    "length_native": 0.607661,
+    "ratio_to_height": 0.028317
+   },
+   {
+    "bone": "HF_15_1",
+    "parent": "HF_14_1",
+    "length_native": 0.614072,
+    "ratio_to_height": 0.028615
+   },
+   {
+    "bone": "HF_16_1",
+    "parent": "HF_15_1",
+    "length_native": 0.61633,
+    "ratio_to_height": 0.028721
+   },
+   {
+    "bone": "HF_17_1",
+    "parent": "HF_16_1",
+    "length_native": 0.6132,
+    "ratio_to_height": 0.028575
+   },
+   {
+    "bone": "HF_18_1",
+    "parent": "HF_17_1",
+    "length_native": 0.603579,
+    "ratio_to_height": 0.028126
+   },
+   {
+    "bone": "HF_19_1",
+    "parent": "HF_18_1",
+    "length_native": 0.586147,
+    "ratio_to_height": 0.027314
+   },
+   {
+    "bone": "HF_20_1",
+    "parent": "HF_19_1",
+    "length_native": 0.5601,
+    "ratio_to_height": 0.0261
+   },
+   {
+    "bone": "Ctr_HairB_StringB_01",
+    "parent": "HF_7_1",
+    "length_native": 0.70695,
+    "ratio_to_height": 0.032943
+   },
+   {
+    "bone": "Ctr_HairB_StringB_02",
+    "parent": "Ctr_HairB_StringB_01",
+    "length_native": 0.546267,
+    "ratio_to_height": 0.025456
+   },
+   {
+    "bone": "Ctr_HairB_StringA_01",
+    "parent": "HF_7_1",
+    "length_native": 0.706992,
+    "ratio_to_height": 0.032945
+   },
+   {
+    "bone": "Ctr_HairB_StringA_02",
+    "parent": "Ctr_HairB_StringA_01",
+    "length_native": 0.546252,
+    "ratio_to_height": 0.025455
+   },
+   {
+    "bone": "Ctr_HairbandB_01",
+    "parent": "HF_5_1",
+    "length_native": 0.378001,
+    "ratio_to_height": 0.017615
+   },
+   {
+    "bone": "Ctr_HairbandB_02",
+    "parent": "Ctr_HairbandB_01",
+    "length_native": 0.509527,
+    "ratio_to_height": 0.023744
+   },
+   {
+    "bone": "Ctr_HairbandA_01",
+    "parent": "HF_5_1",
+    "length_native": 0.378001,
+    "ratio_to_height": 0.017615
+   },
+   {
+    "bone": "Ctr_HairbandA_02",
+    "parent": "Ctr_HairbandA_01",
+    "length_native": 0.469882,
+    "ratio_to_height": 0.021896
+   },
+   {
+    "bone": "Ctr_HairC_03錘",
+    "parent": "Ctr_HairC_03",
+    "length_native": 0.198929,
+    "ratio_to_height": 0.00927
+   },
+   {
+    "bone": "Ctr_HairC_02錘",
+    "parent": "Ctr_HairC_02",
+    "length_native": 1.058553,
+    "ratio_to_height": 0.049328
+   },
+   {
+    "bone": "Ctr_HairD_03錘",
+    "parent": "Ctr_HairD_03",
+    "length_native": 0.341405,
+    "ratio_to_height": 0.015909
+   },
+   {
+    "bone": "Ctr_HairD_02錘",
+    "parent": "Ctr_HairD_02",
+    "length_native": 1.756264,
+    "ratio_to_height": 0.081841
+   },
+   {
+    "bone": "Ctr_HairD_01錘",
+    "parent": "Ctr_HairD_01",
+    "length_native": 2.719205,
+    "ratio_to_height": 0.126713
+   },
+   {
+    "bone": "Ctr_HairA錘",
+    "parent": "Ctr_HairA",
+    "length_native": 0.559017,
+    "ratio_to_height": 0.02605
+   },
+   {
+    "bone": "Ctr_ShoulderC錘",
+    "parent": "Ctr_ShoulderC",
+    "length_native": 1.43037,
+    "ratio_to_height": 0.066654
+   },
+   {
+    "bone": "Ctr_ShoulderA錘",
+    "parent": "Ctr_ShoulderA",
+    "length_native": 1.263466,
+    "ratio_to_height": 0.058877
+   },
+   {
+    "bone": "PF_0_1",
+    "parent": "右腕",
+    "length_native": 1.48018,
+    "ratio_to_height": 0.068976
+   },
+   {
+    "bone": "PF_1_1",
+    "parent": "PF_0_1",
+    "length_native": 0.418682,
+    "ratio_to_height": 0.01951
+   },
+   {
+    "bone": "PF_2_1",
+    "parent": "PF_1_1",
+    "length_native": 0.419614,
+    "ratio_to_height": 0.019554
+   },
+   {
+    "bone": "PF_3_1",
+    "parent": "PF_2_1",
+    "length_native": 0.420839,
+    "ratio_to_height": 0.019611
+   },
+   {
+    "bone": "PF_4_1",
+    "parent": "PF_3_1",
+    "length_native": 0.421967,
+    "ratio_to_height": 0.019663
+   },
+   {
+    "bone": "PF_5_1",
+    "parent": "PF_4_1",
+    "length_native": 0.422904,
+    "ratio_to_height": 0.019707
+   },
+   {
+    "bone": "PF_6_1",
+    "parent": "PF_5_1",
+    "length_native": 0.423554,
+    "ratio_to_height": 0.019737
+   },
+   {
+    "bone": "PF_7_1",
+    "parent": "PF_6_1",
+    "length_native": 0.423967,
+    "ratio_to_height": 0.019757
+   },
+   {
+    "bone": "PF_8_1",
+    "parent": "PF_7_1",
+    "length_native": 0.424197,
+    "ratio_to_height": 0.019767
+   },
+   {
+    "bone": "PF_9_1",
+    "parent": "PF_8_1",
+    "length_native": 0.424289,
+    "ratio_to_height": 0.019772
+   },
+   {
+    "bone": "PF_10_1",
+    "parent": "PF_9_1",
+    "length_native": 0.424254,
+    "ratio_to_height": 0.01977
+   },
+   {
+    "bone": "PF_11_1",
+    "parent": "PF_10_1",
+    "length_native": 0.424125,
+    "ratio_to_height": 0.019764
+   },
+   {
+    "bone": "PF_12_1",
+    "parent": "PF_11_1",
+    "length_native": 0.423895,
+    "ratio_to_height": 0.019753
+   },
+   {
+    "bone": "PF_13_1",
+    "parent": "PF_12_1",
+    "length_native": 0.42351,
+    "ratio_to_height": 0.019735
+   },
+   {
+    "bone": "PF_14_1",
+    "parent": "PF_13_1",
+    "length_native": 0.42312,
+    "ratio_to_height": 0.019717
+   },
+   {
+    "bone": "PF_15_1",
+    "parent": "PF_14_1",
+    "length_native": 0.422511,
+    "ratio_to_height": 0.019689
+   },
+   {
+    "bone": "PF_16_1",
+    "parent": "PF_15_1",
+    "length_native": 0.422225,
+    "ratio_to_height": 0.019675
+   },
+   {
+    "bone": "PF_17_1",
+    "parent": "PF_16_1",
+    "length_native": 0.422557,
+    "ratio_to_height": 0.019691
+   },
+   {
+    "bone": "Ctr_NecktieA_02錘",
+    "parent": "Ctr_NecktieA_02",
+    "length_native": 0.338572,
+    "ratio_to_height": 0.015777
+   },
+   {
+    "bone": "Ctr_NecktieA_01錘",
+    "parent": "Ctr_NecktieA_01",
+    "length_native": 1.082398,
+    "ratio_to_height": 0.050439
+   },
+   {
+    "bone": "Ctr_NecktieB_02錘",
+    "parent": "Ctr_NecktieB_02",
+    "length_native": 0.298319,
+    "ratio_to_height": 0.013902
+   },
+   {
+    "bone": "Ctr_NecktieB_01錘",
+    "parent": "Ctr_NecktieB_01",
+    "length_native": 1.08075,
+    "ratio_to_height": 0.050362
+   },
+   {
+    "bone": "右足D",
+    "parent": "腰キャンセル右",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "右ひざD",
+    "parent": "右足D",
+    "length_native": 5.189481,
+    "ratio_to_height": 0.241827
+   },
+   {
+    "bone": "右足首D",
+    "parent": "右ひざD",
+    "length_native": 5.549267,
+    "ratio_to_height": 0.258593
+   },
+   {
+    "bone": "右足先EX",
+    "parent": "右足首D",
+    "length_native": 1.692125,
+    "ratio_to_height": 0.078852
+   },
+   {
+    "bone": "左足D",
+    "parent": "腰キャンセル左",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "左ひざD",
+    "parent": "左足D",
+    "length_native": 5.189481,
+    "ratio_to_height": 0.241827
+   },
+   {
+    "bone": "左足首D",
+    "parent": "左ひざD",
+    "length_native": 5.549267,
+    "ratio_to_height": 0.258593
+   },
+   {
+    "bone": "左足先EX",
+    "parent": "左足首D",
+    "length_native": 1.692125,
+    "ratio_to_height": 0.078852
+   },
+   {
+    "bone": "左ひざ補助",
+    "parent": "左足首D",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "右ひざ補助",
+    "parent": "右足首D",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "Ctr_StringC_01",
+    "parent": "左足D",
+    "length_native": 1.156549,
+    "ratio_to_height": 0.053894
+   },
+   {
+    "bone": "Ctr_StringC_02",
+    "parent": "Ctr_StringC_01",
+    "length_native": 0.456305,
+    "ratio_to_height": 0.021264
+   },
+   {
+    "bone": "Ctr_StringB_01",
+    "parent": "下半身",
+    "length_native": 1.744357,
+    "ratio_to_height": 0.081286
+   },
+   {
+    "bone": "Ctr_StringB_02",
+    "parent": "Ctr_StringB_01",
+    "length_native": 0.916387,
+    "ratio_to_height": 0.042703
+   },
+   {
+    "bone": "Ctr_StringB_03",
+    "parent": "Ctr_StringB_02",
+    "length_native": 0.753433,
+    "ratio_to_height": 0.03511
+   },
+   {
+    "bone": "Ctr_StringA_01",
+    "parent": "下半身",
+    "length_native": 1.654826,
+    "ratio_to_height": 0.077114
+   },
+   {
+    "bone": "Ctr_StringA_02",
+    "parent": "Ctr_StringA_01",
+    "length_native": 0.789202,
+    "ratio_to_height": 0.036776
+   },
+   {
+    "bone": "B_HipCovering_01",
+    "parent": "下半身",
+    "length_native": 2.122763,
+    "ratio_to_height": 0.098919
+   },
+   {
+    "bone": "F_HipCovering_01右",
+    "parent": "下半身",
+    "length_native": 1.26449,
+    "ratio_to_height": 0.058924
+   },
+   {
+    "bone": "F_HipCovering_01",
+    "parent": "F_HipCovering_01右",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   },
+   {
+    "bone": "F_HipCovering_02右",
+    "parent": "F_HipCovering_01",
+    "length_native": 0.605583,
+    "ratio_to_height": 0.02822
+   },
+   {
+    "bone": "F_HipCovering_02",
+    "parent": "F_HipCovering_02右",
+    "length_native": 0.0,
+    "ratio_to_height": 0.0
+   }
+  ]
+ },
+ "corrective_budget": {
+  "method": "layer-name-census/1",
+  "evidence": "derived",
+  "base_bone_count": 240,
+  "corrective_bone_count": 2,
+  "corrective_bones": [
+   "右ひざ補助",
+   "左ひざ補助"
+  ],
+  "base_shape_count": 52,
+  "corrective_shape_count": 0,
+  "corrective_shapes": [],
+  "total_bone_count": 242,
+  "total_shape_count": 52
+ },
+ "variation_carrier": {
+  "carrier": "panel",
+  "budget_unit": "channels",
+  "budget_count": 52,
+  "evidence": "derived",
+  "method": "the census's morph inventory is the Fac_ face panel; variation is carried as panel channels, not runtime sliders"
+ },
+ "gaps": [
+  {
+   "field": "palette pixel colours",
+   "gap": "colour lives entirely in the source textures (all censused diffuses are white); the census carries texture locators, not pixels — palette colours are not_extracted, anchors bind material->texture instead"
+  },
+  {
+   "field": "per-part vertex counts",
+   "gap": "census carries per-material surface index counts, not per-material vertex counts"
+  },
+  {
+   "field": "hidden-surface completion under garments",
+   "gap": "not observable from a census; a creation lane must verify body completeness under garment shells on the artefact itself"
+  },
+  {
+   "field": "absolute scale in metres",
+   "gap": "PMX native units carry no governed metre conversion in the census; proportions ship as ratios to height and the consumer applies the target character's governed height"
+  }
+ ],
+ "hash_binding": {
+  "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, UTF-8) of the instance minus hash_binding (W-5 style)",
+  "spec_hash": "27687b6267a1d4ea46843d8d9c7c36780a3a6b0753dfd3f1ff15dc5ef91a79da"
+ }
+}
