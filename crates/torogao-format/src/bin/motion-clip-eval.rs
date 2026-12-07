@@ -36,6 +36,18 @@
 //! per frame, per exposure track in file order, the bytes
 //! of `{column}={asset}` plus a newline. The numeric and
 //! selections digests are unchanged by their presence.
+//!
+//! Surface residuals (wired 2026-12-07) carry vectors the
+//! same way: when a clip carries a surface layer, the OK
+//! line gains `surface=<hex>` — SHA-256 over the integer
+//! frames of the range; per frame, per surface point in
+//! file order, per residual component, the component
+//! quantized as `(v * 1e6).round() as i64` in little-endian
+//! bytes. The layer is integer-frame data, so the digest
+//! sweeps the range's integer frames regardless of
+//! `--step`; `--dump` writes each frame's residual vectors
+//! at integer frames. The numeric digest is unchanged by
+//! the layer's presence.
 
 use std::io::Write as _;
 use std::process::ExitCode;
@@ -169,6 +181,33 @@ fn main() -> ExitCode {
                 dump_text.push_str(&format!("  exposure:{column}:asset {asset}\n"));
             }
         }
+        if dump.is_some() {
+            if let Some(layer) = &clip.surface {
+                if t.fract() == 0.0 {
+                    if let Some(residuals) = layer.residuals_at(t as i64) {
+                        for (point, residual) in layer.points.iter().zip(residuals.iter()) {
+                            dump_text.push_str(&format!(
+                                "  surface:{}:residual {:?}\n",
+                                point.name, residual
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut surf_hasher = Sha256::new();
+    if let Some(layer) = &clip.surface {
+        for frame in clip.range.start..=clip.range.end {
+            if let Some(residuals) = layer.residuals_at(frame) {
+                for residual in residuals {
+                    for component in residual {
+                        let q = (component * 1e6).round() as i64;
+                        surf_hasher.update(q.to_le_bytes());
+                    }
+                }
+            }
+        }
     }
     if let Some(dump_path) = &dump {
         let mut file = match std::fs::File::create(dump_path) {
@@ -194,15 +233,21 @@ fn main() -> ExitCode {
     } else {
         format!(" exposure={}", digest_hex(&exp_hasher.finalize()))
     };
+    let surface = if clip.surface.is_none() {
+        String::new()
+    } else {
+        format!(" surface={}", digest_hex(&surf_hasher.finalize()))
+    };
     println!(
-        "OK {path} name={} channels={} keys={} samples={} digest={}{}{}",
+        "OK {path} name={} channels={} keys={} samples={} digest={}{}{}{}",
         clip.name,
         clip.channels.len() + clip.part_set_channels.len(),
         keys_total,
         times.len(),
         digest_hex(&digest),
         selections,
-        exposure
+        exposure,
+        surface
     );
     ExitCode::SUCCESS
 }

@@ -53,6 +53,13 @@ pub const CLIP_UNIFORMS_PER_MODULE_MAX: usize = 64;
 /// Maximum op log entries in one clip.
 pub const CLIP_OP_LOG_MAX: usize = 100_000;
 
+/// Maximum surface points in one clip's surface layer
+/// (the `surface` section of torogao-motion-clip/2).
+pub const CLIP_SURFACE_POINTS_MAX: usize = 65_536;
+/// Maximum absolute component of a surface-layer vector
+/// (rest position, rest direction, residual), in metres.
+pub const CLIP_SURFACE_COMPONENT_MAGNITUDE_MAX: f64 = 1e6;
+
 // Paired-scene bounds (torogao-paired-scene/1, FORMATS.md).
 /// Maximum rig instances in one paired scene.
 pub const SCENE_INSTANCES_MAX: usize = 4;
