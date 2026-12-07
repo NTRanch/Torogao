@@ -28,6 +28,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blink_gate;
 pub mod container;
 pub mod error;
 pub mod facecurves;
@@ -52,6 +53,10 @@ pub mod validate;
 pub mod value;
 pub mod vat;
 
+pub use blink_gate::{
+    BlinkGateError, BlinkGateResult, BlinkMeasurement, BlinkPulse, BlinkReport, SubGateOutcome,
+    SubGateStatus, measure_blink, verify_blink_conformance,
+};
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
     write_with_ext,
