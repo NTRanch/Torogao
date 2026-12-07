@@ -848,3 +848,82 @@ A future `ache-replicas/2` is a deliberate, gated
 act, like every entry here: new entry, new artefact,
 and a stated migration for registries consumed under
 `/1`. The `/1` meaning above never changes.
+
+## torogao-trs-cache/1 — the skeletal TRS cache texture
+
+The delivery bake of a frozen `torogao-motion-clip/2`
+document in the VAT family — a **skeletal TRS cache
+texture**, not a per-vertex VAT. One RGBA `uint16` texel
+per joint per frame carries the joint's local rotation
+quaternion; one row carries the root translation; the
+clip's scalar parameter channels are packed four per
+texel row. Skinning is deferred to the consumer (the
+trial viewer's sampler, `torogao-trial-ui::vat`, is the
+consumer of record). The format exists under the H6 law:
+clip hash in the bake manifest, quantization recorded as
+the loss, re-bake on edit.
+
+### Specification
+
+- Artefacts: `<clip-name>.vat.bin` (raw texels) plus
+  `<clip-name>.manifest.json` (the bake manifest). The
+  baker is `torogao-format::vat` (CLI: `vat-bake`).
+- Layout: row-major texels, `x = frame`, `y = texel
+  row`, 8 bytes per texel (RGBA, `uint16` little-endian
+  per channel). Rows `0..J-1`: rotation joints, sorted
+  by name. Row `J`: the root translation (the clip's
+  one joint translation channel; its alpha channel is
+  65535, unused). Rows `J+1..`: parameter channels,
+  sorted, packed four per row; unused pack slots are 0.
+- Sampling semantics at bake time are the evaluator of
+  record for the fixture clip's own bake,
+  `bake_compute3.sample_keys`: quaternions nlerp with
+  sign alignment, vectors/scalars lerp, holds outside
+  the keyed range, an exact key hit returns the stored
+  value unnormalized. (This differs deliberately from
+  `motion_clip_eval`'s slerp/Hermite semantics; the
+  cache is a bake of the clip under the evaluator its
+  own record used.)
+- Quantization (the recorded loss, carried in the
+  manifest): rotation components as signed int16 at
+  scale 32767, stored offset +32768 (round-half-even,
+  clamped); translation per-axis min/max bounds over
+  the clip, `uint16` linear, a zero-range axis encodes
+  0; parameters per-channel min/max bounds, `uint16`
+  linear, a zero-range channel encodes 0. Decode:
+  rotation `/32767` then renormalize; bounded channels
+  linear between their recorded bounds.
+- The manifest records: the clip's file SHA-256 and
+  format, the freeze hash from the clip's record of
+  origin (when supplied), the rig hierarchy hash, rate,
+  frame range and count, the sorted joint and parameter
+  lists, all quantization bounds, and the texture's byte
+  count and SHA-256. A consumer admits a bake only with
+  its own manifest: texture hash or size mismatch is a
+  refusal at load, and a clip whose hash differs from
+  the manifest's is refused by name
+  (`MANIFEST_CLIP_HASH: REFUSE ...`).
+- Channel classes with no row in the layout (morph
+  targets, joint scale, a second translation) are
+  refused by name at bake time, never silently dropped.
+
+### Golden vectors
+
+The Wrenna dance fixture (`wrenna-dance-armc`, clip file
+SHA-256 `369ffdb5…`): the Rust baker reproduces the VAT
+trial's kept Python bake byte for byte — texture 844,992
+bytes, SHA-256 `c73adba9…`, over 648 frames × 163 texels
+(158 rotation joints + translation + 15 parameters in 4
+pack rows). Playback through the trial viewer's sampler
+reconstructs FK to a max error of 8.75e-05 m over all
+158 joints × 648 frames, inside the 1 mm tolerance.
+Lane record:
+`~/workspace/character-method-census-20261206/followons/F5.md`.
+
+### Successors
+
+A future `torogao-trs-cache/2` is a deliberate, gated
+act, like every entry here. The `/1` meaning above
+never changes. A PNG16 encoding of the same texels
+existed in the trial bake as an alternate form; it is
+not part of `/1` (no consumer needs it yet).
