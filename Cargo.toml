@@ -4,6 +4,7 @@ members = [
     "crates/lane-gate",
     "crates/posed-envelope3",
     "crates/torogao-app",
+    "crates/torogao-atlas",
     "crates/torogao-author",
     "crates/torogao-canon-gap",
     "crates/torogao-cli",
