@@ -41,6 +41,7 @@ pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_events;
 pub mod motion_clip_exposure;
+pub mod motion_clip_surface;
 pub mod paired_scene;
 pub mod parse_error;
 pub mod payload;
@@ -77,6 +78,10 @@ pub use motion_clip_eval::{
 pub use motion_clip_events::{
     ClipEvent, EVENT_NAMES, census as event_census, events_at, events_from_document,
     events_from_section, events_to_value,
+};
+pub use motion_clip_surface::{
+    SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,
+    surface_to_value,
 };
 pub use paired_scene::{
     CONTACT_STIFFNESS, PAIRED_SCENE_FORMAT, SceneError, SceneReport, SceneResult,
