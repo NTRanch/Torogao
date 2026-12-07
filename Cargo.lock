@@ -10426,6 +10426,16 @@ name = "torogao-scene-systems"
 version = "0.6.0"
 
 [[package]]
+name = "torogao-secondary"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-format",
+]
+
+[[package]]
 name = "torogao-session"
 version = "0.6.0"
 dependencies = [
