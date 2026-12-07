@@ -62,6 +62,39 @@ pub fn build_map(
     packed: &PackedAtlas,
     page_sha256: &dyn Fn(&str) -> String,
 ) -> serde_json::Value {
+    build_map_inner(manifest, manifest_sha256, packed, page_sha256, None)
+}
+
+/// Build the region-map document for a spec-driven pack: as
+/// [`build_map`], plus a `spec_binding` block
+/// (`atlas-spec-binding/1`) binding the map back to the spec
+/// it was packed from — the block sits under the map's own
+/// hash binding, so it is as tamper-evident as the rest of
+/// the map. `manifest_sha256` is the sha256 of the canonical
+/// JSON of the spec-derived page manifest.
+pub fn build_map_with_spec(
+    manifest: &PageManifest,
+    manifest_sha256: &str,
+    packed: &PackedAtlas,
+    page_sha256: &dyn Fn(&str) -> String,
+    binding: &crate::spec::SpecBinding,
+) -> serde_json::Value {
+    build_map_inner(
+        manifest,
+        manifest_sha256,
+        packed,
+        page_sha256,
+        Some(binding),
+    )
+}
+
+fn build_map_inner(
+    manifest: &PageManifest,
+    manifest_sha256: &str,
+    packed: &PackedAtlas,
+    page_sha256: &dyn Fn(&str) -> String,
+    binding: Option<&crate::spec::SpecBinding>,
+) -> serde_json::Value {
     let mut parts: Vec<&crate::pack::Placement> = packed.placements.iter().collect();
     parts.sort_by(|a, b| a.name.cmp(&b.name));
     let entries: Vec<serde_json::Value> = parts
@@ -106,11 +139,14 @@ pub fn build_map(
         },
         "parts": entries,
     });
-    let binding = sha256_hex(canonical_json(&doc).as_bytes());
+    if let Some(binding) = binding {
+        doc["spec_binding"] = binding.to_json();
+    }
+    let map_hash = sha256_hex(canonical_json(&doc).as_bytes());
     doc["hash_binding"] = serde_json::json!({
         "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, \
                         UTF-8) of the document minus hash_binding",
-        "map_sha256": binding,
+        "map_sha256": map_hash,
     });
     doc
 }
