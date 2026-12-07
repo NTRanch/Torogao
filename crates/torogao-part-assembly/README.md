@@ -17,6 +17,18 @@ per part but fails whole is a FAIL, reported as such.
 | `part-spec/1` | flat 2D | C6 fixture |
 | `part-spec/1`, C9 pixel shape | pixel (bounds + pixel payloads) | C9 valid-scout |
 
+Skinning (GAP-01): a `part-spec/1` spec may carry the optional
+`part-spec-skinning/1` block (schema of record:
+`torogao-format::part_spec_skinning` — bone chain, per-vertex
+weights or a named `weights_ref`, texture-page assignment, and
+the M-6 weight-distribution class, under the S-A5 stratum rule:
+3D = hard 4-influence ceiling, 2D = uncapped by design). The
+builder DISPOSE-checks every declared block: it is carried into
+the assembly document by name (verbatim under `skinning`) with
+a `SKINNING_DISPOSE` row per part and a `SKINNING_STRATUM_RULE`
+row, or the spec is refused by name. It is never silently
+dropped.
+
 Schemas of record: `~/workspace/extraction-creation-skills-20261206/c6/schema/`.
 Worked examples live in this crate's `tests/fixtures/` — copy one and
 edit it; that is the intended way to author a new spec by hand.
