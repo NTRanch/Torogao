@@ -8,6 +8,11 @@
 //! - Mode A (puppet): an INP model via `torogao-rig` —
 //!   census = the model's own params, one slider per param
 //!   component, CPU rasterizer frames.
+//! - VAT playback (headless modes of the binary): a
+//!   skeletal TRS cache texture plus its bake manifest
+//!   (see [`vat`]) — texture in, sampled pose out;
+//!   skinning is deferred to the consumer, so this leg
+//!   carries no model and renders nothing.
 //! - Mode B (rig): a GLB plus a `torogao-motion-clip/2`
 //!   clip (read by this crate's own small /2 reader — see
 //!   [`clip2`] for why) and an optional
@@ -37,6 +42,7 @@ pub mod face;
 pub mod puppet;
 pub mod rig;
 pub mod shot;
+pub mod vat;
 
 slint::include_modules!();
 

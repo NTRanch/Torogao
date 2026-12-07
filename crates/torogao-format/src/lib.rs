@@ -50,6 +50,7 @@ pub mod raw;
 pub mod replicas;
 pub mod validate;
 pub mod value;
+pub mod vat;
 
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
@@ -94,6 +95,10 @@ pub use replicas::{
     ReplicaRegistry, ReplicaResult, entries_digest, parse_registry, validate_registry,
 };
 pub use validate::parse_model;
+pub use vat::{
+    Bake as VatBake, VAT_CLIP_FORMAT, VAT_FORMAT, VatError, VatResult, bake_clip as vat_bake_clip,
+    sha256_hex as vat_sha256_hex,
+};
 
 #[cfg(test)]
 mod tests {
