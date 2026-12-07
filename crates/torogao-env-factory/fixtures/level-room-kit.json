@@ -1,0 +1,181 @@
+{
+ "level_id": "env1.room-kit",
+ "lock": {
+  "module": 1,
+  "character_height": 2,
+  "door_width": 1,
+  "palette_anchor": "room.palette",
+  "light_anchor": "room.light.warm"
+ },
+ "placements": [
+  {
+   "piece": "slab-6x4",
+   "at": [
+    0,
+    0
+   ],
+   "floor": 0,
+   "rot": 0,
+   "room": "kitchen"
+  },
+  {
+   "piece": "wall-6",
+   "at": [
+    0,
+    -1
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "wall-door-6",
+   "at": [
+    0,
+    4
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "wall-4",
+   "at": [
+    6,
+    0
+   ],
+   "floor": 0,
+   "rot": 1
+  },
+  {
+   "piece": "wall-4",
+   "at": [
+    -1,
+    0
+   ],
+   "floor": 0,
+   "rot": 1
+  },
+  {
+   "piece": "corner-1",
+   "at": [
+    -1,
+    -1
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "corner-1",
+   "at": [
+    6,
+    -1
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "corner-1",
+   "at": [
+    -1,
+    4
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "corner-1",
+   "at": [
+    6,
+    4
+   ],
+   "floor": 0,
+   "rot": 0
+  },
+  {
+   "piece": "counter-3",
+   "at": [
+    0,
+    0
+   ],
+   "floor": 0,
+   "rot": 0,
+   "room": "kitchen"
+  },
+  {
+   "piece": "table-2x1",
+   "at": [
+    3,
+    1
+   ],
+   "floor": 0,
+   "rot": 0,
+   "room": "kitchen"
+  },
+  {
+   "piece": "lamp-1",
+   "at": [
+    5,
+    3
+   ],
+   "floor": 0,
+   "rot": 0,
+   "room": "kitchen"
+  }
+ ],
+ "playable_bounds": [
+  {
+   "floor": 0,
+   "rect": [
+    -1,
+    -1,
+    6,
+    4
+   ]
+  }
+ ],
+ "spawns": [
+  {
+   "name": "entry",
+   "at": [
+    2,
+    3
+   ],
+   "floor": 0
+  }
+ ],
+ "exits": [
+  {
+   "name": "front_door",
+   "at": [
+    2,
+    4
+   ],
+   "floor": 0,
+   "target": "outside"
+  }
+ ],
+ "interactives": [
+  {
+   "id": "lamp",
+   "at": [
+    4,
+    3
+   ],
+   "floor": 0
+  }
+ ],
+ "cameras": [
+  {
+   "floor": 0,
+   "rect": [
+    -1,
+    -1,
+    6,
+    4
+   ],
+   "viewport": [
+    6,
+    5
+   ]
+  }
+ ]
+}

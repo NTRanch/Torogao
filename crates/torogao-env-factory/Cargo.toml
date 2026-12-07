@@ -1,0 +1,10 @@
+[package]
+name = "torogao-env-factory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "environment/1 factory (C5): levels assembled from catalogued kit pieces with named connectors, gated traversal (T-G1/T-G2/T-G4/T-G5), deterministic freeze"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
