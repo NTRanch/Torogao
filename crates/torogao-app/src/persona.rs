@@ -539,7 +539,7 @@ pub struct Command {
 /// regrouping; F10 splits by its own name — scene tools
 /// to Scenes, effects/fluid tools to Effects — because
 /// Addition Y gives scenes and effects separate stages.
-pub const TOOL_HOMES: [(&str, Area, &str); 57] = [
+pub const TOOL_HOMES: [(&str, Area, &str); 64] = [
     // Playroom — F9 playroom & session lifecycle + F2
     // state/preview/physics evaluation (the live stage).
     ("playroom-create", Area::Playroom, "F9"),
@@ -568,6 +568,14 @@ pub const TOOL_HOMES: [(&str, Area, &str); 57] = [
     // Scenes — F10, the scene half.
     ("scene-info", Area::Scenes, "F10"),
     ("scene-validate", Area::Scenes, "F10"),
+    // The segment-manifest/1 tools are scene tools by
+    // namespace and function (cinematic segments, played
+    // through the scene player), so they sit in the F10
+    // scene half beside scene-* (the class_home split
+    // recognises them by the segment prefix).
+    ("segment_manifest_validate", Area::Scenes, "F10"),
+    ("segment_manifest_freeze", Area::Scenes, "F10"),
+    ("segment_play", Area::Scenes, "F10"),
     // Effects — F10, the effects/fluids half.
     ("effects-validate", Area::Effects, "F10"),
     ("effects-compile", Area::Effects, "F10"),
@@ -604,6 +612,14 @@ pub const TOOL_HOMES: [(&str, Area, &str); 57] = [
     ("tracking-check", Area::Toolbox, "F1"),
     ("viseme-check", Area::Toolbox, "F1"),
     ("voice-check", Area::Toolbox, "F1"),
+    // The combat-data document tools are F1-shaped:
+    // read-only validation / census / canonical-form
+    // checks over data documents (attack/1, wave/1) —
+    // the same ledger family as the *-check tools.
+    ("attack_record_validate", Area::Toolbox, "F1"),
+    ("encounter_wave_validate", Area::Toolbox, "F1"),
+    ("encounter_wave_census", Area::Toolbox, "F1"),
+    ("encounter_wave_roundtrip", Area::Toolbox, "F1"),
     ("apply-fixes", Area::Toolbox, "F4"),
     // Convert — F5 rig export & 3D interchange.
     ("export-rig", Area::Convert, "F5"),
@@ -626,7 +642,9 @@ pub fn area_of_tool(name: &str) -> Option<Area> {
 }
 
 /// The class → home-area consistency map the audit
-/// enforces (F10 is the one documented split).
+/// enforces (F10 is the one documented split: its scene
+/// half is the scene-* tools plus the segment-manifest
+/// scene tools, recognised by the segment prefix).
 fn class_home(class: &str, tool: &str) -> Area {
     match class {
         "F1" | "F4" => Area::Toolbox,
@@ -636,7 +654,7 @@ fn class_home(class: &str, tool: &str) -> Area {
         "F6" => Area::Audio,
         "F7" => Area::Tracking,
         "F10" => {
-            if tool.starts_with("scene-") {
+            if tool.starts_with("scene-") || tool.starts_with("segment") {
                 Area::Scenes
             } else {
                 Area::Effects
@@ -1395,7 +1413,7 @@ pub fn audit() -> Vec<AuditLine> {
         check: "rule 7 (goal labels, true homes)".to_string(),
         pass: r7_fail.is_empty(),
         evidence: format!(
-            "all {} tools carry registry goal labels and sit in their F-class home area (F10 split by name: scene-* to Scenes, effects/fluid to Effects); failures: {:?}",
+            "all {} tools carry registry goal labels and sit in their F-class home area (F10 split by name: scene-*/segment* to Scenes, effects/fluid to Effects); failures: {:?}",
             registry.len(),
             r7_fail
         ),
