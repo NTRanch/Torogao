@@ -63,6 +63,15 @@
 //! The broker binds loopback only. It is an engine, not the
 //! public surface: the governed facade is the door.
 //!
+//! Descriptor discipline: the broker is a daemon, and a
+//! daemon must not hold its launcher's descriptors. In the
+//! 2026-12-07 incident an orphaned broker held the estate
+//! heavy-compute lock for ~3 h through a lock descriptor
+//! inherited from the enclosing flock(1) — so `main` sheds
+//! every inherited descriptor above stderr as its first
+//! act (`shed_inherited_fds`, the one contained unsafe
+//! exception in this crate: close(2) has no safe spelling).
+//!
 //! Usage: `torogao-gen-broker [--port 8195]
 //!   [--work-dir <dir>] [--seat-url <url>]
 //!   [--edit-broker-url <url>] [--comfy-url <url>]
@@ -72,7 +81,7 @@
 //!   [--comfy-approvals <json>] [--comfy-home <dir>]
 //!   [--comfy-external]`
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -215,7 +224,51 @@ struct Broker {
     comfy_external: bool,
 }
 
+/// Shed every descriptor inherited from the launcher above
+/// stderr. A long-lived daemon holding a descriptor it
+/// never opened is a leak with a fuse: when the launcher
+/// dies, the daemon keeps the descriptor's semantics —
+/// in the 2026-12-07 incident, a flock(2) lock on the
+/// estate heavy-compute file — alive indefinitely. The
+/// broker opens everything it needs itself, and every
+/// descriptor Rust opens is close-on-exec, so nothing the
+/// broker spawns can carry its table onward either.
+///
+/// This is the crate's one contained unsafe exception:
+/// close(2) has no safe spelling. The surface is a single
+/// call in a loop over this process's own census.
+#[allow(unsafe_code)]
+fn shed_inherited_fds() {
+    let Ok(entries) = std::fs::read_dir("/proc/self/fd") else {
+        return;
+    };
+    let inherited: Vec<i32> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter_map(|name| name.parse::<i32>().ok())
+        .filter(|&fd| fd > 2)
+        .collect();
+    for fd in inherited {
+        // SAFETY: close(2) on a descriptor number from this
+        // process's own /proc/self/fd census a moment ago.
+        // This runs as the first statement of main, before
+        // any thread spawns and before the broker opens a
+        // descriptor of its own, so no number in the list
+        // can have been recycled for a descriptor the broker
+        // needs. The census iterator's own descriptor is in
+        // the list; it closed when the iterator dropped, and
+        // close(2) on an unopen number is a harmless EBADF.
+        unsafe {
+            libc::close(fd);
+        }
+    }
+}
+
 fn main() {
+    // First act, before anything is opened or spawned:
+    // shed whatever the launcher handed us (see
+    // `shed_inherited_fds`).
+    shed_inherited_fds();
     let args: Vec<String> = std::env::args().collect();
     let arg = |name: &str| -> Option<String> {
         args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())

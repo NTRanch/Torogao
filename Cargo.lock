@@ -10251,6 +10251,7 @@ name = "torogao-gen-broker"
 version = "0.6.0"
 dependencies = [
  "lane-gate",
+ "libc",
  "serde_json",
  "torogao-comfy",
  "torogao-edit-broker",
