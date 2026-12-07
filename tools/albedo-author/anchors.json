@@ -1,0 +1,413 @@
+{
+ "anchors": {
+  "belt_black": {
+   "box_xywh": [
+    180,
+    211,
+    14,
+    8
+   ],
+   "filter": "all",
+   "hex": "#171817",
+   "mean_rgb": [
+    28.625,
+    28.5,
+    28.642857142857142
+   ],
+   "median_rgb": [
+    23.0,
+    23.5,
+    23.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 112,
+   "pixels_used": 112,
+   "sampleable": true
+  },
+  "cloth_white": {
+   "box_xywh": [
+    196,
+    168,
+    20,
+    14
+   ],
+   "filter": "all",
+   "hex": "#EBEBEB",
+   "mean_rgb": [
+    233.9,
+    234.3357142857143,
+    234.11428571428573
+   ],
+   "median_rgb": [
+    235.0,
+    235.0,
+    235.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 280,
+   "pixels_used": 280,
+   "sampleable": true
+  },
+  "garment_black": {
+   "box_xywh": [
+    206,
+    380,
+    16,
+    30
+   ],
+   "filter": "all",
+   "hex": "#2F2F30",
+   "mean_rgb": [
+    53.77291666666667,
+    53.77708333333333,
+    55.1625
+   ],
+   "median_rgb": [
+    47.0,
+    47.0,
+    48.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 480,
+   "pixels_used": 480,
+   "sampleable": true
+  },
+  "hair": {
+   "box_xywh": [
+    200,
+    52,
+    18,
+    10
+   ],
+   "filter": "all",
+   "hex": "#CCC3D0",
+   "mean_rgb": [
+    203.74444444444444,
+    194.18333333333334,
+    205.92222222222222
+   ],
+   "median_rgb": [
+    204.0,
+    195.0,
+    208.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 180,
+   "pixels_used": 180,
+   "sampleable": true
+  },
+  "hair_shade": {
+   "box_xywh": [
+    155,
+    200,
+    12,
+    16
+   ],
+   "filter": "all",
+   "hex": "#837585",
+   "mean_rgb": [
+    133.66666666666666,
+    127.04166666666667,
+    138.85416666666666
+   ],
+   "median_rgb": [
+    131.0,
+    117.0,
+    133.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 192,
+   "pixels_used": 192,
+   "sampleable": true
+  },
+  "hair_top": {
+   "box_xywh": [
+    196,
+    58,
+    22,
+    12
+   ],
+   "filter": "all",
+   "hex": "#C5BACB",
+   "mean_rgb": [
+    199.41666666666666,
+    186.92045454545453,
+    196.6098484848485
+   ],
+   "median_rgb": [
+    197.0,
+    186.0,
+    203.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 264,
+   "pixels_used": 264,
+   "sampleable": true
+  },
+  "iris": {
+   "box_xywh": [
+    192,
+    78,
+    42,
+    9
+   ],
+   "filter": "violet2",
+   "hex": "#A88CB4",
+   "mean_rgb": [
+    166.0,
+    149.16666666666666,
+    169.66666666666666
+   ],
+   "median_rgb": [
+    168.0,
+    140.5,
+    180.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 378,
+   "pixels_used": 12,
+   "sampleable": true
+  },
+  "iron": {
+   "box_xywh": [
+    128,
+    252,
+    14,
+    20
+   ],
+   "filter": "all",
+   "hex": "#39393A",
+   "mean_rgb": [
+    58.75714285714286,
+    59.175,
+    59.93214285714286
+   ],
+   "median_rgb": [
+    57.0,
+    57.0,
+    58.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 280,
+   "pixels_used": 280,
+   "sampleable": true
+  },
+  "iron_cross": {
+   "box_xywh": [
+    209,
+    131,
+    10,
+    9
+   ],
+   "filter": "dark",
+   "hex": "#3D4141",
+   "mean_rgb": [
+    64.22222222222223,
+    66.5925925925926,
+    66.03703703703704
+   ],
+   "median_rgb": [
+    61.0,
+    65.0,
+    65.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 90,
+   "pixels_used": 27,
+   "sampleable": true
+  },
+  "lip": {
+   "box_xywh": [
+    204,
+    101,
+    18,
+    8
+   ],
+   "filter": "red",
+   "hex": "#CEBAAE",
+   "mean_rgb": [
+    196.6198347107438,
+    170.49586776859505,
+    158.3388429752066
+   ],
+   "median_rgb": [
+    206.0,
+    186.0,
+    174.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 144,
+   "pixels_used": 121,
+   "sampleable": true
+  },
+  "lip_deep": {
+   "box_xywh": [
+    204,
+    101,
+    18,
+    8
+   ],
+   "filter": "redtop",
+   "hex": "#A88272",
+   "mean_rgb": [
+    164.39473684210526,
+    126.55263157894737,
+    110.36842105263158
+   ],
+   "median_rgb": [
+    168.0,
+    130.0,
+    114.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 144,
+   "pixels_used": 38,
+   "sampleable": true
+  },
+  "sandal": {
+   "box_xywh": [
+    128,
+    572,
+    16,
+    10
+   ],
+   "filter": "dark",
+   "hex": "#292828",
+   "mean_rgb": [
+    46.07368421052632,
+    45.463157894736845,
+    44.72631578947368
+   ],
+   "median_rgb": [
+    41.0,
+    40.0,
+    40.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 160,
+   "pixels_used": 95,
+   "sampleable": true
+  },
+  "skin": {
+   "box_xywh": [
+    196,
+    96,
+    10,
+    8
+   ],
+   "filter": "all",
+   "hex": "#EAD8CF",
+   "mean_rgb": [
+    226.4125,
+    208.2375,
+    198.925
+   ],
+   "median_rgb": [
+    234.0,
+    216.0,
+    207.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 80,
+   "pixels_used": 80,
+   "sampleable": true
+  },
+  "skin_thigh": {
+   "box_xywh": [
+    162,
+    340,
+    12,
+    20
+   ],
+   "filter": "all",
+   "hex": "#E4DEDB",
+   "mean_rgb": [
+    224.88333333333333,
+    216.95416666666668,
+    212.26666666666668
+   ],
+   "median_rgb": [
+    228.0,
+    222.0,
+    219.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 240,
+   "pixels_used": 240,
+   "sampleable": true
+  },
+  "stocking": {
+   "box_xywh": [
+    158,
+    490,
+    12,
+    24
+   ],
+   "filter": "all",
+   "hex": "#E9E8E7",
+   "mean_rgb": [
+    193.08333333333334,
+    192.90277777777777,
+    193.22916666666666
+   ],
+   "median_rgb": [
+    233.0,
+    232.0,
+    231.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 288,
+   "pixels_used": 288,
+   "sampleable": true
+  },
+  "teeth": {
+   "box_xywh": [
+    206,
+    101,
+    14,
+    7
+   ],
+   "filter": "bright",
+   "hex": "#EBDCD3",
+   "mean_rgb": [
+    235.0,
+    220.0,
+    211.0
+   ],
+   "median_rgb": [
+    235.0,
+    220.0,
+    211.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 98,
+   "pixels_used": 1,
+   "sampleable": false
+  },
+  "veil_white": {
+   "box_xywh": [
+    163,
+    70,
+    9,
+    20
+   ],
+   "filter": "all",
+   "hex": "#E8E7E6",
+   "mean_rgb": [
+    218.4111111111111,
+    216.9777777777778,
+    215.35555555555555
+   ],
+   "median_rgb": [
+    232.0,
+    231.0,
+    230.0
+   ],
+   "panel": "c1 (top-left), seed 271101",
+   "pixels_box": 180,
+   "pixels_used": 180,
+   "sampleable": true
+  }
+ },
+ "source": "/home/hatch/workspace/moondeep-regeneration-20261127/solenne/solenne-sheet.png"
+}
