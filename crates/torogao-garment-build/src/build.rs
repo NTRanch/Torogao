@@ -549,6 +549,42 @@ pub fn build(
     // profile is a property of the approximation, not of the
     // fit (record §4 amendment).
     let clearance = measure_clearance(&verts, body);
+    // Per-shell floor (builder census fix, 2026-12-06;
+    // BIND-REPORT-AREOLA section 8, root fix (ii)): the
+    // fit floor is judged per shell at sub-shell corners,
+    // not by the merged-soup M0 alone -- M0 read Prima's
+    // areola groove +0.8..+4.4 mm clear where the
+    // volumetric truth was -1.2..-7.2 mm, and the Torso
+    // boundary-loop triplet feasible while they sat
+    // -18.7..-23.0 mm inside the Torso volume. The gate's
+    // per-vertex floor is the worse of the M0 reading and
+    // the arbitrated per-shell census reading, and an
+    // arbitrated-inside vertex fails the gate outright,
+    // naming its shell.
+    let clearance = {
+        let grid = SoupGrid::build(body);
+        let shells = shell_set(body);
+        let tri_shell = tri_shell_map(body, &shells);
+        let (per_shell, flips, flip_worst) =
+            arbitrated_census(&grid, body, &shells, &tri_shell, &verts);
+        if flips > 0 {
+            let (w, name) = flip_worst.unwrap();
+            return Err(GwbError::new(
+                "GWB-FIT",
+                format!(
+                    "clearance gate: {flips} vertex(es) volumetrically inside shell \
+                     `{name}` under winding+parity arbitration (worst {w:.4} m) that \
+                     the closest-triangle measures read clear -- bind-position \
+                     penetration (builder census fix, 2026-12-06)"
+                ),
+            ));
+        }
+        clearance
+            .iter()
+            .zip(per_shell.iter())
+            .map(|(m0, ps)| m0.min(ps.signed_m))
+            .collect::<Vec<f64>>()
+    };
     let mut panel_clearance: Vec<PanelClearance> = Vec::new();
     for (pi, panel) in draft.panels.iter().enumerate() {
         let mut pc = PanelClearance::default();
@@ -1244,7 +1280,7 @@ fn band_census_full(
 ) -> (Vec<BandSample>, Vec<(f64, Option<usize>)>) {
     let samples = band_sheet_samples(sheet, wrap);
     let points: Vec<[f32; 3]> = samples.iter().map(|s| s.pt).collect();
-    let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &points)
+    let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &points, false)
         .iter()
         .map(|r| (r.signed_m, r.shell))
         .collect();
@@ -1593,6 +1629,7 @@ fn band_apply_disp(
                     &ctx.shells,
                     &ctx.tri_shell,
                     &[cand],
+                    false,
                 );
                 if readings[0].signed_m >= 0.0 {
                     rows[*r][*c] = cand;
@@ -1749,6 +1786,7 @@ fn band_m0_lift(
                     &ctx.shells,
                     &ctx.tri_shell,
                     &[cand],
+                    false,
                 );
                 let mut ok = readings[0].signed_m >= 0.0;
                 let mut first_block: Option<([f32; 3], f64, Option<usize>)> = None;
@@ -1782,6 +1820,7 @@ fn band_m0_lift(
                                 &ctx.shells,
                                 &ctx.tri_shell,
                                 &[pt],
+                                false,
                             );
                             if rd[0].signed_m < 0.0 {
                                 ok = false;
@@ -1972,7 +2011,7 @@ fn band_m0_lift(
                     })
                     .collect();
                 let vread =
-                    shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &cand);
+                    shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &cand, false);
                 let mut ok = vread.iter().all(|x| x.signed_m >= 0.0);
                 if ok {
                     for &si in &aff {
@@ -1999,6 +2038,7 @@ fn band_m0_lift(
                             &ctx.shells,
                             &ctx.tri_shell,
                             &[pt],
+                            false,
                         );
                         if rd[0].signed_m < 0.0 {
                             ok = false;
@@ -2629,7 +2669,7 @@ fn band_refine_sheet(
             .chain(rows[rows.len() - 1].iter())
             .copied()
             .collect();
-        let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &ring_pts);
+        let readings = shell_census(&ctx.grid, body, &ctx.shells, &ctx.tri_shell, &ring_pts, false);
         if let Some((bad, pt)) = readings
             .iter()
             .zip(ring_pts.iter())
@@ -3198,6 +3238,22 @@ struct ShellSet {
     lo: Vec<[f64; 3]>,
     hi: Vec<[f64; 3]>,
     names: Vec<String>,
+    /// Patch classification (builder census fix, 2026-12-06):
+    /// a shell whose sampled winding ceiling (see
+    /// `shell_winding_ceiling`) stays below
+    /// `PATCH_WINDING_CEILING` is a PATCH: a surface whose
+    /// winding number cannot reach the inside test's 0.5
+    /// bar anywhere in its volume, however deep a point
+    /// sits -- Prima's Areola caps (120 disjoint triangles,
+    /// no shared edges; ceiling 0.398, BIND-REPORT-AREOLA
+    /// section 4). Patch shells are censused at vertices
+    /// by the parity fallback in `per_shell_clearance`
+    /// instead, and named in the census output.
+    patch: Vec<bool>,
+    /// Area-weighted mean facet normal per patch shell
+    /// (the body's outward winding convention, the same one
+    /// `signed_from` relies on); zero for closed shells.
+    patch_normal: Vec<[f64; 3]>,
 }
 
 fn shell_set(body: &BodySurface) -> ShellSet {
@@ -3229,11 +3285,99 @@ fn shell_set(body: &BodySurface) -> ShellSet {
                 .unwrap_or_else(|| "body".to_string())
         })
         .collect();
+    let mut patch = Vec::with_capacity(ranges.len());
+    let mut patch_normal = Vec::with_capacity(ranges.len());
+    for &(start, count) in &ranges {
+        let is_patch = shell_winding_ceiling(body, start, count) < PATCH_WINDING_CEILING;
+        patch.push(is_patch);
+        patch_normal.push(if is_patch {
+            shell_mean_normal(body, start, count)
+        } else {
+            [0.0, 0.0, 0.0]
+        });
+    }
     ShellSet {
         ranges,
         lo,
         hi,
         names,
+        patch,
+        patch_normal,
+    }
+}
+
+/// A shell is censused by the winding leg only when its
+/// winding number can actually reach the leg's 0.5 bar
+/// somewhere in its volume. The ceiling is sampled, not
+/// assumed: probes sit just inside up to 48 of the shell's
+/// facets, and the ceiling is the largest winding magnitude
+/// seen. A closed shell probes ~1.0 at every facet; a
+/// connected open surface (the pyramid bulge fixture)
+/// probes high near its facets too. Prima's Areola caps
+/// peak at 0.398 (BIND-REPORT-AREOLA section 4): they are
+/// disjoint-facet samplings (120 triangles, no shared
+/// edges), and no probe of them gets near the bar. The
+/// classification bar sits midway between the regimes.
+/// (The structural property -- no shared edges -- is the
+/// caps' own; it does not classify on this body, whose
+/// every part is exported as unindexed triangle soup.)
+const PATCH_WINDING_CEILING: f64 = 0.75;
+
+/// Sampled winding ceiling of one shell (see above).
+fn shell_winding_ceiling(body: &BodySurface, start: usize, count: usize) -> f64 {
+    let tris = count / 3;
+    if tris == 0 {
+        return 0.0;
+    }
+    let probes = tris.min(48);
+    let mut ceiling = 0.0f64;
+    for k in 0..probes {
+        let ti = (start / 3 + k * tris / probes) as u32;
+        let t = SoupGrid::tri_pts(body, ti);
+        let u = crate::body::sub(t[1], t[0]);
+        let w = crate::body::sub(t[2], t[0]);
+        let n = crate::body::cross(u, w);
+        let len = crate::body::dot(n, n).sqrt();
+        if len == 0.0 {
+            continue;
+        }
+        let area = 0.5 * len;
+        let eps = 0.25 * area.sqrt();
+        let c = [
+            (t[0][0] + t[1][0] + t[2][0]) / 3.0,
+            (t[0][1] + t[1][1] + t[2][1]) / 3.0,
+            (t[0][2] + t[1][2] + t[2][2]) / 3.0,
+        ];
+        let p = [
+            c[0] - n[0] / len * eps,
+            c[1] - n[1] / len * eps,
+            c[2] - n[2] / len * eps,
+        ];
+        ceiling = ceiling.max(shell_winding_signed(body, start, count, p).abs());
+    }
+    ceiling
+}
+
+/// Area-weighted mean facet normal of one shell,
+/// normalized (the zero vector when the shell's facets
+/// cancel out; the parity fallback then reads no point
+/// inside, fail-closed).
+fn shell_mean_normal(body: &BodySurface, start: usize, count: usize) -> [f64; 3] {
+    let mut acc = [0.0f64; 3];
+    for ti in (start / 3)..((start + count) / 3) {
+        let t = SoupGrid::tri_pts(body, ti as u32);
+        let u = crate::body::sub(t[1], t[0]);
+        let w = crate::body::sub(t[2], t[0]);
+        let n = crate::body::cross(u, w);
+        for a in 0..3 {
+            acc[a] += n[a];
+        }
+    }
+    let len = crate::body::dot(acc, acc).sqrt();
+    if len == 0.0 {
+        [0.0, 0.0, 0.0]
+    } else {
+        [acc[0] / len, acc[1] / len, acc[2] / len]
     }
 }
 
@@ -3262,12 +3406,18 @@ struct ShellClearance {
 
 /// Per-shell census of a point set: one clearance per
 /// point, in input order, sharing one scratch buffer.
+/// `patch_parity` selects the patch-shell inside test
+/// (see `per_shell_clearance`): ON for bind-vertex point
+/// sets (the verdict censuses), OFF for densified
+/// surface samples and for the corridor-band polish,
+/// whose behaviour is unchanged from before the fix.
 fn shell_census(
     grid: &SoupGrid,
     body: &BodySurface,
     shells: &ShellSet,
     tri_shell: &[u32],
     points: &[[f32; 3]],
+    patch_parity: bool,
 ) -> Vec<ShellClearance> {
     let mut best: Vec<Option<(f64, u32, [f64; 3])>> = vec![None; shells.ranges.len()];
     points
@@ -3280,44 +3430,61 @@ fn shell_census(
                 tri_shell,
                 [p[0] as f64, p[1] as f64, p[2] as f64],
                 &mut best,
+                patch_parity,
             )
         })
         .collect()
 }
 
-/// One point's per-shell signed clearance. Candidate
-/// shells are the parts whose bounding box contains the
-/// point (a point inside a shell is inside its box). A
-/// point is inside a candidate shell when BOTH of the
-/// shell's own tests agree: its closest-triangle signed
-/// distance to the shell is negative, and the shell's
-/// generalized winding number at the point exceeds one
-/// half. Neither test suffices alone on these bodies:
-/// the sign is a plane test, and it reads a point 93 mm
-/// clear of Prima's diagonal arm tube, inside the arm
-/// part's bounding slab, as -93 mm of penetration;
-/// column parity (draft.rs `column_inside`) fails the
-/// other way on shells with a horizontal opening -- the
-/// Torso part's open bottom rim makes columns that clip
-/// the torso and exit the rim read odd for points in
-/// front of the chest. The winding number is the
-/// volumetric truth both approximate: ~1 inside a shell
-/// (open rims discount it only by their solid angle),
-/// ~0 at distance, whatever the openings. Inside, the
-/// signed clearance is the closest-triangle signed
-/// distance; outside every shell it is the unsigned
-/// distance to the closest body triangle, positive,
-/// with no shell named.
-fn per_shell_clearance(
+/// How far beyond a patch shell's bounding box its
+/// inside region can extend, and how deep a parity
+/// reading against it can reach (metres). A patch
+/// encloses no volume of its own: the region behind it
+/// (Prima's Areola vertices sit below the cap's box,
+/// inside the volume the cap and the chest enclose) is
+/// bounded by the neighbouring shells, and 30 mm is the
+/// divergence band of record -- the same reach the
+/// volumetric arbitration uses. Beyond it a point's
+/// clearance is some other shell's business.
+const PATCH_CANDIDATE_MARGIN_M: f64 = 0.030;
+
+/// How deep a patch parity reading can reach (metres):
+/// the patch inside test is a NEAR-SURFACE instrument.
+/// A ray from a point far behind a disjoint patch can
+/// leak through the gaps between facets and read odd
+/// where the point is another shell's business entirely
+/// (the fix's first gate run read a vertex 28.8 mm from
+/// Prima's Areola_R cap as inside it, through exactly
+/// such a leak). The patch penetrations of record are
+/// 1.2--7.2 mm deep; past 10 mm the point sits behind
+/// the neighbouring volumetric shell's surface as well,
+/// and that shell's own legs name it there.
+const PATCH_INSIDE_REACH_M: f64 = 0.010;
+
+/// The grid walk both per-shell readers share: the
+/// candidate shells for `p` (bounding box contains it),
+/// each candidate's closest-triangle hit, and the global
+/// closest hit, gathered with one expanding-ring walk
+/// plus a direct-search fallback for any candidate the
+/// walk's radius cap could not reach. `best` is scratch,
+/// reset on entry, sized to the shell count.
+fn collect_hits(
     grid: &SoupGrid,
     body: &BodySurface,
     shells: &ShellSet,
     tri_shell: &[u32],
     p: [f64; 3],
     best: &mut Vec<Option<(f64, u32, [f64; 3])>>,
-) -> ShellClearance {
+) -> (Vec<usize>, Option<(f64, u32, [f64; 3])>) {
     let cand: Vec<usize> = (0..shells.ranges.len())
-        .filter(|&s| (0..3).all(|a| shells.lo[s][a] <= p[a] && p[a] <= shells.hi[s][a]))
+        .filter(|&s| {
+            (0..3).all(|a| shells.lo[s][a] <= p[a] && p[a] <= shells.hi[s][a])
+                || (shells.patch[s]
+                    && (0..3).all(|a| {
+                        shells.lo[s][a] - PATCH_CANDIDATE_MARGIN_M <= p[a]
+                            && p[a] <= shells.hi[s][a] + PATCH_CANDIDATE_MARGIN_M
+                    }))
+        })
         .collect();
     for slot in best.iter_mut() {
         *slot = None;
@@ -3391,6 +3558,42 @@ fn per_shell_clearance(
             best[s] = b;
         }
     }
+    (cand, global)
+}
+
+/// One point's per-shell signed clearance. Candidate
+/// shells are the parts whose bounding box contains the
+/// point (a point inside a shell is inside its box). A
+/// point is inside a candidate shell when BOTH of the
+/// shell's own tests agree: its closest-triangle signed
+/// distance to the shell is negative, and the shell's
+/// generalized winding number at the point exceeds one
+/// half. Neither test suffices alone on these bodies:
+/// the sign is a plane test, and it reads a point 93 mm
+/// clear of Prima's diagonal arm tube, inside the arm
+/// part's bounding slab, as -93 mm of penetration;
+/// column parity (draft.rs `column_inside`) fails the
+/// other way on shells with a horizontal opening -- the
+/// Torso part's open bottom rim makes columns that clip
+/// the torso and exit the rim read odd for points in
+/// front of the chest. The winding number is the
+/// volumetric truth both approximate: ~1 inside a shell
+/// (open rims discount it only by their solid angle),
+/// ~0 at distance, whatever the openings. Inside, the
+/// signed clearance is the closest-triangle signed
+/// distance; outside every shell it is the unsigned
+/// distance to the closest body triangle, positive,
+/// with no shell named.
+fn per_shell_clearance(
+    grid: &SoupGrid,
+    body: &BodySurface,
+    shells: &ShellSet,
+    tri_shell: &[u32],
+    p: [f64; 3],
+    best: &mut Vec<Option<(f64, u32, [f64; 3])>>,
+    patch_parity: bool,
+) -> ShellClearance {
+    let (cand, global) = collect_hits(grid, body, shells, tri_shell, p, best);
     if cand.is_empty() {
         return ShellClearance {
             signed_m: global.map_or(f64::MAX, |(d, _, _)| d),
@@ -3401,7 +3604,28 @@ fn per_shell_clearance(
     for &s in &cand {
         if let Some(hit) = best[s] {
             let signed = signed_from(body, p, hit);
-            let v = if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
+            let v = if shells.patch[s] {
+                // Patch shell: in a VERTEX census the
+                // parity fallback decides (see
+                // `patch_inside`) -- the winding leg is no
+                // verdict there, its ceiling being under
+                // the bar. In a SAMPLE census the parity
+                // fallback does not run (it reads a patch's
+                // rim shadow as inside: 69 graze/shadow
+                // samples on Prima's composed blouse, every
+                // groove vertex cured); samples keep the
+                // winding leg, which is sound where it can
+                // fire at all (a sample deep in a patch's
+                // throat) and silent in the low-winding
+                // region where the vertex class lives.
+                if patch_parity && patch_inside(body, shells, s, p, hit) {
+                    -hit.0
+                } else if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
+                    signed
+                } else {
+                    hit.0
+                }
+            } else if signed < 0.0 && shell_winding(body, shells, s, p) > 0.5 {
                 signed
             } else {
                 hit.0
@@ -3461,6 +3685,14 @@ fn signed_from(body: &BodySurface, p: [f64; 3], hit: (f64, u32, [f64; 3])) -> f6
 /// closest-triangle sign.
 fn shell_winding(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -> f64 {
     let (start, count) = shells.ranges[s];
+    shell_winding_signed(body, start, count, p).abs()
+}
+
+/// Signed generalized winding number of one shell given
+/// by index range (no absolute value: the sign carries
+/// which side of the shell's winding orientation `p`
+/// sits on).
+fn shell_winding_signed(body: &BodySurface, start: usize, count: usize, p: [f64; 3]) -> f64 {
     let mut sum = 0.0f64;
     for ti in (start / 3)..((start + count) / 3) {
         let t = SoupGrid::tri_pts(body, ti as u32);
@@ -3477,7 +3709,144 @@ fn shell_winding(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -
             + crate::body::dot(c, a) * lb;
         sum += 2.0 * num.atan2(den);
     }
-    (sum / (4.0 * std::f64::consts::PI)).abs()
+    sum / (4.0 * std::f64::consts::PI)
+}
+
+/// Inside test for a PATCH shell (see `ShellSet::patch`):
+/// the winding leg can never fire on a patch, and the
+/// closest facet's plane sign is facet-dependent on
+/// disjoint facets, so neither is consulted. Two legs,
+/// both patch-global (BIND-REPORT-AREOLA sections 1, 4):
+/// (1) Side: the point lies on the inner side of the
+/// patch's mean plane -- the dot of (p - closest point)
+/// with the patch's area-weighted mean facet normal is
+/// negative. (The caps' facets wind inconsistently, so
+/// the mean is a direction of record rather than an
+/// orientation proof; the legs were calibrated on the
+/// body of record -- they separate Prima's Areola five
+/// from their clear neighbour by millimetres.) (2) Parity: a ray from the point crosses
+/// the patch's triangles an odd number of times along at
+/// least one of seven directions -- the six axes and the
+/// mean normal. A patch is a one-sided surface, so no
+/// single ray direction sees every point behind it:
+/// Prima's Areola five sit under the cap's lower rim,
+/// invisible to the +Y and mean-normal rays, and are seen
+/// by the medial (+X, toward the midline) ray, which
+/// exits through the cap's medial slope; the clear
+/// neighbour 19699 crosses evenly on every axis and
+/// fails the side leg besides. A point in front of,
+/// above, or lateral to the patch reads even or fails
+/// the side leg and stays clear. The reading is
+/// reach-guarded: past `PATCH_CANDIDATE_MARGIN_M` the
+/// point's clearance is some other shell's business.
+fn patch_inside(
+    body: &BodySurface,
+    shells: &ShellSet,
+    s: usize,
+    p: [f64; 3],
+    hit: (f64, u32, [f64; 3]),
+) -> bool {
+    if hit.0 > PATCH_INSIDE_REACH_M {
+        return false;
+    }
+    let n = shells.patch_normal[s];
+    if crate::body::dot(n, n) == 0.0 {
+        return false;
+    }
+    if crate::body::dot(crate::body::sub(p, hit.2), n) >= 0.0 {
+        return false;
+    }
+    let (start, count) = shells.ranges[s];
+    if ray_crossings(body, start, count, p, n) % 2 == 1 {
+        return true;
+    }
+    // The +Y ray is deliberately NOT a leg: a patch's
+    // overhang shadow falls along it -- points below the
+    // patch's rim, outside its volume and clear of every
+    // shell, read odd on the vertical ray alone (the
+    // fix's first gate run flagged Prima's underbust row
+    // against Areola_R on exactly that leg). The remaining
+    // axes and the mean normal see the defect classes of
+    // record (medial ray for the rim-under points, front
+    // ray for the shallow pair).
+    let dirs = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    dirs.iter()
+        .any(|d| ray_crossings(body, start, count, p, *d) % 2 == 1)
+}
+
+/// Crossings of the ray `p + t * dir` (t beyond a hair)
+/// with one shell's triangles: Moeller-Trumbore, the
+/// `union_parity_inside` formulation, range-limited to
+/// the shell.
+fn ray_crossings(
+    body: &BodySurface,
+    start: usize,
+    count: usize,
+    p: [f64; 3],
+    dir: [f64; 3],
+) -> usize {
+    let mut crossings = 0usize;
+    for ti in (start / 3)..((start + count) / 3) {
+        let t = SoupGrid::tri_pts(body, ti as u32);
+        let e1 = crate::body::sub(t[1], t[0]);
+        let e2 = crate::body::sub(t[2], t[0]);
+        let pv = [
+            dir[1] * e2[2] - dir[2] * e2[1],
+            dir[2] * e2[0] - dir[0] * e2[2],
+            dir[0] * e2[1] - dir[1] * e2[0],
+        ];
+        let det = crate::body::dot(e1, pv);
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let inv = 1.0 / det;
+        let tv = crate::body::sub(p, t[0]);
+        let u = crate::body::dot(tv, pv) * inv;
+        if !(0.0..=1.0).contains(&u) {
+            continue;
+        }
+        let qv = [
+            tv[1] * e1[2] - tv[2] * e1[1],
+            tv[2] * e1[0] - tv[0] * e1[2],
+            tv[0] * e1[1] - tv[1] * e1[0],
+        ];
+        let v = crate::body::dot(dir, qv) * inv;
+        if v < 0.0 || u + v > 1.0 {
+            continue;
+        }
+        let tdist = crate::body::dot(e2, qv) * inv;
+        if tdist > 1e-9 {
+            crossings += 1;
+        }
+    }
+    crossings
+}
+
+/// Six-axis parity vote for one shell: on how many of
+/// the six axis rays from `p` the shell's crossing count
+/// is odd. The volumetric arbitration's second leg --
+/// parity in one direction can be fooled by openings and
+/// stacked shells (the L-220 record); a majority of axes
+/// is the robust form.
+fn shell_parity_votes(body: &BodySurface, shells: &ShellSet, s: usize, p: [f64; 3]) -> usize {
+    let (start, count) = shells.ranges[s];
+    let dirs = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    dirs.iter()
+        .filter(|d| ray_crossings(body, start, count, p, **d) % 2 == 1)
+        .count()
 }
 
 /// Union ray-parity inside test (DIAGNOSTIC ONLY -- never
@@ -3597,6 +3966,33 @@ pub struct DensifiedCensus {
     /// DIAGNOSTIC: deepest union-parity reading (negative
     /// metres; None when parity reads no sample inside).
     pub union_worst_m: Option<f64>,
+    /// Vertex-census readings overturned by volumetric
+    /// arbitration (see `arbitrated_census`): vertices the
+    /// base per-shell measure read clear that winding AND
+    /// parity both read inside a named shell. The flipped
+    /// readings are already folded into `vertex_negative`
+    /// and `vertex_worst_m`; this count is the divergence
+    /// surfaced, never silent.
+    pub vertex_divergence: usize,
+    /// Worst (minimum) overturned reading, metres (None
+    /// when no vertex was overturned).
+    pub vertex_divergence_worst_m: Option<f64>,
+    /// Shells censused by the parity fallback because
+    /// their winding ceiling cannot reach the inside
+    /// test's bar (patch shells), in part order. Patch
+    /// shells are censused by the parity fallback at
+    /// VERTICES (this census's vertex leg and the
+    /// boundary-loop census). The densified sample leg
+    /// judges a patch by the winding leg alone: parity
+    /// at samples reads the patch's rim shadow and its
+    /// sub-millimetre facet grazes as inside (measured
+    /// on Prima's composed blouse: 69 flagged samples
+    /// against Areola_L, 0.05--0.9 mm from the surface,
+    /// with every groove vertex cured), so a surface-only
+    /// cut through a patch's low-winding region between
+    /// clear vertices is outside this census's reach, a
+    /// stated limit.
+    pub patch_shells: Vec<String>,
 }
 
 /// Signed censuses (vertex + densified, bar G4) of a garment
@@ -3610,7 +4006,16 @@ pub fn densified_census(
     let grid = SoupGrid::build(body);
     let shells = shell_set(body);
     let tri_shell = tri_shell_map(body, &shells);
-    let v = shell_census(&grid, body, &shells, &tri_shell, verts);
+    let (v, vertex_divergence, divergence_worst) =
+        arbitrated_census(&grid, body, &shells, &tri_shell, verts);
+    let vertex_divergence_worst_m = divergence_worst.map(|(w, _)| w);
+    let patch_shells: Vec<String> = shells
+        .patch
+        .iter()
+        .enumerate()
+        .filter(|(_, &is_patch)| is_patch)
+        .map(|(i, _)| shells.names[i].clone())
+        .collect();
     let vertex_negative = v.iter().filter(|s| s.signed_m < 0.0).count();
     let (vertex_worst_m, vertex_worst_shell) = v
         .iter()
@@ -3640,7 +4045,7 @@ pub fn densified_census(
             (a[2] + b[2] + c[2]) / 3.0,
         ]);
     }
-    let s = shell_census(&grid, body, &shells, &tri_shell, &samples);
+    let s = shell_census(&grid, body, &shells, &tri_shell, &samples, false);
     let negative = s.iter().filter(|x| x.signed_m < 0.0).count();
     let (worst_m, worst_shell) = s
         .iter()
@@ -3702,6 +4107,175 @@ pub fn densified_census(
         } else {
             None
         },
+        vertex_divergence,
+        vertex_divergence_worst_m,
+        patch_shells,
+    }
+}
+
+/// Volumetric arbitration over a point census (builder
+/// census fix, 2026-12-06): the per-shell measure's inside
+/// test ANDs the closest-triangle sign with the winding
+/// number, so a vertex volumetrically inside a shell but
+/// sitting on the positive side of its closest triangle --
+/// Prima's boundary-loop triplet 93/94/95, inside the
+/// Torso volume against the shoulder-slope patch whose
+/// plane they clear by +0.055/+1.391/+3.234 mm -- reads as
+/// its unsigned distance (+18.7/+21.1/+23.0 mm) and never
+/// surfaces in any verdict. For every point the base
+/// census reads clear, arbitration re-asks the volumetric
+/// question per candidate (non-patch) shell: the shell's
+/// winding number at the point AND a six-axis ray-parity
+/// majority must BOTH read inside, and the shell's closest
+/// distance must lie inside the stated band -- beyond
+/// `ARBITRATION_TOLERANCE_M` (at or under it, the reading
+/// is a sub-bar clearance case for the clearance gates,
+/// not a volumetric flip) and within
+/// `ARBITRATION_REACH_M` (the divergence class on record
+/// sits at 18.7--23.0 mm). Both legs agreeing flips the
+/// reading to the negative distance with the shell named;
+/// flips are counted and returned, never silent. Patch
+/// shells are skipped here: the base measure already
+/// censuses them by parity.
+const ARBITRATION_TOLERANCE_M: f64 = 0.0005;
+const ARBITRATION_REACH_M: f64 = 0.030;
+
+fn arbitrated_census(
+    grid: &SoupGrid,
+    body: &BodySurface,
+    shells: &ShellSet,
+    tri_shell: &[u32],
+    points: &[[f32; 3]],
+) -> (Vec<ShellClearance>, usize, Option<(f64, String)>) {
+    let mut out = shell_census(grid, body, shells, tri_shell, points, true);
+    let mut best: Vec<Option<(f64, u32, [f64; 3])>> = vec![None; shells.ranges.len()];
+    let mut flips = 0usize;
+    let mut worst: Option<(f64, String)> = None;
+    for (i, pt) in points.iter().enumerate() {
+        if out[i].signed_m < 0.0 {
+            continue;
+        }
+        let p = [pt[0] as f64, pt[1] as f64, pt[2] as f64];
+        let (cand, _global) = collect_hits(grid, body, shells, tri_shell, p, &mut best);
+        for &s in &cand {
+            if shells.patch[s] {
+                continue;
+            }
+            let Some(hit) = best[s] else { continue };
+            if hit.0 <= ARBITRATION_TOLERANCE_M || hit.0 > ARBITRATION_REACH_M {
+                continue;
+            }
+            if shell_winding(body, shells, s, p) <= 0.5 {
+                continue;
+            }
+            if shell_parity_votes(body, shells, s, p) < 4 {
+                continue;
+            }
+            if -hit.0 < out[i].signed_m {
+                out[i] = ShellClearance {
+                    signed_m: -hit.0,
+                    shell: Some(s),
+                };
+            }
+        }
+        if out[i].signed_m < 0.0 {
+            flips += 1;
+            if worst.as_ref().map_or(true, |(w, _)| out[i].signed_m < *w) {
+                worst = Some((out[i].signed_m, shells.names[out[i].shell.unwrap()].clone()));
+            }
+        }
+    }
+    (out, flips, worst)
+}
+
+/// Census of a garment's boundary-loop vertices (builder
+/// census fix, 2026-12-06): the vertices on edges with
+/// exactly one incident triangle -- the panel boundary
+/// loops, whose vertices the build's closure path places
+/// and the bind-position defect class lives on (the Torso
+/// triplet 93/94/95 are boundary-loop vertices). The FULL
+/// loops are censused, not a sample of them, under the
+/// same arbitrated per-shell measure as the vertex
+/// census.
+pub struct BoundaryLoopCensus {
+    /// Boundary-loop vertices censused.
+    pub vertices: usize,
+    /// Boundary-loop vertices reading inside a named shell.
+    pub negative: usize,
+    /// Worst (minimum) boundary-loop reading, metres.
+    pub worst_m: f64,
+    /// Shell the worst boundary-loop vertex penetrates
+    /// (None when the boundary census is clean).
+    pub worst_shell: Option<String>,
+}
+
+pub fn boundary_loop_census(
+    verts: &[[f32; 3]],
+    tris: &[[[f32; 3]; 3]],
+    body: &BodySurface,
+) -> BoundaryLoopCensus {
+    use std::collections::HashMap;
+    let index_of: HashMap<[u32; 3], usize> = verts
+        .iter()
+        .enumerate()
+        .map(|(i, v)| ([v[0].to_bits(), v[1].to_bits(), v[2].to_bits()], i))
+        .collect();
+    let mut edge_count: HashMap<(usize, usize), usize> = HashMap::new();
+    for tri in tris {
+        let idx: Vec<usize> = tri
+            .iter()
+            .filter_map(|v| {
+                index_of
+                    .get(&[v[0].to_bits(), v[1].to_bits(), v[2].to_bits()])
+                    .copied()
+            })
+            .collect();
+        if idx.len() != 3 {
+            continue;
+        }
+        for k in 0..3 {
+            let (a, b) = (idx[k], idx[(k + 1) % 3]);
+            *edge_count.entry((a.min(b), a.max(b))).or_default() += 1;
+        }
+    }
+    let mut on_boundary: Vec<bool> = vec![false; verts.len()];
+    for (&(a, b), &n) in &edge_count {
+        if n == 1 {
+            on_boundary[a] = true;
+            on_boundary[b] = true;
+        }
+    }
+    let points: Vec<[f32; 3]> = verts
+        .iter()
+        .zip(on_boundary.iter())
+        .filter(|(_, &b)| b)
+        .map(|(v, _)| *v)
+        .collect();
+    let grid = SoupGrid::build(body);
+    let shells = shell_set(body);
+    let tri_shell = tri_shell_map(body, &shells);
+    let (readings, _flips, _flip_worst) =
+        arbitrated_census(&grid, body, &shells, &tri_shell, &points);
+    let negative = readings.iter().filter(|r| r.signed_m < 0.0).count();
+    let (worst_m, worst_shell) = readings
+        .iter()
+        .min_by(|a, b| a.signed_m.partial_cmp(&b.signed_m).unwrap())
+        .map(|r| {
+            (
+                r.signed_m,
+                if r.signed_m < 0.0 {
+                    r.shell.map(|i| shells.names[i].clone())
+                } else {
+                    None
+                },
+            )
+        })
+        .unwrap_or((f64::MAX, None));
+    BoundaryLoopCensus {
+        vertices: points.len(),
+        negative,
+        worst_m,
+        worst_shell,
     }
 }
 
@@ -5495,5 +6069,225 @@ mod densified_census_tests {
             c.m0_negative >= 1,
             "M0 diagnostic must show the plane reading"
         );
+    }
+
+    fn baffle_body() -> BodySurface {
+        // One shell: a closed box plus ONE interior baffle
+        // triangle floating under the box's top face, wound
+        // so its normal points UP -- toward a point resting
+        // between baffle and top. Such a point is
+        // volumetrically inside the shell, yet its closest
+        // triangle is the baffle and the plane sign reads
+        // it CLEAR: the shoulder-slope veto in miniature
+        // (the Torso triplet 93/94/95's shape).
+        let mut positions = Vec::new();
+        let mut indices = Vec::new();
+        push_box(
+            &mut positions,
+            &mut indices,
+            [-0.10, 0.90, -0.10],
+            [0.10, 1.10, 0.10],
+            false,
+        );
+        let baffle_base = positions.len() as u32;
+        positions.extend_from_slice(&[
+            [-0.08f32, 1.06, -0.08],
+            [0.0, 1.06, 0.08],
+            [0.08, 1.06, -0.08],
+        ]);
+        indices.extend_from_slice(&[baffle_base, baffle_base + 1, baffle_base + 2]);
+        let total = indices.len();
+        BodySurface {
+            positions,
+            indices,
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: vec!["Ctl_Body_Baffle".to_string()],
+            part_index_ranges: vec![(0, total)],
+            vertex_count_total: 11,
+        }
+    }
+
+    #[test]
+    fn densified_census_arbitration_catches_plane_vetoed_vertex() {
+        // Planted control (builder census fix, 2026-12-06):
+        // a garment triangle inside the shell but on the
+        // positive side of its closest (baffle) triangle.
+        // The base per-shell measure reads every vertex
+        // clear (+15 mm); winding+parity arbitration must
+        // overturn all three vertex readings to -15 mm
+        // naming the shell, and report the divergence.
+        // Densified samples are NOT arbitrated (vertices
+        // only -- samples are not bind geometry) and stay
+        // clear.
+        let body = baffle_body();
+        let verts = vec![
+            [0.0f32, 1.075, -0.005],
+            [0.01, 1.075, 0.005],
+            [-0.01, 1.075, 0.005],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(
+            c.vertex_negative, 3,
+            "arbitration must flip all three vertices"
+        );
+        assert_eq!(c.vertex_worst_shell.as_deref(), Some("Ctl_Body_Baffle"));
+        assert!(
+            (c.vertex_worst_m + 0.015).abs() < 0.002,
+            "worst {}",
+            c.vertex_worst_m
+        );
+        assert_eq!(c.vertex_divergence, 3);
+        assert_eq!(c.negative, 0, "densified samples keep the base measure");
+        assert!(
+            c.patch_shells.is_empty(),
+            "a closed box shell is not a patch shell"
+        );
+    }
+
+    fn patch_cap_body() -> BodySurface {
+        // Two shells: a closed box (a real shell) and a
+        // PATCH -- four disjoint triangles forming an open
+        // pyramid cap, vertices duplicated per facet so no
+        // edge is shared (Prima's Areola cap in miniature:
+        // 120 disjoint triangles, winding ceiling 0.398 --
+        // the winding leg can never fire on it).
+        let mut positions = Vec::new();
+        let mut indices = Vec::new();
+        push_box(
+            &mut positions,
+            &mut indices,
+            [-0.10, 0.40, -0.10],
+            [0.10, 0.60, 0.10],
+            false,
+        );
+        let box_count = indices.len();
+        // A shallow dome of small disjoint facets -- the
+        // real cap's structure (120 small triangles over a
+        // wide, low dome), NOT a four-facet pyramid: a
+        // point just under a coarse pyramid's apex reads
+        // winding > 0.5 from the huge facets alone, while
+        // under the real cap's small facets the winding
+        // stays well under the bar everywhere -- the
+        // property the parity fallback exists for.
+        let dome = |x: f32, z: f32| 1.01f32 - 0.1667 * x.abs().max(z.abs());
+        for gx in 0..5usize {
+            for gz in 0..5usize {
+                let x0 = -0.06 + 0.024 * gx as f32;
+                let x1 = x0 + 0.024;
+                let z0 = -0.06 + 0.024 * gz as f32;
+                let z1 = z0 + 0.024;
+                let corners = [
+                    [x0, dome(x0, z0), z0],
+                    [x1, dome(x1, z0), z0],
+                    [x1, dome(x1, z1), z1],
+                    [x0, dome(x0, z1), z1],
+                ];
+                // Two triangles per quad, vertices
+                // duplicated per triangle (no shared
+                // indices: the patch's disjointness).
+                // (0,2,1) / (0,3,2): outward (up) winding.
+                for tri in [[0, 2, 1], [0, 3, 2]] {
+                    let base = positions.len() as u32;
+                    for k in tri {
+                        positions.push(corners[k]);
+                    }
+                    indices.extend_from_slice(&[base, base + 1, base + 2]);
+                }
+            }
+        }
+        let total = indices.len();
+        BodySurface {
+            positions,
+            indices,
+            joints: Vec::new(),
+            weights: Vec::new(),
+            class_mass: Vec::new(),
+            joint_names: Vec::new(),
+            joint_positions: Vec::new(),
+            inverse_bind_matrices: Vec::new(),
+            skeleton_root: None,
+            glb_json: Value::Null,
+            file_sha256: String::new(),
+            part_names: vec!["Ctl_Body_Mass".to_string(), "Ctl_Body_Cap".to_string()],
+            part_index_ranges: vec![(0, box_count), (box_count, total - box_count)],
+            vertex_count_total: 158,
+        }
+    }
+
+    #[test]
+    fn densified_census_patch_shell_uses_parity_fallback() {
+        // Planted control (builder census fix, 2026-12-06):
+        // a garment triangle inside the patch cap's volume.
+        // The cap's winding ceiling is under the inside
+        // test's bar, so the winding leg can never count
+        // it; the parity fallback must -- naming the cap,
+        // at vertex AND densified level (the fallback lives
+        // in the base per-shell measure, over vertices).
+        let body = patch_cap_body();
+        // Inside the cap's volume near its RIM, ~8 mm
+        // under the surface: the groove's leg geometry --
+        // Prima's five sit at the cap's lower rim, where
+        // the dome subtends too little solid angle for
+        // the winding leg to reach its bar (their measured
+        // winding: 0.013--0.048), which is what makes the
+        // parity fallback the only leg that can see these
+        // vertices. (Points merely 2 mm under a wide
+        // surface read winding ~0.5 from the local facet
+        // alone -- the bar's boundary case, not this
+        // class.)
+        let verts = vec![
+            [0.045f32, 0.9945, 0.005],
+            [0.05, 0.9940, -0.01],
+            [0.038, 0.9957, -0.014],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(
+            c.patch_shells,
+            vec!["Ctl_Body_Cap".to_string()],
+            "the disjoint cap must classify as a patch shell"
+        );
+        assert_eq!(c.vertex_negative, 3, "parity fallback must count the vertices");
+        assert_eq!(c.vertex_worst_shell.as_deref(), Some("Ctl_Body_Cap"));
+        assert!(c.vertex_worst_m < 0.0, "worst {}", c.vertex_worst_m);
+        // Densified samples are not parity-censused (the
+        // stated limit, DensifiedCensus::patch_shells):
+        // the sample leg judges a patch by the winding
+        // leg alone, and this dome's winding is under the
+        // bar at the sample points too.
+        assert_eq!(c.negative, 0, "samples keep the winding leg for patches");
+    }
+
+    #[test]
+    fn densified_census_patch_shell_outside_point_is_clean() {
+        // The parity fallback's other direction: a garment
+        // triangle just ABOVE the cap's surface (outside
+        // its volume, inside its bounding box) must stay
+        // clear -- the fallback introduces no false-positive
+        // class over the patch.
+        let body = patch_cap_body();
+        // (Placed over the cap's flank, clear of the apex:
+        // a chord straddling the apex would genuinely cut
+        // the convex cap, and the census would be right to
+        // count it.)
+        let verts = vec![
+            [0.03f32, 1.03, 0.005],
+            [0.04, 1.03, -0.005],
+            [0.025, 1.03, -0.01],
+        ];
+        let tris = vec![[verts[0], verts[1], verts[2]]];
+        let c = densified_census(&verts, &tris, &body);
+        assert_eq!(c.vertex_negative, 0, "above the cap must read clear");
+        assert_eq!(c.negative, 0, "above the cap must read clear");
+        assert!(c.vertex_worst_m > 0.0, "worst {}", c.vertex_worst_m);
     }
 }

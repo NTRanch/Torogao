@@ -360,16 +360,25 @@ fn cmd_verify(opts: &HashMap<String, String>) -> GwbResult<()> {
 ///       normal map carries TANGENT
 ///   M1  with --materials: every GLB material resolves
 ///       in the document and carries baseColorTexture
-///   G4  with --body-glb: the densified census (every
-///       triangle sampled at its edge midpoints and
-///       centroid, signed PER SHELL -- a sample counts
-///       only when it reads inside a named body shell)
-///       reads worst-sample >= 0, with the negative-sample
-///       count always reported beside the vertex census.
-///       The merged-soup M0 and union ray-parity readings
-///       print as diagnostics, never as the verdict.
-///       Without --body-glb the bar is reported NOT RUN,
-///       never silently passed.
+///   G4  with --body-glb: three verdict censuses, all
+///       signed PER SHELL (a point counts only when it
+///       reads inside a named body shell). The VERTEX
+///       census reads every unique garment vertex, with
+///       volumetric arbitration where the closest-
+///       triangle measure and the volume disagree
+///       (builder census fix, 2026-12-06: the optimistic
+///       measure never stands alone -- overturns print).
+///       The BOUNDARY-LOOP census reads every vertex on
+///       a triangle edge with exactly one incident
+///       triangle. The DENSIFIED census samples every
+///       triangle at its edge midpoints and centroid.
+///       Patch shells (winding ceiling under the inside
+///       bar) are vertex-censused by ray parity and
+///       named. All three read worst >= 0; the merged-
+///       soup M0 and union ray-parity readings print as
+///       diagnostics, never as the verdict. Without
+///       --body-glb the bar is reported NOT RUN, never
+///       silently passed.
 /// A clean result is meaningful only with its planted
 /// controls in the same session (the verifier clause):
 /// pre-change outputs and --no-uv builds must FAIL.
@@ -486,6 +495,46 @@ fn cmd_check(opts: &HashMap<String, String>) -> GwbResult<()> {
             census.vertex_worst_m * 1000.0,
             shell_suffix(&census.vertex_worst_shell)
         );
+        if !census.patch_shells.is_empty() {
+            println!(
+                "check: patch shells censused by ray parity (winding ceiling under                  the inside-test bar): {}",
+                census.patch_shells.join(", ")
+            );
+        }
+        if census.vertex_divergence > 0 {
+            println!(
+                "check: volumetric arbitration overturned {} vertex reading(s) the                  closest-triangle measure read clear, worst {:+.3} mm",
+                census.vertex_divergence,
+                census.vertex_divergence_worst_m.unwrap_or(0.0) * 1000.0
+            );
+        }
+        let boundary = build::boundary_loop_census(&verts, &tris, &body);
+        println!(
+            "check: boundary-loop census: {} vertices, {} negative, worst {:+.3} mm{}",
+            boundary.vertices,
+            boundary.negative,
+            boundary.worst_m * 1000.0,
+            shell_suffix(&boundary.worst_shell)
+        );
+        if census.vertex_negative > 0 {
+            failures.push(format!(
+                "GWB-CHECK-VERTEX: vertex census {} negative, worst {:+.3} mm{}                  against body GLB {} (bar G4 vertex leg)",
+                census.vertex_negative,
+                census.vertex_worst_m * 1000.0,
+                shell_suffix(&census.vertex_worst_shell),
+                body.file_sha256
+            ));
+        }
+        if boundary.negative > 0 {
+            failures.push(format!(
+                "GWB-CHECK-BOUNDARY: boundary-loop census {} negative of {}                  vertices, worst {:+.3} mm{} against body GLB {}",
+                boundary.negative,
+                boundary.vertices,
+                boundary.worst_m * 1000.0,
+                shell_suffix(&boundary.worst_shell),
+                body.file_sha256
+            ));
+        }
         println!(
             "check: densified census (bar G4, per-shell): {} samples, {} negative, worst {:+.3} mm{}",
             census.samples,
