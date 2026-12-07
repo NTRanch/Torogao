@@ -31,6 +31,14 @@
 //! refuses here and at the freeze with its own
 //! `TG-CLIP-EXPOSURE-*` code, and the report carries the
 //! track and cell counts.
+//!
+//! Wiring (2026-12-07): validation also consumes the
+//! optional `surface` residual layer through
+//! [`crate::motion_clip_surface`] — the census runs inside
+//! `validate_document` after the event lane and before the
+//! op log, so a malformed layer refuses here and at the
+//! freeze with its own `TG-CLIP-SURFACE-*` code, and the
+//! report carries the point and residual counts.
 
 use std::fmt;
 
@@ -140,6 +148,13 @@ pub struct ClipReport {
     /// Event count on the event lane (0 when the document
     /// carries no `events` section; proposal, lane B5).
     pub events: usize,
+    /// Surface point count (0 when the document carries no
+    /// `surface` section).
+    pub surface_points: usize,
+    /// Total surface residual vectors across the layer's
+    /// frames (0 when the document carries no `surface`
+    /// section).
+    pub surface_residuals: usize,
     /// Shader module names, in document order.
     pub shader_modules: Vec<String>,
     /// The freeze hash, when the document is frozen.
@@ -336,6 +351,32 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
     let events = crate::motion_clip_events::events_from_document(doc, (range_start, range_end))
         .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
 
+    // The surface residual layer census (wired 2026-12-07):
+    // an optional `surface` section of per-frame residual
+    // vectors over a chain of named surface points, gated
+    // here after the event lane and before the op log,
+    // exactly as the exposure and event sections are gated.
+    // A document without the section validates exactly as
+    // before. Its refusals carry their TG-CLIP-SURFACE-*
+    // codes into this surface unchanged. The census needs
+    // the clip's rotation joints: a surface point's segment
+    // is oriented by a joint the clip itself drives.
+    let rotation_joints: Vec<String> = seen_targets
+        .iter()
+        .filter(|(kind, _, property)| kind.as_str() == "joint" && property.as_str() == "rotation")
+        .map(|(_, name, _)| name.clone())
+        .collect();
+    let surface = crate::motion_clip_surface::surface_from_document(
+        doc,
+        (range_start, range_end),
+        &rotation_joints,
+    )
+    .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
+    let surface_points = surface.as_ref().map_or(0, |layer| layer.points.len());
+    let surface_residuals = surface.as_ref().map_or(0, |layer| {
+        layer.frames.iter().map(|frame| frame.residuals.len()).sum()
+    });
+
     // Op log: append-only provenance, sequence from zero.
     let op_log = required_array(root, "op_log")?;
     if op_log.is_empty() {
@@ -437,6 +478,8 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         exposure_tracks: exposure.len(),
         exposure_cells,
         events: events.len(),
+        surface_points,
+        surface_residuals,
         shader_modules,
         freeze_sha256,
     })

@@ -82,6 +82,16 @@
 //! the same census as one of its own checks; the two
 //! surfaces share the module, not a re-implementation.
 //!
+//! A fifth consumption, wired 2026-12-07: the `surface`
+//! residual layer. The parser stages the section raw and
+//! reads it through [`crate::motion_clip_surface`] once
+//! the range and the channels are known (the census needs
+//! the clip's rotation joints), so a malformed layer
+//! refuses here with the census's own
+//! `TG-CLIP-SURFACE-*` code and a sound one rides the
+//! parsed clip as [`Clip2::surface`]. The validator runs
+//! the same census as one of its own checks.
+//!
 //! The quaternion arithmetic is replicated
 //! operation-for-operation from `torogao-render3d`'s
 //! `math::Quat` (the source module's dependency for `slerp`
@@ -97,6 +107,7 @@ use crate::limits::{
 };
 use crate::motion_clip::MOTION_CLIP_FORMAT;
 use crate::motion_clip_events::{ClipEvent, events_from_section};
+use crate::motion_clip_surface::{SurfaceLayer, surface_from_section};
 use crate::motion_clip_exposure::{
     ExposureTrack, resolve as exposure_resolve, tracks_from_section,
 };
@@ -471,6 +482,10 @@ pub struct Clip2 {
     /// section; PROPOSAL, lane B5, 2026-12-04), read through
     /// the event module's census at parse time.
     pub events: Vec<ClipEvent>,
+    /// The surface residual layer (absent when the document
+    /// carries no `surface` section), read through the
+    /// surface module's census at parse time.
+    pub surface: Option<SurfaceLayer>,
 }
 
 impl Clip2 {
@@ -724,6 +739,11 @@ struct ClipDoc {
     /// it through the event module once the range is known.
     #[serde(rename = "events")]
     events_raw: Option<serde_json::Value>,
+    /// The `surface` residual layer, staged raw: the reader
+    /// resolves it through the surface module once the
+    /// range and the channels are known.
+    #[serde(rename = "surface")]
+    surface_raw: Option<serde_json::Value>,
     rig: String,
     channels: Vec<ChannelDoc>,
 }
@@ -1025,6 +1045,21 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         None => Vec::new(),
         Some(section) => events_from_section(&section, (doc.range.start, doc.range.end))?,
     };
+    let surface = match doc.surface_raw {
+        None => None,
+        Some(section) => {
+            let rotation_joints: Vec<String> = channels
+                .iter()
+                .filter(|c| c.target.kind == TargetKind::Joint && c.target.property == "rotation")
+                .map(|c| c.target.name.clone())
+                .collect();
+            Some(surface_from_section(
+                &section,
+                (doc.range.start, doc.range.end),
+                &rotation_joints,
+            )?)
+        }
+    };
     Ok(Clip2 {
         format: doc.format,
         name: doc.name,
@@ -1042,6 +1077,7 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
         part_set_channels,
         exposure,
         events,
+        surface,
     })
 }
 

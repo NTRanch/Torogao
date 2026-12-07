@@ -31,6 +31,18 @@ is what a consumer replays.
   completion and `point_cache.is_baked` is asserted before any
   sampling; sampling reads only the baked cache. (FLIP already
   baked data + mesh before sampling in c439c59d.)
+- Cloth-form fixture clips whose samplers record surface markers
+  (the seat garment/hair trial fixtures) also carry the format's
+  `surface` residual layer (cure lane, 2026-12-07): the sampled
+  marker chain (top -> mid -> tip) with a per-frame residual
+  vector per point, computed in `convert` against the reference
+  chain FK. Replay stays a pure document read — the evaluator
+  emits the residuals beside the channels — and FK + residual
+  reproduces the sampled marker positions to float precision,
+  where the joint track alone reconstructs them to at most
+  2.01 mm (garment) / 57.9 mm (hair). Stock cloth/flip samples
+  record no markers, so stock clips carry no layer and their
+  freeze hashes are unchanged.
 
 ## Code surface (surgical, scriptable)
 

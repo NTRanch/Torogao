@@ -327,6 +327,60 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   evaluator carries the lane on the parsed clip and
   resolves it by the standing loop / clamp-and-hold law
   (`Clip2::events_at`).
+- `surface` (optional; **registry amendment, 2026-12-07,
+  sim-to-freeze replay-geometry cure, Owner
+  commission**): the surface residual layer — per-frame
+  residual vectors over a chain of named surface points
+  (module `motion_clip_surface.rs`). A joint-space freeze
+  reproduces its channels exactly but reconstructs surface
+  geometry through rigid rest-length segments; the
+  simulation's within-segment deformation — measured on
+  the sim-to-freeze trial fixtures at most 2.01 mm on the
+  trial garment and at most 57.9 mm on the trial hair
+  cards, in both fixtures equal to the segments'
+  chord-length change to float precision — is what the
+  layer carries. `points` holds 1–65536 points: the first
+  is the anchor, `{name, vertex?, rest_position}` and no
+  other geometry; every later point is a child, `{name,
+  vertex?, joint, parent, rest_direction, rest_length}`,
+  where `parent` names an earlier point
+  (`TG-CLIP-SURFACE-PARENT`), `joint` names a joint the
+  clip drives with a rotation channel
+  (`TG-CLIP-SURFACE-JOINT`), and `vertex` is provenance
+  (the source mesh vertex, where the producer knows it).
+  Names are unique (`TG-CLIP-SURFACE-NAME`); the anchor
+  law refuses `TG-CLIP-SURFACE-ANCHOR`, segment shapes
+  `TG-CLIP-SURFACE-SEGMENT`, the anchor's rest position
+  `TG-CLIP-SURFACE-POSITION`, and any malformed shape
+  `TG-CLIP-SURFACE-SHAPE`. `frames` holds exactly one
+  entry per integer frame of `range`, ascending and
+  gapless (`TG-CLIP-SURFACE-FRAMES`), each carrying one
+  three-component residual per point, every component
+  finite and within the magnitude bound
+  (`TG-CLIP-SURFACE-RESIDUAL`; the bounds are the
+  `CLIP_SURFACE_*` constants in `limits.rs`). The
+  reference reconstruction of a point at a frame is the
+  anchor's `rest_position`, or, for a child,
+  `FK(parent) + R_world(joint) * (rest_direction *
+  rest_length)` — the parent entering through its
+  *reconstructed* position, `R_world` the joint's world
+  rotation under the clip's evaluated rotation channels
+  composed along the rig hierarchy — and replay is
+  additive: a point's position is its reconstruction
+  plus its residual, computed from the frozen document
+  alone. The layer is additive like the sections above:
+  a document without it validates, freezes, and
+  evaluates exactly as before, and the freeze hash
+  covers it, so a tampered residual refuses
+  `TG-CLIP-FREEZE-MISMATCH` at admission. The evaluator
+  carries it on the parsed clip (`Clip2::surface`,
+  resolved per frame by `SurfaceLayer::residuals_at`);
+  the eval gate tool's OK line gains a `surface=`
+  digest component and its dump writes the residuals at
+  integer frames. The amendment does not bump `/2`. The
+  layer is a chain of named points, not a skinning
+  model: blended-weight surface reconstruction is a
+  different artefact and is not claimed.
 - Evaluator hitstop clock (**PROPOSAL, same lane and
   status as the `events` bullet above**): the evaluator
   accepts an OPT-IN hitstop schedule
@@ -423,6 +477,14 @@ channel plus the eight-name fixture event lane;
 source / frozen / canonical forms committed beside the
 goldens above, gated by `tests/motion_clip_events.rs`):
 `a7c0bb4a327cdfcd81023db49aed567674241c6f73335d38461f6f47beb4c147`
+
+Registry-amendment golden (2026-12-07, the surface
+amendment above): `surface` (two joint rotation channels
+plus the three-point residual layer over the trial
+garment's marker chain; source / frozen / canonical
+forms committed beside the goldens above, gated by
+`tests/motion_clip_surface.rs`):
+`a5265bb80756a70eabd7bf1cb7717d364a2165e473f7fce58a09a96cc34462c7`
 
 The deliberately malformed set (same directory, `malformed/`)
 refuses with its typed codes: a float frame
