@@ -77,7 +77,10 @@ complete, stored to its full bounds), `SEPARATION_DECLARED`,
 `PART_TREE_CLOSES`).
 
 Whole assembly: `DRAW_ORDER_TOTAL` (unique slot orders; variants
-share their base's slot), `DRAW_ORDER_SOURCE_AGREEMENT` (the
+share their base's slot, and in the flat leg co-members of one
+swap group share their group's slot — uniqueness is across
+slots, with equality along the authored array only inside one
+swap group, per C7-DIFF finding F2), `DRAW_ORDER_SOURCE_AGREEMENT` (the
 declared order agrees with the source's own order evidence — the
 census material order, the moc3 draw-order table, the authored
 array), `SEAM_CONTINUITY` (the anchor tree closes; abutting pixel
