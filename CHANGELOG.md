@@ -17,6 +17,21 @@
   Record: character-method-census-20261206/F4-HOME.md.
   Branch `pax/facestate-home-20261207`; not yet landed.
 
+- **torogao-render3d: facestate player hookup** — the F4
+  in-engine hookup (Owner commission, 2026-12-07):
+  `torogao_render3d::facestate::FacestateDrive` binds a
+  panel census + recipe table and drives the panel from
+  the shared `torogao_format::facestate` surface — baked
+  lines through the dumb player, recipes through the
+  protocol path, values out in census order for
+  `pose::mesh_weights`. No facestate logic lives
+  engine-side; the surface's refusals surface verbatim as
+  `RenderError::Facestate`. Gates in
+  `tests/facestate_hookup.rs` (frame-for-frame against
+  the player over the Wrenna fixture). Record:
+  character-method-census-20261206/F4-HOOKUP.md.
+  Branch `pax/facestate-hookup-20261207`; not yet landed.
+
 ## 0.6.0 — 2026-11-27
 
 Cut from the mobile release line (pax/torogao-mobile-20261126,
