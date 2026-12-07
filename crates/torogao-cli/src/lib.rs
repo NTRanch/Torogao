@@ -16,6 +16,7 @@ pub mod controllers;
 pub mod creator;
 pub mod criteria;
 pub mod curves;
+pub mod defines;
 pub mod drivers;
 pub mod effects;
 pub mod extdoc;

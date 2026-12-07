@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 64 registered tools, transcribed from the
+//! all 72 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -601,5 +601,77 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "restraint-state-define",
+        namespace: "interaction",
+        title: "Define a restraint state",
+        description: "Defines and validates a torogao-restraint-state/1 document: a multi-stage restraint state whose stages each name the mash count that escapes them. Read-only: returns the canonical definition or a TG-RESTRAINT-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-restraint-state/1 definition: {name, stages: [{name, escape_presses}]}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "durability-define",
+        namespace: "interaction",
+        title: "Define equipment durability",
+        description: "Defines and validates a torogao-durability/1 document: per-part equipment durability values, each with a break threshold in (0, durability]. Read-only: returns the canonical definition or a TG-DURABILITY-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-durability/1 definition: {name, parts: [{name, durability, break_threshold}]}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "escape-gauge-define",
+        namespace: "interaction",
+        title: "Define an escape gauge",
+        description: "Defines and validates a torogao-escape-gauge/1 document: an alternating-input (left/right) escape gauge with a per-press gain, a per-tick decay, and an escape threshold in (0, 1]. Read-only: returns the canonical definition or a TG-ESCAPE-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-escape-gauge/1 definition: {name, gain_per_press, decay_per_tick, threshold, start?}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "gauge-define",
+        namespace: "interaction",
+        title: "Define a dual gauge",
+        description: "Defines and validates a torogao-dual-gauge/1 document: exactly two gauges, each advancing and regressing per fixed tick, clamped to [0, 1]. Read-only: returns the canonical definition or a TG-GAUGE-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-dual-gauge/1 definition: {name, gauges: [{name, advance_per_tick, regress_per_tick, start?}], clamp_min?, clamp_max?}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "score-table-define",
+        namespace: "interaction",
+        title: "Define a score table",
+        description: "Defines and validates a torogao-score-table/1 document: an event-priced score award table plus a peak-then-decay escape resolution (peak, decay per tick, floor). Read-only: returns the canonical definition or a TG-SCORE-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-score-table/1 definition: {name, events: [{event, points}], escape: {peak, decay_per_tick, floor}}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "awareness-meter-define",
+        namespace: "interaction",
+        title: "Define an awareness meter",
+        description: "Defines and validates a torogao-awareness-meter/1 document: a leveled suspicion meter (cap, per-level threshold and duration, thresholds strictly increasing) plus per-source cooldowns split by player state. Read-only: returns the canonical definition or a TG-AWARE-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-awareness-meter/1 definition: {name, cap, levels: [{level, threshold, duration}], cooldowns?: [{source, state, seconds}]}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "stat-counter-define",
+        namespace: "interaction",
+        title: "Define stat counters",
+        description: "Defines and validates a torogao-stat-counters/1 document: stat counters carried on a character record, each with a [min, max] range and an initial value inside it. Read-only: returns the canonical definition or a TG-STAT-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-stat-counters/1 definition: {name, counters: [{name, min, max, initial}]}.\",\"type\":\"object\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "puzzle-derive-define",
+        namespace: "interaction",
+        title: "Define a serial puzzle derivation",
+        description: "Defines and validates a torogao-puzzle-derive/1 rule set: the expected puzzle state as a pure function of a unit's serial code (prefix bands, digit parity, digit-sum band, all carried as data). With a serial argument, also returns the derived state. Read-only: returns the canonical definition or a TG-PUZZLE-* refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"definition\":{\"description\":\"A torogao-puzzle-derive/1 definition: {name, rules: {bands: [{prefix, value}], default_band, parity: {even, odd}, digit_sum_threshold, digit_sum_high, digit_sum_low}}.\",\"type\":\"object\"},\"serial\":{\"description\":\"Optional unit serial code; when given, the derived state for it is returned.\",\"type\":\"string\"}},\"required\":[\"definition\"],\"type\":\"object\"}",
     },
 ];

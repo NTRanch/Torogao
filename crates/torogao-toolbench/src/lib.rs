@@ -328,13 +328,14 @@ mod ui_tests {
     use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
     #[test]
-    fn bench_window_lists_all_57_tools() {
+    fn bench_window_lists_all_registered_tools() {
         i_slint_backend_testing::init_no_event_loop();
         let window = ToolbenchWindow::new().expect("toolbench window builds");
         let rows: Vec<_> = forms().iter().map(tool_row).collect();
-        assert_eq!(rows.len(), 57);
+        assert_eq!(rows.len(), super::registry_names().len());
+        let expected = rows.len();
         window.set_tools(ModelRc::new(VecModel::from(rows)));
-        assert_eq!(window.get_tools().row_count(), 57);
+        assert_eq!(window.get_tools().row_count() as usize, expected);
         window.set_reduced_motion(true);
         assert!(window.get_reduced_motion());
         let _ = window.as_weak();

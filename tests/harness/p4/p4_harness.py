@@ -466,8 +466,8 @@ def main():
           "writer-draft", "viseme-author", "viseme-validate",
           "session-validate", "session-build", "events-list",
           "events-author", "lipsync-analyze"}
-    check("registry v5.0.0 carries 57 tools incl. the 11 P4 tools",
-          dump.get("version") == "5.0.0" and len(names) == 57
+    check("registry v5.0.0 carries 72 tools incl. the 11 P4 tools",
+          dump.get("version") == "5.0.0" and len(names) == 72
           and p4 <= names)
     proc = subprocess.Popen([cli, "mcp"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True)

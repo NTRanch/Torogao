@@ -32,9 +32,14 @@ fn checked_in_grammar_is_byte_identical_to_fresh_generation() {
 fn coverage_is_complete() {
     let grammar = embedded_grammar().expect("embedded grammar parses");
     let report = coverage_report(&grammar);
-    assert_eq!(report.tools_total, 57, "registry census changed");
     assert_eq!(
-        report.tools_covered, 57,
+        report.tools_total,
+        torogao_cli::registry::list_tools().len(),
+        "registry census changed"
+    );
+    assert_eq!(
+        report.tools_covered,
+        torogao_cli::registry::list_tools().len(),
         "missing tools: {:?}",
         report.missing_tools
     );

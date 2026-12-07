@@ -26,9 +26,9 @@ fn cli(args: &[&str]) -> (i32, String) {
 }
 
 #[test]
-fn coverage_is_57_of_57_against_the_registry_list() {
+fn coverage_is_complete_against_the_registry_list() {
     let bench_names: Vec<String> = forms().iter().map(|form| form.name.clone()).collect();
-    assert_eq!(bench_names.len(), 57);
+    assert_eq!(bench_names.len(), registry_names().len());
     assert_eq!(bench_names, registry_names());
     assert!(coverage_problems(&bench_names).is_empty());
 }
