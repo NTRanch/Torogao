@@ -172,6 +172,29 @@ fn cmd_show(args: &[String]) -> CliResult<u8> {
             println!("  [{order:>4}] {id}  {binding}");
         }
     }
+    if let Some(skinning) = document.get("skinning") {
+        let parts = skinning
+            .get("parts")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0);
+        println!(
+            "skinning: {} (stratum {}, {} parts, {} vertices)",
+            skinning
+                .get("extension")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("?"),
+            skinning
+                .get("stratum")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("?"),
+            parts,
+            skinning
+                .get("total_vertices")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0)
+        );
+    }
     if let Some(composite) = document.get("composite") {
         println!(
             "composite sha256: {}",
