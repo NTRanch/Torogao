@@ -1,0 +1,16 @@
+[package]
+name = "torogao-secondary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Secondary-bone + spring authoring (GAP-15, tranche T11): append-only secondary chains (hair/cloth) on an existing skinned GLB, weights by a stated deterministic rule, spring parameters derived from segment geometry (pendulum derivation, R-6 derive+probe discipline), emitting the GAP-05 torogao-secondary-motion/1 sidecar via torogao-format. Mechanism only, SFW."
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
+torogao-format = { path = "../torogao-format" }
+
+[profile.release]
+overflow-checks = true
