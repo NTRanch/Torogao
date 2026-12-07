@@ -1,7 +1,8 @@
 //! The `events` lane of a `torogao-motion-clip/2` document
-//! (PROPOSAL, Pure Onyx audit lane B5, 2026-12-04 — format
-//! adoption is an Owner act; see the proposal amendment in
-//! FORMATS.md).
+//! (Pure Onyx audit lane B5, 2026-12-04; proposed there,
+//! ADOPTED 2026-12-07 by Owner commission of the Character
+//! Capability Build-Out programme, tranche T2 / GAP-02 —
+//! see the adopted amendment in FORMATS.md).
 //!
 //! A clip's channels carry continuous curves and its exposure
 //! section carries discrete holds; the event lane carries

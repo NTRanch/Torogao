@@ -146,7 +146,7 @@ pub struct ClipReport {
     /// Total exposure cell count across tracks.
     pub exposure_cells: usize,
     /// Event count on the event lane (0 when the document
-    /// carries no `events` section; proposal, lane B5).
+    /// carries no `events` section; lane B5, adopted 2026-12-07).
     pub events: usize,
     /// Surface point count (0 when the document carries no
     /// `surface` section).
@@ -341,7 +341,7 @@ pub fn validate_document(doc: &Value) -> ClipResult<ClipReport> {
         .map_err(|error| ClipError::new(error.code(), error.message().to_string()))?;
     let exposure_cells: usize = exposure.iter().map(|track| track.cells.len()).sum();
 
-    // The event lane census (PROPOSAL, lane B5, 2026-12-04):
+    // The event lane census (lane B5, 2026-12-04; adopted 2026-12-07, T2/GAP-02):
     // an optional `events` section of timed named events,
     // gated here after the exposure census and before the
     // op log, exactly as the exposure section is gated. A
