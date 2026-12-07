@@ -68,14 +68,23 @@
 //!   --seed-shape N --prefix P --out file.glb` — torogao-owned
 //!   TRELLIS.2 generation through ComfyUI's API; the output is
 //!   written raw and its S0 freeze record printed.
+//! - `derive-anchors --input file.glb --part NAME --out A.json
+//!   --derivation-out D.json [--method pivot|centroid]
+//!   [--name SET]` — TG-4 anchor derivation from one skinned
+//!   part of the input: pivot-grade anchors (blend-product
+//!   centroids) by default, the pre-TG-4 skin-weight centroids
+//!   under `--method centroid`. Writes the anchor set and its
+//!   derivation record.
 
 use std::collections::HashMap;
 use std::process::ExitCode;
 
+use torogao_meshfit::anchors::{AnchorMethod, canonical_parents, derive_anchors};
 use torogao_meshfit::census::{self, FrozenInput};
 use torogao_meshfit::disposition::DispositionPlan;
 use torogao_meshfit::frameselect;
 use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
+use torogao_meshfit::hash::geometry_hash;
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, run_pipeline, twin_check};
 use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
@@ -1101,11 +1110,88 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     }))
 }
 
+/// TG-4: derive an anchor set from one skinned part of a GLB,
+/// writing the anchor set and its derivation record. The
+/// part's skin joint names come from the document's first
+/// skin, in slot order; the hierarchy is the canonical one.
+fn cmd_derive_anchors(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let path = flag(&flags, "input")?;
+    let part_name = flag(&flags, "part")?;
+    let out = flag(&flags, "out")?;
+    let derivation_out = flag(&flags, "derivation-out")?;
+    let method = match flags.get("--method").map(String::as_str) {
+        None | Some("pivot") => AnchorMethod::Pivot,
+        Some("centroid") => AnchorMethod::Centroid,
+        Some(other) => {
+            return Err(format!("unknown --method {other} (pivot|centroid)"));
+        }
+    };
+    let set_name = flags
+        .get("--name")
+        .cloned()
+        .unwrap_or_else(|| "derived".to_string());
+    let frozen = intake_file(path, "not a generator output")?;
+    let part = frozen
+        .parts
+        .iter()
+        .find(|part| part.name == part_name)
+        .ok_or_else(|| format!("no part named {part_name:?} in {path}"))?;
+    let json = &frozen.doc.json;
+    let nodes = json
+        .get("nodes")
+        .and_then(serde_json::Value::as_array)
+        .ok_or("document carries no nodes array")?;
+    let joint_slots = json
+        .get("skins")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|skins| skins.first())
+        .and_then(|skin| skin.get("joints"))
+        .and_then(serde_json::Value::as_array)
+        .ok_or("document carries no skin joints")?;
+    let mut joint_names: Vec<String> = Vec::with_capacity(joint_slots.len());
+    for slot in joint_slots {
+        let node_index = slot
+            .as_u64()
+            .ok_or("skin joint entry is not a node index")? as usize;
+        let name = nodes
+            .get(node_index)
+            .and_then(|node| node.get("name"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("joint{node_index}"));
+        joint_names.push(name);
+    }
+    let hash = geometry_hash(&part.data.positions, &part.data.indices);
+    let derivation = derive_anchors(
+        &part.data,
+        &joint_names,
+        &canonical_parents(),
+        method,
+        &set_name,
+        &hash,
+    )
+    .map_err(|err| err.to_string())?;
+    let anchors_text =
+        serde_json::to_string_pretty(&derivation.anchor_set).map_err(|err| err.to_string())?;
+    io_write(out, anchors_text.as_bytes())?;
+    let record_text =
+        serde_json::to_string_pretty(&derivation.record).map_err(|err| err.to_string())?;
+    io_write(derivation_out, record_text.as_bytes())?;
+    print_json(&serde_json::json!({
+        "part": part.name,
+        "method": if method == AnchorMethod::Pivot { "pivot" } else { "centroid" },
+        "anchors": derivation.anchor_set.anchors.len(),
+        "out": out,
+        "derivation_out": derivation_out,
+    }))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|derive-anchors|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
         );
         return ExitCode::from(1);
     };
@@ -1131,6 +1217,7 @@ fn main() -> ExitCode {
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),
+        "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
         other => Err(format!("unknown subcommand {other}")),
     };
     match result {

@@ -15,6 +15,10 @@
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
+//! - **Anchor derivation** ([`anchors`]): the TG-4 cure —
+//!   anchor sets are a crate product (centroid reproduction
+//!   and the pivot method) with a derivation record, never
+//!   a lane script's output.
 //! - **Fitting review** ([`review`]): the hand surface over
 //!   the S1/S2 inputs — a hash-bound fitting record whose
 //!   adjustment log is a command stack, so a hand adjustment
@@ -49,6 +53,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod anchors;
 pub mod battery;
 pub mod blender;
 pub mod ceiling;
