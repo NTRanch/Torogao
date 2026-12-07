@@ -13,6 +13,14 @@ Law: sim output enters the estate ONLY as a frozen motion-clip/2 document
 admitted by its freeze hash (motion-clip-check). The consumer replay
 (motion-clip-eval) reads the frozen document alone - it never re-simulates.
 
+When a sampler records the cloth form's surface markers (the seat
+garment/hair fixtures), convert() also writes the format's `surface`
+residual layer into the clip: the sampled marker chain with a
+per-frame residual vector per point, so consumer replay reproduces
+the sampled surface points and not only the joint channels. Stock
+cloth/flip samples record no markers; their clips carry no layer
+and are byte-identical to the pre-layer converter's.
+
 Requires: official Blender 5.3.0 (BLENDER env or the estate pin path) and
 the torogao-format gate binaries motion-clip-check / motion-clip-eval
 (--checker-dir, or a cargo target dir under the torogao worktree).
@@ -30,6 +38,71 @@ COMPILER = "sim2freeze 1 (torogao-format motion_clip freeze)"
 BAND = "tier2-1e-6"
 
 def sha256(b): return hashlib.sha256(b).hexdigest()
+
+def quat_mul(a, b):
+    """Quaternion product a*b (xyzw): the composition the replay
+    instruments use for a child joint's world rotation."""
+    x1, y1, z1, w1 = a; x2, y2, z2, w2 = b
+    return [w1*x2 + x1*w2 + y1*z2 - z1*y2, w1*y2 - x1*z2 + y1*w2 + z1*x2,
+            w1*z2 + x1*y2 - y1*x2 + z1*w2, w1*w2 - x1*x2 - y1*y2 - z1*z2]
+
+def quat_rotate(q, v):
+    """Rotate vector v by the unit quaternion q (xyzw)."""
+    x, y, z, w = q
+    tx = 2 * (y * v[2] - z * v[1]); ty = 2 * (z * v[0] - x * v[2]); tz = 2 * (x * v[1] - y * v[0])
+    return [v[0] + w * tx + (y * tz - z * ty),
+            v[1] + w * ty + (z * tx - x * tz),
+            v[2] + w * tz + (x * ty - y * tx)]
+
+def build_surface(samples):
+    """samples -> the clip's `surface` residual layer, or None.
+
+    The layer exists only when the sampler recorded the cloth
+    form's markers plus their rest data (the seat garment/hair
+    fixtures do; the stock flag/fluid samplers record channels
+    only and get no layer). The chain is the cloth form's
+    marker chain: top (the anchor) -> mid (ClothMid) -> tip
+    (ClothTip), each segment along the sampler's rest-down
+    reference direction at its rest length. Residuals are
+    computed against the reference chain FK the replay
+    instruments define - the anchor at the sampled top marker,
+    each segment rigid at its rest length and oriented by the
+    sampled arc rotations, the tip chained from the
+    reconstructed mid - so consumer replay (FK + residual,
+    from the frozen document alone) reproduces the sampled
+    marker positions to float precision. The sag marker is a
+    channel-only quantity (a distance from the mid->tip
+    segment, not a chain point) and is not carried.
+    """
+    frames = samples["frames"]
+    if not all("markers" in fr and "ClothMid.rotation" in fr["channels"]
+               and "ClothTip.rotation" in fr["channels"] for fr in frames):
+        return None
+    if not all(k in samples for k in ("rest_lengths", "markers_local", "rest_markers")):
+        return None
+    rl = samples["rest_lengths"]; ml = samples["markers_local"]; rm = samples["rest_markers"]
+    points = [
+        {"name": "top", "vertex": ml["top"], "rest_position": rm["top"]},
+        {"name": "mid", "vertex": ml["mid"], "joint": "ClothMid", "parent": "top",
+         "rest_direction": [0.0, 0.0, -1.0], "rest_length": rl["top_mid"]},
+        {"name": "tip", "vertex": ml["tip"], "joint": "ClothTip", "parent": "mid",
+         "rest_direction": [0.0, 0.0, -1.0], "rest_length": rl["mid_tip"]},
+    ]
+    out_frames = []
+    for fr in frames:
+        top = fr["markers"]["top"]; mid = fr["markers"]["mid"]; tip = fr["markers"]["tip"]
+        q1 = fr["channels"]["ClothMid.rotation"]; q2 = fr["channels"]["ClothTip.rotation"]
+        qw = quat_mul(q1, q2)
+        d1 = quat_rotate(q1, [0.0, 0.0, -rl["top_mid"]])
+        mid_fk = [top[i] + d1[i] for i in range(3)]
+        d2 = quat_rotate(qw, [0.0, 0.0, -rl["mid_tip"]])
+        tip_fk = [mid_fk[i] + d2[i] for i in range(3)]
+        out_frames.append({"frame": fr["frame"], "residuals": [
+            [top[i] - rm["top"][i] for i in range(3)],
+            [mid[i] - mid_fk[i] for i in range(3)],
+            [tip[i] - tip_fk[i] for i in range(3)],
+        ]})
+    return {"points": points, "frames": out_frames}
 
 def run(cmd, env=None, **kw):
     e = dict(os.environ); e.update(env or {})
@@ -66,6 +139,10 @@ def convert(samples_path, rig_path, cls, out_path):
                        "seq": 0, "session": "sim2freeze-r3"}],
            "range": {"end": samples["frames"][-1]["frame"], "start": 0},
            "rate": samples["rate"], "rig": rig_hash}
+    surface = build_surface(samples)
+    if surface is not None:
+        doc["surface"] = surface
+        doc["op_log"][0]["op"] += "; surface residual layer carried (cure 2026-12-07)"
     with open(out_path, "w") as fh:
         json.dump(doc, fh, sort_keys=True)
     return doc
