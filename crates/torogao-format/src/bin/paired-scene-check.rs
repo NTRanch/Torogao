@@ -34,13 +34,14 @@ use std::process::ExitCode;
 use std::collections::HashMap;
 
 use torogao_format::motion_clip::canonical_bytes;
-use torogao_format::paired_scene::{freeze_scene_document, validate_scene, validate_scene_document};
+use torogao_format::paired_scene::{
+    freeze_scene_document, validate_scene, validate_scene_document,
+};
 use torogao_format::pin_gate::{
-    admission_refusal, artefact_sha256, bind_refusal, measure_pins, Rig,
+    Rig, admission_refusal, artefact_sha256, bind_refusal, measure_pins,
 };
 
-const USAGE: &str =
-    "usage: paired-scene-check [--freeze <compiler> <band> | --canonical | --pin-gate <instance>=<glb>...] <file>...";
+const USAGE: &str = "usage: paired-scene-check [--freeze <compiler> <band> | --canonical | --pin-gate <instance>=<glb>...] <file>...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -120,7 +121,9 @@ fn pin_gate(path: &str, rig_args: &[String]) -> ExitCode {
         }
     };
     if report.pins.is_empty() {
-        println!("ERR {path} TG-SCENE-PIN: scene declares no pins; the pin gate has nothing to measure");
+        println!(
+            "ERR {path} TG-SCENE-PIN: scene declares no pins; the pin gate has nothing to measure"
+        );
         return ExitCode::FAILURE;
     }
     // Resolve the rig artefacts the instances name, verifying
@@ -141,7 +144,8 @@ fn pin_gate(path: &str, rig_args: &[String]) -> ExitCode {
         let declared = doc["instances"]
             .as_array()
             .and_then(|list| {
-                list.iter().find(|instance| instance["id"].as_str() == Some(id))
+                list.iter()
+                    .find(|instance| instance["id"].as_str() == Some(id))
             })
             .and_then(|instance| instance["artefact_sha256"].as_str())
             .unwrap_or("");
@@ -190,10 +194,16 @@ fn pin_gate(path: &str, rig_args: &[String]) -> ExitCode {
             if failed {
                 ExitCode::FAILURE
             } else if frozen {
-                println!("OK {path} pin-gate frozen admission passed ({} pins)", measurements.len());
+                println!(
+                    "OK {path} pin-gate frozen admission passed ({} pins)",
+                    measurements.len()
+                );
                 ExitCode::SUCCESS
             } else {
-                println!("OK {path} pin-gate author-time bind check passed ({} pins; scene not frozen, drift not gated)", measurements.len());
+                println!(
+                    "OK {path} pin-gate author-time bind check passed ({} pins; scene not frozen, drift not gated)",
+                    measurements.len()
+                );
                 ExitCode::SUCCESS
             }
         }

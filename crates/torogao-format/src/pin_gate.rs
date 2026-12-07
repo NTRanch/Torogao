@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::motion_clip_eval::{parse_clip2, Clip2, TargetKind};
+use crate::motion_clip_eval::{Clip2, TargetKind, parse_clip2};
 use crate::paired_scene::{SceneError, SceneResult};
 
 /// Bind tolerance: a pin whose bind error exceeds this is
@@ -60,6 +60,10 @@ pub const PIN_BIND_TOLERANCE_MM: f64 = 1.0;
 /// IK-contact trial set (its frozen take measured
 /// 0.0175 mm; its IK-muted control measured 612.94 mm).
 pub const PIN_DRIFT_MAX_MM: f64 = 2.0;
+
+/// One node's world transform as (translation, rotation,
+/// scale), before the gate drops scale for its measurements.
+type WorldTrs = ([f64; 3], [f64; 4], [f64; 3]);
 
 fn err<T>(code: &str, message: impl Into<String>) -> SceneResult<T> {
     Err(SceneError::new(code, message))
@@ -104,21 +108,26 @@ pub fn pin_declarations(doc: &Value) -> SceneResult<Vec<PinDecl>> {
     };
     let mut out = Vec::new();
     for pin in pins {
-        let object = pin.as_object().ok_or_else(|| {
-            SceneError::new("TG-SCENE-PIN", "a pin is not an object")
-        })?;
+        let object = pin
+            .as_object()
+            .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "a pin is not an object"))?;
         let text = |obj: &serde_json::Map<String, Value>, field: &str| -> SceneResult<String> {
             obj.get(field)
                 .and_then(Value::as_str)
                 .map(str::to_string)
                 .ok_or_else(|| {
-                    SceneError::new("TG-SCENE-PIN", format!("a pin is missing string field {field}"))
+                    SceneError::new(
+                        "TG-SCENE-PIN",
+                        format!("a pin is missing string field {field}"),
+                    )
                 })
         };
         let reaching = object
             .get("reaching")
             .and_then(Value::as_object)
-            .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "a pin is missing its reaching block"))?;
+            .ok_or_else(|| {
+                SceneError::new("TG-SCENE-PIN", "a pin is missing its reaching block")
+            })?;
         let host = object
             .get("host")
             .and_then(Value::as_object)
@@ -294,7 +303,10 @@ impl Rig {
             return err("TG-SCENE-PIN-RIG", "artefact GLB has no leading JSON chunk");
         }
         let gltf: Value = serde_json::from_slice(&bytes[20..20 + chunk_len]).map_err(|e| {
-            SceneError::new("TG-SCENE-PIN-RIG", format!("artefact GLB JSON does not parse: {e}"))
+            SceneError::new(
+                "TG-SCENE-PIN-RIG",
+                format!("artefact GLB JSON does not parse: {e}"),
+            )
         })?;
         let node_values = gltf
             .get("nodes")
@@ -303,49 +315,49 @@ impl Rig {
         let mut nodes: Vec<RigNode> = Vec::with_capacity(node_values.len());
         let mut name_to_idx: HashMap<String, usize> = HashMap::new();
         for (index, node) in node_values.iter().enumerate() {
-            let name = node
-                .get("name")
-                .and_then(Value::as_str)
-                .map(str::to_string);
+            let name = node.get("name").and_then(Value::as_str).map(str::to_string);
             if let Some(name) = &name {
                 name_to_idx.insert(name.clone(), index);
             }
-            let (rest_t, rest_q, rest_s) = if let Some(matrix) =
-                node.get("matrix").and_then(Value::as_array)
-            {
-                // Column-major glTF matrix: translation in
-                // elements 12..15, basis columns 0..3, 4..7,
-                // 8..11 with per-column scale.
-                let m: Vec<f64> = matrix.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect();
-                if m.len() != 16 {
-                    return err("TG-SCENE-PIN-RIG", "a node matrix is not 16 components");
-                }
-                let cols = [
-                    [m[0], m[1], m[2]],
-                    [m[4], m[5], m[6]],
-                    [m[8], m[9], m[10]],
-                ];
-                let scale = [
-                    v_len(cols[0]).max(1e-12),
-                    v_len(cols[1]).max(1e-12),
-                    v_len(cols[2]).max(1e-12),
-                ];
-                let rot = [
-                    [cols[0][0] / scale[0], cols[1][0] / scale[1], cols[2][0] / scale[2]],
-                    [cols[0][1] / scale[0], cols[1][1] / scale[1], cols[2][1] / scale[2]],
-                    [cols[0][2] / scale[0], cols[1][2] / scale[1], cols[2][2] / scale[2]],
-                ];
-                ([m[12], m[13], m[14]], mat_to_quat(&rot), scale)
-            } else {
-                let t4 = json_vec(node.get("translation"), 3, [0.0, 0.0, 0.0, 0.0]);
-                let q4 = json_vec(node.get("rotation"), 4, [0.0, 0.0, 0.0, 1.0]);
-                let s4 = json_vec(node.get("scale"), 3, [1.0, 1.0, 1.0, 0.0]);
-                (
-                    [t4[0], t4[1], t4[2]],
-                    q_norm(q4),
-                    [s4[0], s4[1], s4[2]],
-                )
-            };
+            let (rest_t, rest_q, rest_s) =
+                if let Some(matrix) = node.get("matrix").and_then(Value::as_array) {
+                    // Column-major glTF matrix: translation in
+                    // elements 12..15, basis columns 0..3, 4..7,
+                    // 8..11 with per-column scale.
+                    let m: Vec<f64> = matrix.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect();
+                    if m.len() != 16 {
+                        return err("TG-SCENE-PIN-RIG", "a node matrix is not 16 components");
+                    }
+                    let cols = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
+                    let scale = [
+                        v_len(cols[0]).max(1e-12),
+                        v_len(cols[1]).max(1e-12),
+                        v_len(cols[2]).max(1e-12),
+                    ];
+                    let rot = [
+                        [
+                            cols[0][0] / scale[0],
+                            cols[1][0] / scale[1],
+                            cols[2][0] / scale[2],
+                        ],
+                        [
+                            cols[0][1] / scale[0],
+                            cols[1][1] / scale[1],
+                            cols[2][1] / scale[2],
+                        ],
+                        [
+                            cols[0][2] / scale[0],
+                            cols[1][2] / scale[1],
+                            cols[2][2] / scale[2],
+                        ],
+                    ];
+                    ([m[12], m[13], m[14]], mat_to_quat(&rot), scale)
+                } else {
+                    let t4 = json_vec(node.get("translation"), 3, [0.0, 0.0, 0.0, 0.0]);
+                    let q4 = json_vec(node.get("rotation"), 4, [0.0, 0.0, 0.0, 1.0]);
+                    let s4 = json_vec(node.get("scale"), 3, [1.0, 1.0, 1.0, 0.0]);
+                    ([t4[0], t4[1], t4[2]], q_norm(q4), [s4[0], s4[1], s4[2]])
+                };
             nodes.push(RigNode {
                 name,
                 parent: None,
@@ -390,12 +402,15 @@ impl Rig {
         for channel in &clip.channels {
             if channel.target.kind == TargetKind::Joint {
                 pose.insert(
-                    (channel.target.name.as_str(), channel.target.property.as_str()),
+                    (
+                        channel.target.name.as_str(),
+                        channel.target.property.as_str(),
+                    ),
                     channel.sample(frame as f64),
                 );
             }
         }
-        let mut world: Vec<Option<([f64; 3], [f64; 4], [f64; 3])>> = vec![None; self.nodes.len()];
+        let mut world: Vec<Option<WorldTrs>> = vec![None; self.nodes.len()];
         // Parents before children: walk from the roots.
         let mut order: Vec<usize> = Vec::with_capacity(self.nodes.len());
         let mut stack: Vec<usize> = self
@@ -440,7 +455,11 @@ impl Rig {
                     let (pt, pq, ps) = world[parent].expect("parent evaluated first");
                     let scaled = [lt[0] * ps[0], lt[1] * ps[1], lt[2] * ps[2]];
                     let t = v_add(pt, q_rotate(pq, scaled));
-                    (t, q_mul(pq, lq), [ps[0] * ls[0], ps[1] * ls[1], ps[2] * ls[2]])
+                    (
+                        t,
+                        q_mul(pq, lq),
+                        [ps[0] * ls[0], ps[1] * ls[1], ps[2] * ls[2]],
+                    )
                 }
             };
             world[i] = Some((wt, wq, ws));
@@ -526,7 +545,10 @@ pub fn measure_pins(doc: &Value, rigs: &HashMap<String, Rig>) -> SceneResult<Vec
         .and_then(Value::as_object)
         .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "scene is missing its range"))?;
     let range_start = range.get("start").and_then(Value::as_i64).unwrap_or(0);
-    let range_end = range.get("end").and_then(Value::as_i64).unwrap_or(range_start);
+    let range_end = range
+        .get("end")
+        .and_then(Value::as_i64)
+        .unwrap_or(range_start);
 
     // Per-instance placement + parsed clip.
     struct InstanceRig {
@@ -537,9 +559,9 @@ pub fn measure_pins(doc: &Value, rigs: &HashMap<String, Rig>) -> SceneResult<Vec
     let mut instances: HashMap<String, InstanceRig> = HashMap::new();
     if let Some(list) = root.get("instances").and_then(Value::as_array) {
         for instance in list {
-            let object = instance.as_object().ok_or_else(|| {
-                SceneError::new("TG-SCENE-PIN", "an instance is not an object")
-            })?;
+            let object = instance
+                .as_object()
+                .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "an instance is not an object"))?;
             let id = object
                 .get("id")
                 .and_then(Value::as_str)
@@ -555,12 +577,19 @@ pub fn measure_pins(doc: &Value, rigs: &HashMap<String, Rig>) -> SceneResult<Vec
                 .get("clip")
                 .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "an instance embeds no clip"))?;
             let clip_bytes = serde_json::to_vec(clip_value).map_err(|e| {
-                SceneError::new("TG-SCENE-PIN", format!("an embedded clip does not serialise: {e}"))
+                SceneError::new(
+                    "TG-SCENE-PIN",
+                    format!("an embedded clip does not serialise: {e}"),
+                )
             })?;
             let clip = parse_clip2(&clip_bytes).map_err(|e| {
                 SceneError::new(
                     "TG-SCENE-PIN-CLIP",
-                    format!("an embedded clip refuses evaluation: {}: {}", e.code(), e.message()),
+                    format!(
+                        "an embedded clip refuses evaluation: {}: {}",
+                        e.code(),
+                        e.message()
+                    ),
                 )
             })?;
             instances.insert(
@@ -579,13 +608,19 @@ pub fn measure_pins(doc: &Value, rigs: &HashMap<String, Rig>) -> SceneResult<Vec
         let reach_rig = rigs.get(&pin.reach_instance).ok_or_else(|| {
             SceneError::new(
                 "TG-SCENE-PIN-RIG",
-                format!("pin {:?} reaching instance {:?} has no rig artefact", pin.name, pin.reach_instance),
+                format!(
+                    "pin {:?} reaching instance {:?} has no rig artefact",
+                    pin.name, pin.reach_instance
+                ),
             )
         })?;
         let host_rig = rigs.get(&pin.host_instance).ok_or_else(|| {
             SceneError::new(
                 "TG-SCENE-PIN-RIG",
-                format!("pin {:?} host instance {:?} has no rig artefact", pin.name, pin.host_instance),
+                format!(
+                    "pin {:?} host instance {:?} has no rig artefact",
+                    pin.name, pin.host_instance
+                ),
             )
         })?;
         // Existence, by name, before measurement.
@@ -610,23 +645,44 @@ pub fn measure_pins(doc: &Value, rigs: &HashMap<String, Rig>) -> SceneResult<Vec
             );
         }
         let reach = instances.get(&pin.reach_instance).ok_or_else(|| {
-            SceneError::new("TG-SCENE-PIN", format!("pin {:?} reaching instance is not in the scene", pin.name))
+            SceneError::new(
+                "TG-SCENE-PIN",
+                format!("pin {:?} reaching instance is not in the scene", pin.name),
+            )
         })?;
         let host = instances.get(&pin.host_instance).ok_or_else(|| {
-            SceneError::new("TG-SCENE-PIN", format!("pin {:?} host instance is not in the scene", pin.name))
+            SceneError::new(
+                "TG-SCENE-PIN",
+                format!("pin {:?} host instance is not in the scene", pin.name),
+            )
         })?;
-        let endpoint_idx = reach_rig.joint_index(&pin.endpoint).expect("existence checked");
-        let host_idx = host_rig.joint_index(&pin.host_bone).expect("existence checked");
+        let endpoint_idx = reach_rig
+            .joint_index(&pin.endpoint)
+            .expect("existence checked");
+        let host_idx = host_rig
+            .joint_index(&pin.host_bone)
+            .expect("existence checked");
 
-        let host_bind = host_rig.world_transforms(&host.clip, pin.bind_frame, host.placement_t, host.placement_q);
+        let host_bind = host_rig.world_transforms(
+            &host.clip,
+            pin.bind_frame,
+            host.placement_t,
+            host.placement_q,
+        );
         let (host_bind_pos, host_bind_q) = host_bind[host_idx];
         let anchor_bind = v_add(host_bind_pos, pin.bind_offset_m);
 
         let mut per_frame_mm = Vec::new();
         let mut bind_error_mm = 0.0;
         for frame in range_start..=range_end {
-            let reach_world = reach_rig.world_transforms(&reach.clip, frame, reach.placement_t, reach.placement_q);
-            let host_world = host_rig.world_transforms(&host.clip, frame, host.placement_t, host.placement_q);
+            let reach_world = reach_rig.world_transforms(
+                &reach.clip,
+                frame,
+                reach.placement_t,
+                reach.placement_q,
+            );
+            let host_world =
+                host_rig.world_transforms(&host.clip, frame, host.placement_t, host.placement_q);
             let endpoint_pos = reach_world[endpoint_idx].0;
             let (host_pos, host_q) = host_world[host_idx];
             let delta_q = q_mul(host_q, q_conj(host_bind_q));
@@ -741,8 +797,16 @@ mod tests {
         let scene = test_scene("Chest", [0.2, 0.0, 0.0], clip_b);
         let measurements = measure_pins(&scene, &rigs()).expect("measures");
         assert_eq!(measurements.len(), 1);
-        assert!(measurements[0].bind_error_mm < 1e-9, "bind {}", measurements[0].bind_error_mm);
-        assert!(measurements[0].max_drift_mm < 1e-9, "drift {}", measurements[0].max_drift_mm);
+        assert!(
+            measurements[0].bind_error_mm < 1e-9,
+            "bind {}",
+            measurements[0].bind_error_mm
+        );
+        assert!(
+            measurements[0].max_drift_mm < 1e-9,
+            "drift {}",
+            measurements[0].max_drift_mm
+        );
         assert!(admission_refusal(&measurements[0]).is_none());
     }
 
@@ -768,7 +832,10 @@ mod tests {
         assert!(measurements[0].max_drift_mm > PIN_DRIFT_MAX_MM);
         let refusal = admission_refusal(&measurements[0]).expect("refuses");
         assert_eq!(refusal.code(), "TG-SCENE-PIN-DRIFT");
-        assert!(refusal.message().contains("hand-on-chest"), "refusal names the pin: {refusal}");
+        assert!(
+            refusal.message().contains("hand-on-chest"),
+            "refusal names the pin: {refusal}"
+        );
     }
 
     #[test]
@@ -791,7 +858,13 @@ mod tests {
         let scene = test_scene("NoSuchBone", [0.2, 0.0, 0.0], clip_b);
         let refused = measure_pins(&scene, &rigs()).expect_err("refuses");
         assert_eq!(refused.code(), "TG-SCENE-PIN-BONE");
-        assert!(refused.message().contains("hand-on-chest"), "names the pin: {refused}");
-        assert!(refused.message().contains("NoSuchBone"), "names the bone: {refused}");
+        assert!(
+            refused.message().contains("hand-on-chest"),
+            "names the pin: {refused}"
+        );
+        assert!(
+            refused.message().contains("NoSuchBone"),
+            "names the bone: {refused}"
+        );
     }
 }
