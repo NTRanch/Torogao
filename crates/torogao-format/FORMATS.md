@@ -550,6 +550,41 @@ hex. Fields:
   a contact naming a prop refuses
   (`TG-SCENE-CONTACT-ENDPOINT`). Character↔prop contact is
   not part of this variant; there is no prop contact census.
+- `pins` (optional): the **declarative pin surface** (Lane
+  F1, 2026-12-06) — named pin constraints authored as data
+  in the freeze path, adapting the corpus's pin/restraint IK
+  shape (contact = a pinned anchor; the IK solve serves the
+  pin). At most 64 pins (`SCENE_PINS_MAX`). A pin is `{name,
+  reaching, host, bind_frame, bind_offset_m}`: `name` unique;
+  `reaching` is `{instance, chain, endpoint}` — the reaching
+  rig's instance id, its IK bone chain (1–16 bone names,
+  root-first, as authored), and the measured endpoint joint;
+  `host` is `{instance, bone}` on the OTHER rig — a pin
+  whose host instance is its reaching instance refuses
+  (`TG-SCENE-PIN-HOST`); `bind_frame` an integer frame inside
+  the scene range; `bind_offset_m` a finite 3-vector of
+  magnitude at most 2 m: the anchor's offset from the host
+  bone head's world position at bind, in scene space. Per
+  frame the anchor rides the host bone (head position plus
+  the bind offset rotated by the host bone's world-rotation
+  delta from bind); drift is the world distance from the
+  reaching endpoint to the anchor. The validator checks the
+  declaration's shape (`TG-SCENE-PIN-*`); measurement lives
+  in `torogao-format`'s `pin_gate` module, run by
+  `paired-scene-check --pin-gate <scene> <instance>=<glb>...`,
+  which verifies each artefact against its declared
+  `artefact_sha256` and measures from the artefacts alone:
+  a pin naming a bone the rig does not carry refuses by name
+  (`TG-SCENE-PIN-BONE`); on a working document the gate is
+  the author-time surface — bind error (the drift at
+  `bind_frame`) over the 1.0 mm tolerance refuses by name
+  (`TG-SCENE-PIN-BIND`, `pin_gate::PIN_BIND_TOLERANCE_MM`);
+  on a frozen document it is the admission gate — maximum
+  per-frame drift over the 2.0 mm ceiling refuses by name
+  (`TG-SCENE-PIN-DRIFT`, `pin_gate::PIN_DRIFT_MAX_MM`).
+  Pins are inside the freeze hash by construction, like
+  props: a tampered pin, or a tampered key under one,
+  refuses at freeze validation before the gate measures.
 - `op_log`: the clip format's shape — append-only, `seq`
   counting from 0 by ones, each entry `{seq, actor, session,
   op}` with `actor` one of `human`, `converter`, `agent`.
