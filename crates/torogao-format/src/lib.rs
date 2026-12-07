@@ -55,6 +55,7 @@ pub mod payload;
 pub mod pin_gate;
 pub mod raw;
 pub mod replicas;
+pub mod timeline;
 pub mod validate;
 pub mod value;
 pub mod vat;
@@ -112,6 +113,10 @@ pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_p
 pub use replicas::{
     REPLICAS_FORMAT, RegistrySummary, ReplicaChannel, ReplicaEntry, ReplicaError, ReplicaGlb,
     ReplicaRegistry, ReplicaResult, entries_digest, parse_registry, validate_registry,
+};
+pub use timeline::{
+    TIMELINE_FORMAT, TimelineError, TimelineResult, compile_timeline, decompose_clip,
+    diff_timelines,
 };
 pub use validate::parse_model;
 pub use vat::{
