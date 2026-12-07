@@ -32,6 +32,11 @@ pub enum RenderError {
     },
     /// The backend (below the boundary) failed.
     Backend(String),
+    /// A facestate surface refusal, carried verbatim from
+    /// torogao-format: the surface's own code and message,
+    /// unchanged, so hosts match on the refusal identity
+    /// the format defines.
+    Facestate(torogao_format::TorogaoError),
     /// Filesystem failure while reading inputs or writing
     /// evidence.
     Io {
@@ -55,6 +60,7 @@ impl fmt::Display for RenderError {
                 write!(f, "frame {frame} outside 0..{frames}")
             }
             RenderError::Backend(detail) => write!(f, "backend error: {detail}"),
+            RenderError::Facestate(error) => write!(f, "{error}"),
             RenderError::Io { path, detail } => write!(f, "io at {path}: {detail}"),
         }
     }
