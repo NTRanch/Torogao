@@ -39,6 +39,25 @@
 //! surface that refuses to call a scene green while a contact
 //! is red and unwaived. Waivers never live in prose.
 //!
+//! A scene may also carry **pins** (Lane F1, 2026-12-06): a
+//! declarative pin-constraint surface in the freeze path. A
+//! pin is `{name, reaching: {instance, chain, endpoint},
+//! host: {instance, bone}, bind_frame, bind_offset_m}` — a
+//! named contact authored as an IK pin: the reaching rig's
+//! chain was solved at authoring time so its endpoint holds
+//! an anchor carried by the host rig's `bone`, at the
+//! declared bind offset (the host bone head's world position
+//! at `bind_frame`, in scene space, plus `bind_offset_m`, is
+//! the anchor at bind; per frame the anchor rides the host
+//! bone's world-rotation delta from bind). The validator
+//! checks the declaration's shape; the measurement half —
+//! bind-error verification at author time and the post-freeze
+//! contact-drift gate (2 mm) — is [`crate::pin_gate`], run
+//! by `paired-scene-check --pin-gate` against the rig
+//! artefacts the scene names. Pins are ordinary document
+//! data: the freeze hash covers them, so a tampered pin (or
+//! a tampered key under it) refuses at freeze validation.
+//!
 //! Checks run in specification order and stop at the first
 //! failure. Invalid input is a typed [`SceneError`], never a
 //! repair.
@@ -50,7 +69,8 @@ use serde_json::Value;
 
 use crate::limits::{
     CLIP_NAME_BYTES_MAX, CLIP_OP_LOG_MAX, SCENE_CONTACTS_MAX, SCENE_INSTANCES_MAX,
-    SCENE_JOINT_BYTES_MAX, SCENE_PROP_CHANNEL_NAME_BYTES_MAX, SCENE_PROP_CHANNEL_UNIT_BYTES_MAX,
+    SCENE_JOINT_BYTES_MAX, SCENE_PIN_CHAIN_MAX, SCENE_PINS_MAX,
+    SCENE_PROP_CHANNEL_NAME_BYTES_MAX, SCENE_PROP_CHANNEL_UNIT_BYTES_MAX,
     SCENE_PROP_CHANNELS_MAX, SCENE_PROP_KEYS_PER_CHANNEL_MAX, SCENE_PROPS_MAX,
     SCENE_WAIVER_BYTES_MAX,
 };
@@ -76,7 +96,7 @@ pub struct SceneError {
 }
 
 impl SceneError {
-    fn new(code: impl Into<String>, message: impl Into<String>) -> SceneError {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> SceneError {
         SceneError {
             code: code.into(),
             message: message.into(),
@@ -120,6 +140,9 @@ pub struct SceneReport {
     pub contacts: Vec<String>,
     /// How many contacts carry an explicit waiver.
     pub waivers: usize,
+    /// Pin names, in document order (empty when the scene
+    /// carries no `pins` array).
+    pub pins: Vec<String>,
     /// The freeze hash, when the document is frozen.
     pub freeze_sha256: Option<String>,
 }
@@ -465,6 +488,133 @@ fn validate_props(
     Ok(prop_ids)
 }
 
+/// Validates the optional top-level `pins` array (Lane F1):
+/// the declarative pin surface. Shape only — bone existence,
+/// bind error and drift are measured against the rig
+/// artefacts by [`crate::pin_gate`]. Returns the pin names in
+/// document order.
+fn validate_pins(
+    root: &serde_json::Map<String, Value>,
+    ids: &BTreeSet<String>,
+    range_start: i64,
+    range_end: i64,
+) -> SceneResult<Vec<String>> {
+    let pins = match root.get("pins") {
+        None => return Ok(Vec::new()),
+        Some(value) => value
+            .as_array()
+            .ok_or_else(|| SceneError::new("TG-SCENE-PIN", "scene pins is not an array"))?,
+    };
+    if pins.len() > SCENE_PINS_MAX {
+        return err(
+            "TG-SCENE-PIN",
+            format!(
+                "scene names {} pins; a paired scene names at most {SCENE_PINS_MAX}",
+                pins.len()
+            ),
+        );
+    }
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    let mut out: Vec<String> = Vec::new();
+    for (index, pin) in pins.iter().enumerate() {
+        let what = format!("pin {index}");
+        let object = as_object(pin, "TG-SCENE-PIN", &what)?;
+        let pname = required_string(object, "name", CLIP_NAME_BYTES_MAX, "TG-SCENE-PIN-NAME", &what)?;
+        if !names.insert(pname.clone()) {
+            return err(
+                "TG-SCENE-PIN-NAME",
+                format!("pin name {pname:?} is named twice"),
+            );
+        }
+        let reaching = as_object(
+            object.get("reaching").ok_or_else(|| {
+                SceneError::new("TG-SCENE-PIN", format!("{what} is missing its reaching block"))
+            })?,
+            "TG-SCENE-PIN",
+            "pin reaching",
+        )?;
+        let reach_instance = required_string(
+            reaching, "instance", 32, "TG-SCENE-PIN-ENDPOINT", &what,
+        )?;
+        if !ids.contains(&reach_instance) {
+            return err(
+                "TG-SCENE-PIN-ENDPOINT",
+                format!("{what} reaching names unknown instance {reach_instance:?}"),
+            );
+        }
+        let chain = reaching
+            .get("chain")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                SceneError::new("TG-SCENE-PIN-CHAIN", format!("{what} is missing its chain array"))
+            })?;
+        if chain.is_empty() || chain.len() > SCENE_PIN_CHAIN_MAX {
+            return err(
+                "TG-SCENE-PIN-CHAIN",
+                format!(
+                    "{what} chain names {} bones; a pin chain names 1..={SCENE_PIN_CHAIN_MAX}",
+                    chain.len()
+                ),
+            );
+        }
+        for bone in chain {
+            match bone.as_str() {
+                Some(text) if !text.is_empty() && text.len() <= SCENE_JOINT_BYTES_MAX => {}
+                _ => {
+                    return err(
+                        "TG-SCENE-PIN-CHAIN",
+                        format!("{what} chain carries a bone name that is empty or over {SCENE_JOINT_BYTES_MAX} bytes"),
+                    )
+                }
+            }
+        }
+        required_string(reaching, "endpoint", SCENE_JOINT_BYTES_MAX, "TG-SCENE-PIN-ENDPOINT", &what)?;
+        let host = as_object(
+            object.get("host").ok_or_else(|| {
+                SceneError::new("TG-SCENE-PIN", format!("{what} is missing its host block"))
+            })?,
+            "TG-SCENE-PIN",
+            "pin host",
+        )?;
+        let host_instance = required_string(host, "instance", 32, "TG-SCENE-PIN-ENDPOINT", &what)?;
+        if !ids.contains(&host_instance) {
+            return err(
+                "TG-SCENE-PIN-ENDPOINT",
+                format!("{what} host names unknown instance {host_instance:?}"),
+            );
+        }
+        if host_instance == reach_instance {
+            return err(
+                "TG-SCENE-PIN-HOST",
+                format!(
+                    "pin {pname:?} host instance {host_instance:?} is its reaching instance; a pin reaches across rigs, onto the OTHER rig"
+                ),
+            );
+        }
+        required_string(host, "bone", SCENE_JOINT_BYTES_MAX, "TG-SCENE-PIN-ENDPOINT", &what)?;
+        let bind_frame = required_int(object, "bind_frame", "TG-SCENE-PIN-BIND", &what)?;
+        if bind_frame < range_start || bind_frame > range_end {
+            return err(
+                "TG-SCENE-PIN-BIND",
+                format!("{what} bind_frame {bind_frame} is outside the scene range {range_start}..={range_end}"),
+            );
+        }
+        let offset_value = object.get("bind_offset_m").ok_or_else(|| {
+            SceneError::new("TG-SCENE-PIN-BIND", format!("{what} is missing bind_offset_m"))
+        })?;
+        let offset = vec_of_f64(offset_value, 3, "TG-SCENE-PIN-BIND", "pin bind_offset_m")?;
+        let magnitude = offset.iter().map(|c| c * c).sum::<f64>().sqrt();
+        if magnitude > 2.0 {
+            return err(
+                "TG-SCENE-PIN-BIND",
+                format!("{what} bind_offset_m magnitude {magnitude} exceeds 2 metres"),
+            );
+        }
+        out.push(pname);
+    }
+    Ok(out)
+}
+
 /// Validates a paired-scene document from its bytes. A
 /// document carrying a freeze block is held to the frozen
 /// rules (embedded clips frozen, hash reproduces); one
@@ -773,6 +923,9 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
         contacts.push(cname);
     }
 
+    // Pins: the optional declarative pin surface (Lane F1).
+    let pin_names = validate_pins(root, &ids, range_start, range_end)?;
+
     // The op log: the clip format's shape.
     let op_log = root
         .get("op_log")
@@ -846,6 +999,7 @@ pub fn validate_scene_document(doc: &Value) -> SceneResult<SceneReport> {
         props: prop_ids,
         contacts,
         waivers,
+        pins: pin_names,
         freeze_sha256,
     })
 }
@@ -975,6 +1129,57 @@ mod tests {
             }],
             "op_log": [{"seq": 0, "actor": "agent", "session": "lane-ga-tests", "op": "author test scene"}]
         })
+    }
+
+    fn scene_with_pin(pin: Value) -> Value {
+        let mut scene = working_scene();
+        scene
+            .as_object_mut()
+            .unwrap()
+            .insert("pins".to_string(), serde_json::json!([pin]));
+        scene
+    }
+
+    fn good_pin() -> Value {
+        serde_json::json!({
+            "name": "hand-on-chest",
+            "reaching": {"instance": "prima", "chain": ["RightArm", "RightForeArm"], "endpoint": "RightHand"},
+            "host": {"instance": "wrenna", "bone": "Spine2"},
+            "bind_frame": 0,
+            "bind_offset_m": [0.05, 0.02, 0.1]
+        })
+    }
+
+    #[test]
+    fn scene_with_pin_validates_and_reports() {
+        let report = validate_scene_document(&scene_with_pin(good_pin()))
+            .expect("scene with a pin validates");
+        assert_eq!(report.pins, vec!["hand-on-chest".to_string()]);
+    }
+
+    #[test]
+    fn pin_on_the_same_rig_refuses() {
+        let mut pin = good_pin();
+        pin["host"]["instance"] = serde_json::json!("prima");
+        let refused = validate_scene_document(&scene_with_pin(pin)).expect_err("refuses");
+        assert_eq!(refused.code(), "TG-SCENE-PIN-HOST");
+        assert!(refused.message().contains("hand-on-chest"), "names the pin: {refused}");
+    }
+
+    #[test]
+    fn pin_naming_an_unknown_instance_refuses() {
+        let mut pin = good_pin();
+        pin["host"]["instance"] = serde_json::json!("nobody");
+        let refused = validate_scene_document(&scene_with_pin(pin)).expect_err("refuses");
+        assert_eq!(refused.code(), "TG-SCENE-PIN-ENDPOINT");
+    }
+
+    #[test]
+    fn pin_with_an_empty_chain_refuses() {
+        let mut pin = good_pin();
+        pin["reaching"]["chain"] = serde_json::json!([]);
+        let refused = validate_scene_document(&scene_with_pin(pin)).expect_err("refuses");
+        assert_eq!(refused.code(), "TG-SCENE-PIN-CHAIN");
     }
 
     #[test]

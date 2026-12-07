@@ -72,6 +72,10 @@ pub const SCENE_PROP_KEYS_PER_CHANNEL_MAX: usize = 4096;
 pub const SCENE_PROP_CHANNEL_NAME_BYTES_MAX: usize = 128;
 /// Maximum prop channel unit length, in bytes.
 pub const SCENE_PROP_CHANNEL_UNIT_BYTES_MAX: usize = 32;
+/// Maximum declared pins in one paired scene (Lane F1).
+pub const SCENE_PINS_MAX: usize = 64;
+/// Maximum bones in one pin's reaching chain (Lane F1).
+pub const SCENE_PIN_CHAIN_MAX: usize = 16;
 
 // Motion-clip evaluator bounds (torogao-motion-clip/2): the
 // evaluator of record's own parse bounds, carried from the
