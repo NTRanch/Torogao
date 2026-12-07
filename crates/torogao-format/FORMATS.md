@@ -308,19 +308,29 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   `motion_clip_events.rs`). 0–4096 events, each
   `{frame, name, payload?}`: `frame` an integer inside
   `range` (outside refuses `TG-CLIP-EVENT-RANGE`); `name`
-  from the closed Pure Onyx fixture vocabulary —
+  a free identifier under the stated discipline —
+  identifier-shaped, 1 to 128 bytes (a malformed name
+  refuses `TG-CLIP-EVENT-NAME`) (**WIDENED 2026-12-07,
+  Owner ruling, decision walk item 13**: the vocabulary
+  opened from the closed Pure Onyx fixture set to the
+  corpus free-name roster of MOTION S-M3 — `PlaySFX`,
+  `PlayActorFX`, `PlaySound`, `CombatCollisionDetection`,
+  and their kin; an unknown name is data, carried and
+  surfaced by the census (`free_event_names`), never
+  refused for being unknown). The eight fixture names —
   `hit_detect_on`, `hit_detect_off`, `hitbox_preset_swap`,
   `interrupt_check`, `projectile_fire`,
-  `invincibility_on`, `invincibility_off`, `flash`
-  (anything else refuses `TG-CLIP-EVENT-NAME`); events in
+  `invincibility_on`, `invincibility_off`, `flash` —
+  remain the well-known subset; events in
   non-decreasing frame order (`TG-CLIP-EVENT-ORDER`);
   **the duplicate rule: the same name at the same frame
   refuses (`TG-CLIP-EVENT-DUPLICATE`); distinct names at
   the same frame are legal and fire in document order.**
   `payload` is a string of at most 128 bytes, required
   for `hitbox_preset_swap` (the hitbox preset's name),
-  optional for `projectile_fire`, and refused for every
-  other name (`TG-CLIP-EVENT-PAYLOAD`). The lane is
+  optional for `projectile_fire`, refused for the other
+  well-known names, and optional for any free name (the
+  act's argument) (`TG-CLIP-EVENT-PAYLOAD`). The lane is
   additive: a document without it validates, freezes, and
   evaluates exactly as before, and the freeze hash covers
   the lane as it covers every other section. The
