@@ -1,0 +1,583 @@
+{
+ "$id": "extraction-to-build-spec/1",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "properties": {
+  "anchors": {
+   "items": {
+    "properties": {
+     "anchor_id": {
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "joint",
+       "root",
+       "control"
+      ]
+     },
+     "parent_anchor": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "position_native": {
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+     },
+     "source_bone": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "anchor_id",
+     "source_bone",
+     "position_native",
+     "kind"
+    ],
+    "type": "object"
+   },
+   "minItems": 1,
+   "type": "array"
+  },
+  "face_panel": {
+   "properties": {
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "fac_names_carried": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "morph_count": {
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "format": {
+   "const": "extraction-to-build-spec/1"
+  },
+  "gaps": {
+   "items": {
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "gap": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "field",
+     "gap"
+    ],
+    "type": "object"
+   },
+   "type": "array"
+  },
+  "hash_binding": {
+   "properties": {
+    "hash_method": {
+     "type": "string"
+    },
+    "spec_hash": {
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "spec_hash",
+    "hash_method"
+   ],
+   "type": "object"
+  },
+  "palette_materials": {
+   "items": {
+    "properties": {
+     "diffuse_rgba": {
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+     },
+     "material_id": {
+      "type": "string"
+     },
+     "palette_anchor": {
+      "type": "boolean"
+     },
+     "role": {
+      "type": "string"
+     },
+     "source_name": {
+      "type": "string"
+     },
+     "texture_locator": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "material_id",
+     "source_name",
+     "role",
+     "diffuse_rgba",
+     "palette_anchor"
+    ],
+    "type": "object"
+   },
+   "minItems": 1,
+   "type": "array"
+  },
+  "part_inventory": {
+   "items": {
+    "properties": {
+     "draw_order": {
+      "type": "integer"
+     },
+     "draw_order_evidence": {
+      "enum": [
+       "measured",
+       "derived"
+      ]
+     },
+     "kind": {
+      "enum": [
+       "body",
+       "garment",
+       "hair",
+       "face",
+       "accessory",
+       "prop"
+      ]
+     },
+     "owning_anchor": {
+      "type": "string"
+     },
+     "part_id": {
+      "type": "string"
+     },
+     "separation": {
+      "enum": [
+       "body",
+       "garment_shell",
+       "hair_shell",
+       "attached"
+      ]
+     },
+     "source_materials": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "surface_index_count": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "part_id",
+     "kind",
+     "owning_anchor",
+     "draw_order",
+     "separation"
+    ],
+    "type": "object"
+   },
+   "minItems": 1,
+   "type": "array"
+  },
+  "physics_summary": {
+   "properties": {
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "rigid_body_count": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  },
+  "proportions": {
+   "properties": {
+    "height_evidence": {
+     "enum": [
+      "measured",
+      "derived"
+     ]
+    },
+    "height_native": {
+     "type": "number"
+    },
+    "stations": {
+     "items": {
+      "properties": {
+       "evidence": {
+        "enum": [
+         "measured",
+         "derived",
+         "not_extracted"
+        ]
+       },
+       "foundry_station": {
+        "type": "string"
+       },
+       "ratio_to_height": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "foundry_station",
+       "evidence"
+      ],
+      "type": "object"
+     },
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "height_native",
+    "height_evidence",
+    "stations"
+   ],
+   "type": "object"
+  },
+  "provenance": {
+   "properties": {
+    "census_locator": {
+     "type": "string"
+    },
+    "census_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    "census_tool": {
+     "type": "string"
+    },
+    "entry_locator": {
+     "type": "string"
+    },
+    "geometry_hash": {
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    }
+   },
+   "required": [
+    "census_locator",
+    "census_sha256",
+    "census_tool",
+    "entry_locator",
+    "geometry_hash"
+   ],
+   "type": "object"
+  },
+  "separation_plan": {
+   "properties": {
+    "body_parts": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "garment_parts": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "hair_parts": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "method": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "body_parts",
+    "garment_parts",
+    "hair_parts",
+    "method",
+    "evidence"
+   ],
+   "type": "object"
+  },
+  "spec_version": {
+   "const": 1
+  },
+  "subject": {
+   "properties": {
+    "content_label": {
+     "type": "string"
+    },
+    "medium_class": {
+     "enum": [
+      "3d-mesh",
+      "live2d-class",
+      "2.5d",
+      "mixed"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "origin_lane": {
+     "type": "string"
+    },
+    "source_title": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "source_title",
+    "medium_class"
+   ],
+   "type": "object"
+  },
+  "units": {
+   "properties": {
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "native": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "native",
+    "evidence"
+   ],
+   "type": "object"
+  },
+  "bindpose_proportions": {
+   "type": "object",
+   "properties": {
+    "derived_from": {
+     "const": "bindpose-translations"
+    },
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "method": {
+     "type": "string"
+    },
+    "assembled_height_native": {
+     "type": "number"
+    },
+    "ground_native_y": {
+     "type": "number"
+    },
+    "head_bone": {
+     "type": "string"
+    },
+    "head_unit_native": {
+     "type": "number"
+    },
+    "head_unit_ratio": {
+     "type": "number"
+    },
+    "total_head_units": {
+     "type": "number"
+    },
+    "segments": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "properties": {
+       "bone": {
+        "type": "string"
+       },
+       "parent": {
+        "type": "string"
+       },
+       "length_native": {
+        "type": "number"
+       },
+       "ratio_to_height": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "bone",
+       "parent",
+       "length_native",
+       "ratio_to_height"
+      ]
+     }
+    }
+   },
+   "required": [
+    "derived_from",
+    "assembled_height_native",
+    "ground_native_y",
+    "head_bone",
+    "head_unit_native",
+    "head_unit_ratio",
+    "total_head_units",
+    "segments"
+   ]
+  },
+  "corrective_budget": {
+   "type": "object",
+   "properties": {
+    "method": {
+     "const": "layer-name-census/1"
+    },
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "base_bone_count": {
+     "type": "integer"
+    },
+    "corrective_bone_count": {
+     "type": "integer"
+    },
+    "corrective_bones": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "base_shape_count": {
+     "type": "integer"
+    },
+    "corrective_shape_count": {
+     "type": "integer"
+    },
+    "corrective_shapes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "total_bone_count": {
+     "type": "integer"
+    },
+    "total_shape_count": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "method",
+    "base_bone_count",
+    "corrective_bone_count",
+    "corrective_bones",
+    "base_shape_count",
+    "corrective_shape_count",
+    "corrective_shapes",
+    "total_bone_count",
+    "total_shape_count"
+   ]
+  },
+  "variation_carrier": {
+   "type": "object",
+   "properties": {
+    "carrier": {
+     "enum": [
+      "panel",
+      "kit",
+      "redraw",
+      "deformer-set"
+     ]
+    },
+    "budget_unit": {
+     "enum": [
+      "channels",
+      "parts",
+      "attachments",
+      "parameters"
+     ]
+    },
+    "budget_count": {
+     "type": "integer"
+    },
+    "evidence": {
+     "enum": [
+      "measured",
+      "derived",
+      "not_extracted"
+     ]
+    },
+    "method": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "carrier",
+    "budget_unit",
+    "budget_count"
+   ]
+  }
+ },
+ "required": [
+  "format",
+  "spec_version",
+  "subject",
+  "provenance",
+  "units",
+  "proportions",
+  "part_inventory",
+  "anchors",
+  "palette_materials",
+  "separation_plan",
+  "gaps",
+  "hash_binding",
+  "bindpose_proportions",
+  "corrective_budget",
+  "variation_carrier"
+ ],
+ "title": "extraction-to-build-spec/1",
+ "type": "object"
+}
