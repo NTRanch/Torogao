@@ -1,0 +1,15 @@
+[package]
+name = "visual-evaluator-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Shared deterministic measurement core for character/animation standard conformance: 11 checks over eval-input/1 measured-fact documents, emitting verdict-pack/1 packs. Emits verdict packs; never carries the look verdict. Landed in torogao-land under the Owner ruling of 2026-12-07 (visual-evaluator programme): the crate of record lives at ~/workspace/visual-evaluator-20261207/core/ and lumen bundles the same surface as lumen-veval; the verdict-pack golden suite in tests/ gates drift between the bundles."
+
+[dependencies]
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -49,6 +49,7 @@ members = [
     "crates/torogao-vmc",
     "crates/torogao-voice",
     "crates/torogao-vrm",
+    "crates/visual-evaluator-core",
 ]
 # torogao-accel is a standalone-gated crate: it keeps its own
 # [workspace] and its own gate runs, and is excluded here explicitly
