@@ -6,13 +6,15 @@
 //! clip -> timeline -> clip must reproduce the canonical bytes
 //! exactly (freeze digest recomputed, never carried), and
 //! timeline -> clip -> timeline must be a fixed point at the
-//! compiled clip, with the two named divergences (free-authored
-//! desc, coarser authored segmentation) reported by the diff,
-//! never averaged away. Validation and adversarial tests are
-//! balanced halves, per the estate test discipline: the
-//! adversarial half plants an overlapping segment, a gap, an
-//! altered keyframe, and a broken freeze, and requires each to
-//! be refused or named.
+//! compiled clip. Under the segments-annotation amendment
+//! (2026-12-07) the two divergences this suite originally
+//! named (free-authored desc, coarser authored segmentation)
+//! are closed: authored spans and descs ride the compiled
+//! clip as its `segments` annotation and return verbatim.
+//! Validation and adversarial tests are balanced halves, per
+//! the estate test discipline: the adversarial half plants an
+//! overlapping segment, a gap, an altered keyframe, and a
+//! broken freeze, and requires each to be refused or named.
 
 use serde_json::Value;
 use torogao_format::jsonfmt::to_d_json;
@@ -87,6 +89,14 @@ fn golden_clips_round_trip_byte_exact() {
 
 #[test]
 fn authored_timeline_compiles_and_canonicalises_to_a_fixed_point() {
+    // Behaviour under the segments-annotation amendment
+    // (2026-12-07): before the amendment this test asserted
+    // that decomposition canonicalised an authored timeline
+    // back to the key-frame union and the generated labels,
+    // naming the divergences. The amendment closes those
+    // divergences: the authored spans and descs ride the
+    // compiled clip as its `segments` annotation, and the
+    // authored timeline is now the fixed point outright.
     let clip = read_golden("fac");
     let mut authored = decompose_clip(&clip).expect("decompose");
 
@@ -104,33 +114,46 @@ fn authored_timeline_compiles_and_canonicalises_to_a_fixed_point() {
     let compiled = compile_timeline(&authored).expect("authored timeline compiles");
     validate_document(&compiled).expect("compiled clip validates");
 
-    // Decomposition canonicalises: boundaries return to the
-    // key-frame union and descs to the generated labels. The
-    // diff must NAME those divergences, and the key data must
-    // be untouched by them.
-    let canonical = decompose_clip(&compiled).expect("decompose compiled");
-    let divergences = diff_timelines(&authored, &canonical);
+    // The authored spans and descs ride the compiled clip as
+    // its segments annotation, verbatim.
+    let annotation = compiled
+        .get("segments")
+        .and_then(Value::as_array)
+        .expect("the compiled clip carries the annotation");
+    let authored_segments = authored["segments"].as_array().expect("segments");
+    assert_eq!(annotation.len(), authored_segments.len());
+    for (entry, segment) in annotation.iter().zip(authored_segments.iter()) {
+        assert_eq!(entry["start"], segment["start"]);
+        assert_eq!(entry["end"], segment["end"]);
+        assert_eq!(entry["desc"], segment["desc"]);
+    }
+
+    // Decomposition returns the authored timeline outright:
+    // no divergence is left to name, and the key data is
+    // untouched.
+    let returned = decompose_clip(&compiled).expect("decompose compiled");
     assert!(
-        !divergences.is_empty(),
-        "canonicalisation divergences must be named, not silent"
+        diff_timelines(&authored, &returned).is_empty(),
+        "the authored timeline must return verbatim, got: {:?}",
+        diff_timelines(&authored, &returned)
     );
     assert_eq!(
         row_census(&authored),
-        row_census(&canonical),
-        "key data changed across canonicalisation"
+        row_census(&returned),
+        "key data changed across the round-trip"
     );
-    // The fixed point: compiling the canonical timeline
+    // The fixed point: compiling the returned timeline
     // reproduces the compiled clip byte for byte.
-    let recompiled = compile_timeline(&canonical).expect("canonical timeline compiles");
+    let recompiled = compile_timeline(&returned).expect("returned timeline compiles");
     assert_eq!(canonical_bytes(&recompiled), canonical_bytes(&compiled));
     assert_eq!(freeze_hash(&recompiled), freeze_hash(&compiled));
     assert!(
         diff_timelines(
-            &canonical,
+            &returned,
             &decompose_clip(&recompiled).expect("decompose again")
         )
         .is_empty(),
-        "the canonical timeline is not a fixed point"
+        "the authored timeline is not a fixed point"
     );
 }
 

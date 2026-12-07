@@ -25,6 +25,11 @@
 //!   the range end belongs to the final segment. `desc` is a
 //!   deterministic generated label (see [`generated_desc`]):
 //!   the decomposition of record, reproducible byte for byte.
+//!   When the clip carries a `segments` annotation (the
+//!   motion-clip/2 amendment, 2026-12-07), the annotation's
+//!   spans and descriptions are the decomposition's own —
+//!   the annotation is the authored segmentation of record —
+//!   and key rows are bucketed by span containment instead.
 //! - DOWN ([`compile_timeline`]): segments must tile the clip
 //!   range exactly — an overlap refuses as
 //!   `TG-TIMELINE-SEGMENT-OVERLAP`, a gap as
@@ -32,18 +37,24 @@
 //!   The assembled document is validated by the real
 //!   motion-clip validator, and a declared freeze is applied
 //!   through the real [`freeze_document`], so a compiled clip
-//!   is a clip in full standing.
+//!   is a clip in full standing. The compiled clip carries a
+//!   `segments` annotation exactly when the timeline's spans
+//!   or descriptions carry something decomposition could not
+//!   regenerate (a free-authored `desc`, or a segmentation
+//!   coarser than the key-frame union); a timeline that is
+//!   exactly the generated decomposition compiles to the
+//!   plain clip, byte for byte as before the amendment.
 //! - Round-trip: clip -> timeline -> clip reproduces the
 //!   canonical bytes exactly (the freeze digest, a derived
 //!   value, is recomputed and compared, never carried).
-//!   Timeline -> clip -> timeline reproduces every key row and
-//!   the header exactly; two divergences are named by design —
-//!   free-authored `desc` text does not survive compilation
-//!   (motion-clip/2 has no segment-annotation field; the
-//!   generated label replaces it), and authored segmentation
-//!   coarser than the key-frame union is canonicalised to the
-//!   union on decomposition. [`diff_timelines`] names both,
-//!   per segment, never averaged away.
+//!   Timeline -> clip -> timeline is a fixed point outright:
+//!   authored spans and descriptions ride the compiled clip
+//!   as its annotation and return verbatim. Decomposition of
+//!   a clip carrying no annotation still yields the generated
+//!   segmentation (the key-frame union, generated labels) —
+//!   the annotation is the only carrier of an authored one.
+//!   [`diff_timelines`] names any divergence, per segment,
+//!   never averaged away.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -190,22 +201,61 @@ pub fn decompose_clip(doc: &Value) -> TimelineResult<Value> {
         }
         channel_rows.push(rows);
     }
+    // The segments annotation, when the clip carries one:
+    // the validator has already established that its spans
+    // tile the range and its descriptions are bounded, so the
+    // entries are read directly. The annotation's spans and
+    // descriptions are the decomposition's own.
+    let annotation: Option<Vec<(i64, i64, String)>> = root
+        .get("segments")
+        .and_then(Value::as_array)
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|entry| {
+                    (
+                        entry
+                            .get("start")
+                            .and_then(Value::as_i64)
+                            .expect("validated"),
+                        entry.get("end").and_then(Value::as_i64).expect("validated"),
+                        entry
+                            .get("desc")
+                            .and_then(Value::as_str)
+                            .expect("validated")
+                            .to_string(),
+                    )
+                })
+                .collect()
+        });
+
     let bounds: Vec<i64> = boundaries.into_iter().collect();
 
-    // Segment spans: consecutive boundary pairs; a single-frame
-    // range yields one degenerate span carrying every key.
-    let spans: Vec<(i64, i64)> = if bounds.len() < 2 {
-        vec![(report.range_start, report.range_end)]
-    } else {
-        bounds.windows(2).map(|pair| (pair[0], pair[1])).collect()
+    // Segment spans: the annotation's spans when annotated;
+    // otherwise consecutive boundary pairs (a single-frame
+    // range yields one degenerate span carrying every key).
+    let spans: Vec<(i64, i64)> = match &annotation {
+        Some(entries) => entries
+            .iter()
+            .map(|(start, end, _)| (*start, *end))
+            .collect(),
+        None if bounds.len() < 2 => vec![(report.range_start, report.range_end)],
+        None => bounds.windows(2).map(|pair| (pair[0], pair[1])).collect(),
     };
     let mut segment_rows: Vec<Vec<Value>> = vec![Vec::new(); spans.len()];
     for rows in channel_rows.iter() {
         for (frame, row) in rows {
-            // The segment starting at the key's frame; a key at
-            // the range end belongs to the final segment.
+            // The segment holding the key: at the range end,
+            // the final segment; under an annotation, the span
+            // containing the frame; otherwise the segment
+            // starting at the key's frame.
             let index = if *frame == report.range_end {
                 spans.len() - 1
+            } else if annotation.is_some() {
+                spans
+                    .iter()
+                    .position(|(start, end)| start <= frame && frame < end)
+                    .expect("the annotation tiles the range; every frame is covered")
             } else {
                 spans
                     .iter()
@@ -220,10 +270,14 @@ pub fn decompose_clip(doc: &Value) -> TimelineResult<Value> {
     let mut segments = Vec::with_capacity(spans.len());
     for (index, (start, end)) in spans.iter().enumerate() {
         let rows = std::mem::take(&mut segment_rows[index]);
+        let desc = match &annotation {
+            Some(entries) => entries[index].2.clone(),
+            None => generated_desc(&rows),
+        };
         segments.push(serde_json::json!({
             "start": start,
             "end": end,
-            "desc": generated_desc(&rows),
+            "desc": desc,
             "keys": rows,
         }));
     }
@@ -535,12 +589,67 @@ pub fn compile_timeline(doc: &Value) -> TimelineResult<Value> {
         timeline_error("TG-TIMELINE-HEADER", "the header carries no op_log field")
     })?;
     clip.insert("op_log".to_string(), op_log.clone());
-    let clip = Value::Object(clip);
+    let mut clip = Value::Object(clip);
 
     // The real validator is the gate: a compiled document that
     // is not a clip in full standing does not leave this
     // function as one.
     validate_document(&clip)?;
+
+    // Annotation carriage (FORMATS.md amendment, 2026-12-07):
+    // the compiled clip carries a `segments` annotation exactly
+    // when the timeline's spans or descriptions carry something
+    // the generated decomposition could not regenerate — a
+    // free-authored desc, or a segmentation coarser than the
+    // key-frame union. A timeline that is exactly the generated
+    // decomposition compiles to the plain clip, byte for byte
+    // as before the amendment, so unannotated clips (every
+    // committed golden among them) round-trip unchanged.
+    let triples = |segments: &[Value]| -> Vec<(i64, i64, String)> {
+        segments
+            .iter()
+            .map(|segment| {
+                (
+                    segment
+                        .get("start")
+                        .and_then(Value::as_i64)
+                        .expect("checked above"),
+                    segment
+                        .get("end")
+                        .and_then(Value::as_i64)
+                        .expect("checked above"),
+                    segment
+                        .get("desc")
+                        .and_then(Value::as_str)
+                        .expect("checked above")
+                        .to_string(),
+                )
+            })
+            .collect()
+    };
+    let generated = decompose_clip(&clip)?;
+    let generated_segments = generated
+        .get("segments")
+        .and_then(Value::as_array)
+        .expect("a decomposition carries segments");
+    if triples(segments) != triples(generated_segments) {
+        let annotation: Vec<Value> = segments
+            .iter()
+            .map(|segment| {
+                serde_json::json!({
+                    "start": segment.get("start").expect("checked above"),
+                    "end": segment.get("end").expect("checked above"),
+                    "desc": segment.get("desc").expect("checked above"),
+                })
+            })
+            .collect();
+        clip.as_object_mut()
+            .expect("assembled as an object")
+            .insert("segments".to_string(), Value::Array(annotation));
+        // The annotated document is held to the validator
+        // again: the annotation census gates the freeze below.
+        validate_document(&clip)?;
+    }
     match header.get("freeze") {
         None => Ok(clip),
         Some(freeze) => {
