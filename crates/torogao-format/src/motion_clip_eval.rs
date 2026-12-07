@@ -479,7 +479,7 @@ pub struct Clip2 {
     pub exposure: Vec<ExposureTrack>,
     /// Timed named events on the event lane, in file order
     /// (empty when the document carries no `events`
-    /// section; PROPOSAL, lane B5, 2026-12-04), read through
+    /// section; lane B5, 2026-12-04, adopted 2026-12-07), read through
     /// the event module's census at parse time.
     pub events: Vec<ClipEvent>,
     /// The surface residual layer (absent when the document
