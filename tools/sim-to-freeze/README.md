@@ -14,10 +14,23 @@ is what a consumer replays.
 - Replay is `motion-clip-eval` over the frozen document alone. It is a
   pure document reader: no Blender, no solver, no cache. If a replay
   ever needs the sim, the pipeline has been bypassed.
-- Settings are pinned by the class presets in `presets/` — the estate's
-  first cloth preset (`preset-torogao-cloth-flag-ch1.json`) and the
+- Settings are pinned by the class presets in `presets/`, which the
+  scene builder now reads (Lane F2, 2026-12-06) — the cloth preset
+  (`preset-torogao-cloth-flag-ch1.json`) and the
   Night School D-1 FLIP preset of record
-  (`preset-torogao-flip-viscous-ch1.json`, carried over unchanged).
+  (`preset-torogao-flip-viscous-ch1.json`, carried over unchanged;
+  the builder applies its values at the R3 test scale, resolution 32).
+  ~~the estate's first cloth preset~~ **Correction (2026-12-06, Lane
+  F2, rule 13): in c439c59d the cloth preset file was 0 bytes and the
+  settings lived hardcoded in `sim_scenes.py`, so the "first cloth
+  preset" claim was false as landed. F2 fills the preset with the
+  pipeline's own values and makes the builder read both presets; the
+  claim stands only from the F2 commit.**
+- Cloth bake halts the solver explicitly (Lane F2, cure of trial
+  remainder R2): `ptcache.bake_all` runs the point cache to
+  completion and `point_cache.is_baked` is asserted before any
+  sampling; sampling reads only the baked cache. (FLIP already
+  baked data + mesh before sampling in c439c59d.)
 
 ## Code surface (surgical, scriptable)
 
