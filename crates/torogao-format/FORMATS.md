@@ -650,6 +650,23 @@ hex. Fields:
   Pins are inside the freeze hash by construction, like
   props: a tampered pin, or a tampered key under one,
   refuses at freeze validation before the gate measures.
+  The authoring/conversion half of the surface is
+  `tools/pin_convert.py` in this repository's root: a
+  Blender script that consumes a pin declaration as data,
+  builds the pin in Blender (anchor Empty bone-parented to
+  the host bone with keep-transform, IK on the declared
+  chain), bakes with visual keying (pure FK), and converts
+  the evaluated transforms into the working document above
+  with the pin embedded and its bind offset measured in
+  scene space. Run it as `blender -b --factory-startup
+  --python tools/pin_convert.py -- <mode>`, where `mode`
+  is `main` or `control` (the planted control: the IK
+  muted, which the drift gate must refuse). The in-tree
+  copy is byte-identical to the converter of record for
+  Lane F1 (sha256
+  `2c93897c88c336ca6276aefb68e151128ff2e2ebba3d2de3a5eea4c05221b622`),
+  whose runs produced the gated scenes the pin gate's
+  numbers stand on.
 - `op_log`: the clip format's shape — append-only, `seq`
   counting from 0 by ones, each entry `{seq, actor, session,
   op}` with `actor` one of `human`, `converter`, `agent`.
