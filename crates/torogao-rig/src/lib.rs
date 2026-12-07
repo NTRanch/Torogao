@@ -70,6 +70,16 @@
 //!   are queued by profile name. Models without the section
 //!   evaluate on the identical code path as before.
 //!
+//! - The IK-pose seam gate (`ik_seam`, GAP-09): constant poses
+//!   drive a vec2 IK-target parameter to its extremes and every
+//!   named seam window over an arm-chain junction is measured
+//!   in its own moving frame (the mean displacement of the two
+//!   partner parts' world-vertex centroids — the F4 method), so
+//!   a seam that opens only under IK posing is gated
+//!   mechanically at the 0.5 opaque-ratio floor of record
+//!   instead of by eye. Hostile gate inputs refuse with typed
+//!   `TRG-SEAM-*` errors.
+//!
 //! - Cross-model two-body contact (runtime two-body lane A):
 //!   `twobody` declares contact pairs between two models
 //!   (anchors resolved against both node tables, compliance
@@ -104,6 +114,7 @@
 pub mod error;
 pub mod eval;
 pub mod fluid;
+pub mod ik_seam;
 pub mod inp;
 pub mod math;
 pub mod model;
@@ -117,6 +128,10 @@ pub mod twobody;
 
 pub use error::RigError;
 pub use eval::Evaluator;
+pub use ik_seam::{
+    IK_SEAM_MIN_RATIO, IkSeamGateConfig, IkSeamReport, IkSeamRow, IkSeamWindow, IkTargetPose,
+    ik_seam_gate,
+};
 pub use inp::load_inp;
 pub use model::{
     BoneWeight, Constraint, FluidParams, IkConstraint, IkTarget, LactationDecl, PartSet,
