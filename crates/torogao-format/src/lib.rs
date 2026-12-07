@@ -44,6 +44,7 @@ pub mod motion_clip_exposure;
 pub mod paired_scene;
 pub mod parse_error;
 pub mod payload;
+pub mod pin_gate;
 pub mod raw;
 pub mod replicas;
 pub mod validate;
