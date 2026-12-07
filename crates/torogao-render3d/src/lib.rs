@@ -45,6 +45,13 @@ pub mod contactao;
 pub mod envset;
 #[forbid(unsafe_code)]
 pub mod error;
+/// Facestate player hookup (F4 hookup): the thin
+/// adapter that drives a character's Fac_ panel from
+/// the shared torogao_format::facestate surface —
+/// baked lip-sync lines and expression recipes —
+/// inside the render loop.
+#[forbid(unsafe_code)]
+pub mod facestate;
 /// Finish tranche surgery and census (finish
 /// programme): the append-only occlusionTexture
 /// bind with flood-fill to white, the texel-exact
