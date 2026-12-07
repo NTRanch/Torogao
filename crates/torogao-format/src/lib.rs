@@ -19,7 +19,12 @@
 //! and `facestate-lipsync/1` baked per-line lip-sync assets
 //! with their deterministic player ([`facestate`]), held as
 //! shared-core so torogao and lumen bundle the one
-//! implementation independently.
+//! implementation independently. And it owns the
+//! `part-spec-skinning/1` declaration — the optional skinning
+//! block of `part-spec/1` (bone chains, per-vertex weights or
+//! a named reference, texture-page assignment, and the M-6
+//! weight-distribution class under the S-A5 stratum rule;
+//! [`part_spec_skinning`]), likewise shared-core.
 //!
 //! Port phase: RP1 brings the container reader and writer,
 //! the payload record layer, the JSON byte form, and the
@@ -44,6 +49,7 @@ pub mod motion_clip_exposure;
 pub mod motion_clip_surface;
 pub mod paired_scene;
 pub mod parse_error;
+pub mod part_spec_skinning;
 pub mod payload;
 pub mod pin_gate;
 pub mod raw;
@@ -89,6 +95,11 @@ pub use paired_scene::{
     freeze_scene_document, validate_scene, validate_scene_document,
 };
 pub use parse_error::ParseError;
+pub use part_spec_skinning::{
+    INFLUENCE_CEILING_3D, SKINNING_EXTENSION, SkinningError, SkinningPartSummary, SkinningResult,
+    SkinningSummary, Stratum, WeightClass, WeightsMode, compute_weight_class, entropy_band_name,
+    skinning_block, validate_skinning,
+};
 pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_payload};
 pub use replicas::{
     REPLICAS_FORMAT, RegistrySummary, ReplicaChannel, ReplicaEntry, ReplicaError, ReplicaGlb,
