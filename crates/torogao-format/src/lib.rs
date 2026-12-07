@@ -13,7 +13,13 @@
 //! manifests, and the fail-closed loader ([`fluid_shot`]). And it
 //! owns the `ache-replicas/1` registry — the ache toy-replica
 //! index, generated from its source tree of record and
-//! drift-gated by digest ([`replicas`]).
+//! drift-gated by digest ([`replicas`]). And it owns the
+//! facestate formats — `facestate-recipes/1` expression
+//! recipe tables over a `fac-panel-census/1` panel census,
+//! and `facestate-lipsync/1` baked per-line lip-sync assets
+//! with their deterministic player ([`facestate`]), held as
+//! shared-core so torogao and lumen bundle the one
+//! implementation independently.
 //!
 //! Port phase: RP1 brings the container reader and writer,
 //! the payload record layer, the JSON byte form, and the
@@ -25,6 +31,7 @@
 pub mod container;
 pub mod error;
 pub mod facecurves;
+pub mod facestate;
 pub mod fluid_shot;
 pub mod jsonfmt;
 pub mod limits;
@@ -48,6 +55,14 @@ pub use container::{
 };
 pub use error::{FormatResult, TorogaoError};
 pub use facecurves::{FACECURVES_FORMAT, FaceError, FaceReport, FaceResult, validate_facecurves};
+pub use facestate::{
+    BakedLine, BlinkDeclaration, BlinkRule, FacestateError, FacestateResult, LIPSYNC_FORMAT,
+    LineSequence, LipsyncAsset, LipsyncKey, LipsyncManifest, PANEL_CENSUS_FORMAT, PanelCensus,
+    PanelChannel, RECIPES_FORMAT, Recipe, RecipeProtocol, RecipeTable, ScalarChannel, VisemeAnchor,
+    apply_recipe, bake_line, blink_suppressed, canonical_json, census_from_glb, parse_baked_line,
+    parse_line_sequence, parse_panel_census, parse_recipe_table, player_load, player_sample, q6,
+    require_valid, value_sha256, verify_table,
+};
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
