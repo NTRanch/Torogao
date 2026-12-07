@@ -148,3 +148,15 @@ pub const COMPANION_COLLIDERS_MAX: usize = 4096;
 pub const COMPANION_BONES_PER_CHAIN_MAX: usize = 1024;
 /// Maximum bound lines in one lip-sync binding.
 pub const COMPANION_LINES_MAX: usize = 4096;
+
+// Keyform-grid companion bounds (T8/GAP-12, FORMATS.md).
+/// Maximum parameters in one keyform-grid document.
+pub const KEYFORM_PARAMETERS_MAX: usize = 512;
+/// Maximum grids in one keyform-grid document.
+pub const KEYFORM_GRIDS_MAX: usize = 1024;
+/// Maximum targets in one keyform-grid document.
+pub const KEYFORM_TARGETS_MAX: usize = 8192;
+/// Maximum keys on one grid axis.
+pub const KEYFORM_KEYS_PER_AXIS_MAX: usize = 64;
+/// Maximum binding index a grid or target may name.
+pub const KEYFORM_BINDING_INDEX_MAX: u64 = 1024;
