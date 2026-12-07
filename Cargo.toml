@@ -44,6 +44,7 @@ members = [
     "crates/torogao-secondary",
     "crates/torogao-session",
     "crates/torogao-struct",
+    "crates/torogao-toolbench",
     "crates/torogao-tui",
     "crates/torogao-tui-bakeoff-core",
     "crates/torogao-viseme",

@@ -10453,6 +10453,17 @@ name = "torogao-struct"
 version = "0.6.0"
 
 [[package]]
+name = "torogao-toolbench"
+version = "0.1.0"
+dependencies = [
+ "i-slint-backend-testing",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "torogao",
+]
+
+[[package]]
 name = "torogao-tui"
 version = "0.6.0"
 dependencies = [

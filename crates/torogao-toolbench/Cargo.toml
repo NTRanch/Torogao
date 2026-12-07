@@ -6,11 +6,11 @@ license = "BSD-2-Clause"
 rust-version = "1.85"
 description = "Torogao registry toolbench: one Slint hand surface over the torogao-cli tool registry (toolbox / conversion / scene faces) — every registered tool hand-drivable through forms generated from the registry's own input schemas, invoking the same registry::call_tool the CLI, MCP, and A2A faces delegate to. No second copy of any tool's parameters lives here (dual-usability rewrite #9, census surface T1)."
 
-# Standalone-workspace marker (the torogao-creator-ui
-# precedent): builds and gates on this lane's branch; a
-# merge-time integration patch adds it to the workspace
-# member list and drops this section.
-[workspace]
+# Root-workspace member since 2026-12-07 (integration lane
+# pax/toolbench-workspace-20261207): the standalone [workspace]
+# marker this crate carried at landing is dropped, exactly as
+# its landing note foresaw, and the crate is on the root
+# member list - root `cargo test` runs this crate's suite.
 
 [dependencies]
 # i-slint-backend-testing is a regular dependency (the
