@@ -1,8 +1,8 @@
 //! T8 (GAP-12) gates for `torogao-cubism-keyform-grid/1`.
 //!
 //! Validation half: the radium-live2d trial document (the CC0
-//! census of record, generated mechanically from the F3 packet
-//! + moc3 key pool) validates and reconciles; a small authored
+//! census of record, generated mechanically from the F3 packet +
+//! moc3 key pool) validates and reconciles; a small authored
 //! document validates; canonical bytes are a fixed point
 //! (twin-run determinism). Adversarial half: every planted
 //! control is refused by name — an unknown parameter, a
@@ -58,7 +58,10 @@ fn radium_trial_validates_and_reconciles() {
         .iter()
         .find(|grid| grid["dimensions"] == json!(2))
         .expect("one combined grid");
-    assert_eq!(combined["parameters"], json!(["ParamMouthForm", "ParamMouthOpenY"]));
+    assert_eq!(
+        combined["parameters"],
+        json!(["ParamMouthForm", "ParamMouthOpenY"])
+    );
     assert_eq!(combined["keyform_count"], json!(12));
 }
 

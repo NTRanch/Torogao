@@ -66,13 +66,13 @@ pub use clip_companions::{
     SecondaryReport, check_manifest_against_clip, resolve_lipsync_lines, validate_lipsync_binding,
     validate_pin_declaration, validate_secondary_sidecar, validate_segment_manifest,
 };
-pub use cubism_keyforms::{
-    KEYFORM_GRID_FORMAT, KeyformError, KeyformGridReport, KeyformResult, TARGET_KINDS,
-    validate_keyform_grid, validate_keyform_grid_document,
-};
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
     write_with_ext,
+};
+pub use cubism_keyforms::{
+    KEYFORM_GRID_FORMAT, KeyformError, KeyformGridReport, KeyformResult, TARGET_KINDS,
+    validate_keyform_grid, validate_keyform_grid_document,
 };
 pub use error::{FormatResult, TorogaoError};
 pub use facecurves::{FACECURVES_FORMAT, FaceError, FaceReport, FaceResult, validate_facecurves};

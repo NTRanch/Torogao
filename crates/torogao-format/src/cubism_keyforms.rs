@@ -124,7 +124,7 @@ fn parse_document(bytes: &[u8]) -> KeyformResult<Value> {
     })
 }
 
-fn root_object<'a>(doc: &'a Value) -> KeyformResult<&'a serde_json::Map<String, Value>> {
+fn root_object(doc: &Value) -> KeyformResult<&serde_json::Map<String, Value>> {
     doc.as_object().ok_or_else(|| {
         KeyformError::new(
             "TG-KEYGRID-NOT-OBJECT",
@@ -133,9 +133,15 @@ fn root_object<'a>(doc: &'a Value) -> KeyformResult<&'a serde_json::Map<String, 
     })
 }
 
-fn item_object<'a>(item: &'a Value, context: &str) -> KeyformResult<&'a serde_json::Map<String, Value>> {
+fn item_object<'a>(
+    item: &'a Value,
+    context: &str,
+) -> KeyformResult<&'a serde_json::Map<String, Value>> {
     item.as_object().ok_or_else(|| {
-        KeyformError::new("TG-KEYGRID-WRONG-TYPE", format!("{context} is not an object"))
+        KeyformError::new(
+            "TG-KEYGRID-WRONG-TYPE",
+            format!("{context} is not an object"),
+        )
     })
 }
 
@@ -342,7 +348,7 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
         }
         let min = required_number(item, "min", &context)?;
         let max = required_number(item, "max", &context)?;
-        if !(min < max) {
+        if min.partial_cmp(&max) != Some(std::cmp::Ordering::Less) {
             return Err(KeyformError::new(
                 "TG-KEYGRID-PARAMETER-RANGE",
                 format!("parameter {id:?} has min {min} not below max {max}"),
@@ -370,7 +376,10 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
     if grids_raw.len() > KEYFORM_GRIDS_MAX {
         return Err(KeyformError::new(
             "TG-KEYGRID-TOO-MANY-GRIDS",
-            format!("{} grids, over the {KEYFORM_GRIDS_MAX} limit", grids_raw.len()),
+            format!(
+                "{} grids, over the {KEYFORM_GRIDS_MAX} limit",
+                grids_raw.len()
+            ),
         ));
     }
     // (parameter id, keys) for every 1D grid, in document order.
@@ -417,7 +426,9 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
             if binding > KEYFORM_BINDING_INDEX_MAX {
                 return Err(KeyformError::new(
                     "TG-KEYGRID-BINDING-INDEX",
-                    format!("grid for parameter {parameter:?} names binding_index {binding}, over the {KEYFORM_BINDING_INDEX_MAX} limit"),
+                    format!(
+                        "grid for parameter {parameter:?} names binding_index {binding}, over the {KEYFORM_BINDING_INDEX_MAX} limit"
+                    ),
                 ));
             }
             if binding_indices.contains(&binding) {
@@ -438,7 +449,10 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
             if pair.len() != 2 {
                 return Err(KeyformError::new(
                     "TG-KEYGRID-DIMENSIONS",
-                    format!("{context} is 2D but names {} parameters, not two", pair.len()),
+                    format!(
+                        "{context} is 2D but names {} parameters, not two",
+                        pair.len()
+                    ),
                 ));
             }
             let mut ids = Vec::with_capacity(2);
@@ -482,14 +496,21 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
             _ => {
                 return Err(KeyformError::new(
                     "TG-KEYGRID-COMBINED",
-                    format!("{context} is 2D but does not declare combined: true; a 2D keyform grid is a combined-parameter grid"),
+                    format!(
+                        "{context} is 2D but does not declare combined: true; a 2D keyform grid is a combined-parameter grid"
+                    ),
                 ));
             }
         }
         let pair = required_array(item, "parameters")?;
         let mut ids = Vec::with_capacity(2);
         for member in pair {
-            ids.push(member.as_str().expect("validated as strings in pass one").to_string());
+            ids.push(
+                member
+                    .as_str()
+                    .expect("validated as strings in pass one")
+                    .to_string(),
+            );
         }
         if ids[0] == ids[1] {
             return Err(KeyformError::new(
@@ -501,7 +522,9 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
             if parameter_by_id(id).is_none() {
                 return Err(KeyformError::new(
                     "TG-KEYGRID-UNKNOWN-PARAMETER",
-                    format!("{context} assigns a grid to parameter {id:?}, which the document does not declare"),
+                    format!(
+                        "{context} assigns a grid to parameter {id:?}, which the document does not declare"
+                    ),
                 ));
             }
             if combined_members.contains(id) {
@@ -516,7 +539,10 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
         if axes_raw.len() != 2 {
             return Err(KeyformError::new(
                 "TG-KEYGRID-DIMENSIONS",
-                format!("{context} is 2D but carries {} axes, not two", axes_raw.len()),
+                format!(
+                    "{context} is 2D but carries {} axes, not two",
+                    axes_raw.len()
+                ),
             ));
         }
         let mut product = 1u64;
@@ -534,7 +560,12 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
                 ));
             }
             let declared = parameter_by_id(&axis_parameter).expect("checked above");
-            let keys = read_keys(axis, "keys", &format!("{context} axis {axis_index}"), declared)?;
+            let keys = read_keys(
+                axis,
+                "keys",
+                &format!("{context} axis {axis_index}"),
+                declared,
+            )?;
             let own = axes
                 .iter()
                 .find(|(id, _)| id == &axis_parameter)
@@ -581,7 +612,10 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
     if targets_raw.len() > KEYFORM_TARGETS_MAX {
         return Err(KeyformError::new(
             "TG-KEYGRID-TOO-MANY-TARGETS",
-            format!("{} targets, over the {KEYFORM_TARGETS_MAX} limit", targets_raw.len()),
+            format!(
+                "{} targets, over the {KEYFORM_TARGETS_MAX} limit",
+                targets_raw.len()
+            ),
         ));
     }
     let mut target_keyforms = 0usize;
@@ -591,12 +625,18 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
         let context = format!("target {index}");
         let item = item_object(item, &context)?;
         let kind = required_string(item, "kind", &context)?;
-        let kind_index = TARGET_KINDS.iter().position(|known| *known == kind).ok_or_else(|| {
-            KeyformError::new(
-                "TG-KEYGRID-TARGET-KIND",
-                format!("{context} kind {kind:?} is not one of {}", TARGET_KINDS.join(", ")),
-            )
-        })?;
+        let kind_index = TARGET_KINDS
+            .iter()
+            .position(|known| *known == kind)
+            .ok_or_else(|| {
+                KeyformError::new(
+                    "TG-KEYGRID-TARGET-KIND",
+                    format!(
+                        "{context} kind {kind:?} is not one of {}",
+                        TARGET_KINDS.join(", ")
+                    ),
+                )
+            })?;
         let id = required_string(item, "id", &context)?;
         let current = (kind.clone(), id.clone());
         if let Some(previous) = &previous_target {
@@ -621,7 +661,9 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
         if binding > KEYFORM_BINDING_INDEX_MAX {
             return Err(KeyformError::new(
                 "TG-KEYGRID-BINDING-INDEX",
-                format!("target {kind} {id:?} names keyform_binding_index {binding}, over the {KEYFORM_BINDING_INDEX_MAX} limit"),
+                format!(
+                    "target {kind} {id:?} names keyform_binding_index {binding}, over the {KEYFORM_BINDING_INDEX_MAX} limit"
+                ),
             ));
         }
         let count = required_count(item, "keyform_count", &context)?;
@@ -643,7 +685,9 @@ pub fn validate_keyform_grid_document(doc: &Value) -> KeyformResult<KeyformGridR
             if declared != computed {
                 return Err(KeyformError::new(
                     "TG-KEYGRID-CENSUS",
-                    format!("census {field} declares {declared} but the document carries {computed}"),
+                    format!(
+                        "census {field} declares {declared} but the document carries {computed}"
+                    ),
                 ));
             }
             Ok(())
@@ -730,12 +774,18 @@ fn read_keys(
     }
     let mut keys = Vec::with_capacity(raw.len());
     for value in raw {
-        let key = value.as_f64().filter(|number| number.is_finite()).ok_or_else(|| {
-            KeyformError::new(
-                "TG-KEYGRID-NUMBER",
-                format!("{context} axis for parameter {:?} carries a non-finite key", parameter.id),
-            )
-        })?;
+        let key = value
+            .as_f64()
+            .filter(|number| number.is_finite())
+            .ok_or_else(|| {
+                KeyformError::new(
+                    "TG-KEYGRID-NUMBER",
+                    format!(
+                        "{context} axis for parameter {:?} carries a non-finite key",
+                        parameter.id
+                    ),
+                )
+            })?;
         if key < parameter.min || key > parameter.max {
             return Err(KeyformError::new(
                 "TG-KEYGRID-KEY-RANGE",
