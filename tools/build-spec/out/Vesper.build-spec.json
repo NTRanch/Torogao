@@ -1,0 +1,1180 @@
+{
+ "format": "extraction-to-build-spec/1",
+ "spec_version": 1,
+ "subject": {
+  "name": "Vesper",
+  "source_title": "estate rig of record (MoonDeep / finish programme)",
+  "medium_class": "3d-mesh",
+  "origin_lane": "bindpose-proportions-t14",
+  "content_label": "sfw-study (spec carries names, counts and hashes only, no geometry or pixels)"
+ },
+ "provenance": {
+  "census_locator": "inputs/vesper_cured.glb",
+  "census_sha256": "041224dc8836d10212c07433b19e5855b89a262b541293098eb2e8774ad8e104",
+  "census_tool": "measure_glb.py (T14/GAP-18): GLB skin joints + POSITION/JOINTS_0/WEIGHTS_0 accessors, stdlib",
+  "entry_locator": "GLB skin 0, 54 joints",
+  "geometry_hash": "8284ed00005d5304a35d874bac9bd0be6fe0627349ac1e0c062d16120c71edbc"
+ },
+ "units": {
+  "native": "glTF metres, Y-up; ratios unit-free",
+  "evidence": "measured"
+ },
+ "proportions": {
+  "height_native": 1.679941,
+  "height_evidence": "measured",
+  "stations": [
+   {
+    "foundry_station": "pelvis_cap_z",
+    "ratio_to_height": 0.538922,
+    "evidence": "measured",
+    "source": "joint mixamorig:Hips world y=0.935536 (hips joint — pelvis/torso boundary)"
+   },
+   {
+    "foundry_station": "neck_z",
+    "ratio_to_height": 0.841318,
+    "evidence": "measured",
+    "source": "joint mixamorig:Neck world y=1.443542 (neck joint — torso_sections top)"
+   },
+   {
+    "foundry_station": "head_z",
+    "ratio_to_height": 0.88024,
+    "evidence": "measured",
+    "source": "joint mixamorig:Head world y=1.508929 (head joint — face.* reference frame origin)"
+   },
+   {
+    "foundry_station": "face.eye_z",
+    "ratio_to_height": 0.926946,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftEye,mixamorig:RightEye world y=1.587393 (eye joints, mean of L/R)"
+   },
+   {
+    "foundry_station": "arm.shoulder",
+    "ratio_to_height": 0.819162,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftArm world y=1.406322 (shoulder joint (character-left))"
+   },
+   {
+    "foundry_station": "arm.elbow",
+    "ratio_to_height": 0.657485,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftForeArm world y=1.134714 (elbow joint (character-left))"
+   },
+   {
+    "foundry_station": "arm.wrist",
+    "ratio_to_height": 0.507784,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftHand world y=0.883226 (wrist joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.hip",
+    "ratio_to_height": 0.511976,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftUpLeg world y=0.890268 (hip/leg joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.knee",
+    "ratio_to_height": 0.266467,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftLeg world y=0.477827 (knee joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.ankle",
+    "ratio_to_height": 0.038922,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftFoot world y=0.095565 (ankle joint (character-left))"
+   }
+  ]
+ },
+ "part_inventory": [
+  {
+   "part_id": "part:54:Vesper_Body",
+   "kind": "body",
+   "source_materials": [
+    "Vesper_Body"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 54,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:55:Vesper_Hair",
+   "kind": "body",
+   "source_materials": [
+    "Vesper_Hair"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 55,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:56:Vesper_Outfit",
+   "kind": "body",
+   "source_materials": [
+    "Vesper_Outfit"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 56,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:57:Vesper_OutfitEnd",
+   "kind": "body",
+   "source_materials": [
+    "Vesper_OutfitEnd"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 57,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  }
+ ],
+ "anchors": [
+  {
+   "anchor_id": "bone:0:mixamorig:Hips",
+   "source_bone": "mixamorig:Hips",
+   "position_native": [
+    0.0,
+    0.935536,
+    0.0
+   ],
+   "parent_anchor": null,
+   "kind": "root"
+  },
+  {
+   "anchor_id": "bone:1:mixamorig:LeftUpLeg",
+   "source_bone": "mixamorig:LeftUpLeg",
+   "position_native": [
+    0.08712,
+    0.890268,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:2:mixamorig:LeftLeg",
+   "source_bone": "mixamorig:LeftLeg",
+   "position_native": [
+    0.09504,
+    0.477827,
+    -0.0
+   ],
+   "parent_anchor": "bone:1:mixamorig:LeftUpLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:3:mixamorig:LeftFoot",
+   "source_bone": "mixamorig:LeftFoot",
+   "position_native": [
+    0.099,
+    0.095565,
+    -0.00396
+   ],
+   "parent_anchor": "bone:2:mixamorig:LeftLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:4:mixamorig:LeftToeBase",
+   "source_bone": "mixamorig:LeftToeBase",
+   "position_native": [
+    0.099,
+    0.040238,
+    0.05445
+   ],
+   "parent_anchor": "bone:3:mixamorig:LeftFoot",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:5:mixamorig:RightUpLeg",
+   "source_bone": "mixamorig:RightUpLeg",
+   "position_native": [
+    -0.08712,
+    0.890268,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:6:mixamorig:RightLeg",
+   "source_bone": "mixamorig:RightLeg",
+   "position_native": [
+    -0.09504,
+    0.477827,
+    -0.0
+   ],
+   "parent_anchor": "bone:5:mixamorig:RightUpLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:7:mixamorig:RightFoot",
+   "source_bone": "mixamorig:RightFoot",
+   "position_native": [
+    -0.099,
+    0.095565,
+    -0.00396
+   ],
+   "parent_anchor": "bone:6:mixamorig:RightLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:8:mixamorig:RightToeBase",
+   "source_bone": "mixamorig:RightToeBase",
+   "position_native": [
+    -0.099,
+    0.040238,
+    0.05445
+   ],
+   "parent_anchor": "bone:7:mixamorig:RightFoot",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:9:mixamorig:Spine",
+   "source_bone": "mixamorig:Spine",
+   "position_native": [
+    0.0,
+    1.010982,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:10:mixamorig:Spine1",
+   "source_bone": "mixamorig:Spine1",
+   "position_native": [
+    0.0,
+    1.111577,
+    0.0
+   ],
+   "parent_anchor": "bone:9:mixamorig:Spine",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:11:mixamorig:Spine2",
+   "source_bone": "mixamorig:Spine2",
+   "position_native": [
+    0.0,
+    1.232292,
+    0.0
+   ],
+   "parent_anchor": "bone:10:mixamorig:Spine1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:12:mixamorig:LeftShoulder",
+   "source_bone": "mixamorig:LeftShoulder",
+   "position_native": [
+    0.17028,
+    1.406321,
+    0.0
+   ],
+   "parent_anchor": "bone:11:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:13:mixamorig:LeftArm",
+   "source_bone": "mixamorig:LeftArm",
+   "position_native": [
+    0.31284,
+    1.406322,
+    0.0
+   ],
+   "parent_anchor": "bone:12:mixamorig:LeftShoulder",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:14:mixamorig:LeftForeArm",
+   "source_bone": "mixamorig:LeftForeArm",
+   "position_native": [
+    0.24354,
+    1.134714,
+    -0.00495
+   ],
+   "parent_anchor": "bone:13:mixamorig:LeftArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:15:mixamorig:LeftHand",
+   "source_bone": "mixamorig:LeftHand",
+   "position_native": [
+    0.27324,
+    0.883226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:14:mixamorig:LeftForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:16:mixamorig:LeftHandIndex1",
+   "source_bone": "mixamorig:LeftHandIndex1",
+   "position_native": [
+    0.30024,
+    0.801226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:15:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:17:mixamorig:LeftHandIndex2",
+   "source_bone": "mixamorig:LeftHandIndex2",
+   "position_native": [
+    0.304412,
+    0.759509,
+    -0.005417
+   ],
+   "parent_anchor": "bone:16:mixamorig:LeftHandIndex1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:18:mixamorig:LeftHandIndex3",
+   "source_bone": "mixamorig:LeftHandIndex3",
+   "position_native": [
+    0.307193,
+    0.731882,
+    -0.001812
+   ],
+   "parent_anchor": "bone:17:mixamorig:LeftHandIndex2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:19:mixamorig:LeftHandMiddle1",
+   "source_bone": "mixamorig:LeftHandMiddle1",
+   "position_native": [
+    0.28224,
+    0.797226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:15:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:20:mixamorig:LeftHandMiddle2",
+   "source_bone": "mixamorig:LeftHandMiddle2",
+   "position_native": [
+    0.283158,
+    0.751293,
+    -0.005623
+   ],
+   "parent_anchor": "bone:19:mixamorig:LeftHandMiddle1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:21:mixamorig:LeftHandMiddle3",
+   "source_bone": "mixamorig:LeftHandMiddle3",
+   "position_native": [
+    0.283778,
+    0.720521,
+    -0.00192
+   ],
+   "parent_anchor": "bone:20:mixamorig:LeftHandMiddle2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:22:mixamorig:LeftHandPinky1",
+   "source_bone": "mixamorig:LeftHandPinky1",
+   "position_native": [
+    0.24724,
+    0.807226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:15:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:23:mixamorig:LeftHandPinky2",
+   "source_bone": "mixamorig:LeftHandPinky2",
+   "position_native": [
+    0.24203,
+    0.774666,
+    -0.006618
+   ],
+   "parent_anchor": "bone:22:mixamorig:LeftHandPinky1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:24:mixamorig:LeftHandPinky3",
+   "source_bone": "mixamorig:LeftHandPinky3",
+   "position_native": [
+    0.238715,
+    0.754054,
+    -0.004345
+   ],
+   "parent_anchor": "bone:23:mixamorig:LeftHandPinky2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:25:mixamorig:LeftHandRing1",
+   "source_bone": "mixamorig:LeftHandRing1",
+   "position_native": [
+    0.26424,
+    0.800226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:15:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:26:mixamorig:LeftHandRing2",
+   "source_bone": "mixamorig:LeftHandRing2",
+   "position_native": [
+    0.261668,
+    0.757357,
+    -0.005777
+   ],
+   "parent_anchor": "bone:25:mixamorig:LeftHandRing1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:27:mixamorig:LeftHandRing3",
+   "source_bone": "mixamorig:LeftHandRing3",
+   "position_native": [
+    0.259933,
+    0.728616,
+    -0.002318
+   ],
+   "parent_anchor": "bone:26:mixamorig:LeftHandRing2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:28:mixamorig:LeftHandThumb1",
+   "source_bone": "mixamorig:LeftHandThumb1",
+   "position_native": [
+    0.30324,
+    0.828226,
+    0.00408
+   ],
+   "parent_anchor": "bone:15:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:29:mixamorig:LeftHandThumb2",
+   "source_bone": "mixamorig:LeftHandThumb2",
+   "position_native": [
+    0.323069,
+    0.805874,
+    0.020303
+   ],
+   "parent_anchor": "bone:28:mixamorig:LeftHandThumb1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:30:mixamorig:LeftHandThumb3",
+   "source_bone": "mixamorig:LeftHandThumb3",
+   "position_native": [
+    0.338232,
+    0.789688,
+    0.033872
+   ],
+   "parent_anchor": "bone:29:mixamorig:LeftHandThumb2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:31:mixamorig:Neck",
+   "source_bone": "mixamorig:Neck",
+   "position_native": [
+    0.0,
+    1.443542,
+    0.0
+   ],
+   "parent_anchor": "bone:11:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:32:mixamorig:Head",
+   "source_bone": "mixamorig:Head",
+   "position_native": [
+    0.0,
+    1.508929,
+    0.0
+   ],
+   "parent_anchor": "bone:31:mixamorig:Neck",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:33:mixamorig:LeftEye",
+   "source_bone": "mixamorig:LeftEye",
+   "position_native": [
+    0.032175,
+    1.587393,
+    0.040986
+   ],
+   "parent_anchor": "bone:32:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:34:mixamorig:RightEye",
+   "source_bone": "mixamorig:RightEye",
+   "position_native": [
+    -0.032175,
+    1.587393,
+    0.040986
+   ],
+   "parent_anchor": "bone:32:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:35:mixamorig:RightShoulder",
+   "source_bone": "mixamorig:RightShoulder",
+   "position_native": [
+    -0.17028,
+    1.406321,
+    0.0
+   ],
+   "parent_anchor": "bone:11:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:36:mixamorig:RightArm",
+   "source_bone": "mixamorig:RightArm",
+   "position_native": [
+    -0.31284,
+    1.406322,
+    0.0
+   ],
+   "parent_anchor": "bone:35:mixamorig:RightShoulder",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:37:mixamorig:RightForeArm",
+   "source_bone": "mixamorig:RightForeArm",
+   "position_native": [
+    -0.24354,
+    1.134714,
+    -0.00495
+   ],
+   "parent_anchor": "bone:36:mixamorig:RightArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:38:mixamorig:RightHand",
+   "source_bone": "mixamorig:RightHand",
+   "position_native": [
+    -0.27324,
+    0.883226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:37:mixamorig:RightForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:39:mixamorig:RightHandIndex1",
+   "source_bone": "mixamorig:RightHandIndex1",
+   "position_native": [
+    -0.30024,
+    0.801226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:38:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:40:mixamorig:RightHandIndex2",
+   "source_bone": "mixamorig:RightHandIndex2",
+   "position_native": [
+    -0.304412,
+    0.759509,
+    -0.005417
+   ],
+   "parent_anchor": "bone:39:mixamorig:RightHandIndex1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:41:mixamorig:RightHandIndex3",
+   "source_bone": "mixamorig:RightHandIndex3",
+   "position_native": [
+    -0.307193,
+    0.731882,
+    -0.001812
+   ],
+   "parent_anchor": "bone:40:mixamorig:RightHandIndex2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:42:mixamorig:RightHandMiddle1",
+   "source_bone": "mixamorig:RightHandMiddle1",
+   "position_native": [
+    -0.28224,
+    0.797226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:38:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:43:mixamorig:RightHandMiddle2",
+   "source_bone": "mixamorig:RightHandMiddle2",
+   "position_native": [
+    -0.283158,
+    0.751293,
+    -0.005623
+   ],
+   "parent_anchor": "bone:42:mixamorig:RightHandMiddle1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:44:mixamorig:RightHandMiddle3",
+   "source_bone": "mixamorig:RightHandMiddle3",
+   "position_native": [
+    -0.283778,
+    0.720521,
+    -0.00192
+   ],
+   "parent_anchor": "bone:43:mixamorig:RightHandMiddle2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:45:mixamorig:RightHandPinky1",
+   "source_bone": "mixamorig:RightHandPinky1",
+   "position_native": [
+    -0.24724,
+    0.807226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:38:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:46:mixamorig:RightHandPinky2",
+   "source_bone": "mixamorig:RightHandPinky2",
+   "position_native": [
+    -0.24203,
+    0.774666,
+    -0.006618
+   ],
+   "parent_anchor": "bone:45:mixamorig:RightHandPinky1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:47:mixamorig:RightHandPinky3",
+   "source_bone": "mixamorig:RightHandPinky3",
+   "position_native": [
+    -0.238715,
+    0.754054,
+    -0.004345
+   ],
+   "parent_anchor": "bone:46:mixamorig:RightHandPinky2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:48:mixamorig:RightHandRing1",
+   "source_bone": "mixamorig:RightHandRing1",
+   "position_native": [
+    -0.26424,
+    0.800226,
+    -0.00792
+   ],
+   "parent_anchor": "bone:38:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:49:mixamorig:RightHandRing2",
+   "source_bone": "mixamorig:RightHandRing2",
+   "position_native": [
+    -0.261668,
+    0.757357,
+    -0.005777
+   ],
+   "parent_anchor": "bone:48:mixamorig:RightHandRing1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:50:mixamorig:RightHandRing3",
+   "source_bone": "mixamorig:RightHandRing3",
+   "position_native": [
+    -0.259933,
+    0.728616,
+    -0.002318
+   ],
+   "parent_anchor": "bone:49:mixamorig:RightHandRing2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:51:mixamorig:RightHandThumb1",
+   "source_bone": "mixamorig:RightHandThumb1",
+   "position_native": [
+    -0.30324,
+    0.828226,
+    0.00408
+   ],
+   "parent_anchor": "bone:38:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:52:mixamorig:RightHandThumb2",
+   "source_bone": "mixamorig:RightHandThumb2",
+   "position_native": [
+    -0.323069,
+    0.805874,
+    0.020303
+   ],
+   "parent_anchor": "bone:51:mixamorig:RightHandThumb1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:53:mixamorig:RightHandThumb3",
+   "source_bone": "mixamorig:RightHandThumb3",
+   "position_native": [
+    -0.338232,
+    0.789688,
+    0.033872
+   ],
+   "parent_anchor": "bone:52:mixamorig:RightHandThumb2",
+   "kind": "joint"
+  }
+ ],
+ "palette_materials": [
+  {
+   "material_id": "mat:0:ExportVC",
+   "source_name": "ExportVC",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": true
+  },
+  {
+   "material_id": "mat:1:Hair",
+   "source_name": "Hair",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.010022825561463833,
+    0.007194409146904945,
+    0.00854038167744875,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  }
+ ],
+ "face_panel": {
+  "morph_count": 36,
+  "evidence": "measured",
+  "fac_names_carried": [
+   "Fac_Ebr_Angry",
+   "Fac_Ebr_Down",
+   "Fac_Ebr_Relax",
+   "Fac_Ebr_Sad",
+   "Fac_Ebr_Up",
+   "Fac_Eye_Angry",
+   "Fac_Eye_Close",
+   "Fac_Eye_HalfClose",
+   "Fac_Eye_L_Open",
+   "Fac_Eye_L_Wink",
+   "Fac_Eye_LowlidUp",
+   "Fac_Eye_MidDown",
+   "Fac_Eye_MidUp",
+   "Fac_Eye_R_Open",
+   "Fac_Eye_R_Wink",
+   "Fac_Eye_Sad",
+   "Fac_Mth_Aa",
+   "Fac_Mth_Ee",
+   "Fac_Mth_Ii",
+   "Fac_Mth_L_Down",
+   "Fac_Mth_L_In",
+   "Fac_Mth_L_Out",
+   "Fac_Mth_L_Up",
+   "Fac_Mth_Laugh",
+   "Fac_Mth_Oo",
+   "Fac_Mth_Open",
+   "Fac_Mth_R_Down",
+   "Fac_Mth_R_In",
+   "Fac_Mth_R_Out",
+   "Fac_Mth_R_Up",
+   "Fac_Mth_Shout",
+   "Fac_Mth_Smile",
+   "Fac_Mth_Talk",
+   "Fac_Mth_Triangle",
+   "Fac_Mth_Uu",
+   "Fac_Pupil_Heart"
+  ]
+ },
+ "separation_plan": {
+  "body_parts": [
+   "part:54:Vesper_Body",
+   "part:55:Vesper_Hair",
+   "part:56:Vesper_Outfit",
+   "part:57:Vesper_OutfitEnd"
+  ],
+  "garment_parts": [],
+  "hair_parts": [],
+  "method": "T14 proportion pass only: parts are the GLB meshes, separation not re-derived in this lane",
+  "evidence": "derived"
+ },
+ "physics_summary": {
+  "rigid_body_count": 0,
+  "evidence": "measured"
+ },
+ "bindpose_proportions": {
+  "derived_from": "bindpose-translations",
+  "evidence": "derived",
+  "method": "segment length = euclidean distance between a joint's and its parent joint's world bindpose translations (node hierarchy composed from the GLB itself); head unit = assembled height (world POSITION span) minus the head joint's world height above ground",
+  "assembled_height_native": 1.679941,
+  "ground_native_y": 0.030179,
+  "head_bone": "mixamorig:Head",
+  "head_unit_native": 0.201191,
+  "head_unit_ratio": 0.11976,
+  "total_head_units": 8.349999,
+  "segments": [
+   {
+    "bone": "mixamorig:LeftUpLeg",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.098179,
+    "ratio_to_height": 0.058442
+   },
+   {
+    "bone": "mixamorig:LeftLeg",
+    "parent": "mixamorig:LeftUpLeg",
+    "length_native": 0.412517,
+    "ratio_to_height": 0.245554
+   },
+   {
+    "bone": "mixamorig:LeftFoot",
+    "parent": "mixamorig:LeftLeg",
+    "length_native": 0.382303,
+    "ratio_to_height": 0.227569
+   },
+   {
+    "bone": "mixamorig:LeftToeBase",
+    "parent": "mixamorig:LeftFoot",
+    "length_native": 0.080454,
+    "ratio_to_height": 0.047891
+   },
+   {
+    "bone": "mixamorig:RightUpLeg",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.098179,
+    "ratio_to_height": 0.058442
+   },
+   {
+    "bone": "mixamorig:RightLeg",
+    "parent": "mixamorig:RightUpLeg",
+    "length_native": 0.412517,
+    "ratio_to_height": 0.245554
+   },
+   {
+    "bone": "mixamorig:RightFoot",
+    "parent": "mixamorig:RightLeg",
+    "length_native": 0.382303,
+    "ratio_to_height": 0.227569
+   },
+   {
+    "bone": "mixamorig:RightToeBase",
+    "parent": "mixamorig:RightFoot",
+    "length_native": 0.080454,
+    "ratio_to_height": 0.047891
+   },
+   {
+    "bone": "mixamorig:Spine",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.075446,
+    "ratio_to_height": 0.04491
+   },
+   {
+    "bone": "mixamorig:Spine1",
+    "parent": "mixamorig:Spine",
+    "length_native": 0.100595,
+    "ratio_to_height": 0.05988
+   },
+   {
+    "bone": "mixamorig:Spine2",
+    "parent": "mixamorig:Spine1",
+    "length_native": 0.120714,
+    "ratio_to_height": 0.071856
+   },
+   {
+    "bone": "mixamorig:LeftShoulder",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.243478,
+    "ratio_to_height": 0.144933
+   },
+   {
+    "bone": "mixamorig:LeftArm",
+    "parent": "mixamorig:LeftShoulder",
+    "length_native": 0.14256,
+    "ratio_to_height": 0.08486
+   },
+   {
+    "bone": "mixamorig:LeftForeArm",
+    "parent": "mixamorig:LeftArm",
+    "length_native": 0.280352,
+    "ratio_to_height": 0.166882
+   },
+   {
+    "bone": "mixamorig:LeftHand",
+    "parent": "mixamorig:LeftForeArm",
+    "length_native": 0.253253,
+    "ratio_to_height": 0.150751
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.086331,
+    "ratio_to_height": 0.051389
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex2",
+    "parent": "mixamorig:LeftHandIndex1",
+    "length_native": 0.042,
+    "ratio_to_height": 0.025001
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex3",
+    "parent": "mixamorig:LeftHandIndex2",
+    "length_native": 0.028,
+    "ratio_to_height": 0.016667
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.08647,
+    "ratio_to_height": 0.051472
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle2",
+    "parent": "mixamorig:LeftHandMiddle1",
+    "length_native": 0.046,
+    "ratio_to_height": 0.027382
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle3",
+    "parent": "mixamorig:LeftHandMiddle2",
+    "length_native": 0.031,
+    "ratio_to_height": 0.018453
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.080324,
+    "ratio_to_height": 0.047814
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky2",
+    "parent": "mixamorig:LeftHandPinky1",
+    "length_native": 0.033,
+    "ratio_to_height": 0.019644
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky3",
+    "parent": "mixamorig:LeftHandPinky2",
+    "length_native": 0.021,
+    "ratio_to_height": 0.0125
+   },
+   {
+    "bone": "mixamorig:LeftHandRing1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.083487,
+    "ratio_to_height": 0.049696
+   },
+   {
+    "bone": "mixamorig:LeftHandRing2",
+    "parent": "mixamorig:LeftHandRing1",
+    "length_native": 0.043,
+    "ratio_to_height": 0.025596
+   },
+   {
+    "bone": "mixamorig:LeftHandRing3",
+    "parent": "mixamorig:LeftHandRing2",
+    "length_native": 0.029,
+    "ratio_to_height": 0.017263
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.063789,
+    "ratio_to_height": 0.037971
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb2",
+    "parent": "mixamorig:LeftHandThumb1",
+    "length_native": 0.034,
+    "ratio_to_height": 0.020239
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb3",
+    "parent": "mixamorig:LeftHandThumb2",
+    "length_native": 0.026,
+    "ratio_to_height": 0.015477
+   },
+   {
+    "bone": "mixamorig:Neck",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.21125,
+    "ratio_to_height": 0.125748
+   },
+   {
+    "bone": "mixamorig:Head",
+    "parent": "mixamorig:Neck",
+    "length_native": 0.065387,
+    "ratio_to_height": 0.038922
+   },
+   {
+    "bone": "mixamorig:LeftEye",
+    "parent": "mixamorig:Head",
+    "length_native": 0.09419,
+    "ratio_to_height": 0.056067
+   },
+   {
+    "bone": "mixamorig:RightEye",
+    "parent": "mixamorig:Head",
+    "length_native": 0.09419,
+    "ratio_to_height": 0.056067
+   },
+   {
+    "bone": "mixamorig:RightShoulder",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.243478,
+    "ratio_to_height": 0.144933
+   },
+   {
+    "bone": "mixamorig:RightArm",
+    "parent": "mixamorig:RightShoulder",
+    "length_native": 0.14256,
+    "ratio_to_height": 0.08486
+   },
+   {
+    "bone": "mixamorig:RightForeArm",
+    "parent": "mixamorig:RightArm",
+    "length_native": 0.280352,
+    "ratio_to_height": 0.166882
+   },
+   {
+    "bone": "mixamorig:RightHand",
+    "parent": "mixamorig:RightForeArm",
+    "length_native": 0.253253,
+    "ratio_to_height": 0.150751
+   },
+   {
+    "bone": "mixamorig:RightHandIndex1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.086331,
+    "ratio_to_height": 0.051389
+   },
+   {
+    "bone": "mixamorig:RightHandIndex2",
+    "parent": "mixamorig:RightHandIndex1",
+    "length_native": 0.042,
+    "ratio_to_height": 0.025001
+   },
+   {
+    "bone": "mixamorig:RightHandIndex3",
+    "parent": "mixamorig:RightHandIndex2",
+    "length_native": 0.028,
+    "ratio_to_height": 0.016667
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.08647,
+    "ratio_to_height": 0.051472
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle2",
+    "parent": "mixamorig:RightHandMiddle1",
+    "length_native": 0.046,
+    "ratio_to_height": 0.027382
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle3",
+    "parent": "mixamorig:RightHandMiddle2",
+    "length_native": 0.031,
+    "ratio_to_height": 0.018453
+   },
+   {
+    "bone": "mixamorig:RightHandPinky1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.080324,
+    "ratio_to_height": 0.047814
+   },
+   {
+    "bone": "mixamorig:RightHandPinky2",
+    "parent": "mixamorig:RightHandPinky1",
+    "length_native": 0.033,
+    "ratio_to_height": 0.019644
+   },
+   {
+    "bone": "mixamorig:RightHandPinky3",
+    "parent": "mixamorig:RightHandPinky2",
+    "length_native": 0.021,
+    "ratio_to_height": 0.0125
+   },
+   {
+    "bone": "mixamorig:RightHandRing1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.083487,
+    "ratio_to_height": 0.049696
+   },
+   {
+    "bone": "mixamorig:RightHandRing2",
+    "parent": "mixamorig:RightHandRing1",
+    "length_native": 0.043,
+    "ratio_to_height": 0.025596
+   },
+   {
+    "bone": "mixamorig:RightHandRing3",
+    "parent": "mixamorig:RightHandRing2",
+    "length_native": 0.029,
+    "ratio_to_height": 0.017263
+   },
+   {
+    "bone": "mixamorig:RightHandThumb1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.063789,
+    "ratio_to_height": 0.037971
+   },
+   {
+    "bone": "mixamorig:RightHandThumb2",
+    "parent": "mixamorig:RightHandThumb1",
+    "length_native": 0.034,
+    "ratio_to_height": 0.020239
+   },
+   {
+    "bone": "mixamorig:RightHandThumb3",
+    "parent": "mixamorig:RightHandThumb2",
+    "length_native": 0.026,
+    "ratio_to_height": 0.015477
+   }
+  ]
+ },
+ "corrective_budget": {
+  "method": "layer-name-census/1",
+  "evidence": "derived",
+  "base_bone_count": 54,
+  "corrective_bone_count": 0,
+  "corrective_bones": [],
+  "base_shape_count": 36,
+  "corrective_shape_count": 0,
+  "corrective_shapes": [],
+  "total_bone_count": 54,
+  "total_shape_count": 36
+ },
+ "variation_carrier": {
+  "carrier": "panel",
+  "budget_unit": "channels",
+  "budget_count": 36,
+  "evidence": "derived",
+  "method": "the GLB's morph inventory is the Fac_ face panel; variation is carried as panel channels, not runtime sliders"
+ },
+ "gaps": [
+  {
+   "field": "per-part vertex counts",
+   "gap": "not carried by this proportion pass; part surface counts recorded as 0 in part_inventory"
+  }
+ ],
+ "hash_binding": {
+  "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, UTF-8) of the instance minus hash_binding (W-5 style)",
+  "spec_hash": "9f666deae65ba218199f4de609fc78e6991b27b8ef8ad69f3c94462e709deebb"
+ }
+}
