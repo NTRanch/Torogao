@@ -9,10 +9,10 @@
 //! `torogao-motion-clip/2` document through
 //! `torogao_format::motion_clip::freeze_document` (the freeze hash
 //! + validation machinery `motion-clip-check` enforces) and writes
-//! the frozen document, in the estate D-JSON form, to the output
-//! path. The frozen document validates under `motion-clip-check`;
-//! altering any key after the freeze refuses with
-//! TG-CLIP-FREEZE-MISMATCH.
+//!   the frozen document, in the estate D-JSON form, to the output
+//!   path. The frozen document validates under `motion-clip-check`;
+//!   altering any key after the freeze refuses with
+//!   TG-CLIP-FREEZE-MISMATCH.
 //!
 //! Usage:
 //!   motion-clip-freeze <compiler> <band> <input> <output>
