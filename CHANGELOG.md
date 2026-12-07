@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **visual-evaluator-core: evaluator landing** — the
+  visual-evaluator shared core (Owner commission +
+  landing ruling, 2026-12-07) lands in torogao-land as
+  the workspace crate `visual-evaluator-core`: 11
+  deterministic standard-conformance checks over
+  `eval-input/1` measured-fact documents, emitting
+  `verdict-pack/1` packs; the look verdict is never
+  carried. Sources byte-identical to the crate of
+  record (visual-evaluator programme,
+  `~/workspace/visual-evaluator-20261207/core/`); lumen
+  bundles the same surface as `lumen-veval`. The
+  verdict-pack golden suite in
+  `crates/visual-evaluator-core/tests/` gates drift
+  between the bundles over banked + control fixtures.
+  Record: visual-evaluator-20261207/DESIGN.md +
+  landing section. Branch `pax/veval-landing-20261207`.
+
 - **torogao-format: facestate home** — the F4 facestate
   authoring layer (character-method census follow-on 4)
   ported into `torogao-format` as the shared-core
