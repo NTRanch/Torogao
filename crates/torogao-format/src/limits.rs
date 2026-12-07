@@ -123,3 +123,19 @@ pub const FACESTATE_ANCHORS_PER_LINE_MAX: usize = 4096;
 pub const FACESTATE_KEYS_PER_LINE_MAX: usize = 36_000;
 /// Maximum channels on one baked lip-sync line.
 pub const FACESTATE_LINE_CHANNELS_MAX: usize = 512;
+
+// Companion-document bounds (T2/GAP-03..06, FORMATS.md).
+/// Maximum name / field length in a companion document, in bytes.
+pub const COMPANION_NAME_BYTES_MAX: usize = 128;
+/// Maximum segments in one segment manifest.
+pub const COMPANION_SEGMENTS_MAX: usize = 256;
+/// Maximum anchors in one pin declaration record.
+pub const COMPANION_ANCHORS_MAX: usize = 256;
+/// Maximum secondary-motion components in one sidecar.
+pub const COMPANION_COMPONENTS_MAX: usize = 1024;
+/// Maximum colliders in one secondary-motion sidecar.
+pub const COMPANION_COLLIDERS_MAX: usize = 4096;
+/// Maximum bones in one component's bone chain.
+pub const COMPANION_BONES_PER_CHAIN_MAX: usize = 1024;
+/// Maximum bound lines in one lip-sync binding.
+pub const COMPANION_LINES_MAX: usize = 4096;

@@ -33,6 +33,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod clip_companions;
 pub mod container;
 pub mod error;
 pub mod facecurves;
@@ -58,6 +59,12 @@ pub mod validate;
 pub mod value;
 pub mod vat;
 
+pub use clip_companions::{
+    CompanionError, CompanionResult, LIPSYNC_BINDING_FORMAT, LipsyncReport, ManifestReport,
+    PIN_DECLARATION_FORMAT, PinReport, SECONDARY_MOTION_FORMAT, SEGMENT_MANIFEST_FORMAT,
+    SecondaryReport, check_manifest_against_clip, resolve_lipsync_lines, validate_lipsync_binding,
+    validate_pin_declaration, validate_secondary_sidecar, validate_segment_manifest,
+};
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
     write_with_ext,

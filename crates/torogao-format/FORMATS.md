@@ -298,12 +298,12 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   `TG-CLIP-EXPOSURE-*` code on both surfaces. A document
   without the section is the pre-wiring shape and validates
   and evaluates exactly as before.
-- `events` (optional; **PROPOSAL — amendment proposed
-  2026-12-04, Pure Onyx audit lane B5; NOT adopted. Format
-  adoption is an Owner act; this bullet describes the
-  proposal exactly as implemented and gated on the
-  proposal branch, and the `/2` meaning of record is
-  unchanged until the Owner adopts it**): the event lane —
+- `events` (optional; **ADOPTED 2026-12-07 — proposed
+  2026-12-04, Pure Onyx audit lane B5; adopted by Owner
+  commission of the Character Capability Build-Out
+  programme, tranche T2 / GAP-02 (Matt, 2026-12-07). The
+  lane's semantics are exactly the proposed ones; adoption
+  changes its status, not its meaning**): the event lane —
   timed named events on the clip timeline (module
   `motion_clip_events.rs`). 0–4096 events, each
   `{frame, name, payload?}`: `frame` an integer inside
@@ -381,8 +381,10 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   layer is a chain of named points, not a skinning
   model: blended-weight surface reconstruction is a
   different artefact and is not claimed.
-- Evaluator hitstop clock (**PROPOSAL, same lane and
-  status as the `events` bullet above**): the evaluator
+- Evaluator hitstop clock (**PROPOSAL, same lane as
+  the `events` bullet above; the 2026-12-07 adoption
+  covers the event lane only — hitstop remains a
+  proposal**): the evaluator
   accepts an OPT-IN hitstop schedule
   (`HitstopSchedule` / `HitstopWindow` in
   `motion_clip_eval.rs`) — windows stated in session time
@@ -471,8 +473,9 @@ Freeze hashes (compiler `torogao-format motion_clip h0
   face02 → face01 → face02; Decision 23, 2026-11-30):
   `8b78b59305578f23e26a3d9ac87e92c5e82af2f59bfaa626a0cd3a11604d4513`
 
-Proposal golden (lane B5, 2026-12-04; pins the PROPOSAL
-above, not the adopted format): `events` (one joint
+Adopted golden (lane B5, 2026-12-04; proposed as a
+proposal golden, adopted with the lane 2026-12-07):
+`events` (one joint
 channel plus the eight-name fixture event lane;
 source / frozen / canonical forms committed beside the
 goldens above, gated by `tests/motion_clip_events.rs`):
@@ -927,3 +930,139 @@ act, like every entry here. The `/1` meaning above
 never changes. A PNG16 encoding of the same texels
 existed in the trial bake as an alternate form; it is
 not part of `/1` (no consumer needs it yet).
+## torogao-segment-manifest/1 — the segment chain above the clip
+
+Status: **adopted 2026-12-07** (Character Capability
+Build-Out T2, GAP-03; standards study MOTION S-M1/S-M2).
+
+Staged scenes are code-played segment chains, and clip
+duration is not a length channel — so the chain lives in
+this companion document, NOT in a clip channel. Owner of
+record: `torogao-format` (`src/clip_companions.rs`:
+`validate_segment_manifest`, `check_manifest_against_clip`).
+
+A manifest is one canonical JSON document:
+
+- `format`: the string `torogao-segment-manifest/1`.
+- `name`: the manifest's name. `clip`: the name of the clip
+  the manifest sequences.
+- `entry` (optional): the segment playback starts from;
+  defaults to the first segment. A name the manifest does
+  not declare refuses (`TG-SEGMAN-ENTRY`).
+- `segments`: 1–256 segments; **array order is chain
+  order**. Each segment is `{name, clip, loop_mode,
+  state_carrier?, sync_events?, jump_to?}`: a name unique
+  in the manifest (a duplicate refuses,
+  `TG-SEGMAN-DUP-SEGMENT`); the clip that segment plays;
+  `loop_mode` from the closed vocabulary `once`, `loop`,
+  `ping_pong` — looping is a playback property declared
+  here, never a clip flag (anything else refuses,
+  `TG-SEGMAN-LOOP-MODE`); `state_carrier`, when true,
+  declares the segment a state carrier (the 0.0 s
+  state-animation semantics: it declares a state and plays
+  no time, so its `loop_mode` must be `once` —
+  `TG-SEGMAN-STATE-CARRIER`); `sync_events`, the clip event
+  names the segment synchronises on; and `jump_to`, the
+  name of another segment of the same manifest — an
+  unknown target is refused by name
+  (`TG-SEGMAN-JUMP-TARGET`). The cross-document check
+  (`check_manifest_against_clip`) additionally refuses a
+  `sync_events` name the clip's event track does not
+  declare, by name (`TG-SEGMAN-SYNC-EVENT`).
+
+## torogao-pin-declaration/1 — the contact pin record
+
+Status: **adopted 2026-12-07** (T2, GAP-04; MOTION S-M4).
+
+Contact is declared pins/anchors solved at authoring time
+and frozen; the clip carries FK only, and this companion
+record is the declaration's standard home (freeze-path
+surface, not a clip channel). It complements the F1 pin
+surface in `torogao-paired-scene/1` and the `pin_gate`
+measurement gate over frozen artefacts: those measure and
+gate a scene; this record is the per-clip declaration the
+measurements cite. Owner of record: `torogao-format`
+(`src/clip_companions.rs`: `validate_pin_declaration`).
+
+- `format`: the string `torogao-pin-declaration/1`.
+- `name`: the record's name. `drift_gate_mm`: the record's
+  declared post-freeze drift gate, a positive number of
+  millimetres.
+- `anchors`: 1–256 anchors, each `{name, chain, host_bone,
+  bind_error_mm, drift_mm, waiver?}` — the pin's name
+  (unique in the record), the IK chain it constrains, the
+  host bone it binds to, the bind error measured at author
+  time, and the drift re-measured after freeze, all in
+  millimetres, none negative. An anchor whose drift
+  exceeds the declared gate refuses by name
+  (`TG-PIN-DRIFT-GATE`) unless it carries a `waiver` — a
+  non-empty string naming the waiver's authority and
+  grounds. An over-gate drift is a signed decision, never
+  a silent pass.
+
+## torogao-secondary-motion/1 — the secondary-motion sidecar
+
+Status: **adopted 2026-12-07** (T2, GAP-05; MOTION S-M5,
+CLOTHING S3).
+
+Secondary motion is a component layer, never clip data;
+this sidecar is its declaration, in the corpus census
+shape. Owner of record: `torogao-format`
+(`src/clip_companions.rs`: `validate_secondary_sidecar`).
+
+- `format`: the string `torogao-secondary-motion/1`.
+- `name`: the sidecar's name. `solver`: the solver class
+  the census describes (a vendor/component class name —
+  the corpus carries no game-authored solvers, and this
+  field records which monoculture member is declared).
+- `sim_claimed`: whether the sidecar claims simulation.
+  A claim with zero components or zero colliders refuses
+  by name (`TG-SECONDARY-EMPTY-SIM`): the claim and the
+  census may not contradict each other.
+- `components`: the spring/cloth/chain census. Each is
+  `{name, kind, root_bone, bone_chain, attribute_classes,
+  connection_distances_mm}` — `kind` from the closed
+  vocabulary `spring`, `cloth`, `chain`; `bone_chain` the
+  chain's bones in order; `attribute_classes` drawn from
+  the closed per-vertex vocabulary `fixed`, `move`;
+  `connection_distances_mm` the distances joining
+  consecutive bones — exactly `len(bone_chain) - 1` of
+  them, each finite and non-negative (a mismatch refuses,
+  `TG-SECONDARY-CONNECTION-COUNT`).
+- `colliders`: each `{name, shape, bone, radius_mm}` —
+  `shape` from the closed vocabulary `sphere`, `capsule`;
+  `radius_mm` positive.
+
+## torogao-facestate-lipsync-binding/1 — the per-line lip-sync index
+
+Status: **adopted 2026-12-07** (T2, GAP-06; FACE-REACTION
+STD-F3). Binding spec + validator only — the in-engine
+player is a separate lane's work and no player code lives
+in this crate's binding surface.
+
+Lip-sync ships as baked per-line data consumed by a dumb
+player; `facestate-lipsync/1` is the estate's per-line
+asset format, and this binding is the asset-class index
+that ties lines to clips: one row per line, keyed by line
+id, with the sync point named as a clip event (GAP-02).
+Owner of record: `torogao-format` (`src/clip_companions.rs`:
+`validate_lipsync_binding`, `resolve_lipsync_lines`).
+
+- `format`: the string `torogao-facestate-lipsync-binding/1`.
+- `name`: the binding's name.
+- `lines`: 1–4096 rows, each `{line_id, asset_class,
+  asset_id, asset_sha256?, sync_event}` — `line_id` unique
+  in the binding (a duplicate refuses,
+  `TG-LIPSYNC-DUP-LINE`); `asset_class` from the closed
+  vocabulary of the three shipped shapes corpus-wide —
+  `baked_per_line`, `runtime_viseme`, `discrete_picture_id`
+  (anything else refuses, `TG-LIPSYNC-ASSET-CLASS`);
+  `asset_id` naming the line's asset; `asset_sha256`, when
+  present, the asset's lowercase hex SHA-256; and
+  `sync_event`, the name of the clip event at which the
+  line's playback syncs. Resolution
+  (`resolve_lipsync_lines`) validates the binding and the
+  clip and refuses, by line id and event name, any line
+  whose sync event the clip's track does not declare
+  (`TG-LIPSYNC-SYNC-EVENT`), returning the index as
+  `(line_id, sync_event)` pairs in document order.
