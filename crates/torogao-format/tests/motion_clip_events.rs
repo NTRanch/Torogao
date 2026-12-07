@@ -6,8 +6,11 @@
 //! without an event lane is untouched by the lane.
 //! Adversarial half: the planted controls — an event outside
 //! the clip range refused by name, a duplicate event name at
-//! the same frame refused under the stated rule, unknown
-//! names, payload-law and order violations.
+//! the same frame refused under the stated rule, malformed
+//! names, payload-law and order violations. (Free names were
+//! refused as unknown until the 2026-12-07 widening, Owner
+//! ruling, decision walk item 13; the widening lane's tests
+//! live in `tests/clip_events_widen.rs`.)
 //! Evaluator half: the lane parses and resolves, and the
 //! opt-in hitstop clock is (a) bit-identical to today with
 //! no schedule and (b) deterministic under a schedule
@@ -141,9 +144,16 @@ fn planted_duplicate_name_at_the_same_frame_refuses_under_the_stated_rule() {
 
 #[test]
 fn planted_unknown_order_and_payload_violations_refuse() {
-    let doc = events_doc(r#"[{"frame": 3, "name": "explode"}]"#);
+    // Superseded planting: until the 2026-12-07 widening
+    // (Owner ruling, decision walk item 13) this slot planted
+    // the well-formed free name "explode" and expected
+    // TG-CLIP-EVENT-NAME. Under the widened vocabulary that
+    // name is data; the NAME refusal now plants malformed
+    // names, and the free-name acceptance is gated by the
+    // widening lane's own suite (tests/clip_events_widen.rs).
+    let doc = events_doc(r#"[{"frame": 3, "name": "Play SFX"}]"#);
     assert_eq!(
-        validate(&doc).expect_err("unknown").code(),
+        validate(&doc).expect_err("malformed").code(),
         "TG-CLIP-EVENT-NAME"
     );
     let doc = events_doc(r#"[{"frame": 9, "name": "flash"}, {"frame": 4, "name": "flash"}]"#);
