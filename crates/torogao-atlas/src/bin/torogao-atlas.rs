@@ -13,6 +13,19 @@
 //!   --anchors G.json`
 //!   Re-run palette anchors (the art-gates shape: `anchors` array
 //!   of {part, at:[x,y], want:"#RRGGBB"}) through the atlas.
+//! - `pack-spec --spec S.json --atlas-out A.rgba --map-out R.json`
+//!   The spec binding (T4-binding): derive the manifest from a
+//!   `part-spec/1` document (plain or skinning-extended) after
+//!   verifying its W-5 hash, pack it, and bind the region map
+//!   back to the spec (`spec_binding` block). Page locators
+//!   resolve relative to the spec file.
+//! - `verify-spec --spec S.json --atlas A.rgba --map R.json`
+//!   Pixel identity through a spec-driven map, after checking
+//!   the map's `spec_binding` against the supplied spec.
+//! - `anchors-spec --spec S.json --atlas A.rgba --map R.json
+//!   --anchors G.json`
+//!   Palette anchors through a spec-driven map (binding checked
+//!   first, as in `verify-spec`).
 //!
 //! Exit law: 0 = pass, 1 = a gate failed (report still printed),
 //! 2 = the input was refused by name (error on stderr).
@@ -25,7 +38,8 @@ use std::process::ExitCode;
 
 use torogao_atlas::manifest::PageManifest;
 use torogao_atlas::pack::{LoadedPage, pack};
-use torogao_atlas::regionmap::{build_map, parse_map, validate_map};
+use torogao_atlas::regionmap::{build_map, build_map_with_spec, parse_map, validate_map};
+use torogao_atlas::spec::{SpecBinding, manifest_from_spec, verify_map_spec_binding};
 use torogao_atlas::verify::{Anchor, verify_anchors, verify_identity};
 use torogao_atlas::{Point, canonical_json, sha256_hex};
 
@@ -179,6 +193,144 @@ fn cmd_verify(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
     })
 }
 
+/// A spec plus its derived manifest and pages, loaded from disk.
+/// Page locators resolve relative to the spec file's directory.
+struct LoadedSpec {
+    manifest: PageManifest,
+    binding: SpecBinding,
+    page_bytes: Vec<(String, Vec<u8>)>,
+    page_sha256: HashMap<String, String>,
+}
+
+fn load_spec(spec_path: &str) -> CliResult<LoadedSpec> {
+    let bytes = io_read(spec_path)?;
+    let (manifest, binding) =
+        manifest_from_spec(&bytes).map_err(|err| format!("refused: {err}"))?;
+    let dir = std::path::Path::new(spec_path)
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_default();
+    let mut page_bytes = Vec::with_capacity(manifest.parts.len());
+    let mut page_sha256 = HashMap::with_capacity(manifest.parts.len());
+    for part in &manifest.parts {
+        let path = dir.join(&part.page);
+        let data = std::fs::read(&path)
+            .map_err(|err| format!("page for {}: read {}: {err}", part.name, path.display()))?;
+        page_sha256.insert(part.name.clone(), sha256_hex(&data));
+        page_bytes.push((part.name.clone(), data));
+    }
+    Ok(LoadedSpec {
+        manifest,
+        binding,
+        page_bytes,
+        page_sha256,
+    })
+}
+
+fn spec_loaded_pages(loaded: &LoadedSpec) -> Vec<LoadedPage<'_>> {
+    loaded
+        .page_bytes
+        .iter()
+        .map(|(name, bytes)| LoadedPage {
+            name: name.as_str(),
+            bytes: bytes.as_slice(),
+        })
+        .collect()
+}
+
+/// The sha256 the region map records for a spec-derived
+/// manifest: the canonical JSON of the generated
+/// `atlas-page-manifest/1` document.
+fn derived_manifest_sha256(manifest: &PageManifest) -> String {
+    let value = serde_json::to_value(manifest).unwrap_or(serde_json::Value::Null);
+    sha256_hex(canonical_json(&value).as_bytes())
+}
+
+fn cmd_pack_spec(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
+    let loaded = load_spec(flag(flags, "spec")?)?;
+    let pages = spec_loaded_pages(&loaded);
+    let packed = pack(&loaded.manifest, &pages).map_err(|err| format!("refused: {err}"))?;
+    let map = build_map_with_spec(
+        &loaded.manifest,
+        &derived_manifest_sha256(&loaded.manifest),
+        &packed,
+        &|name| loaded.page_sha256.get(name).cloned().unwrap_or_default(),
+        &loaded.binding,
+    );
+    io_write(flag(flags, "atlas-out")?, &packed.pixels)?;
+    io_write(flag(flags, "map-out")?, canonical_json(&map).as_bytes())?;
+    println!(
+        "packed {} parts into {}x{} atlas (gutter {} px) from spec {} ({} page groups)",
+        packed.placements.len(),
+        packed.width,
+        packed.height,
+        torogao_atlas::GUTTER_PX,
+        loaded.binding.spec_hash,
+        loaded.binding.texture_page_groups.len()
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
+fn load_spec_map_and_atlas(
+    flags: &HashMap<String, String>,
+) -> CliResult<(LoadedSpec, torogao_atlas::regionmap::RegionMap, Vec<u8>)> {
+    let loaded = load_spec(flag(flags, "spec")?)?;
+    let (map, atlas) = load_map_and_atlas(flags)?;
+    verify_map_spec_binding(&map.raw, &loaded.binding).map_err(|err| format!("refused: {err}"))?;
+    Ok((loaded, map, atlas))
+}
+
+fn cmd_verify_spec(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
+    let (loaded, map, atlas) = load_spec_map_and_atlas(flags)?;
+    let pages = spec_loaded_pages(&loaded);
+    let report = verify_identity(
+        &loaded.manifest,
+        &pages,
+        &atlas,
+        map.atlas_width,
+        map.atlas_height,
+        &map,
+    )
+    .map_err(|err| format!("refused: {err}"))?;
+    let parts: Vec<serde_json::Value> = report
+        .parts
+        .iter()
+        .map(|part| {
+            serde_json::json!({
+                "name": part.name,
+                "pixels_compared": part.pixels_compared,
+                "pixels_mismatched": part.pixels_mismatched,
+                "first_mismatch": part.first_mismatch.map(|(x, y)| serde_json::json!([x, y])),
+            })
+        })
+        .collect();
+    let compared: u64 = report.parts.iter().map(|p| p.pixels_compared).sum();
+    let mismatched: u64 = report.parts.iter().map(|p| p.pixels_mismatched).sum();
+    let doc = serde_json::json!({
+        "format": "atlas-identity-report/1",
+        "spec_hash": loaded.binding.spec_hash,
+        "spec_binding_verified": true,
+        "parts_checked": report.parts.len(),
+        "pixels_compared": compared,
+        "pixels_mismatched": mismatched,
+        "atlas_sha_matches_map": report.atlas_sha_matches_map,
+        "all_exact": report.all_exact,
+        "parts": parts,
+    });
+    println!("{}", canonical_json(&doc));
+    let pass = report.all_exact && report.atlas_sha_matches_map;
+    Ok(if pass {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn cmd_anchors_spec(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
+    let (_loaded, map, atlas) = load_spec_map_and_atlas(flags)?;
+    run_anchors(flags, &map, &atlas)
+}
+
 fn cmd_validate_map(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
     let map_bytes = io_read(flag(flags, "map")?)?;
     let map = parse_map(&map_bytes).map_err(|err| format!("refused: {err}"))?;
@@ -203,6 +355,14 @@ fn cmd_anchors(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
         let (map, atlas) = load_map_and_atlas(flags)?;
         (loaded, map, atlas)
     };
+    run_anchors(flags, &map, &atlas)
+}
+
+fn run_anchors(
+    flags: &HashMap<String, String>,
+    map: &torogao_atlas::regionmap::RegionMap,
+    atlas: &[u8],
+) -> CliResult<ExitCode> {
     let gates: serde_json::Value = serde_json::from_slice(&io_read(flag(flags, "anchors")?)?)
         .map_err(|err| format!("anchors document: {err}"))?;
     let anchors: Vec<Anchor> = gates["anchors"]
@@ -221,7 +381,7 @@ fn cmd_anchors(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
             })
         })
         .collect::<CliResult<Vec<_>>>()?;
-    let outcomes = verify_anchors(&anchors, &atlas, map.atlas_width, &map)
+    let outcomes = verify_anchors(&anchors, atlas, map.atlas_width, map)
         .map_err(|err| format!("refused: {err}"))?;
     let exact = outcomes.iter().filter(|o| o.exact).count();
     let rows: Vec<serde_json::Value> = outcomes
@@ -251,7 +411,9 @@ fn cmd_anchors(flags: &HashMap<String, String>) -> CliResult<ExitCode> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
-        eprintln!("usage: torogao-atlas <pack|verify|validate-map|anchors> --flag value ...");
+        eprintln!(
+            "usage: torogao-atlas <pack|verify|validate-map|anchors|pack-spec|verify-spec|anchors-spec> --flag value ..."
+        );
         return ExitCode::from(2);
     };
     let flags = parse_flags(&args[1..]);
@@ -260,6 +422,9 @@ fn main() -> ExitCode {
         "verify" => cmd_verify(&flags),
         "validate-map" => cmd_validate_map(&flags),
         "anchors" => cmd_anchors(&flags),
+        "pack-spec" => cmd_pack_spec(&flags),
+        "verify-spec" => cmd_verify_spec(&flags),
+        "anchors-spec" => cmd_anchors_spec(&flags),
         other => Err(format!("unknown command {other}")),
     };
     match result {

@@ -40,11 +40,44 @@ Pages are raw RGBA8, row-major, no header, exactly
 the manifest. A pivot may lie outside its part's region (it must
 lie inside the page); the offset is carried into the map.
 
-**Named follow-on (not this tranche):** GAP-01 (tranche T1)
-makes texture-page assignment a part-spec/1 fact. When that
-lands, a binding that *generates* this manifest from the spec
-replaces hand/seat authoring of it. This crate does not read or
-edit the part-spec schema.
+## Spec binding: `part-spec/1` in, bound map out (T4-binding)
+
+GAP-01 (tranche T1) made texture-page assignment a part-spec
+fact; this binding consumes it directly, replacing hand/seat
+authoring of the manifest:
+
+```
+torogao-atlas pack-spec    --spec S.json --atlas-out A.rgba --map-out R.json
+torogao-atlas verify-spec  --spec S.json --atlas A.rgba --map R.json
+torogao-atlas anchors-spec --spec S.json --atlas A.rgba --map R.json --anchors G.json
+```
+
+- **Plain spec:** a part's page is its `source_locator` file,
+  its region the `proportion` rect, its pivot the declared
+  pivot, the page size the spec canvas.
+- **Skinning-extended spec:** the skinning block's
+  `texture_pages` + per-part `texture_page` index are the
+  assignment of record; the block's `rect_canvas` and the
+  page locator must agree with the plain declarations, or the
+  spec is refused by name (`SPEC_RECT_MISMATCH`,
+  `SPEC_PAGE_MISMATCH`, `SPEC_UNKNOWN_TEXTURE_PAGE`, …).
+  Full skinning validation stays with `torogao-format` (T1);
+  this binding consumes the assignment only.
+- **Tamper-evident:** the spec's W-5 `hash_binding.spec_hash`
+  is recomputed before anything is read — a page assignment
+  tampered after hashing refuses as `SPEC_HASH_MISMATCH`.
+- **Grouping:** parts are grouped by assigned page (recorded
+  in the binding); two parts on the same page with
+  overlapping regions refuse as `SPEC_PAGE_REGION_COLLISION`,
+  never a silent overlap.
+- **Bound back:** the emitted map carries a `spec_binding`
+  block (`atlas-spec-binding/1`: spec hash, spec file sha256,
+  page groups, per-part assignment) under the map's own hash
+  binding; `verify-spec`/`anchors-spec` re-check it against
+  the supplied spec and refuse a mismatched map by name.
+  Page locators resolve relative to the spec file. The
+  packing core is untouched: spec-driven packing of the Pell
+  specs reproduces the T4 trial atlas byte for byte.
 
 ## Output: atlas + `atlas-region-map/1`
 

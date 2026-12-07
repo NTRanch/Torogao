@@ -17,6 +17,13 @@
 //!   (tranche T1); this crate deliberately consumes the standalone
 //!   manifest until that binding lands — named follow-on, not a
 //!   silent coupling.
+//! - Spec binding (tranche T4-binding, [`spec`]): a
+//!   `part-spec/1` document — plain or skinning-extended — may
+//!   drive packing directly. Its texture-page assignments
+//!   determine the manifest and the region grouping, its
+//!   carried W-5 hash is verified before anything is read, and
+//!   the emitted region map carries an `atlas-spec-binding/1`
+//!   block binding it back to the spec by hash.
 //! - Output is one raw RGBA8 atlas plus an `atlas-region-map/1`
 //!   document: per part, its atlas content rect, padded rect,
 //!   pivot in atlas coordinates and the UV transform.
@@ -40,6 +47,7 @@
 pub mod manifest;
 pub mod pack;
 pub mod regionmap;
+pub mod spec;
 pub mod verify;
 
 use sha2::{Digest, Sha256};
@@ -132,6 +140,17 @@ pub enum AtlasError {
     OverlappingRects { a: String, b: String },
     /// A part named in one document is absent from the other.
     PartSetMismatch(String),
+    /// A spec's carried `hash_binding.spec_hash` does not
+    /// recompute (W-5 binding): the spec — page assignment
+    /// included — was tampered with after hashing.
+    SpecHashMismatch {
+        /// The hash the spec carries.
+        claimed: String,
+        /// The hash the spec's body recomputes to.
+        recomputed: String,
+    },
+    /// A named spec-binding refusal (`SPEC_…: detail`).
+    SpecRefusal(String),
 }
 
 impl std::fmt::Display for AtlasError {
@@ -165,6 +184,17 @@ impl std::fmt::Display for AtlasError {
                 write!(f, "overlapping rects: {a} vs {b}")
             }
             AtlasError::PartSetMismatch(m) => write!(f, "part set mismatch: {m}"),
+            AtlasError::SpecHashMismatch {
+                claimed,
+                recomputed,
+            } => {
+                write!(
+                    f,
+                    "SPEC_HASH_MISMATCH: spec_hash does not recompute (W-5 binding): \
+                     claimed {claimed}, recomputed {recomputed}"
+                )
+            }
+            AtlasError::SpecRefusal(m) => write!(f, "{m}"),
         }
     }
 }

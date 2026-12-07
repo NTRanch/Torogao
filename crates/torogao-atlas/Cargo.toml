@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Atlas packer (GAP-08 / tranche T4): packs per-part texture pages into one deterministic atlas with an atlas-region-map/1 document, curing the F3 shared-canvas cross-contamination defect in production form. Input is a standalone atlas-page-manifest/1 (page assignment as a part-spec fact is the GAP-01 follow-on binding, not this crate). Mechanism only, SFW."
+description = "Atlas packer (GAP-08 / tranche T4 + T4-binding): packs per-part texture pages into one deterministic atlas with an atlas-region-map/1 document, curing the F3 shared-canvas cross-contamination defect in production form. Input is a standalone atlas-page-manifest/1 or, via the spec binding, a part-spec/1 document (plain or skinning-extended) whose texture-page assignments drive packing directly. Mechanism only, SFW."
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
