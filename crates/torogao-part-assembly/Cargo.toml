@@ -9,3 +9,4 @@ description = "Separable-part character assembly builder (C7): ingests C6 part s
 [dependencies]
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
+torogao-format = { path = "../torogao-format" }
