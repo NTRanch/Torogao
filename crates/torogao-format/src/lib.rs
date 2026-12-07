@@ -33,6 +33,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blink_gate;
 pub mod clip_companions;
 pub mod container;
 pub mod error;
@@ -59,6 +60,10 @@ pub mod validate;
 pub mod value;
 pub mod vat;
 
+pub use blink_gate::{
+    BlinkGateError, BlinkGateResult, BlinkMeasurement, BlinkPulse, BlinkReport, SubGateOutcome,
+    SubGateStatus, measure_blink, verify_blink_conformance,
+};
 pub use clip_companions::{
     CompanionError, CompanionResult, LIPSYNC_BINDING_FORMAT, LipsyncReport, ManifestReport,
     PIN_DECLARATION_FORMAT, PinReport, SECONDARY_MOTION_FORMAT, SEGMENT_MANIFEST_FORMAT,
