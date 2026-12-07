@@ -514,6 +514,114 @@ Decision 23, 2026-11-30) a part-set key that blends
 property (`TG-CLIP-TARGET`), and a part-set tangent
 (`TG-CLIP-TANGENT-STRAY`).
 
+### Amendment 2026-12-07 — the optional `segments` annotation
+
+Status: **adopted 2026-12-07** (Owner ruling, decision walk:
+"can we unblock motion-clip/2 having an annotation field" —
+yes; the ruling's non-semantic clause is a hard condition).
+This amendment is a dated record appended to the entry; the
+specification text above is unedited.
+
+A document may carry a `segments` field: the authored
+segmentation of the clip, as an array of `{start, end, desc}`
+entries — integer frame spans with a free-form description
+each (the TiMo timeline layer's segment descriptions, carried
+at the source format so they survive compilation). The field
+is **optional**: a document without it is exactly the document
+the unamended specification describes.
+
+- **Census.** When present, the field is validated as part of
+  validation, before the freeze check (the freeze is gated on
+  it, as the lumen copy's `exposure` census gates its freeze):
+  the field must be an array (absent is the only alternative;
+  `null` refuses), non-empty, at most 65 536 entries
+  (`CLIP_SEGMENTS_MAX`); the spans must tile the clip range
+  exactly — first span opens at the range start, each opens
+  where the previous closed, the last closes at the range
+  end, no span empty or inverted (a one-frame range carries
+  exactly one span with `start == end == range start`) —
+  refusing as `TG-CLIP-SEGMENT-TILING`; a float frame refuses
+  as `TG-CLIP-FLOAT-FRAME`, as everywhere; each `desc` is a
+  string of at most 1 024 bytes (`CLIP_SEGMENT_DESC_BYTES_MAX`,
+  `TG-CLIP-SEGMENT-DESC`). Bounds live in `limits.rs`, as
+  everywhere in this crate.
+- **Non-semantic clause (hard condition of the ruling).** The
+  annotation is never an evaluation input: no validation
+  outcome, no `ClipReport` field, and no sampled value is
+  derived from it. The report is the format layer's complete
+  semantic account of a document, and it is identical with
+  and without the annotation — gated with a planted control
+  whose descriptions are crafted to look like an instruction,
+  a key row, and an error code (`tests/segments_annotation.rs`).
+- **Freeze treatment: the digest COVERS the annotation.** The
+  canonical form strips only the `freeze` block, so the field
+  rides the canonical bytes and the hash like every other
+  field; editing a frozen clip's description refuses as
+  `TG-CLIP-FREEZE-MISMATCH`. Reasoning: the freeze hash is the
+  artefact's identity, and the annotation is authored content
+  of the artefact — two artefacts differing only in their
+  authored descriptions are different revisions and must not
+  share a digest. The determinism contract (D-197) governs
+  evaluation output, which the annotation cannot move (the
+  non-semantic clause above, gated), so covering it costs
+  determinism nothing.
+- **Timeline carriage.** The `torogao-timeline/1` compiler
+  writes the annotation exactly when a timeline's spans or
+  descriptions carry something the generated decomposition
+  could not regenerate (a free-authored `desc`, or a
+  segmentation coarser than the key-frame union), and
+  decomposition of an annotated clip returns the annotation's
+  spans and descriptions verbatim. An annotation identical to
+  the generated decomposition is redundant and is not carried
+  — the canonical-form cleanliness the stray-tangent rule
+  already enforces; the information survives (decomposition
+  regenerates it exactly), the field does not.
+- **Versioning: this is `torogao-motion-clip/2` with an
+  optional field — a backward-compatible extension, not a
+  `/3`.** The registry law above requires a new version name
+  when a format's *meaning* changes. No existing field's
+  meaning changes here, and compatibility runs both ways,
+  mechanically: every document valid under the unamended
+  specification remains valid with identical canonical bytes
+  and an identical freeze digest (gated: the five goldens
+  above reproduce byte for byte, hashes as listed, with the
+  amendment in force); and an annotated document validates
+  and re-hashes identically under the *unamended* validator,
+  which never refused an unknown field and whose canonical
+  form already covered any field a document carried. The
+  reverse direction is not argued but run: at the amendment's
+  landing, an annotated clip frozen by the amended code was
+  validated by the pre-amendment build (branch parent
+  `a38f8b0`) through the `motion-clip-check` gate tool — it
+  validates, its freeze hash reproduces exactly, and the two
+  builds' canonical bytes for it are byte-identical. No
+  artefact is migrated; no frozen clip is re-frozen. Were a
+  future change to alter the meaning of an existing field or
+  invalidate a previously valid document, it would be a `/3`
+  under the law, not an amendment.
+- **Shared format — the lumen copy.** This registry entry is
+  the specification of record for both implementations of
+  `/2`: this crate and `lumen-engine`'s M1 extract on primo,
+  whose module header names this registry as its spec.
+  Compatibility with the lumen copy is verified by reading it
+  (primo mirror, branch `pax/lumen-tool-rename-20261129` @
+  `9d5035a`): its validator refuses no unknown field, its
+  canonical rule is identical (strip `freeze` only), and its
+  typed model and evaluator never read `segments` — so an
+  annotated clip validates, re-hashes, and evaluates
+  identically in lumen today. One divergence is named, not
+  silent: lumen's validator does not yet run the segments
+  census, so a malformed annotation torogao refuses would
+  pass lumen's validation unnoticed (it still cannot affect
+  lumen's evaluation). Adding the census to
+  `lumen-engine/src/clip.rs` is the follow-on sync act; it is
+  not done by the amendment's lane, whose worktree is the
+  hatch torogao mirror. The mirror-image precedent stands in
+  lumen's own header: its optional `exposure` section (Owner
+  ruling 2026-12-01) is censused by lumen and carried
+  untouched by torogao, exactly as `segments` is now censused
+  by torogao and carried untouched by lumen.
+
 ### Successors
 
 A future `torogao-motion-clip/3` is a deliberate, gated act,
