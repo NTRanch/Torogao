@@ -52,6 +52,15 @@ pub const CLIP_UNIFORMS_PER_MODULE_MAX: usize = 64;
 
 /// Maximum op log entries in one clip.
 pub const CLIP_OP_LOG_MAX: usize = 100_000;
+/// Maximum segment-annotation entries in one clip (the
+/// optional `segments` field, FORMATS.md amendment
+/// 2026-12-07).
+pub const CLIP_SEGMENTS_MAX: usize = 65_536;
+/// Maximum segment-annotation description length, in bytes.
+/// Equal to `timeline::TIMELINE_DESC_BYTES_MAX` by
+/// specification (the same amendment): a description the
+/// timeline layer accepts, the clip census accepts.
+pub const CLIP_SEGMENT_DESC_BYTES_MAX: usize = 1024;
 
 /// Maximum surface points in one clip's surface layer
 /// (the `surface` section of torogao-motion-clip/2).

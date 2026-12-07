@@ -5,6 +5,16 @@
 //!
 //! Usage:
 //!   toon-still --fixture DIR --out DIR [--sun right|left]
+//!              [--rim F32] [--outline F32]
+//!
+//! The toon model's rim-light term and inverted-hull
+//! outline pass are switchable from this vehicle (T9,
+//! GAP-13 first increment): --rim sets the rim master
+//! strength (0 = rim off) and --outline sets the outline
+//! width in metres (0 = outline off). Both default to
+//! the ToonSettings defaults, so a flagless invocation
+//! renders exactly the pre-T9 path; the effective values
+//! and their source print before the render.
 //!
 //! The frame renders TWICE and both SHA-256 hashes print:
 //! the D-1397 determinism witness (identical inputs must
@@ -24,6 +34,20 @@ use torogao_render3d::toon::{ToonData, ToonImage, ToonSettings, ToonTextures};
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())
+}
+
+/// One numeric override flag (--rim / --outline): absent
+/// is `None` (the caller's default stands), present must
+/// parse as a number or the invocation fails typed -
+/// a mistyped switch must never shade silently.
+fn f32_arg(args: &[String], name: &str) -> Result<Option<f32>, String> {
+    match arg_value(args, name) {
+        None => Ok(None),
+        Some(raw) => raw
+            .parse::<f32>()
+            .map(Some)
+            .map_err(|_| format!("{name} wants a number, got {raw:?}")),
+    }
 }
 
 fn vec3(value: &serde_json::Value) -> [f64; 3] {
@@ -81,6 +105,8 @@ fn run() -> Result<(), String> {
         arg_value(&args, "--fixture").ok_or("usage: toon-still --fixture DIR --out DIR")?,
     );
     let out = PathBuf::from(arg_value(&args, "--out").ok_or("--out DIR is required")?);
+    let rim_override = f32_arg(&args, "--rim")?;
+    let outline_override = f32_arg(&args, "--outline")?;
     let sun_side = arg_value(&args, "--sun").unwrap_or_else(|| "right".to_string());
     if sun_side != "right" && sun_side != "left" && sun_side != "profile" {
         return Err(format!("--sun wants right|left|profile, got {sun_side:?}"));
@@ -102,6 +128,33 @@ fn run() -> Result<(), String> {
         ToonImage::load_rgba(&fixture.join(file), width, height).map_err(|e| e.to_string())
     };
     let head = &manifest["head"];
+    let mut settings = ToonSettings {
+        head_joint: head["joint_index"].as_i64().ok_or("head joint")? as i32,
+        head_forward_local: vec3f(&head["forward_local"]),
+        head_right_local: vec3f(&head["right_local"]),
+        ..ToonSettings::default()
+    };
+    if let Some(v) = rim_override {
+        settings.rim_strength = v;
+    }
+    if let Some(v) = outline_override {
+        settings.outline_width_m = v;
+    }
+    println!(
+        "toon passes: rim_strength={} ({}), outline_width_m={} ({})",
+        settings.rim_strength,
+        if rim_override.is_some() {
+            "flag"
+        } else {
+            "default"
+        },
+        settings.outline_width_m,
+        if outline_override.is_some() {
+            "flag"
+        } else {
+            "default"
+        },
+    );
     let toon = ToonData {
         textures: ToonTextures {
             packed: tex("packed")?,
@@ -110,12 +163,7 @@ fn run() -> Result<(), String> {
             sphere: tex("sphere")?,
             params: None,
         },
-        settings: ToonSettings {
-            head_joint: head["joint_index"].as_i64().ok_or("head joint")? as i32,
-            head_forward_local: vec3f(&head["forward_local"]),
-            head_right_local: vec3f(&head["right_local"]),
-            ..ToonSettings::default()
-        },
+        settings,
     };
     toon.validate().map_err(|e| e.to_string())?;
 
@@ -231,5 +279,61 @@ fn main() -> ExitCode {
             eprintln!("toon-still: {detail}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn argv(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|p| p.to_string()).collect()
+    }
+
+    // -- validation half --------------------------------
+
+    #[test]
+    fn absent_override_is_none() {
+        assert_eq!(f32_arg(&argv(&["--fixture", "x"]), "--rim"), Ok(None));
+    }
+
+    #[test]
+    fn numeric_override_parses() {
+        assert_eq!(
+            f32_arg(&argv(&["--rim", "0"]), "--rim"),
+            Ok(Some(0.0)),
+            "zero is the off switch and must parse"
+        );
+        assert_eq!(
+            f32_arg(&argv(&["--outline", "0.012"]), "--outline"),
+            Ok(Some(0.012))
+        );
+    }
+
+    // -- adversarial half -------------------------------
+
+    #[test]
+    fn non_numeric_override_is_a_typed_error() {
+        assert!(f32_arg(&argv(&["--rim", "wide"]), "--rim").is_err());
+        assert!(f32_arg(&argv(&["--outline", ""]), "--outline").is_err());
+    }
+
+    #[test]
+    fn out_of_range_override_fails_settings_validation() {
+        // The flag parses; ToonSettings::validate is the
+        // range gate (rim 0..=4, outline 0..=0.05), so an
+        // out-of-range switch dies before any render.
+        let settings = ToonSettings {
+            rim_strength: f32_arg(&argv(&["--rim", "99"]), "--rim").unwrap().unwrap(),
+            ..ToonSettings::default()
+        };
+        assert!(settings.validate().is_err());
+        let settings = ToonSettings {
+            outline_width_m: f32_arg(&argv(&["--outline", "-1"]), "--outline")
+                .unwrap()
+                .unwrap(),
+            ..ToonSettings::default()
+        };
+        assert!(settings.validate().is_err());
     }
 }
