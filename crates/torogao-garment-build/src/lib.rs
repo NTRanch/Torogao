@@ -20,5 +20,6 @@ pub mod canonical;
 pub mod draft;
 pub mod error;
 pub mod inputs;
+pub mod scaffold;
 
 pub use error::{GwbError, GwbResult};
