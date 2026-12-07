@@ -1066,3 +1066,79 @@ Owner of record: `torogao-format` (`src/clip_companions.rs`:
   whose sync event the clip's track does not declare
   (`TG-LIPSYNC-SYNC-EVENT`), returning the index as
   `(line_id, sync_event)` pairs in document order.
+
+## torogao-cubism-keyform-grid/1 — the Cubism keyform-grid assignment
+
+Status: **adopted 2026-12-07** (Character Capability
+Build-Out T8, GAP-12; standards study §4 facestate
+non-mappings; F3 hand-off packet gap list).
+
+Cubism keyform grids are not facestate data, so they get
+their own companion — never a forced facestate mapping.
+A facestate document at this validator refuses by its own
+stamp (`TG-KEYGRID-FORMAT`), and this document at the
+facestate parser refuses in return. Owner of record:
+`torogao-format` (`src/cubism_keyforms.rs`:
+`validate_keyform_grid`, `validate_keyform_grid_document`).
+
+One canonical JSON document, parameter-side:
+
+- `format`: the string `torogao-cubism-keyform-grid/1`.
+- `name`: the document's name.
+- `parameters`: 1–512 rows `{id, min, max, default}` — the
+  model's declared parameter set, in canonical id order
+  (out-of-order refuses, `TG-KEYGRID-PARAMETER-ORDER`; a
+  duplicate refuses, `TG-KEYGRID-DUP-PARAMETER`); `min <
+  max` and the default inside the range, or the row refuses
+  (`TG-KEYGRID-PARAMETER-RANGE` / `-DEFAULT`). A parameter
+  with no grid is unbound — a census fact, not a defect.
+- `grids`: 1–1024 grids in canonical order (by parameter
+  id, combined grids by their `+`-joined pair). A **1D
+  grid** is `{parameter, dimensions: 1, keys,
+  keyform_count, binding_index}`: one bound parameter's
+  authored key axis (2–64 keys, strictly increasing, every
+  key inside the parameter's declared range —
+  `TG-KEYGRID-KEY-RANGE`) and the parameter binding it
+  drives. A **2D grid** is `{parameters: [a, b],
+  dimensions: 2, combined: true, axes, keyform_count}` —
+  a combined-parameter pair; its axes must be the members'
+  own 1D key axes exactly (a redefinition refuses,
+  `TG-KEYGRID-AXIS-MISMATCH`). Any grid naming an
+  undeclared parameter refuses by name
+  (`TG-KEYGRID-UNKNOWN-PARAMETER`); any `keyform_count`
+  that disagrees with its grid refuses by name
+  (`TG-KEYGRID-KEYFORM-COUNT`).
+- `targets`: 1–8192 rows `{kind, id,
+  keyform_binding_index, keyform_count}` in canonical
+  (kind, id) order — every drawable and deformer, the
+  keyform binding it carries, and its keyform window
+  size; `kind` from the closed vocabulary
+  `deformer_rotation`, `deformer_warp`, `drawable`.
+- `census` (optional): figures of record. The figures the
+  document itself determines — `parameters`,
+  `parameter_bindings`, `parameter_binding_keys`,
+  `targets`, and `window_sums {art_mesh, rotation, warp}`
+  — are recomputed and refused on mismatch
+  (`TG-KEYGRID-CENSUS` / `TG-KEYGRID-CENSUS-WINDOWS`).
+  The moc3 keyform *table sizes* (`part_keyform_table`,
+  `warp_keyform_table`, `rotation_keyform_table`,
+  `art_mesh_keyform_table`) are declared source figures,
+  carried labelled by kind: a table size is not a window
+  total and is never summed into one (the F3 correction
+  of record — radium's warp table is 638 while its warp
+  windows sum to 354).
+
+Not carried, named rather than improvised: the per-target
+axis assignment (which keyform binding combines which
+parameters on a given drawable) is not published by the
+estate moc3 census; the binding indices above are the
+link a future reconstruction hangs from.
+
+Trial of record: the radium-live2d census (CC0 model;
+29 parts → 128 drawables → 100 deformers → 69 parameters,
+36 parameter bindings / 106 binding keys, 228 target
+windows summing to 933) as
+`tests/fixtures/radium_keyform_grid.json`, generated
+mechanically from the F3 packet and the moc3 key pool;
+`tests/cubism_keyforms_t8.rs` runs the gates and the
+planted controls.

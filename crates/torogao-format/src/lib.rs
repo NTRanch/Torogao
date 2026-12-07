@@ -35,6 +35,7 @@
 
 pub mod clip_companions;
 pub mod container;
+pub mod cubism_keyforms;
 pub mod error;
 pub mod facecurves;
 pub mod facestate;
@@ -64,6 +65,10 @@ pub use clip_companions::{
     PIN_DECLARATION_FORMAT, PinReport, SECONDARY_MOTION_FORMAT, SEGMENT_MANIFEST_FORMAT,
     SecondaryReport, check_manifest_against_clip, resolve_lipsync_lines, validate_lipsync_binding,
     validate_pin_declaration, validate_secondary_sidecar, validate_segment_manifest,
+};
+pub use cubism_keyforms::{
+    KEYFORM_GRID_FORMAT, KeyformError, KeyformGridReport, KeyformResult, TARGET_KINDS,
+    validate_keyform_grid, validate_keyform_grid_document,
 };
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
