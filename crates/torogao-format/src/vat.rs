@@ -920,7 +920,7 @@ mod tests {
         assert_eq!(bake.manifest["frames"], Value::from(2));
         assert_eq!(bake.manifest["texture"]["height_texels"], Value::from(3));
         // Translation row alpha is the saturated unused channel.
-        let offset = (1 * 2 + 0) * TEXEL_BYTES;
+        let offset = 2 * TEXEL_BYTES; // row 1 (translation), frame 0: (1 * 2 + 0)
         let alpha = u16::from_le_bytes([bake.texture[offset + 6], bake.texture[offset + 7]]);
         assert_eq!(alpha, 65535);
     }
