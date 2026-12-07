@@ -4,10 +4,10 @@
 //! commission — no quality claim beyond the gates):
 //!   * `level-room-kit.json`    — one interior room from a kit.
 //!   * `level-two-floor.json`   — three rooms + a stair portal.
-//! Planted controls (must FAIL their named gate):
+//!     Planted controls (must FAIL their named gate):
 //!   * `level-disconnected.json`       — T-G1 (disconnected room).
 //!   * `level-connector-mismatch.json` — A-G2 (door faces a wall).
-//! Plus the twin-run determinism control and the tamper control.
+//!     Plus the twin-run determinism control and the tamper control.
 
 use torogao_env_factory::{build, verify_record};
 
