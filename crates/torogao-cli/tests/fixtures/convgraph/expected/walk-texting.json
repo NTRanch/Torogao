@@ -1,0 +1,44 @@
+[
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "typing",
+      "sub_states": []
+    },
+    "character_id": "char_ada",
+    "node_id": "t_start",
+    "speaker": "char_ada",
+    "text": "Synthetic text message one.",
+    "type": "node"
+  },
+  {
+    "choice_id": "tc_reply",
+    "node_id": "t_start",
+    "points": 1,
+    "points_character": "char_ada",
+    "points_total": 1,
+    "target_node": "t_end",
+    "text": "Synthetic text reply.",
+    "type": "choice"
+  },
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "idle",
+      "sub_states": []
+    },
+    "character_id": "char_ada",
+    "node_id": "t_end",
+    "speaker": "char_ada",
+    "text": "Synthetic text message two.",
+    "type": "node"
+  },
+  {
+    "node_id": "t_end",
+    "points": {
+      "char_ada": 1
+    },
+    "reason": "end_node",
+    "type": "end"
+  }
+]

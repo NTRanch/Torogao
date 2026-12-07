@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 64 registered tools, transcribed from the
+//! all 68 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -601,5 +601,41 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "battle_table_validate",
+        namespace: "combat",
+        title: "Validate a battle table",
+        description: "Parse and validate one battle/1 table (shared-core battle spec, bundled by torogao) against the spec's validators; companion tables (skills, buffs, frame_rows) enable the cross-table validators and case evaluators. Refusals carry the spec's E_* codes.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"buffs\":{\"description\":\"The bundle's buff table (battle/1, kind buff) as canonical document text; enables elite_effect validation.\",\"type\":\"string\"},\"document\":{\"description\":\"A battle/1 table as canonical document text (the spec's canonical form, exactly as the reference reads it).\",\"type\":\"string\"},\"frame_rows\":{\"description\":\"The bundle's frame_row table (battle/1) as canonical document text; enables frame_sim_cases evaluation.\",\"type\":\"string\"},\"skills\":{\"description\":\"The bundle's skill table (battle/1, kind skill) as canonical document text; enables combo validation.\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "battle_evaluate",
+        namespace: "combat",
+        title: "Evaluate battle cases",
+        description: "Run the battle/1 algebra evaluators over one case table (statblock_cases, recovery_cases, judge_cases, or frame_sim_cases with the frame_rows companion) and return the canonical result text with its sha256. Refusals carry the spec's E_* codes.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A battle/1 case table as canonical document text.\",\"type\":\"string\"},\"frame_rows\":{\"description\":\"The bundle's frame_row table (battle/1) as canonical document text; required for frame_sim_cases.\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "conversation_graph_validate",
+        namespace: "scene",
+        title: "Validate a conversation graph",
+        description: "Run the conversation-graph/1.0 spec validator (bundled by torogao) over one graph document; returns {valid, refusals} with the spec's CG-* codes in the spec's pinned validator order.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A conversation-graph/1 graph document as JSON text.\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "conversation_graph_walk",
+        namespace: "scene",
+        title: "Walk a conversation graph",
+        description: "Run the conversation-graph/1.0 deterministic walker (10,000-step bound) over one graph document under a walk script ({steps, language?}); returns the canonical trace text with its sha256, byte-identical to the spec reference walker over the same inputs. A validation refusal is a typed failure carrying the CG-* code; a walk refusal is the trace's final record.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A conversation-graph/1 graph document as JSON text.\",\"type\":\"string\"},\"script\":{\"description\":\"A walk script as JSON text: {steps: [{choose: index} | {choose: null, auto: true} | {fire_event: event_id}], language?: string}.\",\"type\":\"string\"}},\"required\":[\"document\",\"script\"],\"type\":\"object\"}",
     },
 ];

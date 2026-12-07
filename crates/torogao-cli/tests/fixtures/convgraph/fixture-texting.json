@@ -1,0 +1,56 @@
+{
+  "channel": "texting",
+  "characters": [
+    {
+      "character_id": "char_ada"
+    }
+  ],
+  "commands_declared": [],
+  "entry_node": "t_start",
+  "graph_id": "synthetic-fixture-texting",
+  "initial_flags": [],
+  "missions": [],
+  "nodes": [
+    {
+      "anim": {
+        "pose_index": 0,
+        "state": "typing",
+        "sub_states": []
+      },
+      "character_id": "char_ada",
+      "choices": [
+        {
+          "choice_id": "tc_reply",
+          "points": 1,
+          "target_node": "t_end",
+          "text": {
+            "en": "Synthetic text reply."
+          }
+        }
+      ],
+      "node_id": "t_start",
+      "text": {
+        "en": "Synthetic text message one."
+      }
+    },
+    {
+      "anim": {
+        "pose_index": 0,
+        "state": "idle",
+        "sub_states": []
+      },
+      "character_id": "char_ada",
+      "choices": [],
+      "is_end": true,
+      "node_id": "t_end",
+      "text": {
+        "en": "Synthetic text message two."
+      }
+    }
+  ],
+  "payload_types": [],
+  "predicates": [],
+  "scheduled_events": [],
+  "schema": "conversation-graph/1",
+  "spec_version": "1.0"
+}

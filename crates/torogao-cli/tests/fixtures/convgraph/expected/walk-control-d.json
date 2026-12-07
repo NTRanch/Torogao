@@ -1,0 +1,62 @@
+[
+  {
+    "args": {
+      "volume": 2
+    },
+    "command_id": "cmd_play_chime",
+    "type": "command",
+    "via": "node:n_start"
+  },
+  {
+    "data": {
+      "note_text": "synthetic note",
+      "weight": 1
+    },
+    "node_id": "n_start",
+    "slot_id": "s_note",
+    "type": "payload",
+    "type_id": "scene_note"
+  },
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "idle",
+      "sub_states": []
+    },
+    "character_id": "char_ada",
+    "node_id": "n_start",
+    "speaker": "char_ada",
+    "text": "Synthetic greeting line one.",
+    "type": "node"
+  },
+  {
+    "event_id": "evt_bell",
+    "type": "event_fired"
+  },
+  {
+    "data": {
+      "location_id": "synthetic_gatehouse"
+    },
+    "node_id": "n_gate",
+    "slot_id": "s_loc",
+    "type": "payload",
+    "type_id": "location_ref"
+  },
+  {
+    "anim": {
+      "pose_index": 0,
+      "state": "wave",
+      "sub_states": []
+    },
+    "character_id": "char_bryn",
+    "node_id": "n_gate",
+    "speaker": "char_bryn",
+    "text": "Synthetic gate line.",
+    "type": "node"
+  },
+  {
+    "code": "CG-EVENT-CONSUMED",
+    "detail": "event evt_bell already consumed",
+    "type": "refusal"
+  }
+]

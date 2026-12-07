@@ -194,9 +194,9 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn registry_has_64_tools_sorted() {
+    fn registry_tools_sorted_and_unique() {
         let tools = list_tools();
-        assert_eq!(tools.len(), 64);
+        assert_eq!(tools.len(), crate::registry_data::TOOL_META.len());
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         let mut sorted = names.clone();
         sorted.sort();
