@@ -175,7 +175,7 @@ fn bound_cli_modes_execute() {
     assert_eq!(dump.status, ExecStatus::Executed, "{}", dump.message);
     assert_eq!(dump.payload["version"], "5.0.0");
     let tools = dump.payload["tools"].as_array().expect("tools array");
-    assert_eq!(tools.len(), 57);
+    assert_eq!(tools.len(), torogao_cli::registry::list_tools().len());
 
     let paths = execute(&command("show paths"), false, &session);
     assert_eq!(paths.status, ExecStatus::Executed, "{}", paths.message);

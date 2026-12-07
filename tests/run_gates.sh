@@ -18,7 +18,10 @@
 #
 # The harnesses are vendored byte-identical from the D development
 # phases and are never edited; this runner adapts only paths and
-# argument order. Their main() unpacking is the argv contract:
+# argument order. (Exception of record, 2026-12-07: the registry-
+# count assertions in p3/p4/p5 were re-pinned 57 -> 64 under the
+# Owner's tool-count cure commission, against the Lane A census of
+# record; every other harness line remains byte-identical.) Their main() unpacking is the argv contract:
 #   P3:  cli, fixtures, work, p2-fixtures, rig-check
 #   P4:  cli, p4-fixtures, work, p3-fixtures, p2-fixtures,
 #        rig-check, repo-root

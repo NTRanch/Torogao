@@ -238,6 +238,41 @@
       ]
     },
     {
+      "id": "tool.attack_record_validate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "attack_record_validate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "attack_record_validate [clip ids {clip_ids}] [collider sets {collider_sets}] record text {record_text} [templates {templates}]",
+        "attack_record_validate record text {record_text}"
+      ],
+      "slots": [
+        {
+          "name": "clip_ids",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "collider_sets",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "record_text",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "templates",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
       "id": "tool.audio-bake",
       "target": {
         "kind": "registry-tool",
@@ -419,6 +454,63 @@
           "name": "project",
           "kind": "project",
           "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.encounter_wave_census",
+      "target": {
+        "kind": "registry-tool",
+        "name": "encounter_wave_census"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "encounter_wave_census document {document}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.encounter_wave_roundtrip",
+      "target": {
+        "kind": "registry-tool",
+        "name": "encounter_wave_roundtrip"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "encounter_wave_roundtrip document {document}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.encounter_wave_validate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "encounter_wave_validate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "encounter_wave_validate document {document}"
+      ],
+      "slots": [
+        {
+          "name": "document",
+          "kind": "name",
+          "required": true
         }
       ]
     },
@@ -1250,6 +1342,69 @@
         },
         {
           "name": "scene",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.segment_manifest_freeze",
+      "target": {
+        "kind": "registry-tool",
+        "name": "segment_manifest_freeze"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "segment_manifest_freeze manifest {manifest}"
+      ],
+      "slots": [
+        {
+          "name": "manifest",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.segment_manifest_validate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "segment_manifest_validate"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "segment_manifest_validate manifest {manifest}"
+      ],
+      "slots": [
+        {
+          "name": "manifest",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.segment_play",
+      "target": {
+        "kind": "registry-tool",
+        "name": "segment_play"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "segment_play [inputs {inputs}] manifest {manifest}",
+        "segment_play manifest {manifest}"
+      ],
+      "slots": [
+        {
+          "name": "inputs",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "manifest",
           "kind": "name",
           "required": true
         }

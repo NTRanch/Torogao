@@ -324,17 +324,25 @@ mod ui_tests {
     //! The hand surface itself, built headlessly: the
     //! window lists every registered tool and honours
     //! the reduced-motion property.
-    use super::{ToolbenchWindow, forms, tool_row};
+    use super::{ToolbenchWindow, forms, registry_names, tool_row};
     use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
     #[test]
-    fn bench_window_lists_all_57_tools() {
+    fn bench_window_lists_all_registered_tools() {
         i_slint_backend_testing::init_no_event_loop();
         let window = ToolbenchWindow::new().expect("toolbench window builds");
+        // The expected count is the registry's own: the
+        // bench's contract is to list every registered
+        // tool, so the number derives from
+        // `registry_names()` at test time rather than a
+        // pinned literal (the pinned 57 went stale when
+        // T7 landed scene/combat; census of record: Lane A
+        // verification, 2026-12-07 — 64 tools).
+        let expected = registry_names().len();
         let rows: Vec<_> = forms().iter().map(tool_row).collect();
-        assert_eq!(rows.len(), 57);
+        assert_eq!(rows.len(), expected);
         window.set_tools(ModelRc::new(VecModel::from(rows)));
-        assert_eq!(window.get_tools().row_count(), 57);
+        assert_eq!(window.get_tools().row_count() as usize, expected);
         window.set_reduced_motion(true);
         assert!(window.get_reduced_motion());
         let _ = window.as_weak();

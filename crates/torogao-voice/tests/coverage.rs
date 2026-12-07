@@ -32,9 +32,14 @@ fn checked_in_grammar_is_byte_identical_to_fresh_generation() {
 fn coverage_is_complete() {
     let grammar = embedded_grammar().expect("embedded grammar parses");
     let report = coverage_report(&grammar);
-    assert_eq!(report.tools_total, 57, "registry census changed");
+    // The census is the live registry's own count,
+    // derived at test time (the pinned 57 went stale
+    // when T7 landed scene/combat; census of record:
+    // Lane A verification, 2026-12-07 — 64 tools).
+    let live_tools = torogao_cli::registry::list_tools().len();
+    assert_eq!(report.tools_total, live_tools, "registry census changed");
     assert_eq!(
-        report.tools_covered, 57,
+        report.tools_covered, live_tools,
         "missing tools: {:?}",
         report.missing_tools
     );

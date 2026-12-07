@@ -11,7 +11,7 @@ tracking takes + the gaze generator (Item 6), controllers
 and the authored-motion override (Item 7), the effects stack
 (Item 8), the GLB governance surface (Item 9), the video
 core (Item 10), the Scenes tutorial track (Item 11), and
-registry accounting (5.0.0 / 57 tools) + one MCP call into
+registry accounting (5.0.0 / 64 tools) + one MCP call into
 the new family.
 
 Usage: p5_harness.py <torogao-cli> <p3-fixtures-dir> <work-dir>
@@ -693,8 +693,11 @@ def main():
           "glb-expression-check", "glb-resolve-expression",
           "video-validate", "video-build", "video-export",
           "video-tempo"}
-    check("registry v5.0.0 carries 57 tools incl. the 21 P5 tools",
-          dump.get("version") == "5.0.0" and len(names) == 57
+    # Expected total pinned from the census of record
+    # (Lane A verification, 2026-12-07): 64 tools /
+    # 9 namespaces. Re-pin only against a fresh census.
+    check("registry v5.0.0 carries 64 tools incl. the 21 P5 tools",
+          dump.get("version") == "5.0.0" and len(names) == 64
           and p5 <= names,
           f"version={dump.get('version')} count={len(names)}")
     proc = subprocess.Popen([cli, "mcp"], stdin=subprocess.PIPE,
