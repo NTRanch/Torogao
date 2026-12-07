@@ -1,0 +1,6819 @@
+{
+ "format": "extraction-to-build-spec/1",
+ "spec_version": 1,
+ "subject": {
+  "name": "Prima",
+  "source_title": "estate rig of record (MoonDeep / finish programme)",
+  "medium_class": "3d-mesh",
+  "origin_lane": "bindpose-proportions-t14",
+  "content_label": "sfw-study (spec carries names, counts and hashes only, no geometry or pixels)"
+ },
+ "provenance": {
+  "census_locator": "inputs/prima_finished.glb",
+  "census_sha256": "282a23823344a3f4b07ef3277dab76719b0577a1f95193f3d61a4fcb50464b4a",
+  "census_tool": "measure_glb.py (T14/GAP-18): GLB skin joints + POSITION/JOINTS_0/WEIGHTS_0 accessors, stdlib",
+  "entry_locator": "GLB skin 0, 162 joints",
+  "geometry_hash": "ac754e74d587bb3a24467da21dd1c79528f21a03f16e469c4f895bb5f804e514"
+ },
+ "units": {
+  "native": "glTF metres, Y-up; ratios unit-free",
+  "evidence": "measured"
+ },
+ "proportions": {
+  "height_native": 1.672065,
+  "height_evidence": "measured",
+  "stations": [
+   {
+    "foundry_station": "pelvis_cap_z",
+    "ratio_to_height": 0.597273,
+    "evidence": "measured",
+    "source": "joint mixamorig:Hips world y=0.998680 (hips joint — pelvis/torso boundary)"
+   },
+   {
+    "foundry_station": "neck_z",
+    "ratio_to_height": 0.841175,
+    "evidence": "measured",
+    "source": "joint mixamorig:Neck world y=1.406500 (neck joint — torso_sections top)"
+   },
+   {
+    "foundry_station": "head_z",
+    "ratio_to_height": 0.880947,
+    "evidence": "measured",
+    "source": "joint mixamorig:Head world y=1.473000 (head joint — face.* reference frame origin)"
+   },
+   {
+    "foundry_station": "face.eye_z",
+    "ratio_to_height": 0.920467,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftEye,mixamorig:RightEye world y=1.539080 (eye joints, mean of L/R)"
+   },
+   {
+    "foundry_station": "arm.shoulder",
+    "ratio_to_height": 0.810674,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftArm world y=1.355500 (shoulder joint (character-left))"
+   },
+   {
+    "foundry_station": "arm.elbow",
+    "ratio_to_height": 0.724713,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftForeArm world y=1.211768 (elbow joint (character-left))"
+   },
+   {
+    "foundry_station": "arm.wrist",
+    "ratio_to_height": 0.63622,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftHand world y=1.063802 (wrist joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.hip",
+    "ratio_to_height": 0.570851,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftUpLeg world y=0.954500 (hip/leg joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.knee",
+    "ratio_to_height": 0.330729,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftLeg world y=0.553000 (knee joint (character-left))"
+   },
+   {
+    "foundry_station": "leg.ankle",
+    "ratio_to_height": 0.071469,
+    "evidence": "measured",
+    "source": "joint mixamorig:LeftFoot world y=0.119500 (ankle joint (character-left))"
+   }
+  ]
+ },
+ "part_inventory": [
+  {
+   "part_id": "part:162:Prima_Body_Areola_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Areola_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 162,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:163:Prima_Body_Areola_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Areola_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 163,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:164:Prima_Body_Arm_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Arm_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 164,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:165:Prima_Body_Arm_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Arm_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 165,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:166:Prima_Body_Finger_L_Index",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_L_Index"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 166,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:167:Prima_Body_Finger_L_Middle",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_L_Middle"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 167,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:168:Prima_Body_Finger_L_Pinky",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_L_Pinky"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 168,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:169:Prima_Body_Finger_L_Ring",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_L_Ring"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 169,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:170:Prima_Body_Finger_L_Thumb",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_L_Thumb"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 170,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:171:Prima_Body_Finger_R_Index",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_R_Index"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 171,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:172:Prima_Body_Finger_R_Middle",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_R_Middle"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 172,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:173:Prima_Body_Finger_R_Pinky",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_R_Pinky"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 173,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:174:Prima_Body_Finger_R_Ring",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_R_Ring"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 174,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:175:Prima_Body_Finger_R_Thumb",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Finger_R_Thumb"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 175,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:176:Prima_Body_Leg_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Leg_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 176,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:177:Prima_Body_Leg_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Leg_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 177,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:178:Prima_Body_Nipple_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Nipple_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 178,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:179:Prima_Body_Nipple_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Nipple_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 179,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:180:Prima_Body_Pelvis",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Pelvis"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 180,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:181:Prima_Body_Torso",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Body_Torso"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 181,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:182:Prima_FaceKit_Brow_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Brow_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 182,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:183:Prima_FaceKit_Brow_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Brow_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 183,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:184:Prima_FaceKit_DoubleEyelid_L_mesh.001",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_DoubleEyelid_L_mesh.001"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 184,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:185:Prima_FaceKit_DoubleEyelid_R_mesh.001",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_DoubleEyelid_R_mesh.001"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 185,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:186:Prima_FaceKit_EyeShadowFilm_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_EyeShadowFilm_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 186,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:187:Prima_FaceKit_Highlight_L1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_L1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 187,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:188:Prima_FaceKit_Highlight_L2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_L2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 188,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:189:Prima_FaceKit_Highlight_L3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_L3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 189,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:190:Prima_FaceKit_Highlight_R1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_R1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 190,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:191:Prima_FaceKit_Highlight_R2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_R2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 191,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:192:Prima_FaceKit_Highlight_R3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Highlight_R3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 192,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:193:Prima_FaceKit_Iris_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Iris_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 193,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:194:Prima_FaceKit_Iris_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Iris_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 194,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:195:Prima_FaceKit_Lash_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Lash_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 195,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:196:Prima_FaceKit_Lash_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Lash_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 196,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:197:Prima_FaceKit_MouthLine",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_MouthLine"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 197,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:198:Prima_FaceKit_OralCavity",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_OralCavity"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 198,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:199:Prima_FaceKit_Pupil_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Pupil_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 199,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:200:Prima_FaceKit_Pupil_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Pupil_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 200,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:201:Prima_FaceKit_Sclera_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Sclera_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 201,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:202:Prima_FaceKit_Sclera_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Sclera_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 202,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:203:Prima_FaceKit_Teeth",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Teeth"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 203,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:204:Prima_FaceKit_Tongue",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FaceKit_Tongue"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 204,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:205:Prima_FacePlate",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FacePlate"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 205,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:206:Prima_FacePlate_Ear_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FacePlate_Ear_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 206,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:207:Prima_FacePlate_Ear_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_FacePlate_Ear_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 207,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:208:Prima_Garment_Bodice",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Bodice"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 208,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:209:Prima_Garment_Cloth_Sash_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Cloth_Sash_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 209,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:210:Prima_Garment_Cloth_Sash_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Cloth_Sash_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 210,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:211:Prima_Garment_Skirt",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Skirt"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 211,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:212:Prima_Garment_Sleeve_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Sleeve_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 212,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:213:Prima_Garment_Sleeve_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Sleeve_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 213,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:214:Prima_Garment_Trim_Hem",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Trim_Hem"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 214,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:215:Prima_Garment_Trim_Neckline",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Garment_Trim_Neckline"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 215,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:216:Prima_Hair_Back_L_0_0_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 216,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:217:Prima_Hair_Back_L_0_0_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 217,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:218:Prima_Hair_Back_L_0_0_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 218,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:219:Prima_Hair_Back_L_0_0_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 219,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:220:Prima_Hair_Back_L_0_0_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 220,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:221:Prima_Hair_Back_L_0_0_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_0_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 221,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:222:Prima_Hair_Back_L_0_1_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 222,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:223:Prima_Hair_Back_L_0_1_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 223,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:224:Prima_Hair_Back_L_0_1_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 224,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:225:Prima_Hair_Back_L_0_1_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 225,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:226:Prima_Hair_Back_L_0_1_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 226,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:227:Prima_Hair_Back_L_0_1_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_1_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 227,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:228:Prima_Hair_Back_L_0_2_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 228,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:229:Prima_Hair_Back_L_0_2_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 229,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:230:Prima_Hair_Back_L_0_2_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 230,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:231:Prima_Hair_Back_L_0_2_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 231,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:232:Prima_Hair_Back_L_0_2_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 232,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:233:Prima_Hair_Back_L_0_2_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_2_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 233,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:234:Prima_Hair_Back_L_0_3_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 234,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:235:Prima_Hair_Back_L_0_3_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 235,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:236:Prima_Hair_Back_L_0_3_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 236,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:237:Prima_Hair_Back_L_0_3_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 237,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:238:Prima_Hair_Back_L_0_3_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 238,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:239:Prima_Hair_Back_L_0_3_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_3_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 239,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:240:Prima_Hair_Back_L_0_4_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 240,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:241:Prima_Hair_Back_L_0_4_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 241,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:242:Prima_Hair_Back_L_0_4_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 242,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:243:Prima_Hair_Back_L_0_4_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 243,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:244:Prima_Hair_Back_L_0_4_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 244,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:245:Prima_Hair_Back_L_0_4_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_0_4_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 245,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:246:Prima_Hair_Back_L_1_0_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 246,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:247:Prima_Hair_Back_L_1_0_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 247,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:248:Prima_Hair_Back_L_1_0_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 248,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:249:Prima_Hair_Back_L_1_0_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 249,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:250:Prima_Hair_Back_L_1_0_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 250,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:251:Prima_Hair_Back_L_1_0_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_0_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 251,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:252:Prima_Hair_Back_L_1_1_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 252,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:253:Prima_Hair_Back_L_1_1_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 253,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:254:Prima_Hair_Back_L_1_1_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 254,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:255:Prima_Hair_Back_L_1_1_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 255,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:256:Prima_Hair_Back_L_1_1_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 256,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:257:Prima_Hair_Back_L_1_1_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_1_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 257,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:258:Prima_Hair_Back_L_1_2_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 258,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:259:Prima_Hair_Back_L_1_2_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 259,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:260:Prima_Hair_Back_L_1_2_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 260,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:261:Prima_Hair_Back_L_1_2_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 261,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:262:Prima_Hair_Back_L_1_2_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 262,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:263:Prima_Hair_Back_L_1_2_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_2_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 263,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:264:Prima_Hair_Back_L_1_3_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 264,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:265:Prima_Hair_Back_L_1_3_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 265,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:266:Prima_Hair_Back_L_1_3_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 266,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:267:Prima_Hair_Back_L_1_3_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 267,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:268:Prima_Hair_Back_L_1_3_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 268,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:269:Prima_Hair_Back_L_1_3_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_3_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 269,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:270:Prima_Hair_Back_L_1_4_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 270,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:271:Prima_Hair_Back_L_1_4_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 271,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:272:Prima_Hair_Back_L_1_4_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 272,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:273:Prima_Hair_Back_L_1_4_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 273,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:274:Prima_Hair_Back_L_1_4_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 274,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:275:Prima_Hair_Back_L_1_4_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_L_1_4_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 275,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:276:Prima_Hair_Back_R_0_0_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 276,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:277:Prima_Hair_Back_R_0_0_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 277,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:278:Prima_Hair_Back_R_0_0_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 278,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:279:Prima_Hair_Back_R_0_0_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 279,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:280:Prima_Hair_Back_R_0_0_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 280,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:281:Prima_Hair_Back_R_0_0_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_0_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 281,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:282:Prima_Hair_Back_R_0_1_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 282,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:283:Prima_Hair_Back_R_0_1_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 283,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:284:Prima_Hair_Back_R_0_1_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 284,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:285:Prima_Hair_Back_R_0_1_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 285,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:286:Prima_Hair_Back_R_0_1_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 286,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:287:Prima_Hair_Back_R_0_1_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_1_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 287,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:288:Prima_Hair_Back_R_0_2_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 288,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:289:Prima_Hair_Back_R_0_2_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 289,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:290:Prima_Hair_Back_R_0_2_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 290,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:291:Prima_Hair_Back_R_0_2_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 291,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:292:Prima_Hair_Back_R_0_2_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 292,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:293:Prima_Hair_Back_R_0_2_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_2_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 293,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:294:Prima_Hair_Back_R_0_3_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 294,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:295:Prima_Hair_Back_R_0_3_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 295,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:296:Prima_Hair_Back_R_0_3_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 296,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:297:Prima_Hair_Back_R_0_3_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 297,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:298:Prima_Hair_Back_R_0_3_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 298,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:299:Prima_Hair_Back_R_0_3_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_3_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 299,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:300:Prima_Hair_Back_R_0_4_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 300,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:301:Prima_Hair_Back_R_0_4_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 301,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:302:Prima_Hair_Back_R_0_4_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 302,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:303:Prima_Hair_Back_R_0_4_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 303,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:304:Prima_Hair_Back_R_0_4_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 304,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:305:Prima_Hair_Back_R_0_4_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_0_4_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 305,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:306:Prima_Hair_Back_R_1_0_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 306,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:307:Prima_Hair_Back_R_1_0_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 307,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:308:Prima_Hair_Back_R_1_0_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 308,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:309:Prima_Hair_Back_R_1_0_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 309,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:310:Prima_Hair_Back_R_1_0_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 310,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:311:Prima_Hair_Back_R_1_0_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_0_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 311,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:312:Prima_Hair_Back_R_1_1_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 312,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:313:Prima_Hair_Back_R_1_1_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 313,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:314:Prima_Hair_Back_R_1_1_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 314,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:315:Prima_Hair_Back_R_1_1_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 315,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:316:Prima_Hair_Back_R_1_1_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 316,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:317:Prima_Hair_Back_R_1_1_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_1_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 317,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:318:Prima_Hair_Back_R_1_2_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 318,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:319:Prima_Hair_Back_R_1_2_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 319,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:320:Prima_Hair_Back_R_1_2_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 320,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:321:Prima_Hair_Back_R_1_2_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 321,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:322:Prima_Hair_Back_R_1_2_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 322,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:323:Prima_Hair_Back_R_1_2_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_2_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 323,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:324:Prima_Hair_Back_R_1_3_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 324,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:325:Prima_Hair_Back_R_1_3_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 325,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:326:Prima_Hair_Back_R_1_3_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 326,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:327:Prima_Hair_Back_R_1_3_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 327,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:328:Prima_Hair_Back_R_1_3_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 328,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:329:Prima_Hair_Back_R_1_3_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_3_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 329,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:330:Prima_Hair_Back_R_1_4_0_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_0_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 330,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:331:Prima_Hair_Back_R_1_4_1_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_1_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 331,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:332:Prima_Hair_Back_R_1_4_2_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_2_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 332,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:333:Prima_Hair_Back_R_1_4_3_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_3_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 333,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:334:Prima_Hair_Back_R_1_4_4_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_4_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 334,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:335:Prima_Hair_Back_R_1_4_5_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Back_R_1_4_5_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 335,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:336:Prima_Hair_Crown_L_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Crown_L_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 336,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:337:Prima_Hair_Crown_R_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Crown_R_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 337,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:338:Prima_Hair_Fringe_L_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 338,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:339:Prima_Hair_Fringe_L_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 339,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:340:Prima_Hair_Fringe_L_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 340,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:341:Prima_Hair_Fringe_L_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 341,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:342:Prima_Hair_Fringe_L_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 342,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:343:Prima_Hair_Fringe_L_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 343,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:344:Prima_Hair_Fringe_L_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 344,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:345:Prima_Hair_Fringe_L_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_L_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 345,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:346:Prima_Hair_Fringe_R_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 346,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:347:Prima_Hair_Fringe_R_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 347,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:348:Prima_Hair_Fringe_R_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 348,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:349:Prima_Hair_Fringe_R_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 349,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:350:Prima_Hair_Fringe_R_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 350,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:351:Prima_Hair_Fringe_R_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 351,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:352:Prima_Hair_Fringe_R_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 352,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:353:Prima_Hair_Fringe_R_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Fringe_R_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 353,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:354:Prima_Hair_Front_L_0_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 354,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:355:Prima_Hair_Front_L_0_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 355,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:356:Prima_Hair_Front_L_0_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 356,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:357:Prima_Hair_Front_L_0_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 357,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:358:Prima_Hair_Front_L_0_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 358,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:359:Prima_Hair_Front_L_0_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 359,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:360:Prima_Hair_Front_L_0_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 360,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:361:Prima_Hair_Front_L_0_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_0_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 361,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:362:Prima_Hair_Front_L_1_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 362,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:363:Prima_Hair_Front_L_1_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 363,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:364:Prima_Hair_Front_L_1_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 364,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:365:Prima_Hair_Front_L_1_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 365,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:366:Prima_Hair_Front_L_1_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 366,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:367:Prima_Hair_Front_L_1_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 367,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:368:Prima_Hair_Front_L_1_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 368,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:369:Prima_Hair_Front_L_1_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_L_1_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 369,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:370:Prima_Hair_Front_R_0_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 370,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:371:Prima_Hair_Front_R_0_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 371,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:372:Prima_Hair_Front_R_0_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 372,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:373:Prima_Hair_Front_R_0_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 373,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:374:Prima_Hair_Front_R_0_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 374,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:375:Prima_Hair_Front_R_0_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 375,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:376:Prima_Hair_Front_R_0_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 376,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:377:Prima_Hair_Front_R_0_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_0_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 377,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:378:Prima_Hair_Front_R_1_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 378,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:379:Prima_Hair_Front_R_1_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 379,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:380:Prima_Hair_Front_R_1_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 380,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:381:Prima_Hair_Front_R_1_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 381,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:382:Prima_Hair_Front_R_1_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 382,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:383:Prima_Hair_Front_R_1_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 383,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:384:Prima_Hair_Front_R_1_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 384,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:385:Prima_Hair_Front_R_1_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Front_R_1_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 385,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:386:Prima_Hair_Side_L_0_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 386,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:387:Prima_Hair_Side_L_0_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 387,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:388:Prima_Hair_Side_L_0_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 388,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:389:Prima_Hair_Side_L_0_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 389,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:390:Prima_Hair_Side_L_0_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 390,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:391:Prima_Hair_Side_L_0_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 391,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:392:Prima_Hair_Side_L_0_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 392,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:393:Prima_Hair_Side_L_0_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 393,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:394:Prima_Hair_Side_L_0_08_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_0_08_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 394,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:395:Prima_Hair_Side_L_1_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 395,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:396:Prima_Hair_Side_L_1_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 396,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:397:Prima_Hair_Side_L_1_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 397,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:398:Prima_Hair_Side_L_1_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 398,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:399:Prima_Hair_Side_L_1_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 399,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:400:Prima_Hair_Side_L_1_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 400,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:401:Prima_Hair_Side_L_1_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 401,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:402:Prima_Hair_Side_L_1_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 402,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:403:Prima_Hair_Side_L_1_08_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_L_1_08_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 403,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:404:Prima_Hair_Side_R_0_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 404,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:405:Prima_Hair_Side_R_0_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 405,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:406:Prima_Hair_Side_R_0_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 406,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:407:Prima_Hair_Side_R_0_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 407,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:408:Prima_Hair_Side_R_0_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 408,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:409:Prima_Hair_Side_R_0_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 409,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:410:Prima_Hair_Side_R_0_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 410,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:411:Prima_Hair_Side_R_0_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 411,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:412:Prima_Hair_Side_R_0_08_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_0_08_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 412,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:413:Prima_Hair_Side_R_1_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 413,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:414:Prima_Hair_Side_R_1_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 414,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:415:Prima_Hair_Side_R_1_02_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_02_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 415,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:416:Prima_Hair_Side_R_1_03_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_03_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 416,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:417:Prima_Hair_Side_R_1_04_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_04_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 417,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:418:Prima_Hair_Side_R_1_05_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_05_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 418,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:419:Prima_Hair_Side_R_1_06_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_06_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 419,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:420:Prima_Hair_Side_R_1_07_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_07_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 420,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:421:Prima_Hair_Side_R_1_08_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Side_R_1_08_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 421,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:422:Prima_Hair_Temple_L_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Temple_L_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 422,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:423:Prima_Hair_Temple_L_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Temple_L_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 423,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:424:Prima_Hair_Temple_R_00_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Temple_R_00_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 424,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:425:Prima_Hair_Temple_R_01_mesh",
+   "kind": "body",
+   "source_materials": [
+    "Prima_Hair_Temple_R_01_mesh"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 425,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:426:Prima_HairBase_Guide_Hair_Back_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Back_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 426,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:427:Prima_HairBase_Guide_Hair_Back_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Back_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 427,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:428:Prima_HairBase_Guide_Hair_BackB_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_BackB_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 428,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:429:Prima_HairBase_Guide_Hair_BackB_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_BackB_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 429,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:430:Prima_HairBase_Guide_Hair_Front_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Front_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 430,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:431:Prima_HairBase_Guide_Hair_Front_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Front_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 431,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:432:Prima_HairBase_Guide_Hair_FrontB_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_FrontB_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 432,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:433:Prima_HairBase_Guide_Hair_FrontB_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_FrontB_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 433,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:434:Prima_HairBase_Guide_Hair_Side_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Side_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 434,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:435:Prima_HairBase_Guide_Hair_Side_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_Side_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 435,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:436:Prima_HairBase_Guide_Hair_SideB_L",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_SideB_L"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 436,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:437:Prima_HairBase_Guide_Hair_SideB_R",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_Guide_Hair_SideB_R"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 437,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  },
+  {
+   "part_id": "part:438:Prima_HairBase_ScalpCap",
+   "kind": "body",
+   "source_materials": [
+    "Prima_HairBase_ScalpCap"
+   ],
+   "surface_index_count": 0,
+   "draw_order": 438,
+   "draw_order_evidence": "derived",
+   "owning_anchor": "bone:0:mixamorig:Hips",
+   "separation": "body"
+  }
+ ],
+ "anchors": [
+  {
+   "anchor_id": "bone:0:mixamorig:Hips",
+   "source_bone": "mixamorig:Hips",
+   "position_native": [
+    0.0,
+    0.99868,
+    0.0
+   ],
+   "parent_anchor": null,
+   "kind": "root"
+  },
+  {
+   "anchor_id": "bone:1:Cloth_Skirt_01_1",
+   "source_bone": "Cloth_Skirt_01_1",
+   "position_native": [
+    0.148153,
+    1.028992,
+    -0.023465
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:2:Cloth_Skirt_01_2",
+   "source_bone": "Cloth_Skirt_01_2",
+   "position_native": [
+    0.202476,
+    0.763448,
+    -0.032069
+   ],
+   "parent_anchor": "bone:1:Cloth_Skirt_01_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:3:Cloth_Skirt_01_3",
+   "source_bone": "Cloth_Skirt_01_3",
+   "position_native": [
+    0.258774,
+    0.492093,
+    -0.040986
+   ],
+   "parent_anchor": "bone:2:Cloth_Skirt_01_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:4:Cloth_Skirt_02_1",
+   "source_bone": "Cloth_Skirt_02_1",
+   "position_native": [
+    0.106066,
+    1.028992,
+    -0.106066
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:5:Cloth_Skirt_02_2",
+   "source_bone": "Cloth_Skirt_02_2",
+   "position_native": [
+    0.144957,
+    0.763447,
+    -0.144957
+   ],
+   "parent_anchor": "bone:4:Cloth_Skirt_02_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:6:Cloth_Skirt_02_3",
+   "source_bone": "Cloth_Skirt_02_3",
+   "position_native": [
+    0.185262,
+    0.492093,
+    -0.185261
+   ],
+   "parent_anchor": "bone:5:Cloth_Skirt_02_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:7:Cloth_Skirt_03_1",
+   "source_bone": "Cloth_Skirt_03_1",
+   "position_native": [
+    0.023465,
+    1.028992,
+    -0.148153
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:8:Cloth_Skirt_03_2",
+   "source_bone": "Cloth_Skirt_03_2",
+   "position_native": [
+    0.032069,
+    0.763448,
+    -0.202476
+   ],
+   "parent_anchor": "bone:7:Cloth_Skirt_03_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:9:Cloth_Skirt_03_3",
+   "source_bone": "Cloth_Skirt_03_3",
+   "position_native": [
+    0.040986,
+    0.492093,
+    -0.258774
+   ],
+   "parent_anchor": "bone:8:Cloth_Skirt_03_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:10:Cloth_Skirt_04_1",
+   "source_bone": "Cloth_Skirt_04_1",
+   "position_native": [
+    -0.068099,
+    1.028992,
+    -0.133651
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:11:Cloth_Skirt_04_2",
+   "source_bone": "Cloth_Skirt_04_2",
+   "position_native": [
+    -0.093068,
+    0.763448,
+    -0.182656
+   ],
+   "parent_anchor": "bone:10:Cloth_Skirt_04_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:12:Cloth_Skirt_04_3",
+   "source_bone": "Cloth_Skirt_04_3",
+   "position_native": [
+    -0.118946,
+    0.492092,
+    -0.233443
+   ],
+   "parent_anchor": "bone:11:Cloth_Skirt_04_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:13:Cloth_Skirt_05_1",
+   "source_bone": "Cloth_Skirt_05_1",
+   "position_native": [
+    -0.133651,
+    1.028992,
+    -0.068099
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:14:Cloth_Skirt_05_2",
+   "source_bone": "Cloth_Skirt_05_2",
+   "position_native": [
+    -0.182657,
+    0.763448,
+    -0.093068
+   ],
+   "parent_anchor": "bone:13:Cloth_Skirt_05_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:15:Cloth_Skirt_05_3",
+   "source_bone": "Cloth_Skirt_05_3",
+   "position_native": [
+    -0.233444,
+    0.492093,
+    -0.118945
+   ],
+   "parent_anchor": "bone:14:Cloth_Skirt_05_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:16:Cloth_Skirt_06_1",
+   "source_bone": "Cloth_Skirt_06_1",
+   "position_native": [
+    -0.148153,
+    1.028992,
+    0.023465
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:17:Cloth_Skirt_06_2",
+   "source_bone": "Cloth_Skirt_06_2",
+   "position_native": [
+    -0.202476,
+    0.763448,
+    0.032069
+   ],
+   "parent_anchor": "bone:16:Cloth_Skirt_06_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:18:Cloth_Skirt_06_3",
+   "source_bone": "Cloth_Skirt_06_3",
+   "position_native": [
+    -0.258774,
+    0.492093,
+    0.040986
+   ],
+   "parent_anchor": "bone:17:Cloth_Skirt_06_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:19:Cloth_Skirt_07_1",
+   "source_bone": "Cloth_Skirt_07_1",
+   "position_native": [
+    -0.106066,
+    1.028992,
+    0.106066
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:20:Cloth_Skirt_07_2",
+   "source_bone": "Cloth_Skirt_07_2",
+   "position_native": [
+    -0.144957,
+    0.763448,
+    0.144957
+   ],
+   "parent_anchor": "bone:19:Cloth_Skirt_07_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:21:Cloth_Skirt_07_3",
+   "source_bone": "Cloth_Skirt_07_3",
+   "position_native": [
+    -0.185262,
+    0.492093,
+    0.185261
+   ],
+   "parent_anchor": "bone:20:Cloth_Skirt_07_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:22:Cloth_Skirt_08_1",
+   "source_bone": "Cloth_Skirt_08_1",
+   "position_native": [
+    -0.023465,
+    1.028992,
+    0.148153
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:23:Cloth_Skirt_08_2",
+   "source_bone": "Cloth_Skirt_08_2",
+   "position_native": [
+    -0.032069,
+    0.763448,
+    0.202476
+   ],
+   "parent_anchor": "bone:22:Cloth_Skirt_08_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:24:Cloth_Skirt_08_3",
+   "source_bone": "Cloth_Skirt_08_3",
+   "position_native": [
+    -0.040986,
+    0.492093,
+    0.258774
+   ],
+   "parent_anchor": "bone:23:Cloth_Skirt_08_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:25:Cloth_Skirt_09_1",
+   "source_bone": "Cloth_Skirt_09_1",
+   "position_native": [
+    0.068099,
+    1.028992,
+    0.133651
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:26:Cloth_Skirt_09_2",
+   "source_bone": "Cloth_Skirt_09_2",
+   "position_native": [
+    0.093068,
+    0.763447,
+    0.182656
+   ],
+   "parent_anchor": "bone:25:Cloth_Skirt_09_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:27:Cloth_Skirt_09_3",
+   "source_bone": "Cloth_Skirt_09_3",
+   "position_native": [
+    0.118946,
+    0.492093,
+    0.233443
+   ],
+   "parent_anchor": "bone:26:Cloth_Skirt_09_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:28:Cloth_Skirt_10_1",
+   "source_bone": "Cloth_Skirt_10_1",
+   "position_native": [
+    0.133651,
+    1.028992,
+    0.068099
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:29:Cloth_Skirt_10_2",
+   "source_bone": "Cloth_Skirt_10_2",
+   "position_native": [
+    0.182657,
+    0.763448,
+    0.093068
+   ],
+   "parent_anchor": "bone:28:Cloth_Skirt_10_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:30:Cloth_Skirt_10_3",
+   "source_bone": "Cloth_Skirt_10_3",
+   "position_native": [
+    0.233444,
+    0.492093,
+    0.118945
+   ],
+   "parent_anchor": "bone:29:Cloth_Skirt_10_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:31:mixamorig:LeftUpLeg",
+   "source_bone": "mixamorig:LeftUpLeg",
+   "position_native": [
+    0.0865,
+    0.9545,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:32:mixamorig:LeftLeg",
+   "source_bone": "mixamorig:LeftLeg",
+   "position_native": [
+    0.096,
+    0.553,
+    -0.0
+   ],
+   "parent_anchor": "bone:31:mixamorig:LeftUpLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:33:mixamorig:LeftFoot",
+   "source_bone": "mixamorig:LeftFoot",
+   "position_native": [
+    0.1,
+    0.1195,
+    -0.004
+   ],
+   "parent_anchor": "bone:32:mixamorig:LeftLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:34:mixamorig:LeftToeBase",
+   "source_bone": "mixamorig:LeftToeBase",
+   "position_native": [
+    0.1,
+    0.048517,
+    0.046437
+   ],
+   "parent_anchor": "bone:33:mixamorig:LeftFoot",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:35:mixamorig:RightUpLeg",
+   "source_bone": "mixamorig:RightUpLeg",
+   "position_native": [
+    -0.0865,
+    0.9545,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:36:mixamorig:RightLeg",
+   "source_bone": "mixamorig:RightLeg",
+   "position_native": [
+    -0.096,
+    0.553,
+    -0.0
+   ],
+   "parent_anchor": "bone:35:mixamorig:RightUpLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:37:mixamorig:RightFoot",
+   "source_bone": "mixamorig:RightFoot",
+   "position_native": [
+    -0.1,
+    0.1195,
+    -0.004
+   ],
+   "parent_anchor": "bone:36:mixamorig:RightLeg",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:38:mixamorig:RightToeBase",
+   "source_bone": "mixamorig:RightToeBase",
+   "position_native": [
+    -0.1,
+    0.048517,
+    0.046437
+   ],
+   "parent_anchor": "bone:37:mixamorig:RightFoot",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:39:mixamorig:Spine",
+   "source_bone": "mixamorig:Spine",
+   "position_native": [
+    0.0,
+    1.068,
+    0.0
+   ],
+   "parent_anchor": "bone:0:mixamorig:Hips",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:40:Cloth_Sash_L_1",
+   "source_bone": "Cloth_Sash_L_1",
+   "position_native": [
+    0.045,
+    1.138293,
+    -0.085
+   ],
+   "parent_anchor": "bone:39:mixamorig:Spine",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:41:Cloth_Sash_L_2",
+   "source_bone": "Cloth_Sash_L_2",
+   "position_native": [
+    0.058,
+    1.047814,
+    -0.112
+   ],
+   "parent_anchor": "bone:40:Cloth_Sash_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:42:Cloth_Sash_L_3",
+   "source_bone": "Cloth_Sash_L_3",
+   "position_native": [
+    0.068,
+    0.96589,
+    -0.132
+   ],
+   "parent_anchor": "bone:41:Cloth_Sash_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:43:Cloth_Sash_R_1",
+   "source_bone": "Cloth_Sash_R_1",
+   "position_native": [
+    -0.045,
+    1.138293,
+    -0.085
+   ],
+   "parent_anchor": "bone:39:mixamorig:Spine",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:44:Cloth_Sash_R_2",
+   "source_bone": "Cloth_Sash_R_2",
+   "position_native": [
+    -0.058,
+    1.047814,
+    -0.112
+   ],
+   "parent_anchor": "bone:43:Cloth_Sash_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:45:Cloth_Sash_R_3",
+   "source_bone": "Cloth_Sash_R_3",
+   "position_native": [
+    -0.068,
+    0.96589,
+    -0.132
+   ],
+   "parent_anchor": "bone:44:Cloth_Sash_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:46:mixamorig:Spine1",
+   "source_bone": "mixamorig:Spine1",
+   "position_native": [
+    0.0,
+    1.15,
+    0.0
+   ],
+   "parent_anchor": "bone:39:mixamorig:Spine",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:47:mixamorig:Spine2",
+   "source_bone": "mixamorig:Spine2",
+   "position_native": [
+    0.0,
+    1.24,
+    0.0
+   ],
+   "parent_anchor": "bone:46:mixamorig:Spine1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:48:mixamorig:LeftShoulder",
+   "source_bone": "mixamorig:LeftShoulder",
+   "position_native": [
+    0.06,
+    1.3767,
+    0.0
+   ],
+   "parent_anchor": "bone:47:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:49:mixamorig:LeftArm",
+   "source_bone": "mixamorig:LeftArm",
+   "position_native": [
+    0.1025,
+    1.3555,
+    -0.0
+   ],
+   "parent_anchor": "bone:48:mixamorig:LeftShoulder",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:50:mixamorig:LeftForeArm",
+   "source_bone": "mixamorig:LeftForeArm",
+   "position_native": [
+    0.27944,
+    1.211768,
+    -0.004156
+   ],
+   "parent_anchor": "bone:49:mixamorig:LeftArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:51:mixamorig:LeftHand",
+   "source_bone": "mixamorig:LeftHand",
+   "position_native": [
+    0.443574,
+    1.063802,
+    -0.006836
+   ],
+   "parent_anchor": "bone:50:mixamorig:LeftForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:52:mixamorig:LeftHandIndex1",
+   "source_bone": "mixamorig:LeftHandIndex1",
+   "position_native": [
+    0.476728,
+    1.002041,
+    -0.006836
+   ],
+   "parent_anchor": "bone:51:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:53:mixamorig:LeftHandIndex2",
+   "source_bone": "mixamorig:LeftHandIndex2",
+   "position_native": [
+    0.485944,
+    0.969269,
+    -0.004806
+   ],
+   "parent_anchor": "bone:52:mixamorig:LeftHandIndex1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:54:mixamorig:LeftHandIndex3",
+   "source_bone": "mixamorig:LeftHandIndex3",
+   "position_native": [
+    0.492067,
+    0.947564,
+    -0.001875
+   ],
+   "parent_anchor": "bone:53:mixamorig:LeftHandIndex2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:55:mixamorig:LeftHandMiddle1",
+   "source_bone": "mixamorig:LeftHandMiddle1",
+   "position_native": [
+    0.4629,
+    0.996301,
+    -0.006836
+   ],
+   "parent_anchor": "bone:51:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:56:mixamorig:LeftHandMiddle2",
+   "source_bone": "mixamorig:LeftHandMiddle2",
+   "position_native": [
+    0.47011,
+    0.959696,
+    -0.004968
+   ],
+   "parent_anchor": "bone:55:mixamorig:LeftHandMiddle1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:57:mixamorig:LeftHandMiddle3",
+   "source_bone": "mixamorig:LeftHandMiddle3",
+   "position_native": [
+    0.474942,
+    0.935181,
+    -0.001964
+   ],
+   "parent_anchor": "bone:56:mixamorig:LeftHandMiddle2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:58:mixamorig:LeftHandPinky1",
+   "source_bone": "mixamorig:LeftHandPinky1",
+   "position_native": [
+    0.433497,
+    0.999362,
+    -0.006836
+   ],
+   "parent_anchor": "bone:51:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:59:mixamorig:LeftHandPinky2",
+   "source_bone": "mixamorig:LeftHandPinky2",
+   "position_native": [
+    0.433928,
+    0.97259,
+    -0.00578
+   ],
+   "parent_anchor": "bone:58:mixamorig:LeftHandPinky1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:60:mixamorig:LeftHandPinky3",
+   "source_bone": "mixamorig:LeftHandPinky3",
+   "position_native": [
+    0.434179,
+    0.955643,
+    -0.003937
+   ],
+   "parent_anchor": "bone:59:mixamorig:LeftHandPinky2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:61:mixamorig:LeftHandRing1",
+   "source_bone": "mixamorig:LeftHandRing1",
+   "position_native": [
+    0.448081,
+    0.996162,
+    -0.006836
+   ],
+   "parent_anchor": "bone:51:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:62:mixamorig:LeftHandRing2",
+   "source_bone": "mixamorig:LeftHandRing2",
+   "position_native": [
+    0.452068,
+    0.961514,
+    -0.005098
+   ],
+   "parent_anchor": "bone:61:mixamorig:LeftHandRing1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:63:mixamorig:LeftHandRing3",
+   "source_bone": "mixamorig:LeftHandRing3",
+   "position_native": [
+    0.454739,
+    0.938291,
+    -0.002289
+   ],
+   "parent_anchor": "bone:62:mixamorig:LeftHandRing2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:64:mixamorig:LeftHandThumb1",
+   "source_bone": "mixamorig:LeftHandThumb1",
+   "position_native": [
+    0.475323,
+    1.024055,
+    0.002908
+   ],
+   "parent_anchor": "bone:51:mixamorig:LeftHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:65:mixamorig:LeftHandThumb2",
+   "source_bone": "mixamorig:LeftHandThumb2",
+   "position_native": [
+    0.494332,
+    1.008976,
+    0.016079
+   ],
+   "parent_anchor": "bone:64:mixamorig:LeftHandThumb1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:66:mixamorig:LeftHandThumb3",
+   "source_bone": "mixamorig:LeftHandThumb3",
+   "position_native": [
+    0.508737,
+    0.998168,
+    0.027097
+   ],
+   "parent_anchor": "bone:65:mixamorig:LeftHandThumb2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:67:Twist_ForeArm_L_1",
+   "source_bone": "Twist_ForeArm_L_1",
+   "position_native": [
+    0.325372,
+    1.17036,
+    -0.004906
+   ],
+   "parent_anchor": "bone:50:mixamorig:LeftForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:68:Twist_ForeArm_L_2",
+   "source_bone": "Twist_ForeArm_L_2",
+   "position_native": [
+    0.371305,
+    1.128953,
+    -0.005656
+   ],
+   "parent_anchor": "bone:50:mixamorig:LeftForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:69:Twist_ForeArm_L_3",
+   "source_bone": "Twist_ForeArm_L_3",
+   "position_native": [
+    0.417237,
+    1.087545,
+    -0.006406
+   ],
+   "parent_anchor": "bone:50:mixamorig:LeftForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:70:Twist_Arm_L_1",
+   "source_bone": "Twist_Arm_L_1",
+   "position_native": [
+    0.155718,
+    1.31227,
+    -0.00125
+   ],
+   "parent_anchor": "bone:49:mixamorig:LeftArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:71:Twist_Arm_L_2",
+   "source_bone": "Twist_Arm_L_2",
+   "position_native": [
+    0.208937,
+    1.269039,
+    -0.0025
+   ],
+   "parent_anchor": "bone:49:mixamorig:LeftArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:72:Twist_Arm_L_3",
+   "source_bone": "Twist_Arm_L_3",
+   "position_native": [
+    0.262155,
+    1.225809,
+    -0.00375
+   ],
+   "parent_anchor": "bone:49:mixamorig:LeftArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:73:mixamorig:Neck",
+   "source_bone": "mixamorig:Neck",
+   "position_native": [
+    0.0,
+    1.4065,
+    0.0
+   ],
+   "parent_anchor": "bone:47:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:74:mixamorig:Head",
+   "source_bone": "mixamorig:Head",
+   "position_native": [
+    0.0,
+    1.473,
+    0.0
+   ],
+   "parent_anchor": "bone:73:mixamorig:Neck",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:75:Hair_Back_L_1",
+   "source_bone": "Hair_Back_L_1",
+   "position_native": [
+    0.02,
+    1.596,
+    -0.066
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:76:Hair_Back_L_2",
+   "source_bone": "Hair_Back_L_2",
+   "position_native": [
+    0.026,
+    1.4,
+    -0.096
+   ],
+   "parent_anchor": "bone:75:Hair_Back_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:77:Hair_Back_L_3",
+   "source_bone": "Hair_Back_L_3",
+   "position_native": [
+    0.032,
+    1.2,
+    -0.118
+   ],
+   "parent_anchor": "bone:76:Hair_Back_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:78:Hair_Back_L_4",
+   "source_bone": "Hair_Back_L_4",
+   "position_native": [
+    0.038,
+    1.0,
+    -0.132
+   ],
+   "parent_anchor": "bone:77:Hair_Back_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:79:Hair_Back_L_5",
+   "source_bone": "Hair_Back_L_5",
+   "position_native": [
+    0.043,
+    0.845,
+    -0.142
+   ],
+   "parent_anchor": "bone:78:Hair_Back_L_4",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:80:Hair_Back_R_1",
+   "source_bone": "Hair_Back_R_1",
+   "position_native": [
+    -0.02,
+    1.596,
+    -0.066
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:81:Hair_Back_R_2",
+   "source_bone": "Hair_Back_R_2",
+   "position_native": [
+    -0.026,
+    1.4,
+    -0.096
+   ],
+   "parent_anchor": "bone:80:Hair_Back_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:82:Hair_Back_R_3",
+   "source_bone": "Hair_Back_R_3",
+   "position_native": [
+    -0.032,
+    1.2,
+    -0.118
+   ],
+   "parent_anchor": "bone:81:Hair_Back_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:83:Hair_Back_R_4",
+   "source_bone": "Hair_Back_R_4",
+   "position_native": [
+    -0.038,
+    1.0,
+    -0.132
+   ],
+   "parent_anchor": "bone:82:Hair_Back_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:84:Hair_Back_R_5",
+   "source_bone": "Hair_Back_R_5",
+   "position_native": [
+    -0.043,
+    0.845,
+    -0.142
+   ],
+   "parent_anchor": "bone:83:Hair_Back_R_4",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:85:Hair_BackB_L_1",
+   "source_bone": "Hair_BackB_L_1",
+   "position_native": [
+    0.056,
+    1.58,
+    -0.058
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:86:Hair_BackB_L_2",
+   "source_bone": "Hair_BackB_L_2",
+   "position_native": [
+    0.07,
+    1.39,
+    -0.09
+   ],
+   "parent_anchor": "bone:85:Hair_BackB_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:87:Hair_BackB_L_3",
+   "source_bone": "Hair_BackB_L_3",
+   "position_native": [
+    0.082,
+    1.19,
+    -0.11
+   ],
+   "parent_anchor": "bone:86:Hair_BackB_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:88:Hair_BackB_L_4",
+   "source_bone": "Hair_BackB_L_4",
+   "position_native": [
+    0.092,
+    0.995,
+    -0.124
+   ],
+   "parent_anchor": "bone:87:Hair_BackB_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:89:Hair_BackB_L_5",
+   "source_bone": "Hair_BackB_L_5",
+   "position_native": [
+    0.1,
+    0.85,
+    -0.134
+   ],
+   "parent_anchor": "bone:88:Hair_BackB_L_4",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:90:Hair_BackB_R_1",
+   "source_bone": "Hair_BackB_R_1",
+   "position_native": [
+    -0.056,
+    1.58,
+    -0.058
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:91:Hair_BackB_R_2",
+   "source_bone": "Hair_BackB_R_2",
+   "position_native": [
+    -0.07,
+    1.39,
+    -0.09
+   ],
+   "parent_anchor": "bone:90:Hair_BackB_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:92:Hair_BackB_R_3",
+   "source_bone": "Hair_BackB_R_3",
+   "position_native": [
+    -0.082,
+    1.19,
+    -0.11
+   ],
+   "parent_anchor": "bone:91:Hair_BackB_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:93:Hair_BackB_R_4",
+   "source_bone": "Hair_BackB_R_4",
+   "position_native": [
+    -0.092,
+    0.995,
+    -0.124
+   ],
+   "parent_anchor": "bone:92:Hair_BackB_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:94:Hair_BackB_R_5",
+   "source_bone": "Hair_BackB_R_5",
+   "position_native": [
+    -0.1,
+    0.85,
+    -0.134
+   ],
+   "parent_anchor": "bone:93:Hair_BackB_R_4",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:95:Hair_Front_L_1",
+   "source_bone": "Hair_Front_L_1",
+   "position_native": [
+    0.018,
+    1.618,
+    0.066
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:96:Hair_Front_L_2",
+   "source_bone": "Hair_Front_L_2",
+   "position_native": [
+    0.03,
+    1.4,
+    0.078
+   ],
+   "parent_anchor": "bone:95:Hair_Front_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:97:Hair_Front_L_3",
+   "source_bone": "Hair_Front_L_3",
+   "position_native": [
+    0.038,
+    1.18,
+    0.082
+   ],
+   "parent_anchor": "bone:96:Hair_Front_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:98:Hair_Front_L_4",
+   "source_bone": "Hair_Front_L_4",
+   "position_native": [
+    0.044,
+    0.99,
+    0.08
+   ],
+   "parent_anchor": "bone:97:Hair_Front_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:99:Hair_Front_R_1",
+   "source_bone": "Hair_Front_R_1",
+   "position_native": [
+    -0.018,
+    1.618,
+    0.066
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:100:Hair_Front_R_2",
+   "source_bone": "Hair_Front_R_2",
+   "position_native": [
+    -0.03,
+    1.4,
+    0.078
+   ],
+   "parent_anchor": "bone:99:Hair_Front_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:101:Hair_Front_R_3",
+   "source_bone": "Hair_Front_R_3",
+   "position_native": [
+    -0.038,
+    1.18,
+    0.082
+   ],
+   "parent_anchor": "bone:100:Hair_Front_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:102:Hair_Front_R_4",
+   "source_bone": "Hair_Front_R_4",
+   "position_native": [
+    -0.044,
+    0.99,
+    0.08
+   ],
+   "parent_anchor": "bone:101:Hair_Front_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:103:Hair_FrontB_L_1",
+   "source_bone": "Hair_FrontB_L_1",
+   "position_native": [
+    0.042,
+    1.612,
+    0.06
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:104:Hair_FrontB_L_2",
+   "source_bone": "Hair_FrontB_L_2",
+   "position_native": [
+    0.058,
+    1.38,
+    0.072
+   ],
+   "parent_anchor": "bone:103:Hair_FrontB_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:105:Hair_FrontB_L_3",
+   "source_bone": "Hair_FrontB_L_3",
+   "position_native": [
+    0.068,
+    1.15,
+    0.07
+   ],
+   "parent_anchor": "bone:104:Hair_FrontB_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:106:Hair_FrontB_L_4",
+   "source_bone": "Hair_FrontB_L_4",
+   "position_native": [
+    0.074,
+    1.0,
+    0.064
+   ],
+   "parent_anchor": "bone:105:Hair_FrontB_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:107:Hair_FrontB_R_1",
+   "source_bone": "Hair_FrontB_R_1",
+   "position_native": [
+    -0.042,
+    1.612,
+    0.06
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:108:Hair_FrontB_R_2",
+   "source_bone": "Hair_FrontB_R_2",
+   "position_native": [
+    -0.058,
+    1.38,
+    0.072
+   ],
+   "parent_anchor": "bone:107:Hair_FrontB_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:109:Hair_FrontB_R_3",
+   "source_bone": "Hair_FrontB_R_3",
+   "position_native": [
+    -0.068,
+    1.15,
+    0.07
+   ],
+   "parent_anchor": "bone:108:Hair_FrontB_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:110:Hair_FrontB_R_4",
+   "source_bone": "Hair_FrontB_R_4",
+   "position_native": [
+    -0.074,
+    1.0,
+    0.064
+   ],
+   "parent_anchor": "bone:109:Hair_FrontB_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:111:Hair_FrontC_L_1",
+   "source_bone": "Hair_FrontC_L_1",
+   "position_native": [
+    0.064,
+    1.598,
+    0.048
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:112:Hair_FrontC_L_2",
+   "source_bone": "Hair_FrontC_L_2",
+   "position_native": [
+    0.088,
+    1.36,
+    0.052
+   ],
+   "parent_anchor": "bone:111:Hair_FrontC_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:113:Hair_FrontC_L_3",
+   "source_bone": "Hair_FrontC_L_3",
+   "position_native": [
+    0.100001,
+    1.13,
+    0.038
+   ],
+   "parent_anchor": "bone:112:Hair_FrontC_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:114:Hair_FrontC_L_4",
+   "source_bone": "Hair_FrontC_L_4",
+   "position_native": [
+    0.108001,
+    0.99,
+    0.026
+   ],
+   "parent_anchor": "bone:113:Hair_FrontC_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:115:Hair_FrontC_R_1",
+   "source_bone": "Hair_FrontC_R_1",
+   "position_native": [
+    -0.064,
+    1.598,
+    0.048
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:116:Hair_FrontC_R_2",
+   "source_bone": "Hair_FrontC_R_2",
+   "position_native": [
+    -0.088,
+    1.36,
+    0.052
+   ],
+   "parent_anchor": "bone:115:Hair_FrontC_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:117:Hair_FrontC_R_3",
+   "source_bone": "Hair_FrontC_R_3",
+   "position_native": [
+    -0.100001,
+    1.13,
+    0.038
+   ],
+   "parent_anchor": "bone:116:Hair_FrontC_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:118:Hair_FrontC_R_4",
+   "source_bone": "Hair_FrontC_R_4",
+   "position_native": [
+    -0.108001,
+    0.99,
+    0.026
+   ],
+   "parent_anchor": "bone:117:Hair_FrontC_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:119:Hair_Side_L_1",
+   "source_bone": "Hair_Side_L_1",
+   "position_native": [
+    0.082,
+    1.572,
+    0.034
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:120:Hair_Side_L_2",
+   "source_bone": "Hair_Side_L_2",
+   "position_native": [
+    0.128,
+    1.33,
+    0.026
+   ],
+   "parent_anchor": "bone:119:Hair_Side_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:121:Hair_Side_L_3",
+   "source_bone": "Hair_Side_L_3",
+   "position_native": [
+    0.168,
+    1.1,
+    0.01
+   ],
+   "parent_anchor": "bone:120:Hair_Side_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:122:Hair_Side_L_4",
+   "source_bone": "Hair_Side_L_4",
+   "position_native": [
+    0.199999,
+    0.92,
+    -0.004
+   ],
+   "parent_anchor": "bone:121:Hair_Side_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:123:Hair_Side_R_1",
+   "source_bone": "Hair_Side_R_1",
+   "position_native": [
+    -0.082,
+    1.572,
+    0.034
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:124:Hair_Side_R_2",
+   "source_bone": "Hair_Side_R_2",
+   "position_native": [
+    -0.128,
+    1.33,
+    0.026
+   ],
+   "parent_anchor": "bone:123:Hair_Side_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:125:Hair_Side_R_3",
+   "source_bone": "Hair_Side_R_3",
+   "position_native": [
+    -0.168,
+    1.1,
+    0.01
+   ],
+   "parent_anchor": "bone:124:Hair_Side_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:126:Hair_Side_R_4",
+   "source_bone": "Hair_Side_R_4",
+   "position_native": [
+    -0.199999,
+    0.92,
+    -0.004
+   ],
+   "parent_anchor": "bone:125:Hair_Side_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:127:Hair_SideB_L_1",
+   "source_bone": "Hair_SideB_L_1",
+   "position_native": [
+    0.08,
+    1.566,
+    -0.024
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:128:Hair_SideB_L_2",
+   "source_bone": "Hair_SideB_L_2",
+   "position_native": [
+    0.132,
+    1.32,
+    -0.038
+   ],
+   "parent_anchor": "bone:127:Hair_SideB_L_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:129:Hair_SideB_L_3",
+   "source_bone": "Hair_SideB_L_3",
+   "position_native": [
+    0.176,
+    1.08,
+    -0.048
+   ],
+   "parent_anchor": "bone:128:Hair_SideB_L_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:130:Hair_SideB_L_4",
+   "source_bone": "Hair_SideB_L_4",
+   "position_native": [
+    0.208,
+    0.9,
+    -0.054
+   ],
+   "parent_anchor": "bone:129:Hair_SideB_L_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:131:Hair_SideB_R_1",
+   "source_bone": "Hair_SideB_R_1",
+   "position_native": [
+    -0.08,
+    1.566,
+    -0.024
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:132:Hair_SideB_R_2",
+   "source_bone": "Hair_SideB_R_2",
+   "position_native": [
+    -0.132,
+    1.32,
+    -0.038
+   ],
+   "parent_anchor": "bone:131:Hair_SideB_R_1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:133:Hair_SideB_R_3",
+   "source_bone": "Hair_SideB_R_3",
+   "position_native": [
+    -0.176,
+    1.08,
+    -0.048
+   ],
+   "parent_anchor": "bone:132:Hair_SideB_R_2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:134:Hair_SideB_R_4",
+   "source_bone": "Hair_SideB_R_4",
+   "position_native": [
+    -0.208,
+    0.9,
+    -0.054
+   ],
+   "parent_anchor": "bone:133:Hair_SideB_R_3",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:135:mixamorig:LeftEye",
+   "source_bone": "mixamorig:LeftEye",
+   "position_native": [
+    0.03575,
+    1.53908,
+    0.04554
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:136:mixamorig:RightEye",
+   "source_bone": "mixamorig:RightEye",
+   "position_native": [
+    -0.03575,
+    1.53908,
+    0.04554
+   ],
+   "parent_anchor": "bone:74:mixamorig:Head",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:137:mixamorig:RightShoulder",
+   "source_bone": "mixamorig:RightShoulder",
+   "position_native": [
+    -0.06,
+    1.3767,
+    0.0
+   ],
+   "parent_anchor": "bone:47:mixamorig:Spine2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:138:mixamorig:RightArm",
+   "source_bone": "mixamorig:RightArm",
+   "position_native": [
+    -0.1025,
+    1.3555,
+    -0.0
+   ],
+   "parent_anchor": "bone:137:mixamorig:RightShoulder",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:139:mixamorig:RightForeArm",
+   "source_bone": "mixamorig:RightForeArm",
+   "position_native": [
+    -0.27944,
+    1.211768,
+    -0.004156
+   ],
+   "parent_anchor": "bone:138:mixamorig:RightArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:140:mixamorig:RightHand",
+   "source_bone": "mixamorig:RightHand",
+   "position_native": [
+    -0.443574,
+    1.063802,
+    -0.006836
+   ],
+   "parent_anchor": "bone:139:mixamorig:RightForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:141:mixamorig:RightHandIndex1",
+   "source_bone": "mixamorig:RightHandIndex1",
+   "position_native": [
+    -0.476728,
+    1.002042,
+    -0.006836
+   ],
+   "parent_anchor": "bone:140:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:142:mixamorig:RightHandIndex2",
+   "source_bone": "mixamorig:RightHandIndex2",
+   "position_native": [
+    -0.485944,
+    0.969269,
+    -0.004806
+   ],
+   "parent_anchor": "bone:141:mixamorig:RightHandIndex1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:143:mixamorig:RightHandIndex3",
+   "source_bone": "mixamorig:RightHandIndex3",
+   "position_native": [
+    -0.492067,
+    0.947565,
+    -0.001875
+   ],
+   "parent_anchor": "bone:142:mixamorig:RightHandIndex2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:144:mixamorig:RightHandMiddle1",
+   "source_bone": "mixamorig:RightHandMiddle1",
+   "position_native": [
+    -0.4629,
+    0.996301,
+    -0.006836
+   ],
+   "parent_anchor": "bone:140:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:145:mixamorig:RightHandMiddle2",
+   "source_bone": "mixamorig:RightHandMiddle2",
+   "position_native": [
+    -0.47011,
+    0.959696,
+    -0.004968
+   ],
+   "parent_anchor": "bone:144:mixamorig:RightHandMiddle1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:146:mixamorig:RightHandMiddle3",
+   "source_bone": "mixamorig:RightHandMiddle3",
+   "position_native": [
+    -0.474942,
+    0.935181,
+    -0.001964
+   ],
+   "parent_anchor": "bone:145:mixamorig:RightHandMiddle2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:147:mixamorig:RightHandPinky1",
+   "source_bone": "mixamorig:RightHandPinky1",
+   "position_native": [
+    -0.433497,
+    0.999362,
+    -0.006836
+   ],
+   "parent_anchor": "bone:140:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:148:mixamorig:RightHandPinky2",
+   "source_bone": "mixamorig:RightHandPinky2",
+   "position_native": [
+    -0.433928,
+    0.97259,
+    -0.00578
+   ],
+   "parent_anchor": "bone:147:mixamorig:RightHandPinky1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:149:mixamorig:RightHandPinky3",
+   "source_bone": "mixamorig:RightHandPinky3",
+   "position_native": [
+    -0.434179,
+    0.955644,
+    -0.003937
+   ],
+   "parent_anchor": "bone:148:mixamorig:RightHandPinky2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:150:mixamorig:RightHandRing1",
+   "source_bone": "mixamorig:RightHandRing1",
+   "position_native": [
+    -0.448081,
+    0.996163,
+    -0.006836
+   ],
+   "parent_anchor": "bone:140:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:151:mixamorig:RightHandRing2",
+   "source_bone": "mixamorig:RightHandRing2",
+   "position_native": [
+    -0.452068,
+    0.961515,
+    -0.005098
+   ],
+   "parent_anchor": "bone:150:mixamorig:RightHandRing1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:152:mixamorig:RightHandRing3",
+   "source_bone": "mixamorig:RightHandRing3",
+   "position_native": [
+    -0.454739,
+    0.938292,
+    -0.002289
+   ],
+   "parent_anchor": "bone:151:mixamorig:RightHandRing2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:153:mixamorig:RightHandThumb1",
+   "source_bone": "mixamorig:RightHandThumb1",
+   "position_native": [
+    -0.475323,
+    1.024055,
+    0.002908
+   ],
+   "parent_anchor": "bone:140:mixamorig:RightHand",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:154:mixamorig:RightHandThumb2",
+   "source_bone": "mixamorig:RightHandThumb2",
+   "position_native": [
+    -0.494332,
+    1.008976,
+    0.016079
+   ],
+   "parent_anchor": "bone:153:mixamorig:RightHandThumb1",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:155:mixamorig:RightHandThumb3",
+   "source_bone": "mixamorig:RightHandThumb3",
+   "position_native": [
+    -0.508737,
+    0.998168,
+    0.027098
+   ],
+   "parent_anchor": "bone:154:mixamorig:RightHandThumb2",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:156:Twist_ForeArm_R_1",
+   "source_bone": "Twist_ForeArm_R_1",
+   "position_native": [
+    -0.325373,
+    1.170361,
+    -0.004906
+   ],
+   "parent_anchor": "bone:139:mixamorig:RightForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:157:Twist_ForeArm_R_2",
+   "source_bone": "Twist_ForeArm_R_2",
+   "position_native": [
+    -0.371305,
+    1.128953,
+    -0.005656
+   ],
+   "parent_anchor": "bone:139:mixamorig:RightForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:158:Twist_ForeArm_R_3",
+   "source_bone": "Twist_ForeArm_R_3",
+   "position_native": [
+    -0.417237,
+    1.087545,
+    -0.006406
+   ],
+   "parent_anchor": "bone:139:mixamorig:RightForeArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:159:Twist_Arm_R_1",
+   "source_bone": "Twist_Arm_R_1",
+   "position_native": [
+    -0.155718,
+    1.31227,
+    -0.00125
+   ],
+   "parent_anchor": "bone:138:mixamorig:RightArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:160:Twist_Arm_R_2",
+   "source_bone": "Twist_Arm_R_2",
+   "position_native": [
+    -0.208937,
+    1.269039,
+    -0.0025
+   ],
+   "parent_anchor": "bone:138:mixamorig:RightArm",
+   "kind": "joint"
+  },
+  {
+   "anchor_id": "bone:161:Twist_Arm_R_3",
+   "source_bone": "Twist_Arm_R_3",
+   "position_native": [
+    -0.262155,
+    1.225809,
+    -0.00375
+   ],
+   "parent_anchor": "bone:138:mixamorig:RightArm",
+   "kind": "joint"
+  }
+ ],
+ "palette_materials": [
+  {
+   "material_id": "mat:0:Prima_AreolaMat",
+   "source_name": "Prima_AreolaMat",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.550000011920929,
+    0.30000001192092896,
+    0.25999999046325684,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": true
+  },
+  {
+   "material_id": "mat:1:Skin",
+   "source_name": "Skin",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.9049999713897705,
+    0.6600000262260437,
+    0.49000000953674316,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:2:Prima_NippleMat",
+   "source_name": "Prima_NippleMat",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.47999998927116394,
+    0.25,
+    0.2199999988079071,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:3:Brow",
+   "source_name": "Brow",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:4:DoubleEyelid",
+   "source_name": "DoubleEyelid",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:5:EyeShadow",
+   "source_name": "EyeShadow",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:6:Highlight",
+   "source_name": "Highlight",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:7:Iris",
+   "source_name": "Iris",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:8:Lash",
+   "source_name": "Lash",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:9:Lip",
+   "source_name": "Lip",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:10:Mouth",
+   "source_name": "Mouth",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:11:Pupil",
+   "source_name": "Pupil",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:12:Sclera",
+   "source_name": "Sclera",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:13:Teeth",
+   "source_name": "Teeth",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:14:Tongue",
+   "source_name": "Tongue",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:15:Face",
+   "source_name": "Face",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:16:DressPink",
+   "source_name": "DressPink",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.656000018119812,
+    0.0729999989271164,
+    0.16300000250339508,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:17:Gold",
+   "source_name": "Gold",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    0.800000011920929,
+    0.550000011920929,
+    0.18000000715255737,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:18:HairPainted",
+   "source_name": "HairPainted",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  },
+  {
+   "material_id": "mat:19:Hair",
+   "source_name": "Hair",
+   "role": "skin/body",
+   "diffuse_rgba": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "texture_locator": null,
+   "palette_anchor": false
+  }
+ ],
+ "face_panel": {
+  "morph_count": 395,
+  "evidence": "measured",
+  "fac_names_carried": [
+   "Fac_Ebr_Angry",
+   "Fac_Ebr_Down",
+   "Fac_Ebr_Relax",
+   "Fac_Ebr_Sad",
+   "Fac_Ebr_Serious",
+   "Fac_Ebr_Up",
+   "Fac_Exp_Ahegao",
+   "Fac_Exp_Torogao",
+   "Fac_Eye_Angry",
+   "Fac_Eye_Close",
+   "Fac_Eye_Gaze_L",
+   "Fac_Eye_Gaze_R",
+   "Fac_Eye_HalfClose",
+   "Fac_Eye_L_Open",
+   "Fac_Eye_L_Wink",
+   "Fac_Eye_L_Wink2",
+   "Fac_Eye_MidDown",
+   "Fac_Eye_MidUp",
+   "Fac_Eye_R_Open",
+   "Fac_Eye_R_Wink",
+   "Fac_Eye_R_Wink2",
+   "Fac_Eye_Sad",
+   "Fac_Eye_Sharp",
+   "Fac_Eye_SmileClose",
+   "Fac_Eye_Surprised",
+   "Fac_Mth_Aa",
+   "Fac_Mth_Aa2",
+   "Fac_Mth_Ee",
+   "Fac_Mth_Ee2",
+   "Fac_Mth_Ii",
+   "Fac_Mth_Ii2",
+   "Fac_Mth_L_Down",
+   "Fac_Mth_L_In",
+   "Fac_Mth_L_Out",
+   "Fac_Mth_L_Up",
+   "Fac_Mth_Laugh",
+   "Fac_Mth_Oo",
+   "Fac_Mth_Oo2",
+   "Fac_Mth_Open",
+   "Fac_Mth_R_Down",
+   "Fac_Mth_R_In",
+   "Fac_Mth_R_Out",
+   "Fac_Mth_R_Up",
+   "Fac_Mth_Shout",
+   "Fac_Mth_Small",
+   "Fac_Mth_Smile",
+   "Fac_Mth_Smirk",
+   "Fac_Mth_Square",
+   "Fac_Mth_Talk",
+   "Fac_Mth_Triangle",
+   "Fac_Mth_Uu",
+   "Fac_Mth_Uu2",
+   "Fac_Mth_WideW",
+   "Fac_Pupil_Heart",
+   "Fac_Pupil_Shrink",
+   "Fac_Pupil_Squash"
+  ]
+ },
+ "separation_plan": {
+  "body_parts": [
+   "part:162:Prima_Body_Areola_L",
+   "part:163:Prima_Body_Areola_R",
+   "part:164:Prima_Body_Arm_L",
+   "part:165:Prima_Body_Arm_R",
+   "part:166:Prima_Body_Finger_L_Index",
+   "part:167:Prima_Body_Finger_L_Middle",
+   "part:168:Prima_Body_Finger_L_Pinky",
+   "part:169:Prima_Body_Finger_L_Ring",
+   "part:170:Prima_Body_Finger_L_Thumb",
+   "part:171:Prima_Body_Finger_R_Index",
+   "part:172:Prima_Body_Finger_R_Middle",
+   "part:173:Prima_Body_Finger_R_Pinky",
+   "part:174:Prima_Body_Finger_R_Ring",
+   "part:175:Prima_Body_Finger_R_Thumb",
+   "part:176:Prima_Body_Leg_L",
+   "part:177:Prima_Body_Leg_R",
+   "part:178:Prima_Body_Nipple_L",
+   "part:179:Prima_Body_Nipple_R",
+   "part:180:Prima_Body_Pelvis",
+   "part:181:Prima_Body_Torso",
+   "part:182:Prima_FaceKit_Brow_L_mesh",
+   "part:183:Prima_FaceKit_Brow_R_mesh",
+   "part:184:Prima_FaceKit_DoubleEyelid_L_mesh.001",
+   "part:185:Prima_FaceKit_DoubleEyelid_R_mesh.001",
+   "part:186:Prima_FaceKit_EyeShadowFilm_mesh",
+   "part:187:Prima_FaceKit_Highlight_L1_mesh",
+   "part:188:Prima_FaceKit_Highlight_L2_mesh",
+   "part:189:Prima_FaceKit_Highlight_L3_mesh",
+   "part:190:Prima_FaceKit_Highlight_R1_mesh",
+   "part:191:Prima_FaceKit_Highlight_R2_mesh",
+   "part:192:Prima_FaceKit_Highlight_R3_mesh",
+   "part:193:Prima_FaceKit_Iris_L_mesh",
+   "part:194:Prima_FaceKit_Iris_R_mesh",
+   "part:195:Prima_FaceKit_Lash_L_mesh",
+   "part:196:Prima_FaceKit_Lash_R_mesh",
+   "part:197:Prima_FaceKit_MouthLine",
+   "part:198:Prima_FaceKit_OralCavity",
+   "part:199:Prima_FaceKit_Pupil_L_mesh",
+   "part:200:Prima_FaceKit_Pupil_R_mesh",
+   "part:201:Prima_FaceKit_Sclera_L_mesh",
+   "part:202:Prima_FaceKit_Sclera_R_mesh",
+   "part:203:Prima_FaceKit_Teeth",
+   "part:204:Prima_FaceKit_Tongue",
+   "part:205:Prima_FacePlate",
+   "part:206:Prima_FacePlate_Ear_L",
+   "part:207:Prima_FacePlate_Ear_R",
+   "part:208:Prima_Garment_Bodice",
+   "part:209:Prima_Garment_Cloth_Sash_L",
+   "part:210:Prima_Garment_Cloth_Sash_R",
+   "part:211:Prima_Garment_Skirt",
+   "part:212:Prima_Garment_Sleeve_L",
+   "part:213:Prima_Garment_Sleeve_R",
+   "part:214:Prima_Garment_Trim_Hem",
+   "part:215:Prima_Garment_Trim_Neckline",
+   "part:216:Prima_Hair_Back_L_0_0_0_mesh",
+   "part:217:Prima_Hair_Back_L_0_0_1_mesh",
+   "part:218:Prima_Hair_Back_L_0_0_2_mesh",
+   "part:219:Prima_Hair_Back_L_0_0_3_mesh",
+   "part:220:Prima_Hair_Back_L_0_0_4_mesh",
+   "part:221:Prima_Hair_Back_L_0_0_5_mesh",
+   "part:222:Prima_Hair_Back_L_0_1_0_mesh",
+   "part:223:Prima_Hair_Back_L_0_1_1_mesh",
+   "part:224:Prima_Hair_Back_L_0_1_2_mesh",
+   "part:225:Prima_Hair_Back_L_0_1_3_mesh",
+   "part:226:Prima_Hair_Back_L_0_1_4_mesh",
+   "part:227:Prima_Hair_Back_L_0_1_5_mesh",
+   "part:228:Prima_Hair_Back_L_0_2_0_mesh",
+   "part:229:Prima_Hair_Back_L_0_2_1_mesh",
+   "part:230:Prima_Hair_Back_L_0_2_2_mesh",
+   "part:231:Prima_Hair_Back_L_0_2_3_mesh",
+   "part:232:Prima_Hair_Back_L_0_2_4_mesh",
+   "part:233:Prima_Hair_Back_L_0_2_5_mesh",
+   "part:234:Prima_Hair_Back_L_0_3_0_mesh",
+   "part:235:Prima_Hair_Back_L_0_3_1_mesh",
+   "part:236:Prima_Hair_Back_L_0_3_2_mesh",
+   "part:237:Prima_Hair_Back_L_0_3_3_mesh",
+   "part:238:Prima_Hair_Back_L_0_3_4_mesh",
+   "part:239:Prima_Hair_Back_L_0_3_5_mesh",
+   "part:240:Prima_Hair_Back_L_0_4_0_mesh",
+   "part:241:Prima_Hair_Back_L_0_4_1_mesh",
+   "part:242:Prima_Hair_Back_L_0_4_2_mesh",
+   "part:243:Prima_Hair_Back_L_0_4_3_mesh",
+   "part:244:Prima_Hair_Back_L_0_4_4_mesh",
+   "part:245:Prima_Hair_Back_L_0_4_5_mesh",
+   "part:246:Prima_Hair_Back_L_1_0_0_mesh",
+   "part:247:Prima_Hair_Back_L_1_0_1_mesh",
+   "part:248:Prima_Hair_Back_L_1_0_2_mesh",
+   "part:249:Prima_Hair_Back_L_1_0_3_mesh",
+   "part:250:Prima_Hair_Back_L_1_0_4_mesh",
+   "part:251:Prima_Hair_Back_L_1_0_5_mesh",
+   "part:252:Prima_Hair_Back_L_1_1_0_mesh",
+   "part:253:Prima_Hair_Back_L_1_1_1_mesh",
+   "part:254:Prima_Hair_Back_L_1_1_2_mesh",
+   "part:255:Prima_Hair_Back_L_1_1_3_mesh",
+   "part:256:Prima_Hair_Back_L_1_1_4_mesh",
+   "part:257:Prima_Hair_Back_L_1_1_5_mesh",
+   "part:258:Prima_Hair_Back_L_1_2_0_mesh",
+   "part:259:Prima_Hair_Back_L_1_2_1_mesh",
+   "part:260:Prima_Hair_Back_L_1_2_2_mesh",
+   "part:261:Prima_Hair_Back_L_1_2_3_mesh",
+   "part:262:Prima_Hair_Back_L_1_2_4_mesh",
+   "part:263:Prima_Hair_Back_L_1_2_5_mesh",
+   "part:264:Prima_Hair_Back_L_1_3_0_mesh",
+   "part:265:Prima_Hair_Back_L_1_3_1_mesh",
+   "part:266:Prima_Hair_Back_L_1_3_2_mesh",
+   "part:267:Prima_Hair_Back_L_1_3_3_mesh",
+   "part:268:Prima_Hair_Back_L_1_3_4_mesh",
+   "part:269:Prima_Hair_Back_L_1_3_5_mesh",
+   "part:270:Prima_Hair_Back_L_1_4_0_mesh",
+   "part:271:Prima_Hair_Back_L_1_4_1_mesh",
+   "part:272:Prima_Hair_Back_L_1_4_2_mesh",
+   "part:273:Prima_Hair_Back_L_1_4_3_mesh",
+   "part:274:Prima_Hair_Back_L_1_4_4_mesh",
+   "part:275:Prima_Hair_Back_L_1_4_5_mesh",
+   "part:276:Prima_Hair_Back_R_0_0_0_mesh",
+   "part:277:Prima_Hair_Back_R_0_0_1_mesh",
+   "part:278:Prima_Hair_Back_R_0_0_2_mesh",
+   "part:279:Prima_Hair_Back_R_0_0_3_mesh",
+   "part:280:Prima_Hair_Back_R_0_0_4_mesh",
+   "part:281:Prima_Hair_Back_R_0_0_5_mesh",
+   "part:282:Prima_Hair_Back_R_0_1_0_mesh",
+   "part:283:Prima_Hair_Back_R_0_1_1_mesh",
+   "part:284:Prima_Hair_Back_R_0_1_2_mesh",
+   "part:285:Prima_Hair_Back_R_0_1_3_mesh",
+   "part:286:Prima_Hair_Back_R_0_1_4_mesh",
+   "part:287:Prima_Hair_Back_R_0_1_5_mesh",
+   "part:288:Prima_Hair_Back_R_0_2_0_mesh",
+   "part:289:Prima_Hair_Back_R_0_2_1_mesh",
+   "part:290:Prima_Hair_Back_R_0_2_2_mesh",
+   "part:291:Prima_Hair_Back_R_0_2_3_mesh",
+   "part:292:Prima_Hair_Back_R_0_2_4_mesh",
+   "part:293:Prima_Hair_Back_R_0_2_5_mesh",
+   "part:294:Prima_Hair_Back_R_0_3_0_mesh",
+   "part:295:Prima_Hair_Back_R_0_3_1_mesh",
+   "part:296:Prima_Hair_Back_R_0_3_2_mesh",
+   "part:297:Prima_Hair_Back_R_0_3_3_mesh",
+   "part:298:Prima_Hair_Back_R_0_3_4_mesh",
+   "part:299:Prima_Hair_Back_R_0_3_5_mesh",
+   "part:300:Prima_Hair_Back_R_0_4_0_mesh",
+   "part:301:Prima_Hair_Back_R_0_4_1_mesh",
+   "part:302:Prima_Hair_Back_R_0_4_2_mesh",
+   "part:303:Prima_Hair_Back_R_0_4_3_mesh",
+   "part:304:Prima_Hair_Back_R_0_4_4_mesh",
+   "part:305:Prima_Hair_Back_R_0_4_5_mesh",
+   "part:306:Prima_Hair_Back_R_1_0_0_mesh",
+   "part:307:Prima_Hair_Back_R_1_0_1_mesh",
+   "part:308:Prima_Hair_Back_R_1_0_2_mesh",
+   "part:309:Prima_Hair_Back_R_1_0_3_mesh",
+   "part:310:Prima_Hair_Back_R_1_0_4_mesh",
+   "part:311:Prima_Hair_Back_R_1_0_5_mesh",
+   "part:312:Prima_Hair_Back_R_1_1_0_mesh",
+   "part:313:Prima_Hair_Back_R_1_1_1_mesh",
+   "part:314:Prima_Hair_Back_R_1_1_2_mesh",
+   "part:315:Prima_Hair_Back_R_1_1_3_mesh",
+   "part:316:Prima_Hair_Back_R_1_1_4_mesh",
+   "part:317:Prima_Hair_Back_R_1_1_5_mesh",
+   "part:318:Prima_Hair_Back_R_1_2_0_mesh",
+   "part:319:Prima_Hair_Back_R_1_2_1_mesh",
+   "part:320:Prima_Hair_Back_R_1_2_2_mesh",
+   "part:321:Prima_Hair_Back_R_1_2_3_mesh",
+   "part:322:Prima_Hair_Back_R_1_2_4_mesh",
+   "part:323:Prima_Hair_Back_R_1_2_5_mesh",
+   "part:324:Prima_Hair_Back_R_1_3_0_mesh",
+   "part:325:Prima_Hair_Back_R_1_3_1_mesh",
+   "part:326:Prima_Hair_Back_R_1_3_2_mesh",
+   "part:327:Prima_Hair_Back_R_1_3_3_mesh",
+   "part:328:Prima_Hair_Back_R_1_3_4_mesh",
+   "part:329:Prima_Hair_Back_R_1_3_5_mesh",
+   "part:330:Prima_Hair_Back_R_1_4_0_mesh",
+   "part:331:Prima_Hair_Back_R_1_4_1_mesh",
+   "part:332:Prima_Hair_Back_R_1_4_2_mesh",
+   "part:333:Prima_Hair_Back_R_1_4_3_mesh",
+   "part:334:Prima_Hair_Back_R_1_4_4_mesh",
+   "part:335:Prima_Hair_Back_R_1_4_5_mesh",
+   "part:336:Prima_Hair_Crown_L_mesh",
+   "part:337:Prima_Hair_Crown_R_mesh",
+   "part:338:Prima_Hair_Fringe_L_00_mesh",
+   "part:339:Prima_Hair_Fringe_L_01_mesh",
+   "part:340:Prima_Hair_Fringe_L_02_mesh",
+   "part:341:Prima_Hair_Fringe_L_03_mesh",
+   "part:342:Prima_Hair_Fringe_L_04_mesh",
+   "part:343:Prima_Hair_Fringe_L_05_mesh",
+   "part:344:Prima_Hair_Fringe_L_06_mesh",
+   "part:345:Prima_Hair_Fringe_L_07_mesh",
+   "part:346:Prima_Hair_Fringe_R_00_mesh",
+   "part:347:Prima_Hair_Fringe_R_01_mesh",
+   "part:348:Prima_Hair_Fringe_R_02_mesh",
+   "part:349:Prima_Hair_Fringe_R_03_mesh",
+   "part:350:Prima_Hair_Fringe_R_04_mesh",
+   "part:351:Prima_Hair_Fringe_R_05_mesh",
+   "part:352:Prima_Hair_Fringe_R_06_mesh",
+   "part:353:Prima_Hair_Fringe_R_07_mesh",
+   "part:354:Prima_Hair_Front_L_0_00_mesh",
+   "part:355:Prima_Hair_Front_L_0_01_mesh",
+   "part:356:Prima_Hair_Front_L_0_02_mesh",
+   "part:357:Prima_Hair_Front_L_0_03_mesh",
+   "part:358:Prima_Hair_Front_L_0_04_mesh",
+   "part:359:Prima_Hair_Front_L_0_05_mesh",
+   "part:360:Prima_Hair_Front_L_0_06_mesh",
+   "part:361:Prima_Hair_Front_L_0_07_mesh",
+   "part:362:Prima_Hair_Front_L_1_00_mesh",
+   "part:363:Prima_Hair_Front_L_1_01_mesh",
+   "part:364:Prima_Hair_Front_L_1_02_mesh",
+   "part:365:Prima_Hair_Front_L_1_03_mesh",
+   "part:366:Prima_Hair_Front_L_1_04_mesh",
+   "part:367:Prima_Hair_Front_L_1_05_mesh",
+   "part:368:Prima_Hair_Front_L_1_06_mesh",
+   "part:369:Prima_Hair_Front_L_1_07_mesh",
+   "part:370:Prima_Hair_Front_R_0_00_mesh",
+   "part:371:Prima_Hair_Front_R_0_01_mesh",
+   "part:372:Prima_Hair_Front_R_0_02_mesh",
+   "part:373:Prima_Hair_Front_R_0_03_mesh",
+   "part:374:Prima_Hair_Front_R_0_04_mesh",
+   "part:375:Prima_Hair_Front_R_0_05_mesh",
+   "part:376:Prima_Hair_Front_R_0_06_mesh",
+   "part:377:Prima_Hair_Front_R_0_07_mesh",
+   "part:378:Prima_Hair_Front_R_1_00_mesh",
+   "part:379:Prima_Hair_Front_R_1_01_mesh",
+   "part:380:Prima_Hair_Front_R_1_02_mesh",
+   "part:381:Prima_Hair_Front_R_1_03_mesh",
+   "part:382:Prima_Hair_Front_R_1_04_mesh",
+   "part:383:Prima_Hair_Front_R_1_05_mesh",
+   "part:384:Prima_Hair_Front_R_1_06_mesh",
+   "part:385:Prima_Hair_Front_R_1_07_mesh",
+   "part:386:Prima_Hair_Side_L_0_00_mesh",
+   "part:387:Prima_Hair_Side_L_0_01_mesh",
+   "part:388:Prima_Hair_Side_L_0_02_mesh",
+   "part:389:Prima_Hair_Side_L_0_03_mesh",
+   "part:390:Prima_Hair_Side_L_0_04_mesh",
+   "part:391:Prima_Hair_Side_L_0_05_mesh",
+   "part:392:Prima_Hair_Side_L_0_06_mesh",
+   "part:393:Prima_Hair_Side_L_0_07_mesh",
+   "part:394:Prima_Hair_Side_L_0_08_mesh",
+   "part:395:Prima_Hair_Side_L_1_00_mesh",
+   "part:396:Prima_Hair_Side_L_1_01_mesh",
+   "part:397:Prima_Hair_Side_L_1_02_mesh",
+   "part:398:Prima_Hair_Side_L_1_03_mesh",
+   "part:399:Prima_Hair_Side_L_1_04_mesh",
+   "part:400:Prima_Hair_Side_L_1_05_mesh",
+   "part:401:Prima_Hair_Side_L_1_06_mesh",
+   "part:402:Prima_Hair_Side_L_1_07_mesh",
+   "part:403:Prima_Hair_Side_L_1_08_mesh",
+   "part:404:Prima_Hair_Side_R_0_00_mesh",
+   "part:405:Prima_Hair_Side_R_0_01_mesh",
+   "part:406:Prima_Hair_Side_R_0_02_mesh",
+   "part:407:Prima_Hair_Side_R_0_03_mesh",
+   "part:408:Prima_Hair_Side_R_0_04_mesh",
+   "part:409:Prima_Hair_Side_R_0_05_mesh",
+   "part:410:Prima_Hair_Side_R_0_06_mesh",
+   "part:411:Prima_Hair_Side_R_0_07_mesh",
+   "part:412:Prima_Hair_Side_R_0_08_mesh",
+   "part:413:Prima_Hair_Side_R_1_00_mesh",
+   "part:414:Prima_Hair_Side_R_1_01_mesh",
+   "part:415:Prima_Hair_Side_R_1_02_mesh",
+   "part:416:Prima_Hair_Side_R_1_03_mesh",
+   "part:417:Prima_Hair_Side_R_1_04_mesh",
+   "part:418:Prima_Hair_Side_R_1_05_mesh",
+   "part:419:Prima_Hair_Side_R_1_06_mesh",
+   "part:420:Prima_Hair_Side_R_1_07_mesh",
+   "part:421:Prima_Hair_Side_R_1_08_mesh",
+   "part:422:Prima_Hair_Temple_L_00_mesh",
+   "part:423:Prima_Hair_Temple_L_01_mesh",
+   "part:424:Prima_Hair_Temple_R_00_mesh",
+   "part:425:Prima_Hair_Temple_R_01_mesh",
+   "part:426:Prima_HairBase_Guide_Hair_Back_L",
+   "part:427:Prima_HairBase_Guide_Hair_Back_R",
+   "part:428:Prima_HairBase_Guide_Hair_BackB_L",
+   "part:429:Prima_HairBase_Guide_Hair_BackB_R",
+   "part:430:Prima_HairBase_Guide_Hair_Front_L",
+   "part:431:Prima_HairBase_Guide_Hair_Front_R",
+   "part:432:Prima_HairBase_Guide_Hair_FrontB_L",
+   "part:433:Prima_HairBase_Guide_Hair_FrontB_R",
+   "part:434:Prima_HairBase_Guide_Hair_Side_L",
+   "part:435:Prima_HairBase_Guide_Hair_Side_R",
+   "part:436:Prima_HairBase_Guide_Hair_SideB_L",
+   "part:437:Prima_HairBase_Guide_Hair_SideB_R",
+   "part:438:Prima_HairBase_ScalpCap"
+  ],
+  "garment_parts": [],
+  "hair_parts": [],
+  "method": "T14 proportion pass only: parts are the GLB meshes, separation not re-derived in this lane",
+  "evidence": "derived"
+ },
+ "physics_summary": {
+  "rigid_body_count": 0,
+  "evidence": "measured"
+ },
+ "bindpose_proportions": {
+  "derived_from": "bindpose-translations",
+  "evidence": "derived",
+  "method": "segment length = euclidean distance between a joint's and its parent joint's world bindpose translations (node hierarchy composed from the GLB itself); head unit = assembled height (world POSITION span) minus the head joint's world height above ground",
+  "assembled_height_native": 1.672065,
+  "ground_native_y": 0.0,
+  "head_bone": "mixamorig:Head",
+  "head_unit_native": 0.199065,
+  "head_unit_ratio": 0.119053,
+  "total_head_units": 8.399594,
+  "segments": [
+   {
+    "bone": "Cloth_Skirt_01_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_01_2",
+    "parent": "Cloth_Skirt_01_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_01_3",
+    "parent": "Cloth_Skirt_01_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_02_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_02_2",
+    "parent": "Cloth_Skirt_02_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_02_3",
+    "parent": "Cloth_Skirt_02_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_03_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_03_2",
+    "parent": "Cloth_Skirt_03_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_03_3",
+    "parent": "Cloth_Skirt_03_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_04_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_04_2",
+    "parent": "Cloth_Skirt_04_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_04_3",
+    "parent": "Cloth_Skirt_04_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_05_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_05_2",
+    "parent": "Cloth_Skirt_05_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_05_3",
+    "parent": "Cloth_Skirt_05_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_06_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_06_2",
+    "parent": "Cloth_Skirt_06_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_06_3",
+    "parent": "Cloth_Skirt_06_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_07_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_07_2",
+    "parent": "Cloth_Skirt_07_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_07_3",
+    "parent": "Cloth_Skirt_07_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_08_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_08_2",
+    "parent": "Cloth_Skirt_08_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_08_3",
+    "parent": "Cloth_Skirt_08_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_09_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_09_2",
+    "parent": "Cloth_Skirt_09_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_09_3",
+    "parent": "Cloth_Skirt_09_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "Cloth_Skirt_10_1",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.153032,
+    "ratio_to_height": 0.091523
+   },
+   {
+    "bone": "Cloth_Skirt_10_2",
+    "parent": "Cloth_Skirt_10_1",
+    "length_native": 0.271181,
+    "ratio_to_height": 0.162183
+   },
+   {
+    "bone": "Cloth_Skirt_10_3",
+    "parent": "Cloth_Skirt_10_2",
+    "length_native": 0.277277,
+    "ratio_to_height": 0.165829
+   },
+   {
+    "bone": "mixamorig:LeftUpLeg",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.097129,
+    "ratio_to_height": 0.058089
+   },
+   {
+    "bone": "mixamorig:LeftLeg",
+    "parent": "mixamorig:LeftUpLeg",
+    "length_native": 0.401612,
+    "ratio_to_height": 0.240189
+   },
+   {
+    "bone": "mixamorig:LeftFoot",
+    "parent": "mixamorig:LeftLeg",
+    "length_native": 0.433537,
+    "ratio_to_height": 0.259282
+   },
+   {
+    "bone": "mixamorig:LeftToeBase",
+    "parent": "mixamorig:LeftFoot",
+    "length_native": 0.087078,
+    "ratio_to_height": 0.052078
+   },
+   {
+    "bone": "mixamorig:RightUpLeg",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.097129,
+    "ratio_to_height": 0.058089
+   },
+   {
+    "bone": "mixamorig:RightLeg",
+    "parent": "mixamorig:RightUpLeg",
+    "length_native": 0.401612,
+    "ratio_to_height": 0.240189
+   },
+   {
+    "bone": "mixamorig:RightFoot",
+    "parent": "mixamorig:RightLeg",
+    "length_native": 0.433537,
+    "ratio_to_height": 0.259282
+   },
+   {
+    "bone": "mixamorig:RightToeBase",
+    "parent": "mixamorig:RightFoot",
+    "length_native": 0.087078,
+    "ratio_to_height": 0.052078
+   },
+   {
+    "bone": "mixamorig:Spine",
+    "parent": "mixamorig:Hips",
+    "length_native": 0.06932,
+    "ratio_to_height": 0.041458
+   },
+   {
+    "bone": "Cloth_Sash_L_1",
+    "parent": "mixamorig:Spine",
+    "length_native": 0.119126,
+    "ratio_to_height": 0.071245
+   },
+   {
+    "bone": "Cloth_Sash_L_2",
+    "parent": "Cloth_Sash_L_1",
+    "length_native": 0.095312,
+    "ratio_to_height": 0.057003
+   },
+   {
+    "bone": "Cloth_Sash_L_3",
+    "parent": "Cloth_Sash_L_2",
+    "length_native": 0.084921,
+    "ratio_to_height": 0.050788
+   },
+   {
+    "bone": "Cloth_Sash_R_1",
+    "parent": "mixamorig:Spine",
+    "length_native": 0.119126,
+    "ratio_to_height": 0.071245
+   },
+   {
+    "bone": "Cloth_Sash_R_2",
+    "parent": "Cloth_Sash_R_1",
+    "length_native": 0.095312,
+    "ratio_to_height": 0.057003
+   },
+   {
+    "bone": "Cloth_Sash_R_3",
+    "parent": "Cloth_Sash_R_2",
+    "length_native": 0.084921,
+    "ratio_to_height": 0.050788
+   },
+   {
+    "bone": "mixamorig:Spine1",
+    "parent": "mixamorig:Spine",
+    "length_native": 0.082,
+    "ratio_to_height": 0.049041
+   },
+   {
+    "bone": "mixamorig:Spine2",
+    "parent": "mixamorig:Spine1",
+    "length_native": 0.09,
+    "ratio_to_height": 0.053826
+   },
+   {
+    "bone": "mixamorig:LeftShoulder",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.149288,
+    "ratio_to_height": 0.089284
+   },
+   {
+    "bone": "mixamorig:LeftArm",
+    "parent": "mixamorig:LeftShoulder",
+    "length_native": 0.047494,
+    "ratio_to_height": 0.028405
+   },
+   {
+    "bone": "mixamorig:LeftForeArm",
+    "parent": "mixamorig:LeftArm",
+    "length_native": 0.228,
+    "ratio_to_height": 0.136358
+   },
+   {
+    "bone": "mixamorig:LeftHand",
+    "parent": "mixamorig:LeftForeArm",
+    "length_native": 0.221,
+    "ratio_to_height": 0.132172
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.070097,
+    "ratio_to_height": 0.041922
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex2",
+    "parent": "mixamorig:LeftHandIndex1",
+    "length_native": 0.034104,
+    "ratio_to_height": 0.020396
+   },
+   {
+    "bone": "mixamorig:LeftHandIndex3",
+    "parent": "mixamorig:LeftHandIndex2",
+    "length_native": 0.022741,
+    "ratio_to_height": 0.013601
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.070214,
+    "ratio_to_height": 0.041992
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle2",
+    "parent": "mixamorig:LeftHandMiddle1",
+    "length_native": 0.037355,
+    "ratio_to_height": 0.022341
+   },
+   {
+    "bone": "mixamorig:LeftHandMiddle3",
+    "parent": "mixamorig:LeftHandMiddle2",
+    "length_native": 0.025166,
+    "ratio_to_height": 0.015051
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.065224,
+    "ratio_to_height": 0.039008
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky2",
+    "parent": "mixamorig:LeftHandPinky1",
+    "length_native": 0.026796,
+    "ratio_to_height": 0.016026
+   },
+   {
+    "bone": "mixamorig:LeftHandPinky3",
+    "parent": "mixamorig:LeftHandPinky2",
+    "length_native": 0.017048,
+    "ratio_to_height": 0.010196
+   },
+   {
+    "bone": "mixamorig:LeftHandRing1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.06779,
+    "ratio_to_height": 0.040542
+   },
+   {
+    "bone": "mixamorig:LeftHandRing2",
+    "parent": "mixamorig:LeftHandRing1",
+    "length_native": 0.03492,
+    "ratio_to_height": 0.020884
+   },
+   {
+    "bone": "mixamorig:LeftHandRing3",
+    "parent": "mixamorig:LeftHandRing2",
+    "length_native": 0.023544,
+    "ratio_to_height": 0.014081
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb1",
+    "parent": "mixamorig:LeftHand",
+    "length_native": 0.051796,
+    "ratio_to_height": 0.030977
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb2",
+    "parent": "mixamorig:LeftHandThumb1",
+    "length_native": 0.027608,
+    "ratio_to_height": 0.016511
+   },
+   {
+    "bone": "mixamorig:LeftHandThumb3",
+    "parent": "mixamorig:LeftHandThumb2",
+    "length_native": 0.021112,
+    "ratio_to_height": 0.012626
+   },
+   {
+    "bone": "Twist_ForeArm_L_1",
+    "parent": "mixamorig:LeftForeArm",
+    "length_native": 0.061846,
+    "ratio_to_height": 0.036988
+   },
+   {
+    "bone": "Twist_ForeArm_L_2",
+    "parent": "mixamorig:LeftForeArm",
+    "length_native": 0.123692,
+    "ratio_to_height": 0.073975
+   },
+   {
+    "bone": "Twist_ForeArm_L_3",
+    "parent": "mixamorig:LeftForeArm",
+    "length_native": 0.185538,
+    "ratio_to_height": 0.110963
+   },
+   {
+    "bone": "Twist_Arm_L_1",
+    "parent": "mixamorig:LeftArm",
+    "length_native": 0.068576,
+    "ratio_to_height": 0.041013
+   },
+   {
+    "bone": "Twist_Arm_L_2",
+    "parent": "mixamorig:LeftArm",
+    "length_native": 0.137151,
+    "ratio_to_height": 0.082025
+   },
+   {
+    "bone": "Twist_Arm_L_3",
+    "parent": "mixamorig:LeftArm",
+    "length_native": 0.205727,
+    "ratio_to_height": 0.123038
+   },
+   {
+    "bone": "mixamorig:Neck",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.1665,
+    "ratio_to_height": 0.099577
+   },
+   {
+    "bone": "mixamorig:Head",
+    "parent": "mixamorig:Neck",
+    "length_native": 0.0665,
+    "ratio_to_height": 0.039771
+   },
+   {
+    "bone": "Hair_Back_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.141014,
+    "ratio_to_height": 0.084335
+   },
+   {
+    "bone": "Hair_Back_L_2",
+    "parent": "Hair_Back_L_1",
+    "length_native": 0.198373,
+    "ratio_to_height": 0.11864
+   },
+   {
+    "bone": "Hair_Back_L_3",
+    "parent": "Hair_Back_L_2",
+    "length_native": 0.201296,
+    "ratio_to_height": 0.120388
+   },
+   {
+    "bone": "Hair_Back_L_4",
+    "parent": "Hair_Back_L_3",
+    "length_native": 0.200579,
+    "ratio_to_height": 0.119959
+   },
+   {
+    "bone": "Hair_Back_L_5",
+    "parent": "Hair_Back_L_4",
+    "length_native": 0.155403,
+    "ratio_to_height": 0.092941
+   },
+   {
+    "bone": "Hair_Back_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.141014,
+    "ratio_to_height": 0.084335
+   },
+   {
+    "bone": "Hair_Back_R_2",
+    "parent": "Hair_Back_R_1",
+    "length_native": 0.198373,
+    "ratio_to_height": 0.11864
+   },
+   {
+    "bone": "Hair_Back_R_3",
+    "parent": "Hair_Back_R_2",
+    "length_native": 0.201296,
+    "ratio_to_height": 0.120388
+   },
+   {
+    "bone": "Hair_Back_R_4",
+    "parent": "Hair_Back_R_3",
+    "length_native": 0.200579,
+    "ratio_to_height": 0.119959
+   },
+   {
+    "bone": "Hair_Back_R_5",
+    "parent": "Hair_Back_R_4",
+    "length_native": 0.155403,
+    "ratio_to_height": 0.092941
+   },
+   {
+    "bone": "Hair_BackB_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.133974,
+    "ratio_to_height": 0.080125
+   },
+   {
+    "bone": "Hair_BackB_L_2",
+    "parent": "Hair_BackB_L_1",
+    "length_native": 0.193184,
+    "ratio_to_height": 0.115536
+   },
+   {
+    "bone": "Hair_BackB_L_3",
+    "parent": "Hair_BackB_L_2",
+    "length_native": 0.201355,
+    "ratio_to_height": 0.120423
+   },
+   {
+    "bone": "Hair_BackB_L_4",
+    "parent": "Hair_BackB_L_3",
+    "length_native": 0.195757,
+    "ratio_to_height": 0.117075
+   },
+   {
+    "bone": "Hair_BackB_L_5",
+    "parent": "Hair_BackB_L_4",
+    "length_native": 0.145564,
+    "ratio_to_height": 0.087057
+   },
+   {
+    "bone": "Hair_BackB_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.133974,
+    "ratio_to_height": 0.080125
+   },
+   {
+    "bone": "Hair_BackB_R_2",
+    "parent": "Hair_BackB_R_1",
+    "length_native": 0.193184,
+    "ratio_to_height": 0.115536
+   },
+   {
+    "bone": "Hair_BackB_R_3",
+    "parent": "Hair_BackB_R_2",
+    "length_native": 0.201355,
+    "ratio_to_height": 0.120423
+   },
+   {
+    "bone": "Hair_BackB_R_4",
+    "parent": "Hair_BackB_R_3",
+    "length_native": 0.195757,
+    "ratio_to_height": 0.117075
+   },
+   {
+    "bone": "Hair_BackB_R_5",
+    "parent": "Hair_BackB_R_4",
+    "length_native": 0.145564,
+    "ratio_to_height": 0.087057
+   },
+   {
+    "bone": "Hair_Front_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.160328,
+    "ratio_to_height": 0.095886
+   },
+   {
+    "bone": "Hair_Front_L_2",
+    "parent": "Hair_Front_L_1",
+    "length_native": 0.21866,
+    "ratio_to_height": 0.130772
+   },
+   {
+    "bone": "Hair_Front_L_3",
+    "parent": "Hair_Front_L_2",
+    "length_native": 0.220182,
+    "ratio_to_height": 0.131683
+   },
+   {
+    "bone": "Hair_Front_L_4",
+    "parent": "Hair_Front_L_3",
+    "length_native": 0.190105,
+    "ratio_to_height": 0.113695
+   },
+   {
+    "bone": "Hair_Front_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.160328,
+    "ratio_to_height": 0.095886
+   },
+   {
+    "bone": "Hair_Front_R_2",
+    "parent": "Hair_Front_R_1",
+    "length_native": 0.21866,
+    "ratio_to_height": 0.130772
+   },
+   {
+    "bone": "Hair_Front_R_3",
+    "parent": "Hair_Front_R_2",
+    "length_native": 0.220182,
+    "ratio_to_height": 0.131683
+   },
+   {
+    "bone": "Hair_Front_R_4",
+    "parent": "Hair_Front_R_3",
+    "length_native": 0.190105,
+    "ratio_to_height": 0.113695
+   },
+   {
+    "bone": "Hair_FrontB_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.157115,
+    "ratio_to_height": 0.093964
+   },
+   {
+    "bone": "Hair_FrontB_L_2",
+    "parent": "Hair_FrontB_L_1",
+    "length_native": 0.23286,
+    "ratio_to_height": 0.139265
+   },
+   {
+    "bone": "Hair_FrontB_L_3",
+    "parent": "Hair_FrontB_L_2",
+    "length_native": 0.230226,
+    "ratio_to_height": 0.13769
+   },
+   {
+    "bone": "Hair_FrontB_L_4",
+    "parent": "Hair_FrontB_L_3",
+    "length_native": 0.15024,
+    "ratio_to_height": 0.089853
+   },
+   {
+    "bone": "Hair_FrontB_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.157115,
+    "ratio_to_height": 0.093964
+   },
+   {
+    "bone": "Hair_FrontB_R_2",
+    "parent": "Hair_FrontB_R_1",
+    "length_native": 0.23286,
+    "ratio_to_height": 0.139265
+   },
+   {
+    "bone": "Hair_FrontB_R_3",
+    "parent": "Hair_FrontB_R_2",
+    "length_native": 0.230226,
+    "ratio_to_height": 0.13769
+   },
+   {
+    "bone": "Hair_FrontB_R_4",
+    "parent": "Hair_FrontB_R_3",
+    "length_native": 0.15024,
+    "ratio_to_height": 0.089853
+   },
+   {
+    "bone": "Hair_FrontC_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.148408,
+    "ratio_to_height": 0.088758
+   },
+   {
+    "bone": "Hair_FrontC_L_2",
+    "parent": "Hair_FrontC_L_1",
+    "length_native": 0.239241,
+    "ratio_to_height": 0.143081
+   },
+   {
+    "bone": "Hair_FrontC_L_3",
+    "parent": "Hair_FrontC_L_2",
+    "length_native": 0.230738,
+    "ratio_to_height": 0.137996
+   },
+   {
+    "bone": "Hair_FrontC_L_4",
+    "parent": "Hair_FrontC_L_3",
+    "length_native": 0.140741,
+    "ratio_to_height": 0.084172
+   },
+   {
+    "bone": "Hair_FrontC_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.148408,
+    "ratio_to_height": 0.088758
+   },
+   {
+    "bone": "Hair_FrontC_R_2",
+    "parent": "Hair_FrontC_R_1",
+    "length_native": 0.239241,
+    "ratio_to_height": 0.143081
+   },
+   {
+    "bone": "Hair_FrontC_R_3",
+    "parent": "Hair_FrontC_R_2",
+    "length_native": 0.230738,
+    "ratio_to_height": 0.137996
+   },
+   {
+    "bone": "Hair_FrontC_R_4",
+    "parent": "Hair_FrontC_R_3",
+    "length_native": 0.140741,
+    "ratio_to_height": 0.084172
+   },
+   {
+    "bone": "Hair_Side_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.13297,
+    "ratio_to_height": 0.079524
+   },
+   {
+    "bone": "Hair_Side_L_2",
+    "parent": "Hair_Side_L_1",
+    "length_native": 0.246463,
+    "ratio_to_height": 0.1474
+   },
+   {
+    "bone": "Hair_Side_L_3",
+    "parent": "Hair_Side_L_2",
+    "length_native": 0.234,
+    "ratio_to_height": 0.139947
+   },
+   {
+    "bone": "Hair_Side_L_4",
+    "parent": "Hair_Side_L_3",
+    "length_native": 0.183358,
+    "ratio_to_height": 0.109659
+   },
+   {
+    "bone": "Hair_Side_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.13297,
+    "ratio_to_height": 0.079524
+   },
+   {
+    "bone": "Hair_Side_R_2",
+    "parent": "Hair_Side_R_1",
+    "length_native": 0.246463,
+    "ratio_to_height": 0.1474
+   },
+   {
+    "bone": "Hair_Side_R_3",
+    "parent": "Hair_Side_R_2",
+    "length_native": 0.234,
+    "ratio_to_height": 0.139947
+   },
+   {
+    "bone": "Hair_Side_R_4",
+    "parent": "Hair_Side_R_3",
+    "length_native": 0.183358,
+    "ratio_to_height": 0.109659
+   },
+   {
+    "bone": "Hair_SideB_L_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.125,
+    "ratio_to_height": 0.074758
+   },
+   {
+    "bone": "Hair_SideB_L_2",
+    "parent": "Hair_SideB_L_1",
+    "length_native": 0.251825,
+    "ratio_to_height": 0.150607
+   },
+   {
+    "bone": "Hair_SideB_L_3",
+    "parent": "Hair_SideB_L_2",
+    "length_native": 0.244205,
+    "ratio_to_height": 0.14605
+   },
+   {
+    "bone": "Hair_SideB_L_4",
+    "parent": "Hair_SideB_L_3",
+    "length_native": 0.182921,
+    "ratio_to_height": 0.109398
+   },
+   {
+    "bone": "Hair_SideB_R_1",
+    "parent": "mixamorig:Head",
+    "length_native": 0.125,
+    "ratio_to_height": 0.074758
+   },
+   {
+    "bone": "Hair_SideB_R_2",
+    "parent": "Hair_SideB_R_1",
+    "length_native": 0.251825,
+    "ratio_to_height": 0.150607
+   },
+   {
+    "bone": "Hair_SideB_R_3",
+    "parent": "Hair_SideB_R_2",
+    "length_native": 0.244205,
+    "ratio_to_height": 0.14605
+   },
+   {
+    "bone": "Hair_SideB_R_4",
+    "parent": "Hair_SideB_R_3",
+    "length_native": 0.182921,
+    "ratio_to_height": 0.109398
+   },
+   {
+    "bone": "mixamorig:LeftEye",
+    "parent": "mixamorig:Head",
+    "length_native": 0.087855,
+    "ratio_to_height": 0.052543
+   },
+   {
+    "bone": "mixamorig:RightEye",
+    "parent": "mixamorig:Head",
+    "length_native": 0.087855,
+    "ratio_to_height": 0.052543
+   },
+   {
+    "bone": "mixamorig:RightShoulder",
+    "parent": "mixamorig:Spine2",
+    "length_native": 0.149288,
+    "ratio_to_height": 0.089284
+   },
+   {
+    "bone": "mixamorig:RightArm",
+    "parent": "mixamorig:RightShoulder",
+    "length_native": 0.047494,
+    "ratio_to_height": 0.028405
+   },
+   {
+    "bone": "mixamorig:RightForeArm",
+    "parent": "mixamorig:RightArm",
+    "length_native": 0.228,
+    "ratio_to_height": 0.136358
+   },
+   {
+    "bone": "mixamorig:RightHand",
+    "parent": "mixamorig:RightForeArm",
+    "length_native": 0.221,
+    "ratio_to_height": 0.132172
+   },
+   {
+    "bone": "mixamorig:RightHandIndex1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.070097,
+    "ratio_to_height": 0.041922
+   },
+   {
+    "bone": "mixamorig:RightHandIndex2",
+    "parent": "mixamorig:RightHandIndex1",
+    "length_native": 0.034104,
+    "ratio_to_height": 0.020396
+   },
+   {
+    "bone": "mixamorig:RightHandIndex3",
+    "parent": "mixamorig:RightHandIndex2",
+    "length_native": 0.022741,
+    "ratio_to_height": 0.013601
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.070214,
+    "ratio_to_height": 0.041992
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle2",
+    "parent": "mixamorig:RightHandMiddle1",
+    "length_native": 0.037355,
+    "ratio_to_height": 0.022341
+   },
+   {
+    "bone": "mixamorig:RightHandMiddle3",
+    "parent": "mixamorig:RightHandMiddle2",
+    "length_native": 0.025166,
+    "ratio_to_height": 0.015051
+   },
+   {
+    "bone": "mixamorig:RightHandPinky1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.065224,
+    "ratio_to_height": 0.039008
+   },
+   {
+    "bone": "mixamorig:RightHandPinky2",
+    "parent": "mixamorig:RightHandPinky1",
+    "length_native": 0.026796,
+    "ratio_to_height": 0.016026
+   },
+   {
+    "bone": "mixamorig:RightHandPinky3",
+    "parent": "mixamorig:RightHandPinky2",
+    "length_native": 0.017048,
+    "ratio_to_height": 0.010196
+   },
+   {
+    "bone": "mixamorig:RightHandRing1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.06779,
+    "ratio_to_height": 0.040542
+   },
+   {
+    "bone": "mixamorig:RightHandRing2",
+    "parent": "mixamorig:RightHandRing1",
+    "length_native": 0.03492,
+    "ratio_to_height": 0.020884
+   },
+   {
+    "bone": "mixamorig:RightHandRing3",
+    "parent": "mixamorig:RightHandRing2",
+    "length_native": 0.023545,
+    "ratio_to_height": 0.014081
+   },
+   {
+    "bone": "mixamorig:RightHandThumb1",
+    "parent": "mixamorig:RightHand",
+    "length_native": 0.051796,
+    "ratio_to_height": 0.030977
+   },
+   {
+    "bone": "mixamorig:RightHandThumb2",
+    "parent": "mixamorig:RightHandThumb1",
+    "length_native": 0.027608,
+    "ratio_to_height": 0.016511
+   },
+   {
+    "bone": "mixamorig:RightHandThumb3",
+    "parent": "mixamorig:RightHandThumb2",
+    "length_native": 0.021112,
+    "ratio_to_height": 0.012626
+   },
+   {
+    "bone": "Twist_ForeArm_R_1",
+    "parent": "mixamorig:RightForeArm",
+    "length_native": 0.061846,
+    "ratio_to_height": 0.036988
+   },
+   {
+    "bone": "Twist_ForeArm_R_2",
+    "parent": "mixamorig:RightForeArm",
+    "length_native": 0.123692,
+    "ratio_to_height": 0.073975
+   },
+   {
+    "bone": "Twist_ForeArm_R_3",
+    "parent": "mixamorig:RightForeArm",
+    "length_native": 0.185537,
+    "ratio_to_height": 0.110963
+   },
+   {
+    "bone": "Twist_Arm_R_1",
+    "parent": "mixamorig:RightArm",
+    "length_native": 0.068576,
+    "ratio_to_height": 0.041013
+   },
+   {
+    "bone": "Twist_Arm_R_2",
+    "parent": "mixamorig:RightArm",
+    "length_native": 0.137151,
+    "ratio_to_height": 0.082025
+   },
+   {
+    "bone": "Twist_Arm_R_3",
+    "parent": "mixamorig:RightArm",
+    "length_native": 0.205727,
+    "ratio_to_height": 0.123038
+   }
+  ]
+ },
+ "corrective_budget": {
+  "method": "layer-name-census/1",
+  "evidence": "derived",
+  "base_bone_count": 162,
+  "corrective_bone_count": 0,
+  "corrective_bones": [],
+  "base_shape_count": 395,
+  "corrective_shape_count": 0,
+  "corrective_shapes": [],
+  "total_bone_count": 162,
+  "total_shape_count": 395
+ },
+ "variation_carrier": {
+  "carrier": "panel",
+  "budget_unit": "channels",
+  "budget_count": 395,
+  "evidence": "derived",
+  "method": "the GLB's morph inventory is the Fac_ face panel; variation is carried as panel channels, not runtime sliders"
+ },
+ "gaps": [
+  {
+   "field": "per-part vertex counts",
+   "gap": "not carried by this proportion pass; part surface counts recorded as 0 in part_inventory"
+  }
+ ],
+ "hash_binding": {
+  "hash_method": "sha256 of canonical JSON (sorted keys, compact separators, UTF-8) of the instance minus hash_binding (W-5 style)",
+  "spec_hash": "1c9242856d61c9507291da99c0c9fc88f7531665059d8d29d8b5c90a5c87850d"
+ }
+}
