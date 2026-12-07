@@ -10,6 +10,19 @@
 //! authored array order) — the spec is authored in stack
 //! order, so a swapped draw order breaks the agreement and
 //! fails by name.
+//!
+//! Draw order carries SLOT semantics (C7-DIFF finding F2):
+//! co-members of one swap group are never co-visible, so
+//! they share their group's slot — one draw order, held in
+//! common. Uniqueness is therefore required across slots,
+//! not across parts: an order may be shared only by parts
+//! that are all co-members of the one swap group claiming
+//! that slot, and along the authored array the order must
+//! be non-decreasing with equality only inside one swap
+//! group. A duplicate across groups, or against an
+//! ungrouped part, still fails by name. A spec with no
+//! swap groups is judged exactly as the strict reading
+//! judged it — same rows, same detail strings.
 
 use std::collections::HashSet;
 
@@ -140,36 +153,99 @@ pub fn assemble(spec: &Value) -> Result<(Value, GateReport)> {
         ));
     }
 
-    let mut seen: HashSet<i64> = HashSet::new();
-    let mut duplicates = Vec::new();
+    // Draw-order pair, slot semantics (see the module doc).
+    // Slots are visited in first-authored order so every
+    // detail string is deterministic.
+    let any_groups = flat_parts.iter().any(|part| part.swap_group.is_some());
+    let mut slot_orders: Vec<i64> = Vec::new();
     for part in &flat_parts {
-        if !seen.insert(part.draw_order) {
-            duplicates.push(part.draw_order);
+        if !slot_orders.contains(&part.draw_order) {
+            slot_orders.push(part.draw_order);
+        }
+    }
+    let mut shared_slots = 0usize;
+    let mut illegal_duplicates: Vec<i64> = Vec::new();
+    for order in &slot_orders {
+        let members: Vec<&FlatPart> = flat_parts
+            .iter()
+            .filter(|part| part.draw_order == *order)
+            .collect();
+        if members.len() > 1 {
+            let group = members[0].swap_group.as_deref();
+            let legal = group.is_some()
+                && members
+                    .iter()
+                    .all(|member| member.swap_group.as_deref() == group);
+            if legal {
+                shared_slots += 1;
+            } else {
+                illegal_duplicates.push(*order);
+            }
         }
     }
     rows.push(GateRow::whole(
         "DRAW_ORDER_TOTAL",
-        duplicates.is_empty(),
-        if duplicates.is_empty() {
-            format!("{} parts carry unique draw orders", flat_parts.len())
+        illegal_duplicates.is_empty(),
+        if illegal_duplicates.is_empty() {
+            if any_groups && shared_slots > 0 {
+                format!(
+                    "{} parts in {} slots carry unique slot draw orders; {} slot(s) shared \
+                     by co-members of one swap group",
+                    flat_parts.len(),
+                    slot_orders.len(),
+                    shared_slots
+                )
+            } else {
+                format!("{} parts carry unique draw orders", flat_parts.len())
+            }
+        } else if any_groups {
+            format!(
+                "duplicate draw orders across slots: {illegal_duplicates:?} — an order may \
+                 be shared only by co-members of one swap group"
+            )
         } else {
-            format!("duplicate draw orders: {duplicates:?}")
+            format!("duplicate draw orders: {illegal_duplicates:?}")
         },
     ));
-    let monotonic = flat_parts
-        .windows(2)
-        .all(|pair| pair[0].draw_order < pair[1].draw_order);
+    let mut agreement = true;
+    let mut slot_equality = false;
+    for pair in flat_parts.windows(2) {
+        let (before, after) = (&pair[0], &pair[1]);
+        if before.draw_order < after.draw_order {
+            // Rising to the next slot: always in agreement.
+        } else if before.draw_order == after.draw_order
+            && before.swap_group.is_some()
+            && before.swap_group == after.swap_group
+        {
+            // Equality inside one swap group: the shared slot.
+            slot_equality = true;
+        } else {
+            agreement = false;
+        }
+    }
     rows.push(GateRow::whole(
         "DRAW_ORDER_SOURCE_AGREEMENT",
-        monotonic,
-        if monotonic {
-            "draw order strictly increases along the authored parts array".to_string()
+        agreement,
+        if agreement {
+            if any_groups && slot_equality {
+                "draw order does not decrease along the authored parts array; equality \
+                 occurs only inside a swap group (the shared slot)"
+                    .to_string()
+            } else {
+                "draw order strictly increases along the authored parts array".to_string()
+            }
+        } else if any_groups {
+            "draw order does NOT follow the authored parts array under slot semantics — \
+             a decrease, or equality outside one swap group (a swapped order)"
+                .to_string()
         } else {
             "draw order does NOT increase along the authored parts array — a swapped order"
                 .to_string()
         },
     ));
 
+    // The sort is stable, so co-members of a swap group
+    // keep their authored order inside their shared slot.
     let mut stack: Vec<&FlatPart> = flat_parts.iter().collect();
     stack.sort_by_key(|part| part.draw_order);
     let stack_json: Vec<Value> = stack
