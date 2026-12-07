@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn the_registry_is_fully_reachable_from_the_app() {
         let all = tools();
-        assert_eq!(all.len(), 57);
+        assert_eq!(all.len(), 64);
         // A read-only tool answers in-process.
         let info = call("list-templates", &json!({}));
         assert!(
