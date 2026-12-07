@@ -90,8 +90,9 @@ pub use motion_clip_eval::{
     TargetKind as Clip2TargetKind, parse_clip2,
 };
 pub use motion_clip_events::{
-    ClipEvent, EVENT_NAMES, census as event_census, events_at, events_from_document,
-    events_from_section, events_to_value,
+    ClipEvent, EVENT_NAME_BYTES_MAX, EVENT_NAMES, census as event_census, events_at,
+    events_from_document, events_from_section, events_to_value, free_event_names,
+    is_well_known_event_name,
 };
 pub use motion_clip_surface::{
     SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,
