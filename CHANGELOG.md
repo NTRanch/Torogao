@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **torogao-format: facestate home** — the F4 facestate
+  authoring layer (character-method census follow-on 4)
+  ported into `torogao-format` as the shared-core
+  `facestate` module (Owner ruling, 2026-12-07):
+  `facestate-recipes/1` recipe tables over a
+  `fac-panel-census/1` panel census, and
+  `facestate-lipsync/1` baked per-line lip-sync assets
+  with their dumb deterministic player. The port
+  reproduces the Python reference's verdicts and its
+  canonical hashes over the banked Wrenna fixture
+  exactly (panel census `ebd0616f…`, baked line
+  `bf96476e…`); gates in `tests/facestate_golden.rs`.
+  Record: character-method-census-20261206/F4-HOME.md.
+  Branch `pax/facestate-home-20261207`; not yet landed.
+
 ## 0.6.0 — 2026-11-27
 
 Cut from the mobile release line (pax/torogao-mobile-20261126,
