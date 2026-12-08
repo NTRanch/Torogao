@@ -13,8 +13,11 @@ the character/animation pipeline whose flagship is torogao, and the
 document names NSFW-side programme elements, so the NTRanch side of
 the Bloch wall is its safe home).
 
-Sync hash (sha256 of the canonical file at placement):
-  dad5a715708a2f3a46b931b273e9024c581b43283132dcc2177a1cc4b72daac4
+Sync hash (sha256 of the canonical file at this refresh):
+  414b90e1312a30ffda385a10d09c6c8184f9f5bba31acad61793d35503f2d559
+Refresh history: placed 2026-12-07 (canonical sha256 dad5a715…);
+first refresh 2026-12-07 — the corpus character programme's
+FUEL-REPORT consumed into Track F of the canonical file.
 Everything below this header is byte-identical to the canonical file.
 -->
 
@@ -46,9 +49,12 @@ forward plan (`~/workspace/character-pipeline-forward-plan-
 rewrite lanes; the character capability build-out GAP register
 (`~/workspace/character-capability-buildout-20261207/
 GAP-REGISTER.md`, GAP-01…GAP-18); the corpus character programme
-(`~/workspace/corpus-character-programme-20261207/`, FUEL-REPORT
+(`~/workspace/corpus-character-programme-20261207/`, ~~FUEL-REPORT
 pending — entries sourced from it are marked IN-FLIGHT-SOURCED
-until the report lands); per-game goal records.
+until the report lands~~ **FUEL-REPORT landed 2026-12-07 and was
+consumed into Track F the same day (see Track F); its
+IN-FLIGHT-SOURCED marks are struck in place and replaced with
+citations**); per-game goal records.
 
 **Marks:** `[x]` gate passed · `▶` current stage (work in flight
 or next) · `[ ]` pending · `⛔` blocked (blocker named) · `👁`
@@ -765,25 +771,55 @@ characters/animation came through Tracks A–D.*
 
 *Commission:* the corpus character review/extract/adapt
 programme (coordinator records in `~/workspace/corpus-
-character-programme-20261207/`; **FUEL-REPORT.md is its
+character-programme-20261207/`; ~~FUEL-REPORT.md is its
 terminal deliverable — PENDING; every entry in this track
-is IN-FLIGHT-SOURCED until it lands**). This track does not
+is IN-FLIGHT-SOURCED until it lands~~ **FUEL-REPORT.md
+landed 2026-12-07 and is consumed into this track below —
+the IN-FLIGHT-SOURCED marks are struck in place with dates
+and replaced with citations, per §5**). This track does not
 duplicate that programme's census; it sequences what the
 programme produces into the other tracks.
 
-- ▶ **F-1 Construction-RE coverage census** — per game
+- [x] **F-1 Construction-RE coverage census** — per game
   (416 holdings), per axis (anatomy / mesh / motion /
   actions-reactions / clothing), graded NONE / ASSET-ONLY /
   PARTIAL / DERIVED with a cited record per row; rung gaps
   ranked by games unblocked → exit gate: the coverage table
   of record lands (`construction-re-coverage-20261207/
-  REPORT.md`) — owner: lane. **[Running 2026-12-07.]**
+  REPORT.md`) — owner: lane. **COMPLETE 2026-12-07** (the
+  table of record stands; per-axis DERIVED of 490: anatomy
+  22 · actions/reactions 21 · clothing 16 · mesh 11 ·
+  motion 7 — motion the shallowest axis; DERIVED exists
+  exactly where dedicated construction commissions ran).
+  **Correction (2026-12-07, corpus programme conflicts
+  register #1 — carried here, the census report itself is
+  not edited):** the census's corrected headline claims
+  **37 DERIVED titles** (16 originals) citing a §7 that
+  **does not exist in the report as consumed by the corpus
+  programme** (its hash-pinned copy: 636 lines, ends §6).
+  The programme's mechanical recount of the census's own
+  named §4/§5 rows is **21 DERIVED titles**. The 37 figure
+  is carried in this roadmap as **UNVERIFIED pending the
+  census lane's reconciliation**; roadmap inputs use the
+  21 named titles. (Noted at this update: the census file
+  on disk now runs 743 lines and carries a §7; whether
+  that §7 names the 16 additional titles is precisely the
+  reconciliation question — not settled here.)
 - ▶ **F-2 Standards from exemplars** — the 2026-12-07 09:52
   commission: reverse-engineer how characters are made per
   studied game into standards the estate scaffolds against
   → exit gate: standards banked per medium and cited by the
   consuming track stages (C, D1–D5) — owner: lane.
-  **[Running; feeds FUEL-REPORT.]**
+  **State 2026-12-07:** the standards commission is
+  COMPLETE (found complete by the coverage census and
+  consumed, not duplicated); the corpus programme's
+  standards yield stands as drafts at Pax's gate — chiefly
+  the garment-construction taxonomy **T1–T6** (draft G-01,
+  proposed as an addendum to the character-standards
+  register's CLOTHING.md — named, not edited) plus the
+  per-medium standards material inside the FUEL-REPORT.
+  Exit gate not yet met: nothing is banked into the
+  register until the gate passes the drafts.
 - [ ] **F-3 Extraction rung extensions** — the named gaps
   that block derivation, in the census's ranked order:
   (a) the SerializedFile native-class arm (= C-24, pilot
@@ -793,16 +829,111 @@ programme produces into the other tracks.
   bound residue → exit gate: each gap closed with a
   known-rig positive control, or named terminal with its
   evidence — deps: F-1 ranking — owner: lane.
+  **Register extended 2026-12-07 (FUEL-REPORT §6):**
+  (d) the census's two structural blockers — the
+  **video-motion freeze** and the **Spine transcoder** —
+  both commissioned as build lanes the same afternoon
+  (records: `~/workspace/video-motion-freeze-20261207/`,
+  `~/workspace/spine-transcoder-20261207/`; in flight);
+  (e) the programme's classified tail: compressed-mesh cure
+  (1,959 meshes), mesh-tail cure (483 + 159), TextAsset arm
+  + typetree recovery, managed-reference arm, Oodle /
+  CRIWARE / WOLF / IoStore-TOC-v3 arms, the RAR five
+  (behind the microSD mount, Owner act), and the
+  Doctor.skel census addendum (a 25th Elven Watcher
+  skeleton in the primo cleanroom seat, absent from every
+  census). The programme's Phase-2 sweep found exactly one
+  execute-now extraction item corpus-wide (Love Android
+  Workshop — resolved, see the consumption note below);
+  everything else in this stage is a named dependency or a
+  tail already owned.
 - [ ] **F-4 Mechanism harvest into the makers** — adapted
   mechanisms from studied games land as gated tools/specs
   in ardor/meister/torogao (the game-lessons harvest rule:
   generalised, game-agnostic, under the host's own naming)
   → exit gate: FUEL-REPORT's adaptation list fully landed
   or refused by name — deps: F-2 — owner: lane.
+  **State 2026-12-07:** the adaptation list now exists —
+  **25 gated drafts** (7 animation-grammar atlas entries,
+  7 rig-lessons entries, 6 motion-clip pattern records,
+  the G-01 garment-taxonomy adoption draft, 4 skill-update
+  diffs) + MCP proposals **MP-1…MP-7**, all in the
+  programme workdir awaiting Pax's gate; 22 of 25 drafts
+  are landing-ready, 3 Elven Watcher items are
+  HELD-CONFLICT (see the consumption note). Nothing has
+  landed in any skill, MCP, atlas, or register — exit gate
+  unmet until the gate passes or refuses each item.
 - [ ] **F-5 COMPLETE gate** — coverage table shows every
   extractable holding at DERIVED on ≥1 axis or named
   terminal; FUEL-REPORT consumed into Tracks A–E with no
   orphan findings — deps: F-1…F-4 — owner: lane.
+
+**FUEL-REPORT consumption (2026-12-07, per §5 — the
+programme completed the day it was commissioned; source:
+`~/workspace/corpus-character-programme-20261207/
+FUEL-REPORT.md` + its pointer in `~/workspace/animation-
+pipelines-roadmap-20261207/`):**
+
+- **Eligibility map (verified):** **23 ADAPT-ELIGIBLE
+  titles** (12 from the programme's P0 sources + 11
+  restored by P0-B's records spot-check; every one with a
+  §3 determination and licence evidence in its own
+  per-title RECORD). REVIEW-ONLY: B9 (licence-barred);
+  Happy Island Fantasy / The Endless Abyss / SQUAD-XXX
+  (study-only-capped); Mirais; the Laplace3D/ZZZ reference
+  class (clean-room study only). The §3 boundary named
+  once: 8 EXCLUDED, 18 UNDETERMINED — never reviewed,
+  fail-closed.
+- **Fuel by medium:** **3D skeletal — deepest new fuel.**
+  Measured exemplars: Kotama (the corpus's first fully
+  measured motion system — 30 fps throughout, phase chains,
+  zero AnimationEvents in 4,215 clips, contact staged in
+  Timeline — a direct lesson for the estate's contact/skate
+  problem), B8's one complete rig, JinkakuHaisetsu,
+  TSYOFT, business_girl_unreal. **Bound: no rebind fuel
+  until the native-class arm exists** (skinning values
+  parsed, never written — C-23/C-24 carry the unblock).
+  **2D rig — broadest fuel:** Radium's CC0 construction
+  read (157 PSD layers → 128 drawables / 100 deformers /
+  69 parameters), Mia Milk Ranch expression discipline,
+  Spine states-as-animations; **bound: loop-seam / cadence
+  / zone-motion / face-stability metrics UNMEASURED for
+  every title in the family, and no Spine→clip route
+  (transcoder, F-3d).** **Composite/VN:** the garment
+  taxonomy T1–T6 (the corpus's least-derived axis,
+  clothing, now has a construction taxonomy) + composite
+  construction models. **Sprite/pixel, cel, GIF —
+  zero-fuel strata:** corpus-absent as construction-RE
+  subjects; named, not filled — closing them needs
+  external exemplars or dedicated studies, not corpus
+  lanes.
+- **Resolved finding — Love Android Workshop (#149):**
+  D9's UNVERIFIED is closed. Its main container had never
+  been payload-passed; the programme ran it (2,870
+  entries / 2,814 extracted, twin-run byte-identical):
+  **no Mesh objects and no SkinnedMeshRenderer exist in
+  the title** (payload manifest and UnityPy census agree)
+  — permanently out of the skinning-candidate set, into
+  the 2D-rig fuel set.
+- **Conflicts register (programme §5 — carried, not
+  smoothed):** (1) census DERIVED count 37 vs 21 — see
+  the F-1 correction above; (2) **Elven Watcher terms
+  conflict** (P0: ADAPT-ELIGIBLE on a no-licence basis;
+  P1-B: knowledge-only per its terms) — its items A-06,
+  RL-P3-05, M-02-form are HELD fail-closed pending Pax's
+  reconciliation from the title's own RECORD; (3) **fathom
+  canon-pin drift** — the deployed binary reports revision
+  `d2205af…` (257 tools), the re-studies records pin
+  `b6fc08c…`; the strike into those records is Pax's act;
+  (4) **Mirais study-only divergence** — programme law vs
+  the adaptation ROLLUP disagree on its cap basis; carried
+  REVIEW-ONLY either way; (5) **tail-state corrections**
+  — C1's 4,009-bundle pass COMPLETED 2026-12-07 (ok=4009,
+  fail=0) and B8's large-SerializedFile pass is COMPLETE,
+  superseding the re-studies ROLLUP's in-flight list.
+  Crossing rulings owed (F-SM pattern): X-1 (Imperial
+  Harem computed-coupling shape), X-2 (skin-set stage
+  machine's SFW shape) — proposed, never asserted.
 
 ---
 
@@ -950,6 +1081,29 @@ when it lands, is consumed into Track F in the same act it
 is delivered, and its IN-FLIGHT-SOURCED marks are replaced
 with citations.
 
+**Repo mirror (added 2026-12-07, Owner ruling ~16:57 PT —
+"Put a copy in a repo too"):** a read-only mirror of this file
+lives in **NTRanch/torogao** at `docs/animation-pipelines-
+roadmap.md`, branch `pax/animation-roadmap-mirror-20261207`,
+commit `35bc3aff` (on remote main `70141e46`). Repo chosen
+because the roadmap's centre of gravity is the torogao-flagship
+character/animation pipeline and the document names NSFW-side
+programme elements — the NTRanch side of the Bloch wall is its
+safe home. Refresh rule: the mirror is refreshed FROM this
+canonical file at goal-timeline reconciliations; edits land
+here first, never in the mirror. Placement sync hash (sha256
+of this file at placement, before this note):
+`dad5a715708a2f3a46b931b273e9024c581b43283132dcc2177a1cc4b72daac4`;
+remote read-back verified byte-identical. Record:
+`~/workspace/animation-pipelines-roadmap-20261207/REPO-MIRROR.md`.
+**Merged to main (2026-12-07 ~17:01 PT, Owner ruling ~17:00 PT):**
+the mirror branch was fast-forwarded into torogao `main` —
+main head is now `35bc3affe7977d0d9b343d6edd25303800524f46`;
+the placed file read back from main is byte-identical (blob
+`105fce21…`, sha256 `a6b60f35…`). This note extends the known
+lag (canonical ahead of the mirror by the §5 notes) until the
+first refresh, which remains a named hand-off item.
+
 ---
 
 ## Colophon — sources and limits
@@ -971,8 +1125,11 @@ are taken from the coordinator/lane handoffs of record in
 the commissioning conversation; where those handoffs and a
 file record could conflict, the file record governs and the
 entry is marked accordingly. The corpus character
-programme's directory did not exist at writing time; Track F
-is therefore IN-FLIGHT-SOURCED throughout. Marked
+programme's directory did not exist at writing time; ~~Track F
+is therefore IN-FLIGHT-SOURCED throughout~~ **discharged
+2026-12-07: the FUEL-REPORT landed and was consumed into
+Track F the same day; Track F's marks are replaced with
+citations (see the Track F consumption note).** Marked
 UNVERIFIED where the records ran out: A-3 past the GAP
 register, B4-2's Rung-0 merge state, C-10 past 2026-12-06,
 E2's current phase, E7's build state, D3's production state
