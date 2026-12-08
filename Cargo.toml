@@ -45,6 +45,7 @@ members = [
     "crates/torogao-secondary",
     "crates/torogao-session",
     "crates/torogao-spine-pose",
+    "crates/torogao-spine-compositor",
     "crates/torogao-strip",
     "crates/torogao-struct",
     "crates/torogao-toolbench",

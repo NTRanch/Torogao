@@ -1,0 +1,35 @@
+//! 2D skeletal compositor for torogao — the shared-core Spine
+//! consumption layer (consumer-coverage programme flagship,
+//! 2026-12-08).
+//!
+//! Before this crate, the estate's Spine pipeline was a one-way
+//! bake with no consumer: spine-transcode evaluated poses itself
+//! and emitted clips, rigs and sidecars that nothing read. This
+//! crate is the consumer. It binds a skeleton — directly from the
+//! pose model, or from a `torogao-spine-rig/1` rig document plus
+//! its `torogao-motion-clip/2` clip and
+//! `torogao-spine-clip-sidecar/1` sidecar — and emits per-frame
+//! [`FrameGeometry`]: ordered draw items with world vertices,
+//! uvs, indices, light + dark colours and clip ids, plus the
+//! frame's event stream.
+//!
+//! Renderer-agnostic by design: pixels belong to engine surfaces.
+//! The bundled inspection CLI renders a software-raster preview
+//! itself so the mechanism is inspectable by hand (dual-usability
+//! doctrine) without coupling the crate to any renderer.
+//!
+//! Bundled-copy discipline (independence ruling, 2026-12-01): this
+//! crate is torogao's copy of the shared mechanism; lumen carries
+//! its own. Neither engine depends on the other at runtime.
+
+pub mod bind;
+pub mod compositor;
+pub mod png;
+pub mod sequence;
+
+pub use bind::{
+    bind_rig, bind_skeleton, sidecar_from_json, skeleton_from_rig, BoundClip, BoundSkeleton,
+    Channel, ClipDeform, ClipEvent, ClipSequence, SidecarData, SlotColorTrack, SwapGroup,
+};
+pub use compositor::{Compositor, DrawItem, FrameEvent, FrameGeometry};
+pub use sequence::{active_key, sequence_frame, sequence_name, SequenceKey};

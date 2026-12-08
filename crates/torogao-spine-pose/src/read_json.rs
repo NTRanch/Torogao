@@ -552,21 +552,25 @@ fn read_skin_attachments(
         if let Some(obj) = slot_map.as_object() {
             for (att_name, aj) in obj {
                 let mut att = read_attachment_json(aj, att_name, v43)?;
-                // Legacy delta (F-DEFORM-2): a 3.6/3.7 clipping attachment
-                // names its end slot in `end`; the shared reader historically
-                // dropped it (end_slot 0). The legacy path resolves it by
-                // name and refuses by name if the slot does not exist.
-                // (The same field exists in 3.8+ JSON; widening the fix is a
-                // separate act — corpus JSON carries clipping, so legacy
-                // scoping keeps accepted-version output byte-stable.)
-                if legacy || v43 {
+                // Clipping end-slot resolution (consumer-coverage
+                // flagship, 2026-12-08): a clipping attachment names
+                // its end slot in `end` in EVERY Spine JSON version;
+                // the shared reader historically resolved it only on
+                // the legacy and 4.3 paths and dropped it (end_slot 0)
+                // for 3.8–4.2. The fix is widened to all versions
+                // here: the compositor cannot evaluate clipping
+                // without the true end slot. Refusal by name is
+                // preserved. Byte-stability impact: only skeletons
+                // whose clipping end slot is not slot 0 change —
+                // previously they were wrong.
+                {
                     if let Attachment::Clipping { end_slot, .. } = &mut att {
                         if let Some(end_name) = s(aj, "end") {
                             *end_slot = skel.slot_index(end_name).ok_or_else(|| {
-                                if v43 && !legacy {
-                                    format!("SPN-JSON-CONSTRAINT: clipping end slot '{end_name}' not found")
-                                } else {
+                                if legacy {
                                     format!("SPN-JSON-LEGACY-DELTA: clipping end slot '{end_name}' not found")
+                                } else {
+                                    format!("SPN-JSON-CONSTRAINT: clipping end slot '{end_name}' not found")
                                 }
                             })?;
                         }

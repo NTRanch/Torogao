@@ -10466,6 +10466,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-spine-compositor"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "torogao-spine-pose",
+]
+
+[[package]]
 name = "torogao-spine-pose"
 version = "0.1.0"
 dependencies = [

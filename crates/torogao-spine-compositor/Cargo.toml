@@ -1,0 +1,11 @@
+[package]
+name = "torogao-spine-compositor"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "2D skeletal compositor for torogao: bundled shared-core Spine consumption (rig/sidecar binder + per-frame FrameGeometry), built by the consumer-coverage programme flagship (2026-12-08). Mechanism-identical bundled copy in lumen; no runtime cross-dependency (independence ruling, 2026-12-01)."
+
+[dependencies]
+torogao-spine-pose = { path = "../torogao-spine-pose" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

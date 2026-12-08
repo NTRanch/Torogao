@@ -241,6 +241,27 @@ pub fn sample4(keys: &[Key4], t: f32, setup: [f32; 4]) -> [f32; 4] {
     out
 }
 
+/// Sample a two-colour slot timeline: light and dark RGBA key sets
+/// sharing the timeline's curve carriage (the model's single-curve
+/// representation). Added for the compositor (consumer-coverage
+/// flagship slice 4); the pose mechanism itself does not consume
+/// slot colours.
+pub fn sample_two_color(
+    keys: &[Key<([f32; 4], [f32; 4])>],
+    t: f32,
+    setup: ([f32; 4], [f32; 4]),
+) -> ([f32; 4], [f32; 4]) {
+    let light_keys: Vec<Key4> = keys
+        .iter()
+        .map(|k| Key { time: k.time, value: k.value.0, curve: k.curve.clone() })
+        .collect();
+    let dark_keys: Vec<Key4> = keys
+        .iter()
+        .map(|k| Key { time: k.time, value: k.value.1, curve: k.curve.clone() })
+        .collect();
+    (sample4(&light_keys, t, setup.0), sample4(&dark_keys, t, setup.1))
+}
+
 pub struct Evaluator<'a> {
     pub skel: &'a SkeletonData,
     pub setup_world: Vec<Mat>,
