@@ -213,6 +213,7 @@ fn dry_run_inputs_with_base(base_bytes: &[u8]) -> PipelineInputs {
         ceiling: None,
         units_per_metre: 1.0,
         correspondence: CorrespondenceProvenance::not_named(),
+        refine: None,
     }
 }
 
@@ -329,6 +330,7 @@ fn correspondence_is_recorded_on_the_run_target_path_too() {
         separation: None,
         ceiling: None,
         correspondence: CorrespondenceProvenance::named("v1.8.0", None),
+        refine: None,
     };
     let output = run_pipeline_target(&inputs).expect("run-target completes");
     let manifest_json = serde_json::to_value(&output.manifest).expect("manifest serializes");
