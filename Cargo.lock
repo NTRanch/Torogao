@@ -10068,6 +10068,7 @@ dependencies = [
  "torogao-author",
  "torogao-engine",
  "torogao-format",
+ "torogao-part-assembly",
  "wave1",
 ]
 
@@ -10349,6 +10350,7 @@ dependencies = [
 name = "torogao-part-assembly"
 version = "0.6.0"
 dependencies = [
+ "image",
  "serde_json",
  "sha2 0.10.9",
 ]

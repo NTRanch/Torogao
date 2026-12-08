@@ -19,6 +19,10 @@ sha2 = "0.10"
 torogao-author = { path = "../torogao-author", version = "0.6.0", optional = true }
 torogao-engine = { path = "../torogao-engine", version = "0.6.0" }
 torogao-format = { path = "../torogao-format", version = "0.6.0" }
+# Spine-review tranche (2026-12-07): the puppet tools
+# (puppet_draw_order_derive / puppet_adjustment_validate)
+# run over the part-assembly crate's occlusion module.
+torogao-part-assembly = { path = "../torogao-part-assembly", version = "0.6.0" }
 # T7 tranche 2: the segment-manifest/1 scene-player tools
 # (segment_manifest_validate / _freeze / segment_play) run over
 # the bundled cinematic-segments crate of record.

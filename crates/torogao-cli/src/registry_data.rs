@@ -1,6 +1,6 @@
 //! The tool metadata table: names, namespaces, titles,
 //! descriptions, input schemas, postures, and gates for
-//! all 64 registered tools, transcribed from the
+//! all 66 registered tools, transcribed from the
 //! reference registry (version "5.0.0"). Listings sort
 //! by name at runtime, as the reference does.
 
@@ -601,5 +601,23 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"document\":{\"description\":\"A wave/1 encounter document (the format's text form, exactly as the wave1 CLI reads it).\",\"type\":\"string\"}},\"required\":[\"document\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "puppet_adjustment_validate",
+        namespace: "scene",
+        title: "Validate a puppet adjustment record",
+        description: "Validate an adjustment record (per-part original/delta/final offsets, rotation carried through to the final offset, optional draw_order permutation) over the part-assembly crate. Returns the verdict as data: valid plus named problems (FINAL_X_MISMATCH, FINAL_ROT_MISMATCH, ROT_UNVERIFIABLE, DRAW_ORDER_NOT_PERMUTATION).",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"record\":{\"description\":\"An adjustment record: per-part original/delta/final offsets plus an optional draw_order.\",\"type\":\"object\"}},\"required\":[\"record\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "puppet_draw_order_derive",
+        namespace: "scene",
+        title: "Derive puppet draw order from occlusion evidence",
+        description: "Derive a back-to-front draw order for placed puppet parts from occlusion evidence in the assembled reference PNG: pairwise colour evidence over each overlap, resolved as a topological sort over the part-assembly crate. Cyclic evidence is refused DRAW_ORDER_CYCLE; indecisive pairs return as unresolved_pairs with evidence_complete false.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"parts\":{\"description\":\"Placed parts: PNG path plus placement on the reference canvas.\",\"items\":{\"additionalProperties\":false,\"properties\":{\"height\":{\"minimum\":1,\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"},\"width\":{\"minimum\":1,\"type\":\"integer\"},\"x\":{\"type\":\"integer\"},\"y\":{\"type\":\"integer\"}},\"required\":[\"name\",\"path\",\"x\",\"y\",\"width\",\"height\"],\"type\":\"object\"},\"type\":\"array\"},\"reference\":{\"description\":\"Path to the assembled reference PNG.\",\"type\":\"string\"}},\"required\":[\"reference\",\"parts\"],\"type\":\"object\"}",
     },
 ];

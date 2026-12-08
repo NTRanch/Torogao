@@ -7,5 +7,6 @@ rust-version.workspace = true
 description = "Separable-part character assembly builder (C7): ingests C6 part specs (extraction-to-build-spec/1, cubism-creation-handoff/1, part-spec/1 flat + pixel), assembles parts on their named pivots/seams in declared draw order with palette/material anchors bound, and gates the result per part and as an assembled whole. Deterministic canonical-JSON assembly manifests (part-assembly/1); the spec documents are the hand surface, the CLI is the code surface — same gates either way."
 
 [dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"

@@ -35,6 +35,7 @@ pub mod packs;
 pub mod paths;
 pub mod playroom;
 pub mod preview;
+pub mod puppet;
 pub mod registry;
 pub mod registry_data;
 pub mod rigexport;

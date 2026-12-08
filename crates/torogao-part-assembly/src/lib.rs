@@ -51,3 +51,4 @@ pub mod leg2d;
 pub mod leg3d;
 pub mod legflat;
 pub mod legpixel;
+pub mod occlusion;

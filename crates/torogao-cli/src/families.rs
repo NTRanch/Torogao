@@ -2132,6 +2132,8 @@ pub fn dispatch_family(name: &str, args: &Value) -> ToolResult {
         "lipsync-analyze" => tool_lipsync_analyze(args),
         "list-states" => tool_list_states(args),
         "list-templates" => tool_list_templates(args),
+        "puppet_adjustment_validate" => crate::puppet::tool_puppet_adjustment_validate(args),
+        "puppet_draw_order_derive" => crate::puppet::tool_puppet_draw_order_derive(args),
         "pack-info" => tool_pack_info(args),
         "physics-preview" => tool_physics_preview(args),
         "playroom-compose" => tool_playroom_compose(args),
