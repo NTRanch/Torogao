@@ -43,7 +43,7 @@ fn voxel_mesh(voxels: &HashMap<(i32, i32, i32), u32>) -> (Mesh, Vec<u32>) {
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut faces: Vec<[u32; 3]> = Vec::new();
     let mut gt: Vec<u32> = Vec::new();
-    let mut vid = |vmap: &mut HashMap<(i32, i32, i32), u32>,
+    let vid = |vmap: &mut HashMap<(i32, i32, i32), u32>,
                    positions: &mut Vec<[f32; 3]>,
                    c: (i32, i32, i32)|
      -> u32 {
@@ -53,7 +53,8 @@ fn voxel_mesh(voxels: &HashMap<(i32, i32, i32), u32>) -> (Mesh, Vec<u32>) {
         })
     };
     // (direction, four corner offsets) per axis direction, wound outward
-    let dirs: [((i32, i32, i32), [(i32, i32, i32); 4]); 6] = [
+    type DirSpec = ((i32, i32, i32), [(i32, i32, i32); 4]);
+    let dirs: [DirSpec; 6] = [
         ((1, 0, 0), [(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)]),
         ((-1, 0, 0), [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)]),
         ((0, 1, 0), [(0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)]),
@@ -249,12 +250,12 @@ fn agreement(pred: &[u32], gt: &[u32]) -> (f64, usize, usize) {
         let mut used = vec![false; n];
         let mut total = 0;
         let mut pairs: Vec<(usize, usize, usize)> = Vec::new();
-        for p in 0..n {
-            for g in 0..n {
-                pairs.push((ov[p][g], p, g));
+        for (p, ov_p) in ov.iter().enumerate() {
+            for (g, &w) in ov_p.iter().enumerate() {
+                pairs.push((w, p, g));
             }
         }
-        pairs.sort_by(|a, b| b.0.cmp(&a.0));
+        pairs.sort_by_key(|e| std::cmp::Reverse(e.0));
         let mut usedp = vec![false; n];
         for (w, p, g) in pairs {
             if !usedp[p] && !used[g] {

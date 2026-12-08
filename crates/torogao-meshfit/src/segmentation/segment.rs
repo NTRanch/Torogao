@@ -133,7 +133,7 @@ impl<'a> Grid<'a> {
                     }
                     stamp[fi as usize] = mark;
                     if let Some(hit) = ray_tri(self.mesh, fi as usize, o, d) {
-                        if hit > 1e-9 && best.map_or(true, |b| hit < b) {
+                        if hit > 1e-9 && best.is_none_or(|b| hit < b) {
                             best = Some(hit);
                         }
                     }
@@ -206,7 +206,7 @@ fn compute_sdf(mesh: &Mesh, adj: &[Vec<(usize, EdgeInfo)>]) -> Vec<f64> {
     let mut mark = 0u32;
     let diag = mesh.diag();
     let mut sdf = vec![diag; nf];
-    for f in 0..nf {
+    for (f, sdf_f) in sdf.iter_mut().enumerate() {
         let n = mesh.face_normal(f);
         if len(n) == 0.0 {
             continue; // degenerate face: keep fallback, smoothing spreads neighbours in
@@ -227,7 +227,7 @@ fn compute_sdf(mesh: &Mesh, adj: &[Vec<(usize, EdgeInfo)>]) -> Vec<f64> {
         }
         if !hits.is_empty() {
             hits.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
-            sdf[f] = hits[hits.len() / 2]; // median
+            *sdf_f = hits[hits.len() / 2]; // median
         }
     }
     // two smoothing passes over log-SDF (Shapira et al. smooth the
@@ -373,8 +373,8 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
     let mut sum_log: Vec<f64> = log_sdf.clone();
     // boundary edges between regions: (ra, rb) -> Vec<(bend, concave)>
     let mut boundary: BTreeMap<(usize, usize), Vec<(f64, bool)>> = BTreeMap::new();
-    for f in 0..nf {
-        for &(g, info) in &adj[f] {
+    for (f, adj_f) in adj.iter().enumerate() {
+        for &(g, info) in adj_f {
             if f < g {
                 boundary
                     .entry((f, g))
@@ -429,9 +429,9 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
         size[a] += size[b];
         sum_log[a] += sum_log[b];
         count -= 1;
-        for f in 0..nf {
-            if region_of[f] == b {
-                region_of[f] = a;
+        for region in region_of.iter_mut() {
+            if *region == b {
+                *region = a;
             }
         }
         // rewire b's boundary edges onto a
@@ -508,7 +508,7 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
                         .abs()
                         / log_range;
                     let cost = d + params.sdf_weight * dlog;
-                    if best.map_or(true, |(bc, _, _)| cost < bc) {
+                    if best.is_none_or(|(bc, _, _)| cost < bc) {
                         best = Some((cost, a, b));
                     }
                 }
@@ -519,9 +519,9 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
             size[a] += size[b];
             sum_log[a] += sum_log[b];
             count -= 1;
-            for f in 0..nf {
-                if region_of[f] == b {
-                    region_of[f] = a;
+            for region in region_of.iter_mut() {
+                if *region == b {
+                    *region = a;
                 }
             }
             // drop boundary rows touching b (a and b were not
@@ -556,11 +556,10 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
         // smallest alive region below the floor, lowest id first
         let mut cand: Option<usize> = None;
         for r in 0..nf {
-            if alive[r] && size[r] < params.min_part_faces {
-                if cand.map_or(true, |c| size[r] < size[c]) {
+            if alive[r] && size[r] < params.min_part_faces
+                && cand.is_none_or(|c| size[r] < size[c]) {
                     cand = Some(r);
                 }
-            }
         }
         let Some(r) = cand else { break };
         // cheapest neighbour
@@ -575,7 +574,7 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
             };
             if let Some(o) = other {
                 if let Some(c) = pair_cost(&boundary, &sum_log, &size, r, o) {
-                    if best.map_or(true, |(bc, _)| c < bc) {
+                    if best.is_none_or(|(bc, _)| c < bc) {
                         best = Some((c, o));
                     }
                 }
@@ -589,9 +588,9 @@ pub fn segment(mesh: &Mesh, params: &Params) -> Result<Segmentation, String> {
         size[o] += size[r];
         sum_log[o] += sum_log[r];
         count -= 1;
-        for f in 0..nf {
-            if region_of[f] == r {
-                region_of[f] = o;
+        for region in region_of.iter_mut() {
+            if *region == r {
+                *region = o;
             }
         }
         let keys: Vec<(usize, usize)> = boundary

@@ -189,13 +189,12 @@ fn parse_string(b: &[u8], i: &mut usize) -> Result<String, String> {
                             u32::from_str_radix(s, 16).map_err(|_| "bad \\u escape".into())
                         };
                         let mut cp = hex(b, i)?;
-                        if (0xD800..0xDC00).contains(&cp) {
-                            if b.get(*i) == Some(&b'\\') && b.get(*i + 1) == Some(&b'u') {
+                        if (0xD800..0xDC00).contains(&cp)
+                            && b.get(*i) == Some(&b'\\') && b.get(*i + 1) == Some(&b'u') {
                                 *i += 2;
                                 let lo = hex(b, i)?;
                                 cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
                             }
-                        }
                         out.push(char::from_u32(cp).unwrap_or('\u{FFFD}'));
                     }
                     _ => return Err("bad escape".into()),
@@ -270,7 +269,7 @@ pub fn parse_glb(bytes: &[u8]) -> Result<Glb, String> {
 
 // ---------- accessors ----------
 
-fn accessor<'a>(g: &'a Glb, idx: usize) -> Result<&'a Json, String> {
+fn accessor(g: &Glb, idx: usize) -> Result<&Json, String> {
     g.json
         .get("accessors")
         .and_then(|a| a.as_arr())
@@ -278,7 +277,7 @@ fn accessor<'a>(g: &'a Glb, idx: usize) -> Result<&'a Json, String> {
         .ok_or_else(|| format!("accessor {idx} missing"))
 }
 
-fn buffer_slice<'a>(g: &'a Glb, view_idx: usize) -> Result<&'a [u8], String> {
+fn buffer_slice(g: &Glb, view_idx: usize) -> Result<&[u8], String> {
     let views = g
         .json
         .get("bufferViews")
@@ -401,8 +400,8 @@ type Mat4 = [[f64; 4]; 4]; // column-major storage: m[col][row]
 
 fn mat_identity() -> Mat4 {
     let mut m = [[0.0; 4]; 4];
-    for i in 0..4 {
-        m[i][i] = 1.0;
+    for (i, col) in m.iter_mut().enumerate() {
+        col[i] = 1.0;
     }
     m
 }

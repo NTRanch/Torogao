@@ -8,8 +8,8 @@ pub fn parse(text: &str) -> Result<Mesh, String> {
     let mut faces: Vec<[u32; 3]> = Vec::new();
     for (ln, line) in text.lines().enumerate() {
         let line = line.trim();
-        if line.starts_with("v ") {
-            let p: Vec<f32> = line[2..]
+        if let Some(rest) = line.strip_prefix("v ") {
+            let p: Vec<f32> = rest
                 .split_whitespace()
                 .filter_map(|s| s.parse::<f32>().ok())
                 .collect();
@@ -17,8 +17,8 @@ pub fn parse(text: &str) -> Result<Mesh, String> {
                 return Err(format!("obj line {}: bad vertex", ln + 1));
             }
             positions.push([p[0], p[1], p[2]]);
-        } else if line.starts_with("f ") {
-            let idx: Result<Vec<u32>, String> = line[2..]
+        } else if let Some(rest) = line.strip_prefix("f ") {
+            let idx: Result<Vec<u32>, String> = rest
                 .split_whitespace()
                 .map(|tok| {
                     let first = tok.split('/').next().unwrap_or("");
