@@ -68,6 +68,11 @@
 //!   frame's parameter values, recomputed at the visibility
 //!   refresh and read through `Evaluator::sprite_selections`;
 //!   models without the section evaluate exactly as before.
+//!   The draw path consumes those selections: atlas textures
+//!   registered in `render::SpriteAtlases` are sampled for a
+//!   bound node through the frame's selected cell
+//!   (`render_frame_with_sprites`); unregistered atlases and
+//!   unbound nodes draw exactly as before.
 //!
 //! - The softbody declaration (`ai.qompass.torogao.softbody`,
 //!   JSON version 1) declares spring-bone regions — per-region
@@ -149,7 +154,10 @@ pub use model::{
     PartSetCollection, PartSkin, Puppet, ReactionProfile, RideConstraint, SkinDecl, SoftbodyDecl,
     SpriteBinding, SwapGroup,
 };
-pub use render::{Canvas, Placement, render_frame, render_onto};
+pub use render::{
+    Canvas, Placement, SpriteAtlases, render_frame, render_frame_with_sprites, render_onto,
+    render_onto_with_sprites,
+};
 pub use sprite::{CellRect, SpriteSelection, cell_rect, select_cell};
 pub use twobody::{
     ContactGateReport, ContactPair, FrameRead, GateStatus, ModelRef, PairCorrection, PairGate,
