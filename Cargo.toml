@@ -22,6 +22,7 @@ members = [
     "crates/torogao-gen",
     "crates/torogao-gen-broker",
     "crates/torogao-gencond",
+    "crates/torogao-geofunc",
     "crates/torogao-jam-laws",
     "crates/torogao-loops",
     "crates/torogao-meshfit",
