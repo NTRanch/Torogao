@@ -38,9 +38,10 @@
 //! - **S5/S6** gate battery & gated export ([`gates`],
 //!   [`pipeline`]): M1-C donor ceiling (pre-conform,
 //!   mandatory — [`ceiling`]), M1-F identity fidelity,
-//!   M2-Cov coverage / M2-Pose pose residual, M3 deformation
-//!   (Blender-stage), M4 export census, M5 twin-run
-//!   determinism. No gate, no ship.
+//!   M2-Cov coverage / M2-Pose pose residual, M2-CAS
+//!   comparison readout (report-only, [`cas_chamfer`]), M3
+//!   deformation (Blender-stage), M4 export census, M5
+//!   twin-run determinism. No gate, no ship.
 //!
 //! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
 //! driven through ComfyUI's API per the Owner's 2026-11-29
@@ -77,6 +78,7 @@
 pub mod anchors;
 pub mod battery;
 pub mod blender;
+pub mod cas_chamfer;
 pub mod ceiling;
 pub mod census;
 pub mod conform;

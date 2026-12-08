@@ -19,6 +19,18 @@
 //! "measured, not judged" and inventing one silently would
 //! be worse.
 //!
+//! M2-CAS (Owner ruling 2026-12-08) is not a gate at all:
+//! the CAS Chamfer comparison readout
+//! ([`crate::cas_chamfer`]), measured whenever M2 runs and
+//! reported beside it — an independent instrument's number,
+//! recorded so divergence between the two instruments is
+//! visible, never judged against the M2 bar (the two are
+//! not commensurate; see the instrument's module doc). Its
+//! entry is `not-run` like M2-Pose's, and it is also
+//! deliberately absent from [`GateRecord::no_failures`]:
+//! a comparison readout contributes no verdict in either
+//! direction, by construction.
+//!
 //! M6 (the Owner's eye) is deliberately absent: no numeric gate
 //! substitutes for it, and the verdict pack is a Phase 2
 //! deliverable built on this record.
@@ -26,6 +38,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::cas_chamfer::CasChamferMeasurement;
 use crate::ceiling::CeilingRecord;
 use crate::geom;
 use crate::glb::GlbDocument;
@@ -177,6 +190,11 @@ pub struct GateRecord {
     /// M2-Pose — pose residual (report-only diagnostic,
     /// ratified 2026-11-30: measured always, never judged).
     pub m2_pose: GateEntry,
+    /// M2-CAS — CAS Chamfer comparison readout (report-only,
+    /// Owner ruling 2026-12-08): measured whenever M2 runs,
+    /// never judged, and no part of any verdict — see
+    /// [`report_m2_cas_comparison`].
+    pub m2_cas_comparison: GateEntry,
     /// M3 — deformation (A10.1 bend battery).
     pub m3_deformation: GateEntry,
     /// M4 — export census (A10.2).
@@ -191,6 +209,16 @@ impl GateRecord {
     /// caller decides which gates a given claim requires (the
     /// Phase-claim rules live in the pipeline and the skill, and
     /// the record shows exactly which gates stand where).
+    ///
+    /// `m2_cas_comparison` is deliberately NOT in the array
+    /// below (Owner ruling 2026-12-08): it is a comparison
+    /// readout, not a gate, and contributes no verdict in
+    /// either direction — a record is never passed or failed
+    /// by an instrument that was only reported beside the
+    /// gate. (M2-Pose is in the array because its entry is a
+    /// gate-record citizen whose status is `not-run` by
+    /// design; the CAS entry's exclusion is the stronger
+    /// statement, made on purpose.)
     pub fn no_failures(&self) -> bool {
         [
             &self.m1_ceiling,
@@ -325,6 +353,57 @@ pub fn judge_m2_pose(
         "pose_max_segment_rms_mm": pose_max_segment_rms_mm,
         "segments": serde_json::to_value(&measurement.segments).unwrap_or(Value::Null),
     });
+    GateEntry {
+        status: "not-run",
+        detail,
+        measurements,
+    }
+}
+
+/// Report the M2-CAS comparison readout (Owner ruling
+/// 2026-12-08). Report-only in the strongest sense this
+/// record has: the entry is `not-run`, its detail names it
+/// a comparison in its first words, and the field is
+/// excluded from [`GateRecord::no_failures`] by
+/// construction, so the CAS number can neither pass nor
+/// fail anything at any magnitude. It is reported beside
+/// the M2 gate so a reader sees both instruments' numbers
+/// on the same pair — the estate M2 read (judged, in the
+/// detail of `m2_coverage`) and this independent stick's
+/// read (unjudged, here) — with the separation stated, not
+/// implied.
+///
+/// The non-commensurability caution rides in the detail
+/// itself, not only in the instrument's docs, because the
+/// record is the artefact a human reads: this Chamfer
+/// (mean, unit-edge-normalised, unaligned) and the estate
+/// M2 bar (Chamfer p95 at character scale, estate frame,
+/// pose-corrected) measure different quantities, and the
+/// CAS 0.02 criterion is a relative tolerance in the
+/// normalised frame that is never applied, converted, or
+/// quoted against the estate bar.
+pub fn report_m2_cas_comparison(measurement: &CasChamferMeasurement) -> GateEntry {
+    let detail = format!(
+        "COMPARISON ONLY (Owner ruling 2026-12-08) — CAS Chamfer {:.6} \
+         (pred->ref mean {:.6}, ref->pred mean {:.6}, ref->pred p95 {:.6}; \
+         unit-edge-normalised, unaligned, point-to-dense-cloud): an \
+         independent instrument's readout beside the M2 gate, never \
+         judged against it — the CAS number and the estate M2 bar \
+         (Chamfer p95 <= 5 mm at character scale, estate frame, \
+         pose-corrected) are not commensurate, and no CAS threshold \
+         is applied here",
+        measurement.chamfer,
+        measurement.mean_pred_to_ref,
+        measurement.mean_ref_to_pred,
+        measurement.p95_ref_to_pred,
+    );
+    let mut measurements = serde_json::to_value(measurement).unwrap_or(Value::Null);
+    if let Value::Object(map) = &mut measurements {
+        map.insert(
+            "role".to_string(),
+            Value::String("comparison-not-a-gate".to_string()),
+        );
+    }
     GateEntry {
         status: "not-run",
         detail,
@@ -502,6 +581,7 @@ mod tests {
             m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
             m2_coverage: GateEntry::pass("control".to_string(), json!({})),
             m2_pose: entry,
+            m2_cas_comparison: GateEntry::not_run("control"),
             m3_deformation: GateEntry::pass("control".to_string(), json!({})),
             m4_export_census: GateEntry::pass("control".to_string(), json!({})),
             m5_determinism: GateEntry::pass("control".to_string(), json!({})),
@@ -509,6 +589,67 @@ mod tests {
         assert!(
             record.no_failures(),
             "a huge M2-Pose read must never trip no_failures"
+        );
+    }
+
+    /// Hard-law control (Owner ruling 2026-12-08): the CAS
+    /// comparison readout contributes no verdict in either
+    /// direction, at any magnitude. An absurd CAS read on a
+    /// record whose judged gates all pass leaves the record
+    /// passing; a perfect CAS read on a record whose M2-Cov
+    /// gate failed leaves it failed. The entry itself is
+    /// `not-run`, names itself a comparison in its first
+    /// words, and its measurements carry the
+    /// comparison-not-a-gate role marker.
+    #[test]
+    fn m2_cas_comparison_never_contributes_a_verdict() {
+        let absurd = CasChamferMeasurement {
+            chamfer: 0.9,
+            mean_pred_to_ref: 0.9,
+            mean_ref_to_pred: 0.9,
+            p95_ref_to_pred: 1.4,
+            precision: 0.0,
+            recall: 0.0,
+            fscore: 0.0,
+            query_count: 8192,
+            target_count: 262_144,
+        };
+        let entry = report_m2_cas_comparison(&absurd);
+        assert_eq!(entry.status, "not-run");
+        assert!(
+            entry.detail.starts_with("COMPARISON ONLY"),
+            "detail must name the separation first: {}",
+            entry.detail
+        );
+        assert!(
+            entry.detail.contains("not commensurate"),
+            "detail must carry the caution: {}",
+            entry.detail
+        );
+        assert_eq!(
+            entry.measurements.get("role").and_then(Value::as_str),
+            Some("comparison-not-a-gate")
+        );
+        let record_with = |m2_coverage: GateEntry| GateRecord {
+            artefact_sha256: "control".to_string(),
+            correspondence: CorrespondenceProvenance::not_named(),
+            thresholds_from_measured_distribution: true,
+            m1_ceiling: GateEntry::pass("control".to_string(), json!({})),
+            m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
+            m2_coverage,
+            m2_pose: GateEntry::not_run("control"),
+            m2_cas_comparison: report_m2_cas_comparison(&absurd),
+            m3_deformation: GateEntry::pass("control".to_string(), json!({})),
+            m4_export_census: GateEntry::pass("control".to_string(), json!({})),
+            m5_determinism: GateEntry::pass("control".to_string(), json!({})),
+        };
+        assert!(
+            record_with(GateEntry::pass("control".to_string(), json!({}))).no_failures(),
+            "an absurd CAS read must not fail a passing record"
+        );
+        assert!(
+            !record_with(GateEntry::fail("control".to_string(), json!({}))).no_failures(),
+            "a CAS read must not rescue a failing M2-Cov gate"
         );
     }
 }

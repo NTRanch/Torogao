@@ -3,6 +3,11 @@
 //! Subcommands:
 //! - `intake <file.glb> [variance-note]` — S0 freeze record as
 //!   JSON on stdout.
+//! - `cas-compare <prediction.glb> <reference.glb>` — the
+//!   M2-CAS comparison instrument on two GLB files: the CAS
+//!   Chamfer readout as JSON (all parts of each file merged).
+//!   Comparison only — no gate is judged by this subcommand,
+//!   and the readout carries no verdict.
 //! - `run --donor D --base B --anchors A.json --plan P.json
 //!   [--conformed C] [--m2-reference R] [--units-per-metre 1.0]
 //!   [--correspondence <version> [--correspondence-sha256 <sha256>]]
@@ -173,6 +178,37 @@ fn cmd_intake(args: &[String]) -> CliResult<()> {
         .unwrap_or("not a generator output");
     let frozen = intake_file(path, note)?;
     print_json(&frozen.record)
+}
+
+/// M2-CAS comparison: the CAS Chamfer readout for a
+/// prediction GLB against a reference GLB, each read as the
+/// merge of all its parts. Comparison only (Owner ruling
+/// 2026-12-08) — this subcommand judges nothing; it prints
+/// the independent instrument's numbers so they can be set
+/// beside the estate M2 gate's, never as them.
+fn cmd_cas_compare(args: &[String]) -> CliResult<()> {
+    let usage = "usage: meshfit cas-compare <prediction.glb> <reference.glb>";
+    let prediction_path = args.first().ok_or(usage)?;
+    let reference_path = args.get(1).ok_or(usage)?;
+    let load_merged = |path: &str| -> CliResult<(Vec<[f32; 3]>, Vec<u32>)> {
+        let bytes = io_read(path)?;
+        let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes)
+            .map_err(|err| err.to_string())?;
+        let parts =
+            torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
+        let sets: Vec<(&[[f32; 3]], &[u32])> = parts
+            .iter()
+            .map(|part| (part.data.positions.as_slice(), part.data.indices.as_slice()))
+            .collect();
+        Ok(torogao_meshfit::cas_chamfer::merged_geometry(&sets))
+    };
+    let (pred_positions, pred_indices) = load_merged(prediction_path)?;
+    let (ref_positions, ref_indices) = load_merged(reference_path)?;
+    let measurement = torogao_meshfit::cas_chamfer::measure_cas_chamfer(
+        (&pred_positions, &pred_indices),
+        (&ref_positions, &ref_indices),
+    );
+    print_json(&measurement)
 }
 
 /// Read the `--correspondence` / `--correspondence-sha256`
@@ -1344,13 +1380,14 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
+            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
         );
         return ExitCode::from(1);
     };
     let rest = &args[1..];
     let result: CliResult<u8> = match command.as_str() {
         "intake" => cmd_intake(rest).map(|()| 0),
+        "cas-compare" => cmd_cas_compare(rest).map(|()| 0),
         "targetset" => cmd_targetset(rest).map(|()| 0),
         "proportions" => cmd_proportions(rest).map(|()| 0),
         "regions" => cmd_regions(rest).map(|()| 0),

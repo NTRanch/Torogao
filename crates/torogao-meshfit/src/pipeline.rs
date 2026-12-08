@@ -20,6 +20,7 @@ use crate::error::{MeshfitError, Result};
 use crate::gates::{
     CorrespondenceProvenance, GateEntry, GateRecord, census_export, census_export_for_set,
     judge_m1_ceiling, judge_m1_fidelity, judge_m2_coverage, judge_m2_pose,
+    report_m2_cas_comparison,
 };
 use crate::geom::{self, MeshPart, PrimitiveData};
 use crate::glb::GlbDocument;
@@ -738,6 +739,19 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
     let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
     notes.push(M2_SPLIT_NOTE.to_string());
+    // M2-CAS comparison (Owner ruling 2026-12-08): the CAS
+    // Chamfer of the exported figure against the same M2
+    // reference, on the geometry as exported — the CAS
+    // instrument does its own normalisation and no pose
+    // correction. Report-only; it feeds no verdict (see
+    // gates::report_m2_cas_comparison).
+    let cas_measurement = {
+        let (positions, indices) = crate::cas_chamfer::merged_parts_geometry(&candidate);
+        crate::cas_chamfer::measure_cas_chamfer(
+            (&positions, &indices),
+            (m2_reference_positions, m2_reference_indices),
+        )
+    };
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
@@ -748,6 +762,7 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         m1_fidelity: judge_m1_fidelity(&m1),
         m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
         m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
+        m2_cas_comparison: report_m2_cas_comparison(&cas_measurement),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery runs in the Blender stage on the batteried rig \
              (tools/blender/bend_battery.py); it gates the Phase 2 claim, and \
@@ -1011,6 +1026,19 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
     let pose_rms_mm = m2_split.pose_rms * mm_per_unit;
     let pose_max_segment_rms_mm = m2_split.pose_max_segment_rms * mm_per_unit;
     notes.push(M2_SPLIT_NOTE.to_string());
+    // M2-CAS comparison (Owner ruling 2026-12-08): the CAS
+    // Chamfer of the exported figure against the same M2
+    // reference (the aligned donor), on the geometry as
+    // exported — the CAS instrument does its own
+    // normalisation and no pose correction. Report-only; it
+    // feeds no verdict (see gates::report_m2_cas_comparison).
+    let cas_measurement = {
+        let (positions, indices) = crate::cas_chamfer::merged_parts_geometry(&candidate);
+        crate::cas_chamfer::measure_cas_chamfer(
+            (&positions, &indices),
+            (&donor_aligned, &donor_aligned_indices),
+        )
+    };
     timer.stop(&mut timings, "M2");
 
     let gates = GateRecord {
@@ -1021,6 +1049,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
         m1_fidelity: judge_m1_fidelity(&m1),
         m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
         m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
+        m2_cas_comparison: report_m2_cas_comparison(&cas_measurement),
         m3_deformation: GateEntry::not_run(
             "A10.1 bend battery evidence is produced by the battery module \
              (torogao-meshfit::battery) on the exported rig and patched into \
