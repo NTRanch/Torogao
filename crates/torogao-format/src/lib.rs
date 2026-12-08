@@ -35,6 +35,7 @@
 
 pub mod blink_gate;
 pub mod clip_companions;
+pub mod composite;
 pub mod container;
 pub mod cubism_keyforms;
 pub mod error;
@@ -71,6 +72,13 @@ pub use clip_companions::{
     PIN_DECLARATION_FORMAT, PinReport, SECONDARY_MOTION_FORMAT, SEGMENT_MANIFEST_FORMAT,
     SecondaryReport, check_manifest_against_clip, resolve_lipsync_lines, validate_lipsync_binding,
     validate_pin_declaration, validate_secondary_sidecar, validate_segment_manifest,
+};
+pub use composite::{
+    BlendMode as CgBlendMode, COMPOSITE_FORMAT, CgError, CgResult, CompositeReport, Edge as CgEdge,
+    Frame as CgFrame, Graph as CgGraph, Node as CgNode, Op as CgOp,
+    canonical_bytes as composite_canonical_bytes, evaluate as evaluate_composite, freeze_graph,
+    freeze_hash as composite_freeze_hash, graph_sheet, parse_graph,
+    validate_document as validate_composite_document, validate_graph,
 };
 pub use container::{
     ContainerScan, ExtSection, InpFile, TextureSlot, build_inp, read_inp, scan_container,
