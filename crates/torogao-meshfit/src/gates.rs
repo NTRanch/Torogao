@@ -197,6 +197,11 @@ pub struct GateRecord {
     pub m2_cas_comparison: GateEntry,
     /// M3 — deformation (A10.1 bend battery).
     pub m3_deformation: GateEntry,
+    /// M3-W — weight refinement (S3b Pose-Midpoint Refinement):
+    /// CW proxy + held-out midpoint residual improvement with
+    /// regression and motion-preservation guards. `not-run`
+    /// when the run requested no refinement.
+    pub m3w_weight_refinement: GateEntry,
     /// M4 — export census (A10.2).
     pub m4_export_census: GateEntry,
     /// M5 — determinism (twin-run).
@@ -226,6 +231,7 @@ impl GateRecord {
             &self.m2_coverage,
             &self.m2_pose,
             &self.m3_deformation,
+            &self.m3w_weight_refinement,
             &self.m4_export_census,
             &self.m5_determinism,
         ]
@@ -583,6 +589,7 @@ mod tests {
             m2_pose: entry,
             m2_cas_comparison: GateEntry::not_run("control"),
             m3_deformation: GateEntry::pass("control".to_string(), json!({})),
+            m3w_weight_refinement: GateEntry::not_run("control"),
             m4_export_census: GateEntry::pass("control".to_string(), json!({})),
             m5_determinism: GateEntry::pass("control".to_string(), json!({})),
         };

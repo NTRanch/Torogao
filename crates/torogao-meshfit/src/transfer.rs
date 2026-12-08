@@ -128,8 +128,27 @@ pub fn transfer_weights(
         joints.push(base_joints[source]);
         weights.push([row[0] / sum, row[1] / sum, row[2] / sum, row[3] / sum]);
     }
+    let mass_deltas = mass_deltas_for(base_joints, base_weights, &joints, &weights);
+    Ok(TransferResult {
+        joints,
+        weights,
+        mass_deltas,
+    })
+}
+
+/// Per-joint mass deltas between a base row set and a target
+/// row set. Factored out of [`transfer_weights`] so S3b can
+/// rebuild a [`TransferResult`] from refined rows with the
+/// same accounting.
+pub fn mass_deltas_for(
+    base_joints: &[[u16; 4]],
+    base_weights: &[[f32; 4]],
+    joints: &[[u16; 4]],
+    weights: &[[f32; 4]],
+) -> Vec<JointMassDelta> {
     let joint_count = (base_joints
         .iter()
+        .chain(joints.iter())
         .flat_map(|row| row.iter())
         .max()
         .copied()
@@ -147,19 +166,14 @@ pub fn transfer_weights(
             target_mass[*joint as usize] += weight;
         }
     }
-    let mass_deltas = (0..joint_count)
+    (0..joint_count)
         .map(|joint| JointMassDelta {
             joint: joint as u16,
             base_mass: base_mass[joint],
             target_mass: target_mass[joint],
             delta: (target_mass[joint] - base_mass[joint]).abs(),
         })
-        .collect();
-    Ok(TransferResult {
-        joints,
-        weights,
-        mass_deltas,
-    })
+        .collect()
 }
 
 #[cfg(test)]

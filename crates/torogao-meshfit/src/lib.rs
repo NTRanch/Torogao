@@ -97,6 +97,7 @@ pub mod morphs;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
+pub mod refine;
 pub mod regions;
 pub mod register;
 pub mod retopo;

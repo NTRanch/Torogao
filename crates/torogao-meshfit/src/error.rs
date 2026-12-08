@@ -37,6 +37,11 @@ pub enum MeshfitError {
     /// A Wrap W-5 correspondence/anchor hash does not match the
     /// geometry it was derived from. The transfer refuses.
     CorrespondenceHashMismatch { expected: String, actual: String },
+    /// Pose-Midpoint Refinement (S3b) refused by a named guard
+    /// (R1-R10). The refusal names the guard in `code`; the
+    /// caller exports the S3 weights with the refusal in the
+    /// record rather than a silently regressed set.
+    RefineRefused { code: &'static str, detail: String },
     /// A disposition plan is structurally invalid — most importantly,
     /// it attempts a silent whole-mesh keep, which is not an
     /// available outcome under the pipeline design.
@@ -157,6 +162,9 @@ impl fmt::Display for MeshfitError {
                     f,
                     "W-5 correspondence hash mismatch: set carries {expected}, geometry hashes to {actual}"
                 )
+            }
+            MeshfitError::RefineRefused { code, detail } => {
+                write!(f, "pose-midpoint refinement refused [{code}]: {detail}")
             }
             MeshfitError::InvalidDisposition { detail } => {
                 write!(f, "invalid disposition plan: {detail}")
