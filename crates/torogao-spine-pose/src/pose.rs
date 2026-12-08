@@ -388,13 +388,14 @@ impl<'a> Evaluator<'a> {
         (local, modes)
     }
 
-    /// Full pose at time t: FK, then IK + transform constraints in order.
-    /// Path constraints are NOT applied (loss-ledger item); physics neither.
+    /// Full pose at time t: FK, then IK + transform + path constraints
+    /// in constraint order. Physics is NOT applied (stateful; the
+    /// bake-time sim lives in the transcoder, not the pose mechanism).
     pub fn evaluate(&self, anim: &Animation, t: f32) -> PoseFrame {
         let skel = self.skel;
         let (mut local, modes) = self.fk_local(anim, t);
         let mut world = Self::compose(skel, &local, &modes);
-        // constraint application order: merge ik/transform by `order`
+        // constraint application order: merge ik/transform/path by `order`
         let mut order: Vec<(u32, u8, usize)> = Vec::new();
         for (i, c) in skel.ik.iter().enumerate() {
             order.push((c.order, 0, i));
@@ -402,18 +403,173 @@ impl<'a> Evaluator<'a> {
         for (i, c) in skel.transform.iter().enumerate() {
             order.push((c.order, 1, i));
         }
+        for (i, c) in skel.path.iter().enumerate() {
+            order.push((c.order, 2, i));
+        }
         order.sort();
         for (_, kind, idx) in order {
-            let changed = if kind == 0 {
-                self.apply_ik(&mut local, &mut world, anim, idx, t)
-            } else {
-                self.apply_transform(&mut local, &mut world, anim, idx, t)
+            let changed = match kind {
+                0 => self.apply_ik(&mut local, &mut world, anim, idx, t),
+                1 => self.apply_transform(&mut local, &mut world, anim, idx, t),
+                _ => self.apply_path(&mut local, &mut world, anim, idx, t),
             };
             if changed {
                 world = Self::compose(skel, &local, &modes);
             }
         }
         PoseFrame { local, world, shear_residual: vec![0.0; skel.bones.len()] }
+    }
+
+    fn path_params(&self, anim: &Animation, idx: usize, t: f32, c: &PathData) -> (f32, f32, f32, f32) {
+        let mut position = c.position;
+        let mut spacing = c.spacing;
+        let mut rotate_mix = c.rotate_mix;
+        let mut translate_mix = c.translate_mix;
+        for (ci, kind, keys) in &anim.path {
+            if *ci != idx {
+                continue;
+            }
+            let ks: Vec<Key1> = keys
+                .iter()
+                .map(|(time, a, _, curve)| Key { time: *time, value: *a, curve: curve.clone() })
+                .collect();
+            match kind {
+                0 => position = sample1(&ks, t, c.position),
+                1 => spacing = sample1(&ks, t, c.spacing),
+                2 => {
+                    let kb: Vec<Key1> = keys
+                        .iter()
+                        .map(|(time, _, b, curve)| Key { time: *time, value: *b, curve: curve.clone() })
+                        .collect();
+                    rotate_mix = sample1(&ks, t, c.rotate_mix);
+                    translate_mix = sample1(&kb, t, c.translate_mix);
+                }
+                _ => {}
+            }
+        }
+        (position, spacing, rotate_mix, translate_mix)
+    }
+
+    /// Path constraint (consumer-coverage slice 2): place each
+    /// constrained bone on the target slot's path attachment.
+    /// Semantics follow Esoteric's published path-constraint
+    /// documentation: the path's world geometry is approximated by a
+    /// fixed subdivision (16 per cubic segment, deterministic), bone
+    /// distances advance by position + spacing under the position /
+    /// spacing modes, and orientation follows the rotate mode
+    /// (tangent / chain / chainScale). Mixes blend against the
+    /// unconstrained pose, as with the other constraint kinds.
+    fn apply_path(&self, local: &mut [LocalPose], world: &mut [Mat], anim: &Animation, idx: usize, t: f32) -> bool {
+        let skel = self.skel;
+        let c = &skel.path[idx];
+        if c.bones.is_empty() {
+            return false;
+        }
+        let (position, spacing, rotate_mix, translate_mix) = self.path_params(anim, idx, t, c);
+        if rotate_mix == 0.0 && translate_mix == 0.0 {
+            return false;
+        }
+        // Resolve the target slot's setup path attachment.
+        let slot = &skel.slots[c.target_slot];
+        let Some(att_name) = slot.attachment.clone() else { return false };
+        let mut path_att: Option<&Attachment> = None;
+        for skin in &skel.skins {
+            if let Some(a) = skin.find(c.target_slot, &att_name) {
+                path_att = Some(a);
+                break;
+            }
+        }
+        let Some(att) = path_att else { return false };
+        if !matches!(att, Attachment::Path { .. }) {
+            return false;
+        }
+        // World geometry of the path under the current frame.
+        let frame = PoseFrame {
+            local: local.to_vec(),
+            world: world.to_vec(),
+            shear_residual: vec![0.0; skel.bones.len()],
+        };
+        let verts = world_vertices(skel, &frame, c.target_slot, att, None);
+        if verts.len() < 4 {
+            return false;
+        }
+        let curve = PathCurve::new(&verts);
+        let total = curve.total;
+        if total <= 0.0 {
+            return false;
+        }
+        // Distances of each constrained bone along the path.
+        let mut dists: Vec<f32> = Vec::with_capacity(c.bones.len());
+        let mut d = if c.position_mode == 1 { position * total } else { position };
+        for j in 0..c.bones.len() {
+            if j > 0 {
+                let step = match c.spacing_mode {
+                    1 => spacing,
+                    2 => spacing * total,
+                    _ => {
+                        // length mode: previous bone's world length + spacing
+                        let prev = c.bones[j - 1];
+                        skel.bones[prev].length * world[prev].scale_x() + spacing
+                    }
+                };
+                d += step;
+            }
+            dists.push(d);
+        }
+        // Points (and tangents) at those distances.
+        let pts: Vec<(f32, f32, f32)> = dists
+            .iter()
+            .map(|dd| {
+                let (x, y, ang) = curve.sample(*dd);
+                (x, y, ang)
+            })
+            .collect();
+        let mut changed = false;
+        for (j, bi) in c.bones.iter().enumerate() {
+            let (px, py, tangent) = pts[j];
+            let cur = world[*bi];
+            // Desired world rotation per rotate mode.
+            let desired_rot = match c.rotate_mode {
+                1 | 2 => {
+                    if j + 1 < pts.len() {
+                        let (nx, ny, _) = pts[j + 1];
+                        (ny - py).atan2(nx - px).to_degrees() + c.offset_rotation
+                    } else {
+                        tangent + c.offset_rotation
+                    }
+                }
+                _ => tangent + c.offset_rotation,
+            };
+            let parent_world = skel.bones[*bi].parent.map(|p| world[p]).unwrap_or_else(Mat::identity);
+            let inv = parent_world.inverse();
+            let p = &mut local[*bi];
+            if translate_mix > 0.0 {
+                let gx = cur.tx + (px - cur.tx) * translate_mix;
+                let gy = cur.ty + (py - cur.ty) * translate_mix;
+                let (lx, ly) = inv.apply(gx, gy);
+                p.x = lx;
+                p.y = ly;
+            }
+            if rotate_mix > 0.0 {
+                let cur_rot = cur.rotation();
+                let new_rot = cur_rot + wrap_deg(desired_rot - cur_rot) * rotate_mix;
+                p.rotation = new_rot - parent_world.rotation();
+            }
+            if c.rotate_mode == 2 && j + 1 < pts.len() {
+                // chainScale: stretch the bone so its tip reaches the
+                // next bone's path point (desired world scale-x is
+                // seg / bone length; rescale the local value by the
+                // ratio against the current world scale-x).
+                let (nx, ny, _) = pts[j + 1];
+                let seg = ((nx - px) * (nx - px) + (ny - py) * (ny - py)).sqrt();
+                let cur_sx = cur.scale_x();
+                if cur_sx.abs() > 1e-6 && skel.bones[*bi].length > 1e-6 && seg > 0.0 {
+                    p.scale_x *= (seg / skel.bones[*bi].length) / cur_sx;
+                }
+            }
+            changed = true;
+        }
+        changed
     }
 
     fn ik_params(&self, anim: &Animation, idx: usize, t: f32, c: &IkData) -> (f32, f32, bool, bool, bool) {
@@ -694,6 +850,92 @@ pub fn sample_deform(keys: &[DeformKey], t: f32, vertex_floats: usize) -> Vec<f3
         out[j] = a[j] + (b[j] - a[j]) * alpha;
     }
     out
+}
+
+/// A path attachment's world geometry as an arc-length-parameterised
+/// polyline: each cubic Bézier segment (start, c1, c2, end — the
+/// vertex layout the readers produce) is subdivided into 16 chords.
+/// Deterministic by construction (fixed subdivision, no adaptivity).
+pub struct PathCurve {
+    pts: Vec<(f32, f32)>,
+    cum: Vec<f32>,
+    pub total: f32,
+}
+
+impl PathCurve {
+    pub fn new(world: &[(f32, f32)]) -> Self {
+        let mut pts: Vec<(f32, f32)> = Vec::new();
+        if world.len() >= 4 {
+            pts.push(world[0]);
+            let segments = (world.len() - 1) / 3;
+            for s in 0..segments {
+                let p0 = world[s * 3];
+                let p1 = world[s * 3 + 1];
+                let p2 = world[s * 3 + 2];
+                let p3 = world[s * 3 + 3];
+                for i in 1..=16 {
+                    let u = i as f32 / 16.0;
+                    let v = 1.0 - u;
+                    let x = v * v * v * p0.0 + 3.0 * v * v * u * p1.0 + 3.0 * v * u * u * p2.0 + u * u * u * p3.0;
+                    let y = v * v * v * p0.1 + 3.0 * v * v * u * p1.1 + 3.0 * v * u * u * p2.1 + u * u * u * p3.1;
+                    pts.push((x, y));
+                }
+            }
+        }
+        let mut cum = vec![0.0f32; pts.len()];
+        let mut total = 0.0f32;
+        for i in 1..pts.len() {
+            let dx = pts[i].0 - pts[i - 1].0;
+            let dy = pts[i].1 - pts[i - 1].1;
+            total += (dx * dx + dy * dy).sqrt();
+            cum[i] = total;
+        }
+        PathCurve { pts, cum, total }
+    }
+
+    /// Point and tangent angle (degrees) at arc distance `d`, clamped
+    /// to the path ends.
+    pub fn sample(&self, d: f32) -> (f32, f32, f32) {
+        if self.pts.is_empty() {
+            return (0.0, 0.0, 0.0);
+        }
+        if self.pts.len() == 1 || d <= 0.0 {
+            let (x, y) = self.pts[0];
+            let ang = if self.pts.len() > 1 {
+                (self.pts[1].1 - y).atan2(self.pts[1].0 - x).to_degrees()
+            } else {
+                0.0
+            };
+            return (x, y, ang);
+        }
+        if d >= self.total {
+            let n = self.pts.len();
+            let (x, y) = self.pts[n - 1];
+            let (px, py) = self.pts[n - 2];
+            return (x, y, (y - py).atan2(x - px).to_degrees());
+        }
+        // binary search for the chord containing d
+        let mut lo = 1usize;
+        let mut hi = self.cum.len() - 1;
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if self.cum[mid] < d {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        let i = lo;
+        let seg_len = self.cum[i] - self.cum[i - 1];
+        let f = if seg_len > 0.0 { (d - self.cum[i - 1]) / seg_len } else { 0.0 };
+        let (x0, y0) = self.pts[i - 1];
+        let (x1, y1) = self.pts[i];
+        (
+            x0 + (x1 - x0) * f,
+            y0 + (y1 - y0) * f,
+            (y1 - y0).atan2(x1 - x0).to_degrees(),
+        )
+    }
 }
 
 /// Resolve a mesh attachment for a (skin, slot, placeholder), following

@@ -16,8 +16,10 @@
 //! then evaluate an animation at a time with
 //! [`pose::Evaluator::evaluate`], producing per-bone world
 //! transforms. Known limits, inherited from the mechanism's own
-//! loss ledger: path constraints and physics are carried in the
-//! model but NOT applied by the evaluator.
+//! loss ledger: physics is carried in the model but NOT applied
+//! by the evaluator (stateful; bake-time sim only, in the
+//! transcoder). Path constraints ARE applied (consumer-coverage
+//! flagship slice 2, 2026-12-08).
 //!
 //! Commissioned by the consumer-coverage programme
 //! (2026-12-08): before this crate, the Spine estate model had
