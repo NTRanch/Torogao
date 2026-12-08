@@ -56,6 +56,12 @@
 //! `grid` pattern is implemented; `triangle`/`strip` refuse
 //! as specified-but-unimplemented.
 //! 
+//! **UV unwrap** ([`unwrap`]): the OptCuts stage — a
+//! vendored binary (`tools/optcuts`, MIT; Triangle excised and
+//! replaced by the estate `meshfit-triangulate` crate, see
+//! `tools/optcuts/PATCHES.md`) wrapped with the study stage's
+//! validation refusals and per-component invocation.
+//!
 //! Determinism contract: generator output is frozen and hashed
 //! at S0; every step after the freeze is byte-reproducible,
 //! and [`pipeline::twin_check`] is the standing proof.
@@ -101,3 +107,4 @@ pub mod surface;
 pub mod targetset;
 pub mod test_fixtures;
 pub mod transfer;
+pub mod unwrap;

@@ -105,6 +105,27 @@ pub enum MeshfitError {
     Generation { detail: String },
     /// Filesystem failure, with the path that was being touched.
     Io { path: String, detail: String },
+    /// The unwrap stage refused the input: it carries degenerate
+    /// (zero-area) faces, which the optimizer cannot parameterize.
+    /// The CLI maps this refusal to exit code 2 (the study
+    /// stage's code).
+    UnwrapDegenerate {
+        /// How many degenerate faces the input carries.
+        count: usize,
+    },
+    /// The unwrap stage refused the input: it is non-manifold —
+    /// some edge has more than two incident faces. The CLI maps
+    /// this refusal to exit code 3 (the study stage's code).
+    UnwrapNonManifold {
+        /// How many edges have more than two incident faces.
+        edges: usize,
+    },
+    /// The unwrap stage binary is not available (not built, or
+    /// the named path does not exist).
+    UnwrapUnavailable {
+        /// What was looked for and where.
+        detail: String,
+    },
 }
 
 impl fmt::Display for MeshfitError {
@@ -189,6 +210,16 @@ impl fmt::Display for MeshfitError {
             MeshfitError::Subprocess { tool, detail } => write!(f, "{tool}: {detail}"),
             MeshfitError::Generation { detail } => write!(f, "generation: {detail}"),
             MeshfitError::Io { path, detail } => write!(f, "io at {path}: {detail}"),
+            MeshfitError::UnwrapDegenerate { count } => {
+                write!(f, "unwrap refused: {count} degenerate (zero-area) faces")
+            }
+            MeshfitError::UnwrapNonManifold { edges } => write!(
+                f,
+                "unwrap refused: non-manifold input: {edges} edges with >2 incident faces"
+            ),
+            MeshfitError::UnwrapUnavailable { detail } => {
+                write!(f, "unwrap stage unavailable: {detail}")
+            }
         }
     }
 }
