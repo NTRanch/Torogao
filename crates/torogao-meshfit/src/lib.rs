@@ -12,6 +12,13 @@
 //!   conform / repair-and-keep / reject; a silent whole-mesh
 //!   keep is refused by construction. Conform *execution* is
 //!   the Blender stage's (`tools/blender/conform.py`).
+//! - **S1 segmentation** ([`segmentation`]): classical
+//!   Shape Diameter Function part segmentation emitting
+//!   `partmap/1` part maps — boundary-respecting parts plus
+//!   per-part thickness evidence (mean SDF) for the S1
+//!   disposition; agglomerative merging only (the graph-cut
+//!   refinement pass is a named, unimplemented follow-on;
+//!   see the module docs for the known-limit numbers).
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
@@ -77,6 +84,7 @@ pub mod proc;
 pub mod regions;
 pub mod register;
 pub mod review;
+pub mod segmentation;
 pub mod separate;
 pub mod skeleton;
 pub mod spatial;

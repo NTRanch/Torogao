@@ -27,6 +27,14 @@
 //!   — the Phase 2 (per-character target-set) pass; same
 //!   outputs, exit-code rule, and `--correspondence` provenance
 //!   recording as `run`.
+//! - `segment --input <glb|obj> --target-parts K
+//!   [--sdf-weight f] [--concavity-weight f]
+//!   [--min-part-faces n] --out <partmap.json>` — S1
+//!   segmentation stage: writes the `partmap/1` document and
+//!   prints a human-readable record (mesh identity,
+//!   parameters, per-part face counts and mean SDF). The
+//!   library surface is `torogao_meshfit::segmentation`
+//!   with the same parameters.
 //! - `separate --donor D --rig R --out-dir DIR` — Phase 4
 //!   part separation + body-composition registration: writes
 //!   the separated part GLBs (donor native space), the
@@ -813,6 +821,68 @@ fn cmd_conform(args: &[String]) -> CliResult<()> {
     print_json(&record)
 }
 
+/// S1 segmentation: segment one mesh into a `partmap/1`
+/// part map. The hand surface of the segmentation stage —
+/// the same exact parameters as the library API
+/// (`segmentation::Params`): `--target-parts`,
+/// `--sdf-weight`, `--concavity-weight`, `--min-part-faces`.
+/// Writes the deterministic part-map document to `--out`
+/// and prints a human-readable record of the run.
+fn cmd_segment(args: &[String]) -> CliResult<()> {
+    use torogao_meshfit::segmentation::{self, Params};
+    let flags = parse_flags(args);
+    let input = flag(&flags, "input")?;
+    let out = flag(&flags, "out")?;
+    let mut params = Params::default();
+    if let Some(value) = flags.get("--target-parts") {
+        params.target_parts = value.parse().map_err(|_| "bad --target-parts")?;
+    }
+    if let Some(value) = flags.get("--sdf-weight") {
+        params.sdf_weight = value.parse().map_err(|_| "bad --sdf-weight")?;
+    }
+    if let Some(value) = flags.get("--concavity-weight") {
+        params.concavity_weight = value.parse().map_err(|_| "bad --concavity-weight")?;
+    }
+    if let Some(value) = flags.get("--min-part-faces") {
+        params.min_part_faces = value.parse().map_err(|_| "bad --min-part-faces")?;
+    }
+    let mesh = segmentation::load(std::path::Path::new(input))?;
+    let seg = segmentation::segment(&mesh, &params)?;
+    for warning in &seg.warnings {
+        eprintln!("meshfit segment: warning: {warning}");
+    }
+    let name = std::path::Path::new(input)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("mesh")
+        .to_string();
+    let json = segmentation::partmap::to_json(&mesh, &name, &params, &seg);
+    io_write(out, json.as_bytes())?;
+    println!("segment: {input} -> {out}");
+    println!(
+        "mesh: {} vertices, {} faces, id {}",
+        mesh.vertex_count(),
+        mesh.face_count(),
+        mesh.id()
+    );
+    println!(
+        "params: target_parts={} sdf_weight={} concavity_weight={} min_part_faces={}",
+        params.target_parts, params.sdf_weight, params.concavity_weight, params.min_part_faces
+    );
+    println!("parts: {}", seg.part_count);
+    let mut counts = vec![0usize; seg.part_count];
+    for &part in &seg.face_parts {
+        counts[part as usize] += 1;
+    }
+    for part in 0..seg.part_count {
+        println!(
+            "  part {part}: {} faces, mean_sdf {:.6}",
+            counts[part], seg.mean_sdf[part]
+        );
+    }
+    Ok(())
+}
+
 fn cmd_separate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let donor = intake_file(
@@ -1191,7 +1261,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|derive-anchors|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
         );
         return ExitCode::from(1);
     };
@@ -1203,6 +1273,7 @@ fn main() -> ExitCode {
         "regions" => cmd_regions(rest).map(|()| 0),
         "ceiling" => cmd_ceiling(rest),
         "conform" => cmd_conform(rest).map(|()| 0),
+        "segment" => cmd_segment(rest).map(|()| 0),
         "separate" => cmd_separate(rest).map(|()| 0),
         "run-target" => cmd_run_target(rest),
         "battery" => cmd_battery(rest).map(|()| 0),
