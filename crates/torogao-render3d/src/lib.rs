@@ -65,6 +65,8 @@ pub mod finish;
 /// headers, POC/DPB tracking, named refusals for
 /// everything outside the decode subset.
 #[forbid(unsafe_code)]
+pub mod glb_anim;
+#[forbid(unsafe_code)]
 pub mod h264;
 /// Soft-tissue jiggle stage (V3): deterministic spring
 /// secondary motion over skinned positions.

@@ -88,3 +88,7 @@ path = "src/bin/lightmap_uv.rs"
 [[bin]]
 name = "render3d-finish"
 path = "src/bin/finish.rs"
+
+[[bin]]
+name = "glb-anim-probe"
+path = "src/bin/glb_anim_probe.rs"
