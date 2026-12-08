@@ -22,9 +22,12 @@
 //! alpha exceeds the drawable's threshold; content draws only
 //! where the final value is 1.
 
+use crate::error::RigError;
 use crate::eval::Evaluator;
 use crate::math::{Mat4, Vec2, Vec3};
-use crate::model::{BlendMode, Drawable, MaskMode, NodeKind};
+use crate::model::{BlendMode, Drawable, MaskMode, NodeKind, Part};
+use crate::sprite::cell_rect;
+use crate::texture::Texture;
 
 /// A rigid 2D placement of one figure in a shared scene space:
 /// rotation about the figure's model origin, then translation.
@@ -86,6 +89,18 @@ impl Canvas {
         self.pixels.chunks_exact(4).filter(|px| px[3] > 0).count()
     }
 
+    /// One pixel as raw RGBA8 bytes (the verifier's read-back
+    /// surface for drawn-cell checks).
+    pub fn pixel(&self, x: usize, y: usize) -> [u8; 4] {
+        let base = (y * self.width + x) * 4;
+        [
+            self.pixels[base],
+            self.pixels[base + 1],
+            self.pixels[base + 2],
+            self.pixels[base + 3],
+        ]
+    }
+
     /// One pixel as normalized floats.
     fn pixel_f32(&self, index: usize) -> [f32; 4] {
         let base = index * 4;
@@ -127,11 +142,137 @@ pub fn render_onto(evaluator: &Evaluator, canvas: &mut Canvas, scale: f32, place
         height: canvas.height,
         scale,
         placement: placement.matrix(),
+        atlases: None,
     };
     let root: Vec<usize> = evaluator.draw_root().to_vec();
     for node in root {
         rasterizer.draw_drawable(canvas, node);
     }
+}
+
+/// Atlas textures registered for sprite bindings, keyed by the
+/// atlas path string declared in the binding
+/// (`ai.qompass.torogao.sprites`). Registration is the draw-path
+/// counterpart of the evaluator's cell selection: a bound part
+/// whose atlas is registered samples the frame's selected cell
+/// of that atlas instead of its own embedded albedo; a bound
+/// part whose atlas is not registered, and every unbound part,
+/// draws exactly as `render_frame` draws it. Registration order
+/// never affects output (lookup is by name only), and
+/// re-registering a name replaces the previous texture, so the
+/// rendered frame stays a pure function of (document, frame,
+/// parameters, registered atlases).
+#[derive(Debug, Default, Clone)]
+pub struct SpriteAtlases {
+    entries: Vec<(String, Texture)>,
+}
+
+impl SpriteAtlases {
+    /// An empty registry.
+    pub fn new() -> SpriteAtlases {
+        SpriteAtlases {
+            entries: Vec::new(),
+        }
+    }
+
+    /// Register (or replace) the texture for one atlas path.
+    pub fn register(&mut self, atlas: impl Into<String>, texture: Texture) -> &mut Self {
+        let atlas = atlas.into();
+        if let Some(slot) = self.entries.iter_mut().find(|(name, _)| *name == atlas) {
+            slot.1 = texture;
+        } else {
+            self.entries.push((atlas, texture));
+        }
+        self
+    }
+
+    /// The texture registered for one atlas path, if any.
+    pub fn get(&self, atlas: &str) -> Option<&Texture> {
+        self.entries
+            .iter()
+            .find(|(name, _)| name == atlas)
+            .map(|(_, texture)| texture)
+    }
+
+    /// Registered atlas count.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// True when nothing is registered.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+/// Render the evaluator's current frame onto a fresh canvas,
+/// sampling sprite cells from the registered atlases.
+///
+/// # Errors
+/// Returns `TRG-SPR-001` (from `crate::sprite::cell_rect`) when
+/// a registered atlas's pixel size does not divide into its
+/// binding's grid — the draw refuses rather than sampling a
+/// torn cell. Bindings whose atlas is not registered are not
+/// errors: their parts draw from their embedded textures.
+pub fn render_frame_with_sprites(
+    evaluator: &Evaluator,
+    width: usize,
+    height: usize,
+    scale: f32,
+    atlases: &SpriteAtlases,
+) -> Result<Canvas, RigError> {
+    let mut canvas = Canvas::new(width, height);
+    render_onto_with_sprites(
+        evaluator,
+        &mut canvas,
+        scale,
+        Placement::identity(),
+        atlases,
+    )?;
+    Ok(canvas)
+}
+
+/// `render_onto` with sprite atlas sampling; see
+/// `render_frame_with_sprites` for the contract and errors.
+pub fn render_onto_with_sprites(
+    evaluator: &Evaluator,
+    canvas: &mut Canvas,
+    scale: f32,
+    placement: Placement,
+    atlases: &SpriteAtlases,
+) -> Result<(), RigError> {
+    validate_sprite_atlases(evaluator, atlases)?;
+    let mut rasterizer = Rasterizer {
+        evaluator,
+        width: canvas.width,
+        height: canvas.height,
+        scale,
+        placement: placement.matrix(),
+        atlases: Some(atlases),
+    };
+    let root: Vec<usize> = evaluator.draw_root().to_vec();
+    for node in root {
+        rasterizer.draw_drawable(canvas, node);
+    }
+    Ok(())
+}
+
+/// Refuse a registered atlas whose grid does not divide it,
+/// before any pixel is drawn, so a torn cell is never sampled.
+fn validate_sprite_atlases(evaluator: &Evaluator, atlases: &SpriteAtlases) -> Result<(), RigError> {
+    let model = evaluator.model();
+    for (binding, selection) in model.sprites.iter().zip(evaluator.sprite_selections()) {
+        if let Some(texture) = atlases.get(&binding.atlas) {
+            cell_rect(
+                binding.columns,
+                binding.cells,
+                selection.cell,
+                texture.width,
+                texture.height,
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Stateful renderer bound to one evaluation.
@@ -141,6 +282,7 @@ struct Rasterizer<'a> {
     height: usize,
     scale: f32,
     placement: Mat4,
+    atlases: Option<&'a SpriteAtlases>,
 }
 
 impl Rasterizer<'_> {
@@ -166,10 +308,7 @@ impl Rasterizer<'_> {
         };
         match &model.nodes[node].kind {
             NodeKind::Part(part) => {
-                let sampler = TextureSampler {
-                    evaluator: self.evaluator,
-                    texture: part.texture_slots[0],
-                };
+                let sampler = self.sampler_for(node, part);
                 self.draw_part(canvas, node, &drawable, sampler, coverage.as_deref());
             }
             NodeKind::Composite(_) => {
@@ -187,6 +326,44 @@ impl Rasterizer<'_> {
                 self.finish_composite(canvas, &offscreen, &drawable, coverage.as_deref());
             }
             _ => {}
+        }
+    }
+
+    /// The sampler for one part: when the part's node carries a
+    /// sprite binding whose atlas is registered, the atlas
+    /// texture remapped into the frame's selected cell;
+    /// otherwise the part's embedded albedo slot, unremapped.
+    /// Grid validity was established by
+    /// `validate_sprite_atlases` before drawing; a rect that
+    /// still fails resolution falls back to the embedded slot
+    /// rather than panicking mid-frame.
+    fn sampler_for<'s>(&'s self, node: usize, part: &Part) -> TextureSampler<'s> {
+        let model = self.evaluator.model();
+        if let Some(atlases) = self.atlases {
+            for (binding, selection) in model.sprites.iter().zip(self.evaluator.sprite_selections())
+            {
+                if binding.node != node {
+                    continue;
+                }
+                if let Some(texture) = atlases.get(&binding.atlas) {
+                    if let Ok(rect) = cell_rect(
+                        binding.columns,
+                        binding.cells,
+                        selection.cell,
+                        texture.width,
+                        texture.height,
+                    ) {
+                        return TextureSampler {
+                            texture: Some(texture),
+                            cell: Some(rect),
+                        };
+                    }
+                }
+            }
+        }
+        TextureSampler {
+            texture: part.texture_slots[0].map(|index| &model.textures[index]),
+            cell: None,
         }
     }
 
@@ -282,10 +459,7 @@ impl Rasterizer<'_> {
                 // coverage here either.
                 continue;
             };
-            let sampler = TextureSampler {
-                evaluator: self.evaluator,
-                texture: source_part.texture_slots[0],
-            };
+            let sampler = self.sampler_for(mask.source, source_part);
             let world = self.evaluator.world_vertices(mask.source);
             let screen: Vec<Vec2> = world.iter().map(|&w| self.to_screen(w)).collect();
             let set_to = mask.mode == MaskMode::Mask;
@@ -400,15 +574,23 @@ fn interpolate(uvs: [Vec2; 3], bary: [f32; 3]) -> Vec2 {
 
 /// Texture lookup for one part; a missing albedo slot samples the
 /// transparent void, matching the reference route's empty texture.
+/// With a sprite cell rect, the part's UVs are first remapped
+/// into the selected cell of the atlas texture.
 struct TextureSampler<'a> {
-    evaluator: &'a Evaluator,
-    texture: Option<usize>,
+    texture: Option<&'a Texture>,
+    cell: Option<crate::sprite::CellRect>,
 }
 
 impl TextureSampler<'_> {
     fn sample(&self, u: f32, v: f32) -> [f32; 4] {
         match self.texture {
-            Some(index) => self.evaluator.model().textures[index].sample(u, v),
+            Some(texture) => match self.cell {
+                Some(rect) => texture.sample(
+                    (rect.x as f32 + u * rect.width as f32) / texture.width as f32,
+                    (rect.y as f32 + v * rect.height as f32) / texture.height as f32,
+                ),
+                None => texture.sample(u, v),
+            },
             None => [0.0, 0.0, 0.0, 0.0],
         }
     }
