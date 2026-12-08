@@ -21,7 +21,7 @@ use crate::model::{
     Binding, BindingKind, BindingValues, BoneWeight, Composite, Constraint, Drawable, IkConstraint,
     IkTarget, InterpolateMode, Mask, MaskMode, Mesh, Node, NodeKind, Param, Part, PartSet,
     PartSetCollection, PartSkin, PhysicsMapMode, PhysicsNode, Puppet, RideConstraint, SkinDecl,
-    SoftbodyDecl, SwapGroup, TransformOffset,
+    SoftbodyDecl, SpriteBinding, SwapGroup, TransformOffset,
 };
 use crate::skin::{MAX_INFLUENCES_PER_VERTEX, WEIGHT_SUM_TOLERANCE};
 use crate::softbody::{NodeInfo, parse_softbody_payload, resolve_softbody};
@@ -84,6 +84,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
     let skin = parse_skinning(&extension_data, &nodes)?;
     let part_sets = parse_part_sets(&extension_data, &params, &swap_groups)?;
     let softbody = parse_softbody(&extension_data, &nodes, &swap_groups, &constraints)?;
+    let sprites = parse_sprites(&extension_data, &nodes, &params)?;
 
     let (name, version) = parse_meta(root);
     let (pixels_per_meter, gravity) = parse_physics_globals(root);
@@ -101,6 +102,7 @@ pub fn load_inp(bytes: &[u8]) -> Result<Puppet, RigError> {
         softbody,
         skin,
         part_sets,
+        sprites,
         dropped_texture_slots: builder.dropped_texture_slots,
         dropped_unsupported_bindings: builder.dropped_unsupported_bindings,
         skipped_bindings: builder.skipped_bindings,
@@ -338,6 +340,154 @@ fn parse_swap_groups(
         });
     }
     Ok(groups)
+}
+
+/// The estate sprite extension section name, in the same
+/// `EXT_SECT` namespace as the swap-group section:
+/// `ai.qompass.torogao.sprites`.
+pub const SPRITES_EXTENSION: &str = "ai.qompass.torogao.sprites";
+/// Sprite binding count cap (the lumen rig's SPRITES_MAX).
+const SPRITES_MAX: usize = 64;
+/// Atlas path byte cap (the lumen rig's PATH_BYTES_MAX).
+const ATLAS_PATH_BYTES_MAX: usize = 256;
+
+/// Parse and validate the estate sprite-binding declarations,
+/// resolving node and cell-parameter names to arena indices.
+/// The payload is JSON:
+///
+/// ```json
+/// {"version": 1, "sprites": [{"node": "sheet",
+///   "atlas": "atlas/sheet.png", "cell_parameter": "ParamCell",
+///   "cells": 24, "columns": 6}]}
+/// ```
+///
+/// Field semantics mirror the lumen rig extract: `cells`
+/// defaults to 24 and must lie in 1..=4096; the cell parameter
+/// may be vec2 (its x component selects, as in lumen). The
+/// torogao binding also carries the atlas grid's `columns`
+/// (lumen registers columns with the atlas at render time);
+/// omitted, it defaults to `cells` -- a single row. Validation
+/// is loud, in the swap-group error family: malformed payloads
+/// (TRG-EXT-001), unresolved node/parameter references
+/// (TRG-EXT-002), and the semantic violation of a grid whose
+/// columns do not divide its cells (TRG-EXT-003) are typed
+/// refusals, never counted drops. Unknown JSON keys are
+/// ignored, so the payload can grow additively inside
+/// version 1.
+fn parse_sprites(
+    extension_data: &[(String, Vec<u8>)],
+    nodes: &[Node],
+    params: &[Param],
+) -> Result<Vec<SpriteBinding>, RigError> {
+    let mut payloads = extension_data
+        .iter()
+        .filter(|(name, _)| name == SPRITES_EXTENSION);
+    let Some((_, payload)) = payloads.next() else {
+        return Ok(Vec::new());
+    };
+    if payloads.next().is_some() {
+        return Err(RigError::new(
+            "TRG-EXT-001",
+            "duplicate ai.qompass.torogao.sprites section",
+        ));
+    }
+    let malformed = |why: String| RigError::new("TRG-EXT-001", format!("sprites payload: {why}"));
+    let text = std::str::from_utf8(payload).map_err(|e| malformed(format!("not UTF-8: {e}")))?;
+    let doc: Value = serde_json::from_str(text).map_err(|e| malformed(format!("not JSON: {e}")))?;
+    let doc = doc
+        .as_object()
+        .ok_or_else(|| malformed("root is not an object".to_owned()))?;
+    match doc.get("version").and_then(Value::as_u64) {
+        Some(1) => {}
+        _ => return Err(malformed("\"version\" must be 1".to_owned())),
+    }
+    let binding_values = doc
+        .get("sprites")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("\"sprites\" must be an array".to_owned()))?;
+    if binding_values.len() > SPRITES_MAX {
+        return Err(malformed("sprite binding count exceeds cap".to_owned()));
+    }
+    let mut sprites: Vec<SpriteBinding> = Vec::with_capacity(binding_values.len());
+    for binding_value in binding_values {
+        let obj = binding_value
+            .as_object()
+            .ok_or_else(|| malformed("sprite binding is not an object".to_owned()))?;
+        let node_name = obj
+            .get("node")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| malformed("sprite binding without a non-empty \"node\"".to_owned()))?;
+        let node = nodes
+            .iter()
+            .position(|n| n.name == node_name)
+            .ok_or_else(|| {
+                RigError::new(
+                    "TRG-EXT-002",
+                    format!("sprite binding node '{node_name}' not found"),
+                )
+            })?;
+        let atlas = obj
+            .get("atlas")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty() && s.len() <= ATLAS_PATH_BYTES_MAX)
+            .ok_or_else(|| {
+                malformed(
+                    "sprite binding without a non-empty \"atlas\" path within the byte cap"
+                        .to_owned(),
+                )
+            })?;
+        let param_name = obj
+            .get("cell_parameter")
+            .and_then(Value::as_str)
+            .ok_or_else(|| malformed("sprite binding without a \"cell_parameter\"".to_owned()))?;
+        let cell_parameter = params
+            .iter()
+            .position(|p| p.name == param_name)
+            .ok_or_else(|| {
+                RigError::new(
+                    "TRG-EXT-002",
+                    format!("sprite binding cell_parameter '{param_name}' not found"),
+                )
+            })?;
+        let cells = match obj.get("cells") {
+            None => crate::sprite::CELLS_DEFAULT,
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n >= 1 && *n <= crate::sprite::CELLS_MAX)
+                .ok_or_else(|| {
+                    malformed("sprite \"cells\" is not an integer in 1..=4096".to_owned())
+                })?,
+        };
+        let columns = match obj.get("columns") {
+            None => cells,
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n >= 1 && *n <= crate::sprite::COLUMNS_MAX)
+                .ok_or_else(|| {
+                    malformed("sprite \"columns\" is not an integer in 1..=1024".to_owned())
+                })?,
+        };
+        if cells % columns != 0 {
+            return Err(RigError::new(
+                "TRG-EXT-003",
+                format!(
+                    "sprite binding on node '{node_name}': grid of {columns} columns \
+                     does not divide its {cells} cells"
+                ),
+            ));
+        }
+        sprites.push(SpriteBinding {
+            node,
+            atlas: atlas.to_owned(),
+            cell_parameter,
+            cells,
+            columns,
+        });
+    }
+    Ok(sprites)
 }
 
 /// The estate constraints extension section name, in the same

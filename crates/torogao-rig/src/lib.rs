@@ -59,6 +59,16 @@
 //!   every claimed group (import refuses partial sets), so
 //!   exactly-one-visible per group holds by construction.
 //!   Groups no collection claims behave exactly as before.
+//! - Sprite bindings from the estate `EXT_SECT` extension
+//!   (`ai.qompass.torogao.sprites`, JSON version 1): a binding
+//!   ties a node to an atlas sheet whose cell is selected per
+//!   frame by a parameter's x component, under the lumen
+//!   extract's selection rule and grid math (see
+//!   `crate::sprite`). Selections are a pure function of the
+//!   frame's parameter values, recomputed at the visibility
+//!   refresh and read through `Evaluator::sprite_selections`;
+//!   models without the section evaluate exactly as before.
+//!
 //! - The softbody declaration (`ai.qompass.torogao.softbody`,
 //!   JSON version 1) declares spring-bone regions — per-region
 //!   physics parameters, chains, colliders, garment envelopes,
@@ -123,6 +133,7 @@ pub mod render;
 pub mod scene;
 pub mod skin;
 pub mod softbody;
+pub mod sprite;
 pub mod texture;
 pub mod twobody;
 
@@ -136,9 +147,10 @@ pub use inp::load_inp;
 pub use model::{
     BoneWeight, Constraint, FluidParams, IkConstraint, IkTarget, LactationDecl, PartSet,
     PartSetCollection, PartSkin, Puppet, ReactionProfile, RideConstraint, SkinDecl, SoftbodyDecl,
-    SwapGroup,
+    SpriteBinding, SwapGroup,
 };
 pub use render::{Canvas, Placement, render_frame, render_onto};
+pub use sprite::{CellRect, SpriteSelection, cell_rect, select_cell};
 pub use twobody::{
     ContactGateReport, ContactPair, FrameRead, GateStatus, ModelRef, PairCorrection, PairGate,
     PairRead, RunReport, TickReport, TwoBodyClipPair, TwoBodyScene, TwoBodySim, contact_gate,

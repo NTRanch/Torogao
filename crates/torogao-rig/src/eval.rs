@@ -44,6 +44,14 @@
 //! the set's selections replace those groups' member choices
 //! for the frame. Groups no collection claims are untouched.
 //!
+//! Sprite bindings (the estate `EXT_SECT` extension
+//! `ai.qompass.torogao.sprites`; contract in `crate::sprite`)
+//! resolve at the same refresh: each binding's cell parameter's
+//! x value selects the atlas cell for the frame, by the lumen
+//! rule (round, clamp, non-finite or non-positive -> cell 0).
+//! The selections are a pure function of the frame's parameter
+//! values, read through `Evaluator::sprite_selections`.
+//!
 //! Weighted skinning (the estate `EXT_SECT` extension
 //! `ai.qompass.torogao.skinning`; contract in `crate::skin`)
 //! changes only `world_vertices` for skinned parts, blending
@@ -74,6 +82,7 @@ use crate::model::{
 use crate::reaction::{CHANNEL_COUNT, ReactionEngine, ReactionSignal, SignalExtractor};
 use crate::skin::{blend_point, skin_matrix};
 use crate::softbody::{FIXED_STEP, JointRest, NodeInfo, RegionState, SoftbodySim};
+use crate::sprite::{SpriteSelection, select_cell};
 
 /// One deform contribution on a part: per-vertex offsets pushed by
 /// one parameter during the current apply pass.
@@ -144,6 +153,12 @@ pub struct Evaluator {
     draw_children: Vec<(usize, Vec<usize>)>,
     driver_mask: Vec<bool>,
     visible: Vec<bool>,
+    /// The current frame's sprite cell selections, in binding
+    /// declaration order. Recomputed from the frame's final
+    /// parameter values at every visibility refresh, so it is a
+    /// pure function of the frame's inputs. Empty for models
+    /// without sprite bindings.
+    sprite_selections: Vec<SpriteSelection>,
     /// Exclusive end of each node's subtree in the arena. The
     /// arena is pre-order, so a subtree is one contiguous
     /// range; the constraint pass uses it to re-derive a moved
@@ -231,6 +246,7 @@ impl Evaluator {
             has_physics,
             driver_mask: vec![true; model.nodes.len()],
             visible: vec![true; model.nodes.len()],
+            sprite_selections: Vec::new(),
             subtree_end,
             model,
             draw_root: Vec::new(),
@@ -281,6 +297,7 @@ impl Evaluator {
         evaluator.reaction = reaction;
         evaluator.reaction_signals = reaction_signals;
         evaluator.refresh_visibility();
+        evaluator.refresh_sprites();
         evaluator.update_draw_lists();
         evaluator
     }
@@ -351,6 +368,32 @@ impl Evaluator {
         self.values[index]
     }
 
+    /// The current frame's sprite cell selections, in binding
+    /// declaration order (parallel to `model.sprites`). Empty
+    /// for models without sprite bindings.
+    pub fn sprite_selections(&self) -> &[SpriteSelection] {
+        &self.sprite_selections
+    }
+
+    /// Recompute the sprite cell selections from the frame's
+    /// final parameter values (the lumen selection rule in
+    /// `crate::sprite::select_cell`). Runs at the same point as
+    /// the visibility refresh, so a frame's selections, draw
+    /// lists and visibility all describe the same inputs; no
+    /// state is carried between frames, so seeking reproduces
+    /// a frame's selections exactly.
+    fn refresh_sprites(&mut self) {
+        self.sprite_selections.clear();
+        for binding in &self.model.sprites {
+            let value = self.values[binding.cell_parameter].x;
+            self.sprite_selections.push(SpriteSelection {
+                node: binding.node,
+                atlas: binding.atlas.clone(),
+                cell: select_cell(value, binding.cells),
+            });
+        }
+    }
+
     /// Finish a frame: apply parameters, update transforms, run
     /// the constraint pass, step physics (dt > 0), reset, write
     /// physics outputs back, apply again, and run the constraint
@@ -386,6 +429,7 @@ impl Evaluator {
             self.step_softbody(dt);
         }
         self.refresh_visibility();
+        self.refresh_sprites();
         self.update_draw_lists();
     }
 
@@ -1675,6 +1719,7 @@ mod tests {
             softbody: None,
             skin: None,
             part_sets: Vec::new(),
+            sprites: Vec::new(),
             dropped_texture_slots: 0,
             dropped_unsupported_bindings: 0,
             skipped_bindings: 0,

@@ -136,6 +136,7 @@ fn face_fixture() -> Puppet {
                 },
             ],
         }],
+        sprites: Vec::new(),
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,
