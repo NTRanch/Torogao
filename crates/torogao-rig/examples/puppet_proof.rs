@@ -835,6 +835,7 @@ fn build_puppet(tex0: Vec<u8>, tex1: Vec<u8>) -> Puppet {
         softbody: None,
         skin: Some(skin),
         part_sets,
+        sprites: Vec::new(),
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,

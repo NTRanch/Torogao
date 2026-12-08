@@ -397,6 +397,29 @@ pub struct SwapGroup {
     pub members: Vec<Option<usize>>,
 }
 
+/// One sprite binding: an atlas cell shown on a node, the cell
+/// chosen by a parameter's x component. Declared by the estate
+/// `EXT_SECT` extension (`ai.qompass.torogao.sprites`) and
+/// resolved to arena indices at import. Semantics mirror the
+/// lumen rig extract (consumer-coverage census class 5): the
+/// selection rule and grid math live in `crate::sprite`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpriteBinding {
+    /// Node arena index the sprite rides.
+    pub node: usize,
+    /// Atlas path as declared (a project-relative reference;
+    /// the importer does not open it).
+    pub atlas: String,
+    /// Parameter arena index selecting the cell; its x
+    /// component is the selector.
+    pub cell_parameter: usize,
+    /// Number of cells in the atlas, in `1..=4096`.
+    pub cells: u32,
+    /// Grid columns; divides `cells` exactly (checked at
+    /// import, so cell rectangles are total at runtime).
+    pub columns: u32,
+}
+
 /// One per-vertex bone influence for weighted skinning: the
 /// bone node's arena index and its blend weight in [0, 1].
 /// A vertex carries 1..=4 influences whose weights sum to 1
@@ -1183,6 +1206,12 @@ pub struct Puppet {
     /// without the section; groups no collection claims behave
     /// exactly as before.
     pub part_sets: Vec<PartSetCollection>,
+    /// Model-declared sprite bindings from the estate
+    /// `EXT_SECT` extension (`ai.qompass.torogao.sprites`),
+    /// resolved to arena indices at import. Empty for records
+    /// without the section; such a model evaluates exactly as
+    /// before.
+    pub sprites: Vec<SpriteBinding>,
     /// Import accounting: texture slots beyond albedo that carried
     /// the null marker (u32::MAX) and were dropped (albedo is the
     /// only slot the evaluator samples).

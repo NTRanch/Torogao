@@ -111,6 +111,7 @@ fn base_puppet(nodes: Vec<Node>, params: Vec<Param>, textures: Vec<Texture>) -> 
         softbody: None,
         skin: None,
         part_sets: Vec::new(),
+        sprites: Vec::new(),
         dropped_texture_slots: 0,
         dropped_unsupported_bindings: 0,
         skipped_bindings: 0,
