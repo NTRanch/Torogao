@@ -48,6 +48,14 @@
 //! donors), [`photogrammetry`] (video route 2: Meshroom, rigid
 //! subjects only).
 //!
+//! Guided retopo ([`retopo`]): the stroke-data patch-fill
+//! stage — a `guided-retopo-strokes/1` document (surface
+//! anchors, side chains, corner marks, pattern assignment)
+//! fills to a welded all-quad mesh with patch-boundary UV
+//! seams, fail-closed with named refusal codes. Only the
+//! `grid` pattern is implemented; `triangle`/`strip` refuse
+//! as specified-but-unimplemented.
+//! 
 //! Determinism contract: generator output is frozen and hashed
 //! at S0; every step after the freeze is byte-reproducible,
 //! and [`pipeline::twin_check`] is the standing proof.
@@ -83,6 +91,7 @@ pub mod pipeline;
 pub mod proc;
 pub mod regions;
 pub mod register;
+pub mod retopo;
 pub mod review;
 pub mod segmentation;
 pub mod separate;

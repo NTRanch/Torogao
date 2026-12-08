@@ -83,6 +83,11 @@
 //!   centroids) by default, the pre-TG-4 skin-weight centroids
 //!   under `--method centroid`. Writes the anchor set and its
 //!   derivation record.
+//! - `retopo <mesh.obj> <strokes.json> <out.obj>` — the
+//!   guided-retopo patch fill: prints the output census as
+//!   JSON; on a contract violation prints
+//!   `REFUSE <CODE>: <detail>` to stderr, exits 2, and
+//!   writes no output file.
 
 use std::collections::HashMap;
 use std::process::ExitCode;
@@ -1078,6 +1083,36 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
     Ok(if output.gates.no_failures() { 0 } else { 2 })
 }
 
+fn cmd_retopo(args: &[String]) -> CliResult<u8> {
+    if args.len() != 3 {
+        eprintln!("usage: meshfit retopo <mesh.obj> <strokes.json> <out.obj>");
+        return Ok(64);
+    }
+    let (mesh_path, strokes_path, out_path) = (&args[0], &args[1], &args[2]);
+    let mesh_text = String::from_utf8(io_read(mesh_path)?)
+        .map_err(|err| format!("read {mesh_path}: {err}"))?;
+    let strokes_text = String::from_utf8(io_read(strokes_path)?)
+        .map_err(|err| format!("read {strokes_path}: {err}"))?;
+    let outcome = torogao_meshfit::retopo::parse_obj(&mesh_text, mesh_path).and_then(|mesh| {
+        torogao_meshfit::retopo::load_document(&strokes_text)
+            .and_then(|doc| torogao_meshfit::retopo::fill(&mesh, &doc))
+    });
+    let output = match outcome {
+        Ok(output) => output,
+        Err(refusal) => {
+            eprintln!("{refusal}");
+            return Ok(2);
+        }
+    };
+    let census = output.census();
+    io_write(out_path, output.to_obj().as_bytes())?;
+    println!(
+        "{{\"edges\": {}, \"quads\": {}, \"uvs\": {}, \"vertices\": {}}}",
+        census.edges, census.quads, census.uvs, census.vertices
+    );
+    Ok(0)
+}
+
 fn cmd_battery(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig_path = flag(&flags, "rig")?;
@@ -1261,7 +1296,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate> ..."
+            "usage: meshfit <intake|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo> ..."
         );
         return ExitCode::from(1);
     };
@@ -1289,6 +1324,7 @@ fn main() -> ExitCode {
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),
         "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
+        "retopo" => cmd_retopo(rest),
         other => Err(format!("unknown subcommand {other}")),
     };
     match result {
