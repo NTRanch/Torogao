@@ -51,6 +51,7 @@ pub mod motion_clip_eval;
 pub mod motion_clip_events;
 pub mod motion_clip_exposure;
 pub mod motion_clip_surface;
+pub mod multiplane;
 pub mod paired_scene;
 pub mod parse_error;
 pub mod part_spec_skinning;
@@ -116,6 +117,14 @@ pub use motion_clip_events::{
 pub use motion_clip_surface::{
     SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,
     surface_to_value,
+};
+pub use multiplane::{
+    Anchor as MpAnchor, Camera as MpCamera, CameraKey as MpCameraKey, Layer as MpLayer,
+    LayerKey as MpLayerKey, MULTIPLANE_FORMAT, MpError, MpResult, Multiplane, MultiplaneReport,
+    Pegbar as MpPegbar, Placement as MpPlacement, ResolvedFrame as MpResolvedFrame,
+    freeze_scene as freeze_multiplane_scene, parse_scene as parse_multiplane_scene,
+    resolve as resolve_multiplane, staging_sheet as multiplane_staging_sheet,
+    validate_scene as validate_multiplane_scene,
 };
 pub use paired_scene::{
     CONTACT_STIFFNESS, PAIRED_SCENE_FORMAT, SceneError, SceneReport, SceneResult,
