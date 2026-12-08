@@ -46,6 +46,65 @@
 //! protocol order is a typed refusal here; the reference
 //! asserts. (4) GLB census input is bounds-checked before
 //! any slicing; the reference slices first.
+//!
+//! Design rules for layered face performance, adopted
+//! 2026-12-08 (Owner ruling) from the joint adaptation read
+//! of EVATalk (arXiv:2612.11716v1) and Factor Forcing
+//! (arXiv:2612.10571v1) against this layer (record:
+//! evatalk-factorforcing-read-20261208/READ.md). Both papers
+//! are unreviewed preprints, one benchmark each; every
+//! effect size quoted below is the papers' own claim, not
+//! an estate measurement.
+//!
+//! Rule FS-1 - Variation budget (from EVATalk's per-group
+//! sampling temperatures, restated without a sampler): in
+//! any layered face performance, free variation - procedural
+//! or authored - is allocated to the brow, eye, and head
+//! channel groups; lip and jaw channels carry
+//! speech-determined motion only. There is no sampler in
+//! the freeze path and this rule creates none: it binds how
+//! authored and proposed layers spend variation, under the
+//! determinism law. (Paper claim behind it: cooling the lip
+//! group and heating the head group held lip vertex error
+//! at 8.38 mm while raising head-pose diversity 56% over
+//! uniform sampling, TFHP.)
+//!
+//! Rule FS-2 - Acquire at cure (from Factor Forcing's stage
+//! finding): lip behaviour is acquired at rig-build and
+//! crosswalk-authoring time; bake, freeze, adaptation, and
+//! replay are preservation gates for it, never sources of
+//! it. No future proposer fine-tune or adaptation brief may
+//! assume it can fix lip sync its base lacks - the brief
+//! states the base's lip performance as its ceiling
+//! assumption, and adaptation-side checks gate preservation
+//! only. (Paper claim behind it: lip supervision added only
+//! at the distillation stage recovered almost nothing -
+//! Sync-C 1.69-2.09 against 4.07-4.15 when acquired in
+//! warmup, CelebV-HQ.)
+//!
+//! Rule FS-3 - Streaming lookahead budget (from
+//! EVATalk-RT): any future live speech-to-face driver
+//! (Strobe class) is designed to a stated lookahead budget
+//! with causal audio features only. The priced exchange on
+//! record: 0.32 s lookahead costs about +5% lip vertex
+//! error against the 4.16 s offline variant, and causal
+//! features were worth 3.4x the throughput of bidirectional
+//! ones at the same lookahead (paper claims). No live
+//! driver exists today; this note is its standing design
+//! constraint, not a build.
+//!
+//! Considered and not adopted, same read, so they are not
+//! re-proposed cold: EVATalk's learned-prior model itself -
+//! rejected (FLAME substrate, trained stochastic core; the
+//! proposer slot is already filled and only frozen takes
+//! enter this layer). Factor Forcing's distillation
+//! machinery (ODE warmup, self-forced DMD, latent factor
+//! proxies as training machinery) - rejected (no
+//! teacher/student video-diffusion pipeline exists in the
+//! estate for it to attach to). Identity-as-trajectory
+//! drift measurement (Factor Forcing F4) - deferred, not
+//! adopted: the Owner's eye remains the identity gate of
+//! record.
 
 use std::collections::{BTreeMap, BTreeSet};
 
