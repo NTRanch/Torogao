@@ -34,7 +34,13 @@ use crate::register::RegistrationRecord;
 use crate::separate::SeparationSummary;
 use crate::skeleton::{AnchorSet, FitResult, fit_skeleton, place_target_skeleton};
 use crate::targetset::TargetSet;
-use crate::transfer::{TransferResult, build_correspondence, transfer_weights};
+use crate::refine::{
+    ProtocolConfig, RefineConfig, RefineDisposition, RefineInput, RefineJoint, RefinementRecord,
+    binding_for, influences_from_rows, refine, rows_from_influences,
+};
+use crate::transfer::{
+    TransferResult, build_correspondence, mass_deltas_for, transfer_weights,
+};
 
 /// One stage's wall-clock record (Owner ruling 2026-11-29
 /// 15:10 PT: profile S0–S6 on the real donor before any
@@ -131,6 +137,21 @@ pub struct PipelineInputs {
     /// gate record; never consulted by any stage, so it cannot
     /// perturb the export bytes.
     pub correspondence: CorrespondenceProvenance,
+    /// S3b Pose-Midpoint Refinement request, when the run
+    /// carries one. None = the stage does not run and the
+    /// gate record's M3-W entry is `not-run`.
+    pub refine: Option<RefineRequest>,
+}
+
+/// An S3b refinement request for a run.
+#[derive(Debug, Clone)]
+pub struct RefineRequest {
+    /// The `pose-midpoint-refine/1` config.
+    pub config: RefineConfig,
+    /// Required posture: a guard refusal halts the run by
+    /// name instead of exporting the S3 weights with the
+    /// refusal recorded.
+    pub required: bool,
 }
 
 /// The run manifest: the serializable record of every stage.
@@ -176,6 +197,13 @@ pub struct RunManifest {
     /// consumed a separated donor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub separation: Option<SeparationSummary>,
+    /// The S3b refinement record, when the run requested a
+    /// refinement — present on a refusal too (the record is
+    /// how the refusal reaches the manifest). Absent (not
+    /// null) on runs that did not — the manifest shape of
+    /// earlier phases is preserved byte for byte.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refinement: Option<RefinementRecord>,
     /// SHA-256 of the exported GLB.
     pub export_sha256: String,
     /// Export length in bytes.
@@ -606,6 +634,100 @@ const M2_SPLIT_NOTE: &str = "M2 split (2026-11-30 ruling): the exported figure i
 
 /// Run the full middle once. See the module docs for stage
 /// ownership and the conformed-input substitution rule.
+/// The part's S1 disposition as S3b's R8 check reads it.
+fn refine_disposition(plan: &DispositionPlan, part_name: &str) -> RefineDisposition {
+    match plan.parts.iter().find(|part| part.part == part_name) {
+        None => RefineDisposition::NotInPlan,
+        Some(part) => match part.action {
+            crate::disposition::DispositionAction::RejectFallbackToBase => {
+                RefineDisposition::Reject
+            }
+            _ => RefineDisposition::Accepted,
+        },
+    }
+}
+
+/// S3b: run Pose-Midpoint Refinement over the S3 transfer
+/// when the run requested it. Returns the transfer to export
+/// (the refined rows on an M3-W pass; the S3 rows otherwise),
+/// the refinement record for the manifest, and the M3-W gate
+/// entry. A refusal under the required posture is an error.
+#[allow(clippy::too_many_arguments)]
+fn run_refinement(
+    request: Option<&RefineRequest>,
+    base: &PrimitiveData,
+    target: &PrimitiveData,
+    transfer: &TransferResult,
+    skeleton: Vec<RefineJoint>,
+    disposition: RefineDisposition,
+    notes: &mut Vec<String>,
+) -> Result<(TransferResult, Option<RefinementRecord>, GateEntry)> {
+    let Some(request) = request else {
+        return Ok((
+            transfer.clone(),
+            None,
+            GateEntry::not_run("no pose-midpoint refinement requested for this run"),
+        ));
+    };
+    let binding = binding_for(&target.positions, &target.indices, &skeleton);
+    let input = RefineInput {
+        positions: target.positions.clone(),
+        indices: target.indices.clone(),
+        joints: skeleton,
+        weights: influences_from_rows(&transfer.joints, &transfer.weights),
+        binding: binding.clone(),
+        disposition,
+        face_path: false,
+    };
+    match refine(&input, &request.config, &ProtocolConfig::a10_battery()) {
+        Ok(outcome) => {
+            let refined = outcome.record.status == "refined";
+            if !refined {
+                notes.push(format!(
+                    "S3b pose-midpoint refinement did not land ({}): the S3                      weights are exported and the refusal is in the refinement                      record",
+                    outcome.record.status
+                ));
+            }
+            let export_transfer = if refined {
+                let (joints, weights) = rows_from_influences(&outcome.weights);
+                let base_joints = base.joints.as_ref().expect("S3 source is skinned");
+                let base_weights = base.weights.as_ref().expect("S3 source is skinned");
+                TransferResult {
+                    mass_deltas: mass_deltas_for(base_joints, base_weights, &joints, &weights),
+                    joints,
+                    weights,
+                }
+            } else {
+                transfer.clone()
+            };
+            Ok((export_transfer, Some(outcome.record), outcome.gate))
+        }
+        Err(error @ MeshfitError::RefineRefused { .. }) => {
+            if request.required {
+                return Err(error);
+            }
+            let (code, detail) = match &error {
+                MeshfitError::RefineRefused { code, detail } => {
+                    (code.to_string(), detail.clone())
+                }
+                _ => unreachable!(),
+            };
+            notes.push(format!(
+                "S3b pose-midpoint refinement refused [{code}]: {detail} — the S3                  weights are exported"
+            ));
+            let record =
+                RefinementRecord::refused(&request.config, &binding, &code, &detail);
+            let reason = format!("refinement refused [{code}]: {detail}");
+            Ok((
+                transfer.clone(),
+                Some(record),
+                GateEntry::not_run(&reason),
+            ))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
     let mut notes: Vec<String> = Vec::new();
     let mut timings: Vec<StageTiming> = Vec::new();
@@ -650,6 +772,33 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         .map(|row| row.delta)
         .fold(0.0f32, f32::max);
     timer.stop(&mut timings, "S3");
+
+    let timer = StageTimer::start();
+    let refine_skeleton: Vec<RefineJoint> = fit
+        .joints
+        .iter()
+        .map(|joint| {
+            let parent = crate::skeleton::CANONICAL_JOINTS
+                .iter()
+                .find(|(name, _)| *name == joint.name)
+                .and_then(|(_, parent)| *parent);
+            RefineJoint {
+                name: joint.name.clone(),
+                parent,
+                rest_position: joint.position,
+            }
+        })
+        .collect();
+    let (transfer, refinement, m3w_entry) = run_refinement(
+        inputs.refine.as_ref(),
+        &base_body.data,
+        &conformed_body.data,
+        &transfer,
+        refine_skeleton,
+        refine_disposition(&inputs.plan, &conformed_body.name),
+        &mut notes,
+    )?;
+    timer.stop(&mut timings, "S3b");
 
     let timer = StageTimer::start();
     let (export_parts, morph_records, assembly_notes) = assemble_export_parts(
@@ -768,6 +917,7 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
              (tools/blender/bend_battery.py); it gates the Phase 2 claim, and \
              no rig was batteried in this run",
         ),
+        m3w_weight_refinement: m3w_entry,
         m4_export_census: census_export(&export_doc),
         m5_determinism: GateEntry::not_run("single run; twin_check fills this gate"),
     };
@@ -787,6 +937,7 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         target_set: None,
         registration: None,
         separation: None,
+        refinement,
         export_sha256,
         export_bytes: export_bytes.len(),
     };
@@ -838,6 +989,9 @@ pub struct TargetPipelineInputs {
     /// gate record; never consulted by any stage, so it cannot
     /// perturb the export bytes.
     pub correspondence: CorrespondenceProvenance,
+    /// S3b Pose-Midpoint Refinement request, when the run
+    /// carries one; see [`PipelineInputs::refine`].
+    pub refine: Option<RefineRequest>,
 }
 
 /// Run the middle against a per-character target set (Phase 2).
@@ -911,6 +1065,34 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
         .map(|row| row.delta)
         .fold(0.0f32, f32::max);
     timer.stop(&mut timings, "S3");
+
+    let timer = StageTimer::start();
+    let refine_skeleton: Vec<RefineJoint> = fit
+        .joints
+        .iter()
+        .map(|joint| {
+            let parent = set
+                .joints
+                .iter()
+                .find(|target_joint| target_joint.name == joint.name)
+                .and_then(|target_joint| target_joint.parent);
+            RefineJoint {
+                name: joint.name.clone(),
+                parent,
+                rest_position: joint.position,
+            }
+        })
+        .collect();
+    let (transfer, refinement, m3w_entry) = run_refinement(
+        inputs.refine.as_ref(),
+        &rig_body.data,
+        &conformed_body.data,
+        &transfer,
+        refine_skeleton,
+        refine_disposition(&inputs.plan, &conformed_body.name),
+        &mut notes,
+    )?;
+    timer.stop(&mut timings, "S3b");
 
     let timer = StageTimer::start();
     let expected_refs: Vec<&str> = expected_morphs.iter().map(String::as_str).collect();
@@ -1056,6 +1238,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
              this record by the proof driver; the pipeline itself does not \
              render",
         ),
+        m3w_weight_refinement: m3w_entry,
         m4_export_census: census_export_for_set(&export_doc, set, &export_morph_names),
         m5_determinism: GateEntry::not_run("single run; twin_check_target fills this gate"),
     };
@@ -1081,6 +1264,7 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
         }),
         registration: inputs.registration.clone(),
         separation: inputs.separation.clone(),
+        refinement,
         export_sha256,
         export_bytes: export_bytes.len(),
     };

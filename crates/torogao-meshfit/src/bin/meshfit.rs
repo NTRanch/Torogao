@@ -111,7 +111,11 @@ use torogao_meshfit::frameselect;
 use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
 use torogao_meshfit::hash::geometry_hash;
 use torogao_meshfit::photogrammetry;
-use torogao_meshfit::pipeline::{PipelineInputs, run_pipeline, twin_check};
+use torogao_meshfit::pipeline::{PipelineInputs, RefineRequest, run_pipeline, twin_check};
+use torogao_meshfit::refine::{
+    ProtocolConfig, RefineConfig, RefineDisposition, RefineInput, RefineJoint, RefinementRecord,
+    binding_for, influences_from_rows, refine as run_refine, rows_from_influences,
+};
 use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
 use torogao_meshfit::skeleton::AnchorSet;
 use torogao_meshfit::unwrap;
@@ -218,6 +222,24 @@ fn cmd_cas_compare(args: &[String]) -> CliResult<()> {
 /// `--correspondence-sha256` without a version, or an empty
 /// version, is a CLI error — provenance is never half-named
 /// or silently dropped.
+/// The `--refine <config.json> [--refine-required]` flags as
+/// a pipeline request.
+fn refine_from_flags(
+    flags: &HashMap<String, String>,
+) -> CliResult<Option<RefineRequest>> {
+    match flags.get("--refine") {
+        None => Ok(None),
+        Some(path) => {
+            let config: RefineConfig = serde_json::from_slice(&io_read(path)?)
+                .map_err(|err| format!("refine config JSON: {err}"))?;
+            Ok(Some(RefineRequest {
+                config,
+                required: flags.contains_key("--refine-required"),
+            }))
+        }
+    }
+}
+
 fn correspondence_from_flags(
     flags: &HashMap<String, String>,
 ) -> CliResult<torogao_meshfit::gates::CorrespondenceProvenance> {
@@ -356,6 +378,7 @@ fn cmd_run(args: &[String]) -> CliResult<u8> {
         ceiling: ceiling_from_flags(&flags)?,
         units_per_metre,
         correspondence: correspondence_from_flags(&flags)?,
+        refine: refine_from_flags(&flags)?,
     };
     let output = if flags.contains_key("--twin") {
         twin_check(&inputs)
@@ -1103,6 +1126,7 @@ fn cmd_run_target(args: &[String]) -> CliResult<u8> {
         separation,
         ceiling: ceiling_from_flags(&flags)?,
         correspondence: correspondence_from_flags(&flags)?,
+        refine: refine_from_flags(&flags)?,
     };
     let output = if flags.contains_key("--twin") {
         torogao_meshfit::pipeline::twin_check_target(&inputs)
@@ -1374,13 +1398,146 @@ fn cmd_unwrap(args: &[String]) -> CliResult<u8> {
         }
         Err(err) => Err(err.to_string()),
     }
+/// S3b standalone: refine one rig GLB's largest skinned part
+/// in place (weights only; JOINTS_0 is untouched because the
+/// refinement preserves each vertex's support order). Writes
+/// the refinement record to --record (or stdout) and, on an
+/// M3-W pass with --out, the refined GLB. Exit 0 = refined,
+/// 2 = refused / guard failed / no progress (the S3 weights
+/// stand; no --out is written from a failed refinement).
+fn cmd_refine(args: &[String]) -> CliResult<u8> {
+    let flags = parse_flags(args);
+    let bytes = io_read(flag(&flags, "rig")?)?;
+    let config: RefineConfig = serde_json::from_slice(&io_read(flag(&flags, "config")?)?)
+        .map_err(|err| format!("refine config JSON: {err}"))?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let parts = torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
+    let part = parts
+        .iter()
+        .filter(|part| part.data.joints.is_some() && part.data.weights.is_some())
+        .max_by_key(|part| part.data.positions.len())
+        .ok_or("the rig carries no skinned part")?;
+    let skin = torogao_meshfit::geom::extract_skin(&doc, 0).map_err(|err| err.to_string())?;
+    let nodes = torogao_meshfit::geom::node_world_transforms(&doc).map_err(|err| err.to_string())?;
+    // Node -> parent node, from the document's children lists.
+    let mut node_parent: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    if let Some(node_list) = doc.json.get("nodes").and_then(|value| value.as_array()) {
+        for (index, node) in node_list.iter().enumerate() {
+            if let Some(children) = node.get("children").and_then(|value| value.as_array()) {
+                for child in children {
+                    if let Some(child) = child.as_u64() {
+                        node_parent.insert(child as usize, index);
+                    }
+                }
+            }
+        }
+    }
+    let joints: Vec<RefineJoint> = skin
+        .joint_nodes
+        .iter()
+        .enumerate()
+        .map(|(index, &node)| {
+            let world = &nodes[node].world;
+            let parent = node_parent.get(&node).and_then(|parent_node| {
+                skin.joint_nodes.iter().position(|candidate| candidate == parent_node)
+            });
+            RefineJoint {
+                name: skin.joint_names[index].clone(),
+                parent,
+                rest_position: [world[12], world[13], world[14]],
+            }
+        })
+        .collect();
+    let base_joints = part.data.joints.as_ref().expect("skinned");
+    let base_weights = part.data.weights.as_ref().expect("skinned");
+    let binding = binding_for(&part.data.positions, &part.data.indices, &joints);
+    let input = RefineInput {
+        positions: part.data.positions.clone(),
+        indices: part.data.indices.clone(),
+        joints,
+        weights: influences_from_rows(base_joints, base_weights),
+        binding: binding.clone(),
+        disposition: RefineDisposition::Accepted,
+        face_path: flags.contains_key("--face"),
+    };
+    let (record, refined_rows) = match run_refine(&input, &config, &ProtocolConfig::a10_battery()) {
+        Ok(outcome) => {
+            let rows = if outcome.record.status == "refined" {
+                Some(rows_from_influences(&outcome.weights))
+            } else {
+                None
+            };
+            (outcome.record, rows)
+        }
+        Err(torogao_meshfit::error::MeshfitError::RefineRefused { code, detail }) => {
+            (RefinementRecord::refused(&config, &binding, code, &detail), None)
+        }
+        Err(err) => return Err(err.to_string()),
+    };
+    let record_json = serde_json::to_string_pretty(&record).map_err(|err| err.to_string())?;
+    match flags.get("--record") {
+        Some(path) => io_write(path, record_json.as_bytes())?,
+        None => println!("{record_json}"),
+    }
+    if let Some((_, weights)) = &refined_rows {
+        if let Some(out_path) = flags.get("--out") {
+            let mut out_doc = doc.clone();
+            // Locate the part primitive's WEIGHTS_0 payload.
+            let primitive = doc
+                .json
+                .get("meshes")
+                .and_then(|value| value.as_array())
+                .and_then(|meshes| meshes.get(part.mesh_index))
+                .and_then(|mesh| mesh.get("primitives"))
+                .and_then(|value| value.as_array())
+                .and_then(|prims| prims.get(part.primitive_index))
+                .ok_or("part primitive missing from the document")?;
+            let accessor_index = primitive
+                .get("attributes")
+                .and_then(|attrs| attrs.get("WEIGHTS_0"))
+                .and_then(|value| value.as_u64())
+                .ok_or("part primitive has no WEIGHTS_0")? as usize;
+            let accessor = doc
+                .json
+                .get("accessors")
+                .and_then(|value| value.as_array())
+                .and_then(|list| list.get(accessor_index))
+                .ok_or("WEIGHTS_0 accessor missing")?;
+            if accessor.get("componentType").and_then(|v| v.as_u64()) != Some(5126)
+                || accessor.get("type").and_then(|v| v.as_str()) != Some("VEC4")
+                || accessor.get("count").and_then(|v| v.as_u64()) != Some(weights.len() as u64)
+            {
+                return Err("WEIGHTS_0 accessor is not a float VEC4 over the part".to_string());
+            }
+            let view_index = accessor
+                .get("bufferView")
+                .and_then(|v| v.as_u64())
+                .ok_or("WEIGHTS_0 accessor has no bufferView")? as usize;
+            let view = doc
+                .json
+                .get("bufferViews")
+                .and_then(|value| value.as_array())
+                .and_then(|list| list.get(view_index))
+                .ok_or("WEIGHTS_0 bufferView missing")?;
+            let offset = view.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize
+                + accessor.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            for (row_index, row) in weights.iter().enumerate() {
+                for (slot, value) in row.iter().enumerate() {
+                    let at = offset + (row_index * 4 + slot) * 4;
+                    out_doc.bin[at..at + 4].copy_from_slice(&value.to_le_bytes());
+                }
+            }
+            io_write(out_path, &out_doc.to_bytes())?;
+        }
+    }
+    Ok(if refined_rows.is_some() { 0 } else { 2 })
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
+            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
         );
         return ExitCode::from(1);
     };
@@ -1399,6 +1556,7 @@ fn main() -> ExitCode {
         "battery" => cmd_battery(rest).map(|()| 0),
         "facestate" => cmd_facestate(rest).map(|()| 0),
         "run" => cmd_run(rest),
+        "refine" => cmd_refine(rest),
         "review-init" => cmd_review_init(rest).map(|()| 0),
         "review-show" => cmd_review_show(rest).map(|()| 0),
         "review-adjust" => cmd_review_adjust(rest).map(|()| 0),

@@ -1067,6 +1067,7 @@ mod tests {
             ceiling: None,
             units_per_metre: 1.0,
             correspondence: crate::gates::CorrespondenceProvenance::not_named(),
+            refine: None,
         })
         .expect("baseline pipeline run completes");
         // The hand moves LeftHand 5 cm in +x and accepts.
@@ -1112,6 +1113,7 @@ mod tests {
             ceiling: None,
             units_per_metre: 1.0,
             correspondence: crate::gates::CorrespondenceProvenance::not_named(),
+            refine: None,
         })
         .expect("adjusted pipeline run completes S2-S6");
         // The manifest's fit is the adjusted fit: LeftHand
