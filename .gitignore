@@ -6,3 +6,6 @@
 .vscode/
 result
 .direnv/
+
+# Build artefacts at any depth (the root-only /target above let crates/torogao-toolbench/target into history; purged 2026-12-08)
+**/target/
