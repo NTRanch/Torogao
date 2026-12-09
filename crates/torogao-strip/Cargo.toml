@@ -6,11 +6,5 @@ license = "BSD-2-Clause"
 rust-version = "1.85"
 description = "Torogao strip/GIF authoring tooling: horizontal strip splitting (clean, trim, scale, centre), GIF assembly with uniform or per-frame delays, sequence expansion, and GIF inspection. The authoring-side parity counterpart of the lumen root library's animation module, written in torogao's own idiom from the same behavioural specification (consumer-coverage follow-on 2, 2026-12-08)."
 
-# Standalone-workspace marker (the torogao-creator
-# precedent): this crate builds and gates on its own
-# lane's branch; a merge-time integration patch adds it
-# to the workspace member list and drops this section.
-[workspace]
-
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "gif"] }

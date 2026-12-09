@@ -44,6 +44,7 @@ members = [
     "crates/torogao-scene-systems",
     "crates/torogao-secondary",
     "crates/torogao-session",
+    "crates/torogao-strip",
     "crates/torogao-struct",
     "crates/torogao-toolbench",
     "crates/torogao-tui",
