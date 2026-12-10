@@ -907,6 +907,11 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         artefact_sha256: export_sha256.clone(),
         correspondence: inputs.correspondence.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
+        m0_certificates: GateEntry::not_run(
+            "no invariant certificates carried with this run; certificates are \
+             issued by cert::certify and judged by cert::judge_certificates \
+             when a run carries them (B1)",
+        ),
         m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
         m1_fidelity: judge_m1_fidelity(&m1),
         m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),
@@ -1227,6 +1232,11 @@ pub fn run_pipeline_target(inputs: &TargetPipelineInputs) -> Result<RunOutput> {
         artefact_sha256: export_sha256.clone(),
         correspondence: inputs.correspondence.clone(),
         thresholds_from_measured_distribution: proposed_thresholds::FROM_MEASURED_DISTRIBUTION,
+        m0_certificates: GateEntry::not_run(
+            "no invariant certificates carried with this run; certificates are \
+             issued by cert::certify and judged by cert::judge_certificates \
+             when a run carries them (B1)",
+        ),
         m1_ceiling: judge_m1_ceiling(inputs.ceiling.as_ref()),
         m1_fidelity: judge_m1_fidelity(&m1),
         m2_coverage: judge_m2_coverage(&m2_split, cov_p95_mm),

@@ -35,6 +35,12 @@
 //!   base through the Wrap W-5 hash-bound correspondence.
 //! - **S4** morph carry-over ([`morphs`]): the 28 canonical
 //!   expressions re-derived as shape keys — blend, don't swap.
+//! - **Invariant certificates** ([`cert`]): every part may
+//!   carry a `meshfit-cert/1` certificate — a geometry
+//!   fingerprint plus manifold / self-intersection proofs
+//!   verified at certification time, voided automatically by
+//!   any edit — and the S5 battery judges certificate state
+//!   (M0) instead of recomputing proofs unconditionally.
 //! - **S5/S6** gate battery & gated export ([`gates`],
 //!   [`pipeline`]): M1-C donor ceiling (pre-conform,
 //!   mandatory — [`ceiling`]), M1-F identity fidelity,
@@ -56,7 +62,7 @@
 //! seams, fail-closed with named refusal codes. Only the
 //! `grid` pattern is implemented; `triangle`/`strip` refuse
 //! as specified-but-unimplemented.
-//! 
+//!
 //! **UV unwrap** ([`unwrap`]): the OptCuts stage — a
 //! vendored binary (`tools/optcuts`, MIT; Triangle excised and
 //! replaced by the estate `meshfit-triangulate` crate, see
@@ -81,6 +87,7 @@ pub mod blender;
 pub mod cas_chamfer;
 pub mod ceiling;
 pub mod census;
+pub mod cert;
 pub mod conform;
 pub mod disposition;
 pub mod error;
