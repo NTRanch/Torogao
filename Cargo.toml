@@ -87,7 +87,14 @@ members = [
 # apart from the standalone [workspace] block in its own
 # manifest, carrying its own gate runs. Bundled-copy landing
 # pack: pax/t7-wave-landing-20261204 (T7 tranche 3 landing).
+# motiongen-importer is likewise standalone-gated: the folded
+# tranche-2 crate (fold pax/fold-motiongen-importer-20261210),
+# which reimplements torogao-format's canonical motion-clip/2
+# writer + SHA-256 and is gated against the format owner's golden
+# vectors and its motion-clip-check binary; it never links
+# torogao-format and carries its own [workspace] and gate runs.
 exclude = [
+    "crates/motiongen-importer",
     "crates/torogao-accel",
     "crates/torogao-actor-machine",
     "crates/torogao-actor-mcp",
