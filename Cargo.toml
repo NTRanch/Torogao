@@ -87,7 +87,14 @@ members = [
 # apart from the standalone [workspace] block in its own
 # manifest, carrying its own gate runs. Bundled-copy landing
 # pack: pax/t7-wave-landing-20261204 (T7 tranche 3 landing).
+# blosm is likewise standalone-gated: the folded tranche-2 #32
+# crate (fold pax/fold-blosm-20261210), env-set/1's first
+# geometry producer. It depends on no estate crate by design
+# (the level-record/1 independence rule) and emits schema-shaped
+# env-set/1 packages itself, so it carries its own [workspace]
+# and its own gate runs.
 exclude = [
+    "crates/blosm",
     "crates/torogao-accel",
     "crates/torogao-actor-machine",
     "crates/torogao-actor-mcp",
