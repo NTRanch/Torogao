@@ -20,6 +20,16 @@
 //! their census entries (name, namespace, posture), never a
 //! fabricated project result.
 //!
+//! Extraction shaping (2026-12-10): torogao's extraction role
+//! is CONSUMER of extracted animation/assets (meshfit output,
+//! motion clips, templates). The board therefore also groups
+//! the registry census into named extraction-consumption
+//! groups (`extraction_consumption`) and summarises the live
+//! template inventory, so the tools that consume extracted
+//! assets are legible as such on the one surface. Additive
+//! only: the grouping is computed from the live registry at
+//! read time, and no backing tool's shape or text changes.
+//
 //! Graceful degradation is structural: no tool handler branches
 //! on the client's capabilities, and every backing tool keeps
 //! returning its complete ordinary text result whether or not
@@ -89,6 +99,128 @@ pub fn board_resource() -> Resource {
     resource
 }
 
+/// One extraction-consumption group: a named set of registry
+/// tools that consume one class of extracted asset, with the
+/// reason the group is legible as extraction consumption.
+struct ExtractionGroup {
+    /// Stable group id.
+    id: &'static str,
+    /// Human label shown on the board.
+    label: &'static str,
+    /// What extracted asset class these tools consume.
+    role: &'static str,
+    /// Registry tool names in the group.
+    tools: &'static [&'static str],
+}
+
+/// The extraction-consumption groups of record. Torogao does
+/// not extract games; it consumes extracted animation/assets —
+/// rig templates, GLB/rig assets, motion/tracking takes — and
+/// censuses/validates the projects those assets land in.
+const EXTRACTION_GROUPS: &[ExtractionGroup] = &[
+    ExtractionGroup {
+        id: "templates",
+        label: "Template inventory",
+        role: "Rig templates and physics-chain presets available for instantiation into new puppets.",
+        tools: &["list-templates", "instantiate-template"],
+    },
+    ExtractionGroup {
+        id: "glb-rig-assets",
+        label: "Extracted mesh / rig assets (GLB)",
+        role: "Reads and cross-checks extracted GLB containers (nodes, meshes, skins, morph targets, animations) and converts projects to the lumen-rig model.",
+        tools: &[
+            "glb-info",
+            "glb-expression-check",
+            "glb-resolve-expression",
+            "export-rig",
+            "inspect",
+        ],
+    },
+    ExtractionGroup {
+        id: "motion-takes",
+        label: "Extracted motion / animation takes",
+        role: "Validates, bakes, and previews extracted motion: tracking takes resampled to curves, physics preview, and a project's motion-event layer.",
+        tools: &[
+            "tracking-validate",
+            "tracking-bake",
+            "tracking-check",
+            "physics-preview",
+            "events-list",
+            "apply-state",
+        ],
+    },
+    ExtractionGroup {
+        id: "project-census",
+        label: "Extraction target census + validation",
+        role: "Censuses and validates the projects and scenes extracted assets land in, before any consumption step runs.",
+        tools: &[
+            "project-info",
+            "scene-info",
+            "validate",
+            "scene-validate",
+            "list-states",
+        ],
+    },
+];
+
+/// The extraction-consumption view of the live registry: each
+/// group resolved against the registry at read time. A group
+/// tool absent from the registry is reported in `missing`,
+/// never silently dropped.
+fn extraction_consumption() -> Value {
+    let groups: Vec<Value> = EXTRACTION_GROUPS
+        .iter()
+        .map(|g| {
+            let mut tools: Vec<Value> = Vec::new();
+            let mut missing: Vec<Value> = Vec::new();
+            for name in g.tools {
+                match registry::list_tools().iter().find(|t| t.name == *name) {
+                    Some(t) => tools.push(json!({
+                        "name": t.name,
+                        "namespace": t.namespace,
+                        "posture": t.posture,
+                        "title": t.title,
+                    })),
+                    None => missing.push(json!(name)),
+                }
+            }
+            json!({
+                "id": g.id,
+                "label": g.label,
+                "role": g.role,
+                "tools": tools,
+                "missing": missing,
+            })
+        })
+        .collect();
+    json!({"groups": groups})
+}
+
+/// A legible summary of the live template inventory: count,
+/// kinds, and names, derived from the same fresh
+/// `list-templates` payload the board already embeds.
+fn template_inventory(templates: &Value) -> Value {
+    let rows = templates["templates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut kinds: Vec<Value> = Vec::new();
+    let mut names: Vec<Value> = Vec::new();
+    for row in &rows {
+        if let Some(kind) = row["kind"].as_str() {
+            if let Some(hit) = kinds.iter_mut().find(|k: &&mut Value| k["name"] == kind) {
+                hit["count"] = json!(hit["count"].as_u64().unwrap_or(0) + 1);
+            } else {
+                kinds.push(json!({"name": kind, "count": 1}));
+            }
+        }
+        if let Some(name) = row["name"].as_str() {
+            names.push(json!(name));
+        }
+    }
+    json!({"count": rows.len(), "kinds": kinds, "names": names})
+}
+
 /// The board payload, computed fresh from the live registry at
 /// read time (see the module docs for the render bound).
 pub fn board_payload() -> Value {
@@ -116,6 +248,11 @@ pub fn board_payload() -> Value {
         }));
     }
     let templates = registry::call_tool("list-templates", &json!({}));
+    let templates_payload = if templates.is_error {
+        Value::Null
+    } else {
+        templates.payload.clone()
+    };
     json!({
         "registry_version": dump["version"],
         "tool_count": dump["tools"].as_array().map_or(0, Vec::len),
@@ -124,7 +261,9 @@ pub fn board_payload() -> Value {
         "postures": postures,
         "validation": validation,
         "validation_problem_count": problem_count,
-        "templates": if templates.is_error { Value::Null } else { templates.payload },
+        "templates": templates_payload.clone(),
+        "template_inventory": template_inventory(&templates_payload),
+        "extraction_consumption": extraction_consumption(),
         "templates_error": if templates.is_error {
             json!({"code": templates.error_code, "message": templates.error_message})
         } else { Value::Null },
@@ -172,6 +311,8 @@ const PAGE: &str = r##"<!DOCTYPE html>
   <thead><tr><th>Tool</th><th>Namespace</th><th>Posture</th><th>Schema validation</th></tr></thead>
   <tbody id="tools"></tbody>
 </table>
+<h2>Extraction consumption</h2>
+<div id="extraction"></div>
 <h2>Template census</h2>
 <div id="templates"></div>
 <script type="application/json" id="board-data">__BOARD_PAYLOAD__</script>
@@ -208,6 +349,24 @@ function render(payload) {
         : '<td class="ok">clean</td>');
     tbody.appendChild(tr);
   });
+  var ex = document.getElementById("extraction");
+  ex.innerHTML = "";
+  var groups = (payload.extraction_consumption && payload.extraction_consumption.groups) || [];
+  groups.forEach(function (g) {
+    var h = document.createElement("div");
+    var names = (g.tools || []).map(function (t) { return t.name; }).join(", ");
+    h.innerHTML = "<strong>" + esc(g.label) + "</strong> — " + esc(g.role) +
+      "<br>Tools: " + esc(names) +
+      ((g.missing && g.missing.length) ? '<br><span class="bad">Missing from registry: ' + esc(g.missing.join(", ")) + "</span>" : "");
+    ex.appendChild(h);
+  });
+  var inv = payload.template_inventory || {"count": 0, "kinds": []};
+  var invLine = document.createElement("div");
+  invLine.textContent = "Template inventory: " + inv.count + " template(s)" +
+    (inv.kinds && inv.kinds.length
+      ? " — " + inv.kinds.map(function (k) { return k.name + ": " + k.count; }).join(", ")
+      : "");
+  ex.appendChild(invLine);
   var box = document.getElementById("templates");
   if (payload.templates) {
     box.innerHTML = "<pre>" + esc(JSON.stringify(payload.templates, null, 2)) + "</pre>";
@@ -312,6 +471,58 @@ mod tests {
         let page = embed_payload(&hostile);
         assert_eq!(page.matches("</script>").count(), 2);
         assert!(page.contains("\\u003c/script>"));
+    }
+
+    #[test]
+    fn extraction_groups_resolve_against_the_live_registry() {
+        let view = extraction_consumption();
+        let groups = view["groups"].as_array().expect("groups");
+        assert_eq!(groups.len(), EXTRACTION_GROUPS.len());
+        let mut total = 0usize;
+        for g in groups {
+            assert_eq!(
+                g["missing"],
+                json!([]),
+                "group {} names a live tool",
+                g["id"]
+            );
+            total += g["tools"].as_array().expect("tools").len();
+        }
+        assert_eq!(
+            total, 18,
+            "every grouped tool resolved exactly once per group"
+        );
+        let ids: Vec<&str> = groups.iter().map(|g| g["id"].as_str().unwrap()).collect();
+        assert_eq!(
+            ids,
+            [
+                "templates",
+                "glb-rig-assets",
+                "motion-takes",
+                "project-census"
+            ]
+        );
+    }
+
+    #[test]
+    fn template_inventory_summarises_the_live_payload() {
+        let payload = board_payload();
+        let templates = payload["templates"]["templates"]
+            .as_array()
+            .expect("live template rows");
+        let inv = &payload["template_inventory"];
+        assert_eq!(
+            inv["count"].as_u64().expect("count"),
+            templates.len() as u64
+        );
+        let kind_total: u64 = inv["kinds"]
+            .as_array()
+            .expect("kinds")
+            .iter()
+            .map(|k| k["count"].as_u64().unwrap_or(0))
+            .sum();
+        assert_eq!(kind_total, templates.len() as u64);
+        assert!(payload["extraction_consumption"]["groups"].is_array());
     }
 
     #[test]

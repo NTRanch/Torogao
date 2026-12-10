@@ -183,6 +183,10 @@ fn apps_session_negotiates_fetches_and_falls_back() {
         "board carries live registry data"
     );
     assert!(html.contains("id=\"board-data\""), "payload block present");
+    assert!(
+        html.contains("glb-rig-assets") && html.contains("template_inventory"),
+        "board carries the extraction-consumption groups + template inventory"
+    );
 
     let frame = a.rpc("tools/list", json!({"_meta": meta(ui_caps())}));
     let tools = frame["result"]["tools"].as_array().expect("tools array");
