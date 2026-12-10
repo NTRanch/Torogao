@@ -1398,6 +1398,8 @@ fn cmd_unwrap(args: &[String]) -> CliResult<u8> {
         }
         Err(err) => Err(err.to_string()),
     }
+}
+
 /// S3b standalone: refine one rig GLB's largest skinned part
 /// in place (weights only; JOINTS_0 is untouched because the
 /// refinement preserves each vertex's support order). Writes

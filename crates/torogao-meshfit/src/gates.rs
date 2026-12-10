@@ -647,6 +647,7 @@ mod tests {
             m2_pose: GateEntry::not_run("control"),
             m2_cas_comparison: report_m2_cas_comparison(&absurd),
             m3_deformation: GateEntry::pass("control".to_string(), json!({})),
+            m3w_weight_refinement: GateEntry::not_run("control"),
             m4_export_census: GateEntry::pass("control".to_string(), json!({})),
             m5_determinism: GateEntry::pass("control".to_string(), json!({})),
         };
