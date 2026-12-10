@@ -38,8 +38,10 @@
 //!   notification-shaped `tools/call` frames with id null; the
 //!   fleet drops them unexecuted (itemized in the gate report)
 //!
-//! Only `server/discover`, `ping`, `tools/list`, and
-//! shape-validated `tools/call` frames reach the SDK. Guard
+//! Only `server/discover`, `ping`, `tools/list`,
+//! `resources/list`, and shape-validated `tools/call` /
+//! `resources/read` frames reach the SDK (resources forwarding
+//! is the MCP Apps enabling fix, 2026-12-09). Guard
 //! frames are written only after every earlier forwarded request
 //! has been answered (the WS2-W1 ordering fix, bounded at 5 s):
 //! rmcp dispatches concurrently, so an instantly-answered guard
@@ -254,7 +256,10 @@ fn classify(line: &[u8]) -> Action {
                 .map_or(Value::Null, |v| Value::String(v.to_string()));
             Action::Respond(unsupported_version_frame(id, requested))
         }
-        "server/discover" | "ping" | "tools/list" => Action::Forward(normalize_params(value)),
+        "server/discover" | "ping" | "tools/list" | "resources/list" => {
+            Action::Forward(normalize_params(value))
+        }
+        "resources/read" => classify_read(value, id),
         "tools/call" => classify_call(value, id),
         other => Action::Respond(error_frame(
             id,
@@ -277,6 +282,29 @@ fn normalize_params(mut value: Value) -> Value {
         }
     }
     value
+}
+
+/// Shape-validate a `resources/read` frame (the MCP Apps
+/// enabling fix, gunsmith pilot pattern): a missing or
+/// non-string `uri` is refused here with `-32602`
+/// `invalid_arguments` and the message
+/// `resources/read requires a uri`; a well-shaped read is
+/// forwarded to the handler, which owns the unknown-URI
+/// refusal.
+fn classify_read(value: Value, id: Value) -> Action {
+    match value
+        .get("params")
+        .and_then(|p| p.get("uri"))
+        .and_then(Value::as_str)
+    {
+        Some(_) => Action::Forward(value),
+        None => Action::Respond(error_frame(
+            id,
+            INVALID_ARGUMENTS,
+            "invalid_arguments",
+            "resources/read requires a uri",
+        )),
+    }
 }
 
 /// Reproduce the baseline's `tools/call` shape rejections in
@@ -625,6 +653,36 @@ mod tests {
         {
             Action::Forward(_) => {}
             other => panic!("expected forward, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn resources_frames_follow_the_apps_enabling_fix() {
+        // resources/list forwards (params normalized).
+        match classify_str("{\"id\":1,\"method\":\"resources/list\",\"params\":\"x\"}") {
+            Action::Forward(f) => assert_eq!(f["params"], json!({})),
+            other => panic!("expected forward, got {other:?}"),
+        }
+        // A well-shaped resources/read forwards untouched.
+        match classify_str(
+            "{\"id\":2,\"method\":\"resources/read\",\"params\":{\"uri\":\"ui://torogao/census-board\"}}",
+        ) {
+            Action::Forward(_) => {}
+            other => panic!("expected forward, got {other:?}"),
+        }
+        // URI-less / non-string-uri reads are refused at the guard.
+        for frame in [
+            "{\"id\":3,\"method\":\"resources/read\",\"params\":{}}",
+            "{\"id\":4,\"method\":\"resources/read\"}",
+            "{\"id\":5,\"method\":\"resources/read\",\"params\":{\"uri\":7}}",
+        ] {
+            match classify_str(frame) {
+                Action::Respond(f) => {
+                    assert_eq!(f["error"]["code"], INVALID_ARGUMENTS, "{frame}");
+                    assert_eq!(f["error"]["message"], "resources/read requires a uri");
+                }
+                other => panic!("expected respond for {frame}, got {other:?}"),
+            }
         }
     }
 
