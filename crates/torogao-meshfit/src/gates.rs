@@ -180,6 +180,11 @@ pub struct GateRecord {
     /// `measure::proposed_thresholds` rather than values set
     /// from the blockout proof's measured distribution.
     pub thresholds_from_measured_distribution: bool,
+    /// M0 — invariant certificates (B1): every part's
+    /// `meshfit-cert/1` state judged by
+    /// [`crate::cert::judge_certificates`] when certificates
+    /// are carried with the run; `not-run` otherwise.
+    pub m0_certificates: GateEntry,
     /// M1-C — donor ceiling (pre-conform screen), carried
     /// from the run's [`CeilingRecord`] when one is supplied.
     pub m1_ceiling: GateEntry,
@@ -226,6 +231,7 @@ impl GateRecord {
     /// statement, made on purpose.)
     pub fn no_failures(&self) -> bool {
         [
+            &self.m0_certificates,
             &self.m1_ceiling,
             &self.m1_fidelity,
             &self.m2_coverage,
@@ -583,6 +589,7 @@ mod tests {
             artefact_sha256: "control".to_string(),
             correspondence: CorrespondenceProvenance::not_named(),
             thresholds_from_measured_distribution: true,
+            m0_certificates: GateEntry::not_run("control"),
             m1_ceiling: GateEntry::pass("control".to_string(), json!({})),
             m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
             m2_coverage: GateEntry::pass("control".to_string(), json!({})),
@@ -641,6 +648,7 @@ mod tests {
             artefact_sha256: "control".to_string(),
             correspondence: CorrespondenceProvenance::not_named(),
             thresholds_from_measured_distribution: true,
+            m0_certificates: GateEntry::not_run("control"),
             m1_ceiling: GateEntry::pass("control".to_string(), json!({})),
             m1_fidelity: GateEntry::pass("control".to_string(), json!({})),
             m2_coverage,

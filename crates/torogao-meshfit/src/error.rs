@@ -34,6 +34,17 @@ pub enum MeshfitError {
     },
     /// A primitive uses a draw mode other than triangles.
     UnsupportedPrimitiveMode { mode: u64 },
+    /// Certification (B1) refused a part: the named check
+    /// (`topology`, `manifold`, or `self-intersection`) failed,
+    /// so no certificate was issued. A refusal is never a pass
+    /// and never a partial certificate.
+    CertificationRefused {
+        /// The check that refused: "topology" | "manifold" |
+        /// "self-intersection".
+        check: &'static str,
+        /// The measured damage, in plain words.
+        detail: String,
+    },
     /// A Wrap W-5 correspondence/anchor hash does not match the
     /// geometry it was derived from. The transfer refuses.
     CorrespondenceHashMismatch { expected: String, actual: String },
@@ -156,6 +167,9 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::UnsupportedPrimitiveMode { mode } => {
                 write!(f, "primitive mode {mode} is not triangles (4)")
+            }
+            MeshfitError::CertificationRefused { check, detail } => {
+                write!(f, "certification refused ({check}): {detail}")
             }
             MeshfitError::CorrespondenceHashMismatch { expected, actual } => {
                 write!(
