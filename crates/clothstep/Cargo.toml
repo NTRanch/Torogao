@@ -1,0 +1,12 @@
+[package]
+name = "clothstep"
+version = "0.1.0"
+edition.workspace = true
+license = "Apache-2.0"
+description = "Deterministic implicit-Euler cloth step: incremental-potential energies with analytic gradients and a bounded classical minimiser — clean-room implementation."
+
+[dependencies]
+clothcontact = { path = "../clothcontact" }
+
+[lints.clippy]
+all = "warn"
