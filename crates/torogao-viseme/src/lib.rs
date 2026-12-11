@@ -33,9 +33,27 @@
 //! the runtime as the same kind of document. The spike
 //! and adoption record live in
 //! `~/workspace/pyoko-spike-20261203/`.
+//!
+//! Since the ALSP adoption (2026-12-10) the crate
+//! carries a third converter (`alsp`, `torogao-alsp/1`),
+//! adapted from Audio Lip Sync Pro 0.1.3
+//! ("Audio2Blendshapes", MIT © 2024 Nick Fisher /
+//! Avinium): the native WavLM/UNet predictor's raw
+//! 61-channel LiveLink stream — produced at authoring
+//! time by the sibling `torogao-alsp-oracle` crate over
+//! models the estate model gate verified before first
+//! load — converts through the `torogao-alsp-map/1`
+//! table and the reference post-chain (optional
+//! Savitzky–Golay, resample, optional Kalman, optional
+//! spec-derived blink overlay, clip) into the same
+//! 60 Hz track shape. The build record lives in
+//! `~/workspace/gumroad-extraction-decisions-20261209/`.
 
 #![forbid(unsafe_code)]
 
+pub mod alsp;
+pub mod alsp_blink;
+pub mod alsp_map;
 pub mod bake;
 pub mod cue;
 pub mod error;
@@ -43,6 +61,10 @@ pub mod map;
 pub mod pyoko;
 pub mod pyoko_map;
 
+pub use alsp::{
+    AlspConvertReport, AlspConverted, AlspOptions, AlspRaw, BlinkOverlay, convert_alsp, parse_raw,
+};
+pub use alsp_map::AlspMap;
 pub use bake::{BakeReport, BakedTrack, bake};
 pub use cue::{Cue, Shape, parse_cues_json, parse_cues_tsv};
 pub use error::{VisemeError, VisemeResult};
@@ -80,6 +102,19 @@ pub const PYOKO_CONVERTER_ID: &str = "torogao-pyoko/1";
 /// `PYOKO_CONVERTER_ID`; bumped only with a
 /// conversion-law change, deliberately.
 pub const PYOKO_CONVERTER_VERSION: &str = "1.0.0";
+
+/// The ALSP converter's id, recorded in the provenance
+/// of every track it converts (the same named-converter
+/// contract as `CONVERTER_ID`). The `/1` is the
+/// conversion law's version: the raw-document reading,
+/// the post-chain, and the sampling law in `alsp`.
+pub const ALSP_CONVERTER_ID: &str = "torogao-alsp/1";
+
+/// The ALSP converter's version of record, carried
+/// into converted tracks' provenance beside
+/// `ALSP_CONVERTER_ID`; bumped only with a
+/// conversion-law change, deliberately.
+pub const ALSP_CONVERTER_VERSION: &str = "1.0.0";
 
 /// Hex SHA-256 of a byte string — the form provenance
 /// records carry (`source_sha256`).

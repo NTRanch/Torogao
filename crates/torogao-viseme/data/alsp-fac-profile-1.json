@@ -1,0 +1,437 @@
+{
+  "mappings": [
+    {
+      "id": "Fac_Eye_Close",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "EyeBlinkRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_L_Open",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkLeft",
+          "scale": -1.0
+        },
+        {
+          "source": "EyeWideLeft",
+          "scale": 0.12
+        }
+      ],
+      "offset": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_R_Open",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkRight",
+          "scale": -1.0
+        },
+        {
+          "source": "EyeWideRight",
+          "scale": 0.12
+        }
+      ],
+      "offset": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_L_Wink",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkLeft",
+          "scale": 1.0
+        },
+        {
+          "source": "EyeBlinkRight",
+          "scale": -1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_R_Wink",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkRight",
+          "scale": 1.0
+        },
+        {
+          "source": "EyeBlinkLeft",
+          "scale": -1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_HalfClose",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeBlinkLeft",
+          "scale": 0.25
+        },
+        {
+          "source": "EyeBlinkRight",
+          "scale": 0.25
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_Sad",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_Angry",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeSquintLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "EyeSquintRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_MidUp",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeWideLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "EyeWideRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_MidDown",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeLookDownLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "EyeLookDownRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Eye_LowlidUp",
+      "track": "face",
+      "terms": [
+        {
+          "source": "EyeSquintLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "EyeSquintRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Aa",
+      "track": "face",
+      "terms": [
+        {
+          "source": "JawOpen",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Ii",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthStretchLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "MouthStretchRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Uu",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthPucker",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Ee",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthStretchLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "MouthStretchRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_Oo",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthFunnel",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Up",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthSmileLeft",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Up",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthSmileRight",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Down",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthFrownLeft",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Down",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthFrownRight",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_In",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthDimpleLeft",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_In",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthDimpleRight",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_L_Out",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthStretchLeft",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Mth_R_Out",
+      "track": "face",
+      "terms": [
+        {
+          "source": "MouthStretchRight",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Up",
+      "track": "face",
+      "terms": [
+        {
+          "source": "BrowOuterUpLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "BrowOuterUpRight",
+          "scale": 0.5
+        },
+        {
+          "source": "BrowInnerUp",
+          "scale": 0.25
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Down",
+      "track": "face",
+      "terms": [
+        {
+          "source": "BrowDownLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "BrowDownRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Angry",
+      "track": "face",
+      "terms": [
+        {
+          "source": "BrowDownLeft",
+          "scale": 0.5
+        },
+        {
+          "source": "BrowDownRight",
+          "scale": 0.5
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Sad",
+      "track": "face",
+      "terms": [
+        {
+          "source": "BrowInnerUp",
+          "scale": 1.0
+        }
+      ],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "Fac_Ebr_Relax",
+      "track": "face",
+      "terms": [],
+      "offset": 0.0,
+      "min": 0.0,
+      "max": 1.0
+    }
+  ],
+  "couplings": [],
+  "sum_limits": []
+}

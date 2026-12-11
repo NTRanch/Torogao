@@ -169,3 +169,68 @@ The conversion law (normative, in `src/pyoko.rs`):
   blink complement onto eye-open, and so on). The
   profile is data for pyoko's own profile engine; the
   converter never reads it.
+
+## The ALSP converter (`torogao-alsp/1`)
+
+Adopted 2026-12-10 as the estate's third lip-sync
+route, by adaptation of Audio Lip Sync Pro 0.1.3
+("Audio2Blendshapes", MIT © 2024 Nick Fisher /
+Avinium). `alsp-bake` converts a raw predictor
+document — the `torogao-alsp-raw/1` JSON the
+authoring-time oracle crate (`torogao-alsp-oracle`,
+in this workspace) emits from the native worker's
+float32 [T, 61] LiveLink/ARKit stream — into the
+same `torogao-viseme-track/1` document the other
+routes emit:
+
+```
+alsp-oracle <worker-binary> <wav-file> <raw-file>
+alsp-bake <raw-file> <track-file> [--duration <seconds>]
+          [--smoothing <0..1>] [--kalman]
+          [--blink-wav <wav-file>] [--blink-seed <int>]
+          [--blink-report <file>]
+```
+
+The conversion law (normative, in `src/alsp.rs`):
+
+- The raw document is validated totally: format
+  token, native rate 50 or 60 Hz, the 61 channels
+  resolved by name, full frames, finite values.
+  Values are *not* range-checked — the model's own
+  output overshoots [0, 1] slightly, and the [0, 1]
+  law is the post-chain's final clip, exactly as in
+  the reference.
+- The post-chain runs in the reference's order:
+  optional 5-tap Savitzky–Golay smoothing at the
+  native rate (literal weights, default off), linear
+  resampling onto the canonical 60 Hz grid, the
+  optional legacy Kalman filter (default off), the
+  optional synthetic blink overlay, then the clip.
+- Channel weights come from the mapping table
+  `torogao-alsp-map/1` (`data/alsp-map-1.json`,
+  hash-pinned in the test suite): semantic carriage —
+  a single driver at 1.0, a bilateral pair at 0.5 per
+  side onto its bilateral morph. 39 channels have no
+  governed Fac_ home (eye/head rotations, jaw
+  translations, lip roll/shrug/press, cheek and nose
+  articulations, the tongue) and are ledgered in the
+  table with reasons and named in every conversion
+  report. Retargeting judgement lives one layer up,
+  in the ALSP profile `data/alsp-fac-profile-1.json`
+  (all 29 governed channels driven from the ARKit
+  sources); the converter never reads it.
+- The blink overlay is **spec-derived, not
+  oracle-verified**: the trial edition gates it
+  behind the worker's edition check, so it cannot be
+  observed from the oracle. It implements the
+  reference algorithm (log-normal cadence snapped to
+  STFT band-energy peaks, raised-cosine envelopes)
+  with an estate PCG64 — distribution-identical and
+  twin-run deterministic, not stream-identical to
+  numpy's. See `src/alsp_blink.rs`.
+- The ONNX models never enter the repo: they were
+  extracted from the held artefact (SHA-256 verified
+  against its embedded-models manifest) and scanned
+  by the estate model gate (PASS, model-gate v1.5)
+  before first load — inference-only, hash-pinned,
+  never training data.
