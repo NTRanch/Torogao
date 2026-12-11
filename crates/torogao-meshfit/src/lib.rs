@@ -106,6 +106,7 @@ pub mod glb;
 pub mod glb_build;
 pub mod hash;
 pub mod measure;
+pub mod mixamo_ctrl;
 pub mod morphs;
 pub mod photogrammetry;
 pub mod pipeline;
