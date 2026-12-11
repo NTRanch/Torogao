@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 /// One bone of the input deform skeleton, as dumped.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct DumpBone {
     /// Full bone name, prefix included (e.g. `mixamorig:Hips`).
     pub name: String,
@@ -35,7 +35,7 @@ pub struct DumpBone {
 }
 
 /// The dump stage's output document.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct SkeletonDump {
     /// Provenance label of the dumped input.
     pub source: String,

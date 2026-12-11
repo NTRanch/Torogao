@@ -2,6 +2,9 @@
 //! builder (see `torogao_meshfit::mixamo_ctrl`).
 //!
 //! Subcommands:
+//! - `gate --dump D [--out J]`: the normalisation gate verdict
+//!   (conforming / normalised / refused-by-name); writes the
+//!   normalised dump when --out is given.
 //! - `build --dump D --out R [--ik-arms 0|1] [--ik-legs 0|1]`:
 //!   build a rig description from a skeleton dump.
 //! - `verify --dump D --rig R`: structural verification; exit 1 on
@@ -17,6 +20,7 @@ use torogao_meshfit::battery::{BatteryRecord, judge_battery};
 use torogao_meshfit::mixamo_ctrl::{
     BuildOptions, RigDescription, SkeletonDump, build_rig, verify_rig,
 };
+use torogao_meshfit::mixamo_norm::{GateVerdict, gate};
 use torogao_meshfit::skeleton::{AnchorSet, fit_skeleton};
 
 fn arg(args: &[String], key: &str) -> Option<String> {
@@ -32,6 +36,7 @@ fn build(args: &[String]) -> Result<(), String> {
     let out_path = arg(args, "--out").ok_or("build needs --out")?;
     let text = std::fs::read_to_string(&dump_path).map_err(|e| e.to_string())?;
     let dump: SkeletonDump = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let dump = apply_gate(dump)?;
     let opts = BuildOptions {
         ik_arms: flag(args, "--ik-arms"),
         ik_legs: flag(args, "--ik-legs"),
@@ -47,6 +52,62 @@ fn build(args: &[String]) -> Result<(), String> {
         rig.properties.len(),
         rig.deform_adjustments.len()
     );
+    Ok(())
+}
+
+/// Run the normalisation gate (mixamo_norm) over a parsed dump.
+/// Refusal aborts the build with every non-conformity named —
+/// the generator never silently consumes an out-of-convention
+/// skeleton.
+fn apply_gate(dump: SkeletonDump) -> Result<SkeletonDump, String> {
+    let (verdict, normalised) = gate(&dump);
+    match &verdict {
+        GateVerdict::Conforming { notes } => {
+            for n in notes {
+                println!("GATE_NOTE {n}");
+            }
+            println!("GATE CONFORMING");
+            Ok(normalised)
+        }
+        GateVerdict::Normalised { conversions, notes } => {
+            for c in conversions {
+                println!("GATE_CONVERT {c}");
+            }
+            for n in notes {
+                println!("GATE_NOTE {n}");
+            }
+            println!("GATE NORMALISED conversions={}", conversions.len());
+            Ok(normalised)
+        }
+        GateVerdict::Refused { reasons } => {
+            for r in reasons {
+                println!("GATE_REFUSED {r}");
+            }
+            Err(format!(
+                "input refused by the normalisation gate ({} non-conformities)",
+                reasons.len()
+            ))
+        }
+    }
+}
+
+fn gate_cmd(args: &[String]) -> Result<(), String> {
+    let dump_path = arg(args, "--dump").ok_or("gate needs --dump")?;
+    let text = std::fs::read_to_string(&dump_path).map_err(|e| e.to_string())?;
+    let dump: SkeletonDump = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let (verdict, normalised) = gate(&dump);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&verdict).map_err(|e| e.to_string())?
+    );
+    if let GateVerdict::Refused { .. } = verdict {
+        return Err("input refused by the normalisation gate".to_string());
+    }
+    if let Some(out_path) = arg(args, "--out") {
+        let json = serde_json::to_string_pretty(&normalised).map_err(|e| e.to_string())?;
+        std::fs::write(&out_path, json).map_err(|e| e.to_string())?;
+        println!("GATE_DUMP_WRITTEN {out_path}");
+    }
     Ok(())
 }
 
@@ -128,6 +189,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("build") => build(&args),
+        Some("gate") => gate_cmd(&args),
         Some("verify") => verify(&args),
         Some("fit") => fit(&args),
         Some("judge") => judge(&args),
