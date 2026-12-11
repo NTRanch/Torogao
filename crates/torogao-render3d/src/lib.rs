@@ -41,6 +41,11 @@ pub mod compare;
 /// queries.
 #[forbid(unsafe_code)]
 pub mod contactao;
+/// The env-set package route (reconciliation,
+/// 2026-12-10): verified package loading and the
+/// declared survey rig over measured geometry.
+#[forbid(unsafe_code)]
+pub mod envpkg;
 #[forbid(unsafe_code)]
 pub mod envset;
 #[forbid(unsafe_code)]
