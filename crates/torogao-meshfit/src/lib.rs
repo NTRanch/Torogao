@@ -69,6 +69,12 @@
 //! `tools/optcuts/PATCHES.md`) wrapped with the study stage's
 //! validation refusals and per-component invocation.
 //!
+//! **Mesh repair** ([`repair`]): the FillMesh operator set
+//! (hole detection and fill, quad-notch repair, vertex
+//! snapping) re-implemented as deterministic polygon-mesh
+//! operations — the repair execution surface S1's
+//! repair-and-keep disposition delegates to.
+//!
 //! Determinism contract: generator output is frozen and hashed
 //! at S0; every step after the freeze is byte-reproducible,
 //! and [`pipeline::twin_check`] is the standing proof.
@@ -107,6 +113,7 @@ pub mod proc;
 pub mod refine;
 pub mod regions;
 pub mod register;
+pub mod repair;
 pub mod retopo;
 pub mod review;
 pub mod segmentation;
