@@ -16,7 +16,8 @@
 //! - `Refused` — anything else: missing core bones, a hierarchy
 //!   that disagrees with the convention, rest orientations
 //!   outside tolerance, or deform bones outside the convention
-//!   name space. Every non-conformity is named; the builder
+//!   name space that no registered auxiliary pattern class
+//!   admits (below). Every non-conformity is named; the builder
 //!   never sees the input. This is the anti-C2 guarantee: the
 //!   trial's Stylised Female case failed *silently* in the bend
 //!   battery (+78% rest area) because nothing checked the input
@@ -31,6 +32,25 @@
 //! orientation. Rest-orientation tolerance is 20 degrees for the
 //! spine chain and legs, 30 degrees for arms (which may hang
 //! (-Z) or extend along the side axis (+-X) in convention poses).
+//!
+//! Auxiliary pattern classes. A deform bone outside the table
+//! whose name parses under a *registered* pattern-class grammar
+//! (today: `hair`) is an admission candidate, not an automatic
+//! refusal. The gate admits a candidate only when it can prove
+//! from the dump's own parent graph that the candidate sits in a
+//! pure auxiliary subtree: the subtree hangs directly from a
+//! convention bone, contains nothing but same-class deform
+//! candidates, carries no other bone of any kind below it, and
+//! stays within the depth/count bounds. Admitted bones stay in
+//! the normalised dump under their source names and are listed
+//! by name in the verdict's notes. Anything the proof cannot
+//! reach — a mid-chain insertion (a convention bone below an
+//! auxiliary bone), a foreign or missing anchor, a mixed or
+//! impure subtree, a cycle — refuses by name, exactly like an
+//! unregistered family (skirt, cape, tail, ...) still does.
+//! Registering a class is a deliberate scope act of the same kind
+//! as adding a row to the convention table; admission is a proof
+//! the gate performs, not an exception list.
 
 use std::collections::BTreeMap;
 
@@ -78,6 +98,14 @@ fn canonical_table() -> Vec<(String, Option<String>)> {
     add("Neck", Some("Spine2"));
     add("Head", Some("Neck"));
     add("HeadTop_End", Some("Head"));
+    // Eye bones: carried prefix- and parent-exact by genuine
+    // convention exports (the estate's reference rig), absent from
+    // the mechanism's own naming definitions. Admitted as an
+    // orientation-unchecked class, like fingers and feet: an eye's
+    // rest direction is forward (+-Y), ~90 deg off the spine axis,
+    // so no orientation instrument may ever be pointed at them.
+    add("LeftEye", Some("Head"));
+    add("RightEye", Some("Head"));
     for side in ["Left", "Right"] {
         let n = |base: &str| format!("{side}{base}");
         add(&n("Shoulder"), Some("Spine2"));
@@ -106,6 +134,54 @@ fn canonical_table() -> Vec<(String, Option<String>)> {
 /// Core bones whose absence refuses the whole input (the spine
 /// region's requirement, per the spec).
 const CORE: [&str; 4] = ["Hips", "Spine", "Spine1", "Spine2"];
+
+/// Maximum depth of an admitted auxiliary subtree, in edges
+/// below the convention bone it hangs from.
+const AUX_MAX_DEPTH: usize = 8;
+/// Maximum number of auxiliary bones admitted in one dump.
+const AUX_MAX_TOTAL: usize = 64;
+
+/// Whether `name` parses under the hair pattern-class grammar:
+/// `Hair_{Back|Side}_{L|R}_{index}`, where `index` is a plain
+/// decimal integer >= 1 in canonical rendering (no sign, no
+/// leading zeros, no empty or extra segments).
+fn is_hair_name(name: &str) -> bool {
+    let mut parts = name.split('_');
+    if parts.next() != Some("Hair") {
+        return false;
+    }
+    match parts.next() {
+        Some("Back") | Some("Side") => {}
+        _ => return false,
+    }
+    match parts.next() {
+        Some("L") | Some("R") => {}
+        _ => return false,
+    }
+    let index = match parts.next() {
+        Some(s) => s,
+        None => return false,
+    };
+    if parts.next().is_some() {
+        return false;
+    }
+    match index.parse::<u32>() {
+        Ok(n) => n >= 1 && n.to_string() == index,
+        Err(_) => false,
+    }
+}
+
+/// The registered auxiliary pattern classes. A deform bone
+/// outside the convention table whose name parses under a class
+/// grammar is an admission *candidate*; [`gate`] still has to
+/// prove the structural conditions before admitting it.
+fn aux_class_of(name: &str) -> Option<&'static str> {
+    if is_hair_name(name) {
+        Some("hair")
+    } else {
+        None
+    }
+}
 
 fn strip_prefix(name: &str) -> &str {
     name.strip_prefix(PREFIX).unwrap_or(name)
@@ -209,6 +285,7 @@ pub fn gate(dump: &SkeletonDump) -> (GateVerdict, SkeletonDump) {
 
     // --- Names: convert or record a name-space miss. ---
     let mut rename: BTreeMap<String, String> = BTreeMap::new();
+    let mut aux_candidates: BTreeMap<String, &'static str> = BTreeMap::new();
     for bone in &dump.bones {
         match convert_name(&bone.name, &canonical) {
             Some((new, note)) => {
@@ -219,10 +296,15 @@ pub fn gate(dump: &SkeletonDump) -> (GateVerdict, SkeletonDump) {
             }
             None => {
                 if bone.use_deform {
-                    reasons.push(format!(
-                        "deform bone `{}` is outside the Mixamo convention name space",
-                        bone.name
-                    ));
+                    match aux_class_of(&bone.name) {
+                        Some(class) => {
+                            aux_candidates.insert(bone.name.clone(), class);
+                        }
+                        None => reasons.push(format!(
+                            "deform bone `{}` is outside the Mixamo convention name space",
+                            bone.name
+                        )),
+                    }
                 } else {
                     notes.push(format!(
                         "non-deform bone `{}` outside the convention name space (ignored)",
@@ -234,6 +316,114 @@ pub fn gate(dump: &SkeletonDump) -> (GateVerdict, SkeletonDump) {
     }
     if !reasons.is_empty() {
         return (GateVerdict::Refused { reasons }, dump.clone());
+    }
+
+    // --- Auxiliary pattern-class admission. ---
+    // Prove, from the dump's own parent graph, that every
+    // candidate sits in a pure auxiliary subtree: anchored
+    // directly on a convention bone, same-class deform bones
+    // only, nothing else of any kind below it, within the
+    // depth/count bounds. Any candidate the proof cannot reach
+    // (foreign or missing anchor, impure or mixed subtree,
+    // orphan or cycle) refuses by name.
+    let mut admitted: BTreeMap<String, &'static str> = BTreeMap::new();
+    if !aux_candidates.is_empty() {
+        if aux_candidates.len() > AUX_MAX_TOTAL {
+            reasons.push(format!(
+                "auxiliary admission refused: {} candidate bones exceed the bound of {AUX_MAX_TOTAL}",
+                aux_candidates.len()
+            ));
+        } else {
+            // Parent graph over the raw dump, keyed by raw name.
+            let parent_of: BTreeMap<&str, Option<&str>> = dump
+                .bones
+                .iter()
+                .map(|b| (b.name.as_str(), b.parent.as_deref()))
+                .collect();
+            let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+            for bone in &dump.bones {
+                if let Some(p) = &bone.parent {
+                    children
+                        .entry(p.as_str())
+                        .or_default()
+                        .push(bone.name.as_str());
+                }
+            }
+            let mut visited: BTreeMap<&str, &str> = BTreeMap::new(); // node -> its anchor
+            for (root, class) in &aux_candidates {
+                let is_root = !matches!(
+                    parent_of.get(root.as_str()),
+                    Some(Some(p)) if aux_candidates.contains_key(*p)
+                );
+                if !is_root {
+                    continue;
+                }
+                let anchor = match parent_of.get(root.as_str()).copied().flatten() {
+                    Some(a) if rename.contains_key(a) => a,
+                    Some(a) => {
+                        reasons.push(format!(
+                            "auxiliary chain root `{root}` is parented to `{a}`, which is not a convention bone; auxiliary chains must hang directly from a convention bone"
+                        ));
+                        continue;
+                    }
+                    None => {
+                        reasons.push(format!(
+                            "auxiliary chain root `{root}` has no parent; auxiliary chains must hang from a convention bone"
+                        ));
+                        continue;
+                    }
+                };
+                // Walk the subtree (iterative DFS; the depth bound
+                // doubles as the cycle break for root-reachable
+                // loops).
+                let mut stack: Vec<(&str, usize)> = vec![(root.as_str(), 1)];
+                while let Some((node, depth)) = stack.pop() {
+                    if depth > AUX_MAX_DEPTH {
+                        reasons.push(format!(
+                            "auxiliary subtree rooted at `{root}` exceeds the depth bound of {AUX_MAX_DEPTH} edges below its convention anchor"
+                        ));
+                        break;
+                    }
+                    if visited.insert(node, anchor).is_some() {
+                        continue;
+                    }
+                    if let Some(kids) = children.get(node) {
+                        for kid in kids {
+                            match aux_candidates.get(*kid) {
+                                Some(kid_class) if kid_class == class => {
+                                    stack.push((*kid, depth + 1));
+                                }
+                                Some(other) => reasons.push(format!(
+                                    "auxiliary bone `{node}` (pattern class `{class}`) carries `{kid}` of pattern class `{other}`; an auxiliary subtree is a single class"
+                                )),
+                                None => reasons.push(format!(
+                                    "auxiliary bone `{node}` (pattern class `{class}`) carries non-auxiliary bone `{kid}` in its subtree; auxiliary subtrees must be pure"
+                                )),
+                            }
+                        }
+                    }
+                }
+            }
+            for name in aux_candidates.keys() {
+                if !visited.contains_key(name.as_str()) {
+                    reasons.push(format!(
+                        "auxiliary bone `{name}` is not reachable from a convention anchor (orphaned or cyclic parent chain)"
+                    ));
+                }
+            }
+            if reasons.is_empty() {
+                admitted.clone_from(&aux_candidates);
+                for (name, class) in &admitted {
+                    let anchor = visited[name.as_str()];
+                    notes.push(format!(
+                        "auxiliary bone `{name}` admitted (pattern class `{class}`; anchored at `{anchor}`)"
+                    ));
+                }
+            }
+        }
+        if !reasons.is_empty() {
+            return (GateVerdict::Refused { reasons }, dump.clone());
+        }
     }
 
     // Apply renames to names and parent references.
@@ -253,7 +443,11 @@ pub fn gate(dump: &SkeletonDump) -> (GateVerdict, SkeletonDump) {
             b
         })
         .collect();
-    bones.retain(|b| rename.contains_key(&b.name) || canonical.contains_key(strip_prefix(&b.name)));
+    bones.retain(|b| {
+        rename.contains_key(&b.name)
+            || canonical.contains_key(strip_prefix(&b.name))
+            || admitted.contains_key(&b.name)
+    });
     let by_base: BTreeMap<String, &DumpBone> = bones
         .iter()
         .map(|b| (strip_prefix(&b.name).to_string(), b))
@@ -560,5 +754,284 @@ mod tests {
             }
             other => panic!("expected Refused, got {other:?}"),
         }
+    }
+
+    /// Conforming skeleton plus the Neck/Head chain the
+    /// auxiliary chains anchor to.
+    fn with_head() -> SkeletonDump {
+        let mut dump = conforming();
+        dump.bones.push(bone(
+            "mixamorig:Neck",
+            Some("mixamorig:Spine2"),
+            [0.0, 0.0, 1.55],
+            [0.0, 0.0, 1.65],
+        ));
+        dump.bones.push(bone(
+            "mixamorig:Head",
+            Some("mixamorig:Neck"),
+            [0.0, 0.0, 1.65],
+            [0.0, 0.0, 1.8],
+        ));
+        dump
+    }
+
+    /// Prima's hair shape in miniature: a 3-bone `Hair_Back_L`
+    /// chain hanging off Head.
+    fn hair_chain(dump: &mut SkeletonDump) {
+        dump.bones.push(bone(
+            "Hair_Back_L_1",
+            Some("mixamorig:Head"),
+            [0.0, 0.0, 1.8],
+            [0.0, 0.1, 1.75],
+        ));
+        dump.bones.push(bone(
+            "Hair_Back_L_2",
+            Some("Hair_Back_L_1"),
+            [0.0, 0.1, 1.75],
+            [0.0, 0.15, 1.65],
+        ));
+        dump.bones.push(bone(
+            "Hair_Back_L_3",
+            Some("Hair_Back_L_2"),
+            [0.0, 0.15, 1.65],
+            [0.0, 0.2, 1.55],
+        ));
+    }
+
+    #[test]
+    fn hair_chain_is_admitted_listed_and_exported() {
+        let mut dump = with_head();
+        hair_chain(&mut dump);
+        let (verdict, out) = gate(&dump);
+        match &verdict {
+            GateVerdict::Conforming { notes } => {
+                for name in ["Hair_Back_L_1", "Hair_Back_L_2", "Hair_Back_L_3"] {
+                    assert!(
+                        notes
+                            .iter()
+                            .any(|n| n.contains(name) && n.contains("admitted")),
+                        "{notes:?}"
+                    );
+                }
+            }
+            other => panic!("expected Conforming, got {other:?}"),
+        }
+        // Nothing dropped: the hair reaches the builder's dump.
+        assert_eq!(out.bones.len(), dump.bones.len());
+        assert!(out.bones.iter().any(|b| b.name == "Hair_Back_L_3"));
+    }
+
+    #[test]
+    fn eyes_pass_as_convention_bones() {
+        let mut dump = with_head();
+        // Eye rest direction is forward (-Y): 90 deg off +Z, and
+        // no orientation instrument may fire on the class.
+        dump.bones.push(bone(
+            "mixamorig:LeftEye",
+            Some("mixamorig:Head"),
+            [0.05, -0.08, 1.72],
+            [0.05, -0.18, 1.72],
+        ));
+        dump.bones.push(bone(
+            "mixamorig:RightEye",
+            Some("mixamorig:Head"),
+            [-0.05, -0.08, 1.72],
+            [-0.05, -0.18, 1.72],
+        ));
+        let (verdict, out) = gate(&dump);
+        assert!(
+            matches!(verdict, GateVerdict::Conforming { .. }),
+            "{verdict:?}"
+        );
+        assert_eq!(out.bones.len(), dump.bones.len());
+    }
+
+    /// Adversarial: a hair-pattern bone spliced into the spine
+    /// chain (Spine2 -> Hair -> Neck) puts a convention bone
+    /// inside an auxiliary subtree. Refused by name.
+    #[test]
+    fn hair_inserted_mid_chain_is_refused() {
+        let mut dump = with_head();
+        for b in &mut dump.bones {
+            if b.name == "mixamorig:Neck" {
+                b.parent = Some("Hair_Back_L_1".into());
+            }
+        }
+        dump.bones.push(bone(
+            "Hair_Back_L_1",
+            Some("mixamorig:Spine2"),
+            [0.0, 0.0, 1.55],
+            [0.0, 0.05, 1.6],
+        ));
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons
+                        .iter()
+                        .any(|r| r.contains("Hair_Back_L_1") && r.contains("mixamorig:Neck")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    /// Adversarial: the chain hangs from a non-convention bone
+    /// (a non-deform intermediary). The anchor proof fails and
+    /// the root refuses by name.
+    #[test]
+    fn hair_root_on_foreign_bone_is_refused() {
+        let mut dump = with_head();
+        let mut scalp = bone(
+            "scalp",
+            Some("mixamorig:Head"),
+            [0.0, 0.0, 1.8],
+            [0.0, 0.0, 1.85],
+        );
+        scalp.use_deform = false;
+        dump.bones.push(scalp);
+        dump.bones.push(bone(
+            "Hair_Back_L_1",
+            Some("scalp"),
+            [0.0, 0.0, 1.85],
+            [0.0, 0.1, 1.8],
+        ));
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons
+                        .iter()
+                        .any(|r| r.contains("Hair_Back_L_1") && r.contains("not a convention bone")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    /// Adversarial: a parentless hair root is a foreign root —
+    /// auxiliary chains must hang from a convention bone.
+    #[test]
+    fn hair_root_without_parent_is_refused() {
+        let mut dump = with_head();
+        dump.bones.push(bone(
+            "Hair_Back_L_1",
+            None,
+            [0.0, 0.0, 1.8],
+            [0.0, 0.1, 1.75],
+        ));
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons
+                        .iter()
+                        .any(|r| r.contains("Hair_Back_L_1") && r.contains("has no parent")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    /// Adversarial: a weighted non-leaf chain in the hair
+    /// pattern — an extra bone hanging off the chain tip.
+    /// Admitting the chain would silently drop the extra bone
+    /// from the normalised dump, so the gate fails closed and
+    /// refuses by name. Stated behaviour: an auxiliary subtree
+    /// carries NOTHING below its pattern bones.
+    #[test]
+    fn hair_subtree_with_foreign_child_is_refused() {
+        let mut dump = with_head();
+        hair_chain(&mut dump);
+        let mut pin = bone(
+            "hair_pin",
+            Some("Hair_Back_L_3"),
+            [0.0, 0.2, 1.55],
+            [0.0, 0.22, 1.5],
+        );
+        pin.use_deform = false;
+        dump.bones.push(pin);
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons.iter().any(|r| r.contains("hair_pin")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    /// The anti-waiver control: an unregistered auxiliary family
+    /// (skirt chains, same leaf-subtree shape as the hair) still
+    /// refuses by name. Pattern-class admission is a registry,
+    /// not a blanket subtree waiver.
+    #[test]
+    fn unregistered_aux_family_still_refused() {
+        let mut dump = with_head();
+        dump.bones.push(bone(
+            "Skirt_Back_1",
+            Some("mixamorig:Hips"),
+            [0.0, 0.0, 1.0],
+            [0.0, 0.1, 0.8],
+        ));
+        dump.bones.push(bone(
+            "Skirt_Back_2",
+            Some("Skirt_Back_1"),
+            [0.0, 0.1, 0.8],
+            [0.0, 0.15, 0.6],
+        ));
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons.iter().any(|r| r.contains("Skirt_Back_1")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn hair_depth_bound_is_refused() {
+        let mut dump = with_head();
+        let mut parent = "mixamorig:Head".to_string();
+        for i in 1..=10 {
+            let name = format!("Hair_Back_L_{i}");
+            dump.bones
+                .push(bone(&name, Some(&parent), [0.0, 0.0, 1.8], [0.0, 0.1, 1.7]));
+            parent = name;
+        }
+        let (verdict, _) = gate(&dump);
+        match verdict {
+            GateVerdict::Refused { reasons } => {
+                assert!(
+                    reasons.iter().any(|r| r.contains("depth bound")),
+                    "{reasons:?}"
+                );
+            }
+            other => panic!("expected Refused, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn gate_output_is_deterministic_on_aux_input() {
+        let mut dump = with_head();
+        hair_chain(&mut dump);
+        let (v1, out1) = gate(&dump);
+        let (v2, out2) = gate(&dump);
+        assert_eq!(
+            serde_json::to_string(&v1).unwrap(),
+            serde_json::to_string(&v2).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_string(&out1).unwrap(),
+            serde_json::to_string(&out2).unwrap()
+        );
     }
 }
