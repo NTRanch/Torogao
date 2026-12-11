@@ -1,0 +1,18 @@
+[package]
+name = "torogao-expression"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Facial-expression authoring mechanisms re-authored estate-side from the Dayzuke Facial Expression Creator behavioural spec (decompile census of record): blendshape thumbnail masks, the 8x8 gesture matrix (import, mirror autofix, generation), and expression-menu capacity and lock laws over the torogao-expression/1 data model."
+
+[dependencies]
+serde = { workspace = true }
+sha2 = "0.10"
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lib]
+name = "torogao_expression"
+path = "src/lib.rs"
