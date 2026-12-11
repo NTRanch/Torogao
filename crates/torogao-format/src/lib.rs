@@ -57,6 +57,7 @@ pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_events;
 pub mod motion_clip_exposure;
+pub mod motion_clip_inplace;
 pub mod motion_clip_surface;
 pub mod motion_contact;
 pub mod motion_state;
@@ -140,6 +141,9 @@ pub use motion_clip_events::{
     ClipEvent, EVENT_NAME_BYTES_MAX, EVENT_NAMES, census as event_census, events_at,
     events_from_document, events_from_section, events_to_value, free_event_names,
     is_well_known_event_name,
+};
+pub use motion_clip_inplace::{
+    InPlaceOptions, InPlaceReport, InPlaceSpace, InPlaceVariant, in_place_document,
 };
 pub use motion_clip_surface::{
     SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,

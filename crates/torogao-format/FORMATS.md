@@ -456,6 +456,32 @@ below (`torogao-symmetry-table/1`,
 Bounds live in `torogao-format`'s `limits.rs` (the `CLIP_*`
 constants), as everywhere in this crate.
 
+### The in-place conversion (crate surface, 2026-12-10)
+
+Not a format change: a document transform the crate
+performs on `/2` documents, re-authored from the In Placer
+add-on under the run-2 walk's ADAPT ruling
+(`src/motion_clip_inplace.rs`; gate tool
+`src/bin/motion-clip-inplace.rs`). The transform removes
+root motion per axis from the named root joint's
+`translation` channel: the four operators of the original
+(forward, lateral, upward, forward-and-lateral) in its two
+axis conventions (armature-object space; root-bone local
+space). It is specified by evaluated outcomes — each
+removed component is constant at every instant (the keys'
+components are set to the constant and their Hermite
+tangents zeroed — exactly for a zero constant, and within
+Hermite basis rounding of 1e-12 for the pin constant),
+each preserved component evaluates
+bit-identically to the input — and it records itself in
+the op log before re-freezing through the standing freeze,
+so the output is an ordinary frozen `/2` document. The
+one adjustment from the original: its object-space upward
+operator pinned the channel to the playhead frame's value;
+the transform takes that frame as an explicit option
+(default: the range start), there being no playhead in a
+clip pipeline.
+
 ### Golden vectors
 
 Executable form: `torogao-format` `tests/motion_clip_golden.rs`
