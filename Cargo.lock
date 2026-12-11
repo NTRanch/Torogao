@@ -1426,6 +1426,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "clothcontact"
+version = "0.1.0"
+
+[[package]]
+name = "clothstep"
+version = "0.1.0"
+dependencies = [
+ "clothcontact",
+]
+
+[[package]]
 name = "clru"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

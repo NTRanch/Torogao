@@ -1,5 +1,7 @@
 [workspace]
 members = [
+    "crates/clothcontact",
+    "crates/clothstep",
     "crates/deform-approx",
     "crates/lane-gate",
     "crates/posed-envelope3",

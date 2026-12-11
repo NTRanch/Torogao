@@ -1,0 +1,11 @@
+[package]
+name = "clothcontact"
+version = "0.1.0"
+edition.workspace = true
+license = "Apache-2.0"
+description = "Deterministic collision queries, broad phase, and Divide-and-Truncate (DAT) truncation for cloth simulation — clean-room implementation."
+
+[dependencies]
+
+[lints.clippy]
+all = "warn"
