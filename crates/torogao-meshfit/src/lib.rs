@@ -19,6 +19,11 @@
 //!   disposition; agglomerative merging only (the graph-cut
 //!   refinement pass is a named, unimplemented follow-on;
 //!   see the module docs for the known-limit numbers).
+//! - **Semantic selectors** ([`selector`]): named /
+//!   directional / rim / extremal selectors as pure functions
+//!   over mesh geometry and topology, with a parsed string
+//!   form — mesh operations address elements by meaning, not
+//!   by raw index.
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
@@ -103,6 +108,7 @@ pub mod register;
 pub mod retopo;
 pub mod review;
 pub mod segmentation;
+pub mod selector;
 pub mod separate;
 pub mod skeleton;
 pub mod spatial;
