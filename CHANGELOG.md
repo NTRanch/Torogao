@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 2026-12-11
+
+- Fleet shape cure (2026-12-11): root LICENSE replaced with the canonical Apache-2.0 (holder: Nice Thoughts Ranch; was BSD 2-Clause); agent-card invocation now names the /opt install path of record.
+
+
 ## Unreleased
 
 - **visual-evaluator-core: evaluator landing** — the
