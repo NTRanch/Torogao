@@ -1,0 +1,9 @@
+[package]
+name = "torogao-avatar-transfer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Avatar data transfer for Torogao: migrate a configured avatar onto a different base — transform-path hierarchy matching, component copy with source-FBX geometry filtering, blendshape-weight copy by name, reference remapping, animator controller/clip clone-and-remap, and Humanoid-mapping autofix. Estate-original clean-room implementation written against a behavioural specification (avatar-transfer/1 scene model); no third-party code is reproduced."
+
+[dependencies]
