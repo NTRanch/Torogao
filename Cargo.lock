@@ -10089,6 +10089,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-alsp-oracle"
+version = "0.6.0"
+dependencies = [
+ "serde_json",
+ "torogao-viseme",
+]
+
+[[package]]
 name = "torogao-app"
 version = "0.6.0"
 dependencies = [

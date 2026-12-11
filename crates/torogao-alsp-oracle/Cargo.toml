@@ -1,0 +1,15 @@
+[package]
+name = "torogao-alsp-oracle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Authoring-time oracle driver for the ALSP route: runs the Audio Lip Sync Pro native worker (wavlm_blendshape_predictor) over a WAV and emits the torogao-alsp-raw/1 document torogao-viseme's alsp converter consumes. The ONNX models stay outside the repo — extracted from the held artefact, verified by the estate model gate before first load, hash-pinned, inference-only."
+
+[dependencies]
+serde_json = { workspace = true }
+torogao-viseme = { path = "../torogao-viseme" }
+
+[lib]
+name = "torogao_alsp_oracle"
+path = "src/lib.rs"
