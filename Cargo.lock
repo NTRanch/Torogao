@@ -10332,6 +10332,7 @@ version = "0.6.0"
 name = "torogao-meshfit"
 version = "0.6.0"
 dependencies = [
+ "flate2",
  "image",
  "serde",
  "serde_json",

@@ -60,6 +60,13 @@
 //!   deformation (Blender-stage), M4 export census, M5
 //!   twin-run determinism. No gate, no ship.
 //!
+//! - **Unreal-bound export conventions** ([`uecheck`]): the
+//!   deterministic checker for the conventions the estate's
+//!   Unreal exports must satisfy (collision/socket naming and
+//!   binding, ground-pivot, FBX axis frame and unit scale),
+//!   derived from the GamePrep 3D demo files and the Unreal
+//!   Exporter add-on (Owner rulings 2026-12-10).
+//!
 //! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
 //! driven through ComfyUI's API per the Owner's 2026-11-29
 //! ruling), [`frameselect`] (video route 1: frames as view
@@ -138,4 +145,5 @@ pub mod surface;
 pub mod targetset;
 pub mod test_fixtures;
 pub mod transfer;
+pub mod uecheck;
 pub mod unwrap;
