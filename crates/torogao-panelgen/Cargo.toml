@@ -1,0 +1,9 @@
+[package]
+name = "torogao-panelgen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Procedural sci-fi panel generator (torogao-panelgen/1): deterministic panel relief geometry from named parameters + a seed, re-authored estate-side from a censused Geometry Nodes design."
+
+[dependencies]

@@ -38,6 +38,7 @@ members = [
     "crates/torogao-motion-clip",
     "crates/torogao-render3d",
     "crates/torogao-osc",
+    "crates/torogao-panelgen",
     "crates/torogao-paint",
     "crates/torogao-part-assembly",
     "crates/torogao-pen",

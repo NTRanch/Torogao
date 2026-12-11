@@ -10396,6 +10396,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-panelgen"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-part-assembly"
 version = "0.6.0"
 dependencies = [
