@@ -1,0 +1,78 @@
+{
+ "dragon": {
+  "steps": [
+   "FX",
+   "FX+YF+",
+   "FX+YF++-FX-YF+",
+   "FX+YF++-FX-YF++-FX+YF+--FX-YF+",
+   "FX+YF++-FX-YF++-FX+YF+--FX-YF++-FX+YF++-FX-YF+--FX+YF+--FX-YF+",
+   "FX+YF++-FX-YF++-FX+YF+--FX-YF++-FX+YF++-FX-YF+--FX+YF+--FX-YF++-FX+YF++-FX-YF++-FX+YF+--FX-YF+--FX+YF++-FX-YF+--FX+YF+--FX-YF+"
+  ],
+  "cleaned": [
+   "F",
+   "F+F+",
+   "F+F++-F-F+",
+   "F+F++-F-F++-F+F+--F-F+",
+   "F+F++-F-F++-F+F+--F-F++-F+F++-F-F+--F+F+--F-F+",
+   "F+F++-F-F++-F+F+--F-F++-F+F++-F-F+--F+F+--F-F++-F+F++-F-F++-F+F+--F-F+--F+F++-F-F+--F+F+--F-F+"
+  ]
+ },
+ "sierpinski": {
+  "steps": [
+   "FY",
+   "FFXF-FYF-FXF",
+   "FFFYF+FXF+FYFF-FFXF-FYF-FXFF-FFYF+FXF+FYFF",
+   "FFFFXF-FYF-FXFF+FFYF+FXF+FYFF+FFXF-FYF-FXFFF-FFFYF+FXF+FYFF-FFXF-FYF-FXFF-FFYF+FXF+FYFFF-FFFXF-FYF-FXFF+FFYF+FXF+FYFF+FFXF-FYF-FXFFF"
+  ],
+  "cleaned": [
+   "F",
+   "FFF-FF-FF",
+   "FFFF+FF+FFF-FFF-FF-FFF-FFF+FF+FFF",
+   "FFFFF-FF-FFF+FFF+FF+FFF+FFF-FF-FFFF-FFFF+FF+FFF-FFF-FF-FFF-FFF+FF+FFFF-FFFF-FF-FFF+FFF+FF+FFF+FFF-FF-FFFF"
+  ]
+ },
+ "plant2d": {
+  "steps": [
+   "X",
+   "F+[[X]-X]-F[-FX]+X",
+   "FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X",
+   "FFFF+[[FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF[-FFFFFF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X",
+   "FFFFFFFF+[[FFFF+[[FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF[-FFFFFF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF+[[FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF[-FFFFFF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFFFFFF[-FFFFFFFFFFFF+[[FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF[-FFFFFF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FFFF+[[FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]-FFFF[-FFFFFF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X]+FF+[[F+[[X]-X]-F[-FX]+X]-F+[[X]-X]-F[-FX]+X]-FF[-FFF+[[X]-X]-F[-FX]+X]+F+[[X]-X]-F[-FX]+X"
+  ],
+  "cleaned": [
+   "",
+   "F+[[]-]-F[-F]+",
+   "FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+",
+   "FFFF+[[FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF[-FFFFFF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+",
+   "FFFFFFFF+[[FFFF+[[FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF[-FFFFFF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF+[[FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF[-FFFFFF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFFFFFF[-FFFFFFFFFFFF+[[FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF[-FFFFFF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FFFF+[[FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]-FFFF[-FFFFFF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+]+FF+[[F+[[]-]-F[-F]+]-F+[[]-]-F[-F]+]-FF[-FFF+[[]-]-F[-F]+]+F+[[]-]-F[-F]+"
+  ]
+ },
+ "bush": {
+  "steps": [
+   "FFFA",
+   "FFF\"[&FFFA]////[&FFFA]///[&FFFA]",
+   "FFF\"[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]////[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]///[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]",
+   "FFF\"[&FFF\"[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]////[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]///[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]]////[&FFF\"[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]////[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]///[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]]///[&FFF\"[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]////[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]///[&FFF\"[&FFFA]////[&FFFA]///[&FFFA]]]"
+  ],
+  "cleaned": [
+   "FFF",
+   "FFF\"[&FFF]////[&FFF]///[&FFF]",
+   "FFF\"[&FFF\"[&FFF]////[&FFF]///[&FFF]]////[&FFF\"[&FFF]////[&FFF]///[&FFF]]///[&FFF\"[&FFF]////[&FFF]///[&FFF]]",
+   "FFF\"[&FFF\"[&FFF\"[&FFF]////[&FFF]///[&FFF]]////[&FFF\"[&FFF]////[&FFF]///[&FFF]]///[&FFF\"[&FFF]////[&FFF]///[&FFF]]]////[&FFF\"[&FFF\"[&FFF]////[&FFF]///[&FFF]]////[&FFF\"[&FFF]////[&FFF]///[&FFF]]///[&FFF\"[&FFF]////[&FFF]///[&FFF]]]///[&FFF\"[&FFF\"[&FFF]////[&FFF]///[&FFF]]////[&FFF\"[&FFF]////[&FFF]///[&FFF]]///[&FFF\"[&FFF]////[&FFF]///[&FFF]]]"
+  ]
+ },
+ "custom_doc": {
+  "steps": [
+   "X",
+   "F++//F",
+   "F++//F",
+   "F++//F"
+  ],
+  "cleaned": [
+   "",
+   "F++//F",
+   "F++//F",
+   "F++//F"
+  ]
+ }
+}
