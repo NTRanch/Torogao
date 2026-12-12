@@ -24,7 +24,11 @@
 //! block of `part-spec/1` (bone chains, per-vertex weights or
 //! a named reference, texture-page assignment, and the M-6
 //! weight-distribution class under the S-A5 stratum rule;
-//! [`part_spec_skinning`]), likewise shared-core.
+//! [`part_spec_skinning`]), likewise shared-core. And it owns
+//! the deterministic IK stage — closed-form two-bone and
+//! look-at solvers over FK joint positions, with the
+//! rigging skill's pole discipline carried into the runtime
+//! contract ([`ik`]), likewise shared-core.
 //!
 //! Port phase: RP1 brings the container reader and writer,
 //! the payload record layer, the JSON byte form, and the
@@ -42,6 +46,7 @@ pub mod error;
 pub mod facecurves;
 pub mod facestate;
 pub mod fluid_shot;
+pub mod ik;
 pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
@@ -98,6 +103,10 @@ pub use facestate::{
     apply_recipe, bake_line, blink_suppressed, canonical_json, census_from_glb, parse_baked_line,
     parse_line_sequence, parse_panel_census, parse_recipe_table, player_load, player_sample, q6,
     require_valid, value_sha256, verify_table,
+};
+pub use ik::{
+    BEND_PLANE_EPSILON, IkError, IkPoint, IkPose, IkResult, IkStage, IkStatus, LookAtBasis,
+    LookAtChain, LookAtSolution, TwoBoneChain, TwoBoneSolution, solve_look_at, solve_two_bone,
 };
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
 pub use motion_clip::{
