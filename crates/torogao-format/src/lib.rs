@@ -46,6 +46,7 @@ pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
 pub mod model;
+pub mod clip_export;
 pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_events;
