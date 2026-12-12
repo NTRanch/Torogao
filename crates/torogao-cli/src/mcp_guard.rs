@@ -39,9 +39,13 @@
 //!   fleet drops them unexecuted (itemized in the gate report)
 //!
 //! Only `server/discover`, `ping`, `tools/list`,
-//! `resources/list`, and shape-validated `tools/call` /
-//! `resources/read` frames reach the SDK (resources forwarding
-//! is the MCP Apps enabling fix, 2026-12-09). Guard
+//! `resources/list`, `prompts/list`,
+//! `resources/templates/list`, and shape-validated
+//! `tools/call` / `resources/read` frames reach the SDK
+//! (resources forwarding is the MCP Apps enabling fix,
+//! 2026-12-09; the two empty-list methods forward since the
+//! 2026-12-11 cure — the handler answers them with empty
+//! lists instead of the guard's `-32601`). Guard
 //! frames are written only after every earlier forwarded request
 //! has been answered (the WS2-W1 ordering fix, bounded at 5 s):
 //! rmcp dispatches concurrently, so an instantly-answered guard
@@ -256,9 +260,12 @@ fn classify(line: &[u8]) -> Action {
                 .map_or(Value::Null, |v| Value::String(v.to_string()));
             Action::Respond(unsupported_version_frame(id, requested))
         }
-        "server/discover" | "ping" | "tools/list" | "resources/list" => {
-            Action::Forward(normalize_params(value))
-        }
+        "server/discover"
+        | "ping"
+        | "tools/list"
+        | "resources/list"
+        | "prompts/list"
+        | "resources/templates/list" => Action::Forward(normalize_params(value)),
         "resources/read" => classify_read(value, id),
         "tools/call" => classify_call(value, id),
         other => Action::Respond(error_frame(
@@ -604,11 +611,11 @@ mod tests {
 
     #[test]
     fn unknown_methods_are_method_not_found_with_baseline_message() {
-        match classify_str("{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"prompts/list\"}") {
+        match classify_str("{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"prompts/get\"}") {
             Action::Respond(f) => {
                 assert_eq!(f["error"]["code"], METHOD_NOT_FOUND);
                 assert_eq!(f["error"]["data"]["code"], "method_not_found");
-                assert_eq!(f["error"]["message"], "unknown method: prompts/list");
+                assert_eq!(f["error"]["message"], "unknown method: prompts/get");
             }
             other => panic!("expected respond, got {other:?}"),
         }
@@ -693,6 +700,11 @@ mod tests {
             "{\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{}}}",
             "{\"id\":3,\"method\":\"ping\"}",
             "{\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"inspect\",\"arguments\":{},\"_meta\":{}}}",
+            // The empty-list cure (2026-12-11): both list
+            // methods forward to the handler, which answers
+            // with empty lists.
+            "{\"id\":5,\"method\":\"prompts/list\",\"params\":{}}",
+            "{\"id\":6,\"method\":\"resources/templates/list\",\"params\":{}}",
         ] {
             match classify_str(frame) {
                 Action::Forward(_) => {}
