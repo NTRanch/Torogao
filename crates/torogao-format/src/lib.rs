@@ -57,6 +57,7 @@ pub mod motion_clip_eval;
 pub mod motion_clip_events;
 pub mod motion_clip_exposure;
 pub mod motion_clip_surface;
+pub mod motion_state;
 pub mod multiplane;
 pub mod paired_scene;
 pub mod parse_error;
@@ -140,6 +141,17 @@ pub use motion_clip_events::{
 pub use motion_clip_surface::{
     SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,
     surface_to_value,
+};
+pub use motion_state::{
+    ChannelKey as StateChannelKey, ClipRef as StateClipRef, CmpOp as StateCmpOp,
+    Condition as StateCondition, FrameSample as StateFrameSample, Layer as StateLayer,
+    LayerFrame as StateLayerFrame, LayerWeight as StateLayerWeight, MOTION_STATE_FORMAT,
+    MotionSet as StateMotionSet, ParamKind as StateParamKind, Parameter as StateParameter,
+    Script as StateScript, ScriptAction as StateScriptAction, State, StateError, StatePlayer,
+    StateReport, StateResult, StateSet, StateSource, Transition as StateTransition,
+    channel_text as state_channel_text, freeze_state_document, parse_script as parse_state_script,
+    parse_state_set, run_script as run_state_script, trace_digest as state_trace_digest,
+    trace_lines as state_trace_lines, validate_state_document, validate_state_set,
 };
 pub use multiplane::{
     Anchor as MpAnchor, Camera as MpCamera, CameraKey as MpCameraKey, Layer as MpLayer,
