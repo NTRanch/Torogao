@@ -87,3 +87,7 @@ path = "src/bin/lightmap_uv.rs"
 [[bin]]
 name = "render3d-finish"
 path = "src/bin/finish.rs"
+
+[[bin]]
+name = "scene3d-still"
+path = "src/bin/scene3d_still.rs"

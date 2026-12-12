@@ -520,6 +520,19 @@ pub fn census_reception(
     mismatches
 }
 
+/// Zero every local light outside `keep` (all of them
+/// when `keep` is None): local lights are energy sources
+/// like the directionals, so a contribution pass must
+/// exclude non-members or the pass algebra breaks. The
+/// scene-3d/1 extension of the v1 zeroing discipline.
+fn zero_locals_except(scene: &mut PackedScene, keep: Option<u8>) {
+    for light in &mut scene.local_lights {
+        if Some(light.group) != keep {
+            light.energy = 0.0;
+        }
+    }
+}
+
 fn zero_sun(scene: &mut PackedScene) {
     scene.sun[3] = 0.0;
 }
@@ -568,6 +581,15 @@ pub fn group_scene(scene: &PackedScene, group: u8) -> Result<PackedScene, Render
     if scene.fill_group != group {
         zero_fill(&mut out);
     }
+    // Local lights (scene-3d/1): members of the pass's
+    // group keep their energy; every other local is a
+    // non-member source and zeroes. The ambient group
+    // keeps none — ambient is the world colour alone.
+    if group == AMBIENT_GROUP {
+        zero_locals_except(&mut out, None);
+    } else {
+        zero_locals_except(&mut out, Some(group));
+    }
     let clear = if group == AMBIENT_GROUP {
         [scene.world[0], scene.world[1], scene.world[2]]
     } else {
@@ -585,6 +607,9 @@ pub fn group_scene(scene: &PackedScene, group: u8) -> Result<PackedScene, Render
 pub fn solo_scene(scene: &PackedScene, light: SceneLight) -> PackedScene {
     let mut out = scene.clone();
     zero_world(&mut out);
+    // A solo pass isolates one directional; local lights
+    // are not that light, so all of them zero.
+    zero_locals_except(&mut out, None);
     match light {
         SceneLight::Sun => zero_fill(&mut out),
         SceneLight::Fill => zero_sun(&mut out),
@@ -611,6 +636,7 @@ mod tests {
             skin_thickness_map: None,
             bake_set: None,
             albedos: Vec::new(),
+            local_lights: Vec::new(),
             sun: [0.0, 1.0, 0.0, 2.0],
             sun_group: 1,
             fill: [1.0, 0.0, 0.0, 1.0],

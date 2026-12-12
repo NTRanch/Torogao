@@ -106,6 +106,18 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     // defaults, which are never sampled — the gate is
     // what keeps pre-C-3 frames bit-identical).
     vec4 bake0;
+    // Local-light extension (scene-3d/1 Phase 1),
+    // appended after the C-3 bake fields, identically in
+    // vulkan.rs; layout table there. One row per local
+    // light (bound 16): pos = xyz position + w range;
+    // col = rgb colour + w energy; dir = xyz spot travel
+    // direction + w cos(outer); misc = x cos(inner),
+    // y kind (0 point, 1 spot), z group; meta.x = count.
+    vec4 local_pos[16];
+    vec4 local_col[16];
+    vec4 local_dir[16];
+    vec4 local_misc[16];
+    vec4 local_meta;
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -163,6 +175,7 @@ layout(push_constant) uniform Push {
 #include "toon.glsl"
 #include "skinfx.glsl"
 #include "bakeset.glsl"
+#include "locallights.glsl"
 
 layout(location = 0) in vec3 v_albedo;
 layout(location = 1) in vec3 v_normal;
@@ -456,6 +469,41 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
     col += toon_spec(n, v, u.fill.xyz, spec_mask, ts.metal, albedo,
                      spec_exp, prm.spec_tint)
         * u.fill.w * recv_fill * gloss_scale;
+    // Local lights (scene-3d/1): point/spot practicals.
+    // Each contributes its own ramp diffuse + specular,
+    // windowed by distance (and, for spots, cone), and
+    // takes its own group's reception mask — the
+    // per-source algebra the light-group passes rely on.
+    // A scene with no locals (local_meta.x = 0) skips the
+    // loop entirely and renders bit-identical to before.
+    {
+        int local_count = int(u.local_meta.x + 0.5);
+        for (int i = 0; i < LOCAL_LIGHT_MAX; i++) {
+            if (i >= local_count) {
+                break;
+            }
+            vec3 l;
+            float atten;
+            vec3 radiance;
+            float group;
+            if (!local_light_at(i, v_world_pos, l, atten, radiance, group)) {
+                continue;
+            }
+            float recv_local = float((recv_mask >> uint(group + 0.5)) & 1u);
+            float local_u = dot(n, l) * 0.5 + 0.5;
+            if (ts.id == 1) {
+                // Face: the SDF lit value, as with fill.
+                local_u = ramp_u;
+            }
+            vec3 ramp_local = toon_ramp(toon_ramp_tex, local_u, ts.id,
+                                        u.toon0.y);
+            col += albedo * ramp_local * (radiance * atten * ts.ao)
+                * recv_local;
+            col += toon_spec(n, v, l, spec_mask, ts.metal, albedo,
+                             spec_exp, prm.spec_tint)
+                * (radiance * atten) * recv_local * gloss_scale;
+        }
+    }
     if (skin_on) {
         // SSS transmission (V1): light through thin
         // skin toward the viewer. A sun term — it
@@ -624,6 +672,10 @@ void main() {
             u.sun.xyz, u.sun.w, shadow,
             u.fill.xyz, u.fill.w
         );
+        // Local lights (scene-3d/1) on the legacy model:
+        // the same per-light wrap diffuse + GGX terms.
+        linear += shade_locals_legacy(albedo, N, V, push.roughness,
+                                      v_world_pos);
     }
     // Opaque fragments write alpha 1. Overlay fragments
     // (drawn by the blend pipeline, after the opaque

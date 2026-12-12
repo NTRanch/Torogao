@@ -17,6 +17,48 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     mat4 view;
     vec4 toon0; // x: toon enabled, y: warm_cool,
                 // z: outline width, w: rim strength
+    // The full block, declared to the same depth as
+    // character.frag so the local-light rows appended
+    // after bake0 land at their true offsets (the set
+    // path reads only the prefix, the toon fields it
+    // already used, and the local rows). Field comments
+    // mirror character.frag / vulkan.rs.
+    vec4 toon1;
+    vec4 head_forward;
+    vec4 head_right;
+    uvec4 reception[4];
+    vec4 light_groups;
+    vec4 toon2;
+    vec4 toon3;
+    vec4 toon4;
+    vec4 toon5;
+    vec4 toon6;
+    vec4 toon7;
+    vec4 skin0;
+    vec4 skin1;
+    vec4 skin2;
+    vec4 skin3;
+    vec4 skin4;
+    vec4 skin5;
+    vec4 surf0;
+    vec4 surf1;
+    vec4 surf2;
+    vec4 surf3;
+    vec4 surf4;
+    vec4 ao0;
+    vec4 bake0;
+    // Local-light extension (scene-3d/1 Phase 1),
+    // appended after the C-3 bake fields, identically in
+    // vulkan.rs; layout table there. One row per local
+    // light (bound 16): pos = xyz position + w range;
+    // col = rgb colour + w energy; dir = xyz spot travel
+    // direction + w cos(outer); misc = x cos(inner),
+    // y kind (0 point, 1 spot), z group; meta.x = count.
+    vec4 local_pos[16];
+    vec4 local_col[16];
+    vec4 local_dir[16];
+    vec4 local_misc[16];
+    vec4 local_meta;
 } u;
 layout(set = 0, binding = 1) uniform sampler2D shadow_map;
 // The shared ramp (env-set/1): a toon-bound set piece
@@ -25,6 +67,7 @@ layout(set = 0, binding = 3) uniform sampler2D toon_ramp_tex;
 
 #include "shade.glsl"
 #include "toon.glsl"
+#include "locallights.glsl"
 
 layout(location = 0) in vec3 v_albedo;
 layout(location = 1) in vec3 v_normal;
@@ -91,6 +134,31 @@ vec3 shade_toon_set(vec3 albedo, vec3 n, vec3 v, float shadow) {
     col += toon_spec(n, v, u.fill.xyz, ts.spec, ts.metal, albedo,
                      SET_SPEC_EXPONENT, SET_SPEC_TINT)
         * u.fill.w;
+    // Local lights (scene-3d/1): the same ramp model,
+    // per-light distance/cone window. Set pieces carry
+    // no reception class (the v2 table's default, as
+    // with the directional terms above).
+    {
+        int local_count = int(u.local_meta.x + 0.5);
+        for (int i = 0; i < LOCAL_LIGHT_MAX; i++) {
+            if (i >= local_count) {
+                break;
+            }
+            vec3 l;
+            float atten;
+            vec3 radiance;
+            float group;
+            if (!local_light_at(i, v_world_pos, l, atten, radiance, group)) {
+                continue;
+            }
+            float lu = dot(n, l) * 0.5 + 0.5;
+            vec3 lramp = toon_ramp(toon_ramp_tex, lu, ts.id, u.toon0.y);
+            col += albedo * lramp * (radiance * atten * ts.ao);
+            col += toon_spec(n, v, l, ts.spec, ts.metal, albedo,
+                             SET_SPEC_EXPONENT, SET_SPEC_TINT)
+                * (radiance * atten);
+        }
+    }
     float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     col += vec3(fres * (dot(n, u.sun.xyz) * 0.5 + 0.5)
         * u.toon0.w * u.sun.w * shadow * ts.ao);
@@ -111,6 +179,8 @@ void main() {
             u.sun.xyz, u.sun.w, shadow,
             u.fill.xyz, u.fill.w
         );
+        linear += shade_locals_legacy(v_albedo, N, V, v_roughness,
+                                      v_world_pos);
     }
     linear += v_emission.rgb * v_emission.a;
     out_colour = vec4(display_transform(linear), 1.0);

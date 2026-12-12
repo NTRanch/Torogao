@@ -399,6 +399,7 @@ pub fn load_env_scene(bytes: &[u8]) -> Result<EnvScene, RenderError> {
         near: 0.1,
         far: 1000.0,
         pieces,
+        local_lights: Vec::new(),
     };
     Ok(EnvScene {
         scene,

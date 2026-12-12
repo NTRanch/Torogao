@@ -196,6 +196,23 @@ struct Uniforms {
     // hold the spec defaults and no bake term runs, so
     // pre-C-3 frames stay bit-identical).
     bake0: [f32; 4],
+    // Local-light extension (scene-3d/1 Phase 1),
+    // appended after the C-3 bake fields, identically in
+    // character.frag and set.frag; prefix-declaring
+    // shaders stay legal, as with every extension above.
+    // Layout table (one row per local light, bound
+    // MAX_LOCAL_LIGHTS = 16):
+    /// xyz: world position, w: range (m).
+    local_pos: [[f32; 4]; 16],
+    /// rgb: colour, w: energy.
+    local_col: [[f32; 4]; 16],
+    /// xyz: spot travel direction (unit), w: cos(outer).
+    local_dir: [[f32; 4]; 16],
+    /// x: cos(inner), y: kind (0 point, 1 spot),
+    /// z: light group, w: reserved.
+    local_misc: [[f32; 4]; 16],
+    /// x: live local-light count, yzw: reserved.
+    local_meta: [f32; 4],
 }
 
 #[repr(C)]
@@ -507,9 +524,7 @@ impl VulkanBackend {
                     "no Vulkan device matching '{want}' with a \
                      graphics+compute queue was found"
                 ),
-                None => {
-                    "no Vulkan device with a graphics+compute queue was found".to_string()
-                }
+                None => "no Vulkan device with a graphics+compute queue was found".to_string(),
             }));
         };
         let props = unsafe { instance.get_physical_device_properties(physical) };
@@ -547,9 +562,8 @@ impl VulkanBackend {
                 ];
                 let mut v12_features =
                     vk::PhysicalDeviceVulkan12Features::default().buffer_device_address(true);
-                let mut as_features =
-                    vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
-                        .acceleration_structure(true);
+                let mut as_features = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
+                    .acceleration_structure(true);
                 let mut rq_features =
                     vk::PhysicalDeviceRayQueryFeaturesKHR::default().ray_query(true);
                 instance.create_device(
@@ -1521,6 +1535,21 @@ impl RenderBackend for VulkanBackend {
         // parameter block, filled from the one layout
         // table in crate::contactao.
         let ao0 = scene.ao.uniforms();
+        // Local lights (scene-3d/1): the packet array into
+        // the fixed uniform rows; unused rows stay zeroed
+        // (range 0 contributes nothing even if read).
+        let mut local_arrays = (
+            [[0.0_f32; 4]; 16],
+            [[0.0_f32; 4]; 16],
+            [[0.0_f32; 4]; 16],
+            [[0.0_f32; 4]; 16],
+        );
+        for (i, l) in scene.local_lights.iter().take(16).enumerate() {
+            local_arrays.0[i] = [l.position[0], l.position[1], l.position[2], l.range];
+            local_arrays.1[i] = [l.color[0], l.color[1], l.color[2], l.energy];
+            local_arrays.2[i] = [l.direction[0], l.direction[1], l.direction[2], l.outer_cos];
+            local_arrays.3[i] = [l.inner_cos, l.kind as f32, f32::from(l.group), 0.0];
+        }
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1553,6 +1582,11 @@ impl RenderBackend for VulkanBackend {
             surf3,
             surf4,
             ao0,
+            local_pos: local_arrays.0,
+            local_col: local_arrays.1,
+            local_dir: local_arrays.2,
+            local_misc: local_arrays.3,
+            local_meta: [scene.local_lights.len().min(16) as f32, 0.0, 0.0, 0.0],
             // The C-3 bake gate: on exactly when the scene
             // carries a resolved bake-set.
             bake0: [
@@ -2922,16 +2956,19 @@ impl RenderBackend for VulkanBackend {
         let indices: Vec<u32> = (0..verts.len() as u32).collect();
         let vbuf = self.upload_buffer(bytemuck::cast_slice(&verts), as_input)?;
         let ibuf = self.upload_buffer(bytemuck::cast_slice(&indices), as_input)?;
-        let host =
-            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+        let host = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
         let ssbo = vk::BufferUsageFlags::STORAGE_BUFFER;
         let pbuf = self.create_buffer((points.len() * 16) as u64, ssbo, host, true)?;
         let nbuf = self.create_buffer((points.len() * 16) as u64, ssbo, host, true)?;
         let obuf = self.create_buffer((points.len() * 4) as u64, ssbo, host, true)?;
-        let point_rows: Vec<[f32; 4]> =
-            points.iter().map(|(p, _)| [p[0], p[1], p[2], 0.0]).collect();
-        let normal_rows: Vec<[f32; 4]> =
-            points.iter().map(|(_, n)| [n[0], n[1], n[2], 0.0]).collect();
+        let point_rows: Vec<[f32; 4]> = points
+            .iter()
+            .map(|(p, _)| [p[0], p[1], p[2], 0.0])
+            .collect();
+        let normal_rows: Vec<[f32; 4]> = points
+            .iter()
+            .map(|(_, n)| [n[0], n[1], n[2], 0.0])
+            .collect();
         pbuf.write(&point_rows);
         nbuf.write(&normal_rows);
         let geoms = [AoGeom {
@@ -2948,22 +2985,24 @@ impl RenderBackend for VulkanBackend {
             occlusion: obuf.handle,
             count: points.len() as u32,
         }];
-        let result = self.ao_prepare(&geoms, &targets, &[], settings).and_then(|prep| {
-            let recorded = self.submit_and_wait(|cmd| {
-                record_ao(&self.device, cmd, &prep);
+        let result = self
+            .ao_prepare(&geoms, &targets, &[], settings)
+            .and_then(|prep| {
+                let recorded = self.submit_and_wait(|cmd| {
+                    record_ao(&self.device, cmd, &prep);
+                });
+                let out = recorded.map(|()| {
+                    // SAFETY: the submission completed, so
+                    // the occlusion buffer's mapped contents
+                    // are final.
+                    unsafe {
+                        let src = obuf.mapped.expect("occlusion mapped") as *const f32;
+                        std::slice::from_raw_parts(src, points.len()).to_vec()
+                    }
+                });
+                self.cleanup_ao(prep);
+                out
             });
-            let out = recorded.map(|()| {
-                // SAFETY: the submission completed, so
-                // the occlusion buffer's mapped contents
-                // are final.
-                unsafe {
-                    let src = obuf.mapped.expect("occlusion mapped") as *const f32;
-                    std::slice::from_raw_parts(src, points.len()).to_vec()
-                }
-            });
-            self.cleanup_ao(prep);
-            out
-        });
         vbuf.destroy(&self.device);
         ibuf.destroy(&self.device);
         pbuf.destroy(&self.device);
@@ -3114,12 +3153,7 @@ fn record_ao(device: &ash::Device, cmd: vk::CommandBuffer, prep: &AoPrepared) {
         let as_dev = &prep.as_dev;
         if !prep.copies.is_empty() {
             for (src, dst, size) in &prep.copies {
-                device.cmd_copy_buffer(
-                    cmd,
-                    *src,
-                    *dst,
-                    &[vk::BufferCopy::default().size(*size)],
-                );
+                device.cmd_copy_buffer(cmd, *src, *dst, &[vk::BufferCopy::default().size(*size)]);
             }
             let barrier = vk::MemoryBarrier::default()
                 .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
@@ -3270,9 +3304,8 @@ impl VulkanBackend {
         // SHADER_DEVICE_ADDRESS on a device created
         // with bufferDeviceAddress enabled.
         unsafe {
-            self.device.get_buffer_device_address(
-                &vk::BufferDeviceAddressInfo::default().buffer(buffer),
-            )
+            self.device
+                .get_buffer_device_address(&vk::BufferDeviceAddressInfo::default().buffer(buffer))
         }
     }
 
@@ -3651,9 +3684,8 @@ impl VulkanBackend {
                 .dst_binding(0)
                 .descriptor_count(1)
                 .descriptor_type(vk::DescriptorType::ACCELERATION_STRUCTURE_KHR);
-            as_write.p_next =
-                &mut as_info as *mut vk::WriteDescriptorSetAccelerationStructureKHR
-                    as *const std::ffi::c_void;
+            as_write.p_next = &mut as_info as *mut vk::WriteDescriptorSetAccelerationStructureKHR
+                as *const std::ffi::c_void;
             // SAFETY: as_info outlives the update call.
             unsafe { device.update_descriptor_sets(&[as_write], &[]) };
         }
@@ -3698,10 +3730,7 @@ impl VulkanBackend {
             prep.tlas_storage.destroy(device);
             prep.scratch.destroy(device);
             prep.instances.destroy(device);
-            let _ = device.reset_descriptor_pool(
-                prep.pool,
-                vk::DescriptorPoolResetFlags::empty(),
-            );
+            let _ = device.reset_descriptor_pool(prep.pool, vk::DescriptorPoolResetFlags::empty());
         }
     }
 
@@ -3720,8 +3749,7 @@ impl VulkanBackend {
             let mut targets = Vec::new();
             let mut copies = Vec::new();
             for mesh in &scene.meshes {
-                let (Some(ao_pos), Some(ao_idx)) = (&mesh.ao_positions, &mesh.ao_indices)
-                else {
+                let (Some(ao_pos), Some(ao_idx)) = (&mesh.ao_positions, &mesh.ao_indices) else {
                     return Err(be("contact AO: scene mesh lacks AS geometry copies"));
                 };
                 copies.push((
