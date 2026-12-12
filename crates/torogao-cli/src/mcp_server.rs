@@ -35,10 +35,10 @@ use std::sync::Arc;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
-    ExtensionCapabilities, Implementation, InitializeResult, ListResourcesResult, ListToolsResult,
-    MetaObject, PaginatedRequestParams, ProtocolVersion, ReadResourceRequestParams,
-    ReadResourceResponse, ReadResourceResult, ResourceContents, ServerCapabilities, Tool,
-    ToolAnnotations,
+    ExtensionCapabilities, Implementation, InitializeResult, ListPromptsResult,
+    ListResourceTemplatesResult, ListResourcesResult, ListToolsResult, MetaObject,
+    PaginatedRequestParams, ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse,
+    ReadResourceResult, ResourceContents, ServerCapabilities, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -54,6 +54,17 @@ use crate::registry_data::ToolMeta;
 /// other registry failure is a domain `isError` tool result.
 const PROTOCOL_ERROR_CODES: [&str; 3] = ["unknown_tool", "tool_disabled", "invalid_arguments"];
 
+/// The server instructions, wired from the capability
+/// doc's §1 draft (`docs/capabilities.md`): call/skip rules
+/// and the two failure classes, 1,414 chars with a 198-char
+/// first line.
+const INSTRUCTIONS: &str = r#"Call torogao for torogao project work only: inspect and validate before any export or bake, read every refusal code by name, and never expect an export or disabled tool to change a project in place.
+Torogao is the NTRanch character-animation editor's CLI MCP server: one registry of project inspection, validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB mapping, scenes and Playroom sessions, tracking, video timelines, and writer tools over INP/INX projects.
+Start read-only: project-info or inspect, then validate, list-states, list-templates, or pack-info for the governing lane pack. Call an export tool only when the caller names the output path or directory; its writes land only there, and the source project is never modified.
+Skip torogao entirely for work that is not a torogao project, document, or registry artefact; answer from the working tree instead.
+Disabled tools are declared for discovery only: a call returns the protocol error tool_disabled naming its gate, and no retry or alternate spelling lifts it.
+Protocol failures (unknown_tool, invalid_arguments) arrive as JSON-RPC -32602 with the stable code in error.data.code; domain failures arrive as isError text carrying {"error":{"code","message"}}. Read the code by name and stop; never invent a project path, state name, or pack name that a read tool has not returned."#;
+
 /// One registry entry as an rmcp `Tool`: the baseline's
 /// hand-written schema served raw, so the schema delta is zero
 /// by construction.
@@ -68,6 +79,12 @@ fn tool_definition(tool: &ToolMeta) -> Tool {
         Arc::new(schema_map),
     );
     definition.title = Some(tool.title.to_string());
+    // The declared output schema, pinned from the handler's
+    // actual success payload (`output_schemas`); the payload
+    // itself already rides as `structuredContent` on every
+    // success. The one tool with no entry is the disabled
+    // `apply-fixes` — it has no success payload to pin.
+    definition.output_schema = crate::output_schemas::output_schema(tool.name);
     definition.annotations = Some(ToolAnnotations::from_raw(
         None,
         Some(tool.posture == "read-only"),
@@ -153,6 +170,7 @@ impl ServerHandler for CliServer {
         capabilities.extensions = Some(extensions);
         info.capabilities = capabilities;
         info.server_info = server_info;
+        info.instructions = Some(INSTRUCTIONS.to_string());
         info
     }
 
@@ -172,6 +190,27 @@ impl ServerHandler for CliServer {
                 .collect(),
             ..Default::default()
         })
+    }
+
+    /// No prompts are defined: the era-correct answer is an
+    /// empty list, not a protocol error (capability doc §6.5;
+    /// the era guard forwards the method to this handler).
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        Ok(ListPromptsResult::default())
+    }
+
+    /// No resource templates are defined (the one resource is
+    /// a fixed URI): an empty list, as for prompts.
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        Ok(ListResourceTemplatesResult::default())
     }
 
     async fn list_resources(
@@ -262,6 +301,16 @@ mod tests {
                 meta.contains_key("torogao:gate"),
                 tool.posture == "disabled"
             );
+            // Every enabled tool declares the output schema
+            // pinned from its handler's success payload; the
+            // disabled tool has no success payload and declares
+            // none.
+            assert_eq!(
+                definition.output_schema.is_some(),
+                tool.posture != "disabled",
+                "tool '{}' output schema presence",
+                tool.name
+            );
             // The schema is the baseline's own, byte-for-byte as a
             // canonical value.
             let baseline_schema: Value =
@@ -271,6 +320,18 @@ mod tests {
                 baseline_schema
             );
         }
+    }
+
+    #[test]
+    fn instructions_are_wired_from_the_capability_doc() {
+        let info = CliServer.get_info();
+        let text = info.instructions.expect("instructions are set");
+        assert_eq!(text.chars().count(), 1414);
+        assert_eq!(
+            text.lines().next().expect("first line").chars().count(),
+            198
+        );
+        assert!(text.starts_with("Call torogao for torogao project work only:"));
     }
 
     #[test]

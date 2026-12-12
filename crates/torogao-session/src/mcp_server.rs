@@ -49,6 +49,56 @@ impl SessionServer {
     }
 }
 
+/// The server instructions, wired from the capability
+/// doc's §1 draft
+/// (`crates/torogao-session/docs/capabilities.md`): the
+/// token-in-`_meta` rule, read-before-write `base_hash`
+/// discipline, and decide()-deny-is-final, 1,243 chars with
+/// a 212-char first line.
+const INSTRUCTIONS: &str = r#"Use torogao-session only inside a live torogao-app session: read editor_state first, present the session capability token in every request's _meta, and mutate only through session_apply_op with a fresh base_hash.
+Torogao-session is the live editor-state interop surface served in-process by torogao-app (server name torogao-editor-interop): editor_state, scene_hierarchy, selection_context, and param_state read the one live session; play_state and play_control drive its animation player; session_verify replays the op log; session_compile emits the canonical session record.
+Read before you write: take state_hash from editor_state or the discover handle as base_hash, and re-read after any refusal. session_apply_op is the only mutation path - one typed op (param_set, node_set_visible, node_set_transform, selection_set, viewport_set), gated by session auth, base_hash freshness, and the AUTH-D2 decide() gate, whose deny is final.
+Skip this server when no torogao-app session is live; use the torogao CLI server for files on disk instead.
+A refusal is a JSON-RPC -32000 error with data.refusal naming the code (for example TG-SES-STALE or TG-SES-NO-HOST): re-read state on TG-SES-STALE, and stop on a decide() deny - there is no override."#;
+
+/// The declared `outputSchema` for one session tool, pinned
+/// from the payload its `Host::call_tool` arm actually
+/// returns (the same payload `call_tool` already returns as
+/// `structuredContent` on every success — capability doc
+/// §5). `param_state` declares no `required`: its two
+/// return shapes (one named parameter, or all parameters)
+/// share no key.
+fn output_schema_for(name: &str) -> Option<JsonObject> {
+    let value = match name {
+        "editor_state" => {
+            json!({"type": "object", "properties": {"format": {"type": "string"}, "project": {"type": "object"}, "scene": {"type": "string"}, "node_count": {"type": "integer"}, "nodes_by_kind": {"type": "object"}, "selection": {"type": "array"}, "viewport": {"type": "object"}, "params": {"type": "object"}, "genesis_hash": {"type": "string"}, "state_hash": {"type": "string"}, "op_log_len": {"type": "integer"}, "op_log_head": {}}, "required": ["format", "genesis_hash", "state_hash"]})
+        }
+        "scene_hierarchy" => {
+            json!({"type": "object", "properties": {"scene": {"type": "string"}, "nodes": {"type": "array"}}, "required": ["scene", "nodes"]})
+        }
+        "selection_context" => {
+            json!({"type": "object", "properties": {"selection": {"type": "array"}, "state_hash": {"type": "string"}}, "required": ["selection", "state_hash"]})
+        }
+        "param_state" => {
+            json!({"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "number"}, "min": {"type": "number"}, "max": {"type": "number"}, "bindings": {"type": "array"}, "params": {"type": "object"}}})
+        }
+        "play_state" | "play_control" => {
+            json!({"type": "object", "properties": {"playing": {"type": "boolean"}, "paused": {"type": "boolean"}, "stopping": {"type": "boolean"}, "current_animation": {}, "frame": {"type": "integer"}, "hframe": {}, "playhead_step": {"type": "integer"}, "step_count": {"type": "integer"}, "looping": {"type": "boolean"}, "looped": {"type": "boolean"}, "speed": {"type": "number"}, "applied_state": {}, "eval_hash": {}, "player": {"type": "string"}, "state_hash": {"type": "string"}}, "required": ["state_hash"]})
+        }
+        "session_apply_op" => {
+            json!({"type": "object", "properties": {"seq": {"type": "integer"}, "pre": {"type": "string"}, "post": {"type": "string"}, "state_hash": {"type": "string"}, "verdict": {"type": "string"}}, "required": ["seq", "pre", "post", "state_hash", "verdict"]})
+        }
+        "session_verify" => {
+            json!({"type": "object", "properties": {"chain_intact": {"type": "boolean"}, "replayed_hash": {"type": "string"}, "live_hash": {"type": "string"}, "equal": {"type": "boolean"}}, "required": ["replayed_hash", "live_hash", "equal"]})
+        }
+        "session_compile" => {
+            json!({"type": "object", "properties": {"genesis_hash": {"type": "string"}, "final_hash": {"type": "string"}, "ops_applied": {"type": "integer"}, "record": {"type": "string"}}, "required": ["genesis_hash", "final_hash", "record"]})
+        }
+        _ => return None,
+    };
+    value.as_object().cloned()
+}
+
 /// The rmcp tool for a registry entry. As on the CLI surface,
 /// the baseline's registry metadata (`namespace`, `posture`,
 /// and `gate` for gated tools — plain fields in the baseline's
@@ -58,13 +108,31 @@ fn tool_for(def: &ToolDef) -> Tool {
     let schema: JsonObject = def.schema.as_object().cloned().unwrap_or_default();
     let mut tool = Tool::new(def.name, def.description, Arc::new(schema));
     tool.title = Some(def.title.to_string());
+    // Annotation cure (capability doc §3/§6.1): the shared
+    // posture formula degenerates on this surface — no tool
+    // carries the `export` posture, so its idempotent rule
+    // (`posture != export`) is true for everything, including
+    // the one mutation path. Two per-tool overrides state the
+    // true profiles; every other tool keeps the formula.
+    let (read_only, destructive, idempotent) = match def.name {
+        // The only mutation path: an op overwrites live
+        // editor state (destructive), and a repeat with the
+        // same `base_hash` refuses TG-SES-STALE instead of
+        // converging (not idempotent) — F/T/F/F.
+        "session_apply_op" => (false, true, false),
+        // `step` advances the playhead and `play` starts
+        // motion: a repeat is a new effect, not a no-op.
+        "play_control" => (false, false, false),
+        _ => (def.posture == "read-only", false, def.posture != "export"),
+    };
     tool.annotations = Some(ToolAnnotations::from_raw(
         None,
-        Some(def.posture == "read-only"),
-        Some(false),
-        Some(def.posture != "export"),
+        Some(read_only),
+        Some(destructive),
+        Some(idempotent),
         Some(false),
     ));
+    tool.output_schema = output_schema_for(def.name).map(Arc::new);
     let mut meta = Map::new();
     meta.insert("torogao:namespace".to_string(), json!(def.namespace));
     meta.insert("torogao:posture".to_string(), json!(def.posture));
@@ -92,6 +160,7 @@ impl ServerHandler for SessionServer {
         server_info.name = "torogao-editor-interop".to_string();
         server_info.version = "0.1.0".to_string();
         result.server_info = server_info;
+        result.instructions = Some(INSTRUCTIONS.to_string());
         result.meta = Some(MetaObject(meta));
         result
     }
@@ -170,6 +239,13 @@ mod tests {
     fn discover_carries_the_session_handle() {
         let info = server().get_info();
         assert_eq!(info.server_info.name, "torogao-editor-interop");
+        let text = info.instructions.expect("instructions are set");
+        assert_eq!(text.chars().count(), 1243);
+        assert_eq!(
+            text.lines().next().expect("first line").chars().count(),
+            212
+        );
+        assert!(text.starts_with("Use torogao-session only inside a live torogao-app session:"));
         let meta = &info.meta.expect("handle meta").0;
         assert!(
             meta["torogao/session"]
@@ -220,6 +296,28 @@ mod tests {
             let meta = &tool.meta.as_ref().expect("tool meta").0;
             assert_eq!(meta["torogao:namespace"], json!(def.namespace));
             assert_eq!(meta["torogao:posture"], json!(def.posture));
+            // Every tool declares the output schema pinned
+            // from its handler payload.
+            assert!(
+                tool.output_schema.is_some(),
+                "tool '{}' declares an output schema",
+                def.name
+            );
+            // The annotation cure: the two overridden profiles,
+            // stated exactly.
+            let ann = tool.annotations.as_ref().expect("annotations");
+            match def.name {
+                "session_apply_op" => {
+                    assert_eq!(ann.read_only_hint, Some(false));
+                    assert_eq!(ann.destructive_hint, Some(true));
+                    assert_eq!(ann.idempotent_hint, Some(false));
+                    assert_eq!(ann.open_world_hint, Some(false));
+                }
+                "play_control" => {
+                    assert_eq!(ann.idempotent_hint, Some(false));
+                }
+                _ => {}
+            }
         }
     }
 }

@@ -35,6 +35,7 @@ pub mod mcp;
 pub mod mcp_app;
 pub mod mcp_guard;
 pub mod mcp_server;
+pub mod output_schemas;
 pub mod packs;
 pub mod paths;
 pub mod playroom;

@@ -48,6 +48,17 @@ use rmcp::transport::async_rw::AsyncRwTransport;
 use rmcp::{RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Map, Value};
 
+/// The server instructions, replacing the 244-char
+/// description-only string with the capability doc's §1
+/// draft (`crates/torogao-actor-mcp/docs/capabilities.md`):
+/// call/skip rules plus failure behaviour, 1,330 chars with
+/// a 207-char first line.
+const INSTRUCTIONS: &str = r#"Call actor-mcp only to inspect an actor-snapshot/1 document you already hold: every tool is a pure read over that document, the server keeps no state, and actor_dry_run never mutates the machine it inspects.
+Actor-mcp is the stateless inspection surface for the actor-machine: actor_snapshot validates and canonicalises a snapshot with its state hash; actor_current, actor_history, and actor_pending read the machine's current state, history stack, and pending requests with their guard verdicts; actor_evaluate gives the full guard evaluation of one change request; actor_strategy reports the strategy assignment and, with a probe hit, the branch evaluation and counterfactual.
+Pass the snapshot document whole on every call - there is no session, handle, or server-side copy to refer back to. actor_evaluate and actor_dry_run also take the change request object {target, mode, reason}.
+Skip actor-mcp for anything that is not an actor-snapshot/1 document or a change request against one; it authors nothing and stores nothing.
+Typed refusals return as isError text results carrying the inspection core's message - the same text the actor-inspect CLI prints. An unknown tool name is the only protocol error (method not found). Read a refusal by name and stop; never fabricate a snapshot, request, or probe to make a call succeed."#;
+
 /// Freshness hint for cacheable modern results (the tool catalog
 /// is a compile-time constant).
 const CACHE_TTL_MS: u64 = 3_600_000;
@@ -145,6 +156,11 @@ fn actor_tools() -> Vec<Tool> {
             let schema: Map<String, Value> =
                 serde_json::from_str(schema_json).expect("catalog schemas are valid JSON");
             let mut wire = Tool::new(*name, *summary, Arc::new(schema));
+            // The declared output schema, pinned from the
+            // inspection core's document for this tool (the
+            // same document `ok_result` already returns as
+            // `structuredContent` on every success).
+            wire.output_schema = Some(Arc::new(output_schema_for(name)));
             wire.annotations = Some(
                 ToolAnnotations::new()
                     .read_only(true)
@@ -155,6 +171,44 @@ fn actor_tools() -> Vec<Tool> {
             wire
         })
         .collect()
+}
+
+/// The declared `outputSchema` for one tool, pinned from
+/// the inspection core's document builder for that tool
+/// (`snapshot_doc`, `current_doc`, and siblings in
+/// `actor_machine::inspect`): every document carries its
+/// `format` tag and the machine's `state_hash` (the dry-run
+/// document names it `source_state_hash` and adds the fork's
+/// outcome).
+fn output_schema_for(name: &str) -> Map<String, Value> {
+    let value = match name {
+        "actor_snapshot" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "frame": {"type": "integer"}, "current": {"type": "object"}, "history": {"type": "array"}, "queue": {"type": "array"}, "trace": {"type": "array"}, "strategies": {}, "state_hash": {"type": "string"}}, "required": ["format", "state_hash"]})
+        }
+        "actor_current" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "frame": {"type": "integer"}, "state": {"type": "object"}, "expiry": {}, "state_hash": {"type": "string"}}, "required": ["format", "frame", "state", "expiry", "state_hash"]})
+        }
+        "actor_history" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "frame": {"type": "integer"}, "depth": {"type": "integer"}, "stack": {"type": "array"}, "state_hash": {"type": "string"}}, "required": ["format", "frame", "depth", "stack", "state_hash"]})
+        }
+        "actor_pending" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "frame": {"type": "integer"}, "count": {"type": "integer"}, "pending": {"type": "array"}, "state_hash": {"type": "string"}}, "required": ["format", "frame", "count", "pending", "state_hash"]})
+        }
+        "actor_evaluate" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "request": {"type": "object"}, "verdict": {"type": "string"}, "blocked_by": {}, "guards": {"type": "array"}, "effect": {}, "state_hash": {"type": "string"}}, "required": ["format", "request", "verdict", "guards", "state_hash"]})
+        }
+        "actor_dry_run" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "request": {"type": "object"}, "evaluation": {"type": "object"}, "outcome": {"type": "object"}, "source_state_hash": {"type": "string"}}, "required": ["format", "request", "evaluation", "outcome", "source_state_hash"]})
+        }
+        "actor_strategy" => {
+            serde_json::json!({"type": "object", "properties": {"format": {"type": "string"}, "assignment": {}, "current_state": {"type": "object"}, "probe": {}, "state_hash": {"type": "string"}}, "required": ["format", "assignment", "current_state", "probe", "state_hash"]})
+        }
+        _ => unreachable!("the catalog names seven tools"),
+    };
+    value
+        .as_object()
+        .expect("output schemas are objects")
+        .clone()
 }
 
 /// The `_meta` every modern result carries: this server's identity.
@@ -212,13 +266,7 @@ impl ServerHandler for ActorHandler {
     fn get_info(&self) -> RmcpServerConfig {
         RmcpServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("actor-mcp", env!("CARGO_PKG_VERSION")))
-            .with_instructions(
-                "actor-machine inspection surface: read-only queries over \
-                 actor-snapshot/1 documents — snapshot, current, history, \
-                 pending, guard evaluation, dry-run, strategy. Pure \
-                 functions over the supplied document; typed refusals \
-                 return as isError results.",
-            )
+            .with_instructions(INSTRUCTIONS)
     }
 
     async fn discover(
@@ -330,6 +378,44 @@ fn serve_stdio() -> Result<(), String> {
             Err(e) => Err(format!("serve: {e}")),
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instructions_carry_the_call_and_skip_rules() {
+        assert_eq!(INSTRUCTIONS.chars().count(), 1330);
+        assert_eq!(
+            INSTRUCTIONS
+                .lines()
+                .next()
+                .expect("first line")
+                .chars()
+                .count(),
+            207
+        );
+        assert!(INSTRUCTIONS.starts_with("Call actor-mcp only to inspect"));
+    }
+
+    #[test]
+    fn every_tool_declares_its_pinned_output_schema() {
+        let tools = actor_tools();
+        assert_eq!(tools.len(), 7);
+        for tool in &tools {
+            let schema = tool.output_schema.as_ref().expect("output schema declared");
+            assert_eq!(schema["type"], serde_json::json!("object"));
+            assert!(
+                schema["properties"]
+                    .as_object()
+                    .expect("properties")
+                    .contains_key("format"),
+                "tool '{}' schema names its document format",
+                tool.name
+            );
+        }
+    }
 }
 
 fn main() -> ExitCode {
