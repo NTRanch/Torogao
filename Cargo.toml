@@ -56,6 +56,7 @@ members = [
     "crates/torogao-spine-compositor",
     "crates/torogao-strip",
     "crates/torogao-struct",
+    "crates/torogao-terrain",
     "crates/torogao-toolbench",
     "crates/torogao-tui",
     "crates/torogao-tui-bakeoff-core",

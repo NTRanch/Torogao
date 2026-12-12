@@ -107,3 +107,8 @@ Note (2026-11-01): the tree's version was corrected from 1.0.0 to 0.4.0 (see the
 - [x] R-714 Port-back landed: build_up (fathom RE 8245833 envelope + quartermaster drill gates)
   - verify: cargo test -p torogao-jam-laws build_up
   - evidence: 1 verify commands, all exit 0 at 2026-10-31T12:12:17Z
+
+## Phase 8 — Terrain (torogao-terrain)
+- [ ] R-801 Heightfield terrain crate landed: region data model (torogao-terrain/1), CPU-baked LOD meshing with skirts and a bitwise seam checker, seeded scatter to frozen terrain-instance-list/1 (clean-room adaptation of Terrain3D's design; lane record: terrain3d-adaptation-20261212)
+  - verify: cargo test -p torogao-terrain
+  - evidence:

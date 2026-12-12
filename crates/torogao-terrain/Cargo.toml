@@ -1,0 +1,13 @@
+[package]
+name = "torogao-terrain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room heightfield terrain for the torogao shared core: region-based height/control data (torogao-terrain/1), a deterministic pure-function LOD mesher with skirts and seam checking, and seeded foliage instancing to frozen transform lists (terrain-instance-list/1). Mechanisms adapted from Terrain3D (MIT); no studied code is reproduced."
+
+[lib]
+name = "torogao_terrain"
+path = "src/lib.rs"
+
+[dependencies]
