@@ -122,7 +122,7 @@
 "instructions": "Use torogao-session only inside a live torogao-app session: read editor_state first, present the session capability token in every request's _meta, and mutate only through session_apply_op with a fresh base_hash.\nTorogao-session is the live editor-state interop surface served in-process by torogao-app (server name torogao-editor-interop): editor_state, scene_hierarchy, selection_context, and param_state read the one live session; play_state and play_control drive its animation player; session_verify replays the op log; session_compile emits the canonical session record.\nRead before you write: take state_hash from editor_state or the discover handle as base_hash, and re-read after any refusal. session_apply_op is the only mutation path - one typed op (param_set, node_set_visible, node_set_transform, selection_set, viewport_set), gated by session auth, base_hash freshness, and the AUTH-D2 decide() gate, whose deny is final.\nSkip this server when no torogao-app session is live; use the torogao CLI server for files on disk instead.\nA refusal is a JSON-RPC -32000 error with data.refusal naming the code (for example TG-SES-STALE or TG-SES-NO-HOST): re-read state on TG-SES-STALE, and stop on a decide() deny - there is no override."
 ```
 
-- **Draft status: DRAFT ONLY** — the string above is a recommendation in this doc; it is not set in `get_info` and no server code changes here.
+- **Draft status: WIRED 2026-12-11** — the string above is set verbatim in `get_info` (`INSTRUCTIONS` in `crates/torogao-session/src/mcp_server.rs`) on branch `pax/torogao-mcp-features-20261211` (NSFW MCP feature wave); a unit test pins both counts. Not yet on `main`.
 
 ## 2. Capability declarations
 
@@ -334,6 +334,7 @@
   - That is a stronger machine shape than an `isError` text result, and correctly so for a gated mutation surface.
 - **Recommendation:** declare `outputSchema` — the emission already exists; the declaration is what lets clients validate and consume the payload as data.
 - **Cite:** [MCP — Tools (`outputSchema` / `structuredContent`)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** `outputSchema` is now declared for **all 9 tools** (`output_schema_for` in `crates/torogao-session/src/mcp_server.rs`), pinned from the actual `Host::call_tool` payload constructions in `crates/torogao-session/src/host.rs` — which correct the sketches below where they differ: `editor_state`'s `scene` is the scene *name string* (plus `node_count`, `nodes_by_kind`, `selection`, `op_log_len`, `op_log_head`); `session_verify` also carries `chain_intact`; `session_compile` returns `{genesis_hash, final_hash, ops_applied, record}` (not `out_dir`/`state_hash`); `session_apply_op` returns `{seq, pre, post, state_hash, verdict}` (not `pre_hash`/`post_hash`). `param_state` declares no `required` — its named and all-parameters shapes share no key.
 
 - **Candidate 1 — editor_state** (the snapshot every session starts and re-reads)
   - State format `torogao-editor-state/1` (`STATE_FORMAT` in `crates/torogao-session/src/state.rs`).
@@ -373,6 +374,8 @@
   - No schema work is needed or wanted on that path.
 
 ## 6. Gaps summary — the backlog this doc creates, ordered by value
+
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** gaps 1–3 below are **implemented on the branch** — per-tool annotation overrides in `tool_for` (`session_apply_op` now F/T/F/F, `play_control` idempotent F; every other tool keeps the posture formula), the §1 instructions wired in `get_info`, and `outputSchema` declared for all 9 tools (§5 update). Gap 4 (no live probe surface) remains, unchanged — it is an observability gap, not a behaviour gap. Nothing else is outstanding from this doc.
 
 - **1. The posture formula annotates the one mutation path as idempotent — and as the surface's only write, it is the hint a client will act on.**
   - `session_apply_op` carries idempotent T (a repeat refuses TG-SES-STALE, it does not converge) and destructive F (an op overwrites live editor state).

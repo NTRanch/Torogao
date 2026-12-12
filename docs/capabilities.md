@@ -123,7 +123,7 @@
 "instructions": "Call torogao for torogao project work only: inspect and validate before any export or bake, read every refusal code by name, and never expect an export or disabled tool to change a project in place.\nTorogao is the NTRanch character-animation editor's CLI MCP server: one registry of project inspection, validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB mapping, scenes and Playroom sessions, tracking, video timelines, and writer tools over INP/INX projects.\nStart read-only: project-info or inspect, then validate, list-states, list-templates, or pack-info for the governing lane pack. Call an export tool only when the caller names the output path or directory; its writes land only there, and the source project is never modified.\nSkip torogao entirely for work that is not a torogao project, document, or registry artefact; answer from the working tree instead.\nDisabled tools are declared for discovery only: a call returns the protocol error tool_disabled naming its gate, and no retry or alternate spelling lifts it.\nProtocol failures (unknown_tool, invalid_arguments) arrive as JSON-RPC -32602 with the stable code in error.data.code; domain failures arrive as isError text carrying {\"error\":{\"code\",\"message\"}}. Read the code by name and stop; never invent a project path, state name, or pack name that a read tool has not returned."
 ```
 
-- **Draft status: DRAFT ONLY** — the string above is a recommendation in this doc; it is not set in `get_info` and no server code changes here.
+- **Draft status: WIRED 2026-12-11** — the string above is set verbatim in `get_info` (`INSTRUCTIONS` in `crates/torogao-cli/src/mcp_server.rs`) on branch `pax/torogao-mcp-features-20261211` (NSFW MCP feature wave); a unit test pins both counts. Not yet on `main` or in the installed `/opt` build.
 
 ## 2. Capability declarations
 
@@ -426,6 +426,7 @@
 - **The finding inverts the usual gap:**
   - Every successful tool call already returns `structuredContent`.
   - None of the 76 tools declares an `outputSchema`.
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** `outputSchema` is now declared for **75 of 76** tools (`crates/torogao-cli/src/output_schemas.rs`, wired in `tool_definition`). Each schema is pinned from the handler's actual `ToolResult::ok` payload construction — keys and value types from `handlers` / `families` / the per-family modules — which corrects three of this section's sketches against the actual returns: `validate` also carries `file`; the `*-define` acceptance payload is `{definition, format, valid, name, …summary}` (not `definition` alone); `segment_manifest_freeze` returns `{canonical, canonical_sha256, document, freeze_hash}`. The one tool with no schema is `apply-fixes`: it is disabled, so no success payload exists to pin. Schemas declare the always-emitted keys as `required` and never set `additionalProperties: false` (several payloads add situational keys, e.g. `code` on a findings-bearing `expression-check`).
 - **In source:** `call_tool` in `crates/torogao-cli/src/mcp_server.rs` sets `structured_content = Some(result.payload)` on every success, alongside the canonical d-JSON text content.
   - Domain failures stay `isError` results carrying `{"error":{"code","message"}}` as text, with no structured content — by design, and correctly so.
   - Protocol failures (`unknown_tool`, `tool_disabled`, `invalid_arguments`) are JSON-RPC `-32602` errors with the stable code in `error.data.code`.
@@ -479,6 +480,8 @@
 
 ## 6. Gaps summary — the backlog this doc creates, ordered by value
 
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** gaps 2, 4, and 5 below are **implemented on the branch** (instructions wired, §1; `outputSchema` on 75/76, §5; `prompts/list` + `resources/templates/list` answer empty lists — the cure sits in the era guard's forward list in `crates/torogao-cli/src/mcp_guard.rs` plus explicit empty-list handlers in `mcp_server.rs`). Gap 1 (the count drift) is **carried, not cured** — it is an Owner landing act, outside this lane's scope; note the branch's source registry already carries all 76 names, so the source count on current `main` reads 76, not 64 — the card prose (57) and the card's lineage remain the stale surfaces. Gap 3 (the two annotation exceptions) is **carried by task ruling**: this lane was instructed not to churn the CLI surface's annotations; the recommendation below stands for a later lane. Remaining, re-ranked: (1) the count drift / card regeneration; (2) gap 3's per-tool annotation overrides.
+
 - **1. Card-vs-registry-vs-source tool-count drift: 57 / 76 / 64.**
   - The agent card's prose says 57 tools; the card's own invocation list and the live `tools/list` both carry 76; `main` source carries 64.
   - The 12 live-only tools (eight interaction `*-define` faces, two battle tools, two conversation-graph tools) and the Apps board + UI extension are served by the installed build but are not reproducible from `main` — a rebuild from `main` silently drops them while the card keeps advertising them.
@@ -499,3 +502,134 @@
   - The capability declarations (tools, resources, the UI extension)
   - The remaining 74 tools' annotations
   - The absence of completions and prompts
+
+---
+
+## 7. Scene runtime — scene-3d/1 (Phase 1, landed 2026-12-11 on `pax/scene3d-runtime-20261211`)
+
+This section documents a library surface, not an MCP tool: the
+3D scene runtime in `crates/torogao-render3d` (programme record:
+`cleanroom-3d-capability-20261211/RECORD.md`, Phase 1). It is
+recorded here because this doc is the repo's capability doc of
+record; the sections above govern the MCP server.
+
+- **The format — `scene-3d/1`** (`src/scene3d.rs`,
+  `SCENE3D_FORMAT`): one fail-closed JSON document
+  (`deny_unknown_fields` throughout, the env-set/1 idiom)
+  describing a hierarchy of nodes. Each node carries `id`,
+  optional `parent`, and a local TRS (`position`,
+  `rotation_deg` XYZ euler, `scale`; glTF space, metres);
+  world matrices compose through every ancestor. Node kinds:
+  - `piece` — a set piece: a procedural primitive
+    (`box|cylinder|sphere|torus`, the arc's builders) with a
+    material and an optional toon binding, **or** a `glb`
+    reference whose meshes become set pieces under the
+    node's world transform.
+  - `character` — a cast GLB plus a pose source:
+    `{"kind": "rest"}` (the named static pose — the GLB's
+    own rest pose) or `{"kind": "clip", "clip", "skeleton",
+    "channels", "frame"}` (a torogao-motion-clip/1
+    reference, bound and evaluated by the existing pose
+    layer). The node's world transform is the staging act:
+    it composes into the joint matrices.
+  - `light` — `directional` with `role: sun|fill` (exactly
+    one sun required, one fill at most) or a local
+    `point`/`spot` practical with colour, energy, `range`,
+    and for spots `inner_deg`/`outer_deg` plus an optional
+    `look_at` node. At most 16 locals (the packet bound).
+  - `camera` — named; either world-space `eye`/`target`/`up`
+    or a transform camera (eye at the node, looking down
+    its local −Z), with an optional lens (`fov_y_deg` or
+    explicit tangents). The document names its
+    `active_camera`; every camera is recorded by name.
+  - `anchor` — a named empty: the staging-marker mechanism
+    (camera marks, character pins, spot targets,
+    lighting-group roots). The document's `lighting_group`
+    names one.
+  - The loader refuses, by name and never by panic:
+    duplicate ids, unknown kinds, unknown parents, parent
+    cycles, a missing/unknown active camera, a missing or
+    duplicated sun, out-of-range light parameters
+    (energy, range, cone angles, group), more than 16
+    locals, a second character, degenerate cameras, and
+    missing asset files (typed `Io`).
+- **The build**: the loader EXTENDS `ArcScene` rather than
+  replacing it — pieces land in `ArcScene::pieces` with
+  composed world matrices, locals in the new
+  `ArcScene::local_lights`, and env-set/1 documents keep
+  loading unchanged (back-compat test in the scene3d
+  suite). `Scene3d::pack()` crosses the existing backend
+  packet boundary (`PackedScene::local_lights` is the new
+  packet field); `StagedCharacter` carries the staged
+  model's draw data.
+- **Interior lights in the render path**: point + spot
+  lights travel through the packet boundary into a
+  fixed-size uniform array (appended after the C-3 bake
+  fields in the shared uniform block; layout table in
+  `backend/vulkan.rs`) and shade in both fragment paths —
+  the toon model (per-light ramp diffuse + specular,
+  per-light light-group reception) and the legacy R5 model
+  — via the shared `shaders/locallights.glsl` chunk.
+  Distance window `(1 − d/range)²`, zero at the range;
+  spot cone smoothstep between the inner and outer angles;
+  **no shadows for point/spot** (the sun keeps the one
+  shadow map). The CPU mirror of both windows is
+  `setscene::local_light_factor`, unit-tested against the
+  stated formulas. Light-group contribution passes zero
+  non-member locals (`lightgroups::group_scene` /
+  `solo_scene`), preserving the pass algebra. A scene with
+  no locals renders **bit-identical** to before the
+  extension (witnessed: the fixture with its locals zeroed
+  reproduces the pre-extension frame hash exactly).
+- **The bin — `scene3d-still`** (env-still's shape):
+  `scene3d-still --scene DOC --out DIR [--fixture DIR]`
+  renders the composed scene TWICE and asserts byte-
+  identical SHA-256 readbacks (the D-1397 twin-run
+  witness); `--fixture` attaches a toon fixture manifest
+  for the character, as in env-still. The cast bins and
+  the alone-under-plate-rig pattern are unchanged.
+- **The by-hand surface for Phase 1 is the document
+  itself**: a scene is authored by writing the JSON — the
+  committed fixture
+  `crates/torogao-render3d/tests/fixtures/scene3d/lounge.scene3d.json`
+  (an interior room: floor/ceiling/walls, couch, table,
+  lamp, emissive screen; Prima staged at a `stage_mark`
+  anchor in rest pose; a warm point practical at the lamp,
+  a cool spot key aimed at the mark, the directional pair;
+  two named cameras) is the worked example.
+- **Gates** (2026-12-11, primo, NVIDIA RTX A6000):
+  - Battery: torogao-render3d lib **155/0** (baseline
+    142/0 + 13 new scene3d tests, split validation /
+    adversarial), torogao-scene-systems **13/0**,
+    torogao-motion-clip **54/0**; the full render3d suite
+    (all targets) green; `tests/scene3d_proving.rs` loads
+    and censuses the fixture in the normal battery.
+  - Proof frame: `docs/render3d/scene3d/scene3d.png`
+    (finished class), rendered by `scene3d-still` from the
+    fixture — twin-run readback SHA-256
+    `2e0abf10dbf806a263de8d6207430859f28f32af01b8842db302f256b06b0fb0`,
+    identical across both renders; the same twin assertion
+    is the ignored GPU test in `scene3d_proving.rs`
+    (run explicitly, like proving.rs).
+  - clippy: no warnings in any file this landing touched;
+    the crate carries 11 pre-existing warnings at base
+    under the current toolchain (h264.rs, finish.rs,
+    aobake.rs, backend/video.rs, backend/vulkan.rs:547,
+    bin/ao_trial.rs) — unchanged, not this landing's.
+    rustfmt: clean on every touched file (the crate is not
+    whole-crate fmt-clean at base; unrelated files were
+    left byte-identical).
+- **Phase-2 remainder (honest list, all UNPROVEN until a
+  trial consumes them)**: camera direction (paths, cuts,
+  follow evaluated by the renderer); GLB environment
+  assets as a *library* convention (Phase 1 loads GLB set
+  pieces, but there is no prop/asset catalogue or staged-
+  input manifest discipline for environments); UI overlay
+  compositing over a 3D frame; a hand editor for scenes
+  (command-stack standard); idle/presence in 3D;
+  multi-character staging (Phase 1 refuses a second
+  character by name); interactive presentation (render3d
+  remains offscreen-only; a Bevy-shell title consumes the
+  scene runtime as data + this renderer, the boundary the
+  Strobe lane owns from its side); point/spot shadows;
+  shared-core extraction of the scene runtime for lumen.
