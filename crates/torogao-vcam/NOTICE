@@ -1,0 +1,20 @@
+torogao-vcam — provenance and licence notice
+
+This crate is a clean-room adaptation of the virtual-camera design of
+Phantom Camera (https://github.com/ramokz/phantom-camera), studied at
+commit 83f3b1a780460bb484e0732dfede9a1f9f6f1e9 under the estate's
+spike allowance: the studied source was read only, never executed,
+and no line of it is reproduced here. The mechanisms (priority
+arbitration, follow/look-at modes, tweened transitions, trauma-based
+noise shake) were re-implemented in Rust from the mechanism spec in
+the lane record (phantom-camera-adaptation-20261212, DESIGN.md),
+which cites the studied source location for every carried semantic.
+
+Phantom Camera is licensed under the MIT License:
+Copyright (c) 2022 Marcus Skov. The MIT licence text is recorded in
+the lane record directory. This crate itself is licensed under the
+torogao workspace licence (BSD-2-Clause).
+
+The easing equations implemented in src/easing.rs are the classic
+Robert Penner easing equations, as implemented by Godot's Tween and
+mirrored by Phantom Camera's tween resource.

@@ -59,6 +59,7 @@ members = [
     "crates/torogao-toolbench",
     "crates/torogao-tui",
     "crates/torogao-tui-bakeoff-core",
+    "crates/torogao-vcam",
     "crates/torogao-viseme",
     "crates/torogao-vmc",
     "crates/torogao-voice",

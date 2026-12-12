@@ -1,0 +1,8 @@
+[package]
+name = "torogao-vcam"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Clean-room virtual-camera evaluator (Phantom Camera adaptation): priority-arbitrated shots, follow/look-at modes, tweened transitions, seeded noise shake - deterministic per fixed frame"
+
+[dependencies]
