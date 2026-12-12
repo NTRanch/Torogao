@@ -95,10 +95,23 @@ fn write_canonical(value: &Value, out: &mut String) -> BResult<()> {
             out.push(']');
         }
         Value::Object(map) => {
-            // serde_json's default Map is a BTreeMap: keys are
-            // already in lexicographic (code-point) order.
+            // Canonical form sorts keys at every depth, so sort
+            // explicitly here: the Map backend's iteration order
+            // is a property of the build graph, not of this
+            // writer. serde_json's Map is a BTreeMap only while
+            // its `preserve_order` feature is off, and feature
+            // unification turns that feature on for every crate
+            // in a build that includes one requesting it
+            // (torogao-canon-gap does), after which iteration is
+            // insertion order and an unsorted writer emits the
+            // evaluator's insertion order instead of the
+            // reference's sorted order. `str` ordering is
+            // bytewise, which for UTF-8 is code-point order —
+            // the reference's `sort_keys` order.
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
             out.push('{');
-            for (i, (k, v)) in map.iter().enumerate() {
+            for (i, (k, v)) in entries.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
