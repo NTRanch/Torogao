@@ -380,6 +380,16 @@ fn serve_stdio() -> Result<(), String> {
     })
 }
 
+fn main() -> ExitCode {
+    match serve_stdio() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("actor-mcp: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,16 +424,6 @@ mod tests {
                 "tool '{}' schema names its document format",
                 tool.name
             );
-        }
-    }
-}
-
-fn main() -> ExitCode {
-    match serve_stdio() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("actor-mcp: {e}");
-            ExitCode::FAILURE
         }
     }
 }
