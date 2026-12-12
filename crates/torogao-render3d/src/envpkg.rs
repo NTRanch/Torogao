@@ -271,6 +271,7 @@ pub fn survey_scene(pkg: &EnvPackage) -> Result<EnvScene, RenderError> {
             near: (dist / 100.0).max(0.1),
             far: dist * 4.0 + 500.0,
             pieces,
+            local_lights: Vec::new(),
         },
         env_id: pkg.env_id.clone(),
         render_width: SURVEY_WIDTH,
