@@ -1,0 +1,119 @@
+{
+ "channels": [
+  {
+   "keys": [
+    {
+     "frame": 0,
+     "interp": "linear",
+     "key_type": "keyframe",
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "frame": 8,
+     "interp": "linear",
+     "key_type": "keyframe",
+     "value": [
+      0.179,
+      0.0,
+      0.0,
+      0.984
+     ]
+    },
+    {
+     "frame": 16,
+     "interp": "linear",
+     "key_type": "keyframe",
+     "value": [
+      0.179,
+      0.0,
+      0.0,
+      0.984
+     ]
+    },
+    {
+     "frame": 24,
+     "interp": "step",
+     "key_type": "keyframe",
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    }
+   ],
+   "target": {
+    "kind": "joint",
+    "name": "Head",
+    "property": "rotation"
+   }
+  },
+  {
+   "keys": [
+    {
+     "frame": 0,
+     "interp": "linear",
+     "key_type": "keyframe",
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "frame": 12,
+     "interp": "linear",
+     "key_type": "keyframe",
+     "value": [
+      0.0998,
+      0.0,
+      0.0,
+      0.995
+     ]
+    },
+    {
+     "frame": 24,
+     "interp": "step",
+     "key_type": "keyframe",
+     "value": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    }
+   ],
+   "target": {
+    "kind": "joint",
+    "name": "Spine",
+    "property": "rotation"
+   }
+  }
+ ],
+ "format": "torogao-motion-clip/2",
+ "loop": null,
+ "name": "strobe-greet-a",
+ "op_log": [
+  {
+   "actor": "agent",
+   "op": "author g2 worked-example clip",
+   "seq": 0,
+   "session": "animation-gap-g2-20261211"
+  }
+ ],
+ "range": {
+  "end": 24,
+  "start": 0
+ },
+ "rate": {
+  "den": 1,
+  "num": 24
+ },
+ "rig": "5dafde219bd25b87859206b40fcaf91adb856d56fac0075c18c7bc386f837526"
+}

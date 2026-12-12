@@ -629,6 +629,85 @@ like every entry here: new entry, new goldens, and a stated
 migration for clips frozen under `/2`. The `/2` meaning
 above never changes.
 
+## torogao-motion-state/1 — the deterministic state layer
+
+The state layer over `torogao-motion-clip/2` (animation-gap
+census layer 10, gap G-2, landed 2026-12-11 on branch
+`pax/g2-state-layer-20261211`). Both reference games sequence
+by code — named states, named motion sets, baked transition
+clips — not by parameter graphs; this format is that
+mechanism in the estate's format law. The implementation is
+`src/motion_state.rs`; the gate tool is
+`src/bin/motion-state-check.rs` (validate / `--freeze` /
+`--canonical` / `--trace <script>`).
+
+- `format`: the string `torogao-motion-state/1` (matched at
+  the one match site, `MOTION_STATE_FORMAT`).
+- `name` (≤128 bytes), `rig` (hierarchy SHA-256, the clip
+  rule), `rate` (rational `{num, den}` of positive
+  integers). Every duration is an integer frame count at
+  this rate; a float anywhere a frame count is expected
+  refuses `TG-STATE-FLOAT-FRAME`, a negative one
+  `TG-STATE-NEGATIVE-FRAME`. No float time, no wall clock,
+  no RNG anywhere in the evaluator.
+- `parameters`: named, typed — `float` (finite), `bool`,
+  `trigger` (an edge: set by code, read during the frame it
+  is set, consumed by the first transition that fires on
+  it, auto-cleared at the frame boundary; a trigger carries
+  no default and holds no value between frames).
+- `clips`: the registry — `{name, sha256}` pairs naming
+  motion-clip/2 documents by name + freeze hash. The
+  player (`StatePlayer::load`) requires every registry clip
+  supplied, frozen, and rig-matching, and refuses a hash
+  mismatch by name (`TG-STATE-CLIP-HASH`); it never
+  silently substitutes. A crossfade longer than its
+  non-looping target state refuses at load
+  (`TG-STATE-CROSSFADE-TOO-LONG`), as does a channel whose
+  component count disagrees across clips
+  (`TG-STATE-CHANNEL-SHAPE`).
+- `motion_sets`: named clip libraries (`{name, clips}`) —
+  the references' motion-set classes. A state names a set
+  instead of a clip; code selects the member by name
+  (`StatePlayer::select_clip`); the state's `default`
+  member (first member when undeclared) plays until
+  selected.
+- `layers`: ordered; layer 0 is the base `override` layer,
+  later layers are `override` or `additive` (componentwise
+  addition of weight × sample) with a `weight` that is a
+  non-negative constant or a float-parameter reference.
+  Each layer carries named `states`
+  (`{name, clip|motion_set, default?, loop}`) and
+  `transitions` (`{from, to, crossfade_frames, when}`).
+- `when` is exactly one condition: `{"bool": p, "is": b}`,
+  `{"trigger": p}`, `{"float": p, "op": <|<=|==|>=|>|!=,
+  "value": v}`, or `{"finished": true}` (the from-state is
+  non-looping and has played its last frame).
+- Evaluator semantics (integer-frame stepping, fixed
+  order): per frame, scripted commands apply in script
+  order; each layer in document order fires at most one
+  transition — the first whose `from` is the current state
+  and whose condition holds; every active state then
+  samples at its playhead and advances exactly one frame.
+  A crossfade of length N occupies frames `t ..= t+N-1`
+  with incoming weight `(k+1)/N` at offset `k`; at frame
+  `t+N` the source is gone. A zero-length crossfade is a
+  hard cut. Only numeric clip channels are composed;
+  part-set, exposure, and event lanes are carried by
+  clips, not blended here.
+- `freeze`: `{sha256, compiler, band}` exactly as
+  motion-clip/2 — SHA-256 of the canonical document minus
+  the freeze block (the same `canonical_bytes` /
+  `freeze_hash` machinery). A state set's identity IS its
+  freeze hash.
+- The worked example of record is
+  `tests/golden/motion-state-1/` (the Strobe-shaped
+  `strobe-consent-flow`: idle → greet via trigger →
+  idle via finished → session, over an additive face layer
+  gated by a float weight parameter), with its trace
+  script; the G-2 battery is `tests/motion_state_g2.rs`
+  and the verdict sheet renders from
+  `examples/motion_state_verdict.rs`.
+
 ## torogao-paired-scene/1 — the paired-scene spec (two-body contact authoring)
 
 Status: **adopted 2026-12-02** (animation quality-gap

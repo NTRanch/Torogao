@@ -12,3 +12,6 @@ ron = "0.8"
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
+
+[dev-dependencies]
+png = "0.17"
