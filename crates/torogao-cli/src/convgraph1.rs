@@ -142,8 +142,19 @@ fn write_pretty(value: &Value, depth: usize, out: &mut String) {
                 return;
             }
             out.push_str("{\n");
-            let n = map.len();
-            for (i, (k, v)) in map.iter().enumerate() {
+            // Canonical form sorts keys by code point (SPEC
+            // section 10), so sort explicitly here: the Map
+            // backend's iteration order is a property of the
+            // build graph, not of this writer — serde_json's
+            // `preserve_order` feature, once unified on by any
+            // crate in the build (torogao-canon-gap requests
+            // it), makes iteration insertion-ordered. `str`
+            // ordering is bytewise, which for UTF-8 is
+            // code-point order — the reference's sorted order.
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let n = entries.len();
+            for (i, (k, v)) in entries.iter().enumerate() {
                 out.push_str(&"  ".repeat(depth + 1));
                 write_json_string(k, out);
                 out.push_str(": ");
