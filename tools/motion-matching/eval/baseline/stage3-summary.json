@@ -1,0 +1,70 @@
+{
+ "fk_controls": {
+  "C1_rest_reproduction_max_err_m": 1.1102230246251565e-16,
+  "C1_pass": true,
+  "C2_planted_flip_detected": true
+ },
+ "driveA": {
+  "mean_pick_cost": 48.737,
+  "root_path_rmse_m": 1.0681,
+  "db_frames": 1230,
+  "db_admission": {
+   "loco_idle": "60/60",
+   "loco_jog": "120/120",
+   "loco_jog_start": "45/45",
+   "loco_jog_stop": "45/45",
+   "loco_turn_180": "90/90",
+   "loco_turn_left90": "90/90",
+   "loco_turn_right90": "90/90",
+   "loco_walk_fast": "120/120",
+   "loco_walk_long": "210/210",
+   "loco_walk_mid": "150/150",
+   "loco_walk_slow": "120/120",
+   "loco_walk_start": "45/45",
+   "loco_walk_stop": "45/45"
+  }
+ },
+ "driveA_output_census": {
+  "frames": 90,
+  "rate": 30.0,
+  "joints_fk": 20,
+  "max_joint_step_mm": 110.8,
+  "max_joint_step_joint": "mixamorig:LeftLeg",
+  "step_peaks_feet": 0,
+  "ankle_lift_p95_norm": 0.1,
+  "contact_slide_p90_mm_s": 12981.3,
+  "root_travel_xz_m": 2.213,
+  "hip_height_mean_m": 0.962
+ },
+ "driveA_shuffle_mean_pick_cost": 6973.7,
+ "reverse": {
+  "mean_pick_cost": 11.701,
+  "root_path_rmse_m": 2.2754,
+  "db_frames": 1230,
+  "output_hip_mean_m": 0.968,
+  "output_hip_final_m": 0.978
+ },
+ "reverse_output_census": {
+  "frames": 648,
+  "rate": 30.0,
+  "joints_fk": 20,
+  "max_joint_step_mm": 174.5,
+  "max_joint_step_joint": "mixamorig:RightFoot",
+  "step_peaks_feet": 0,
+  "ankle_lift_p95_norm": 0.08,
+  "contact_slide_p90_mm_s": 6327.5,
+  "root_travel_xz_m": 5.661,
+  "hip_height_mean_m": 0.968
+ },
+ "criteria": {
+  "i_fk_controls": true,
+  "ii_shuffle_trips_5x": true,
+  "iii_driveA_step<=120": true,
+  "iii_reverse_step<=120": false,
+  "iv_driveA_rmse<=0.250": false,
+  "iv_reverse_rmse<=0.243": false,
+  "v_reverse_hip_mean_in_bounds": true,
+  "v_reverse_hip_final>0.5": true
+ },
+ "verdict_flips": false
+}

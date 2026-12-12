@@ -1,0 +1,12 @@
+{
+ "estimator": "mediapipe PoseLandmarker (BlazePose GHUM)",
+ "frames": 90,
+ "height": 1080,
+ "model_file": "pose_landmarker_heavy.task",
+ "model_sha256": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+ "running_mode": "IMAGE (stateless per frame)",
+ "src_fps": 60.0,
+ "src_frames": 180,
+ "width": 1920,
+ "world_frame": "MediaPipe world landmarks converted y-down -> y-up (y negated) at ingest"
+}

@@ -60,14 +60,20 @@ def cmd_run(args):
         "rate": cfg["rate_num"] / cfg["rate_den"]})
     solver = retarget.Retargeter(rig)
     solved = solver.solve(clean)
-    trans = emit.hips_translation(arrays["image"], meta, cfg,
-                                  rig["rest"]["mixamorig:Hips"]["pos"])
+    trans, depth_diag = emit.hips_translation_diag(
+        arrays["image"], meta, cfg, rig["rest"]["mixamorig:Hips"]["pos"],
+        world_lm=clean)
     report = {"video": os.path.basename(args.video),
               "video_sha256": sha256_file(args.video),
               "estimator": meta, "cleanup": creport, "hands": {},
+              "depth_track": depth_diag,
               "losses": [
-                  "Hips translation z held at the rest plane "
-                  "(weak-perspective unprojection; no depth track)",
+                  "Hips translation z from monocular torso-length "
+                  "perspective (scale depth anchored at the median "
+                  "nose-ankle span; torso pitch foreshortening "
+                  "divided out via the world track, whose z noise "
+                  "the depth inherits; constant-plane fallback if "
+                  "the torso segment is unmeasurable)",
                   "limb twist rides the two-bone bend-plane normal; "
                   "axial twist is not independently observed",
                   "torso observed as one segment, distributed over "
@@ -146,19 +152,19 @@ def cmd_freeze(args):
     print(chk.stdout.strip())
     if chk.returncode != 0:
         if "TG-CLIP-FREEZE-MISMATCH" in chk.stdout:
-            # Known bench finding (tools/mocap/FINDING-torogao-format-f64.md):
-            # torogao-format's canonical writer is not round-trip
-            # stable for arbitrary f64 values, so a frozen document
-            # carrying mocap-shaped numbers fails its own hash check
-            # on revalidation from disk. The DRAFT validated clean
-            # above; the defect is in the bench's float path, not in
-            # the draft. Report distinctly; do not mask it.
-            print("BENCH FINDING: frozen draft fails revalidation via "
-                  "TG-CLIP-FREEZE-MISMATCH — torogao-format canonical "
-                  "writer f64 instability (see "
-                  "tools/mocap/FINDING-torogao-format-f64.md). The "
-                  "draft itself is valid; freeze is blocked on the "
-                  "bench fix.", file=sys.stderr)
+            # Historical bench finding (tools/mocap/FINDING-torogao-format-f64.md),
+            # CURED on main by the torogao-format float_roundtrip cure
+            # and re-proven by G-7 (2026-12-11: 24/24 real-valued
+            # drafts freeze + revalidate). This branch is retained as
+            # a guard: if a frozen document ever fails revalidation
+            # via TG-CLIP-FREEZE-MISMATCH again, that is a bench
+            # REGRESSION — report distinctly; do not mask it.
+            print("BENCH REGRESSION: frozen draft fails revalidation "
+                  "via TG-CLIP-FREEZE-MISMATCH — torogao-format "
+                  "canonical writer f64 instability (see "
+                  "tools/mocap/FINDING-torogao-format-f64.md; cured "
+                  "once, 2026-11-30 — this is a recurrence). The "
+                  "draft itself is valid.", file=sys.stderr)
             return 3
         print(chk.stderr.strip(), file=sys.stderr)
         return chk.returncode

@@ -1,0 +1,109 @@
+{
+ "fk_controls": {
+  "C1_rest_reproduction_max_err_m": 1.1102230246251565e-16,
+  "C1_pass": true,
+  "C2_planted_flip_detected": true
+ },
+ "query_clip": "ayaka3s",
+ "db_clips": [
+  "loco_idle",
+  "loco_jog",
+  "loco_jog_start",
+  "loco_jog_stop",
+  "loco_turn_180",
+  "loco_turn_left90",
+  "loco_turn_right90",
+  "loco_walk_fast",
+  "loco_walk_long",
+  "loco_walk_mid",
+  "loco_walk_slow",
+  "loco_walk_start",
+  "loco_walk_stop"
+ ],
+ "db_frames": 1230,
+ "db_admission": {
+  "loco_idle": "60/60",
+  "loco_jog": "120/120",
+  "loco_jog_start": "45/45",
+  "loco_jog_stop": "45/45",
+  "loco_turn_180": "90/90",
+  "loco_turn_left90": "90/90",
+  "loco_turn_right90": "90/90",
+  "loco_walk_fast": "120/120",
+  "loco_walk_long": "210/210",
+  "loco_walk_mid": "150/150",
+  "loco_walk_slow": "120/120",
+  "loco_walk_start": "45/45",
+  "loco_walk_stop": "45/45"
+ },
+ "out_frames": 90,
+ "picks": [
+  {
+   "t": 10,
+   "clip": "loco_jog_start",
+   "frame": 36,
+   "cost": 4970.041
+  },
+  {
+   "t": 20,
+   "clip": "loco_idle",
+   "frame": 30,
+   "cost": 9017.332
+  },
+  {
+   "t": 30,
+   "clip": "loco_jog_start",
+   "frame": 36,
+   "cost": 4932.458
+  },
+  {
+   "t": 40,
+   "clip": "loco_idle",
+   "frame": 30,
+   "cost": 9141.259
+  },
+  {
+   "t": 50,
+   "clip": "loco_jog_start",
+   "frame": 36,
+   "cost": 4958.111
+  },
+  {
+   "t": 60,
+   "clip": "loco_idle",
+   "frame": 30,
+   "cost": 8831.198
+  },
+  {
+   "t": 70,
+   "clip": "loco_jog_start",
+   "frame": 36,
+   "cost": 5018.083
+  },
+  {
+   "t": 80,
+   "clip": "loco_idle",
+   "frame": 30,
+   "cost": 8921.119
+  }
+ ],
+ "mean_pick_cost": 6973.7,
+ "root_path_rmse_m": 0.6952,
+ "root_path_err_p95_m": 1.202,
+ "control": "shuffle",
+ "output_census": {
+  "frames": 90,
+  "rate": 30.0,
+  "joints_fk": 20,
+  "max_joint_step_mm": 132.4,
+  "max_joint_step_joint": "mixamorig:RightFoot",
+  "step_peaks_feet": 0,
+  "ankle_lift_p95_norm": 0.215,
+  "contact_slide_p90_mm_s": 7750.5,
+  "root_travel_xz_m": 1.862,
+  "hip_height_mean_m": 1.025
+ },
+ "output_sha256": "485c4bae35cf09e3b43dd3a87cb09f2d922f7e583eefdbcef0fca093f39f958c",
+ "output_hip_mean_m": 1.025,
+ "output_hip_final_m": 1.084
+}
