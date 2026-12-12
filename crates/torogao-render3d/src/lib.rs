@@ -90,6 +90,12 @@ pub mod math;
 #[forbid(unsafe_code)]
 pub mod model;
 #[forbid(unsafe_code)]
+/// Clip-parameter binding (G-3): the runtime layer
+/// that binds the MoonDeep clip grammar's 22 parameters
+/// - including the Solenne hand-off's 17 unbound - to
+/// morph, material, bone and root mechanisms.
+#[forbid(unsafe_code)]
+pub mod param_binding;
 pub mod morph;
 #[forbid(unsafe_code)]
 pub mod pose;
