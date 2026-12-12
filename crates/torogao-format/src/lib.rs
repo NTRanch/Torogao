@@ -35,6 +35,7 @@
 
 pub mod blink_gate;
 pub mod clip_companions;
+pub mod clip_registry;
 pub mod composite;
 pub mod container;
 pub mod cubism_keyforms;
@@ -57,8 +58,10 @@ pub mod parse_error;
 pub mod part_spec_skinning;
 pub mod payload;
 pub mod pin_gate;
+pub mod pose_library;
 pub mod raw;
 pub mod replicas;
+pub mod symmetry;
 pub mod timeline;
 pub mod validate;
 pub mod value;
@@ -100,6 +103,10 @@ pub use facestate::{
     require_valid, value_sha256, verify_table,
 };
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
+pub use clip_registry::{
+    ADMITTED_CLIPS_FORMAT, ClipRegistry, RegistryEntry, RegistryExclusion, admit_for_playback,
+    embedded_registry, parse_registry as parse_admitted_registry, registry_entries_digest,
+};
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
     freeze_hash, shader_spirv_sha256, validate_clip, validate_document,
@@ -107,7 +114,14 @@ pub use motion_clip::{
 pub use motion_clip_eval::{
     Channel as Clip2Channel, Clip2, ClipEvalError, ClipEvalResult, FrameRange as Clip2FrameRange,
     HitstopSchedule, HitstopWindow, Key as Clip2Key, Rate as Clip2Rate, Target as Clip2Target,
-    TargetKind as Clip2TargetKind, parse_clip2,
+    TargetKind as Clip2TargetKind, parse_clip2, parse_clip2_admitted,
+};
+pub use pose_library::{
+    PoseReport, apply_pose, blend_pose, flip_pose, validate_pose_record, validate_pose_record_bytes,
+};
+pub use symmetry::{
+    Mirror, SYMMETRY_TABLE_FORMAT, SymmetryTable, embedded_fleet_panel_table,
+    parse_symmetry_table, symmetry_payload_digest,
 };
 pub use motion_clip_events::{
     ClipEvent, EVENT_NAME_BYTES_MAX, EVENT_NAMES, census as event_census, events_at,

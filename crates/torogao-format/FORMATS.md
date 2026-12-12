@@ -446,7 +446,12 @@ is the lowercase hex SHA-256 of those bytes. Fields:
   the worst deviation corrected.
 
 A pose record (DESIGN.md section 4) is a `/2` document whose
-range is a single frame; the golden set carries one.
+range is a single frame; the golden set carries one. The
+pose library operations over pose records (apply / blend /
+flip, Rung H3) and the admitted-clips registry that gates
+playback of frozen clips are specified in their own entries
+below (`torogao-symmetry-table/1`,
+`torogao-admitted-clips/1`).
 
 Bounds live in `torogao-format`'s `limits.rs` (the `CLIP_*`
 constants), as everywhere in this crate.
@@ -628,6 +633,126 @@ A future `torogao-motion-clip/3` is a deliberate, gated act,
 like every entry here: new entry, new goldens, and a stated
 migration for clips frozen under `/2`. The `/2` meaning
 above never changes.
+
+### Pose library operations (Rung H3, adopted 2026-12-11)
+
+The pose library of DESIGN.md section 4 is implemented in
+`src/pose_library.rs` over the documents this entry defines.
+A pose record is a `/2` document whose range is a single
+frame and whose every channel carries exactly one key, at
+that frame (`validate_pose_record`; refusals are
+`TG-POSE-*` and name the record). The operations:
+
+- `apply_pose` writes the pose's values as keys at an
+  integer frame of a working clip, each key citing the pose
+  as its `pose_ref` provenance at blend 1.
+- `blend_pose` writes keys interpolated between the clip's
+  evaluated pose at the target frame (the evaluator of
+  record, `src/motion_clip_eval.rs`) and the library pose at
+  a stated rational factor `num / den`. The factor is an
+  operation argument; only result keys are stored, so no
+  float factor and no float time enters a stored artefact.
+  Rotations blend by the evaluator's own short-arc slerp.
+- `flip_pose` mirrors a pose record through a
+  `torogao-symmetry-table/1` table (next entry): pair swap
+  plus the table's sign law. A joint the table does not know
+  refuses by name (`TG-POSE-FLIP-UNKNOWN-JOINT`) — a pose is
+  never half-flipped.
+
+All three refuse a frozen target
+(`TG-POSE-FROZEN-CLIP`: editing a frozen clip means thawing
+it and re-freezing as a new revision), append their
+provenance to the op log, and re-validate their result
+through this entry's validator before returning it.
+Executable form: `tests/pose_library.rs`.
+
+## torogao-symmetry-table/1 — the rig symmetry table
+
+Status: **adopted 2026-12-11** (hand-animation programme
+Rung H3 / animation-gap G-5). Owner of record:
+`torogao-format` (`src/symmetry.rs`:
+`parse_symmetry_table`).
+
+A symmetry table is the versioned data pose flip (and, by
+DESIGN.md section 6.3, retargeting) drives from. Fields:
+
+- `format`: the string `torogao-symmetry-table/1`.
+- `version`: a positive integer. The table's meaning is
+  versioned with the rig it serves; a new sign law or pair
+  set is a new version, never a silent edit.
+- `table`: the table's name. `rig`: the rig identity it
+  serves (lowercase hex SHA-256 of the hierarchy
+  definition).
+- `pairs`: the left/right joint pairs; `centre`: the joints
+  on the mirror plane; `channel_pairs`: paired non-joint
+  channel names (empty when the rig family's morph and
+  parameter names are symmetric singles). A name appears at
+  most once across pairs and centre.
+- `mirror`: the sign law as data — the component indices
+  negated per property (`translation_negate`,
+  `rotation_quat_negate`, `scale_negate`). For the committed
+  fleet table the law is the YZ-plane mirror (x the lateral
+  axis): translation negates component 0; a rotation
+  quaternion `[x, y, z, w]` negates components 1 and 2 —
+  verified numerically against matrix conjugation M·R·M.
+- `digest`: the table's identity — SHA-256 of the canonical
+  D-JSON of `{centre, channel_pairs, pairs}`. An edit
+  without regeneration refuses (`TG-SYM-DIGEST`).
+
+The committed table is `data/fleet-panel-symmetry.json`
+(table `fleet-panel`, version 1): the fleet-panel
+hierarchy's 17 joints as 6 pairs + 5 centre joints.
+Executable form: `tests/pose_library.rs`.
+
+## torogao-admitted-clips/1 — the admitted-clips registry
+
+Status: **adopted 2026-12-11** (animation-gap G-5). Owner
+of record: `torogao-format` (`src/clip_registry.rs`:
+`parse_registry`, `admit_for_playback`; gate tool
+`motion-clip-check --admitted <registry> <file>...`;
+playback surface `motion_clip_eval::parse_clip2_admitted`).
+
+Freeze-hash admission is the production-library gate; this
+format makes it tree machinery instead of lane-record
+practice. The committed registry artefact is
+`data/admitted-clips.json`. Fields:
+
+- `format`: the string `torogao-admitted-clips/1`.
+- `version`: a positive integer. Playback states the
+  registry version it requires; a mismatch refuses by name
+  (`TG-REGISTRY-VERSION-MISMATCH`).
+- `registry`: the registry's name. `rig`: the rig identity
+  every entry binds. `source`: the admission record the
+  entries were seeded from.
+- `clips`: the admitted entries `{name, sha256}` — the
+  clip's document name and its freeze SHA-256, the
+  admission identity — strictly sorted by name.
+- `digest`: SHA-256 of the canonical D-JSON of the entries
+  array (the ache-replicas drift-gate shape); an entry
+  edited without regeneration refuses (`TG-REGISTRY-DIGEST`).
+- `exclusions`: admitted sets the registry does NOT carry,
+  each with its reason of record. Exclusions document; they
+  never admit.
+
+The playback gate (`admit_for_playback`) validates the
+clip, then requires: the required registry version, a
+freeze block, the registry's rig, an entry under the
+clip's exact name, and that entry's hash. Every refusal
+names the clip and the registry version
+(`TG-REGISTRY-NOT-FROZEN`, `TG-REGISTRY-RIG-MISMATCH`,
+`TG-REGISTRY-NOT-ADMITTED`, `TG-REGISTRY-HASH-MISMATCH`).
+A clip not in the registry does not play.
+
+Seed of record: version 1 (`fleet-minimum`) carries the 48
+fleet-authored minimum clips (16 characters ×
+`idle_breath` / `blink_look` / `mouth_patterns`) admitted
+in the fleet build-out record (2026-12-01), each hash
+reconciled against that record and the frozen documents.
+Named exclusions: the MoonDeep Solenne and Wrenna sets
+(admitted, but binding the MoonDeep hierarchy and expressly
+not re-frozen against the fleet schema) and MoonDeep
+Sable's set (her fleet set is in the registry). Executable
+form: `tests/clip_registry.rs`.
 
 ## torogao-paired-scene/1 — the paired-scene spec (two-body contact authoring)
 

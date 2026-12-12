@@ -1081,6 +1081,24 @@ pub fn parse_clip2(bytes: &[u8]) -> ClipEvalResult<Clip2> {
     })
 }
 
+/// Parses a clip for PLAYBACK under the admitted-clips
+/// registry (hand-animation programme G-5): the admission
+/// gate ([`crate::clip_registry::admit_for_playback`]) runs
+/// first, and only an admitted clip reaches evaluation. A
+/// clip not in the registry does not play — the refusal
+/// names the clip and the registry version
+/// (`TG-REGISTRY-*`). Inspection surfaces that must read
+/// foreign or working documents use [`parse_clip2`], which
+/// carries no admission semantics.
+pub fn parse_clip2_admitted(
+    bytes: &[u8],
+    registry: &crate::clip_registry::ClipRegistry,
+    required_version: u64,
+) -> ClipEvalResult<Clip2> {
+    crate::clip_registry::admit_for_playback(bytes, registry, required_version)?;
+    parse_clip2(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
