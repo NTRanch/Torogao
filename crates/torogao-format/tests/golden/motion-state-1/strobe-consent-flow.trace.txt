@@ -1,0 +1,9 @@
+# strobe-consent-flow worked example: idle -> greet (wave) ->
+# idle (finished) -> session (begin) -> idle (end), with the
+# additive face layer gated by look_weight.
+frames 168
+at 10 trigger wave
+at 60 set look_weight 0.8
+at 80 trigger begin
+at 140 trigger end
+at 150 set look_weight 0.0

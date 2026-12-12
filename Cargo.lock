@@ -10245,6 +10245,7 @@ name = "torogao-format"
 version = "0.6.0"
 dependencies = [
  "naga 30.0.2",
+ "png 0.17.16",
  "ron",
  "serde",
  "serde_json",
