@@ -108,6 +108,20 @@ pub const CLIP_EVAL_KEYS_TOTAL_MAX: usize = 1_000_000;
 /// Maximum value components in one evaluated key.
 pub const CLIP_EVAL_COMPONENTS_MAX: usize = 4;
 
+// Admitted-clips registry bounds (torogao-admitted-clips/1).
+/// Maximum admitted entries in one registry.
+pub const REGISTRY_ENTRIES_MAX: usize = 4096;
+/// Maximum named exclusions in one registry.
+pub const REGISTRY_EXCLUSIONS_MAX: usize = 256;
+
+// Symmetry table bounds (torogao-symmetry-table/1).
+/// Maximum joint pairs in one symmetry table.
+pub const SYMMETRY_PAIRS_MAX: usize = 512;
+/// Maximum centre joints in one symmetry table.
+pub const SYMMETRY_CENTRE_MAX: usize = 512;
+/// Maximum bytes in one symmetry-table name.
+pub const SYMMETRY_NAME_BYTES_MAX: usize = 128;
+
 // Facecurves bounds (torogao-facecurves/1, FORMATS.md).
 /// Maximum facecurves document size, in bytes (64 MiB).
 pub const FACE_BYTES_MAX: usize = 67_108_864;

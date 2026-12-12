@@ -14,14 +14,21 @@
 //!       canonical writer over the document without its
 //!       freeze block) — the exact bytes the freeze hash
 //!       covers.
+//!   motion-clip-check --admitted <registry-file> <file>...
+//!       Playback admission: validate each file against the
+//!       admitted-clips registry (its own version is the
+//!       required version); print one line per file and exit
+//!       non-zero if any clip is refused — the refusal names
+//!       the clip and the registry version.
 //!   motion-clip-check --help | -h
 //!       Print the usage line to stdout and exit 0.
 
 use std::process::ExitCode;
 
+use torogao_format::clip_registry::{admit_for_playback, parse_registry};
 use torogao_format::motion_clip::{canonical_bytes, freeze_document, validate_clip};
 
-const USAGE: &str = "usage: motion-clip-check [--freeze <compiler> <band> | --canonical] <file>...";
+const USAGE: &str = "usage: motion-clip-check [--freeze <compiler> <band> | --canonical | --admitted <registry>] <file>...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,6 +41,9 @@ fn main() -> ExitCode {
     }
     if args.len() == 2 && args[0] == "--canonical" {
         return canonical(&args[1]);
+    }
+    if args.len() >= 3 && args[0] == "--admitted" {
+        return admitted(&args[1], &args[2..]);
     }
     if args.is_empty() {
         eprintln!("{USAGE}");
@@ -85,6 +95,49 @@ fn canonical(path: &str) -> ExitCode {
             eprintln!("ERR {path} TG-CLIP-NOT-JSON: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn admitted(registry_path: &str, paths: &[String]) -> ExitCode {
+    let registry_bytes = match std::fs::read(registry_path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("ERR {registry_path} TG-REGISTRY-READ: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let registry = match parse_registry(&registry_bytes) {
+        Ok(registry) => registry,
+        Err(error) => {
+            eprintln!("ERR {registry_path} {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut failed = false;
+    for path in paths {
+        match std::fs::read(path) {
+            Ok(bytes) => match admit_for_playback(&bytes, &registry, registry.version) {
+                Ok(report) => {
+                    println!(
+                        "ADMITTED {path} name={} registry={} version={}",
+                        report.name, registry.registry, registry.version
+                    );
+                }
+                Err(error) => {
+                    println!("REFUSED {path} {error}");
+                    failed = true;
+                }
+            },
+            Err(error) => {
+                println!("ERR {path} TG-CLIP-READ: {error}");
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }
 
