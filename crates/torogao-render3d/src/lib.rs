@@ -34,6 +34,12 @@ pub mod bakeset;
 pub mod cast;
 #[forbid(unsafe_code)]
 pub mod compare;
+/// The dot-filter render mode (pixel-art 3D trial):
+/// a deterministic post chain over a G-buffer frame —
+/// cel ramp, palette quantization, Bayer dithering,
+/// internal-resolution outlines, snap shift-back.
+#[forbid(unsafe_code)]
+pub mod dotfilter;
 /// Contact ambient occlusion by ray query (review
 /// item B1): parameter block, CPU reference
 /// integrator, and control scenes. The Vulkan

@@ -96,3 +96,7 @@ path = "src/bin/finish.rs"
 [[bin]]
 name = "glb-anim-probe"
 path = "src/bin/glb_anim_probe.rs"
+
+[[bin]]
+name = "render3d-dotfilter"
+path = "src/bin/dotfilter.rs"
