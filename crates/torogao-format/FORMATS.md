@@ -754,6 +754,42 @@ not re-frozen against the fleet schema) and MoonDeep
 Sable's set (her fleet set is in the registry). Executable
 form: `tests/clip_registry.rs`.
 
+Version 2 (the re-freeze, 2026-12-12, Owner ruling): a
+registry still binds exactly one rig, so the re-freeze is
+three artefacts of this format, all version 2:
+
+- `data/admitted-clips.json` — `fleet-minimum`, the
+  fleet-panel rig: version 1's 48 entries carried unchanged
+  (name and hash identical) plus the 50 SAU fleet-panel
+  bindings (`sau_*_panel`, frozen by the sau-retarget lane
+  and proven by its numeric round-trip) = 98 entries,
+  entries digest
+  `cb3405d1033c4937d0ca25b544f3ab24d3fd12cb4ced07c04100827448ac5095`.
+  Its exclusions now point the MoonDeep sets and the SAU
+  full-rig set at their sibling registries.
+- `data/admitted-clips-sau-mixamo.json` — `sau-mixamo`,
+  registering the estate Mixamo hierarchy
+  (`6f7a8ef0…`, 52 joints, defined by `sau-bone-map/1`):
+  the 50 SAU full-rig clips, entries digest
+  `9f92941f76c00a5ca57bade0254d9cfdc7099949c6ba71a73a5a5226240d8847`.
+  Under version 1 these clips refused
+  `TG-REGISTRY-RIG-MISMATCH` (no registry bound their rig);
+  the registration is this artefact.
+- `data/admitted-clips-moondeep.json` — `moondeep`, the
+  MoonDeep hierarchy (`eac603dd…`): the 9 admitted minimum
+  clips (Solenne, Wrenna, Sable × the 3-clip set,
+  HAVE-verified in the fleet build-out record §1), entries
+  digest
+  `4fc785784c40279b77f350684ed1dc3c83c24dc1f5de6ed23ce7c18a7403b773`.
+  The remaining tranche-1 MoonDeep clips were never part
+  of the admitted minimum sets and are not carried.
+
+Admission battery of record for the re-freeze: the gate
+(`motion-clip-check --admitted`) over all 157 clips of the
+v2 population — 157 ADMITTED, 0 REFUSED; cross-registry
+controls refuse by name (rig mismatch across siblings, an
+unlisted tranche-1 clip under `moondeep`).
+
 ## torogao-motion-state/1 — the deterministic state layer
 
 The state layer over `torogao-motion-clip/2` (animation-gap

@@ -115,7 +115,8 @@ pub use ik::{
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
 pub use clip_registry::{
     ADMITTED_CLIPS_FORMAT, ClipRegistry, RegistryEntry, RegistryExclusion, admit_for_playback,
-    embedded_registry, parse_registry as parse_admitted_registry, registry_entries_digest,
+    embedded_registry, moondeep_registry, parse_registry as parse_admitted_registry,
+    registry_entries_digest, sau_mixamo_registry,
 };
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,

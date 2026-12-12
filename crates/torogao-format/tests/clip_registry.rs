@@ -1,23 +1,28 @@
-//! Admitted-clips registry battery (gap G-5): half
-//! validation, half adversarial. The committed registry is
-//! tested structurally (48 seeded entries reconciled against
-//! the admission record's shape); the admission gate itself
-//! is tested against a synthetic registry built over clips
-//! frozen in-test, so the gate's hash law is exercised end
-//! to end. The end-to-end run over the 48 real frozen fleet
-//! clips is a lane gate recorded in the G-5 record, run
+//! Admitted-clips registry battery (gap G-5; version-2
+//! re-freeze 2026-12-12): half validation, half adversarial.
+//! The committed registries are tested structurally (the
+//! fleet registry's 98 entries and the sibling sau-mixamo /
+//! moondeep registries reconciled against their records of
+//! record); the admission gate itself is tested against a
+//! synthetic registry built over clips frozen in-test, so
+//! the gate's hash law is exercised end to end. The
+//! end-to-end run over the 157 real frozen clips of the v2
+//! population is a lane gate recorded in the G-5 record, run
 //! through the `motion-clip-check --admitted` surface.
 
 use serde_json::{Value, json};
 
 use torogao_format::clip_registry::{
-    RegistryEntry, admit_for_playback, embedded_registry, parse_registry, registry_entries_digest,
+    RegistryEntry, admit_for_playback, embedded_registry, moondeep_registry, parse_registry,
+    registry_entries_digest, sau_mixamo_registry,
 };
 use torogao_format::error::TorogaoError;
 use torogao_format::motion_clip::freeze_document;
 use torogao_format::motion_clip_eval::parse_clip2_admitted;
 
 const FLEET_RIG: &str = "0aafc5ef8bab9d5f68ed04986ea3eca4a6c5f9fe7dcfa2d2c22df7d6bbf37a53";
+const MIXAMO_RIG: &str = "6f7a8ef06b07c2584206c4be72fb1c726a4a430521809e28fb8b9d4f99514924";
+const MOONDEEP_RIG: &str = "eac603ddfa583dbc49bfae1279cf103b42db0770f96dcc33ba51c04fc2c66bfb";
 const OTHER_RIG: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 fn working_clip(name: &str, rig: &str) -> Value {
@@ -91,11 +96,13 @@ fn assert_err(error: &TorogaoError, code: &str, names: &[&str]) {
 #[test]
 fn embedded_registry_reconciles_with_the_admission_record() {
     let registry = embedded_registry().expect("committed registry parses");
-    assert_eq!(registry.version, 1);
+    // Version 2 re-freeze (2026-12-12): the 48 version-1
+    // entries carried unchanged, plus the 50 SAU fleet-panel
+    // bindings admitted under this registry's rig.
+    assert_eq!(registry.version, 2);
     assert_eq!(registry.registry, "fleet-minimum");
     assert_eq!(registry.rig, FLEET_RIG);
-    // 48 seeded clips: 16 characters x the 3-clip minimum set.
-    assert_eq!(registry.len(), 48);
+    assert_eq!(registry.len(), 98);
     let girls = [
         "alma",
         "cordelia",
@@ -120,22 +127,84 @@ fn embedded_registry_reconciles_with_the_admission_record() {
             assert!(registry.lookup(&name).is_some(), "missing entry {name}");
         }
     }
-    // Spot-check one admission identity against the record
-    // of record (fleet-buildout ANIMATION-RECORD section 3).
+    // The version-1 admission identities are unchanged in
+    // version 2 (spot-check against the record of record,
+    // fleet-buildout ANIMATION-RECORD section 3).
     let alma_idle = registry.lookup("fleet/alma/idle_breath").unwrap();
     assert_eq!(
         alma_idle.sha256,
         "bdb57ef70184f2434fde5ae278e699f8406532328c66b7ca6fe50b36cbfb663c"
     );
-    // The MoonDeep sets are named exclusions, not entries.
-    assert_eq!(registry.exclusions.len(), 3);
+    // The 50 SAU panel bindings (sau-retarget RECORD section
+    // 5) are entries now, not refusals.
+    let panel_entries = registry
+        .entries
+        .iter()
+        .filter(|e| e.name.starts_with("sau_") && e.name.ends_with("_panel"))
+        .count();
+    assert_eq!(panel_entries, 50);
+    let bj_panel = registry.lookup("sau_bj_f_rar_panel").unwrap();
+    assert_eq!(
+        bj_panel.sha256,
+        "f2b0ab5700ea3975f17ccd435aa1248ecb71faf37563f8d44d858dda2d0f45b1"
+    );
+    // The MoonDeep sets are still not entries here; the
+    // exclusions now point at the sibling moondeep registry
+    // that carries them since the re-freeze.
+    assert_eq!(registry.exclusions.len(), 4);
     assert!(registry.lookup("moondeep/solenne/idle_breath").is_none());
     assert!(
         registry
             .exclusions
             .iter()
-            .any(|e| e.name.contains("solenne") && e.reason.contains("MoonDeep"))
+            .any(|e| e.name.contains("solenne") && e.reason.contains("moondeep registry"))
     );
+}
+
+#[test]
+fn sau_mixamo_registry_reconciles_with_the_retarget_record() {
+    let registry = sau_mixamo_registry().expect("committed sau-mixamo registry parses");
+    assert_eq!(registry.version, 2);
+    assert_eq!(registry.registry, "sau-mixamo");
+    assert_eq!(registry.rig, MIXAMO_RIG);
+    // 50 full-rig SAU clips (sau-retarget RECORD section 5).
+    assert_eq!(registry.len(), 50);
+    assert_eq!(registry_entries_digest(&registry.entries), registry.digest);
+    let bj = registry.lookup("sau_bj_f_rar").unwrap();
+    assert_eq!(
+        bj.sha256,
+        "e98157cbf8313ff05dfdd9de8fe39c6cc23bf77c9b42aeda28bdd404d71049a0"
+    );
+}
+
+#[test]
+fn moondeep_registry_reconciles_with_the_admitted_library() {
+    let registry = moondeep_registry().expect("committed moondeep registry parses");
+    assert_eq!(registry.version, 2);
+    assert_eq!(registry.registry, "moondeep");
+    assert_eq!(registry.rig, MOONDEEP_RIG);
+    // The three admitted minimum sets of record: Solenne,
+    // Wrenna, Sable x the 3-clip minimum set (ANIMATION-
+    // RECORD section 1, HAVE-verified by hash).
+    assert_eq!(registry.len(), 9);
+    assert_eq!(registry_entries_digest(&registry.entries), registry.digest);
+    for girl in ["solenne", "wrenna", "sable"] {
+        for clip in ["idle_breath", "blink_look", "mouth_patterns"] {
+            let name = format!("moondeep/{girl}/{clip}");
+            assert!(registry.lookup(&name).is_some(), "missing entry {name}");
+        }
+    }
+    // Spot-check the control hash of record (Solenne idle,
+    // ANIMATION-RECORD section 1).
+    let solenne_idle = registry.lookup("moondeep/solenne/idle_breath").unwrap();
+    assert_eq!(
+        solenne_idle.sha256,
+        "253ac4edae4e616d5dcd11cb166998028a04a593bddb0495fddffa02095c2b51"
+    );
+    // The rest of tranche 1 was never part of the admitted
+    // minimum sets and is not carried.
+    assert!(registry.lookup("moondeep/petra/idle_breath").is_none());
+    assert!(registry.lookup("moondeep/solenne/vow_of_the_guard").is_none());
 }
 
 #[test]
@@ -255,12 +324,31 @@ fn unsorted_registry_entries_refused() {
 fn excluded_moondeep_name_is_not_admission() {
     let registry = embedded_registry().unwrap();
     // A frozen clip carrying an excluded set's name pattern
-    // still refuses: exclusions document, they never admit.
+    // still refuses in THIS registry: exclusions document,
+    // they never admit. (The real MoonDeep clips admit under
+    // the sibling moondeep registry, on the MoonDeep rig.)
     let (bytes, _) = frozen_bytes("moondeep/solenne/idle_breath", FLEET_RIG);
-    let error = admit_for_playback(&bytes, &registry, 1).unwrap_err();
+    let error = admit_for_playback(&bytes, &registry, 2).unwrap_err();
     assert_err(
         &error,
         "TG-REGISTRY-NOT-ADMITTED",
         &["moondeep/solenne/idle_breath", "fleet-minimum"],
+    );
+}
+
+#[test]
+fn sibling_registries_refuse_each_others_rigs_by_name() {
+    // A Mixamo-rig clip under the MoonDeep registry refuses
+    // on rig, and a MoonDeep-rig clip under the SAU registry
+    // refuses on rig: one registry binds exactly one rig.
+    let (mixamo_bytes, _) = frozen_bytes("sau_like/clip", MIXAMO_RIG);
+    let error = admit_for_playback(&mixamo_bytes, &moondeep_registry().unwrap(), 2).unwrap_err();
+    assert_err(&error, "TG-REGISTRY-RIG-MISMATCH", &["sau_like/clip", "moondeep"]);
+    let (moondeep_bytes, _) = frozen_bytes("moondeep_like/clip", MOONDEEP_RIG);
+    let error = admit_for_playback(&moondeep_bytes, &sau_mixamo_registry().unwrap(), 2).unwrap_err();
+    assert_err(
+        &error,
+        "TG-REGISTRY-RIG-MISMATCH",
+        &["moondeep_like/clip", "sau-mixamo"],
     );
 }

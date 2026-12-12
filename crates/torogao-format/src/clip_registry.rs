@@ -19,10 +19,17 @@
 //! - the registry carries a `digest` over its entries payload
 //!   in canonical D-JSON (the ache-replicas drift-gate shape):
 //!   an entry edited without regeneration fails parsing;
-//! - admitted sets that exist but bind a different rig — the
-//!   MoonDeep Solenne/Wrenna sets — are carried as named
-//!   `exclusions` with their reason, never silently folded in
-//!   and never silently dropped;
+//! - admitted sets that exist but bind a different rig are
+//!   carried as named `exclusions` with their reason, never
+//!   silently folded in and never silently dropped. A
+//!   registry binds exactly one rig; the version-2 re-freeze
+//!   (2026-12-12) registered the two rigs version 1 could
+//!   only exclude — the estate Mixamo rig
+//!   (`data/admitted-clips-sau-mixamo.json`, registry
+//!   `sau-mixamo`) and the MoonDeep hierarchy
+//!   (`data/admitted-clips-moondeep.json`, registry
+//!   `moondeep`) — as sibling registries of the same format,
+//!   and the fleet registry's exclusions now point at them;
 //! - [`admit_for_playback`] is the gate: it validates the
 //!   clip, then requires the caller's registry version, a
 //!   freeze block, the registry's rig, an entry under the
@@ -46,6 +53,18 @@ pub const ADMITTED_CLIPS_FORMAT: &str = "torogao-admitted-clips/1";
 /// The committed registry artefact, embedded for consumers
 /// that play admitted clips.
 pub const EMBEDDED_ADMITTED_CLIPS: &str = include_str!("../data/admitted-clips.json");
+
+/// The committed SAU Mixamo registry artefact (the
+/// version-2 re-freeze's registration of the estate Mixamo
+/// rig, `data/admitted-clips-sau-mixamo.json`).
+pub const EMBEDDED_ADMITTED_CLIPS_SAU_MIXAMO: &str =
+    include_str!("../data/admitted-clips-sau-mixamo.json");
+
+/// The committed MoonDeep registry artefact (the version-2
+/// re-freeze's registration of the MoonDeep hierarchy,
+/// `data/admitted-clips-moondeep.json`).
+pub const EMBEDDED_ADMITTED_CLIPS_MOONDEEP: &str =
+    include_str!("../data/admitted-clips-moondeep.json");
 
 fn refuse<T>(code: &str, message: impl Into<String>) -> FormatResult<T> {
     Err(TorogaoError::new(code, message))
@@ -346,6 +365,18 @@ pub fn parse_registry(bytes: &[u8]) -> FormatResult<ClipRegistry> {
 /// Parses the committed admitted-clips registry.
 pub fn embedded_registry() -> FormatResult<ClipRegistry> {
     parse_registry(EMBEDDED_ADMITTED_CLIPS.as_bytes())
+}
+
+/// Parses the committed SAU Mixamo registry (the estate
+/// Mixamo rig's admitted clips).
+pub fn sau_mixamo_registry() -> FormatResult<ClipRegistry> {
+    parse_registry(EMBEDDED_ADMITTED_CLIPS_SAU_MIXAMO.as_bytes())
+}
+
+/// Parses the committed MoonDeep registry (the MoonDeep
+/// hierarchy's admitted clips).
+pub fn moondeep_registry() -> FormatResult<ClipRegistry> {
+    parse_registry(EMBEDDED_ADMITTED_CLIPS_MOONDEEP.as_bytes())
 }
 
 /// The playback gate. Validates the clip document, then
