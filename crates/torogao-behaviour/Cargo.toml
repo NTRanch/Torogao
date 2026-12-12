@@ -1,0 +1,9 @@
+[package]
+name = "torogao-behaviour"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Behaviour trees, hierarchical state machines, and Harel statecharts over a typed scoped blackboard: deterministic, data-driven, std-only. Clean-room adaptation of the LimboAI and godot-statecharts designs (MIT); see NOTICE."
+
+[dependencies]

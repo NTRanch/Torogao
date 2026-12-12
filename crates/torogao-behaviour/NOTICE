@@ -1,0 +1,24 @@
+torogao-behaviour is an original Rust implementation written from a
+studied mechanism spec (the adaptation record's DESIGN.md). It is a
+clean-room adaptation: no source code from the studied projects was
+copied. The designs it adapts are:
+
+- LimboAI (https://github.com/limbonaut/limboai), MIT License,
+  Copyright (c) 2023-present Serhii Snitsaruk and contributors.
+  Studied at commit 65dc1ac65c48bc7f283e3891a579eccbd1b4c209.
+  Behaviour-tree task lifecycle and node semantics, the scoped
+  blackboard with plans and variable linking, and the hierarchical
+  state machine event/dispatch model derive from this design.
+
+- godot-statecharts (https://github.com/derkork/godot-statecharts),
+  MIT License, Copyright (c) 2023 Jan Kuriplach (derkork) and
+  contributors. Studied at commit
+  76d226a3efac66a72aea825382b320c94808f409.
+  The statechart model (compound/parallel/history states,
+  run-to-completion event processing, transactional transitions,
+  the 100-execution loop bound) derives from this design.
+
+Where this crate deliberately diverges from the studied semantics
+(runtime type enforcement on blackboard writes, integer tick time,
+seeded determinism, data guards), the divergence is named in
+DESIGN.md section 6 of the adaptation record.

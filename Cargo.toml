@@ -10,6 +10,7 @@ members = [
     "crates/torogao-atlas",
     "crates/torogao-avatar-transfer",
     "crates/torogao-author",
+    "crates/torogao-behaviour",
     "crates/torogao-canon-gap",
     "crates/torogao-cli",
     "crates/torogao-combat",

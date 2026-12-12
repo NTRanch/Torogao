@@ -107,3 +107,8 @@ Note (2026-11-01): the tree's version was corrected from 1.0.0 to 0.4.0 (see the
 - [x] R-714 Port-back landed: build_up (fathom RE 8245833 envelope + quartermaster drill gates)
   - verify: cargo test -p torogao-jam-laws build_up
   - evidence: 1 verify commands, all exit 0 at 2026-10-31T12:12:17Z
+
+## Phase 8 - Behaviour (2026-12-12 commission)
+- [~] R-715 Shared-core behaviour crate (torogao-behaviour): behaviour trees + HSM + statecharts over a typed scoped blackboard, clean-room from the LimboAI / godot-statecharts designs
+  - verify: /home/phaedrus/.local/share/pax/heavy-broker/run_brokered.sh --job-id behaviour-crate-gate-20261212 --class cpu --peak-gb 12 -- /home/phaedrus/.local/share/pax/behaviour-gate.sh
+  - evidence:
