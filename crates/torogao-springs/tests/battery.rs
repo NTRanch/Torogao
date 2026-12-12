@@ -129,6 +129,87 @@ fn angle_limit_respected_under_violent_anchor_motion() {
     }
 }
 
+/// Population-scale payload (top-up delta 1): the census
+/// reference population — 252 hair bones (36 chains × 7
+/// joints) + 357 cloth bones (51 chains × 7 joints) = 609
+/// aux bones, 696 evaluated segments (joints + tip).
+fn population_payload() -> Payload {
+    use torogao_springs::payload::{Chain, Region};
+    let mk = |kind: RegionKind, prefix: &str, chains: usize, seg_len: f64, params: SpringParams| {
+        Region {
+            name: kind.name().to_string(),
+            kind,
+            params,
+            chains: (0..chains)
+                .map(|i| Chain {
+                    name: format!("pop_{prefix}_{i:02}_chain"),
+                    joints: (1..=7).map(|j| format!("sb_pop_{prefix}_{i:02}_{j}")).collect(),
+                    end_offset: [0.0, -seg_len, 0.0],
+                })
+                .collect(),
+        }
+    };
+    let hair = SpringParams {
+        stiffness: 1.0,
+        drag: 0.5,
+        gravity_power: 0.6,
+        hit_radius: 0.02,
+        limit_angle_deg: 60.0,
+        inert: 0.1,
+    };
+    let cloth = SpringParams {
+        stiffness: 1.2,
+        drag: 0.5,
+        gravity_power: 0.5,
+        hit_radius: 0.025,
+        limit_angle_deg: 30.0,
+        inert: 0.2,
+    };
+    Payload {
+        version: 1,
+        regions: vec![
+            mk(RegionKind::Hair, "hair", 36, 0.06, hair),
+            mk(RegionKind::Skirt, "cloth", 51, 0.09, cloth),
+        ],
+    }
+}
+
+#[test]
+fn population_scale_twin_run_deterministic() {
+    let p = population_payload();
+    let bones: usize = p.regions.iter().flat_map(|r| &r.chains).map(|c| c.joints.len()).sum();
+    assert_eq!(bones, 609, "population must be the census reference 609 aux bones");
+    let rests = fixture_rests(&p);
+    let segments: usize = rests.iter().map(|r| r.rest_positions.len()).sum();
+    assert_eq!(segments, 696, "609 bones + 87 chain tips evaluated per step");
+    let run = || -> Vec<String> {
+        let mut world = SpringWorld::new(p.clone(), &rests, 60).unwrap();
+        let mut hashes = Vec::new();
+        for f in 0..240 {
+            let x = 0.05 * ((f as f64) * 0.11).sin();
+            world.step(&anchors_at(x));
+            if f % 60 == 0 {
+                hashes.push(world.state_hash());
+            }
+        }
+        hashes.push(world.state_hash());
+        hashes
+    };
+    let a = run();
+    let b = run();
+    assert_eq!(a, b, "twin runs at population scale must be hash-equal at every checkpoint");
+    // Sensitivity at scale: one region's drag moved => hashes move.
+    let mut p2 = p.clone();
+    p2.regions[1].params.drag += 0.05;
+    let rests2 = fixture_rests(&p2);
+    let mut world = SpringWorld::new(p2, &rests2, 60).unwrap();
+    for f in 0..240 {
+        let x = 0.05 * ((f as f64) * 0.11).sin();
+        world.step(&anchors_at(x));
+    }
+    assert_ne!(a.last().unwrap(), &world.state_hash(), "control: drag-mutated population run must differ");
+}
+
 // ---------- adversarial (planted controls) ----------
 
 /// Mutate the fixture document structurally (never by string
