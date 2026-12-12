@@ -1,0 +1,146 @@
+{
+ "corpus/loco_idle.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "2c48e292c461a3878d63a04d06b7d382b215bac814b056b643a21c8676a7f280"
+ },
+ "corpus/loco_jog.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "a25c90e27d8577c1ff5b31e97301c0ae2900aa0a49cbaec30c00820e2ab14b48"
+ },
+ "corpus/loco_jog_start.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "288227b359944f7c6f24d05a08eab150dcd766dfb3e24d61a56b69f1d4aecb38"
+ },
+ "corpus/loco_jog_stop.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "ca0f1d01c11b4755d3edec197c13a7bdfe88723ccd16a34e521e12eb6d667f73"
+ },
+ "corpus/loco_turn_180.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "3dae920f91bb63d70954adc5d30606e7711e4e1f1eb6f0ae32512e76e880d55c"
+ },
+ "corpus/loco_turn_left90.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "ed475d55a7d2a1dc6800a0989b946be5a27b316d42093a7fb913a3eaff3d724b"
+ },
+ "corpus/loco_turn_right90.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "57056d22364e61637b761529d193d24160c8f7a19f18a8f08c5bca6de61f52f0"
+ },
+ "corpus/loco_walk_fast.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "1896907a30529cfd799deb7d8200a3a0566f4c6d1d0c4a106ffb2140bdae6d43"
+ },
+ "corpus/loco_walk_long.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "6b53b64bf01635622007bb617afa2c49063df22aa79c45674251974d53a6a24e"
+ },
+ "corpus/loco_walk_mid.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "e75682ab7d204b389a1fd98ce7aaf0beee9799c6482e078976dcdc811bd842da"
+ },
+ "corpus/loco_walk_slow.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "c92126380001d742fb174e2f9decdb6daaef8216ea7fff9c555ddadde3f62a3d"
+ },
+ "corpus/loco_walk_start.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "5dbcede567e276d7b3495c5c44dfe31ec0bd71de4adf5c1eb6e7625d6d88f246"
+ },
+ "corpus/loco_walk_stop.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "30339d500f197baa73b1e0bd86afe860fff367b24012d4db920f4c1e0de0d7f6"
+ },
+ "eval/tranche/drive-loco-ayaka3s-shuffle.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "6bd44b99ee732463c0d8379b60c3c82445a327a134e1620254adf90bf51bd4a2"
+ },
+ "eval/tranche/drive-loco-ayaka3s.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "85b4e28ee4798f8c903b2d5f83fbbc3de024a1f933a1fd9ea067440add7df0b9"
+ },
+ "eval/tranche/drive-loco-wrenna-dance.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "bdd7f3edf2fe6fd83dfe7798a94bc6cac982a02ce726db84efe8dd861e84f489"
+ },
+ "eval/tranche/drive-supp-heldout-query.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "9f97648cbcce76dac84aa13050ea6d23d59bd760c7d0f3cfef90a81d87e9ee4a"
+ },
+ "eval/tranche/drive-supp-loo-turn-left90.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "99a1247e5c976c8f44bf4d70fb3b21aaecd71bb34d0ed107540a376ac22934df"
+ },
+ "eval/baseline/drive-loco-ayaka3s-shuffle.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "b76cde74bb0d0e9f2fb04f8fbcec512d26aef2908f1a9272bbf92f8cba882094"
+ },
+ "eval/baseline/drive-loco-ayaka3s.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "0b44d2f67b3a79a7666724f669d1ea1939a2e9bae37e0b6f17470585ea278699"
+ },
+ "eval/baseline/drive-loco-wrenna-dance.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "6e960c40c72f714be62052e0b1f8739319d729bcc3fdd0c07920e52a08abc9c6"
+ },
+ "eval/baseline/drive-supp-heldout-query.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "09aa1465721995a933442075420263493252ad0e4baec188658d3948813378d7"
+ },
+ "eval/baseline/drive-supp-loo-turn-left90.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "43cbb0880b8a6e62e50d6d3bf49558f822c438ae61186e31746cb3789e7adb42"
+ },
+ "queries/ayaka3s-out5.clip.json": {
+  "validate_rc": 0,
+  "freeze_rc": 0,
+  "revalidate_rc": 0,
+  "freeze_hash": "f64a7b33865d2d10377d1a4a49d38a041ddb8c2e4cfac693411dea896c7aa01f"
+ }
+}

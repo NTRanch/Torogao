@@ -2,8 +2,8 @@
 
 Markerless mocap from a video file: pose estimation → joint
 trajectories → deterministic cleanup → retarget onto the canonical
-162-joint rig → draft `torogao-motion-clip/2`, validated (and, once
-the bench permits, frozen) through the H0/H1 motion-clip bench.
+162-joint rig → draft `torogao-motion-clip/2`, validated and
+frozen through the H0/H1 motion-clip bench.
 
 Per D-1397 and the 2026-11-27 hybrid ruling, capture is a
 **proposal source**: the output is a DRAFT clip plus a loss report.
@@ -22,10 +22,18 @@ held gaps, named losses) and `N.stage.npz` (+ `.meta.json`, the
 raw estimator stage for re-emission without re-estimation).
 `freeze` validates the draft with `motion-clip-check`, freezes it,
 and revalidates the frozen document. Exit codes: 0 = frozen and
-revalidated; **3 = draft valid, freeze blocked by the
-torogao-format canonical-writer finding** (see
-`FINDING-torogao-format-f64.md` — currently the state for every
-draft carrying real-valued curves); anything else = invalid.
+revalidated; 3 = draft valid but the frozen document failed
+revalidation via TG-CLIP-FREEZE-MISMATCH (a bench regression —
+see `FINDING-torogao-format-f64.md`); anything else = invalid.
+
+> **Rule-13 correction, 2026-12-11 (G-7):** the earlier text here
+> stated exit 3 was "currently the state for every draft carrying
+> real-valued curves". That was the pre-cure state: the
+> torogao-format f64 defect was cured on main 2026-11-30
+> (`float_roundtrip`), and G-7 re-proved freeze on current main —
+> the ayaka3s mocap draft, all 13 locomotion corpus drafts, and
+> all motion-matching drive outputs freeze and revalidate
+> (24/24; `tools/motion-matching/eval/freeze-proof.json`).
 
 Models are not committed. `fetch_models.sh` downloads them;
 `config/default.json` pins each by SHA-256 and the estimate stage
@@ -63,8 +71,19 @@ refuses a mismatched file.
   over Spine/Spine1/Spine2 at fixed slerp stops; Neck takes a
   fixed 0.45 share of the chest→head delta. Driven: 20 joints.
   Not driven (named loss): ToeBase, eyes, fingers from body
-  capture, hair, cloth, twist joints. Hips translation z is held
-  at the rest plane (weak-perspective unprojection; named loss).
+  capture, hair, cloth, twist joints. Hips translation carries a
+  full depth (z) track: per-frame distance from the torso
+  segment's apparent length, torso-pitch foreshortening divided
+  out via the world track, ~1 s Savitzky–Golay smoothing
+  (z-root cure, 2026-12-05, landed by G-7 2026-12-11; battery:
+  `tests/test_hips_translation.py`). Named residual losses:
+  monocular scale depth is anchored at the median nose–ankle
+  span, depth inherits the world track's z noise through the
+  foreshortening correction, and an unmeasurable torso falls
+  back to the constant-distance plane (the loss report's
+  `depth_track` diag says which). ~~Hips translation z is held
+  at the rest plane (weak-perspective unprojection; named
+  loss)~~ — pre-cure text, struck 2026-12-11.
 - **Rig**: `retarget/canonical162.json`, hierarchy SHA-256
   `a570e608…` (the clip `rig` value). Rest pose is derived from
   the GLB's inverse bind matrices — regenerate with

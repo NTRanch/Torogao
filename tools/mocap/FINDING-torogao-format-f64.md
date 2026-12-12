@@ -1,9 +1,21 @@
 # FINDING — torogao-format canonical writer is not f64 round-trip stable
 
-Filed by the mocap pipeline lane, 2026-11-27. Status: **open**,
-owned by the torogao-format crate (motion_clip / jsonfmt), not by
-this pipeline. The mocap draft clips validate clean under the
-working rules; freezing them produces a document that fails
+Filed by the mocap pipeline lane, 2026-11-27. Status: ~~**open**~~
+**CURED on main** — the defect was in serde_json's default float
+parser (not correctly rounded), cured crate-scoped 2026-11-30 by
+enabling `float_roundtrip` in `crates/torogao-format/Cargo.toml`.
+**Re-proven by G-7, 2026-12-11:** on current main the ayaka3s
+mocap draft, all 13 locomotion corpus drafts, and all
+motion-matching drive outputs freeze and revalidate from disk
+(24/24; `tools/motion-matching/eval/freeze-proof.json`), and a
+planted tamper of a frozen document is still refused by name
+(`TG-CLIP-FREEZE-MISMATCH`). The body below is the original
+finding, kept as the record of the defect.
+
+Filed by the mocap pipeline lane, 2026-11-27. Status (at filing):
+open, owned by the torogao-format crate (motion_clip / jsonfmt),
+not by this pipeline. The mocap draft clips validate clean under
+the working rules; freezing them produced a document that failed
 `TG-CLIP-FREEZE-MISMATCH` on revalidation from disk.
 
 ## Minimal repro (no mocap code involved)

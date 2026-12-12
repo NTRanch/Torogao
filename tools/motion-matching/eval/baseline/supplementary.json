@@ -1,0 +1,18 @@
+{
+ "heldout-query": {
+  "mean_pick_cost": 8.835,
+  "root_path_rmse_m": 0.7783,
+  "output_max_step_mm": 105.7,
+  "output_hip_mean_m": 0.965,
+  "output_hip_final_m": 0.992,
+  "db_frames": 1230
+ },
+ "loo-turn-left90": {
+  "mean_pick_cost": 15.098,
+  "root_path_rmse_m": 0.8255,
+  "output_max_step_mm": 92.1,
+  "output_hip_mean_m": 0.969,
+  "output_hip_final_m": 0.983,
+  "db_frames": 1140
+ }
+}
