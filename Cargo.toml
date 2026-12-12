@@ -47,6 +47,7 @@ members = [
     "crates/torogao-prop",
     "crates/torogao-reactions",
     "crates/torogao-rig",
+    "crates/torogao-runtime",
     "crates/torogao-scene-systems",
     "crates/torogao-secondary",
     "crates/torogao-session",
