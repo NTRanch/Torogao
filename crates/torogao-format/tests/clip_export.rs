@@ -375,6 +375,112 @@ fn tampered_loss_report_fails_reconciliation() {
     );
 }
 
+// ----------------------------------------------------------
+// Accessor-bounds spec leg (the Bevy-refusal cure)
+//
+// The verdict lane found Bevy's spec-strict loader refusing
+// every morph-carrying export: the synthetic dummy mesh's
+// POSITION accessor carried no min/max. The exporter now
+// emits recomputed bounds on every accessor, and
+// verify_gltf runs an independent leg that requires bounds
+// where the spec does and checks the rest for correctness.
+
+fn glb_json(glb: &[u8]) -> Value {
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    serde_json::from_slice(&glb[20..20 + json_len]).expect("GLB JSON chunk parses")
+}
+
+fn rebuild_glb(gltf: &Value, glb: &[u8]) -> Vec<u8> {
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let bin_chunk = &glb[20 + json_len..]; // BIN chunk header + payload, reused as-is
+    let mut json_bytes = serde_json::to_vec(gltf).expect("modified JSON serialises");
+    while json_bytes.len() % 4 != 0 {
+        json_bytes.push(b' ');
+    }
+    let total = 12 + 8 + json_bytes.len() + bin_chunk.len();
+    let mut out = Vec::with_capacity(total);
+    out.extend_from_slice(b"glTF");
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&(total as u32).to_le_bytes());
+    out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+    out.extend_from_slice(b"JSON");
+    out.extend_from_slice(&json_bytes);
+    out.extend_from_slice(bin_chunk);
+    out
+}
+
+fn morph_clip() -> Vec<u8> {
+    clip(
+        "face",
+        json!([
+            {"target": {"kind": "morph", "name": "Fac_EyeBlink_L", "property": "weight"},
+             "keys": [key(0, "linear", json!(0.0)), key(48, "step", json!(1.0))]},
+        ]),
+    )
+}
+
+#[test]
+fn gltf_dummy_position_accessor_carries_spec_bounds() {
+    let bytes = morph_clip();
+    let export = export_gltf(&bytes, &skeleton()).expect("export succeeds");
+    let gltf = glb_json(&export.glb);
+    let position = gltf["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .expect("dummy mesh has a POSITION accessor") as usize;
+    let accessor = &gltf["accessors"][position];
+    assert_eq!(accessor["min"], json!([0.0, 0.0, 0.0]), "dummy triangle min, from the data");
+    assert_eq!(accessor["max"], json!([1.0, 1.0, 0.0]), "dummy triangle max, from the data");
+    // The exporter's guarantee is file-wide: every accessor
+    // it writes carries bounds recomputed from its data.
+    for (i, accessor) in gltf["accessors"].as_array().expect("accessors").iter().enumerate() {
+        assert!(accessor["min"].is_array() && accessor["max"].is_array(), "accessor {i} carries bounds");
+    }
+    verify_gltf(&bytes, &skeleton(), &export.glb, &export.report).expect("spec leg passes on the export");
+}
+
+#[test]
+fn gltf_missing_position_bounds_fail_the_spec_leg() {
+    let bytes = morph_clip();
+    let export = export_gltf(&bytes, &skeleton()).expect("export succeeds");
+    let mut gltf = glb_json(&export.glb);
+    let position = gltf["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .expect("POSITION accessor") as usize;
+    // Strip the bounds: the file the pre-cure exporter wrote.
+    gltf["accessors"][position].as_object_mut().expect("accessor object").remove("min");
+    gltf["accessors"][position].as_object_mut().expect("accessor object").remove("max");
+    let tampered = rebuild_glb(&gltf, &export.glb);
+    let error = verify_gltf(&bytes, &skeleton(), &tampered, &export.report)
+        .expect_err("a bare POSITION accessor must fail the spec leg");
+    assert_eq!(error.code(), "TG-EXPORT-GLB-SPEC-BOUNDS", "{error}");
+}
+
+#[test]
+fn gltf_wrong_bounds_fail_the_spec_leg() {
+    let bytes = morph_clip();
+    let export = export_gltf(&bytes, &skeleton()).expect("export succeeds");
+    // A POSITION bound that lies about the data.
+    let mut gltf = glb_json(&export.glb);
+    let position = gltf["meshes"][0]["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .expect("POSITION accessor") as usize;
+    gltf["accessors"][position]["max"] = json!([9.0, 9.0, 9.0]);
+    let tampered = rebuild_glb(&gltf, &export.glb);
+    let error = verify_gltf(&bytes, &skeleton(), &tampered, &export.report)
+        .expect_err("a wrong POSITION bound must fail the spec leg");
+    assert_eq!(error.code(), "TG-EXPORT-GLB-SPEC-BOUNDS-WRONG", "{error}");
+    // An animation-input bound that lies about the data.
+    let mut gltf = glb_json(&export.glb);
+    let input = gltf["animations"][0]["samplers"][0]["input"]
+        .as_u64()
+        .expect("sampler input accessor") as usize;
+    gltf["accessors"][input]["max"] = json!([123.0]);
+    let tampered = rebuild_glb(&gltf, &export.glb);
+    let error = verify_gltf(&bytes, &skeleton(), &tampered, &export.report)
+        .expect_err("a wrong time bound must fail the spec leg");
+    assert_eq!(error.code(), "TG-EXPORT-GLB-SPEC-BOUNDS-WRONG", "{error}");
+}
+
 #[test]
 fn aux_bone_is_dropped_by_name_in_unity_but_exported_in_gltf() {
     let bytes = clip(

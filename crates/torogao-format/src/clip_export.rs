@@ -45,6 +45,11 @@
 //! deltas, and [`reconcile`] refuses a report whose channels
 //! understate (or overstate beyond tolerance) the measured
 //! loss, or that fails to name a dropped channel.
+//! [`verify_gltf`] additionally runs an independent
+//! spec-conformance leg over accessor bounds (required on
+//! POSITION attributes and animation inputs, correct
+//! wherever carried) — the class of defect the channel
+//! reader cannot see and spec-strict loaders refuse on.
 
 #![forbid(unsafe_code)]
 
@@ -782,7 +787,29 @@ pub fn export_gltf(clip_bytes: &[u8], skeleton: &Skeleton) -> ExportResult<GltfE
             _ => (5126, "SCALAR"),
         };
         let count = if components == 0 { 0 } else { data.len() / components };
-        accessors.push(json!({"bufferView": buffer_views.len() - 1, "componentType": ctype, "type": atype, "count": count}));
+        // Bounds for every accessor, recomputed from the data
+        // itself. The glTF spec requires min/max on POSITION
+        // accessors and on animation sampler inputs, and a
+        // spec-strict loader refuses the whole file when a
+        // required bound is absent (the G-8 verdict's Bevy
+        // refusal: the synthetic dummy-morph POSITION accessor
+        // went out bare). Emitting bounds everywhere, always
+        // computed here rather than patched in per call site,
+        // closes that class of omission at the cause.
+        let mut accessor = json!({"bufferView": buffer_views.len() - 1, "componentType": ctype, "type": atype, "count": count});
+        if components > 0 && count > 0 {
+            let mut min = vec![f32::INFINITY; components];
+            let mut max = vec![f32::NEG_INFINITY; components];
+            for element in data.chunks_exact(components).take(count) {
+                for (c, v) in element.iter().enumerate() {
+                    min[c] = min[c].min(*v);
+                    max[c] = max[c].max(*v);
+                }
+            }
+            accessor["min"] = json!(min);
+            accessor["max"] = json!(max);
+        }
+        accessors.push(accessor);
         accessors.len() - 1
     };
 
@@ -807,16 +834,7 @@ pub fn export_gltf(clip_bytes: &[u8], skeleton: &Skeleton) -> ExportResult<GltfE
                 let node = &skeleton.nodes[node_idx];
                 let (sampler, losses, predicted) = build_joint_sampler(channel, node, fps);
                 let tacc = add_accessor(&mut bin, &mut buffer_views, &mut accessors, &sampler.times, 1);
-                // Times need min/max per the glTF spec.
-                let (tmin, tmax) = (
-                    sampler.times.iter().copied().fold(f32::INFINITY, f32::min),
-                    sampler.times.iter().copied().fold(f32::NEG_INFINITY, f32::max),
-                );
                 let vacc = add_accessor(&mut bin, &mut buffer_views, &mut accessors, &sampler.values, sampler.components);
-                if let Some(acc) = accessors.get_mut(tacc) {
-                    acc["min"] = json!([tmin]);
-                    acc["max"] = json!([tmax]);
-                }
                 samplers.push(json!({"input": tacc, "output": vacc, "interpolation": sampler.interpolation}));
                 channels_json.push(json!({
                     "sampler": samplers.len() - 1,
@@ -893,14 +911,6 @@ pub fn export_gltf(clip_bytes: &[u8], skeleton: &Skeleton) -> ExportResult<GltfE
         // glTF weights accessors are SCALAR with count =
         // keys × morph width.
         let vacc = add_accessor(&mut bin, &mut buffer_views, &mut accessors, &values, 1);
-        if let Some(acc) = accessors.get_mut(tacc) {
-            let (tmin, tmax) = (
-                times.iter().copied().fold(f32::INFINITY, f32::min),
-                times.iter().copied().fold(f32::NEG_INFINITY, f32::max),
-            );
-            acc["min"] = json!([tmin]);
-            acc["max"] = json!([tmax]);
-        }
         samplers.push(json!({"input": tacc, "output": vacc, "interpolation": sampler.interpolation}));
         channels_json.push(json!({
             "sampler": samplers.len() - 1,
@@ -1248,9 +1258,150 @@ pub fn reconcile(
     Ok(())
 }
 
+/// Reads exactly one accessor's elements out of the BIN
+/// chunk (accessor count × the type's component width, from
+/// the bufferView offset plus the accessor's own byteOffset).
+/// The spec-bounds leg reads through this, never through the
+/// exporter's writer-side bookkeeping.
+fn accessor_floats(gltf: &Value, bin: &[u8], index: usize, components: usize) -> ExportResult<Vec<f64>> {
+    let accessor = gltf["accessors"]
+        .get(index)
+        .ok_or_else(|| ExportError::new("TG-EXPORT-GLB-SHAPE", format!("accessor {index} is missing")))?;
+    let view_index = accessor["bufferView"].as_u64().unwrap_or(0) as usize;
+    let view = gltf["bufferViews"]
+        .get(view_index)
+        .ok_or_else(|| ExportError::new("TG-EXPORT-GLB-SHAPE", format!("bufferView {view_index} is missing")))?;
+    let offset = view["byteOffset"].as_u64().unwrap_or(0) as usize
+        + accessor["byteOffset"].as_u64().unwrap_or(0) as usize;
+    let count = accessor["count"].as_u64().unwrap_or(0) as usize;
+    let total = count * components;
+    if offset + total * 4 > bin.len() {
+        return refuse("TG-EXPORT-GLB-SHAPE", format!("accessor {index} overruns the BIN chunk"));
+    }
+    let mut out = Vec::with_capacity(total);
+    for i in 0..total {
+        let at = offset + i * 4;
+        out.push(f64::from(f32::from_le_bytes([bin[at], bin[at + 1], bin[at + 2], bin[at + 3]])));
+    }
+    Ok(out)
+}
+
+/// Independent spec-conformance leg of the verify gate:
+/// accessor bounds. The reconcile leg below measures channel
+/// deltas through the exporter's own reader, which never
+/// looks at min/max — so a spec-required bound could be
+/// missing (or wrong) and every delta still reconcile, while
+/// a spec-strict loader refuses the file outright (the G-8
+/// verdict: Bevy's loader rejected the export over the dummy
+/// morph mesh's bare POSITION accessor). This leg is the
+/// gate's own check of that class, computed from the artefact
+/// alone:
+///
+/// - bounds are REQUIRED on every POSITION attribute
+///   accessor (mesh primitives and morph targets) and on
+///   every animation sampler input accessor — absence
+///   refuses as `TG-EXPORT-GLB-SPEC-BOUNDS`;
+/// - any bounds the artefact DOES carry, on any accessor,
+///   must be CORRECT: recomputed per component from the BIN
+///   data and compared exactly — a wrong or wrong-width
+///   bound refuses as `TG-EXPORT-GLB-SPEC-BOUNDS-WRONG`.
+fn check_accessor_bounds(gltf: &Value, bin: &[u8]) -> ExportResult<()> {
+    let accessors = gltf["accessors"].as_array().ok_or_else(|| {
+        ExportError::new("TG-EXPORT-GLB-SHAPE", "GLB JSON carries no accessors array")
+    })?;
+    // Accessors the spec requires bounds on.
+    let mut required: Vec<usize> = Vec::new();
+    for mesh in gltf["meshes"].as_array().cloned().unwrap_or_default() {
+        for primitive in mesh["primitives"].as_array().cloned().unwrap_or_default() {
+            if let Some(position) = primitive["attributes"]["POSITION"].as_u64() {
+                required.push(position as usize);
+            }
+            for target in primitive["targets"].as_array().cloned().unwrap_or_default() {
+                if let Some(position) = target["POSITION"].as_u64() {
+                    required.push(position as usize);
+                }
+            }
+        }
+    }
+    for animation in gltf["animations"].as_array().cloned().unwrap_or_default() {
+        for sampler in animation["samplers"].as_array().cloned().unwrap_or_default() {
+            if let Some(input) = sampler["input"].as_u64() {
+                required.push(input as usize);
+            }
+        }
+    }
+    for (index, accessor) in accessors.iter().enumerate() {
+        let (min, max) = match (accessor["min"].as_array(), accessor["max"].as_array()) {
+            (Some(min), Some(max)) => (min, max),
+            _ => {
+                if required.contains(&index) {
+                    return refuse(
+                        "TG-EXPORT-GLB-SPEC-BOUNDS",
+                        format!(
+                            "accessor {index} is used where the glTF spec requires min/max bounds (a POSITION attribute or an animation sampler input) but the artefact carries none; spec-strict loaders refuse such a file"
+                        ),
+                    );
+                }
+                continue;
+            }
+        };
+        // Bounds present: they must be right. Only f32
+        // accessors can be recomputed here; other component
+        // types are outside this exporter's output class and
+        // the channel reader refuses them on its own leg.
+        if accessor["componentType"].as_u64() != Some(5126) {
+            continue;
+        }
+        let components = match accessor["type"].as_str() {
+            Some("SCALAR") => 1,
+            Some("VEC2") => 2,
+            Some("VEC3") => 3,
+            Some("VEC4") => 4,
+            _ => continue,
+        };
+        if min.len() != components || max.len() != components {
+            return refuse(
+                "TG-EXPORT-GLB-SPEC-BOUNDS-WRONG",
+                format!(
+                    "accessor {index} declares bounds of width {}/{} for a {}-component type",
+                    min.len(),
+                    max.len(),
+                    components
+                ),
+            );
+        }
+        let floats = accessor_floats(gltf, bin, index, components)?;
+        if floats.is_empty() {
+            continue;
+        }
+        let mut computed_min = vec![f64::INFINITY; components];
+        let mut computed_max = vec![f64::NEG_INFINITY; components];
+        for element in floats.chunks_exact(components) {
+            for (c, v) in element.iter().enumerate() {
+                computed_min[c] = computed_min[c].min(*v);
+                computed_max[c] = computed_max[c].max(*v);
+            }
+        }
+        for c in 0..components {
+            let (declared_min, declared_max) = (min[c].as_f64(), max[c].as_f64());
+            if declared_min != Some(computed_min[c]) || declared_max != Some(computed_max[c]) {
+                return refuse(
+                    "TG-EXPORT-GLB-SPEC-BOUNDS-WRONG",
+                    format!(
+                        "accessor {index} declares min/max [{declared_min:?}..={declared_max:?}] on component {c} but the BIN data recomputes to [{}..={}]; declared bounds must equal the data",
+                        computed_min[c], computed_max[c]
+                    ),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Round-trip gate for the glTF exporter: re-reads the GLB,
-/// measures every exported channel against the source clip
-/// at the probe set, and reconciles against the report.
+/// runs the independent accessor-bounds spec leg, measures
+/// every exported channel against the source clip at the
+/// probe set, and reconciles against the report.
 pub fn verify_gltf(
     clip_bytes: &[u8],
     skeleton: &Skeleton,
@@ -1260,6 +1411,7 @@ pub fn verify_gltf(
     let (clip, _) = gated_parse(clip_bytes)?;
     let fps = clip.rate.fps();
     let (gltf, bin) = read_glb(glb)?;
+    check_accessor_bounds(&gltf, &bin)?;
     let animation = gltf["animations"]
         .get(0)
         .ok_or_else(|| ExportError::new("TG-EXPORT-GLB-SHAPE", "GLB carries no animation"))?;
