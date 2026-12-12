@@ -98,6 +98,89 @@ fn sun_light(euler: [f64; 3], energy: f32) -> DirectionalLight {
     }
 }
 
+/// A local (interior) light — scene-3d/1 Phase 1: the
+/// point and spot practicals an interior rig is made of,
+/// beside the directional Sun/Fill pair. Local lights
+/// cast NO shadows in Phase 1 (the sun keeps the scene's
+/// one shadow map — named scope, not an oversight).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LocalLight {
+    pub kind: LocalLightKind,
+    /// World-space position (glTF space).
+    pub position: V3,
+    /// Linear-space colour.
+    pub color: [f32; 3],
+    /// Energy (radiance scale, the directional lights'
+    /// convention).
+    pub energy: f32,
+    /// Cutoff distance in metres: the light contributes
+    /// exactly nothing at or beyond it.
+    pub range: f32,
+    /// Spot only: unit direction the light travels
+    /// (from the fixture toward its target), glTF space.
+    pub direction: V3,
+    /// Spot only: cos(inner cone angle), >= `outer_cos`.
+    pub inner_cos: f32,
+    /// Spot only: cos(outer cone angle).
+    pub outer_cos: f32,
+    /// Light group (see `crate::lightgroups`); the
+    /// default group when unauthored.
+    pub group: u8,
+}
+
+/// Point or spot (see [`LocalLight`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalLightKind {
+    Point,
+    Spot,
+}
+
+/// The distance window of the local-light model: the
+/// smooth `(1 - d/range)^2`, exactly zero at and beyond
+/// the range. The GLSL mirror is `local_light_at` in
+/// `shaders/locallights.glsl` — keep the two in step.
+pub fn local_distance_window(distance: f32, range: f32) -> f32 {
+    if range <= 0.0 || distance >= range {
+        return 0.0;
+    }
+    let w = (1.0 - distance / range).clamp(0.0, 1.0);
+    w * w
+}
+
+/// The spot cone window: 1 at or inside the inner angle,
+/// 0 at or beyond the outer, smoothstep between (the
+/// GLSL `smoothstep(cos_outer, cos_inner, cos_angle)`).
+pub fn local_cone_window(cos_angle: f32, inner_cos: f32, outer_cos: f32) -> f32 {
+    if cos_angle <= outer_cos {
+        return 0.0;
+    }
+    if cos_angle >= inner_cos {
+        return 1.0;
+    }
+    let t = (cos_angle - outer_cos) / (inner_cos - outer_cos);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// CPU reference for one local light at one world point:
+/// `(unit direction toward the light, combined window)`.
+/// The arithmetic witness for the shader path, in the
+/// crate's cross-check discipline (f64 in, f32 out, no
+/// shared code with the GLSL beyond the stated formulas).
+pub fn local_light_factor(light: &LocalLight, point: V3) -> (V3, f32) {
+    let delta = light.position.minus(point);
+    let distance = delta.length();
+    let mut atten = local_distance_window(distance as f32, light.range);
+    if atten == 0.0 {
+        return (V3::new(0.0, 1.0, 0.0), 0.0);
+    }
+    let to_light = delta.scale(1.0 / distance.max(1e-9));
+    if light.kind == LocalLightKind::Spot {
+        let cos_angle = to_light.scale(-1.0).dot(light.direction);
+        atten *= local_cone_window(cos_angle as f32, light.inner_cos, light.outer_cos);
+    }
+    (to_light, atten)
+}
+
 /// Set material (linear-space colours, as Blender's
 /// script-set Principled defaults store them).
 #[derive(Debug, Clone, Copy)]
@@ -233,6 +316,10 @@ pub struct ArcScene {
     pub near: f64,
     pub far: f64,
     pub pieces: Vec<SetPiece>,
+    /// Local (point/spot) interior lights — scene-3d/1
+    /// Phase 1. Empty for every pre-scene-3d scene, which
+    /// renders bit-identical to before.
+    pub local_lights: Vec<LocalLight>,
 }
 
 /// The evaluated-scene probe dump (scene-probe.json):
@@ -451,6 +538,7 @@ fn arc_scene_with(camera_world: Mat4, toy_model: Mat4) -> ArcScene {
         near: 0.1,
         far: 1000.0,
         pieces,
+        local_lights: Vec::new(),
     }
 }
 

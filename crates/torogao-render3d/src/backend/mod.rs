@@ -119,6 +119,34 @@ impl PackedSetPiece {
     }
 }
 
+/// One local (point/spot) interior light, upload-ready
+/// (scene-3d/1 Phase 1). The packet form of
+/// `setscene::LocalLight`; the backend transports the
+/// array into the uniform block and selects nothing.
+/// The bound is [`MAX_LOCAL_LIGHTS`]: documents validate
+/// against it at load, and `pack_scene` truncates a
+/// hand-built scene's list to it (a scene built in code
+/// past the bound is a caller bug the loader cannot see;
+/// the truncation is stated here, never silent in the
+/// document path).
+pub const MAX_LOCAL_LIGHTS: usize = 16;
+
+/// One local light as the shaders consume it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PackedLocalLight {
+    pub position: [f32; 3],
+    pub color: [f32; 3],
+    pub energy: f32,
+    pub range: f32,
+    /// Spot travel direction (unit); zero for points.
+    pub direction: [f32; 3],
+    pub inner_cos: f32,
+    pub outer_cos: f32,
+    /// 0 = point, 1 = spot.
+    pub kind: u32,
+    pub group: u8,
+}
+
 /// A flat material (mirrors `model::Material`).
 #[derive(Debug, Clone, Copy)]
 pub struct PackedMaterial {
@@ -201,6 +229,9 @@ pub struct PackedScene {
     /// multiplies it into the albedo (the glTF base-colour
     /// rule) on both shading paths.
     pub albedos: Vec<ToonImage>,
+    /// Local (point/spot) interior lights, packet form.
+    /// Empty for every pre-scene-3d scene.
+    pub local_lights: Vec<PackedLocalLight>,
     /// Direction to the sun + energy in w.
     pub sun: [f32; 4],
     /// The sun's light group (see `crate::lightgroups`:
@@ -505,6 +536,25 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         skin_thickness_map: None,
         bake_set: None,
         albedos: model.albedos.clone(),
+        local_lights: scene
+            .local_lights
+            .iter()
+            .take(MAX_LOCAL_LIGHTS)
+            .map(|l| PackedLocalLight {
+                position: l.position.to_f32(),
+                color: l.color,
+                energy: l.energy,
+                range: l.range,
+                direction: l.direction.to_f32(),
+                inner_cos: l.inner_cos,
+                outer_cos: l.outer_cos,
+                kind: match l.kind {
+                    crate::setscene::LocalLightKind::Point => 0,
+                    crate::setscene::LocalLightKind::Spot => 1,
+                },
+                group: l.group,
+            })
+            .collect(),
         sun: [
             scene.sun.to_light.x as f32,
             scene.sun.to_light.y as f32,

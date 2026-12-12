@@ -585,6 +585,7 @@ fn assemble_scene(
         near: 0.1,
         far: 1000.0,
         pieces,
+        local_lights: Vec::new(),
     })
 }
 

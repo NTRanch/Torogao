@@ -58,6 +58,7 @@ fn main() {
     // Shared chunks: touching one recompiles every consumer.
     for chunk in [
         "skin.glsl",
+        "locallights.glsl",
         "shade.glsl",
         "skinfx.glsl",
         "toon.glsl",

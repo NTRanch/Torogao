@@ -101,6 +101,12 @@ pub mod morph;
 pub mod pose;
 #[forbid(unsafe_code)]
 pub mod reference;
+/// scene-3d/1: the hierarchical scene document —
+/// composition core, character staging, interior
+/// lights and named cameras (Phase 1 of the
+/// clean-room 3D capability programme).
+#[forbid(unsafe_code)]
+pub mod scene3d;
 #[forbid(unsafe_code)]
 pub mod setscene;
 #[forbid(unsafe_code)]

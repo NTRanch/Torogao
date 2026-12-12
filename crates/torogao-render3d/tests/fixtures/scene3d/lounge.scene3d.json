@@ -1,0 +1,534 @@
+{
+ "active_camera": "main",
+ "format": "scene-3d/1",
+ "lighting_group": "light_rig",
+ "nodes": [
+  {
+   "id": "room",
+   "kind": "anchor"
+  },
+  {
+   "id": "floor",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.16,
+     0.14,
+     0.12
+    ],
+    "roughness": 0.9
+   },
+   "parent": "room",
+   "position": [
+    0.0,
+    -0.05,
+    0.0
+   ],
+   "scale": [
+    2.6,
+    0.05,
+    2.3
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.92,
+    "material_id": 3,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "ceiling",
+   "kind": "piece",
+   "parent": "room",
+   "position": [
+    0.0,
+    2.9,
+    0.0
+   ],
+   "scale": [
+    2.6,
+    0.05,
+    2.3
+   ],
+   "shape": "box",
+   "material": {
+    "albedo": [
+     0.19,
+     0.17,
+     0.16
+    ],
+    "roughness": 0.95
+   },
+   "toon": {
+    "material_id": 3,
+    "ao": 0.85,
+    "spec": 0.0,
+    "metal": 0.0
+   }
+  },
+  {
+   "id": "wall_back",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.23,
+     0.19,
+     0.17
+    ],
+    "roughness": 0.95
+   },
+   "parent": "room",
+   "position": [
+    0.0,
+    1.4,
+    -2.3
+   ],
+   "scale": [
+    2.6,
+    1.45,
+    0.05
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.9,
+    "material_id": 3,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "wall_left",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.2,
+     0.17,
+     0.16
+    ],
+    "roughness": 0.95
+   },
+   "parent": "room",
+   "position": [
+    -2.6,
+    1.4,
+    0.0
+   ],
+   "scale": [
+    0.05,
+    1.45,
+    2.3
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.9,
+    "material_id": 3,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "wall_right",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.2,
+     0.17,
+     0.16
+    ],
+    "roughness": 0.95
+   },
+   "parent": "room",
+   "position": [
+    2.6,
+    1.4,
+    0.0
+   ],
+   "scale": [
+    0.05,
+    1.45,
+    2.3
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.9,
+    "material_id": 3,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "couch",
+   "kind": "anchor",
+   "parent": "room",
+   "position": [
+    -1.1,
+    0.0,
+    -1.55
+   ]
+  },
+  {
+   "id": "couch_base",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.23,
+     0.12,
+     0.24
+    ],
+    "roughness": 0.85
+   },
+   "parent": "couch",
+   "position": [
+    0.0,
+    0.22,
+    0.0
+   ],
+   "scale": [
+    0.95,
+    0.22,
+    0.42
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.9,
+    "material_id": 4,
+    "metal": 0.0,
+    "spec": 0.05
+   }
+  },
+  {
+   "id": "couch_back",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.23,
+     0.12,
+     0.24
+    ],
+    "roughness": 0.85
+   },
+   "parent": "couch",
+   "position": [
+    0.0,
+    0.62,
+    -0.34
+   ],
+   "scale": [
+    0.95,
+    0.42,
+    0.1
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.9,
+    "material_id": 4,
+    "metal": 0.0,
+    "spec": 0.05
+   }
+  },
+  {
+   "id": "table",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.3,
+     0.22,
+     0.15
+    ],
+    "roughness": 0.6
+   },
+   "parent": "room",
+   "position": [
+    0.9,
+    0.26,
+    -0.5
+   ],
+   "scale": [
+    0.55,
+    0.03,
+    0.35
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.95,
+    "material_id": 5,
+    "metal": 0.0,
+    "spec": 0.1
+   }
+  },
+  {
+   "id": "table_leg",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.25,
+     0.18,
+     0.12
+    ],
+    "roughness": 0.6
+   },
+   "parent": "room",
+   "position": [
+    0.9,
+    0.12,
+    -0.5
+   ],
+   "scale": [
+    0.04,
+    0.12,
+    0.04
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 0.95,
+    "material_id": 5,
+    "metal": 0.0,
+    "spec": 0.1
+   }
+  },
+  {
+   "id": "lamp_stand",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.35,
+     0.33,
+     0.3
+    ],
+    "roughness": 0.4
+   },
+   "parent": "room",
+   "position": [
+    1.9,
+    0.75,
+    -1.7
+   ],
+   "scale": [
+    0.03,
+    0.75,
+    0.03
+   ],
+   "shape": "cylinder",
+   "toon": {
+    "ao": 0.95,
+    "material_id": 6,
+    "metal": 0.4,
+    "spec": 0.3
+   }
+  },
+  {
+   "id": "lamp_shade",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.4,
+     0.3,
+     0.18
+    ],
+    "emission": [
+     1.0,
+     0.75,
+     0.45
+    ],
+    "emission_strength": 1.2,
+    "roughness": 0.8
+   },
+   "parent": "room",
+   "position": [
+    1.9,
+    1.58,
+    -1.7
+   ],
+   "scale": [
+    0.16,
+    0.13,
+    0.16
+   ],
+   "shape": "cylinder",
+   "toon": {
+    "ao": 1.0,
+    "material_id": 6,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "screen",
+   "kind": "piece",
+   "material": {
+    "albedo": [
+     0.1,
+     0.02,
+     0.1
+    ],
+    "emission": [
+     1.0,
+     0.15,
+     0.55
+    ],
+    "emission_strength": 1.6,
+    "roughness": 0.85
+   },
+   "parent": "room",
+   "position": [
+    0.6,
+    1.55,
+    -2.24
+   ],
+   "scale": [
+    0.68,
+    0.44,
+    0.02
+   ],
+   "shape": "box",
+   "toon": {
+    "ao": 1.0,
+    "material_id": 7,
+    "metal": 0.0,
+    "spec": 0.0
+   }
+  },
+  {
+   "id": "stage_mark",
+   "kind": "anchor",
+   "parent": "room",
+   "position": [
+    0.35,
+    0.0,
+    -0.55
+   ],
+   "rotation_deg": [
+    0.0,
+    -18.0,
+    0.0
+   ]
+  },
+  {
+   "glb": "../../../../../estate-records/torogao-models-20261104/prima/prima.glb",
+   "id": "prima",
+   "kind": "character",
+   "parent": "stage_mark",
+   "pose": {
+    "kind": "rest"
+   }
+  },
+  {
+   "id": "light_rig",
+   "kind": "anchor",
+   "parent": "room"
+  },
+  {
+   "energy": 1.4,
+   "id": "sun",
+   "kind": "light",
+   "light_type": "directional",
+   "parent": "light_rig",
+   "role": "sun",
+   "to_light": [
+    -0.55,
+    0.62,
+    0.45
+   ]
+  },
+  {
+   "energy": 0.35,
+   "id": "fill",
+   "kind": "light",
+   "light_type": "directional",
+   "parent": "light_rig",
+   "role": "fill",
+   "to_light": [
+    0.65,
+    0.25,
+    0.35
+   ]
+  },
+  {
+   "color": [
+    1.0,
+    0.78,
+    0.52
+   ],
+   "energy": 7.0,
+   "id": "lamp_light",
+   "kind": "light",
+   "light_type": "point",
+   "parent": "light_rig",
+   "position": [
+    1.9,
+    1.5,
+    -1.7
+   ],
+   "range": 5.5
+  },
+  {
+   "color": [
+    0.95,
+    0.97,
+    1.0
+   ],
+   "energy": 14.0,
+   "id": "key_spot",
+   "inner_deg": 16.0,
+   "kind": "light",
+   "light_type": "spot",
+   "look_at": "stage_mark",
+   "outer_deg": 30.0,
+   "parent": "light_rig",
+   "position": [
+    1.7,
+    2.55,
+    1.6
+   ],
+   "range": 10.0
+  },
+  {
+   "eye": [
+    0.0,
+    1.6,
+    4.4
+   ],
+   "id": "main",
+   "kind": "camera",
+   "lens": {
+    "fov_y_deg": 50.0
+   },
+   "parent": "room",
+   "target": [
+    0.1,
+    1.0,
+    -0.6
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "portrait",
+   "kind": "camera",
+   "lens": {
+    "fov_y_deg": 40.0
+   },
+   "parent": "room",
+   "position": [
+    0.35,
+    1.45,
+    0.9
+   ]
+  }
+ ],
+ "render": {
+  "height": 480,
+  "width": 640
+ },
+ "scene_id": "fixture.lounge",
+ "warm_cool": 0.35,
+ "world": [
+  0.045,
+  0.04,
+  0.038
+ ]
+}
