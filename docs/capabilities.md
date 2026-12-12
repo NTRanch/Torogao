@@ -123,7 +123,7 @@
 "instructions": "Call torogao for torogao project work only: inspect and validate before any export or bake, read every refusal code by name, and never expect an export or disabled tool to change a project in place.\nTorogao is the NTRanch character-animation editor's CLI MCP server: one registry of project inspection, validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB mapping, scenes and Playroom sessions, tracking, video timelines, and writer tools over INP/INX projects.\nStart read-only: project-info or inspect, then validate, list-states, list-templates, or pack-info for the governing lane pack. Call an export tool only when the caller names the output path or directory; its writes land only there, and the source project is never modified.\nSkip torogao entirely for work that is not a torogao project, document, or registry artefact; answer from the working tree instead.\nDisabled tools are declared for discovery only: a call returns the protocol error tool_disabled naming its gate, and no retry or alternate spelling lifts it.\nProtocol failures (unknown_tool, invalid_arguments) arrive as JSON-RPC -32602 with the stable code in error.data.code; domain failures arrive as isError text carrying {\"error\":{\"code\",\"message\"}}. Read the code by name and stop; never invent a project path, state name, or pack name that a read tool has not returned."
 ```
 
-- **Draft status: DRAFT ONLY** — the string above is a recommendation in this doc; it is not set in `get_info` and no server code changes here.
+- **Draft status: WIRED 2026-12-11** — the string above is set verbatim in `get_info` (`INSTRUCTIONS` in `crates/torogao-cli/src/mcp_server.rs`) on branch `pax/torogao-mcp-features-20261211` (NSFW MCP feature wave); a unit test pins both counts. Not yet on `main` or in the installed `/opt` build.
 
 ## 2. Capability declarations
 
@@ -426,6 +426,7 @@
 - **The finding inverts the usual gap:**
   - Every successful tool call already returns `structuredContent`.
   - None of the 76 tools declares an `outputSchema`.
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** `outputSchema` is now declared for **75 of 76** tools (`crates/torogao-cli/src/output_schemas.rs`, wired in `tool_definition`). Each schema is pinned from the handler's actual `ToolResult::ok` payload construction — keys and value types from `handlers` / `families` / the per-family modules — which corrects three of this section's sketches against the actual returns: `validate` also carries `file`; the `*-define` acceptance payload is `{definition, format, valid, name, …summary}` (not `definition` alone); `segment_manifest_freeze` returns `{canonical, canonical_sha256, document, freeze_hash}`. The one tool with no schema is `apply-fixes`: it is disabled, so no success payload exists to pin. Schemas declare the always-emitted keys as `required` and never set `additionalProperties: false` (several payloads add situational keys, e.g. `code` on a findings-bearing `expression-check`).
 - **In source:** `call_tool` in `crates/torogao-cli/src/mcp_server.rs` sets `structured_content = Some(result.payload)` on every success, alongside the canonical d-JSON text content.
   - Domain failures stay `isError` results carrying `{"error":{"code","message"}}` as text, with no structured content — by design, and correctly so.
   - Protocol failures (`unknown_tool`, `tool_disabled`, `invalid_arguments`) are JSON-RPC `-32602` errors with the stable code in `error.data.code`.
@@ -478,6 +479,8 @@
   - The `isError` flag (and, for protocol failures, `error.data.code`) already carries the machine-readable part.
 
 ## 6. Gaps summary — the backlog this doc creates, ordered by value
+
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** gaps 2, 4, and 5 below are **implemented on the branch** (instructions wired, §1; `outputSchema` on 75/76, §5; `prompts/list` + `resources/templates/list` answer empty lists — the cure sits in the era guard's forward list in `crates/torogao-cli/src/mcp_guard.rs` plus explicit empty-list handlers in `mcp_server.rs`). Gap 1 (the count drift) is **carried, not cured** — it is an Owner landing act, outside this lane's scope; note the branch's source registry already carries all 76 names, so the source count on current `main` reads 76, not 64 — the card prose (57) and the card's lineage remain the stale surfaces. Gap 3 (the two annotation exceptions) is **carried by task ruling**: this lane was instructed not to churn the CLI surface's annotations; the recommendation below stands for a later lane. Remaining, re-ranked: (1) the count drift / card regeneration; (2) gap 3's per-tool annotation overrides.
 
 - **1. Card-vs-registry-vs-source tool-count drift: 57 / 76 / 64.**
   - The agent card's prose says 57 tools; the card's own invocation list and the live `tools/list` both carry 76; `main` source carries 64.

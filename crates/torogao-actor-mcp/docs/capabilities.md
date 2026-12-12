@@ -128,7 +128,7 @@
 "instructions": "Call actor-mcp only to inspect an actor-snapshot/1 document you already hold: every tool is a pure read over that document, the server keeps no state, and actor_dry_run never mutates the machine it inspects.\nActor-mcp is the stateless inspection surface for the actor-machine: actor_snapshot validates and canonicalises a snapshot with its state hash; actor_current, actor_history, and actor_pending read the machine's current state, history stack, and pending requests with their guard verdicts; actor_evaluate gives the full guard evaluation of one change request; actor_strategy reports the strategy assignment and, with a probe hit, the branch evaluation and counterfactual.\nPass the snapshot document whole on every call - there is no session, handle, or server-side copy to refer back to. actor_evaluate and actor_dry_run also take the change request object {target, mode, reason}.\nSkip actor-mcp for anything that is not an actor-snapshot/1 document or a change request against one; it authors nothing and stores nothing.\nTyped refusals return as isError text results carrying the inspection core's message - the same text the actor-inspect CLI prints. An unknown tool name is the only protocol error (method not found). Read a refusal by name and stop; never fabricate a snapshot, request, or probe to make a call succeed."
 ```
 
-- **Draft status: DRAFT ONLY** — the replacement string above is a recommendation in this doc; it is not set in `get_info` and no server code changes here.
+- **Draft status: WIRED 2026-12-11** — the replacement string above is set verbatim in `get_info` (`INSTRUCTIONS` in `crates/torogao-actor-mcp/src/main.rs`) on branch `pax/torogao-mcp-features-20261211` (NSFW MCP feature wave); a unit test pins both counts. Not yet on `main` or in the installed `/opt` build.
 
 ## 2. Capability declarations
 
@@ -327,6 +327,7 @@
   - Refusals stay `isError` results carrying the typed error's text, with no structured content — by design, and correctly so.
   - An unknown tool name is the one protocol error (`METHOD_NOT_FOUND`); a missing `snapshot` argument is *not* — it returns as an `isError` refusal, per the module doc's dispatch rule.
 - **Recommendation:** declare `outputSchema` — the emission already exists; the declaration is what lets clients validate and consume the payload as data. This surface is the fleet's easiest case: all seven payloads are one document family (`actor-snapshot/1` inspection documents) with shapes fixed by the inspection core.
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** `outputSchema` is now declared for **all 7 tools** (`output_schema_for` in `crates/torogao-actor-mcp/src/main.rs`), pinned from the inspection core's document builders in `crates/torogao-actor-machine/src/inspect.rs` — every document carries its `format` tag (`actor-current/1`, `actor-evaluation/1`, …) and the machine `state_hash` (the dry-run document: `source_state_hash` plus the nested `evaluation` and `outcome`), which is the actual shape the sketches below approximate.
 - **Cite:** [MCP — Tools (`outputSchema` / `structuredContent`)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
 - **Candidate 1 — actor_snapshot** (the canonical document + hash is the surface's root receipt)
@@ -359,6 +360,8 @@
   - The `isError` flag already carries the machine-readable part.
 
 ## 6. Gaps summary — the backlog this doc creates, ordered by value
+
+- **Update 2026-12-11 (feature wave, branch `pax/torogao-mcp-features-20261211`):** gaps 1 and 2 below are **implemented on the branch** (the §1 replacement string wired in `get_info`; `outputSchema` declared 7/7, §5 update). Gap 3 (no card/specs pair of its own) remains — it is a gunsmith/bespoke generation act, not a code change, and is carried as the surface's only outstanding item.
 
 - **1. `instructions` exists but carries no rules.**
   - The current string (244 chars, one line) describes the surface accurately but never states the three things a caller gets wrong without it: pass the snapshot whole on every call (there is no handle), skip the server for anything that is not a snapshot document, and read `isError` refusals as the gate working.
