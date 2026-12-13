@@ -77,10 +77,14 @@
 //! - `frames <dir> --select N` — video route 1 frame census +
 //!   selection record as JSON.
 //! - `meshroom-probe` — video route 2 install state as JSON.
-//! - `generate --comfy URL --image NAME --seed-structure N
-//!   --seed-shape N --prefix P --out file.glb` — torogao-owned
-//!   TRELLIS.2 generation through ComfyUI's API; the output is
-//!   written raw and its S0 freeze record printed.
+//! - `generate --trellis2-runner PATH --image PATH
+//!   [--trellis2-python PATH] [--cond-fixture P.pt |
+//!   --dinov3-dir DIR] --seed-structure N --seed-shape N
+//!   --prefix P --out file.glb` — torogao-owned TRELLIS.2
+//!   generation through the native runner (trellis2-native/1);
+//!   the output is written raw and its S0 freeze record
+//!   printed. (`--comfy` is refused with a pointer here: the
+//!   ComfyUI transport was retired in the Tier B re-point.)
 //! - `derive-anchors --input file.glb --part NAME --out A.json
 //!   --derivation-out D.json [--method pivot|centroid]
 //!   [--name SET]` — TG-4 anchor derivation from one skinned
@@ -121,7 +125,7 @@ use torogao_meshfit::csg::{BooleanOp, boolean};
 use torogao_meshfit::disposition::DispositionPlan;
 use torogao_meshfit::error::MeshfitError;
 use torogao_meshfit::frameselect;
-use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
+use torogao_meshfit::generate::{GenerationRequest, RunnerClient};
 use torogao_meshfit::hash::geometry_hash;
 use torogao_meshfit::ops::{
     ArraySpec, BevelSpec, EdgeTarget, SolidifySpec, array, bevel, solidify,
@@ -1273,7 +1277,23 @@ fn cmd_frames(args: &[String]) -> CliResult<()> {
 
 fn cmd_generate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
-    let client = ComfyClient::new(flag(&flags, "comfy")?).map_err(|err| err.to_string())?;
+    if flags.contains_key("--comfy") {
+        return Err("the ComfyUI generation transport was retired in the \
+                    trellis2-native/1 re-point (Tier B Phase 4); use \
+                    --trellis2-runner <path to trellis2_runner.py>"
+            .to_string());
+    }
+    let mut client =
+        RunnerClient::new(flag(&flags, "trellis2-runner")?).map_err(|err| err.to_string())?;
+    if let Ok(python) = flag(&flags, "trellis2-python") {
+        client = client.with_python(python);
+    }
+    if let Ok(fixture) = flag(&flags, "cond-fixture") {
+        client = client.with_cond_fixture(fixture);
+    }
+    if let Ok(dir) = flag(&flags, "dinov3-dir") {
+        client = client.with_dinov3_dir(dir);
+    }
     let request = GenerationRequest {
         input_image: flag(&flags, "image")?.to_string(),
         seed_structure: flag(&flags, "seed-structure")?
@@ -1290,12 +1310,15 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     let frozen = census::intake(
         &output.glb_bytes,
         &output.output_filename,
-        "TRELLIS.2 via torogao-owned workflow (see generate.rs); variance per generator version",
+        "TRELLIS.2 via the torogao-native runner (trellis2-native/1); variance per generator version",
     )
     .map_err(|err| err.to_string())?;
     print_json(&serde_json::json!({
-        "prompt_id": output.prompt_id,
-        "workflow_sha256": output.workflow_sha256,
+        "definition_version": output.definition.version,
+        "definition_sha256": output.definition.definition_sha256,
+        "runner_sha256": output.definition.runner_sha256,
+        "weights_manifest_sha256": output.definition.weights_manifest_sha256,
+        "trellis2_commit": output.definition.trellis2_commit,
         "freeze": frozen.record,
     }))
 }
