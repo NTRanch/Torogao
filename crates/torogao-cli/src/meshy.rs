@@ -1222,7 +1222,7 @@ fn node_local_matrix(node: &Value) -> Mat4 {
             .unwrap_or(1.0) as f32
     };
     let (x, y, z, w) = (
-        r.and_then(|a| a.get(0))
+        r.and_then(|a| a.first())
             .and_then(Value::as_f64)
             .unwrap_or(0.0) as f32,
         r.and_then(|a| a.get(1))
