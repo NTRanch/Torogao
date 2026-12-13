@@ -267,12 +267,22 @@ fn rig_loads_and_rest_fk_places_the_arm_chain() {
     // One vertex per joint area; rest FK must place the
     // Hand joint at hips(0,0.9,0)+spine(.15)+spine2(.15)
     // +arm offset(.15,.12)+fore(.25)+hand(.25) in x.
+    // Tolerance is 1e-6, not 1e-9: the builder writes the
+    // node translations as f32 values into the GLB JSON,
+    // so the document itself carries only f32 precision
+    // (0.15 arrives as 0.15000000596046448). FK composes
+    // in f64 exactly; the residual against the decimal
+    // expectation is the fixture's own quantisation
+    // (five-term chain bound ~4.4e-8; observed worst
+    // 1.5e-8). 1e-6 sits ~20x above that bound and five
+    // orders below the smallest chain translation
+    // (0.12 m), so the composition stays discriminated.
     let rig = rig_from(&[([0.0, 0.0, 0.0], 0)]);
     let glob = rig.globals_at(&BTreeMap::new());
     let hand = rig.node_index("mixamorig:LeftHand").unwrap();
     let p = glob[hand].translation_of();
-    assert!((p[0] - 0.65).abs() < 1e-9, "hand x {p:?}");
-    assert!((p[1] - 1.32).abs() < 1e-9, "hand y {p:?}");
+    assert!((p[0] - 0.65).abs() < 1e-6, "hand x {p:?}");
+    assert!((p[1] - 1.32).abs() < 1e-6, "hand y {p:?}");
 }
 
 #[test]
@@ -320,12 +330,17 @@ fn anchor_eval_joint_centroid_offset() {
     let set = mc::AnchorSet::parse(&anchors_doc(&rig), &rig).unwrap();
     let glob = rig.globals_at(&BTreeMap::new());
     let gq = rig.global_quats_at(&BTreeMap::new());
+    // Tolerance 1e-6: the same f32-quantised fixture as
+    // rig_loads_and_rest_fk_places_the_arm_chain (see its
+    // note) — the head chain's observed deviation from
+    // the decimal expectation is 8.6e-9, the waist's
+    // 2.4e-8; anchor evaluation itself is exact.
     let head = set.eval(&rig, &glob, &gq, "head_face").unwrap();
-    assert!((head[1] - 1.47).abs() < 1e-9, "head {head:?}");
+    assert!((head[1] - 1.47).abs() < 1e-6, "head {head:?}");
     let waist = set.eval(&rig, &glob, &gq, "waist.L").unwrap();
-    assert!((waist[0] - 0.1).abs() < 1e-9 && (waist[1] - 0.9).abs() < 1e-9);
+    assert!((waist[0] - 0.1).abs() < 1e-6 && (waist[1] - 0.9).abs() < 1e-6);
     let palm = set.eval(&rig, &glob, &gq, "hand_palm.L").unwrap();
-    assert!((palm[0] - 0.65).abs() < 1e-9);
+    assert!((palm[0] - 0.65).abs() < 1e-6);
 }
 
 #[test]
@@ -376,11 +391,21 @@ fn instrument_overlapping_vertex_is_unexplained() {
 
 #[test]
 fn instrument_arm_against_torso_is_authored() {
-    // Behind vertex dominated by LeftHand, 10 mm inside the
-    // front's Hips-dominated vertex's radial shadow:
-    // authored zone -> not unexplained.
-    let front = rig_from(&[([0.0, 0.8, 0.0], 0)]);
-    let behind = rig_from(&[([0.0, 0.81, 0.0], 7)]);
+    // The instrument measures LBS-skinned positions, so
+    // the raw positions are chosen to land the SKINNED
+    // vertices where the configuration is defined:
+    // skinning adds the dominant joint's global
+    // translation (identity IBMs) — front (Hips at
+    // (0,0.9,0)): raw (0,-0.1,0) -> skinned (0,0.8,0);
+    // behind (LeftHand at (0.65,1.32,0)): raw
+    // (-0.65,-0.51,0) -> skinned (0,0.81,0). The behind
+    // vertex then sits 10 mm from the front vertex on
+    // the joint side of its radial outward (front
+    // outward is (0,-1,0), pointing away from Hips):
+    // inside, arm chain x torso -> authored zone, not
+    // unexplained.
+    let front = rig_from(&[([0.0, -0.1, 0.0], 0)]);
+    let behind = rig_from(&[([-0.65, -0.51, 0.0], 7)]);
     let gf = front.globals_at(&BTreeMap::new());
     let gb = behind.globals_at(&BTreeMap::new());
     let m = mc::frame_measure(&front, &behind, &gf, &gb);
