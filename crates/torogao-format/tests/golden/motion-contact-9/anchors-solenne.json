@@ -1,0 +1,220 @@
+{
+ "anchors": [
+  {
+   "joints": [
+    "mixamorig:LeftHand",
+    "mixamorig:LeftHandIndex1",
+    "mixamorig:LeftHandMiddle1",
+    "mixamorig:LeftHandRing1",
+    "mixamorig:LeftHandPinky1"
+   ],
+   "kind": "centroid",
+   "name": "hand_palm.L",
+   "note": "grip point: palm centre proxied by hand joint + finger bases",
+   "role_class": "effector"
+  },
+  {
+   "joints": [
+    "mixamorig:RightHand",
+    "mixamorig:RightHandIndex1",
+    "mixamorig:RightHandMiddle1",
+    "mixamorig:RightHandRing1",
+    "mixamorig:RightHandPinky1"
+   ],
+   "kind": "centroid",
+   "name": "hand_palm.R",
+   "note": "grip point: palm centre proxied by hand joint + finger bases",
+   "role_class": "effector"
+  },
+  {
+   "joints": [
+    "mixamorig:LeftHandIndex3",
+    "mixamorig:LeftHandMiddle3",
+    "mixamorig:LeftHandRing3"
+   ],
+   "kind": "centroid",
+   "name": "fingertips.L",
+   "note": "fingertip reach line for waist-surface conformance",
+   "role_class": "effector"
+  },
+  {
+   "joints": [
+    "mixamorig:RightHandIndex3",
+    "mixamorig:RightHandMiddle3",
+    "mixamorig:RightHandRing3"
+   ],
+   "kind": "centroid",
+   "name": "fingertips.R",
+   "note": "fingertip reach line for waist-surface conformance",
+   "role_class": "effector"
+  },
+  {
+   "joints": [
+    "mixamorig:LeftForeArm"
+   ],
+   "kind": "joint",
+   "name": "forearm.L",
+   "note": "arm-chain zone member (authored-zone classification)",
+   "role_class": "body"
+  },
+  {
+   "joints": [
+    "mixamorig:RightForeArm"
+   ],
+   "kind": "joint",
+   "name": "forearm.R",
+   "note": "arm-chain zone member (authored-zone classification)",
+   "role_class": "body"
+  },
+  {
+   "joints": [
+    "mixamorig:Head"
+   ],
+   "kind": "joint",
+   "name": "head_face",
+   "note": "lean/approach point for the ear-lean beats",
+   "role_class": "effector"
+  },
+  {
+   "joints": [
+    "mixamorig:Head"
+   ],
+   "kind": "offset",
+   "name": "ear.L",
+   "note": "PROVISIONAL lateral offset from Head origin; replace with measured surface point at finished form",
+   "offset_local_m": [
+    -0.085,
+    0.02,
+    0.0
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Head"
+   ],
+   "kind": "offset",
+   "name": "ear.R",
+   "note": "PROVISIONAL lateral offset from Head origin; replace with measured surface point at finished form",
+   "offset_local_m": [
+    0.085,
+    0.02,
+    0.0
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Hips"
+   ],
+   "kind": "offset",
+   "name": "waist.L",
+   "note": "PROVISIONAL waist surface point; the grip target of record (scene record: fingers reach the waist surface)",
+   "offset_local_m": [
+    -0.095,
+    0.06,
+    0.02
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Hips"
+   ],
+   "kind": "offset",
+   "name": "waist.R",
+   "note": "PROVISIONAL waist surface point; the grip target of record",
+   "offset_local_m": [
+    0.095,
+    0.06,
+    0.02
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Hips"
+   ],
+   "kind": "joint",
+   "name": "hip_front",
+   "note": "root-proximity reference for staging separation",
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Spine2"
+   ],
+   "kind": "joint",
+   "name": "torso_front",
+   "note": "torso press zone member (head/torso-press classification)",
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Spine1"
+   ],
+   "kind": "joint",
+   "name": "spine_mid",
+   "note": "torso zone member; the sibling lane's completed authored-zone rule includes Spine1",
+   "role_class": "body"
+  },
+  {
+   "joints": [
+    "mixamorig:Neck"
+   ],
+   "kind": "offset",
+   "name": "neck.L",
+   "note": "PROVISIONAL neck-side point for head/neck press classification",
+   "offset_local_m": [
+    -0.05,
+    0.03,
+    0.0
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:Neck"
+   ],
+   "kind": "offset",
+   "name": "neck.R",
+   "note": "PROVISIONAL neck-side point for head/neck press classification",
+   "offset_local_m": [
+    0.05,
+    0.03,
+    0.0
+   ],
+   "provisional": true,
+   "role_class": "target"
+  },
+  {
+   "joints": [
+    "mixamorig:LeftArm"
+   ],
+   "kind": "joint",
+   "name": "shoulder.L",
+   "note": "shoulder zone member",
+   "role_class": "body"
+  },
+  {
+   "joints": [
+    "mixamorig:RightArm"
+   ],
+   "kind": "joint",
+   "name": "shoulder.R",
+   "note": "shoulder zone member",
+   "role_class": "body"
+  }
+ ],
+ "body_shell_mesh": "Solenne_Body",
+ "format": "torogao-motion-contact-anchors/0 (G-9 fixture draft)",
+ "joint_count": 54,
+ "rig_doc_pin": "d33cddebc433cb480374c7dabb81c8b181653847a63f6614018b42f69d5a9546",
+ "rig_glb_sha256": "dd93ae6c60c6ff7d550645e3e6c18fccb8a7e63c0e82c00efdd83686e6763b88",
+ "rig_name": "solenne"
+}
