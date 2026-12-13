@@ -1,0 +1,13 @@
+# AP-08 greeting exchange - Solenne (she answers; override armed before her answer)
+frames 288
+at 0 set face_weight 0.8
+at 0 set energy 0.5
+at 140 select body idle moondeep/solenne/vow_of_the_guard
+at 144 trigger greet
+at 144 trigger wave
+at 144 set accent_weight 0.5
+at 248 set energy 0.9
+at 252 set voice_weight 0.85
+at 252 set speaking true
+at 262 set energy 0.4
+at 270 set accent_weight 0.0

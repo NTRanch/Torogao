@@ -250,6 +250,48 @@ fn schema_json(name: &str) -> Option<&'static str> {
         "writer-scaffold" => {
             "{\"properties\": {\"document\": {\"type\": \"object\"}, \"out\": {\"type\": \"string\"}}, \"required\": [\"document\", \"out\"], \"type\": \"object\"}"
         }
+        // The meshy surfaces thirteen enabled tools,n // pinned from meshy.rss success payloads (the
+        // sixteen disabled meshy tools have no entry: no
+        // success payload exists to pin).
+        "meshy_analyze_printability" => {
+            "{\"properties\": {\"bounding_box\": {\"type\": \"object\"}, \"checks_not_evaluated\": {\"type\": \"array\"}, \"degenerate_triangle_count\": {\"type\": \"integer\"}, \"has_open_edges\": {\"type\": \"boolean\"}, \"is_printable\": {\"type\": \"boolean\"}, \"is_watertight\": {\"type\": \"boolean\"}, \"nonmanifold_edge_count\": {\"type\": \"integer\"}, \"note\": {\"type\": \"string\"}, \"signed_volume\": {\"type\": \"number\"}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}, \"triangle_count\": {\"type\": \"integer\"}, \"vertex_count\": {\"type\": \"integer\"}}, \"required\": [\"bounding_box\", \"checks_not_evaluated\", \"degenerate_triangle_count\", \"has_open_edges\", \"is_printable\", \"is_watertight\", \"nonmanifold_edge_count\", \"note\", \"signed_volume\", \"status\", \"task_id\", \"triangle_count\", \"vertex_count\"], \"type\": \"object\"}"
+        }
+        "meshy_cancel_task" => {
+            "{\"properties\": {\"message\": {\"type\": \"string\"}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_convert" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_download_model" => {
+            "{\"properties\": {\"files\": {\"type\": \"array\"}, \"format\": {\"type\": \"string\"}, \"saved_to\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"files\", \"format\", \"saved_to\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_get_task_status" => {
+            "{\"properties\": {\"created_at\": {}, \"finished_at\": {}, \"id\": {\"type\": \"string\"}, \"local_artifacts\": {\"type\": \"array\"}, \"model_urls\": {\"type\": \"object\"}, \"note\": {}, \"outcome\": {\"type\": \"string\"}, \"phase\": {}, \"progress\": {\"type\": \"integer\"}, \"prompt\": {}, \"seed\": {}, \"status\": {\"type\": \"string\"}, \"task_error\": {}, \"task_id\": {\"type\": \"string\"}, \"tool\": {\"type\": \"string\"}, \"type\": {\"type\": \"string\"}}, \"required\": [\"created_at\", \"finished_at\", \"id\", \"local_artifacts\", \"model_urls\", \"outcome\", \"progress\", \"status\", \"task_id\", \"tool\", \"type\"], \"type\": \"object\"}"
+        }
+        "meshy_image_to_3d" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_image_to_image" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_list_models" => {
+            "{\"properties\": {\"models\": {\"type\": \"array\"}, \"page_num\": {\"type\": \"integer\"}, \"page_size\": {\"type\": \"integer\"}, \"total_count\": {\"type\": \"integer\"}}, \"required\": [\"models\", \"page_num\", \"page_size\", \"total_count\"], \"type\": \"object\"}"
+        }
+        "meshy_list_tasks" => {
+            "{\"properties\": {\"page_num\": {\"type\": \"integer\"}, \"page_size\": {\"type\": \"integer\"}, \"tasks\": {\"type\": \"array\"}, \"total_count\": {\"type\": \"integer\"}}, \"required\": [\"page_num\", \"page_size\", \"tasks\", \"total_count\"], \"type\": \"object\"}"
+        }
+        "meshy_remesh" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_resize" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_text_to_3d" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
+        "meshy_text_to_image" => {
+            "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
+        }
         _ => return None,
     })
 }

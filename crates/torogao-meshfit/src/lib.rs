@@ -73,6 +73,14 @@
 //! donors), [`photogrammetry`] (video route 2: Meshroom, rigid
 //! subjects only).
 //!
+//! Recursive subdivision ([`recsubdiv`]): the deterministic
+//! fractal-mesh generator re-authored from the run-2
+//! `rec_subdivision` Geometry Nodes group - a bounded repeat
+//! loop of random quad bisections under an explicit
+//! depth/seed contract (same mesh + depth + seed, same
+//! output), with the source's `iter_fact` stamp and output
+//! merge.
+//!
 //! Guided retopo ([`retopo`]): the stroke-data patch-fill
 //! stage — a `guided-retopo-strokes/1` document (surface
 //! anchors, side chains, corner marks, pattern assignment)
@@ -137,6 +145,7 @@ pub mod ops;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
+pub mod recsubdiv;
 pub mod refine;
 pub mod regions;
 pub mod register;

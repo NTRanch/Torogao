@@ -8,7 +8,7 @@ use crate::registry_data::{TOOL_META, ToolMeta};
 use serde_json::{Value, json};
 
 /// The agent tool surface version.
-pub const REGISTRY_VERSION: &str = "5.0.0";
+pub const REGISTRY_VERSION: &str = "5.1.0";
 
 /// Outcome of a tool call: a payload, or a typed failure.
 #[derive(Debug, Clone)]
@@ -201,7 +201,7 @@ mod tests {
         let mut sorted = names.clone();
         sorted.sort();
         assert_eq!(names, sorted);
-        assert_eq!(dump_json()["version"], json!("5.0.0"));
+        assert_eq!(dump_json()["version"], json!("5.1.0"));
     }
 
     #[test]
