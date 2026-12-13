@@ -1,0 +1,28 @@
+{
+ "characters": [
+  {
+   "name": "wrenna",
+   "state": "wrenna.state.json",
+   "script": "wrenna.script.txt",
+   "clips": [
+    "clips/moondeep_wrenna_idle_breath.json",
+    "clips/moondeep_wrenna_blink_look.json",
+    "clips/moondeep_wrenna_mouth_patterns.json",
+    "clips/moondeep_wrenna_greeting_wave.json"
+   ]
+  },
+  {
+   "name": "solenne",
+   "state": "solenne.state.json",
+   "script": "solenne.script.txt",
+   "clips": [
+    "clips/moondeep_solenne_idle_breath.json",
+    "clips/moondeep_solenne_blink_look.json",
+    "clips/moondeep_solenne_mouth_patterns.json",
+    "clips/moondeep_solenne_vow_of_the_guard.json"
+   ]
+  }
+ ],
+ "format": "ap08-scene-manifest/1",
+ "name": "ap08-greeting-exchange"
+}
