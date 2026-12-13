@@ -34,7 +34,7 @@
 use crate::error::{MeshfitError, Result};
 use crate::geom::PrimitiveData;
 use crate::ops::{
-    WorkMesh, add, cross, dot, ensure_outward, finish, scale, sub, to_work, unit, validate, weld,
+    add, cross, dot, ensure_outward, finish, scale, sub, to_work, unit, validate, weld, WorkMesh,
 };
 
 /// Plane-classification epsilon, metres of signed
@@ -481,6 +481,12 @@ const STITCH_CHECKS_MAX: usize = 1_000_000_000;
 /// convex, so the fan covers it exactly), with both
 /// sides of a shared edge subdividing identically
 /// because they find the same vertices on it.
+///
+/// The stitch ends with a sliver refinement
+/// ([`refine_slivers`]): the needle triangles the BSP
+/// construction leaves behind are removed by collapsing
+/// their short edges before the mesh goes to
+/// certification.
 fn stitch_t_junctions(work: &mut WorkMesh, raw: &[[f64; 3]]) -> Result<()> {
     debug_assert_eq!(raw.len(), work.positions.len());
     let mut positions = std::mem::take(&mut work.positions);
@@ -581,7 +587,227 @@ fn stitch_t_junctions(work: &mut WorkMesh, raw: &[[f64; 3]]) -> Result<()> {
     }
     work.positions = positions;
     work.indices = out;
+    refine_slivers(work);
     Ok(())
+}
+
+/// The shape test's squared bound, mirrored from the
+/// certifier (`cert::triangle_is_degenerate`, itself a
+/// mirror of the census shape test): a triangle is a
+/// sliver when its squared doubled area falls under
+/// this fraction of its longest edge's fourth power —
+/// altitude/longest-edge under 1e-3. The constant must
+/// agree with the certifier's, or the refinement would
+/// chase a different bar than the gate applies; the
+/// predicate's home modules are outside this module's
+/// edit surface, which is why it is mirrored here.
+const SLIVER_SHAPE_EPS: f64 = 1e-6;
+
+/// Whether one triangle fails the shape test (see
+/// [`SLIVER_SHAPE_EPS`]). Repeated indices are the
+/// caller's concern, as in the certifier's predicate.
+fn triangle_is_sliver(pa: [f64; 3], pb: [f64; 3], pc: [f64; 3]) -> bool {
+    let u = sub(pb, pa);
+    let v = sub(pc, pa);
+    let w = sub(pc, pb);
+    let crossed = cross(u, v);
+    let area2 = dot(crossed, crossed);
+    let longest2 = dot(u, u).max(dot(v, v)).max(dot(w, w));
+    longest2 <= 0.0 || area2 < SLIVER_SHAPE_EPS * longest2 * longest2
+}
+
+/// A sliver's shortest edge is collapsible only when
+/// it is at most this fraction of the sliver's longest
+/// edge: the needle rule. A sliver is a wedge — two of
+/// its vertices lie in nearly the same direction from
+/// the third — and every retriangulation of a wedge
+/// (fan, ear clip, longest-edge bisection) contains a
+/// triangle as thin as the wedge itself, so the only
+/// cure is to close the wedge: collapse its short
+/// edge. The fraction bounds the distortion a collapse
+/// may cause: a vertex moves at most half the
+/// collapsed edge, here at most a fortieth of the
+/// local feature the sliver leans on.
+const SLIVER_COLLAPSE_FRACTION: f64 = 0.05;
+
+/// The most edge collapses the sliver refinement
+/// performs before it stops and lets certification
+/// judge what remains. Each collapse strictly reduces
+/// the vertex count, so the pass terminates on its
+/// own; the budget is the fail-closed bound for
+/// pathological inputs.
+const SLIVER_COLLAPSES_MAX: usize = 4096;
+
+/// Remove sliver triangles from the stitched mesh by
+/// collapsing their short edges. The slivers arise
+/// where a BSP split plane passes within microns of
+/// an existing vertex or a rim crossing: the split
+/// point and the feature it nearly missed end up a
+/// hair apart, and the fragments between them are
+/// wedges (see [`SLIVER_COLLAPSE_FRACTION`]). The two
+/// endpoints of such an edge lie on the same surface
+/// feature — the same rim arc, the same straight
+/// edge — so merging them at their midpoint moves
+/// the surface by at most half the edge length,
+/// usually far less (the sagitta of the arc between
+/// them). A collapse is admitted only when the edge
+/// is carried by exactly two triangles and no
+/// neighbouring triangle flips or degenerates under
+/// the merge; a sliver whose short edge fails those
+/// checks is left in place, and certification remains
+/// the judge. Deterministic: slivers are taken in
+/// index order, and unreferenced vertices are
+/// compacted away in original order at the end.
+fn refine_slivers(work: &mut WorkMesh) {
+    let mut collapses = 0usize;
+    let mut refused: Vec<(u32, u32)> = Vec::new();
+    while collapses < SLIVER_COLLAPSES_MAX {
+        let Some((ea, eb)) = next_collapse_candidate(work, &refused) else {
+            break;
+        };
+        if try_collapse_edge(work, ea, eb) {
+            collapses += 1;
+            refused.clear();
+        } else {
+            refused.push((ea, eb));
+        }
+    }
+    compact_positions(work);
+}
+
+/// Find the first sliver, in index order, whose
+/// shortest edge passes the needle rule and was not
+/// already refused in this refinement, and return that
+/// edge. Soundness of the merge itself is
+/// [`try_collapse_edge`]'s to judge.
+fn next_collapse_candidate(work: &WorkMesh, refused: &[(u32, u32)]) -> Option<(u32, u32)> {
+    for triangle in work.indices.chunks_exact(3) {
+        let (ia, ib, ic) = (triangle[0], triangle[1], triangle[2]);
+        let pa = work.positions[ia as usize];
+        let pb = work.positions[ib as usize];
+        let pc = work.positions[ic as usize];
+        if !triangle_is_sliver(pa, pb, pc) {
+            continue;
+        }
+        let edges = [(ia, ib, pa, pb), (ib, ic, pb, pc), (ic, ia, pc, pa)];
+        let mut shortest = (ia, ib);
+        let mut shortest2 = f64::INFINITY;
+        let mut longest2 = 0.0f64;
+        for &(u, v, pu, pv) in &edges {
+            let d = sub(pv, pu);
+            let len2 = dot(d, d);
+            if len2 < shortest2 {
+                shortest2 = len2;
+                shortest = (u, v);
+            }
+            if len2 > longest2 {
+                longest2 = len2;
+            }
+        }
+        if shortest2 > SLIVER_COLLAPSE_FRACTION * SLIVER_COLLAPSE_FRACTION * longest2 {
+            continue;
+        }
+        let key = if shortest.0 <= shortest.1 {
+            shortest
+        } else {
+            (shortest.1, shortest.0)
+        };
+        if refused.contains(&key) {
+            continue;
+        }
+        return Some(key);
+    }
+    None
+}
+
+/// Collapse the edge `(ea, eb)` onto its midpoint,
+/// if the merge is locally sound: the edge is carried
+/// by exactly two triangles (the closed-mesh case),
+/// and every other triangle touching either endpoint
+/// keeps its orientation and its area under the
+/// merge. The triangles carrying the edge itself drop
+/// out (they are the wedge being closed). Returns
+/// whether the collapse was performed.
+fn try_collapse_edge(work: &mut WorkMesh, ea: u32, eb: u32) -> bool {
+    let pa = work.positions[ea as usize];
+    let pb = work.positions[eb as usize];
+    let mid = [
+        (pa[0] + pb[0]) / 2.0,
+        (pa[1] + pb[1]) / 2.0,
+        (pa[2] + pb[2]) / 2.0,
+    ];
+    let mut carriers = 0usize;
+    for triangle in work.indices.chunks_exact(3) {
+        let has_a = triangle.contains(&ea);
+        let has_b = triangle.contains(&eb);
+        if has_a && has_b {
+            carriers += 1;
+            continue;
+        }
+        if !has_a && !has_b {
+            continue;
+        }
+        let old: Vec<[f64; 3]> = triangle
+            .iter()
+            .map(|&id| work.positions[id as usize])
+            .collect();
+        let new: Vec<[f64; 3]> = triangle
+            .iter()
+            .map(|&id| {
+                if id == ea || id == eb {
+                    mid
+                } else {
+                    work.positions[id as usize]
+                }
+            })
+            .collect();
+        let old_cross = cross(sub(old[1], old[0]), sub(old[2], old[0]));
+        let new_cross = cross(sub(new[1], new[0]), sub(new[2], new[0]));
+        if dot(new_cross, new_cross) == 0.0 || dot(new_cross, old_cross) <= 0.0 {
+            return false;
+        }
+    }
+    if carriers != 2 {
+        return false;
+    }
+    work.positions[ea as usize] = mid;
+    let mut out: Vec<u32> = Vec::with_capacity(work.indices.len());
+    for triangle in work.indices.chunks_exact(3) {
+        let mapped = [
+            if triangle[0] == eb { ea } else { triangle[0] },
+            if triangle[1] == eb { ea } else { triangle[1] },
+            if triangle[2] == eb { ea } else { triangle[2] },
+        ];
+        if mapped[0] == mapped[1] || mapped[1] == mapped[2] || mapped[0] == mapped[2] {
+            continue;
+        }
+        out.extend_from_slice(&mapped);
+    }
+    work.indices = out;
+    true
+}
+
+/// Drop vertices no triangle references (the far
+/// endpoints of collapsed edges), remapping indices.
+/// Original order is preserved, so the compaction is
+/// deterministic and moves nothing else.
+fn compact_positions(work: &mut WorkMesh) {
+    let mut referenced = vec![false; work.positions.len()];
+    for &index in work.indices.iter() {
+        referenced[index as usize] = true;
+    }
+    let mut remap = vec![u32::MAX; work.positions.len()];
+    let mut positions: Vec<[f64; 3]> = Vec::with_capacity(work.positions.len());
+    for (old, &point) in work.positions.iter().enumerate() {
+        if referenced[old] {
+            remap[old] = positions.len() as u32;
+            positions.push(point);
+        }
+    }
+    for index in work.indices.iter_mut() {
+        *index = remap[*index as usize];
+    }
+    work.positions = positions;
 }
 
 /// A vertex pool keyed on snapped coordinates (see
