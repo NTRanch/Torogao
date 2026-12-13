@@ -48,6 +48,7 @@ pub mod facecurves;
 pub mod facestate;
 pub mod fluid_shot;
 pub mod ik;
+pub mod ik_scene;
 pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
