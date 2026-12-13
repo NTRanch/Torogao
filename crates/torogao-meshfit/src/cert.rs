@@ -34,8 +34,10 @@
 //!   2-manifold: every undirected edge is incident to exactly
 //!   two triangles, no directed edge repeats (the two incident
 //!   triangles traverse a shared edge in opposite directions),
-//!   and no triangle is degenerate (repeated index or near-zero
-//!   area). This is the S0 census's boundary/non-manifold count
+//!   and no triangle is degenerate (repeated index, or failing
+//!   the dimensionless shape test of record — altitude over the
+//!   longest edge under [`DEGENERATE_ALTITUDE_RATIO`] of that
+//!   edge; see [`DEGENERATE_SHAPE_EPS`]). This is the S0 census's boundary/non-manifold count
 //!   strengthened with the orientation condition a boolean
 //!   consumer needs.
 //! - **Self-intersection** is tested between every pair of
@@ -74,10 +76,35 @@ pub const TRIANGLE_COUNT_MAX: usize = 500_000;
 /// testing a subset and certifying the whole.
 pub const PAIR_TEST_COUNT_MAX: usize = 2_000_000;
 
-/// Squared double-area below which a triangle is degenerate.
-/// Evaluated in `f64` over `f32` positions, so this is a
-/// conservative floor, not a scale-relative judgement.
-const DEGENERATE_AREA2_EPS: f64 = 1e-12;
+/// The altitude ratio below which a triangle is degenerate:
+/// a triangle whose altitude over its longest edge is under
+/// this fraction of that edge carries no usable surface.
+/// Dimensionless — degeneracy is a shape property, not a size
+/// property. This is the shape test of record, adopted from
+/// `census::face_is_degenerate` (remesh stage build P0,
+/// 2026-12-12): the retired absolute criterion (squared
+/// double-area < 1e-12, an area floor of 0.5 mm² at metre
+/// scale) was resolution-coupled — a perfect 1.2 mm grid
+/// triangle sits at |cross|² ≈ 2.07e-12, only 2× above that
+/// floor — and it is retired everywhere in the crate.
+///
+/// Why a mirror, not a call: the shared predicate lives in
+/// `census.rs` only on the stage build's branch
+/// (`pax/remesh-stage-20261212`); on this branch `census.rs`
+/// carries no such predicate, and adding one there is the
+/// stage lane's file, outside this reconciliation's scope.
+/// This module also evaluates in `f64` over the `f32`
+/// positions where the census predicate is `f32`. The
+/// predicate below therefore mirrors
+/// `census::face_is_degenerate` exactly — same constants,
+/// same comparison — and must be replaced by a direct call
+/// to it when the stage build lands on main.
+pub const DEGENERATE_ALTITUDE_RATIO: f64 = 1e-3;
+
+/// [`DEGENERATE_ALTITUDE_RATIO`] squared: the shape test
+/// compares |cross|² against this times the longest edge
+/// length to the fourth power.
+pub const DEGENERATE_SHAPE_EPS: f64 = 1e-6;
 
 /// Absolute plane-distance epsilon for the triangle-triangle
 /// test, in mesh units (distances are computed in `f64`).
@@ -348,6 +375,22 @@ fn check_structure(data: &PrimitiveData) -> Result<()> {
     Ok(())
 }
 
+/// The degenerate test for one face, mirroring
+/// `census::face_is_degenerate` exactly (see
+/// [`DEGENERATE_ALTITUDE_RATIO`] for why this is a mirror and
+/// when it becomes a call). Repeated indices are the caller's
+/// check, as in the census predicate. `pa`, `pb`, `pc` are the
+/// face's vertex positions, already widened to `f64`.
+fn triangle_is_degenerate(pa: [f64; 3], pb: [f64; 3], pc: [f64; 3]) -> bool {
+    let u = sub(pb, pa);
+    let v = sub(pc, pa);
+    let w = sub(pc, pb);
+    let cross_uv = cross(u, v);
+    let area2 = dot(cross_uv, cross_uv);
+    let longest2 = dot(u, u).max(dot(v, v)).max(dot(w, w));
+    longest2 <= 0.0 || area2 < DEGENERATE_SHAPE_EPS * longest2 * longest2
+}
+
 /// The manifold proof: closed, consistently oriented, no
 /// degenerate triangles. Counts every defect class before
 /// refusing, so the refusal names the whole damage, not the
@@ -370,8 +413,7 @@ fn verify_manifold(data: &PrimitiveData) -> Result<ManifoldCertificate> {
         let pa = to_f64(data.positions[a as usize]);
         let pb = to_f64(data.positions[b as usize]);
         let pc = to_f64(data.positions[c as usize]);
-        let cross = cross(sub(pb, pa), sub(pc, pa));
-        if dot(cross, cross) < DEGENERATE_AREA2_EPS {
+        if triangle_is_degenerate(pa, pb, pc) {
             degenerate_faces += 1;
         }
     }
@@ -1103,6 +1145,155 @@ mod tests {
             }
             other => panic!("expected manifold refusal, got {other}"),
         }
+    }
+
+    // ---- AP-11 reconciliation controls (stage lane's control
+    // set, re-run through the certificate path) ----
+
+    #[test]
+    fn clean_grid_at_stage_resolution_reads_zero_degenerate_through_cert() {
+        // A 1.2 mm right-triangle grid sheet: the reconciled
+        // shape test must read degenerate 0 (the sheet is open,
+        // so the manifold proof refuses on boundary edges —
+        // the degenerate count in its detail is the read).
+        let positions = vec![
+            [0.0, 0.0, 0.0],
+            [0.0012, 0.0, 0.0],
+            [0.0, 0.0012, 0.0],
+            [0.0012, 0.0012, 0.0],
+        ];
+        let data = primitive(positions, vec![0, 1, 2, 1, 3, 2]);
+        let error = verify_manifold(&data).expect_err("an open sheet is not a manifold");
+        match error {
+            MeshfitError::CertificationRefused { detail, .. } => {
+                assert!(detail.contains("0 degenerate faces"), "{detail}");
+            }
+            other => panic!("expected manifold refusal, got {other}"),
+        }
+    }
+
+    #[test]
+    fn tiny_well_shaped_box_certifies_under_the_shape_test() {
+        // A 10 µm cube: every face's squared area is far below
+        // the retired absolute floor, so the old criterion
+        // refused it; the shape test certifies it, because its
+        // faces are well-shaped at their own scale.
+        let (positions, indices) = box_mesh([1e-5, 1e-5, 1e-5]);
+        certify(&primitive(positions, indices))
+            .expect("a tiny well-shaped box must certify under the shape test");
+    }
+
+    #[test]
+    fn planted_needle_reads_exactly_one_degenerate_through_cert() {
+        // Metre-scale tetrahedron with one needle face
+        // (altitude ratio 1e-4 over its longest edge). The
+        // needle's squared area (1e-8) cleared the retired
+        // absolute floor, so the old criterion certified this
+        // mesh; the shape test refuses it, naming exactly 1.
+        let positions = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.5, 0.0001, 0.0],
+            [0.5, 0.5, 1.0],
+        ];
+        let indices = vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+        let error =
+            certify(&primitive(positions, indices)).expect_err("a needle face must not certify");
+        match error {
+            MeshfitError::CertificationRefused { check, detail } => {
+                assert_eq!(check, "manifold");
+                assert!(detail.contains("1 degenerate faces"), "{detail}");
+            }
+            other => panic!("expected manifold refusal, got {other}"),
+        }
+    }
+
+    #[test]
+    fn planted_collapse_reads_exactly_one_degenerate_through_cert() {
+        // One face with a coincident vertex (collapse), and one
+        // all-coincident face: each reads exactly 1 through the
+        // manifold proof's degenerate count.
+        let collapsed = primitive(
+            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+            vec![0, 1, 2],
+        );
+        let error = verify_manifold(&collapsed).expect_err("a collapse is not a manifold");
+        match error {
+            MeshfitError::CertificationRefused { detail, .. } => {
+                assert!(detail.contains("1 degenerate faces"), "{detail}");
+            }
+            other => panic!("expected manifold refusal, got {other}"),
+        }
+        let point = primitive(
+            vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+            vec![0, 1, 2],
+        );
+        let error = verify_manifold(&point).expect_err("a point face is not a manifold");
+        match error {
+            MeshfitError::CertificationRefused { detail, .. } => {
+                assert!(detail.contains("1 degenerate faces"), "{detail}");
+            }
+            other => panic!("expected manifold refusal, got {other}"),
+        }
+    }
+
+    #[test]
+    fn corruption_cube_counts_exactly_six_nonmanifold_through_cert() {
+        // The stage lane's planted-corruption cube (a cube with
+        // 2 duplicated faces), through the certificate path:
+        // each duplicated face makes its 3 edges triple-incident,
+        // so the non-manifold count is exactly 6.
+        let (positions, mut indices) = box_mesh([1.0, 1.0, 1.0]);
+        // Duplicate two faces that share no edge (faces 0 and
+        // 3 of the fixture), so the six triple-incident edges
+        // are six distinct edges.
+        let mut duplicated: Vec<u32> = indices[..3].to_vec();
+        duplicated.extend_from_slice(&indices[9..12]);
+        indices.extend_from_slice(&duplicated);
+        let error = verify_manifold(&primitive(positions, indices))
+            .expect_err("a corrupted cube is not a manifold");
+        match error {
+            MeshfitError::CertificationRefused { detail, .. } => {
+                assert!(detail.contains("6 non-manifold edges"), "{detail}");
+                assert!(detail.contains("0 degenerate faces"), "{detail}");
+            }
+            other => panic!("expected manifold refusal, got {other}"),
+        }
+    }
+
+    #[test]
+    #[ignore = "requires AP11_DONOR_GLB pointing at the frozen Kaisa donor"]
+    fn donor_sentinel_through_the_cert_predicate() {
+        // The donor baseline sentinel under the reconciled
+        // criterion, counted through THIS module's predicate:
+        // boundary / non-manifold reproduce from the census
+        // (the shape test does not touch edge incidence), and
+        // the degenerate count is 486 (was 128,908 under the
+        // retired absolute criterion).
+        let path =
+            std::env::var("AP11_DONOR_GLB").expect("AP11_DONOR_GLB must name the frozen donor GLB");
+        let bytes = std::fs::read(&path).expect("the frozen donor must be readable");
+        let frozen = crate::census::intake(&bytes, "kaisa_orig.glb", "not a generator output")
+            .expect("the frozen donor must intake");
+        assert_eq!(frozen.record.census.boundary_edges, 51_641);
+        assert_eq!(frozen.record.census.nonmanifold_edges, 445_577);
+        let mut degenerate_faces = 0usize;
+        for part in &frozen.parts {
+            for face in part.data.indices.chunks_exact(3) {
+                let (a, b, c) = (face[0], face[1], face[2]);
+                if a == b || b == c || a == c {
+                    degenerate_faces += 1;
+                    continue;
+                }
+                let pa = to_f64(part.data.positions[a as usize]);
+                let pb = to_f64(part.data.positions[b as usize]);
+                let pc = to_f64(part.data.positions[c as usize]);
+                if triangle_is_degenerate(pa, pb, pc) {
+                    degenerate_faces += 1;
+                }
+            }
+        }
+        assert_eq!(degenerate_faces, 486);
     }
 
     #[test]
