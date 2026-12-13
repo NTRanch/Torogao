@@ -541,13 +541,31 @@ fn norm(a: [f64; 3]) -> f64 {
 fn triangles_intersect(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> bool {
     let normal_a = cross(sub(a[1], a[0]), sub(a[2], a[0]));
     let normal_b = cross(sub(b[1], b[0]), sub(b[2], b[0]));
-    let dist_a: [f64; 3] = a.map(|point| dot(normal_b, sub(point, b[0])));
+    // PLANE_DISTANCE_EPS is a distance in metres, so the
+    // signed distances are normalised by the plane
+    // normal's length: the raw dot product scales with
+    // the OTHER triangle's area, which made the
+    // coplanarity judgement (and the on-plane vertex
+    // contributions in plane_crossing_segment) depend on
+    // the pair's relative sizes — a small triangle lying
+    // in a large neighbour's plane read as straddling it
+    // at the snap grid's jitter, and the large triangle
+    // then contributed its full projection span as its
+    // crossing segment, reporting an intersection between
+    // triangles separated by centimetres. A zero normal
+    // (degenerate triangle) leaves the distances at
+    // zero, as before.
+    let scale_a = norm(normal_a);
+    let scale_b = norm(normal_b);
+    let scale_a = if scale_a > 0.0 { scale_a } else { 1.0 };
+    let scale_b = if scale_b > 0.0 { scale_b } else { 1.0 };
+    let dist_a: [f64; 3] = a.map(|point| dot(normal_b, sub(point, b[0])) / scale_b);
     if dist_a.iter().all(|d| *d > PLANE_DISTANCE_EPS)
         || dist_a.iter().all(|d| *d < -PLANE_DISTANCE_EPS)
     {
         return false;
     }
-    let dist_b: [f64; 3] = b.map(|point| dot(normal_a, sub(point, a[0])));
+    let dist_b: [f64; 3] = b.map(|point| dot(normal_a, sub(point, a[0])) / scale_a);
     if dist_b.iter().all(|d| *d > PLANE_DISTANCE_EPS)
         || dist_b.iter().all(|d| *d < -PLANE_DISTANCE_EPS)
     {

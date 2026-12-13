@@ -142,6 +142,19 @@ pub enum MeshfitError {
         /// What was looked for and where.
         detail: String,
     },
+    /// A construction op (boolean / bevel / solidify /
+    /// array, [`crate::ops`] / [`crate::csg`]) refused its
+    /// input or its parameters: the named op does not run on
+    /// geometry outside its contracts, and an op whose
+    /// output fails B1 certification has failed, not
+    /// partially succeeded.
+    OpRefused {
+        /// The refusing op: "boolean" | "bevel" |
+        /// "solidify" | "array" | "weld".
+        op: &'static str,
+        /// Why, in plain words.
+        detail: String,
+    },
 }
 
 impl fmt::Display for MeshfitError {
@@ -241,6 +254,9 @@ impl fmt::Display for MeshfitError {
             ),
             MeshfitError::UnwrapUnavailable { detail } => {
                 write!(f, "unwrap stage unavailable: {detail}")
+            }
+            MeshfitError::OpRefused { op, detail } => {
+                write!(f, "op refused ({op}): {detail}")
             }
         }
     }
