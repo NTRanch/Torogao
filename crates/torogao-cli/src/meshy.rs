@@ -2756,9 +2756,26 @@ fn start_remesh(
 }
 
 /// Whether a pid is alive (Linux /proc; the estate is
-/// Linux-only for this surface's legs).
+/// Linux-only for this surface's legs). A zombie counts
+/// as dead: the detached driver's Child handle is dropped
+/// at spawn, so a finished driver lingers as a zombie
+/// under this process until it exits — /proc presence
+/// alone would read it as running until the timeout
+/// bound (measured at the 2026-12-13 conformance run:
+/// the driver had quit, its GLB was on disk, and the job
+/// still read IN_PROGRESS).
 fn pid_alive(pid: u64) -> bool {
-    Path::new(&format!("/proc/{pid}")).exists()
+    let stat = match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        Ok(text) => text,
+        Err(_) => return false,
+    };
+    // The state field follows the parenthesised comm,
+    // which may itself contain spaces or parentheses.
+    let Some(close) = stat.rfind(')') else {
+        return false;
+    };
+    let state = stat[close + 1..].trim_start().chars().next();
+    !matches!(state, Some('Z') | Some('X') | None)
 }
 
 /// Observes a detached remesh leg during refresh. A leg
