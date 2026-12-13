@@ -1,0 +1,10 @@
+id = "wai-illustrious-sdxl-v170"
+family = "sdxl"
+role = "checkpoint"
+path = "/home/phaedrus/.HF/models/strobe-gen/waiIllustriousSDXL_v170.safetensors"
+file_names = ["WAI.safetensors", "waiIllustriousSDXL_v170.safetensors"]
+sha256 = "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04"
+bytes = 6938040682
+source = "Civitai download 2026-10-21 to primo ~/.HF/models/strobe-gen; hash matches Civitai's own record for v17.0 (atelier-s1 REGISTRY-SLICE-BRIEF, 2026-10-21)"
+licence = "Civitai record for WAI v17 allows [Image, RentCivit] plus derivatives (publish screen, 2026-10-21); Illustrious-family terms recorded PENDING-TERMS per D-774 (cleanroom S-7) - observation/parity work does not wait on terms"
+gate = "Cleanroom S-7 (2026-11-03): hash of record, spot-loaded - every Phase 0 stills probe + all production since"

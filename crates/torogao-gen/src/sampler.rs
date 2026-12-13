@@ -1,7 +1,8 @@
-//! The samplers: DPM-Solver++(2M) and Euler ancestral.
-//! Both are transcribed from the algorithms' recurrences
-//! as ComfyUI's k-diffusion port executes them
-//! (`sample_dpmpp_2m`, `sample_euler_ancestral` — the
+//! The samplers: DPM-Solver++(2M), Euler ancestral, and
+//! DPM-Solver++(2M) SDE. All are transcribed from the
+//! algorithms' recurrences as ComfyUI's k-diffusion port
+//! executes them (`sample_dpmpp_2m`,
+//! `sample_euler_ancestral`, `sample_dpmpp_2m_sde` — the
 //! oracle source read as spec, no code taken). The
 //! denoiser closure returns the model's x0 (denoised)
 //! prediction; CFG composition happens inside the closure.
@@ -18,6 +19,10 @@ pub enum SamplerKind {
     /// Euler ancestral (eta 1) — the D-555 recipe's
     /// sampler; needs a per-step fresh-noise source.
     EulerAncestral,
+    /// DPM-Solver++(2M) SDE (eta 1, midpoint) — the
+    /// wai production graphs' sampler; needs a per-step
+    /// fresh-noise source, like the ancestral sampler.
+    Dpmpp2mSde,
 }
 
 impl SamplerKind {
@@ -27,6 +32,7 @@ impl SamplerKind {
         match self {
             Self::Dpmpp2m => "dpmpp_2m",
             Self::EulerAncestral => "euler_ancestral",
+            Self::Dpmpp2mSde => "dpmpp_2m_sde",
         }
     }
 
@@ -38,6 +44,7 @@ impl SamplerKind {
         match name {
             "dpmpp_2m" => Ok(Self::Dpmpp2m),
             "euler_ancestral" => Ok(Self::EulerAncestral),
+            "dpmpp_2m_sde" => Ok(Self::Dpmpp2mSde),
             other => Err(GenError::Limit {
                 field: "sampler",
                 detail: format!("unknown sampler {other:?}"),
@@ -89,6 +96,75 @@ where
             x = ((x * sigma_ratio)? - (denoised.clone() * coeff)?)?;
         }
         prev_t = t;
+        old_denoised = Some(denoised);
+    }
+    Ok(x)
+}
+
+/// Run DPM++ 2M SDE over `sigmas` (descending, terminal
+/// zero included), starting from `x` (already
+/// noise-scaled), at eta = 1 and s_noise = 1 with the
+/// midpoint second-order correction — the oracle's
+/// defaults for the `dpmpp_2m_sde` sampler name.
+/// `fresh_noise` supplies one unit-Gaussian tensor shaped
+/// like `x` per non-terminal step; the oracle draws from
+/// a Brownian-tree sampler keyed on the run seed, so
+/// cross-stack noise identity is not claimed, only the
+/// recurrence (the pipeline's counter-based stream is the
+/// caller's, exactly as for Euler ancestral).
+///
+/// For the estate's EPS discrete sampling the oracle's
+/// half-log-SNR is lambda(sigma) = -ln sigma and
+/// alpha_t = sigma_next * exp(lambda_t) = 1; the
+/// transcription keeps alpha_t in its computed form so
+/// the algebra reads as the oracle's. The oracle's
+/// first-sigma SNR offset applies only to CONST sampling
+/// and is a no-op here.
+///
+/// # Errors
+/// Returns the first error the denoiser or the noise
+/// source raises, or a tensor error from the algebra.
+pub fn dpmpp_2m_sde<F, N>(
+    mut x: Tensor,
+    sigmas: &[f64],
+    mut denoise: F,
+    mut fresh_noise: N,
+) -> Result<Tensor>
+where
+    F: FnMut(&Tensor, f64) -> Result<Tensor>,
+    N: FnMut() -> Result<Tensor>,
+{
+    assert!(sigmas.len() >= 2, "a ladder needs at least one step");
+    let eta = 1.0f64;
+    let mut old_denoised: Option<Tensor> = None;
+    let mut h_last = 0.0f64;
+    for i in 0..sigmas.len() - 1 {
+        let denoised = denoise(&x, sigmas[i])?;
+        if sigmas[i + 1] == 0.0 {
+            // Terminal step: land on the prediction, no
+            // noise drawn (the oracle's explicit branch).
+            x = denoised.clone();
+        } else {
+            let lambda_s = -sigmas[i].ln();
+            let lambda_t = -sigmas[i + 1].ln();
+            let h = lambda_t - lambda_s;
+            let h_eta = h * (eta + 1.0);
+            let alpha_t = sigmas[i + 1] * lambda_t.exp();
+            // (-h_eta).expm1().neg() in the oracle's form.
+            let phi = -(-h_eta).exp_m1();
+            let x_coeff = (sigmas[i + 1] / sigmas[i]) * (-h * eta).exp();
+            x = ((x * x_coeff)? + (denoised.clone() * (alpha_t * phi))?)?;
+            if let Some(old) = old_denoised.as_ref() {
+                let r = h_last / h;
+                let corr = ((denoised.clone() - old)? * (0.5 * alpha_t * phi / r))?;
+                x = (x + corr)?;
+            }
+            // sqrt(-expm1(-2 * h * eta)) * sigma_next,
+            // s_noise = 1.
+            let noise_coeff = sigmas[i + 1] * (-(-2.0 * h * eta).exp_m1()).sqrt();
+            x = (x + (fresh_noise()? * noise_coeff)?)?;
+            h_last = h;
+        }
         old_denoised = Some(denoised);
     }
     Ok(x)
@@ -275,6 +351,80 @@ mod tests {
         .unwrap();
         let v = out.flatten_all().unwrap().to_vec1::<f32>().unwrap();
         assert!(v.iter().all(|y| (*y - 0.5).abs() < 1e-6), "{v:?}");
+    }
+
+    #[test]
+    fn sde_terminal_step_returns_denoised() {
+        // One step straight to sigma 0: the state lands
+        // on the prediction and the noise source is never
+        // drawn from (the oracle's explicit branch).
+        let dev = Device::Cpu;
+        let x = Tensor::new(vec![2.0f32; 4], &dev)
+            .unwrap()
+            .reshape((1, 4))
+            .unwrap();
+        let sigmas = vec![7.0, 0.0];
+        let out = dpmpp_2m_sde(
+            x,
+            &sigmas,
+            |_x, _s| Ok(Tensor::new(vec![0.5f32; 4], &dev)?.reshape((1, 4))?),
+            || panic!("no noise may be drawn on the terminal step"),
+        )
+        .unwrap();
+        let v = out.flatten_all().unwrap().to_vec1::<f32>().unwrap();
+        assert!(v.iter().all(|y| (*y - 0.5).abs() < 1e-6), "{v:?}");
+    }
+
+    #[test]
+    fn sde_matches_scalar_recurrence() {
+        // Scalar reference of the SDE recurrence with a
+        // step-varying denoiser (so the midpoint
+        // correction term is exercised) and a constant
+        // noise source; guards the tensor algebra line
+        // by line, as with the other samplers.
+        let dev = Device::Cpu;
+        let (x0, c, d, n) = (1.25f64, 0.3f64, 0.11f64, 0.7f64);
+        let sigmas = vec![14.6146f64, 9.0, 5.0, 2.5, 0.9, 0.0];
+        let mut x = x0;
+        let mut old: Option<f64> = None;
+        let mut h_last = 0.0f64;
+        for i in 0..sigmas.len() - 1 {
+            let denoised = c + i as f64 * d;
+            if sigmas[i + 1] == 0.0 {
+                x = denoised;
+            } else {
+                let h = (-sigmas[i + 1].ln()) - (-sigmas[i].ln());
+                let h_eta = h * 2.0;
+                let alpha_t = sigmas[i + 1] * (-sigmas[i + 1].ln()).exp();
+                let phi = -(-h_eta).exp_m1();
+                x = (sigmas[i + 1] / sigmas[i]) * (-h).exp() * x + alpha_t * phi * denoised;
+                if let Some(old) = old {
+                    let r = h_last / h;
+                    x += 0.5 * alpha_t * phi / r * (denoised - old);
+                }
+                x += n * sigmas[i + 1] * (-(-2.0 * h).exp_m1()).sqrt();
+                h_last = h;
+            }
+            old = Some(denoised);
+        }
+        let xt = Tensor::new(vec![x0 as f32], &dev)
+            .unwrap()
+            .reshape((1, 1))
+            .unwrap();
+        let calls = std::cell::Cell::new(0usize);
+        let out = dpmpp_2m_sde(
+            xt,
+            &sigmas,
+            |_x, _s| {
+                let k = calls.get();
+                calls.set(k + 1);
+                Ok(Tensor::new(vec![(c + k as f64 * d) as f32], &dev)?.reshape((1, 1))?)
+            },
+            || Ok(Tensor::new(vec![n as f32], &dev)?.reshape((1, 1))?),
+        )
+        .unwrap();
+        let v = out.flatten_all().unwrap().to_vec1::<f32>().unwrap()[0] as f64;
+        assert!((v - x).abs() < 1e-5, "tensor {v} vs scalar {x}");
     }
 
     #[test]

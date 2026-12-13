@@ -10321,6 +10321,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-graph"
+version = "0.6.0"
+dependencies = [
+ "candle-core",
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "toml 0.8.23",
+ "torogao-gen",
+]
+
+[[package]]
 name = "torogao-jam-laws"
 version = "0.6.0"
 
