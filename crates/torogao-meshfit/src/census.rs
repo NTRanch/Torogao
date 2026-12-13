@@ -19,10 +19,34 @@ use crate::geom::{self, MeshPart};
 use crate::glb::GlbDocument;
 use crate::hash::{geometry_hash, sha256_hex};
 
-/// A triangle whose squared area falls below this is degenerate.
-/// Units: donor units squared; the value sits far below any real
-/// face on a character-scale mesh and far above f32 noise.
-pub const DEGENERATE_AREA2_EPS: f32 = 1e-12;
+/// A triangle is degenerate when it carries no usable surface:
+/// a repeated index, or a near-zero area under the shape test
+/// below. The test is dimensionless — it compares the squared
+/// cross product (four times the squared area) against the
+/// fourth power of the triangle's longest edge, scaled by
+/// [`DEGENERATE_SHAPE_EPS`]. Equivalently it flags triangles
+/// whose altitude over their longest edge is under
+/// [`DEGENERATE_ALTITUDE_RATIO`] (0.1%) of that edge: collapsed
+/// and needle faces, at any mesh scale.
+///
+/// The criterion this replaces was absolute — squared area
+/// below 1e-12 (area < 0.5 mm² at metre scale) — and therefore
+/// resolution-coupled: a perfect 1.2 mm grid triangle sits at
+/// |cross|² ≈ 2.07e-12, only 2× above the threshold, so a clean
+/// fine-grid output read as massively degenerate under it
+/// (remesh route spike, route A at the design setting:
+/// 1,391,444 of 2,192,356 faces). Reconciled 2026-12-12
+/// (remesh stage build P0): degeneracy is a shape property,
+/// not a size property. Genuinely collapsed faces are still
+/// caught — a collapsed face's area vanishes relative to its
+/// own edges, and a face whose vertices all coincide has a
+/// zero longest edge, which the test also flags.
+pub const DEGENERATE_ALTITUDE_RATIO: f32 = 1e-3;
+
+/// [`DEGENERATE_ALTITUDE_RATIO`] squared: the shape test
+/// compares |cross|² against this times the longest edge
+/// length to the fourth power.
+pub const DEGENERATE_SHAPE_EPS: f32 = 1e-6;
 
 /// Census of one part.
 #[derive(Debug, Clone, Serialize)]
@@ -104,6 +128,36 @@ pub struct FrozenInput {
     pub parts: Vec<MeshPart>,
 }
 
+/// The degenerate test for one face, as a standalone predicate
+/// (the remesh stage's cure loop judges faces one at a time
+/// through the same criterion the census counts with — one
+/// source of truth for what "degenerate" means). `a`, `b`, `c`
+/// are the face's vertex indices into `positions`.
+pub fn face_is_degenerate(positions: &[[f32; 3]], a: u32, b: u32, c: u32) -> bool {
+    if a == b || b == c || a == c {
+        return true;
+    }
+    let pa = positions[a as usize];
+    let pb = positions[b as usize];
+    let pc = positions[c as usize];
+    let u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+    let v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+    let cross = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let area2 = cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2];
+    let w = [pc[0] - pb[0], pc[1] - pb[1], pc[2] - pb[2]];
+    let edge2 = [
+        u[0] * u[0] + u[1] * u[1] + u[2] * u[2],
+        v[0] * v[0] + v[1] * v[1] + v[2] * v[2],
+        w[0] * w[0] + w[1] * w[1] + w[2] * w[2],
+    ];
+    let longest2 = edge2[0].max(edge2[1]).max(edge2[2]);
+    longest2 <= 0.0 || area2 < DEGENERATE_SHAPE_EPS * longest2 * longest2
+}
+
 fn census_part(part: &MeshPart) -> PartCensus {
     census_primitive(&part.name, &part.data)
 }
@@ -120,22 +174,7 @@ pub fn census_primitive(name: &str, data: &crate::geom::PrimitiveData) -> PartCe
             let key = if u < v { (u, v) } else { (v, u) };
             *edge_incidents.entry(key).or_insert(0) += 1;
         }
-        if a == b || b == c || a == c {
-            degenerate_faces += 1;
-            continue;
-        }
-        let pa = data.positions[a as usize];
-        let pb = data.positions[b as usize];
-        let pc = data.positions[c as usize];
-        let u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
-        let v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
-        let cross = [
-            u[1] * v[2] - u[2] * v[1],
-            u[2] * v[0] - u[0] * v[2],
-            u[0] * v[1] - u[1] * v[0],
-        ];
-        let area2 = cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2];
-        if area2 < DEGENERATE_AREA2_EPS {
+        if face_is_degenerate(&data.positions, a, b, c) {
             degenerate_faces += 1;
         }
     }
@@ -246,6 +285,87 @@ pub fn intake(
 mod tests {
     use super::*;
     use crate::test_fixtures::triangle_glb;
+
+    fn primitive(positions: Vec<[f32; 3]>, indices: Vec<u32>) -> crate::geom::PrimitiveData {
+        crate::geom::PrimitiveData {
+            positions,
+            normals: None,
+            uvs: None,
+            indices,
+            joints: None,
+            weights: None,
+            morph_names: Vec::new(),
+            morph_positions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn degenerate_shape_test_ignores_scale() {
+        // A well-shaped micro triangle (10 µm edges) is NOT
+        // degenerate: degeneracy is shape, not size. The retired
+        // absolute criterion flagged exactly this class.
+        let micro = primitive(
+            vec![[0.0, 0.0, 0.0], [1e-5, 0.0, 0.0], [5e-6, 8.66e-6, 0.0]],
+            vec![0, 1, 2],
+        );
+        assert_eq!(census_primitive("micro", &micro).degenerate_faces, 0);
+        // The same shape at metre scale: also clean.
+        let macro_mesh = primitive(
+            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.866, 0.0]],
+            vec![0, 1, 2],
+        );
+        assert_eq!(census_primitive("macro", &macro_mesh).degenerate_faces, 0);
+    }
+
+    #[test]
+    fn degenerate_shape_test_catches_collapse_at_any_scale() {
+        // A needle: altitude 1e-4 of the longest edge.
+        let needle = primitive(
+            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 1e-4, 0.0]],
+            vec![0, 1, 2],
+        );
+        assert_eq!(census_primitive("needle", &needle).degenerate_faces, 1);
+        // Two coincident vertices: zero area whatever the scale.
+        let collapsed = primitive(
+            vec![[0.0, 0.0, 0.0], [1e-5, 0.0, 0.0], [1e-5, 0.0, 0.0]],
+            vec![0, 1, 2],
+        );
+        assert_eq!(
+            census_primitive("collapsed", &collapsed).degenerate_faces,
+            1
+        );
+        // All three vertices coincident: zero longest edge.
+        let point = primitive(vec![[1.0, 2.0, 3.0]; 3], vec![0, 1, 2]);
+        assert_eq!(census_primitive("point", &point).degenerate_faces, 1);
+    }
+
+    #[test]
+    fn clean_grid_at_stage_resolution_passes() {
+        // A regular 1.2 mm right-triangle grid (the resolution
+        // class the retired criterion failed wholesale): every
+        // face is a well-shaped right triangle, so the census
+        // must read zero degenerate faces.
+        let cell = 1.2e-3_f32;
+        let n = 8_usize;
+        let mut positions = Vec::new();
+        for j in 0..=n {
+            for i in 0..=n {
+                positions.push([i as f32 * cell, j as f32 * cell, 0.0]);
+            }
+        }
+        let mut indices = Vec::new();
+        for j in 0..n {
+            for i in 0..n {
+                let a = (j * (n + 1) + i) as u32;
+                let b = a + 1;
+                let c = a + (n + 1) as u32;
+                let d = c + 1;
+                indices.extend_from_slice(&[a, b, d, a, d, c]);
+            }
+        }
+        let grid = primitive(positions, indices);
+        assert_eq!(census_primitive("grid", &grid).degenerate_faces, 0);
+    }
 
     #[test]
     fn intake_censuses_a_triangle() {
