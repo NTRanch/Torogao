@@ -87,6 +87,12 @@
 //! `tools/optcuts/PATCHES.md`) wrapped with the study stage's
 //! validation refusals and per-component invocation.
 //!
+//! **Remesh stage** ([`remesh`]): the route-C surface-nets
+//! remesher with the sheet-split — the donor's thick body is
+//! remeshed to the finish bars while its sheet structures
+//! (hair mass, sheet clothing) are carried through verbatim
+//! as a separate class with preservation gates.
+//!
 //! **Mesh repair** ([`repair`]): the FillMesh operator set
 //! (hole detection and fill, quad-notch repair, vertex
 //! snapping) re-implemented as deterministic polygon-mesh
@@ -134,6 +140,7 @@ pub mod proc;
 pub mod refine;
 pub mod regions;
 pub mod register;
+pub mod remesh;
 pub mod repair;
 pub mod retopo;
 pub mod review;
