@@ -1,0 +1,205 @@
+//! The torogao-graph battery: canonicalisation ground
+//! truth against the registered graph of record, the
+//! registry's register/verify roundtrip with its
+//! planted-corruption control, the lint refusal set
+//! (adversarial half), and a weightless execution
+//! roundtrip (LoadImage -> SaveImage) that exercises
+//! demand-pull without a checkpoint.
+
+use std::path::{Path, PathBuf};
+
+use candle_core::Device;
+use torogao_graph::graph::sha256_file;
+use torogao_graph::registry::{Artefact, Registry, register};
+use torogao_graph::{Executor, Graph};
+
+const MANGA_PANEL_SHA256: &str = "cfc6b94cc2acea38c8de5e5c4a29a022e4cb668a7b57b7f1e1faa27a7cacbbe0";
+
+fn temp_dir(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("torogao-graph-test-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    dir
+}
+
+fn artefact_for(id: &str, role: &str, path: &Path) -> Artefact {
+    Artefact {
+        id: id.to_string(),
+        family: "sdxl".to_string(),
+        role: role.to_string(),
+        path: path.display().to_string(),
+        file_names: vec![
+            path.file_name()
+                .expect("file name")
+                .to_string_lossy()
+                .to_string(),
+        ],
+        sha256: sha256_file(path).expect("hash fixture"),
+        bytes: std::fs::metadata(path).expect("stat fixture").len(),
+        source: "test fixture".to_string(),
+        licence: "test fixture".to_string(),
+        gate: "test fixture".to_string(),
+    }
+}
+
+fn tiny_png(dir: &Path) -> PathBuf {
+    let path = dir.join("tiny.png");
+    let img = image::RgbImage::from_pixel(8, 8, image::Rgb([200, 30, 30]));
+    img.save(&path).expect("write png fixture");
+    path
+}
+
+#[test]
+fn canonical_hash_matches_the_registered_graph_of_record() {
+    // Ground truth: the graph file the workflows
+    // registry pins must hash to the registry's recorded
+    // identity under this crate's canonicalisation. If
+    // this fails, the canonicalisation is wrong, not the
+    // registry.
+    let text = include_str!("fixtures/wai-manga-panel.json");
+    let graph = Graph::parse(text).expect("graph parses");
+    assert_eq!(graph.sha256, MANGA_PANEL_SHA256);
+    assert_eq!(graph.nodes.len(), 7);
+}
+
+#[test]
+fn canonicalisation_is_key_order_insensitive() {
+    let a = Graph::parse(r#"{"1":{"class_type":"EmptyLatentImage","inputs":{"width":64,"height":64,"batch_size":1}}}"#)
+        .expect("a parses");
+    let b = Graph::parse(r#"{"1":{"inputs":{"batch_size":1,"height":64,"width":64},"class_type":"EmptyLatentImage"}}"#)
+        .expect("b parses");
+    assert_eq!(a.sha256, b.sha256);
+}
+
+#[test]
+fn registry_roundtrip_and_planted_corruption() {
+    let dir = temp_dir("registry");
+    let models = dir.join("models");
+    let png = tiny_png(&dir);
+    register(&models, &artefact_for("tiny-image", "input-image", &png)).expect("register");
+    let registry = Registry::load(&models).expect("load registry");
+    let lines = registry.verify();
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].ok, "clean artefact verifies: {}", lines[0].detail);
+    // Planted corruption: flip bytes in the registered
+    // file; verification must fail, naming the artefact.
+    let mut bytes = std::fs::read(&png).expect("read fixture");
+    let mid = bytes.len() / 2;
+    bytes[mid] ^= 0xFF;
+    std::fs::write(&png, &bytes).expect("corrupt fixture");
+    let lines = registry.verify();
+    assert_eq!(lines.len(), 1);
+    assert!(!lines[0].ok, "corrupted artefact must not verify");
+    assert_eq!(lines[0].id, "tiny-image");
+}
+
+#[test]
+fn lint_refuses_unknown_class() {
+    let dir = temp_dir("lint-class");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    std::fs::write(models.join("REGISTRY.toml"), "").expect("empty index");
+    let registry = Registry::load(&models).expect("load registry");
+    let graph = Graph::parse(
+        r#"{"1":{"class_type":"FrobnicateNode","inputs":{}},"2":{"class_type":"SaveImage","inputs":{"images":["1",0],"filename_prefix":"x"}}}"#,
+    )
+    .expect("graph parses");
+    let err =
+        torogao_graph::exec::lint_graph(&graph, &registry).expect_err("unknown class must refuse");
+    assert!(err.to_string().contains("not implemented"), "{err}");
+}
+
+#[test]
+fn lint_refuses_dangling_link_and_bad_slot() {
+    let dir = temp_dir("lint-link");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    std::fs::write(models.join("REGISTRY.toml"), "").expect("empty index");
+    let registry = Registry::load(&models).expect("load registry");
+    let dangling = Graph::parse(
+        r#"{"2":{"class_type":"SaveImage","inputs":{"images":["99",0],"filename_prefix":"x"}}}"#,
+    )
+    .expect("graph parses");
+    let err = torogao_graph::exec::lint_graph(&dangling, &registry)
+        .expect_err("dangling link must refuse");
+    assert!(err.to_string().contains("missing node"), "{err}");
+    let bad_slot = Graph::parse(
+        r#"{"1":{"class_type":"EmptyLatentImage","inputs":{"width":64,"height":64,"batch_size":1}},"2":{"class_type":"SaveImage","inputs":{"images":["1",5],"filename_prefix":"x"}}}"#,
+    )
+    .expect("graph parses");
+    let err =
+        torogao_graph::exec::lint_graph(&bad_slot, &registry).expect_err("bad slot must refuse");
+    assert!(err.to_string().contains("slot 5"), "{err}");
+}
+
+#[test]
+fn lint_refuses_unregistered_checkpoint_name() {
+    let dir = temp_dir("lint-name");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    std::fs::write(models.join("REGISTRY.toml"), "").expect("empty index");
+    let registry = Registry::load(&models).expect("load registry");
+    let graph = Graph::parse(
+        r#"{"1":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"nope.safetensors"}}}"#,
+    )
+    .expect("graph parses");
+    let err = torogao_graph::exec::lint_graph(&graph, &registry)
+        .expect_err("unregistered name must refuse");
+    assert!(err.to_string().contains("not registered"), "{err}");
+}
+
+#[test]
+fn oversized_graph_is_refused() {
+    let mut doc = String::from("{");
+    for i in 0..(torogao_graph::graph::MAX_NODES + 1) {
+        if i > 0 {
+            doc.push(',');
+        }
+        doc.push_str(&format!(
+            "\"{i}\":{{\"class_type\":\"EmptyLatentImage\",\"inputs\":{{}}}}"
+        ));
+    }
+    doc.push('}');
+    let err = Graph::parse(&doc).expect_err("oversized graph must refuse");
+    assert!(err.to_string().contains("bound"), "{err}");
+}
+
+#[test]
+fn load_image_save_image_roundtrip() {
+    let dir = temp_dir("roundtrip");
+    let models = dir.join("models");
+    let png = tiny_png(&dir);
+    register(&models, &artefact_for("tiny-image", "input-image", &png)).expect("register");
+    let registry = Registry::load(&models).expect("load registry");
+    let graph = Graph::parse(
+        r#"{"6":{"class_type":"LoadImage","inputs":{"image":"tiny.png"}},"11":{"class_type":"SaveImage","inputs":{"images":["6",0],"filename_prefix":"roundtrip"}}}"#,
+    )
+    .expect("graph parses");
+    let out_dir = dir.join("out");
+    let mut executor = Executor::new(&registry, Device::Cpu);
+    let report = executor.run(&graph, &out_dir).expect("run succeeds");
+    assert_eq!(report.outputs.len(), 1);
+    assert!(report.outputs[0].exists(), "output png written");
+    assert_eq!(report.executed, vec!["6".to_string(), "11".to_string()]);
+}
+
+#[test]
+fn cycle_is_refused_at_execution() {
+    let dir = temp_dir("cycle");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    std::fs::write(models.join("REGISTRY.toml"), "").expect("empty index");
+    let registry = Registry::load(&models).expect("load registry");
+    // Two CLIPTextEncode nodes feeding each other's clip
+    // input: lint-clean (classes and slots are legal),
+    // cyclic in evaluation.
+    let graph = Graph::parse(
+        r#"{"1":{"class_type":"CLIPTextEncode","inputs":{"text":"a","clip":["2",0]}},"2":{"class_type":"CLIPTextEncode","inputs":{"text":"b","clip":["1",0]}},"3":{"class_type":"SaveImage","inputs":{"images":["1",0],"filename_prefix":"x"}}}"#,
+    )
+    .expect("graph parses");
+    let mut executor = Executor::new(&registry, Device::Cpu);
+    let err = executor
+        .run(&graph, &dir.join("out"))
+        .expect_err("cycle must refuse");
+    assert!(err.to_string().contains("cycle"), "{err}");
+}

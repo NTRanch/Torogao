@@ -1,0 +1,35 @@
+# The torogao model registry: the index of record for generation
+# artefacts. One [[artefact]] entry per artefact; each manifest
+# lives at <family>/<artefact-id>/artefact.toml and pins the
+# artefact's path, sha256, byte count, and provenance. An
+# artefact no manifest claims does not load.
+
+[[artefact]]
+id = "wai-illustrious-sdxl-v170"
+family = "sdxl"
+manifest = "sdxl/wai-illustrious-sdxl-v170/artefact.toml"
+
+[[artefact]]
+id = "clip-vit-large-patch14-tokenizer"
+family = "sdxl"
+manifest = "sdxl/clip-vit-large-patch14-tokenizer/artefact.toml"
+
+[[artefact]]
+id = "clip-vit-bigg-14-tokenizer"
+family = "sdxl"
+manifest = "sdxl/clip-vit-bigg-14-tokenizer/artefact.toml"
+
+[[artefact]]
+id = "ip-adapter-plus-sdxl-vit-h"
+family = "sdxl"
+manifest = "sdxl/ip-adapter-plus-sdxl-vit-h/artefact.toml"
+
+[[artefact]]
+id = "clip-vit-h-14-laion2b"
+family = "sdxl"
+manifest = "sdxl/clip-vit-h-14-laion2b/artefact.toml"
+
+[[artefact]]
+id = "wrenna-face"
+family = "sdxl"
+manifest = "sdxl/wrenna-face/artefact.toml"

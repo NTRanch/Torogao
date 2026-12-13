@@ -1,0 +1,10 @@
+id = "clip-vit-bigg-14-tokenizer"
+family = "sdxl"
+role = "tokenizer"
+path = "/home/phaedrus/.local/share/models/sdxl/tokenizer2.json"
+file_names = ["tokenizer2.json"]
+sha256 = "b556ac8c99757ffb677208af34bc8c6721572114111a6e0aaf5fa69ff0b8d842"
+bytes = 2224041
+source = "laion/CLIP-ViT-bigG-14-laion2B-39B-b160k (HF hub), fast-tokenizer file, acquired 2026-12-12 for the native route"
+licence = "MIT (LAION CLIP release)"
+gate = "Tokenizer data file; identity by sha256 + token-stream probe vs torogao-gen text constants (vocab 49408, BOS 49406, EOS 49407) at intake 2026-12-12"

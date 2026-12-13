@@ -1,0 +1,20 @@
+[package]
+name = "torogao-graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao's native node-graph executor and model registry (ComfyUI independence Phase A): parses the estate's registered ComfyUI-shaped graphs, lints them against the implemented op set, resolves every weight through the sha256-pinned model registry, and executes them on torogao-gen's native SDXL core."
+
+[dependencies]
+candle-core = "0.11"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+toml = "0.8"
+torogao-gen = { path = "../torogao-gen" }
+
+[lib]
+name = "torogao_graph"
+path = "src/lib.rs"

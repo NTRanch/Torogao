@@ -1,0 +1,10 @@
+id = "clip-vit-h-14-laion2b"
+family = "sdxl"
+role = "clip_vision"
+path = "/home/phaedrus/.HF/models/conditioning/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+file_names = ["CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"]
+sha256 = "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030"
+bytes = 2528373448
+source = "laion/CLIP-ViT-H-14-laion2B-s32B-b79K (HF hub), in the estate conditioning tree since 2026-11-03"
+licence = "MIT (LAION release); hash of record in cleanroom S-7"
+gate = "Cleanroom S-7 (2026-11-03): hash of record 6ca9667d...; loaded in production conditioning runs"

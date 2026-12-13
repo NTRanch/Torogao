@@ -1,0 +1,10 @@
+id = "ip-adapter-plus-sdxl-vit-h"
+family = "sdxl"
+role = "ipadapter_model"
+path = "/home/phaedrus/.HF/models/conditioning/ipadapter/ip-adapter-plus_sdxl_vit-h.safetensors"
+file_names = ["ip-adapter-plus_sdxl_vit-h.safetensors"]
+sha256 = "3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581"
+bytes = 847517512
+source = "h94/IP-Adapter release weights, in the estate conditioning tree since 2026-11-03"
+licence = "Terms PENDING-TERMS per D-774 (cleanroom S-7); observation/parity work does not wait"
+gate = "Cleanroom S-7 (2026-11-03): hash of record 3f5062b8...; loaded in production conditioning runs"
