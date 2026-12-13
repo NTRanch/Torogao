@@ -2140,6 +2140,11 @@ pub fn dispatch_family(name: &str, args: &Value) -> ToolResult {
         "lipsync-analyze" => tool_lipsync_analyze(args),
         "list-states" => tool_list_states(args),
         "list-templates" => tool_list_templates(args),
+        "meshy_analyze_printability" | "meshy_cancel_task" | "meshy_convert"
+        | "meshy_download_model" | "meshy_get_task_status" | "meshy_image_to_3d"
+        | "meshy_image_to_image" | "meshy_list_models" | "meshy_list_tasks"
+        | "meshy_remesh" | "meshy_resize" | "meshy_text_to_3d"
+        | "meshy_text_to_image" => crate::meshy::dispatch_meshy(name, args),
         "pack-info" => tool_pack_info(args),
         "physics-preview" => tool_physics_preview(args),
         "playroom-compose" => tool_playroom_compose(args),
