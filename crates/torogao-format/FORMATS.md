@@ -1517,3 +1517,103 @@ windows summing to 933) as
 mechanically from the F3 packet and the moc3 key pool;
 `tests/cubism_keyforms_t8.rs` runs the gates and the
 planted controls.
+
+## torogao-motion-contact/0 — declared two-body contact (anchors, contact set, offsets, trace)
+
+Status: **built 2026-12-12** (animation quality-gap
+programme, G-9; design of record
+`~/workspace/animation-gap-g9-20261211/RECORD.md`, build
+record `~/workspace/animation-gap-g9-solver-20261211/RECORD.md`).
+Contact here is a *declared relation between named anchors
+on two rigs* — authored, frozen and evaluated like a clip,
+never emergent collision physics. A bounded corrector
+solves toward the declared relations and emits an offset
+document plus a contact-event trace; the frozen clips are
+never mutated. This family is the solver-side companion of
+`torogao-paired-scene/1` (the authoring surface: instances,
+placements, a contact sheet with bands and waivers) and of
+`torogao-pin-declaration/1` (the pin record): paired-scene
+declares intent at authoring time; the contact formats
+below carry the per-rig anchors, the solver's contact set,
+its emitted offsets, and its event/parameter trace.
+
+Owner of record: `torogao-format` (`src/motion_contact.rs`;
+gate tool `src/bin/motion-contact-check.rs`). Refusals are
+`TG-CONTACT-*`. All four documents are canonical JSON;
+frames are integers everywhere (a non-integer frame refuses,
+`TG-CONTACT-FLOAT-FRAME`); the offsets document carries the
+clip format's freeze hash over itself.
+
+- `torogao-motion-contact-anchors/0` — one rig's named
+  surface anchors: `{format, rig: {name, rig_document_sha256,
+  glb_sha256}, anchors: [{id, kind, joint | joints, offset_m,
+  provisional}]}`. Kinds: `joint` (the joint origin),
+  `centroid` (the mean of the named joints' origins),
+  `offset` (a joint origin plus an offset rotated by the
+  joint's global rotation). The GLB SHA-256 pin refuses a
+  mismatched rig artefact (`TG-CONTACT-RIG-PIN`); an anchor
+  naming a joint the rig does not carry refuses
+  (`TG-CONTACT-UNKNOWN-JOINT`); duplicate ids refuse. An
+  anchor whose offset is a probe value rather than a
+  measured surface point carries `provisional: true` — the
+  flag is data and travels with every verdict the anchor
+  feeds.
+- `torogao-motion-contact/0` — the contact set:
+  `{format, name, scene: {rate, range, staging}, pairs,
+  couplings}`. A pair is `{id, mode, a, b, span, band,
+  beats?, priority?}` with `mode` `hold` or `approach`,
+  endpoints `{role, anchor}` naming a role (`front` /
+  `behind`) and an anchor id, an integer `span` inside the
+  scene range (`TG-CONTACT-SPAN-OUTSIDE`), and a `band`
+  `{touch_max_gap_m, authored_depth_max_m}` whose authored
+  depth may not exceed 30 mm (`TG-CONTACT-BAND-TOO-WIDE`) —
+  the band is the authored-contact tolerance, not a
+  penetration licence. An `approach` pair carries `beats`:
+  authored anchor-distance targets at integer frames inside
+  the span. Two `hold` pairs sharing an anchor over
+  overlapping spans refuse unless a `priority` orders them
+  (`TG-CONTACT-ANCHOR-CONFLICT`). A pair naming an anchor
+  its role's anchor set does not carry refuses
+  (`TG-CONTACT-UNKNOWN-ANCHOR`). A coupling is
+  `{parameter, role, driver, arc}`: the reaction law that
+  turns contact events and the pressure proxy into
+  frame-indexed `torogao-motion-state/1`-consumable
+  parameter values in the trace; `arc` endpoints are
+  labelled by provenance (`design-of-record` vs
+  `clip-channel-endpoints`).
+- `torogao-motion-contact-offsets/0` — the corrector's
+  output: per-frame extra root offsets for the corrected
+  role plus only the joint key overrides that differ from
+  the frozen clip's own keys, the input hashes (both clips,
+  the contact set, both GLBs), the corrector account
+  (rounds, caps, IK status counts, the determined head
+  frame), and a freeze block. Read-back is exact: applying
+  the document to the frozen clip reproduces the
+  corrector's poses (the G-9 B3 gate: joint positions
+  bit-exact, orientation residue at float64 conditioning
+  noise). The frozen inputs' hashes are re-verified after
+  every run; a changed input refuses the verdict.
+- `torogao-motion-contact-trace/0` — the event and
+  parameter trace: per pair, the enter/release events and
+  hold intervals derived from the postsolve measurement,
+  the per-frame anchor distances and signed surface gaps,
+  the pressure proxy series (mean authored-zone depth over
+  the pair's band), and the coupling outputs as
+  frame-indexed parameter series in clip parameter units
+  (milli-units), each with its driver and arc provenance
+  stated. The trace is the contact layer's only output to
+  the state layer: it feeds parameters; it never writes
+  morphs, bones or clips. Twin runs of the corrector over
+  identical inputs produce byte-identical offsets and
+  traces (the G-9 A5 gate).
+
+Trial of record: TS-1 (Solenne/Sable, 300 frames at
+30 fps; two hold pairs, one approach pair, seven couplings)
+with the TS-4 planted controls, measured in the G-9 build
+record above — including its negative results: the
+declared `grip.R` hold does not exist in the authored
+staging (the palm rides 0.125–0.175 m off the surface on
+every frame), and the approach pair's beats and anchors
+carry two different ear definitions, so its hold never
+engages. The formats carry those facts as data; no field
+in this family can turn a failed relation green.
