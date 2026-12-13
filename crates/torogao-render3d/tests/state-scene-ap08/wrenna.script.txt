@@ -1,0 +1,15 @@
+# AP-08 greeting exchange - Wrenna (she greets first, then speaks)
+frames 288
+at 0 set face_weight 0.85
+at 0 set energy 0.5
+at 24 trigger greet
+at 24 trigger wave
+at 24 set accent_weight 0.55
+at 130 set energy 0.9
+at 136 set voice_weight 0.9
+at 136 set speaking true
+at 180 select body idle moondeep/wrenna/greeting_wave
+at 182 set energy 0.4
+at 200 set accent_weight 0.0
+at 250 select body idle moondeep/wrenna/idle_breath
+at 254 set energy 0.9
