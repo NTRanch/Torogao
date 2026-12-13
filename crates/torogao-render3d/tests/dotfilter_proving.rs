@@ -349,6 +349,134 @@ fn degenerate_inputs_are_named_errors_not_panics() {
     assert!(bad.is_err());
 }
 
+// ---------------- world-anchored dither (the crawl cure) ----------------
+
+/// A flat gradient wall of the dithering sky material,
+/// albedo a pure function of world x, positions on a
+/// 0.05 world-unit grid. `cam_shift_px` translates the
+/// camera in whole pixels: buffer B sees the same world
+/// surface through a window shifted by that many pixels.
+fn gradient_wall(cam_shift_px: u32) -> GBuffer {
+    let (w, h) = (48_u32, 16_u32);
+    let n = (w * h) as usize;
+    let mut albedo = vec![[0.0; 3]; n];
+    let mut position = vec![[0.0; 3]; n];
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            let wx = (x + cam_shift_px) as f32 * 0.05;
+            let s = 0.30 + 0.55 * (wx / 2.35);
+            albedo[i] = [s, s * 0.8, s * 0.6];
+            position[i] = [wx, y as f32 * 0.05, 5.0];
+        }
+    }
+    GBuffer::new(
+        w,
+        h,
+        albedo,
+        vec![[0.0, 0.0, 1.0]; n],
+        vec![5.0; n],
+        position,
+        vec![1.0; n],
+        vec![1; n], // the dithering sky material
+    )
+    .unwrap()
+}
+
+fn cure_config(space: DitherSpace) -> DotFilterConfig {
+    let mut cfg = base_config();
+    cfg.internal_width = 48;
+    cfg.internal_height = 16;
+    cfg.dither.space = space;
+    cfg
+}
+
+/// Count, over the overlap, the pixels where the shifted
+/// camera's frame disagrees with the unshifted frame at
+/// the same world point.
+fn overlap_mismatches(space: DitherSpace) -> usize {
+    let cfg = cure_config(space);
+    let a = shade_internal(&gradient_wall(0), &cfg).unwrap();
+    let b = shade_internal(&gradient_wall(2), &cfg).unwrap();
+    let mut mismatches = 0;
+    for y in 0..16 {
+        for x in 0..46 {
+            if b.pixel(x, y) != a.pixel(x + 2, y) {
+                mismatches += 1;
+            }
+        }
+    }
+    mismatches
+}
+
+#[test]
+fn surface_dither_is_locked_to_the_world_not_the_screen() {
+    // The cure's contract: translate the camera and the
+    // dither pattern travels with the surface — every
+    // world point keeps its quantized colour.
+    assert_eq!(overlap_mismatches(DitherSpace::Surface), 0);
+}
+
+#[test]
+fn screen_dither_crawls_under_the_same_translation() {
+    // The defect of record, kept as a test: under screen
+    // anchoring the same camera translation changes some
+    // world points' colours (the pattern stayed behind).
+    // This is the harness's must-fail leg — if screen
+    // anchoring ever scored 0 here, the cure test above
+    // would prove nothing.
+    assert!(overlap_mismatches(DitherSpace::Screen) >= 1);
+}
+
+#[test]
+fn surface_dither_survives_extreme_world_positions() {
+    // Adversarial: negative, huge, and non-finite world
+    // positions (a no-hit pixel carries no position) must
+    // shade on-palette without a panic, in both pattern
+    // modes.
+    let (w, h) = (16_u32, 16_u32);
+    let n = (w * h) as usize;
+    let mut position = vec![[0.0; 3]; n];
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            position[i] = match (x + y) % 4 {
+                0 => [-100.25, -0.5, 5.0],
+                1 => [1.0e6, 2.0e5, 5.0],
+                2 => [f32::NAN, 0.0, 5.0],
+                _ => [f32::INFINITY, 0.0, 5.0],
+            };
+        }
+    }
+    let gb = GBuffer::new(
+        w,
+        h,
+        vec![[0.6, 0.3, 0.2]; n],
+        vec![[0.0, 0.0, 1.0]; n],
+        vec![5.0; n],
+        position,
+        vec![1.0; n],
+        vec![1; n],
+    )
+    .unwrap();
+    for mode in [DitherMode::Bayer4, DitherMode::Noise] {
+        let mut cfg = cure_config(DitherSpace::Surface);
+        cfg.internal_width = 16;
+        cfg.internal_height = 16;
+        cfg.dither.mode = mode;
+        let img = shade_internal(&gb, &cfg).unwrap();
+        for y in 0..img.height {
+            for x in 0..img.width {
+                let p = img.pixel(x, y);
+                assert!(
+                    cfg.palette.iter().any(|c| [c[0], c[1], c[2], 255] == p),
+                    "extreme positions must stay on-palette: {p:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn infinite_depth_sky_does_not_outline_against_itself() {
     // Sky pixels at infinite depth beside sky pixels:
