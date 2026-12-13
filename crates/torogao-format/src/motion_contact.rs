@@ -101,6 +101,21 @@ pub const PALM_INNER_MAX: usize = 3;
 pub const SWING_BISECT_STEPS: usize = 48;
 /// Neck-swing angle cap (radians).
 pub const SWING_CAP_RAD: f64 = 0.70;
+/// Declared-beat band (metres): the B1 gate's tolerance on
+/// an approach pair's beat distance (VERDICT-PACK-SPEC).
+/// The corrector's charter (G-9 charter spike, 2026-12-12)
+/// binds postsolve to this band at beat frames.
+pub const BEAT_BAND_M: f64 = 0.010;
+/// Root-step beat-projection bisection iterations (fixed,
+/// deterministic; mirrors the neck-swing discipline).
+pub const BEAT_PROJECT_BISECT_STEPS: usize = 48;
+/// Beat-settle servo bound (metres): the largest root-axis
+/// adjustment the settle step may apply at a beat frame.
+pub const BEAT_SERVO_MAX_M: f64 = 0.05;
+/// Beat-settle aim margin (metres): the settle step aims
+/// this far inside the violated band edge, so the offsets
+/// read-back lands inside the band, not on its boundary.
+pub const BEAT_SETTLE_MARGIN_M: f64 = 0.00025;
 /// Largest input document accepted (bytes).
 pub const INPUT_BYTES_MAX: usize = 64 * 1024 * 1024;
 
@@ -2919,9 +2934,10 @@ fn rotate_about(p: V3, centre: V3, axis: V3, angle: f64) -> V3 {
 }
 
 /// Solves the head/neck for one approach pair at one frame:
-/// a neck swing restoring the pair's authored (presolve)
-/// anchor distance, then a G-4 look-at aiming the head at
-/// the approach target.
+/// a neck swing restoring the pair's target anchor distance
+/// (the presolve distance, or — under the G-9 charter at a
+/// declared beat frame — the beat target), then a G-4
+/// look-at aiming the head at the approach target.
 fn solve_lean(
     scene: &Scene,
     frame: i64,
@@ -3064,6 +3080,152 @@ pub struct InputIds {
     pub behind_clip_sha256: String,
     /// SHA-256 of the contact-set document bytes.
     pub contact_set_sha256: String,
+}
+
+/// The declared-beat distance of one approach pair at one
+/// frame under a pose state (the instrument's own anchor
+/// evaluation — the B1 measure).
+fn beat_distance(
+    scene: &Scene,
+    frame: i64,
+    pose: &PoseState,
+    pair: &ContactPair,
+) -> ContactResult<f64> {
+    let pa = scene.anchor(&pair.a.0, &pair.a.1, frame, pose)?;
+    let pb = scene.anchor(&pair.b.0, &pair.b.1, frame, pose)?;
+    Ok(v_dist(pa, pb))
+}
+
+/// Charter (G-9 charter spike, 2026-12-12): projects one
+/// frame's root offset so the Form-2 root step cannot push
+/// a declared beat out of its band, nor worsen a presolve
+/// deviation already outside it. The envelope is
+/// [min(tau - BEAT_BAND_M, d0), max(tau + BEAT_BAND_M, d0)]
+/// with tau the beat target and d0 the presolve distance.
+/// The offset is only ever scaled down (s in [0, 1]); at
+/// s = 0 the pose is the presolve pose, whose distance is
+/// d0 — inside the envelope by construction, so the
+/// bisection always has a feasible endpoint. Distance as
+/// a function of s is the norm of an affine function (the
+/// root offset is a pure translation of the behind role),
+/// hence convex: the feasible set is one interval
+/// containing 0, and bisection for its largest point is
+/// exact.
+fn project_root_offset_for_beat(
+    scene: &Scene,
+    frame: i64,
+    pose: &mut PoseState,
+    pair: &ContactPair,
+    target_m: f64,
+    presolve_m: f64,
+) -> ContactResult<()> {
+    let full = pose.extra_offset;
+    let d_full = beat_distance(scene, frame, pose, pair)?;
+    let lo = (target_m - BEAT_BAND_M).min(presolve_m);
+    let hi = (target_m + BEAT_BAND_M).max(presolve_m);
+    if d_full <= hi && d_full >= lo {
+        return Ok(());
+    }
+    let (mut s_lo, mut s_hi) = (0.0f64, 1.0f64);
+    for _ in 0..BEAT_PROJECT_BISECT_STEPS {
+        let mid = 0.5 * (s_lo + s_hi);
+        pose.extra_offset = v_scale(full, mid);
+        let d = beat_distance(scene, frame, pose, pair)?;
+        let feasible = if d_full > hi { d <= hi } else { d >= lo };
+        if feasible {
+            s_lo = mid;
+        } else {
+            s_hi = mid;
+        }
+    }
+    pose.extra_offset = v_scale(full, s_lo);
+    Ok(())
+}
+
+/// Charter (G-9 charter spike, 2026-12-12): settles one
+/// beat frame after the correction rounds. The charter's
+/// bound at a beat is the tighter of the declared band
+/// and the presolve deviation: postsolve may not be worse
+/// than presolve at a beat, and may not be out of band.
+/// If the frame's final beat distance violates that
+/// bound, a bounded root-axis adjustment (the Form-2
+/// axis, either sign) takes up the lean's geometric
+/// shortfall: the distance is bisected to the violated
+/// bound edge, stepped inward by BEAT_SETTLE_MARGIN_M.
+/// Distance as a function of the adjustment is the norm
+/// of an affine function (pure root translation), hence
+/// convex; the bisection keeps the satisfying endpoint.
+/// When even BEAT_SERVO_MAX_M cannot reach the edge, the
+/// bound is applied only if it strictly reduces the
+/// deviation, else the pose is left untouched. Returns
+/// true when the offset changed.
+fn settle_beat_frame(
+    scene: &Scene,
+    frame: i64,
+    pose: &mut PoseState,
+    pair: &ContactPair,
+    target_m: f64,
+    presolve_m: f64,
+) -> ContactResult<bool> {
+    let d_now = beat_distance(scene, frame, pose, pair)?;
+    let bound_m = (presolve_m - target_m).abs().min(BEAT_BAND_M);
+    let hi = target_m + bound_m;
+    let lo = target_m - bound_m;
+    if d_now <= hi && d_now >= lo {
+        return Ok(false);
+    }
+    let fg = scene.front_globals(frame);
+    let bg = scene.behind_globals(frame, pose);
+    let hips_f = scene.front.rig.node_index("mixamorig:Hips").unwrap_or(0);
+    let hips_b = scene.behind.rig.node_index("mixamorig:Hips").unwrap_or(0);
+    let mut axis = v_sub(bg[hips_b].translation_of(), fg[hips_f].translation_of());
+    axis[1] = 0.0;
+    let axis_len = v_len(axis);
+    if axis_len <= 1e-9 {
+        return Ok(false);
+    }
+    let axis = v_scale(axis, 1.0 / axis_len);
+    // Aim inside the violated edge by the settle margin
+    // (no margin when the bound itself is tighter than
+    // the margin: aim at the target exactly).
+    let inward = if bound_m > BEAT_SETTLE_MARGIN_M {
+        BEAT_SETTLE_MARGIN_M
+    } else {
+        0.0
+    };
+    let aim = if d_now > hi { hi - inward } else { lo + inward };
+    // Moving along -axis (toward the front role) reduces
+    // the distance; +axis increases it.
+    let dir = if d_now > hi { -1.0 } else { 1.0 };
+    let base = pose.extra_offset;
+    let mut a = 0.0f64;
+    let mut b = dir * BEAT_SERVO_MAX_M;
+    pose.extra_offset = v_add(base, v_scale(axis, b));
+    let d_b = beat_distance(scene, frame, pose, pair)?;
+    let b_satisfies = if d_now > hi { d_b <= aim } else { d_b >= aim };
+    if !b_satisfies {
+        // The bound cannot reach the aim: keep it only on
+        // a strict improvement of the deviation.
+        pose.extra_offset = if (d_b - target_m).abs() < (d_now - target_m).abs() {
+            v_add(base, v_scale(axis, b))
+        } else {
+            base
+        };
+        return Ok(pose.extra_offset != base);
+    }
+    for _ in 0..BEAT_PROJECT_BISECT_STEPS {
+        let mid = 0.5 * (a + b);
+        pose.extra_offset = v_add(base, v_scale(axis, mid));
+        let d = beat_distance(scene, frame, pose, pair)?;
+        let satisfies = if d_now > hi { d <= aim } else { d >= aim };
+        if satisfies {
+            b = mid;
+        } else {
+            a = mid;
+        }
+    }
+    pose.extra_offset = v_add(base, v_scale(axis, b));
+    Ok(true)
 }
 
 /// Runs the bounded corrector over a frame list.
@@ -3218,6 +3380,32 @@ pub fn solve(
             }
             poses[i].extra_offset = sm;
         }
+        // Charter (G-9 charter spike, 2026-12-12): project
+        // the root offsets at declared-beat frames so the
+        // root step cannot push a beat out of its band
+        // (see project_root_offset_for_beat).
+        for i in 0..n {
+            let ef = eval_frames[i];
+            for pair in &scene.set.pairs {
+                if pair.mode != "approach" {
+                    continue;
+                }
+                let Some(&(_, target_m)) = pair.beats.iter().find(|(f, _)| *f == ef) else {
+                    continue;
+                };
+                let Some(state) = presolve_pairs[i].iter().find(|s| s.id == pair.id) else {
+                    continue;
+                };
+                project_root_offset_for_beat(
+                    scene,
+                    ef,
+                    &mut poses[i],
+                    pair,
+                    target_m,
+                    state.anchor_distance,
+                )?;
+            }
+        }
         let mut rows = Vec::with_capacity(n);
         for i in 0..n {
             let m = scene.measure(eval_frames[i], &poses[i]);
@@ -3273,7 +3461,14 @@ pub fn solve(
                 if pair.mode != "approach" || !(pair.span.0 <= ef && ef < pair.span.1) {
                     continue;
                 }
-                let target = approach_targets[i][&pair.id];
+                // Charter (G-9 charter spike, 2026-12-12):
+                // at a declared beat frame the lean restores
+                // toward the beat target, not the presolve
+                // distance — the beat is the contract.
+                let target = match pair.beats.iter().find(|(f, _)| *f == ef) {
+                    Some((_, beat_m)) => *beat_m,
+                    None => approach_targets[i][&pair.id],
+                };
                 solve_lean(
                     scene,
                     ef,
@@ -3305,6 +3500,44 @@ pub fn solve(
         if current.frames_over_tolerance() == 0 {
             break;
         }
+    }
+    // Charter (G-9 charter spike, 2026-12-12): settle the
+    // declared beat frames (see settle_beat_frame). The
+    // rounds restore relations; the settle step is the
+    // charter's guarantee that a declared beat is not left
+    // out of band by the corrector's own geometry limits.
+    let mut settled_any = false;
+    for i in 0..n {
+        let ef = eval_frames[i];
+        for pair in &scene.set.pairs {
+            if pair.mode != "approach" {
+                continue;
+            }
+            let Some((_, beat_m)) = pair.beats.iter().find(|(f, _)| *f == ef) else {
+                continue;
+            };
+            let d0 = presolve_pairs[i]
+                .iter()
+                .find(|s| s.id == pair.id)
+                .map(|s| s.anchor_distance)
+                .unwrap_or(f64::NAN);
+            if !d0.is_finite() {
+                continue;
+            }
+            if settle_beat_frame(scene, ef, &mut poses[i], pair, *beat_m, d0)? {
+                settled_any = true;
+            }
+        }
+    }
+    if settled_any {
+        // Re-measure so the postsolve run of record is the
+        // settled poses'.
+        let mut rows = Vec::with_capacity(n);
+        for i in 0..n {
+            let m = scene.measure(eval_frames[i], &poses[i]);
+            rows.push(frame_row(frames[i], &m));
+        }
+        current = CheckRun { frames: rows };
     }
     let postsolve = current;
 
