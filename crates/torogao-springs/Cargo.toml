@@ -6,6 +6,8 @@ license.workspace = true
 description = "Deterministic spring/softbody runtime evaluation + aux-chain authoring for torogao (gap G-6)"
 
 [dependencies]
+clothstep = { path = "../clothstep" }
+clothcontact = { path = "../clothcontact" }
 serde_json = { workspace = true }
 sha2 = "0.10"
 

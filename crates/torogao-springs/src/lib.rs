@@ -20,6 +20,7 @@
 //! byte-identical state hashes (`SpringWorld::state_hash`).
 
 pub mod authoring;
+pub mod cloth;
 pub mod payload;
 pub mod probe;
 pub mod sim;
@@ -28,6 +29,10 @@ pub use authoring::{author_aux_chains, AuthoredAux, AuxChainSpec, AuxKind};
 pub use payload::{Chain, Payload, Region, RegionKind, SpringParams};
 pub use probe::{measure_step_response, ProbeReport};
 pub use sim::{ChainRest, SpringWorld};
+pub use cloth::{
+    author_colliders, resolve_colliders, run_cloth_proof, ClothPreset, ClothProofReport,
+    ClothWorld, ColliderBinding, ColliderCensus, ColliderChainSpec, GarmentKind, GarmentSpec,
+};
 
 /// Error type for every refusal in this crate. `code` is the
 /// stable machine-readable code named in gate records.

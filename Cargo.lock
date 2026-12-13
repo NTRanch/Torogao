@@ -10539,6 +10539,8 @@ dependencies = [
 name = "torogao-springs"
 version = "0.6.0"
 dependencies = [
+ "clothcontact",
+ "clothstep",
  "serde_json",
  "sha2 0.10.9",
 ]
