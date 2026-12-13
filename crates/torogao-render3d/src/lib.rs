@@ -113,5 +113,10 @@ pub mod setscene;
 pub mod skin;
 #[forbid(unsafe_code)]
 pub mod toon;
+/// The AP-13 toon asset kit (ramp LUT + sphere map +
+/// SDF face + outline flags as named assets) and the
+/// Z-16 ramp-profile sampler.
+#[forbid(unsafe_code)]
+pub mod toon_kit;
 
 pub use error::RenderError;
