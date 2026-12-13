@@ -19,6 +19,11 @@
 //!   disposition; agglomerative merging only (the graph-cut
 //!   refinement pass is a named, unimplemented follow-on;
 //!   see the module docs for the known-limit numbers).
+//! - **Semantic selectors** ([`selector`]): named /
+//!   directional / rim / extremal selectors as pure functions
+//!   over mesh geometry and topology, with a parsed string
+//!   form — mesh operations address elements by meaning, not
+//!   by raw index.
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
@@ -41,6 +46,12 @@
 //!   verified at certification time, voided automatically by
 //!   any edit — and the S5 battery judges certificate state
 //!   (M0) instead of recomputing proofs unconditionally.
+//! - **Construction ops** ([`ops`], [`csg`]): boolean
+//!   union / cut / intersect, bevel, solidify (shell), and
+//!   array over welded primitives, targeted with the
+//!   semantic selector vocabulary ([`selector`]). Every
+//!   op output carries a B1 certificate ([`cert`]) or the
+//!   op refuses — a failed certificate is a failed op.
 //! - **S5/S6** gate battery & gated export ([`gates`],
 //!   [`pipeline`]): M1-C donor ceiling (pre-conform,
 //!   mandatory — [`ceiling`]), M1-F identity fidelity,
@@ -95,6 +106,7 @@ pub mod ceiling;
 pub mod census;
 pub mod cert;
 pub mod conform;
+pub mod csg;
 pub mod disposition;
 pub mod error;
 pub mod facestate;
@@ -107,6 +119,7 @@ pub mod glb_build;
 pub mod hash;
 pub mod measure;
 pub mod morphs;
+pub mod ops;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
@@ -117,6 +130,7 @@ pub mod repair;
 pub mod retopo;
 pub mod review;
 pub mod segmentation;
+pub mod selector;
 pub mod separate;
 pub mod skeleton;
 pub mod spatial;

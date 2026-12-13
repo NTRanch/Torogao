@@ -97,19 +97,35 @@
 //!   [--bin PATH]` — the OptCuts UV unwrap stage: validates the
 //!   input (exit 2 on degenerate faces, 3 on non-manifold
 //!   input), unwraps per connected component with the vendored
-//!   binary (`tools/optcuts`), and merges the results; exit 4
-//!   on partial coverage. Prints the coverage record as JSON.
+//   binary (`tools/optcuts`), and merges the results; exit 4
+//   on partial coverage. Prints the coverage record as JSON.
+//! - `ops <boolean <union|cut|intersect> <a.glb> <b.glb>
+//   <out.glb> | bevel <width> <segments> <in.glb> <out.glb>
+//   [selector-expr] | solidify <thickness> <in.glb>
+//   <out.glb> | array <count> <dx> <dy> <dz> <in.glb>
+//   <out.glb> | stats <in.glb>>` — the construction ops
+//   over GLB files (node world transforms baked, parts
+//!   merged). Bevel targets sharp edges (>= 30 degrees) by
+//!   default, or the given selector expression. Every
+//!   output is B1-certified in the library before it is
+//!   written, or the op refuses and no file is written.
+//!   `ops stats` prints the welded census and measures as
+//!   JSON (the bench checker's vocabulary).
 
 use std::collections::HashMap;
 use std::process::ExitCode;
 
 use torogao_meshfit::anchors::{AnchorMethod, canonical_parents, derive_anchors};
 use torogao_meshfit::census::{self, FrozenInput};
+use torogao_meshfit::csg::{BooleanOp, boolean};
 use torogao_meshfit::disposition::DispositionPlan;
 use torogao_meshfit::error::MeshfitError;
 use torogao_meshfit::frameselect;
 use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
 use torogao_meshfit::hash::geometry_hash;
+use torogao_meshfit::ops::{
+    ArraySpec, BevelSpec, EdgeTarget, SolidifySpec, array, bevel, solidify,
+};
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, RefineRequest, run_pipeline, twin_check};
 use torogao_meshfit::refine::{
@@ -117,6 +133,7 @@ use torogao_meshfit::refine::{
     binding_for, influences_from_rows, refine as run_refine, rows_from_influences,
 };
 use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
+use torogao_meshfit::selector::Selector;
 use torogao_meshfit::skeleton::AnchorSet;
 use torogao_meshfit::unwrap;
 
@@ -1535,11 +1552,199 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
     Ok(if refined_rows.is_some() { 0 } else { 2 })
 }
 
+/// Load a GLB as one world-space primitive: every node's
+/// mesh parts baked by the node's world transform and
+/// merged. The construction ops' input shape (the bench
+/// inputs carry their placement on nodes).
+fn load_world_primitive(path: &str) -> CliResult<torogao_meshfit::geom::PrimitiveData> {
+    let bytes = io_read(path)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let parts = torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
+    let nodes =
+        torogao_meshfit::geom::node_world_transforms(&doc).map_err(|err| err.to_string())?;
+    let mut merged = torogao_meshfit::geom::PrimitiveData {
+        positions: Vec::new(),
+        normals: None,
+        uvs: None,
+        indices: Vec::new(),
+        joints: None,
+        weights: None,
+        morph_names: Vec::new(),
+        morph_positions: Vec::new(),
+    };
+    for node in &nodes {
+        let Some(mesh_index) = node.mesh else {
+            continue;
+        };
+        for part in parts.iter().filter(|part| part.mesh_index == mesh_index) {
+            let base = merged.positions.len() as u32;
+            merged.positions.extend(
+                part.data
+                    .positions
+                    .iter()
+                    .map(|point| torogao_meshfit::geom::transform_point(&node.world, *point)),
+            );
+            merged
+                .indices
+                .extend(part.data.indices.iter().map(|index| index + base));
+        }
+    }
+    if merged.positions.is_empty() {
+        return Err(format!("{path}: no node carries a mesh"));
+    }
+    Ok(merged)
+}
+
+fn parse_ops_f32(text: &str, what: &str) -> CliResult<f32> {
+    text.parse::<f32>()
+        .map_err(|_| format!("{what}: `{text}` is not a number"))
+}
+
+/// The welded census + measures of a primitive, in the
+/// bench checker's vocabulary: vertex/face counts after
+/// the weld, boundary and non-manifold edge counts,
+/// signed volume, surface area, bounding box, and the B1
+/// certificate state.
+fn ops_stats(data: &torogao_meshfit::geom::PrimitiveData) -> CliResult<serde_json::Value> {
+    let welded = torogao_meshfit::ops::weld(data).map_err(|err| err.to_string())?;
+    let edges = torogao_meshfit::selector::derived_edges(&welded);
+    let mut incidence: std::collections::BTreeMap<[u32; 2], usize> =
+        std::collections::BTreeMap::new();
+    for triangle in welded.indices.chunks_exact(3) {
+        for corner in 0..3 {
+            let (a, b) = (triangle[corner], triangle[(corner + 1) % 3]);
+            *incidence
+                .entry(if a < b { [a, b] } else { [b, a] })
+                .or_default() += 1;
+        }
+    }
+    let boundary = incidence.values().filter(|&&count| count == 1).count();
+    let nonmanifold = incidence.values().filter(|&&count| count > 2).count();
+    let positions: Vec<[f64; 3]> = welded
+        .positions
+        .iter()
+        .map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])])
+        .collect();
+    let mut volume = 0.0f64;
+    let mut area = 0.0f64;
+    for triangle in welded.indices.chunks_exact(3) {
+        let (a, b, c) = (
+            positions[triangle[0] as usize],
+            positions[triangle[1] as usize],
+            positions[triangle[2] as usize],
+        );
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let cross = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0],
+        ];
+        volume += (a[0] * cross[0] + a[1] * cross[1] + a[2] * cross[2]) / 6.0;
+        area += 0.5 * (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+    }
+    let (min, max) = torogao_meshfit::geom::bounds(&welded.positions);
+    let certificate = torogao_meshfit::cert::certify(&welded);
+    Ok(serde_json::json!({
+        "vertices": welded.positions.len(),
+        "faces": welded.indices.len() / 3,
+        "edges": edges.len(),
+        "boundary_edges": boundary,
+        "nonmanifold_edges": nonmanifold,
+        "signed_volume": volume,
+        "area": area,
+        "bbox_min": min,
+        "bbox_max": max,
+        "certified": certificate.is_ok(),
+        "fingerprint": certificate.ok().map(|cert| cert.fingerprint),
+    }))
+}
+
+fn cmd_ops(args: &[String]) -> CliResult<u8> {
+    let usage = "usage: meshfit ops <boolean <union|cut|intersect> <a.glb> <b.glb> <out.glb> | bevel <width> <segments> <in.glb> <out.glb> [selector-expr] | solidify <thickness> <in.glb> <out.glb> | array <count> <dx> <dy> <dz> <in.glb> <out.glb> | stats <in.glb>>";
+    let sub = args.first().map(String::as_str).ok_or(usage)?;
+    let rest = &args[1..];
+    match sub {
+        "boolean" => {
+            let op = match rest.first().map(String::as_str) {
+                Some("union") => BooleanOp::Union,
+                Some("cut") => BooleanOp::Cut,
+                Some("intersect") => BooleanOp::Intersect,
+                _ => return Err(usage.to_string()),
+            };
+            let a = load_world_primitive(rest.get(1).ok_or(usage)?)?;
+            let b = load_world_primitive(rest.get(2).ok_or(usage)?)?;
+            let out = boolean(&a, &b, op).map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(3).ok_or(usage)?, "boolean", &out)?;
+        }
+        "bevel" => {
+            let width = parse_ops_f32(rest.first().ok_or(usage)?, "bevel width")?;
+            let segments: u32 = rest
+                .get(1)
+                .ok_or(usage)?
+                .parse()
+                .map_err(|_| "bevel segments: not a count".to_string())?;
+            let data = load_world_primitive(rest.get(2).ok_or(usage)?)?;
+            let target = match rest.get(4) {
+                Some(expr) => {
+                    EdgeTarget::Selector(Selector::parse(expr).map_err(|err| err.to_string())?)
+                }
+                None => EdgeTarget::Sharp {
+                    min_angle_deg: 30.0,
+                },
+            };
+            let out = bevel(
+                &data,
+                &BevelSpec {
+                    width_m: width,
+                    segments,
+                    target,
+                },
+            )
+            .map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(3).ok_or(usage)?, "bevel", &out)?;
+        }
+        "solidify" => {
+            let thickness = parse_ops_f32(rest.first().ok_or(usage)?, "solidify thickness")?;
+            let data = load_world_primitive(rest.get(1).ok_or(usage)?)?;
+            let out = solidify(
+                &data,
+                &SolidifySpec {
+                    thickness_m: thickness,
+                },
+            )
+            .map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(2).ok_or(usage)?, "solidify", &out)?;
+        }
+        "array" => {
+            let count: u32 = rest
+                .first()
+                .ok_or(usage)?
+                .parse()
+                .map_err(|_| "array count: not a count".to_string())?;
+            let offset = [
+                parse_ops_f32(rest.get(1).ok_or(usage)?, "array dx")?,
+                parse_ops_f32(rest.get(2).ok_or(usage)?, "array dy")?,
+                parse_ops_f32(rest.get(3).ok_or(usage)?, "array dz")?,
+            ];
+            let data = load_world_primitive(rest.get(4).ok_or(usage)?)?;
+            let out = array(&data, &ArraySpec { count, offset }).map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(5).ok_or(usage)?, "array", &out)?;
+        }
+        "stats" => {
+            let data = load_world_primitive(rest.first().ok_or(usage)?)?;
+            print_json(&ops_stats(&data)?)?;
+        }
+        _ => return Err(usage.to_string()),
+    }
+    Ok(0)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
+            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
@@ -1571,6 +1776,7 @@ fn main() -> ExitCode {
         "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
         "retopo" => cmd_retopo(rest),
         "unwrap" => cmd_unwrap(rest),
+        "ops" => cmd_ops(rest),
         other => Err(format!("unknown subcommand {other}")),
     };
     match result {
