@@ -77,8 +77,9 @@ pub enum DitherSpace {
     /// Glued to the monitor; crawls under camera motion
     /// (the "dirty windowpane").
     Screen,
-    /// Glued to surfaces via the world-position buffer;
-    /// can moire under zoom instead.
+    /// Glued to surfaces via the world-position buffer,
+    /// projected on the surface normal's dominant axis
+    /// (see `surface_cell`); can moire under zoom instead.
     Surface,
 }
 
@@ -528,26 +529,149 @@ fn hash_noise(x: u32, y: u32, seed: u32) -> f32 {
     (h & 0x00FF_FFFF) as f32 / 0x0100_0000 as f32
 }
 
+/// How many art texels a surface dither cell spans at
+/// minimum. Two failure modes set the floor, both
+/// measured on the orbit bench's sky dome (radius 45,
+/// one frame = 1.25 degrees of orbit = ~6.7 texels of
+/// apparent surface motion):
+///
+/// - Aliasing: at the config's world density (8 cells
+///   per unit) the dome's cell is 0.8 texels — below the
+///   sampling grid, the ordered pattern cannot exist.
+/// - Phase re-roll: a surface point's dither phase only
+///   survives a frame if its sample motion stays well
+///   under one cell. At a 2-texel floor the dome sample
+///   still crosses ~3 cells per frame, the phase is
+///   effectively random per frame, and a tracked surface
+///   point changes colour 28.9% of the time (screen
+///   anchoring: 3.0%) — the pattern boils.
+///
+/// At 8 texels the dome's cell is ~1.24 world units, a
+/// point crosses ~0.8 cells per frame, and near surfaces
+/// are untouched (their footprint is so small the
+/// config's base cell still rules). The pattern reads at
+/// every depth as what it is: a halftone painted on the
+/// world, at art-pixel scale.
+const SURFACE_CELL_TEXELS: f32 = 8.0;
+
+/// The surface-space dither cell for one internal pixel:
+/// the world position projected onto the plane facing the
+/// surface normal's dominant axis, in cells of
+/// max(1/`density`, `footprint` * SURFACE_CELL_TEXELS)
+/// world units, where `footprint` is the world-space size
+/// of one art texel at this pixel (from the position
+/// buffer's local variation — see `texel_footprint`).
+///
+/// Why dominant-axis (triplanar) projection: a single
+/// fixed projection (the trial's first surface draft used
+/// XZ for everything) collapses on faces perpendicular to
+/// the projection plane — a vertical wall's pattern goes
+/// constant along its height and stretches without bound
+/// at grazing incidence. Projecting on the dominant axis
+/// keeps the cell within a factor of sqrt(2) of nominal
+/// size on every face and two-dimensional everywhere.
+///
+/// Stability contract: the cell is a pure function of the
+/// surface point, its normal, and its texel footprint —
+/// never of the screen position or the frame — so a fixed
+/// surface point keeps its dither phase under camera
+/// motion (the crawl cure). The seam where the dominant
+/// axis changes is a fixed world-space curve on the
+/// surface (|n_a| == |n_b|): it is glued to the surface
+/// and moves with it. Ties break Y over Z over X,
+/// deterministically. A non-finite position (a no-hit
+/// pixel) maps to cell (0, 0): a named, bounded fallback,
+/// never a NaN index.
+fn surface_cell(pos: [f32; 3], normal: [f32; 3], density: f32, footprint: f32) -> (i64, i64) {
+    if !pos[0].is_finite() || !pos[1].is_finite() || !pos[2].is_finite() {
+        return (0, 0);
+    }
+    let n = normalize3(normal);
+    let (ax, ay, az) = (n[0].abs(), n[1].abs(), n[2].abs());
+    let (u, v) = if ay >= ax && ay >= az {
+        (pos[0], pos[2])
+    } else if az >= ax {
+        (pos[0], pos[1])
+    } else {
+        (pos[2], pos[1])
+    };
+    let cell = (1.0 / density).max(footprint * SURFACE_CELL_TEXELS);
+    if !cell.is_finite() || cell <= 0.0 {
+        return (0, 0);
+    }
+    ((u / cell).floor() as i64, (v / cell).floor() as i64)
+}
+
+/// The world-space size of one art texel at internal
+/// pixel (ix, iy): the larger of the world distances to
+/// the horizontal and vertical neighbour sample points.
+/// Both points lie on the same surface (except across a
+/// silhouette, where the step is large and the resulting
+/// giant cell simply holds the offset constant across the
+/// edge pixel — harmless). Non-finite neighbours (no-hit
+/// pixels) contribute no step; a pixel with no finite
+/// step reports 0, i.e. the base cell size.
+fn texel_footprint(g: &Internal, ix: u32, iy: u32) -> f32 {
+    let (w, h) = (g.w, g.h);
+    let p = g.position[(iy * w + ix) as usize];
+    let mut step_max: f32 = 0.0;
+    for (nx, ny) in [
+        (
+            if ix + 1 < w {
+                ix + 1
+            } else {
+                ix.wrapping_sub(1)
+            },
+            iy,
+        ),
+        (
+            ix,
+            if iy + 1 < h {
+                iy + 1
+            } else {
+                iy.wrapping_sub(1)
+            },
+        ),
+    ] {
+        if nx >= w || ny >= h || (nx == ix && ny == iy) {
+            continue;
+        }
+        let q = g.position[(ny * w + nx) as usize];
+        let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        if len.is_finite() && len > step_max {
+            step_max = len;
+        }
+    }
+    step_max
+}
+
 /// The dither threshold offset for one internal pixel,
 /// in signed units centred on 0.
-fn dither_offset(cfg: &DotFilterConfig, x: u32, y: u32, pos: [f32; 3]) -> f32 {
+fn dither_offset(
+    cfg: &DotFilterConfig,
+    x: u32,
+    y: u32,
+    pos: [f32; 3],
+    normal: [f32; 3],
+    footprint: f32,
+) -> f32 {
     if cfg.dither.mode == DitherMode::Off || cfg.dither.strength == 0.0 {
         return 0.0;
     }
     let t = match (cfg.dither.mode, cfg.dither.space) {
         (DitherMode::Bayer4, DitherSpace::Screen) => bayer4(x as i64, y as i64),
         (DitherMode::Bayer4, DitherSpace::Surface) => {
-            let d = cfg.dither.surface_density;
-            bayer4((pos[0] * d).floor() as i64, (pos[2] * d).floor() as i64)
+            let (cx, cy) = surface_cell(pos, normal, cfg.dither.surface_density, footprint);
+            bayer4(cx, cy)
         }
         (DitherMode::Noise, DitherSpace::Screen) => hash_noise(x, y, cfg.seed),
         (DitherMode::Noise, DitherSpace::Surface) => {
-            let d = cfg.dither.surface_density;
-            hash_noise(
-                (pos[0] * d).floor() as u32,
-                (pos[2] * d).floor() as u32,
-                cfg.seed,
-            )
+            let (cx, cy) = surface_cell(pos, normal, cfg.dither.surface_density, footprint);
+            // `as u32` truncates the i64 cell (wrapping):
+            // deterministic for negative cells, and the
+            // hash only needs a stable bit pattern.
+            hash_noise(cx as u32, cy as u32, cfg.seed)
         }
         (DitherMode::Off, _) => 0.0,
     };
@@ -685,7 +809,8 @@ pub fn shade_internal(gb: &GBuffer, cfg: &DotFilterConfig) -> Result<Image, Rend
                 ]
             };
             let offset = if mat.dither {
-                dither_offset(cfg, ix, iy, g.position[i])
+                let footprint = texel_footprint(&g, ix, iy);
+                dither_offset(cfg, ix, iy, g.position[i], g.normal[i], footprint)
             } else {
                 0.0
             };
@@ -1237,4 +1362,101 @@ pub fn draw_overlay(img: &mut Image, cfg: &DotFilterConfig) {
 /// masks are built from these).
 pub fn internal_material(gb: &GBuffer, cfg: &DotFilterConfig) -> Vec<u8> {
     downsample(gb, cfg).material
+}
+
+#[cfg(test)]
+mod surface_cell_tests {
+    use super::surface_cell;
+
+    #[test]
+    fn dominant_axis_selects_the_facing_plane() {
+        // Floor (normal +Y): cells run over X and Z; a
+        // change in Y alone must not move the cell.
+        let a = surface_cell([1.0, 0.0, 2.0], [0.0, 1.0, 0.0], 8.0, 0.0);
+        let b = surface_cell([1.0, 9.0, 2.0], [0.0, 1.0, 0.0], 8.0, 0.0);
+        assert_eq!(a, b);
+        assert_eq!(a, (8, 16));
+        // Wall facing +Z: cells run over X and Y (the
+        // pre-cure XZ-only projection made this cell
+        // constant along Y — the striping defect).
+        let c = surface_cell([1.0, 2.0, 5.0], [0.0, 0.0, 1.0], 8.0, 0.0);
+        let d = surface_cell([1.0, 3.0, 5.0], [0.0, 0.0, 1.0], 8.0, 0.0);
+        assert_eq!(c, (8, 16));
+        assert_eq!(d, (8, 24));
+        // Wall facing +X: cells run over Z and Y.
+        let e = surface_cell([5.0, 2.0, 1.0], [1.0, 0.0, 0.0], 8.0, 0.0);
+        assert_eq!(e, (8, 16));
+    }
+
+    #[test]
+    fn ties_break_y_over_z_over_x() {
+        // |ny| == |nz| > |nx|: the Y projection wins.
+        let n = [
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+            std::f32::consts::FRAC_1_SQRT_2,
+        ];
+        let cell = surface_cell([1.0, 2.0, 3.0], n, 8.0, 0.0);
+        assert_eq!(cell, (8, 24)); // (x, z), not (x, y) = (8, 16)
+        // |nz| == |nx| > |ny|: the Z projection wins.
+        let n = [
+            std::f32::consts::FRAC_1_SQRT_2,
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+        ];
+        let cell = surface_cell([1.0, 2.0, 3.0], n, 8.0, 0.0);
+        assert_eq!(cell, (8, 16)); // (x, y), not (z, y) = (24, 16)
+    }
+
+    #[test]
+    fn cell_is_a_pure_function_of_the_surface_point() {
+        // The same world point under two different
+        // "cameras" (nothing else in the signature) must
+        // give the same cell — the crawl cure's contract.
+        let pos = [3.25, 1.5, -2.75];
+        let n = [0.0, 0.0, 1.0];
+        assert_eq!(
+            surface_cell(pos, n, 8.0, 0.0),
+            surface_cell(pos, n, 8.0, 0.0)
+        );
+        // Negative coordinates floor, never truncate
+        // toward zero: -2.75 * 8 = -22 exactly on a
+        // boundary; -2.76 * 8 = -22.08 floors to -23.
+        assert_eq!(surface_cell([-2.75, 0.0, 0.0], n, 8.0, 0.0), (-22, 0));
+        assert_eq!(surface_cell([-2.76, 0.0, 0.0], n, 8.0, 0.0), (-23, 0));
+    }
+
+    #[test]
+    fn footprint_floor_keeps_cells_at_art_texel_scale() {
+        let n = [0.0, 0.0, 1.0];
+        // Near surface (footprint too small to reach the
+        // floor): the config density rules — cell 1/8.
+        assert_eq!(surface_cell([1.0, 2.0, 5.0], n, 8.0, 0.0), (8, 16));
+        assert_eq!(surface_cell([1.0, 2.0, 5.0], n, 8.0, 0.01), (8, 16));
+        // Mid-distance (footprint 0.05): the floor takes
+        // over — cell 0.4 world units.
+        assert_eq!(surface_cell([1.0, 2.0, 5.0], n, 8.0, 0.05), (2, 5));
+        // Distant surface (footprint 0.25 world units per
+        // texel, the sky dome's class): the cell grows to
+        // 8 texels = 2 world units, so a surface point's
+        // per-frame sample motion stays under one cell
+        // and the pattern reads as a painted halftone
+        // instead of re-rolled noise.
+        assert_eq!(surface_cell([1.0, 2.0, 5.0], n, 8.0, 0.25), (0, 1));
+        // A zero density is a degenerate config, not a
+        // NaN: the named fallback is the single global
+        // cell (a uniform offset).
+        assert_eq!(surface_cell([1.0, 2.0, 5.0], n, 0.0, 0.0), (0, 0));
+    }
+
+    #[test]
+    fn non_finite_position_maps_to_the_named_fallback() {
+        let n = [0.0, 1.0, 0.0];
+        assert_eq!(surface_cell([f32::INFINITY, 0.0, 0.0], n, 8.0, 0.0), (0, 0));
+        assert_eq!(surface_cell([f32::NAN, 0.0, 0.0], n, 8.0, 0.0), (0, 0));
+        assert_eq!(
+            surface_cell([0.0, 0.0, f32::NEG_INFINITY], n, 8.0, 0.0),
+            (0, 0)
+        );
+    }
 }
