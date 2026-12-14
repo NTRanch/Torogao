@@ -18,12 +18,16 @@
 #![deny(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod detail;
 pub mod error;
 pub mod exec;
+pub mod facedet;
 pub mod graph;
 pub mod registry;
 
+pub use detail::{CropPlan, FaceBox};
 pub use error::{GraphError, Result};
 pub use exec::{Executor, RunReport};
+pub use facedet::FaceDetector;
 pub use graph::Graph;
 pub use registry::Registry;

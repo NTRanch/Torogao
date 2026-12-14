@@ -10,8 +10,22 @@
 //!       --id <id> --family <family> --role <role>
 //!       --path <file> --source <text> --licence <text>
 //!       --gate <text> [--name <file-name>]...
+//!   torogao-graph face-detail --input <image>
+//!       --output <image> --models <dir>
+//!       [--checkpoint <name>] [--prompt <text>]
+//!       [--negative <text>] [--seed <n>] [--denoise <f>]
+//!       [--steps <n>] [--cfg <f>] [--device cpu|cuda]
+//!       [--detector-threshold <f>] [--crop-margin <f>]
+//!       [--crop-target <n>] [--feather <n>]
+//!       [--max-faces <n>]
 //!
-//! `run` prints a JSON run report on stdout. `verify`
+//! `run` prints a JSON run report on stdout.
+//! `face-detail` builds the FaceDetail graph in-process
+//! (checkpoint -> two text encodes -> LoadImage ->
+//! FaceDetail -> SaveImage), registering the input
+//! image first when its bytes are not already a
+//! registered input-image, and renames the written PNG
+//! to exactly `--output`. `verify`
 //! prints one line per artefact and exits non-zero when
 //! any artefact fails verification. `register` hashes
 //! the file at --path and writes its manifest plus the
@@ -40,13 +54,14 @@ fn main() -> ExitCode {
 fn dispatch(args: &[String]) -> Result<ExitCode, GraphError> {
     match args.first().map(String::as_str) {
         Some("run") => cmd_run(&args[1..]),
+        Some("face-detail") => cmd_face_detail(&args[1..]),
         Some("registry") => match args.get(1).map(String::as_str) {
             Some("verify") => cmd_verify(&args[2..]),
             Some("register") => cmd_register(&args[2..]),
             _ => Err(usage_err("registry needs a subcommand: verify | register")),
         },
         _ => Err(usage_err(
-            "usage: torogao-graph run|registry verify|registry register ...",
+            "usage: torogao-graph run|face-detail|registry verify|registry register ...",
         )),
     }
 }
@@ -223,6 +238,149 @@ fn cmd_register(args: &[String]) -> Result<ExitCode, GraphError> {
     println!(
         "registered {} ({} bytes, sha256 {})",
         artefact.id, artefact.bytes, artefact.sha256
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Parse a numeric flag value, refusing plainly when
+/// it does not parse.
+fn flag_num<T: std::str::FromStr>(flags: &Flags, name: &str, default: T) -> Result<T, GraphError> {
+    match flags.get(name) {
+        None => Ok(default),
+        Some(raw) => raw
+            .parse::<T>()
+            .map_err(|_| usage_err(&format!("flag {name} value {raw:?} is not a number"))),
+    }
+}
+
+/// The dual-surface twin of a hand-authored FaceDetail
+/// graph: build the equivalent graph in-process
+/// (CheckpointLoaderSimple -> CLIPTextEncode x2 ->
+/// LoadImage -> FaceDetail -> SaveImage), run it, and
+/// rename the written PNG to exactly `--output`. The
+/// input image is registered as an input-image
+/// artefact first when its bytes are not already
+/// registered; the checkpoint defaults to the family's
+/// sole registered checkpoint.
+fn cmd_face_detail(args: &[String]) -> Result<ExitCode, GraphError> {
+    let flags = Flags::parse(args)?;
+    let input = PathBuf::from(flags.require("--input")?);
+    let output = PathBuf::from(flags.require("--output")?);
+    let models = PathBuf::from(flags.require("--models")?);
+    let prompt = flags.get("--prompt").unwrap_or("").to_string();
+    let negative = flags.get("--negative").unwrap_or("").to_string();
+    let seed = flag_num(&flags, "--seed", 0u64)?;
+    let denoise = flag_num(&flags, "--denoise", 0.45f64)?;
+    let steps = flag_num(&flags, "--steps", 20u64)?;
+    let cfg = flag_num(&flags, "--cfg", 7.0f64)?;
+    let threshold = flag_num(&flags, "--detector-threshold", 0.5f64)?;
+    let margin = flag_num(&flags, "--crop-margin", 0.30f64)?;
+    let target = flag_num(&flags, "--crop-target", 1024u64)?;
+    let feather = flag_num(&flags, "--feather", 16u64)?;
+    let max_faces = flag_num(&flags, "--max-faces", 8u64)?;
+    let device = match flags.get("--device").unwrap_or("cuda") {
+        "cpu" => Device::Cpu,
+        "cuda" => Device::cuda_if_available(0).map_err(GraphError::from)?,
+        other => return Err(usage_err(&format!("unknown --device {other:?}"))),
+    };
+    let mut registry = Registry::load(&models)?;
+    let checkpoint_name = match flags.get("--checkpoint") {
+        Some(name) => name.to_string(),
+        None => {
+            let checkpoints = registry.by_role("sdxl", "checkpoint");
+            if checkpoints.len() != 1 {
+                return Err(usage_err(&format!(
+                    "--checkpoint omitted but the registry holds {} checkpoints; name one",
+                    checkpoints.len()
+                )));
+            }
+            checkpoints[0]
+                .file_names
+                .first()
+                .cloned()
+                .ok_or_else(|| usage_err("the registered checkpoint has no file name"))?
+        }
+    };
+    let input_sha = sha256_file(&input)?;
+    let input_name = match registry
+        .by_role("sdxl", "input-image")
+        .into_iter()
+        .find(|a| a.sha256 == input_sha)
+    {
+        Some(existing) => existing
+            .file_names
+            .first()
+            .cloned()
+            .ok_or_else(|| usage_err("the registered input image has no file name"))?,
+        None => {
+            let file_name = input
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .ok_or_else(|| usage_err("--input has no file name"))?;
+            let artefact = Artefact {
+                id: format!("face-detail-input-{}", &input_sha[..8]),
+                family: "sdxl".to_string(),
+                role: "input-image".to_string(),
+                path: input.display().to_string(),
+                file_names: vec![file_name.clone()],
+                sha256: input_sha.clone(),
+                bytes: std::fs::metadata(&input)
+                    .map_err(|e| torogao_graph::error::io_err("input image", &e))?
+                    .len(),
+                source: "torogao-graph face-detail CLI input".to_string(),
+                licence: "user-supplied input image".to_string(),
+                gate: "n/a (input image)".to_string(),
+            };
+            register(&models, &artefact)?;
+            registry = Registry::load(&models)?;
+            file_name
+        }
+    };
+    let output_dir = output
+        .parent()
+        .map(Path::to_path_buf)
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let prefix = output
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .ok_or_else(|| usage_err("--output has no file stem"))?;
+    let graph_value = serde_json::json!({
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoint_name}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative, "clip": ["1", 1]}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": input_name}},
+        "5": {"class_type": "FaceDetail", "inputs": {
+            "image": ["4", 0], "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
+            "seed": seed, "denoise": denoise, "steps": steps, "cfg": cfg,
+            "sampler_name": "dpmpp_2m", "scheduler": "karras",
+            "detector_threshold": threshold, "crop_margin": margin,
+            "crop_target": target, "feather_px": feather, "max_faces": max_faces
+        }},
+        "6": {"class_type": "SaveImage", "inputs": {"images": ["5", 0], "filename_prefix": prefix}},
+    });
+    let graph = Graph::from_value(&graph_value)?;
+    let mut executor = Executor::new(&registry, device);
+    let report = executor.run(&graph, &output_dir)?;
+    let written = report
+        .outputs
+        .first()
+        .ok_or_else(|| usage_err("the run wrote no output"))?;
+    if *written != output {
+        std::fs::rename(written, &output)
+            .map_err(|e| torogao_graph::error::io_err("output image", &e))?;
+    }
+    let report_json = serde_json::json!({
+        "output": output.display().to_string(),
+        "graph_sha256": report.graph_sha256,
+        "executed": report.executed,
+        "sampler_facts": report.sampler_facts.iter().map(|(id, hash)| {
+            serde_json::json!({"node": id, "noise_sha256": hash})
+        }).collect::<Vec<_>>(),
+    });
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report_json).unwrap_or_default()
     );
     Ok(ExitCode::SUCCESS)
 }

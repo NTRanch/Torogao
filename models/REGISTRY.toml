@@ -33,3 +33,8 @@ manifest = "sdxl/clip-vit-h-14-laion2b/artefact.toml"
 id = "wrenna-face"
 family = "sdxl"
 manifest = "sdxl/wrenna-face/artefact.toml"
+
+[[artefact]]
+id = "anime-face-yolov3"
+family = "sdxl"
+manifest = "sdxl/anime-face-yolov3/artefact.toml"

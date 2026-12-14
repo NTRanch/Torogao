@@ -203,3 +203,64 @@ fn cycle_is_refused_at_execution() {
         .expect_err("cycle must refuse");
     assert!(err.to_string().contains("cycle"), "{err}");
 }
+
+fn named_png(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    let img = image::RgbImage::from_pixel(8, 8, image::Rgb([30, 30, 200]));
+    img.save(&path).expect("write png fixture");
+    path
+}
+
+/// A registry holding one (weightless) checkpoint and
+/// one input image, plus the FaceDetail graph over
+/// them. The checkpoint file is a PNG, not weights:
+/// any test that gets far enough to load it has
+/// already failed its purpose, because FaceDetail's
+/// literal validation runs before any link is pulled.
+fn face_detail_fixture(tag: &str, denoise: Option<f64>) -> (PathBuf, Registry, Graph) {
+    let dir = temp_dir(tag);
+    let models = dir.join("models");
+    let ckpt = named_png(&dir, "ckpt.png");
+    let input = named_png(&dir, "input.png");
+    register(
+        &models,
+        &artefact_for("tiny-checkpoint", "checkpoint", &ckpt),
+    )
+    .expect("register ckpt");
+    register(&models, &artefact_for("tiny-input", "input-image", &input)).expect("register input");
+    let registry = Registry::load(&models).expect("load registry");
+    let denoise_input = match denoise {
+        Some(v) => format!(r#","denoise":{v}"#),
+        None => String::new(),
+    };
+    let doc = format!(
+        r#"{{"1":{{"class_type":"CheckpointLoaderSimple","inputs":{{"ckpt_name":"ckpt.png"}}}},
+"2":{{"class_type":"CLIPTextEncode","inputs":{{"text":"a face","clip":["1",1]}}}},
+"3":{{"class_type":"CLIPTextEncode","inputs":{{"text":"","clip":["1",1]}}}},
+"4":{{"class_type":"LoadImage","inputs":{{"image":"input.png"}}}},
+"5":{{"class_type":"FaceDetail","inputs":{{"image":["4",0],"model":["1",0],"positive":["2",0],"negative":["3",0]{denoise_input}}}}},
+"6":{{"class_type":"SaveImage","inputs":{{"images":["5",0],"filename_prefix":"out"}}}}}}"#
+    );
+    let graph = Graph::parse(&doc).expect("graph parses");
+    (dir, registry, graph)
+}
+
+#[test]
+fn face_detail_class_is_implemented_and_lints_clean() {
+    assert!(
+        torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"FaceDetail"),
+        "FaceDetail is in the implemented class list"
+    );
+    let (_dir, registry, graph) = face_detail_fixture("face-lint", None);
+    torogao_graph::exec::lint_graph(&graph, &registry).expect("face detail graph lints clean");
+}
+
+#[test]
+fn face_detail_bad_denoise_refuses_before_any_weight_loads() {
+    let (dir, registry, graph) = face_detail_fixture("face-denoise", Some(2.0));
+    let mut executor = Executor::new(&registry, Device::Cpu);
+    let err = executor
+        .run(&graph, &dir.join("out"))
+        .expect_err("denoise 2.0 must refuse");
+    assert!(err.to_string().contains("denoise"), "{err}");
+}
