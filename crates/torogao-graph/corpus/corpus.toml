@@ -1,10 +1,3 @@
-# The torogao-graph golden corpus manifest.
-#
-# One [[entry]] per corpus graph. References are pinned ONLY by
-# `torogao-graph corpus baseline` (a deliberate act carrying a
-# recorded reason); `corpus check` never writes this file. The
-# extension protocol lives in README.md beside this file.
-
 version = 1
 pinned_device = "cuda (NVIDIA RTX A6000, sm_86)"
 
@@ -14,8 +7,20 @@ graph = "graphs/wai-manga-panel.json"
 graph_sha256 = "cfc6b94cc2acea38c8de5e5c4a29a022e4cb668a7b57b7f1e1faa27a7cacbbe0"
 seed = 2026112802
 output_file = "manga_p1_00001_.png"
-covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "EmptyLatentImage", "KSampler", "SaveImage", "VAEDecode"]
-reference_kind = "unpinned"
+covers = [
+    "CLIPTextEncode",
+    "CheckpointLoaderSimple",
+    "EmptyLatentImage",
+    "KSampler",
+    "SaveImage",
+    "VAEDecode",
+]
+reference_kind = "sha256"
+output_sha256 = "259cdad1adab3759c355fe279c27695ea2b04f5866a753f8625f22f8dc9b52d1"
+repeat_runs = 4
+identical_runs = 4
+pinned_reason = "seed corpus from the landed surface (golden-corpus lane, 2026-12-13)"
+pinned_date = "2026-12-14"
 
 [[entry]]
 name = "wai-manga-panel-img2img"
@@ -23,8 +28,21 @@ graph = "graphs/wai-manga-panel-img2img.json"
 graph_sha256 = "2ad3ed432fe9f4451469c772eee450d50af3093e5fec7e259f2d93ae10e56790"
 seed = 2026112803
 output_file = "manga_p2_00001_.png"
-covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "KSampler", "LoadImage", "SaveImage", "VAEDecode", "VAEEncode"]
-reference_kind = "unpinned"
+covers = [
+    "CLIPTextEncode",
+    "CheckpointLoaderSimple",
+    "KSampler",
+    "LoadImage",
+    "SaveImage",
+    "VAEDecode",
+    "VAEEncode",
+]
+reference_kind = "sha256"
+output_sha256 = "48f2d38cfcf5d92cd03f5a4a5eb0c8c980fcc77cc600a549e5d3c8f44d050f96"
+repeat_runs = 4
+identical_runs = 4
+pinned_reason = "seed corpus from the landed surface (golden-corpus lane, 2026-12-13)"
+pinned_date = "2026-12-14"
 
 [[entry]]
 name = "wai-manga-panel-ipadapter"
@@ -32,5 +50,20 @@ graph = "graphs/wai-manga-panel-ipadapter.json"
 graph_sha256 = "4079668d850f22759de73edf3c06ae71db7aad54d470097224a03af8165f4237"
 seed = 2026112803
 output_file = "manga_p2_00001_.png"
-covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "IPAdapterAdvanced", "IPAdapterUnifiedLoader", "KSampler", "LoadImage", "SaveImage", "VAEDecode", "VAEEncode"]
-reference_kind = "unpinned"
+covers = [
+    "CLIPTextEncode",
+    "CheckpointLoaderSimple",
+    "IPAdapterAdvanced",
+    "IPAdapterUnifiedLoader",
+    "KSampler",
+    "LoadImage",
+    "SaveImage",
+    "VAEDecode",
+    "VAEEncode",
+]
+reference_kind = "sha256"
+output_sha256 = "9a5691c6ea8e114f79883921db59b041425e0f6b1e47da9163eab605d2c81063"
+repeat_runs = 4
+identical_runs = 4
+pinned_reason = "seed corpus from the landed surface (golden-corpus lane, 2026-12-13)"
+pinned_date = "2026-12-14"
