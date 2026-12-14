@@ -225,7 +225,7 @@ fn res_layer(
     units: usize,
 ) -> Result<Tensor> {
     let mut y = conv_bn(weights, &format!("{prefix}.conv"), x, 2, 1)?;
-    for i in 1..=units {
+    for i in 0..units {
         y = res_unit(weights, &format!("{prefix}.res{i}"), &y)?;
     }
     Ok(y)
