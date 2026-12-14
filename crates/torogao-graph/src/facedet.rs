@@ -94,7 +94,10 @@ impl FaceDetector {
             };
             weights.insert(name, tensor);
         }
-        for sentinel in ["backbone.conv1.conv.weight", "bbox_head.convs_pred.2.weight"] {
+        for sentinel in [
+            "backbone.conv1.conv.weight",
+            "bbox_head.convs_pred.2.weight",
+        ] {
             if !weights.contains_key(sentinel) {
                 return Err(GraphError::Registry {
                     artefact: "anime-face-yolov3".into(),
@@ -276,7 +279,13 @@ fn neck(
 /// One head level: the 3x3 bridge ConvModule then the
 /// 1x1 prediction conv (3 anchors x 6 attributes).
 fn head(weights: &HashMap<String, Tensor>, level: usize, feat: &Tensor) -> Result<Tensor> {
-    let y = conv_bn(weights, &format!("bbox_head.convs_bridge.{level}"), feat, 1, 1)?;
+    let y = conv_bn(
+        weights,
+        &format!("bbox_head.convs_bridge.{level}"),
+        feat,
+        1,
+        1,
+    )?;
     conv_raw(weights, &format!("bbox_head.convs_pred.{level}"), &y)
 }
 
