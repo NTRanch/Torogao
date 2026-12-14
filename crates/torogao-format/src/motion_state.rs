@@ -1490,6 +1490,125 @@ impl StatePlayer {
         Ok(())
     }
 
+    /// The state a layer is in, or is crossfading into: the
+    /// readout a scene's cross-character condition tests.
+    /// `None` when the layer is not declared.
+    pub fn layer_state(&self, layer_name: &str) -> Option<&str> {
+        let layer_index = self.set.layers.iter().position(|l| l.name == layer_name)?;
+        let rt = &self.layers[layer_index];
+        let state_index = match &rt.fade {
+            Some(fade) => fade.to.state_index,
+            None => rt.current.state_index,
+        };
+        Some(
+            self.set.layers[layer_index].states[state_index]
+                .name
+                .as_str(),
+        )
+    }
+
+    /// Whole-set override swap (AP-08b): re-binds this running
+    /// player to `incoming`'s state set and clips, keeping the
+    /// clock, parameters, current states, crossfades, playhead
+    /// ages, and selections. `incoming` is a freshly loaded
+    /// player (so it already passed every `load` check). The
+    /// two sets must be swap-compatible — identical topology,
+    /// differing only in clip assignment (see
+    /// [`check_swap_compatible`]) — and their registries must
+    /// compose the same channel shape. A live clip is remapped
+    /// by position: a single-clip state takes the incoming
+    /// state's clip; a motion-set member at index i becomes
+    /// member i of the same-named incoming set. On refusal the
+    /// player is unchanged.
+    pub fn swap_set(&mut self, incoming: StatePlayer) -> StateResult<()> {
+        check_swap_compatible(&self.set, &incoming.set)?;
+        let current_shape = self.channel_shape();
+        let incoming_shape = incoming.channel_shape();
+        if current_shape != incoming_shape {
+            return refuse(
+                "TG-STATE-SWAP-SHAPE",
+                format!(
+                    "state set {:?} composes {} channels, {:?} composes {}; a swap may not change the output shape",
+                    incoming.set.name,
+                    incoming_shape.len(),
+                    self.set.name,
+                    current_shape.len()
+                ),
+            );
+        }
+        let mut layers = self.layers.clone();
+        for (layer_index, rt) in layers.iter_mut().enumerate() {
+            rt.current.clip_name = self.remap_clip(&incoming.set, layer_index, &rt.current);
+            if let Some(fade) = &mut rt.fade {
+                fade.from.clip_name = self.remap_clip(&incoming.set, layer_index, &fade.from);
+                fade.to.clip_name = self.remap_clip(&incoming.set, layer_index, &fade.to);
+            }
+            let mut selected = BTreeMap::new();
+            for (state_index, clip_name) in &rt.selected {
+                let probe = StateRt {
+                    state_index: *state_index,
+                    clip_name: clip_name.clone(),
+                    age: 0,
+                };
+                selected.insert(
+                    *state_index,
+                    self.remap_clip(&incoming.set, layer_index, &probe),
+                );
+            }
+            rt.selected = selected;
+        }
+        self.set = incoming.set;
+        self.clips = incoming.clips;
+        self.layers = layers;
+        Ok(())
+    }
+
+    /// Channel key → component count over every registry clip.
+    fn channel_shape(&self) -> BTreeMap<ChannelKey, usize> {
+        let mut shape = BTreeMap::new();
+        for clip in self.clips.values() {
+            for channel in &clip.channels {
+                let key = (
+                    kind_name(channel.target.kind).to_string(),
+                    channel.target.name.clone(),
+                    channel.target.property.clone(),
+                );
+                shape.insert(key, channel.components());
+            }
+        }
+        shape
+    }
+
+    /// The incoming set's clip for a live state runtime (the
+    /// positional remap `swap_set` documents). Callers have
+    /// established swap compatibility, so every lookup holds.
+    fn remap_clip(&self, incoming: &StateSet, layer_index: usize, rt: &StateRt) -> String {
+        match &incoming.layers[layer_index].states[rt.state_index].source {
+            StateSource::Clip(name) => name.clone(),
+            StateSource::Set { name, .. } => {
+                let current_members = &self
+                    .set
+                    .motion_sets
+                    .iter()
+                    .find(|s| &s.name == name)
+                    .expect("swap-compatible sets share motion-set names")
+                    .clips;
+                let position = current_members
+                    .iter()
+                    .position(|c| c == &rt.clip_name)
+                    .expect("a live motion-set clip is a member of its set");
+                let incoming_members = &incoming
+                    .motion_sets
+                    .iter()
+                    .find(|s| &s.name == name)
+                    .expect("swap-compatible sets share motion-set names")
+                    .clips;
+                assert_eq!(incoming_members.len(), current_members.len());
+                incoming_members[position].clone()
+            }
+        }
+    }
+
     fn condition_holds(&self, condition: &Condition, layer_index: usize) -> bool {
         match condition {
             Condition::Bool { param, is } => {
@@ -1730,6 +1849,72 @@ impl StatePlayer {
         self.frame += 1;
         sample
     }
+}
+
+/// Refuses `TG-STATE-SWAP-TOPOLOGY` unless `incoming` may
+/// replace `current` under a running player: same rig, rate,
+/// parameters (name, kind, defaults), motion sets (names and
+/// member counts, in order), and layers (name, kind, weight,
+/// initial state, states by name / looping / source kind /
+/// motion-set name, transitions identical). Only the clip
+/// assignment — registry, single-clip names, motion-set
+/// members, motion-set defaults — may differ.
+pub fn check_swap_compatible(current: &StateSet, incoming: &StateSet) -> StateResult<()> {
+    let topology = |what: String| -> StateResult<()> {
+        refuse(
+            "TG-STATE-SWAP-TOPOLOGY",
+            format!(
+                "state set {:?} cannot replace {:?}: {what}",
+                incoming.name, current.name
+            ),
+        )
+    };
+    if current.rig != incoming.rig {
+        return topology("the rig differs".to_string());
+    }
+    if (current.rate_num, current.rate_den) != (incoming.rate_num, incoming.rate_den) {
+        return topology("the rate differs".to_string());
+    }
+    if current.parameters != incoming.parameters {
+        return topology("the parameter list differs".to_string());
+    }
+    let set_shape = |set: &StateSet| -> Vec<(String, usize)> {
+        set.motion_sets
+            .iter()
+            .map(|m| (m.name.clone(), m.clips.len()))
+            .collect()
+    };
+    if set_shape(current) != set_shape(incoming) {
+        return topology("the motion sets differ in names or member counts".to_string());
+    }
+    if current.layers.len() != incoming.layers.len() {
+        return topology("the layer count differs".to_string());
+    }
+    for (a, b) in current.layers.iter().zip(incoming.layers.iter()) {
+        if a.name != b.name
+            || a.additive != b.additive
+            || a.weight != b.weight
+            || a.initial != b.initial
+            || a.transitions != b.transitions
+            || a.states.len() != b.states.len()
+        {
+            return topology(format!("layer {:?} differs in shape", a.name));
+        }
+        for (sa, sb) in a.states.iter().zip(b.states.iter()) {
+            let same_source = match (&sa.source, &sb.source) {
+                (StateSource::Clip(_), StateSource::Clip(_)) => true,
+                (StateSource::Set { name: na, .. }, StateSource::Set { name: nb, .. }) => na == nb,
+                _ => false,
+            };
+            if sa.name != sb.name || sa.looping != sb.looping || !same_source {
+                return topology(format!(
+                    "state {:?} in layer {:?} differs in name, looping, or source kind",
+                    sa.name, a.name
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn resolve_source(state: &State, selected: Option<&str>) -> String {

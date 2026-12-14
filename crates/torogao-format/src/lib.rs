@@ -60,6 +60,7 @@ pub mod motion_clip_exposure;
 pub mod motion_clip_inplace;
 pub mod motion_clip_surface;
 pub mod motion_contact;
+pub mod motion_scene;
 pub mod motion_state;
 pub mod multiplane;
 pub mod paired_scene;
