@@ -16,8 +16,12 @@
 //! CheckpointLoaderSimple, CLIPTextEncode,
 //! EmptyLatentImage, LoadImage, VAEEncode, KSampler,
 //! VAEDecode, SaveImage, IPAdapterUnifiedLoader, and
-//! IPAdapterAdvanced. Every other class is refused at
-//! lint by name — the executor never improvises an op.
+//! IPAdapterAdvanced. The conditioning tier adds
+//! ControlNetLoader and ControlNetApplyAdvanced (the
+//! ControlNet half of Stage 2 conditioning; the
+//! IP-Adapter half is the IPAdapter pair above). Every
+//! other class is refused at lint by name — the
+//! executor never improvises an op.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -26,7 +30,9 @@ use std::rc::Rc;
 use candle_core::{Device, Tensor};
 use serde_json::Value;
 use torogao_gen::pipeline::{ConditioningAssets, DecodedImage, EncodedText, InitLatent, SdxlModel};
-use torogao_gen::{ConditioningSpec, GenParams, IpSpec, SamplerKind, SchedulerKind};
+use torogao_gen::{
+    CnType, ConditioningSpec, ControlSpec, GenParams, IpSpec, SamplerKind, SchedulerKind,
+};
 
 use crate::error::{GraphError, Result, lint};
 use crate::graph::{Graph, Node, as_link, sha256_hex};
@@ -45,9 +51,11 @@ pub const MAX_RESIDENT_MODELS: usize = 1;
 pub const PRESET_PLUS: &str = "PLUS (high strength)";
 
 /// The implemented op classes, in registry order.
-pub const IMPLEMENTED_CLASSES: [&str; 10] = [
+pub const IMPLEMENTED_CLASSES: [&str; 12] = [
     "CheckpointLoaderSimple",
     "CLIPTextEncode",
+    "ControlNetApplyAdvanced",
+    "ControlNetLoader",
     "EmptyLatentImage",
     "IPAdapterAdvanced",
     "IPAdapterUnifiedLoader",
@@ -63,7 +71,8 @@ pub const IMPLEMENTED_CLASSES: [&str; 10] = [
 fn output_arity(class_type: &str) -> Option<usize> {
     match class_type {
         "CheckpointLoaderSimple" => Some(3),
-        "IPAdapterUnifiedLoader" => Some(2),
+        "ControlNetApplyAdvanced" | "IPAdapterUnifiedLoader" => Some(2),
+        "ControlNetLoader" => Some(1),
         "LoadImage" => Some(2),
         "CLIPTextEncode" | "EmptyLatentImage" | "IPAdapterAdvanced" | "KSampler" | "VAEDecode"
         | "VAEEncode" => Some(1),
@@ -84,8 +93,17 @@ enum Value2 {
     /// resolved artefact paths, awaiting a reference
     /// image.
     IpLoader(IpPaths),
-    /// Encoded text (CLIPTextEncode output).
-    Text(Rc<EncodedText>),
+    /// A ControlNetLoader output: the resolved ControlNet
+    /// artefact id, awaiting an apply node.
+    ControlNet(String),
+    /// Encoded text (CLIPTextEncode output), plus any
+    /// ControlNet state a ControlNetApplyAdvanced node
+    /// attached to it.
+    Text(TextValue),
+    /// A ControlNetApplyAdvanced output pair:
+    /// (positive, negative), each carrying the same
+    /// ControlNet state.
+    TextPair(Rc<TextValue>, Rc<TextValue>),
     /// A latent: a real tensor with its source hash, or
     /// an empty shape.
     Latent(LatentValue),
@@ -108,6 +126,31 @@ struct ModelValue {
 struct IpPaths {
     ipadapter: PathBuf,
     clip_vision: PathBuf,
+}
+
+/// An encoded text value: the CLIP encoding plus the
+/// ControlNet state an apply node attached (None on a
+/// plain CLIPTextEncode output).
+#[derive(Clone)]
+struct TextValue {
+    encoded: Rc<EncodedText>,
+    control: Option<ControlApplied>,
+}
+
+/// An applied ControlNet: the artefact, the conditioning
+/// image, and the run parameters from
+/// ControlNetApplyAdvanced. The state rides on the
+/// CONDITIONING values (ComfyUI's own plumbing shape);
+/// the KSampler reads it from its positive input and
+/// requires the negative's state to agree.
+#[derive(Clone)]
+struct ControlApplied {
+    controlnet_id: String,
+    image: ImageValue,
+    strength: f64,
+    start: f64,
+    end: f64,
+    cn_type: CnType,
 }
 
 /// An applied IP-Adapter: paths plus the reference image
@@ -356,7 +399,10 @@ impl<'a> Executor<'a> {
                 let text = lit_string(node, id, "text")?;
                 let model = self.model(&checkpoint_id)?;
                 let encoded = model.encode_text(&text)?;
-                Ok(Value2::Text(Rc::new(encoded)))
+                Ok(Value2::Text(TextValue {
+                    encoded: Rc::new(encoded),
+                    control: None,
+                }))
             }
             "EmptyLatentImage" => {
                 let width = lit_u32(node, id, "width")?;
@@ -440,6 +486,8 @@ impl<'a> Executor<'a> {
                 Ok(Value2::Model(mv))
             }
             "IPAdapterAdvanced" => self.exec_ip_advanced(ctx, id, node),
+            "ControlNetLoader" => self.exec_controlnet_loader(id, node),
+            "ControlNetApplyAdvanced" => self.exec_controlnet_apply(ctx, id, node),
             other => Err(lint(id, format!("class {other:?} is not implemented"))),
         }
     }
@@ -558,6 +606,69 @@ impl<'a> Executor<'a> {
         Ok(Value2::Model(mv))
     }
 
+    fn exec_controlnet_loader(&mut self, id: &str, node: &Node) -> Result<Value2> {
+        let name = lit_string(node, id, "control_net_name")?;
+        let artefact = self
+            .registry
+            .resolve_name(FAMILY_SDXL, &name)
+            .ok_or_else(|| GraphError::Registry {
+                artefact: String::new(),
+                detail: format!("controlnet name {name:?} is not registered"),
+            })?;
+        if artefact.role != "controlnet" {
+            return Err(GraphError::Registry {
+                artefact: artefact.id.clone(),
+                detail: format!(
+                    "name {name:?} resolves to a {} artefact, not a controlnet",
+                    artefact.role
+                ),
+            });
+        }
+        // The load itself is lazy (at the KSampler, beside
+        // the checkpoint), as with CheckpointLoaderSimple.
+        Ok(Value2::ControlNet(artefact.id.clone()))
+    }
+
+    fn exec_controlnet_apply(
+        &mut self,
+        ctx: &mut RunCtx<'_>,
+        id: &str,
+        node: &Node,
+    ) -> Result<Value2> {
+        let positive = self.input_link(ctx, node, id, "positive")?;
+        let negative = self.input_link(ctx, node, id, "negative")?;
+        let control_net = self.input_link(ctx, node, id, "control_net")?;
+        let image_v = self.input_link(ctx, node, id, "image")?;
+        let (Value2::Text(pos), Value2::Text(neg)) = (positive, negative) else {
+            return Err(lint(
+                id,
+                "positive/negative inputs are not CONDITIONING values",
+            ));
+        };
+        let Value2::ControlNet(controlnet_id) = control_net else {
+            return Err(lint(id, "control_net input is not a CONTROL_NET value"));
+        };
+        let Value2::Image(image) = image_v else {
+            return Err(lint(id, "image input is not an IMAGE value"));
+        };
+        let params = parse_control_params(node, id)?;
+        let applied = ControlApplied {
+            controlnet_id,
+            image,
+            strength: params.strength,
+            start: params.start,
+            end: params.end,
+            cn_type: params.cn_type,
+        };
+        let with_state = |text: TextValue| -> Rc<TextValue> {
+            Rc::new(TextValue {
+                encoded: text.encoded,
+                control: Some(applied.clone()),
+            })
+        };
+        Ok(Value2::TextPair(with_state(pos), with_state(neg)))
+    }
+
     fn exec_ksampler(&mut self, ctx: &mut RunCtx<'_>, id: &str, node: &Node) -> Result<Value2> {
         let model_v = self.input_link(ctx, node, id, "model")?;
         let positive = self.input_link(ctx, node, id, "positive")?;
@@ -590,8 +701,17 @@ impl<'a> Executor<'a> {
             height,
         };
         let model = self.model(&mv.checkpoint_id)?;
-        let assets = match &mv.ip_applied {
-            Some(applied) => {
+        // Conditioning assembly: the IP half rides on the
+        // MODEL value, the ControlNet half on the
+        // CONDITIONING values. A scale of exactly 0.0 on
+        // either half builds no assets for that half —
+        // zero means off, stated here so a zeroed
+        // conditioning node reproduces the unconditioned
+        // run byte for byte instead of sampling through
+        // the conditioned path at zero weight.
+        let mut spec = ConditioningSpec::default();
+        if let Some(applied) = &mv.ip_applied {
+            if applied.scale != 0.0 {
                 let reference_path = match &applied.reference.path {
                     Some(path) => path.clone(),
                     None => {
@@ -600,19 +720,42 @@ impl<'a> Executor<'a> {
                         tmp
                     }
                 };
-                let spec = ConditioningSpec {
-                    control: None,
-                    ip: Some(IpSpec {
-                        ipadapter_path: applied.paths.ipadapter.clone(),
-                        clip_vision_path: applied.paths.clip_vision.clone(),
-                        reference_path,
-                        scale: applied.scale,
-                    }),
-                };
-                let assets = ConditioningAssets::load(&spec, width, height, &self.device)?;
-                Some(assets)
+                spec.ip = Some(build_ip_spec(applied, reference_path));
             }
-            None => None,
+        }
+        match (&pos.control, &neg.control) {
+            (None, None) => {}
+            (Some(control), Some(neg_control)) if control_states_agree(control, neg_control) => {
+                if control.strength != 0.0 {
+                    let artefact = self.registry.by_id(&control.controlnet_id).ok_or_else(|| {
+                        GraphError::Registry {
+                            artefact: control.controlnet_id.clone(),
+                            detail: "controlnet artefact not in the registry".into(),
+                        }
+                    })?;
+                    let pose_path = match &control.image.path {
+                        Some(path) => path.clone(),
+                        None => {
+                            let tmp = ctx.output_dir.join(format!("control-pose-{id}.png"));
+                            write_png(&control.image, &tmp)?;
+                            tmp
+                        }
+                    };
+                    spec.control = Some(build_control_spec(control, artefact.file_path(), pose_path));
+                }
+            }
+            _ => {
+                return Err(lint(
+                    id,
+                    "positive/negative control state disagree; one \
+                     ControlNetApplyAdvanced must feed both",
+                ));
+            }
+        }
+        let assets = if spec.control.is_some() || spec.ip.is_some() {
+            Some(ConditioningAssets::load(&spec, width, height, &self.device)?)
+        } else {
+            None
         };
         let denoise = lit_f64(node, id, "denoise")?;
         let init = match &latent {
@@ -626,7 +769,7 @@ impl<'a> Executor<'a> {
             )),
             LatentValue::Empty { .. } => None,
         };
-        let sampled = model.sample_latent(&params, &pos, &neg, assets, init)?;
+        let sampled = model.sample_latent(&params, &pos.encoded, &neg.encoded, assets, init)?;
         ctx.report
             .sampler_facts
             .push((id.to_string(), sampled.noise_sha256.clone()));
@@ -650,6 +793,20 @@ struct RunCtx<'g> {
 /// producer's outputs.
 fn slot_of(node: &str, input: &str, value: Value2, slot: usize) -> Result<Value2> {
     match &value {
+        Value2::TextPair(pos, neg) => match slot {
+            0 => Ok(Value2::Text(TextValue {
+                encoded: pos.encoded.clone(),
+                control: pos.control.clone(),
+            })),
+            1 => Ok(Value2::Text(TextValue {
+                encoded: neg.encoded.clone(),
+                control: neg.control.clone(),
+            })),
+            _ => Err(lint(
+                node,
+                format!("input {input:?}: CONDITIONING pair has no slot {slot}"),
+            )),
+        },
         Value2::Model(mv) => match slot {
             0 => Ok(value.clone()),
             1 => Ok(Value2::ModelRef(mv.checkpoint_id.clone())),
@@ -822,8 +979,231 @@ pub fn lint_graph(graph: &Graph, registry: &Registry) -> Result<()> {
                     return Err(lint(id, format!("input image {name:?} is not registered")));
                 }
             }
+            "ControlNetLoader" => {
+                let name = lit_string(node, id, "control_net_name")?;
+                if registry.resolve_name(FAMILY_SDXL, &name).is_none() {
+                    return Err(lint(
+                        id,
+                        format!("controlnet name {name:?} is not registered"),
+                    ));
+                }
+            }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// The validated ControlNet run parameters a
+/// ControlNetApplyAdvanced node carries.
+struct ControlParams {
+    strength: f64,
+    start: f64,
+    end: f64,
+    cn_type: CnType,
+}
+
+/// Read and validate a ControlNetApplyAdvanced node's
+/// literals: strength / start_percent / end_percent are
+/// required numeric literals; cn_type is an optional
+/// string literal defaulting to "openpose" (the Stage 2
+/// type of record). The window and strength are checked
+/// by the core's own validation rule, restated here as a
+/// lint refusal so a malformed graph refuses before any
+/// weight loads.
+///
+/// # Errors
+/// Returns `graph lint` on a missing or mistyped literal,
+/// an out-of-range window, or an unknown type name.
+fn parse_control_params(node: &Node, id: &str) -> Result<ControlParams> {
+    let strength = lit_f64(node, id, "strength")?;
+    let start = lit_f64(node, id, "start_percent")?;
+    let end = lit_f64(node, id, "end_percent")?;
+    torogao_gen::conditioning::check_control_window(strength, start, end)
+        .map_err(gen_to_lint(id))?;
+    let cn_type = match node.inputs.get("cn_type") {
+        Some(value) => {
+            let name = value
+                .as_str()
+                .ok_or_else(|| lint(id, "input \"cn_type\" must be a string literal"))?;
+            CnType::parse(name).map_err(gen_to_lint(id))?
+        }
+        None => CnType::OpenPose,
+    };
+    Ok(ControlParams {
+        strength,
+        start,
+        end,
+        cn_type,
+    })
+}
+
+/// Assemble the core's IP request from an applied
+/// IP-Adapter state and the resolved reference path.
+fn build_ip_spec(applied: &IpApplied, reference_path: PathBuf) -> IpSpec {
+    IpSpec {
+        ipadapter_path: applied.paths.ipadapter.clone(),
+        clip_vision_path: applied.paths.clip_vision.clone(),
+        reference_path,
+        scale: applied.scale,
+    }
+}
+
+/// Assemble the core's ControlNet request from an
+/// applied control state and the resolved paths.
+fn build_control_spec(
+    applied: &ControlApplied,
+    controlnet_path: PathBuf,
+    pose_path: PathBuf,
+) -> ControlSpec {
+    ControlSpec {
+        controlnet_path,
+        pose_path,
+        strength: applied.strength,
+        cn_type: applied.cn_type,
+        start: applied.start,
+        end: applied.end,
+    }
+}
+
+/// Whether two applied control states are the same
+/// application. The KSampler requires the positive and
+/// negative states to agree — they come from one apply
+/// node, so any disagreement is a hand-wired graph the
+/// executor refuses rather than interprets. Images
+/// compare by content hash, not by path.
+fn control_states_agree(a: &ControlApplied, b: &ControlApplied) -> bool {
+    a.controlnet_id == b.controlnet_id
+        && a.strength == b.strength
+        && a.start == b.start
+        && a.end == b.end
+        && a.cn_type == b.cn_type
+        && a.image.sha256 == b.image.sha256
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn apply_node(inputs: serde_json::Value) -> Node {
+        let serde_json::Value::Object(map) = inputs else {
+            panic!("inputs must be a JSON object");
+        };
+        Node {
+            class_type: "ControlNetApplyAdvanced".to_string(),
+            inputs: map,
+        }
+    }
+
+    fn image(sha256: &str) -> ImageValue {
+        ImageValue {
+            path: None,
+            rgb: vec![0; 3],
+            width: 1,
+            height: 1,
+            sha256: sha256.to_string(),
+        }
+    }
+
+    fn applied(strength: f64, sha256: &str) -> ControlApplied {
+        ControlApplied {
+            controlnet_id: "controlnet-union-sdxl-promax".to_string(),
+            image: image(sha256),
+            strength,
+            start: 0.0,
+            end: 1.0,
+            cn_type: CnType::OpenPose,
+        }
+    }
+
+    #[test]
+    fn control_params_parse_with_openpose_default() {
+        // Validation: the graph-of-record literal set,
+        // no cn_type — the documented default applies.
+        let node = apply_node(serde_json::json!({
+            "strength": 1.0, "start_percent": 0.0, "end_percent": 1.0
+        }));
+        let params = parse_control_params(&node, "7").expect("params parse");
+        assert_eq!(params.strength, 1.0);
+        assert_eq!(params.start, 0.0);
+        assert_eq!(params.end, 1.0);
+        assert_eq!(params.cn_type, CnType::OpenPose);
+    }
+
+    #[test]
+    fn control_params_parse_named_type() {
+        // Validation: an explicit union type parses.
+        let node = apply_node(serde_json::json!({
+            "strength": 0.5, "start_percent": 0.25, "end_percent": 0.75,
+            "cn_type": "depth"
+        }));
+        let params = parse_control_params(&node, "7").expect("params parse");
+        assert_eq!(params.cn_type, CnType::Depth);
+        assert_eq!(params.start, 0.25);
+    }
+
+    #[test]
+    fn control_params_refuse_bad_window_and_type() {
+        // Adversarial (planted controls): an inverted
+        // window, an out-of-range percent, a negative
+        // strength, and a typo'd type name each refuse —
+        // a parser that accepted any of these would
+        // condition steps the graph never asked for.
+        for inputs in [
+            serde_json::json!({"strength": 1.0, "start_percent": 0.75, "end_percent": 0.25}),
+            serde_json::json!({"strength": 1.0, "start_percent": 0.0, "end_percent": 1.5}),
+            serde_json::json!({"strength": -1.0, "start_percent": 0.0, "end_percent": 1.0}),
+            serde_json::json!({"strength": 1.0, "start_percent": 0.0, "end_percent": 1.0, "cn_type": "openpos"}),
+        ] {
+            let node = apply_node(inputs);
+            assert!(
+                parse_control_params(&node, "7").is_err(),
+                "must refuse: {}",
+                node.inputs.len()
+            );
+        }
+    }
+
+    #[test]
+    fn control_states_agree_only_when_identical() {
+        // Validation + adversarial: identical states
+        // agree; a strength change or a different pose
+        // image (by content hash) breaks agreement.
+        let a = applied(1.0, "aa");
+        assert!(control_states_agree(&a, &applied(1.0, "aa")));
+        assert!(!control_states_agree(&a, &applied(0.5, "aa")));
+        assert!(!control_states_agree(&a, &applied(1.0, "bb")));
+    }
+
+    #[test]
+    fn spec_builders_propagate_every_parameter() {
+        // Validation: no parameter is dropped or
+        // defaulted on the way into the core's specs —
+        // the decoupled-attention scale and the
+        // ControlNet strength/window/type all arrive.
+        let ip = build_ip_spec(
+            &IpApplied {
+                paths: IpPaths {
+                    ipadapter: PathBuf::from("/w/ip.safetensors"),
+                    clip_vision: PathBuf::from("/w/vision.safetensors"),
+                },
+                reference: image("cc"),
+                scale: 0.75,
+            },
+            PathBuf::from("/tmp/ref.png"),
+        );
+        assert_eq!(ip.scale, 0.75);
+        assert_eq!(ip.reference_path, PathBuf::from("/tmp/ref.png"));
+        assert_eq!(ip.ipadapter_path, PathBuf::from("/w/ip.safetensors"));
+        let control = build_control_spec(
+            &applied(0.6, "dd"),
+            PathBuf::from("/w/cn.safetensors"),
+            PathBuf::from("/tmp/pose.png"),
+        );
+        assert_eq!(control.strength, 0.6);
+        assert_eq!(control.start, 0.0);
+        assert_eq!(control.end, 1.0);
+        assert_eq!(control.cn_type, CnType::OpenPose);
+        assert_eq!(control.pose_path, PathBuf::from("/tmp/pose.png"));
+    }
 }

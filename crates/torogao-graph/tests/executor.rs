@@ -203,3 +203,75 @@ fn cycle_is_refused_at_execution() {
         .expect_err("cycle must refuse");
     assert!(err.to_string().contains("cycle"), "{err}");
 }
+
+#[test]
+fn lint_refuses_unregistered_controlnet_name() {
+    // Adversarial / the production blocker at lint
+    // level: the estate's ControlNet weight of record is
+    // absent from primo (mirrored to HF and deleted
+    // locally, census 2026-12-13 section 12.45), so no
+    // registry can register it and a graph naming it
+    // refuses before any weight loads.
+    let dir = temp_dir("lint-cn-name");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    std::fs::write(models.join("REGISTRY.toml"), "").expect("empty index");
+    let registry = Registry::load(&models).expect("load registry");
+    let graph = Graph::parse(
+        r#"{"1":{"class_type":"ControlNetLoader","inputs":{"control_net_name":"controlnet-union-sdxl-promax.safetensors"}}}"#,
+    )
+    .expect("graph parses");
+    let err = torogao_graph::exec::lint_graph(&graph, &registry)
+        .expect_err("unregistered controlnet must refuse");
+    assert!(err.to_string().contains("not registered"), "{err}");
+}
+
+#[test]
+fn lint_accepts_a_controlnet_graph_with_registered_artefacts() {
+    // Validation: the full conditioning-tier graph
+    // shape — loader, apply on both CONDITIONING
+    // values, sampler reading the pair's slots — lints
+    // clean against a registry that holds the three
+    // named artefacts (dummy bytes; lint resolves names,
+    // it does not load weights).
+    let dir = temp_dir("lint-cn-ok");
+    let models = dir.join("models");
+    std::fs::create_dir_all(&models).expect("models dir");
+    let ckpt = dir.join("WAI.safetensors");
+    std::fs::write(&ckpt, b"dummy checkpoint bytes").expect("ckpt fixture");
+    let cn = dir.join("controlnet-union-sdxl-promax.safetensors");
+    std::fs::write(&cn, b"dummy controlnet bytes").expect("controlnet fixture");
+    let png = tiny_png(&dir);
+    let png_named = dir.join("pose.png");
+    std::fs::copy(&png, &png_named).expect("pose fixture");
+    register(&models, &artefact_for("wai", "checkpoint", &ckpt)).expect("register ckpt");
+    register(&models, &artefact_for("cn-promax", "controlnet", &cn)).expect("register cn");
+    register(&models, &artefact_for("pose", "input-image", &png_named)).expect("register pose");
+    let registry = Registry::load(&models).expect("load registry");
+    let graph = Graph::parse(
+        r#"{
+        "1":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"WAI.safetensors"}},
+        "2":{"class_type":"CLIPTextEncode","inputs":{"clip":["1",1],"text":"a pose"}},
+        "3":{"class_type":"CLIPTextEncode","inputs":{"clip":["1",1],"text":"blurry"}},
+        "4":{"class_type":"EmptyLatentImage","inputs":{"width":1024,"height":1024,"batch_size":1}},
+        "5":{"class_type":"LoadImage","inputs":{"image":"pose.png"}},
+        "6":{"class_type":"ControlNetLoader","inputs":{"control_net_name":"controlnet-union-sdxl-promax.safetensors"}},
+        "7":{"class_type":"ControlNetApplyAdvanced","inputs":{"positive":["2",0],"negative":["3",0],"control_net":["6",0],"image":["5",0],"strength":1.0,"start_percent":0.0,"end_percent":1.0,"cn_type":"openpose"}},
+        "8":{"class_type":"KSampler","inputs":{"model":["1",0],"positive":["7",0],"negative":["7",1],"latent_image":["4",0],"seed":42,"steps":28,"cfg":6.0,"sampler_name":"dpmpp_2m_sde","scheduler":"karras","denoise":1.0}},
+        "9":{"class_type":"VAEDecode","inputs":{"samples":["8",0],"vae":["1",2]}},
+        "10":{"class_type":"SaveImage","inputs":{"images":["9",0],"filename_prefix":"cn"}}
+        }"#,
+    )
+    .expect("graph parses");
+    torogao_graph::exec::lint_graph(&graph, &registry).expect("conditioning graph lints clean");
+}
+
+#[test]
+fn implemented_classes_cover_the_conditioning_tier() {
+    // Validation: the class registry names both
+    // conditioning-tier mechanisms' classes.
+    assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"ControlNetLoader"));
+    assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"ControlNetApplyAdvanced"));
+    assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"IPAdapterAdvanced"));
+    assert_eq!(torogao_graph::exec::IMPLEMENTED_CLASSES.len(), 12);
+}

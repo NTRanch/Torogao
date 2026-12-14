@@ -1366,7 +1366,7 @@ impl SdxlModel {
                 let mut mid_res: Option<Tensor> = None;
                 if let (Some(cn), Some(joined)) = (control_ref, joined_ref) {
                     let frac = step as f64 / steps_total as f64;
-                    if frac >= cn.start && frac < cn.end {
+                    if crate::conditioning::control_window_active(frac, cn.start, cn.end) {
                         let pose_batch = Tensor::cat(&[&cn.pose, &cn.pose], 0)?;
                         let (down, mid) = cn.net.forward(
                             &xb,
