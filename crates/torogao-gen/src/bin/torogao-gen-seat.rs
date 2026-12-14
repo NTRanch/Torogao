@@ -392,9 +392,12 @@ fn poll(stream: &mut std::net::TcpStream, seat: &Seat, id: &str) -> std::io::Res
     respond(stream, 200, &out)
 }
 
-/// Parse the engine contract's job body. Only the recipe of
-/// record's sampler/scheduler names are accepted — this seat
-/// runs the recipe, not arbitrary configurations.
+/// Parse the engine contract's job body. The sampler and
+/// scheduler names are the engine's own spellings
+/// (`SamplerKind::parse`); guidance fields are optional —
+/// absent cfg_rescale is the identity 0, and APG is present
+/// iff an `apg` object is given (its missing fields take
+/// the defaults).
 fn parse_params(body: &Value) -> Result<GenParams, String> {
     let s = |key: &str| -> Result<String, String> {
         body.get(key)
@@ -407,15 +410,25 @@ fn parse_params(body: &Value) -> Result<GenParams, String> {
             .and_then(Value::as_u64)
             .ok_or_else(|| format!("missing integer field {key}"))
     };
-    let sampler = match s("sampler")?.as_str() {
-        "euler_ancestral" => SamplerKind::EulerAncestral,
-        "dpmpp_2m" => SamplerKind::Dpmpp2m,
-        other => return Err(format!("unsupported sampler {other}")),
-    };
+    let sampler = SamplerKind::parse(&s("sampler")?).map_err(|e| e.to_string())?;
     let scheduler = match s("scheduler")?.as_str() {
         "normal" => SchedulerKind::Normal,
         "karras" => SchedulerKind::Karras,
         other => return Err(format!("unsupported scheduler {other}")),
+    };
+    let apg = match body.get("apg") {
+        None => None,
+        Some(obj) => {
+            let defaults = torogao_gen::ApgParams::default();
+            let field = |key: &str, default: f64| -> f64 {
+                obj.get(key).and_then(Value::as_f64).unwrap_or(default)
+            };
+            Some(torogao_gen::ApgParams {
+                eta: field("eta", defaults.eta),
+                norm_threshold: field("norm_threshold", defaults.norm_threshold),
+                momentum: field("momentum", defaults.momentum),
+            })
+        }
     };
     Ok(GenParams {
         prompt: s("positive")?,
@@ -428,6 +441,11 @@ fn parse_params(body: &Value) -> Result<GenParams, String> {
             .get("cfg")
             .and_then(Value::as_f64)
             .ok_or_else(|| "missing number field cfg".to_string())? as f32,
+        cfg_rescale: body
+            .get("cfg_rescale")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0) as f32,
+        apg,
         width: u("width")? as u32,
         height: u("height")? as u32,
     })
