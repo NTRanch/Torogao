@@ -14,6 +14,25 @@ pub const STEPS_MIN: usize = 1;
 pub const CFG_MIN: f32 = 0.0;
 /// CFG scale bounds.
 pub const CFG_MAX: f32 = 30.0;
+/// CFG-rescale multiplier bounds (the oracle node's own
+/// range; 0 is the identity).
+pub const CFG_RESCALE_MIN: f32 = 0.0;
+/// CFG-rescale multiplier bounds.
+pub const CFG_RESCALE_MAX: f32 = 1.0;
+/// APG eta bounds (the oracle node's own range).
+pub const APG_ETA_MIN: f32 = -10.0;
+/// APG eta bounds.
+pub const APG_ETA_MAX: f32 = 10.0;
+/// APG norm-threshold bounds (the oracle node's own
+/// range; 0 disables the cap).
+pub const APG_NORM_THRESHOLD_MIN: f32 = 0.0;
+/// APG norm-threshold bounds.
+pub const APG_NORM_THRESHOLD_MAX: f32 = 50.0;
+/// APG momentum bounds (the oracle node's own range; 0
+/// disables the running average).
+pub const APG_MOMENTUM_MIN: f32 = -5.0;
+/// APG momentum bounds.
+pub const APG_MOMENTUM_MAX: f32 = 1.0;
 /// CLIP sequence length for SDXL (one encoder block).
 pub const TOKEN_LEN: usize = 77;
 /// Content tokens per encoder block: `TOKEN_LEN` minus

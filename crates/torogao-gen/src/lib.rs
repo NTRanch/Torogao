@@ -41,5 +41,5 @@ pub use pipeline::{
     ConditioningAssets, DecodedImage, EncodedText, GenParams, GeneratedImage, Img2ImgParams,
     Img2ImgRecord, InitLatent, LoadReport, SampledLatent, SdxlModel,
 };
-pub use sampler::SamplerKind;
+pub use sampler::{ApgParams, SamplerKind};
 pub use schedule::SchedulerKind;
