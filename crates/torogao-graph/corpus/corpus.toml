@@ -1,0 +1,36 @@
+# The torogao-graph golden corpus manifest.
+#
+# One [[entry]] per corpus graph. References are pinned ONLY by
+# `torogao-graph corpus baseline` (a deliberate act carrying a
+# recorded reason); `corpus check` never writes this file. The
+# extension protocol lives in README.md beside this file.
+
+version = 1
+pinned_device = "cuda (NVIDIA RTX A6000, sm_86)"
+
+[[entry]]
+name = "wai-manga-panel-base"
+graph = "graphs/wai-manga-panel.json"
+graph_sha256 = "cfc6b94cc2acea38c8de5e5c4a29a022e4cb668a7b57b7f1e1faa27a7cacbbe0"
+seed = 2026112802
+output_file = "manga_p1_00001_.png"
+covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "EmptyLatentImage", "KSampler", "SaveImage", "VAEDecode"]
+reference_kind = "unpinned"
+
+[[entry]]
+name = "wai-manga-panel-img2img"
+graph = "graphs/wai-manga-panel-img2img.json"
+graph_sha256 = "2ad3ed432fe9f4451469c772eee450d50af3093e5fec7e259f2d93ae10e56790"
+seed = 2026112803
+output_file = "manga_p2_00001_.png"
+covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "KSampler", "LoadImage", "SaveImage", "VAEDecode", "VAEEncode"]
+reference_kind = "unpinned"
+
+[[entry]]
+name = "wai-manga-panel-ipadapter"
+graph = "graphs/wai-manga-panel-ipadapter.json"
+graph_sha256 = "4079668d850f22759de73edf3c06ae71db7aad54d470097224a03af8165f4237"
+seed = 2026112803
+output_file = "manga_p2_00001_.png"
+covers = ["CLIPTextEncode", "CheckpointLoaderSimple", "IPAdapterAdvanced", "IPAdapterUnifiedLoader", "KSampler", "LoadImage", "SaveImage", "VAEDecode", "VAEEncode"]
+reference_kind = "unpinned"

@@ -10,17 +10,30 @@
 //!       --id <id> --family <family> --role <role>
 //!       --path <file> --source <text> --licence <text>
 //!       --gate <text> [--name <file-name>]...
+//!   torogao-graph corpus check --corpus <dir>
+//!       --models <dir> [--device cpu|cuda]
+//!       [--out <dir>] [--json]
+//!   torogao-graph corpus baseline --corpus <dir>
+//!       --models <dir> --reason <text>
+//!       [--entry <name>] [--runs <n>]
+//!       [--device cpu|cuda] [--date <yyyy-mm-dd>]
 //!
 //! `run` prints a JSON run report on stdout. `verify`
 //! prints one line per artefact and exits non-zero when
 //! any artefact fails verification. `register` hashes
 //! the file at --path and writes its manifest plus the
 //! index entry; it refuses an id that already exists.
+//! `corpus check` renders the golden corpus and exits 0
+//! only when every entry matches its pinned reference
+//! and coverage is complete; `corpus baseline` is the
+//! only path that pins references, and it requires a
+//! recorded --reason.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use candle_core::Device;
+use torogao_graph::corpus::{self, CorpusManifest};
 use torogao_graph::error::GraphError;
 use torogao_graph::graph::sha256_file;
 use torogao_graph::registry::{Artefact, Registry, register};
@@ -45,8 +58,13 @@ fn dispatch(args: &[String]) -> Result<ExitCode, GraphError> {
             Some("register") => cmd_register(&args[2..]),
             _ => Err(usage_err("registry needs a subcommand: verify | register")),
         },
+        Some("corpus") => match args.get(1).map(String::as_str) {
+            Some("check") => cmd_corpus_check(&args[2..]),
+            Some("baseline") => cmd_corpus_baseline(&args[2..]),
+            _ => Err(usage_err("corpus needs a subcommand: check | baseline")),
+        },
         _ => Err(usage_err(
-            "usage: torogao-graph run|registry verify|registry register ...",
+            "usage: torogao-graph run|registry verify|registry register|corpus check|corpus baseline ...",
         )),
     }
 }
@@ -232,4 +250,147 @@ fn cmd_register(args: &[String]) -> Result<ExitCode, GraphError> {
 #[allow(dead_code)]
 fn models_root(path: &Path) -> &Path {
     path
+}
+
+/// Pull a valueless flag (`--json`) out of the argument
+/// list so the pair-based flag reader never sees it.
+fn take_bool_flag(args: &[String], name: &str) -> (bool, Vec<String>) {
+    let mut rest = Vec::new();
+    let mut found = false;
+    for arg in args {
+        if arg == name {
+            found = true;
+        } else {
+            rest.push(arg.clone());
+        }
+    }
+    (found, rest)
+}
+
+fn parse_device(flags: &Flags) -> Result<Device, GraphError> {
+    match flags.get("--device").unwrap_or("cuda") {
+        "cpu" => Ok(Device::Cpu),
+        "cuda" => Device::cuda_if_available(0).map_err(GraphError::from),
+        other => Err(usage_err(&format!("unknown --device {other:?}"))),
+    }
+}
+
+/// Today's date as YYYY-MM-DD, from the system clock.
+fn today_string() -> String {
+    let days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| (d.as_secs() / 86_400) as i64)
+        .unwrap_or(0);
+    let (y, m, d) = corpus::civil_from_days(days);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn cmd_corpus_check(args: &[String]) -> Result<ExitCode, GraphError> {
+    let (json, rest) = take_bool_flag(args, "--json");
+    let flags = Flags::parse(&rest)?;
+    let corpus_dir = PathBuf::from(flags.require("--corpus")?);
+    let models = PathBuf::from(flags.require("--models")?);
+    let device = parse_device(&flags)?;
+    let out_root = flags.get("--out").map(PathBuf::from).unwrap_or_else(|| {
+        std::env::temp_dir().join(format!("torogao-graph-corpus-{}", std::process::id()))
+    });
+    let manifest = CorpusManifest::load(&corpus_dir)?;
+    let registry = Registry::load(&models)?;
+    let report = corpus::check(&manifest, &corpus_dir, &registry, &device, &out_root)?;
+    if json {
+        let report_json = serde_json::json!({
+            "passed": report.passed(),
+            "entries": report.entries.iter().map(|e| {
+                serde_json::json!({"name": e.name, "verdict": e.verdict.label(), "detail": e.detail})
+            }).collect::<Vec<_>>(),
+            "coverage_missing": report.coverage_missing,
+            "coverage_drift": report.coverage_drift.iter().map(|(entry, class)| {
+                serde_json::json!({"entry": entry, "class": class})
+            }).collect::<Vec<_>>(),
+            "out_dir": out_root.display().to_string(),
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report_json).unwrap_or_default()
+        );
+    } else {
+        for e in &report.entries {
+            println!("{} {} {}", e.verdict.label(), e.name, e.detail);
+        }
+        for class in &report.coverage_missing {
+            println!("COVERAGE-MISSING {class}");
+        }
+        for (entry, class) in &report.coverage_drift {
+            println!("COVERAGE-DRIFT {entry} {class}");
+        }
+        let passed = report
+            .entries
+            .iter()
+            .filter(|e| e.verdict == corpus::Verdict::Pass)
+            .count();
+        println!(
+            "corpus check: {}/{} entries pass, {} coverage gaps, {} drift — {}",
+            passed,
+            report.entries.len(),
+            report.coverage_missing.len(),
+            report.coverage_drift.len(),
+            if report.passed() { "PASS" } else { "FAIL" }
+        );
+        println!("corpus check: renders under {}", out_root.display());
+    }
+    Ok(if report.passed() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn cmd_corpus_baseline(args: &[String]) -> Result<ExitCode, GraphError> {
+    let flags = Flags::parse(args)?;
+    let corpus_dir = PathBuf::from(flags.require("--corpus")?);
+    let models = PathBuf::from(flags.require("--models")?);
+    let reason = flags.require("--reason")?;
+    let device = parse_device(&flags)?;
+    let runs = match flags.get("--runs") {
+        Some(raw) => raw
+            .parse::<usize>()
+            .map_err(|_| usage_err(&format!("--runs {raw:?} is not a count")))?,
+        None => corpus::DEFAULT_BASELINE_RUNS,
+    };
+    let date = flags
+        .get("--date")
+        .map(str::to_string)
+        .unwrap_or_else(today_string);
+    let scratch = std::env::temp_dir().join(format!(
+        "torogao-graph-corpus-baseline-{}",
+        std::process::id()
+    ));
+    let mut manifest = CorpusManifest::load(&corpus_dir)?;
+    let registry = Registry::load(&models)?;
+    let lines = corpus::baseline(
+        &mut manifest,
+        &corpus_dir,
+        &registry,
+        &device,
+        &scratch,
+        flags.get("--entry"),
+        runs,
+        reason,
+        &date,
+    )?;
+    for line in &lines {
+        println!(
+            "BASELINED {} kind={} old={} new={}",
+            line.name,
+            line.kind.label(),
+            line.old,
+            line.new
+        );
+    }
+    println!(
+        "corpus baseline: {} entr{} pinned (reason: {reason})",
+        lines.len(),
+        if lines.len() == 1 { "y" } else { "ies" }
+    );
+    Ok(ExitCode::SUCCESS)
 }
