@@ -1,0 +1,10 @@
+[package]
+name = "torogao-model-proto"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "BSD-2-Clause"
+description = "PROTOTYPE - mechanism study for the torogao modeling surface: semantic selector resolution and transactional command-stack composition (pipe evaluation over an immutable-value document). Not wired into any editor surface; see the lane design study before building on it."
+
+[lints.rust]
+unsafe_code = "forbid"

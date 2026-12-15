@@ -10407,6 +10407,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-model-proto"
+version = "0.1.0"
+
+[[package]]
 name = "torogao-motion-clip"
 version = "0.6.0"
 dependencies = [

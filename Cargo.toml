@@ -34,6 +34,7 @@ members = [
     "crates/torogao-jam-laws",
     "crates/torogao-loops",
     "crates/torogao-meshfit",
+    "crates/torogao-model-proto",
     "crates/torogao-mobile-core",
     "crates/torogao-mobile-slint",
     "crates/torogao-mobile-gpui",
