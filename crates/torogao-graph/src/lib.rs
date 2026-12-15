@@ -18,6 +18,7 @@
 #![deny(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod corpus;
 pub mod error;
 pub mod exec;
 pub mod graph;
