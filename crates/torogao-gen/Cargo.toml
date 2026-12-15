@@ -23,8 +23,11 @@ tracing = "0.1"
 name = "torogao_gen"
 path = "src/lib.rs"
 
-[features]
-# Declared so the vendored sd modules cfg gates resolve;
-# not enabled: candle flash-attn is not wired in Stage 1
-# (ARCH-EVAL records the attention-backend delta).
-flash-attn = []
+# No [features] table in Stage 1. There is deliberately no
+# flash-attn feature: the backend is not wired (ARCH-EVAL
+# records the attention-backend delta) and the crate's only
+# pipeline call site passes use_flash_attn=false. Stage 2
+# wiring lands the feature together with its candle-flash-attn
+# dependency in one change. (An earlier empty declaration,
+# flash-attn = [], could not compile when enabled and broke
+# every --all-features consumer with E0433; cured 2026-12-14.)
