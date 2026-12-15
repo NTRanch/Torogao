@@ -11,6 +11,7 @@
 
 use std::path::PathBuf;
 
+use torogao_format::FormatClipEngine;
 use torogao_format::motion_state::{
     FrameSample, StatePlayer, parse_script, parse_state_set, run_script, trace_digest, trace_lines,
 };
@@ -239,10 +240,10 @@ fn main() {
         clip_bytes.push(std::fs::read(golden.join(format!("{name}.clip.json"))).expect("clip"));
     }
     let run = || {
-        let set = parse_state_set(&state_bytes).expect("set parses");
+        let set = parse_state_set(&FormatClipEngine, &state_bytes).expect("set parses");
         let script = parse_script(&script_text, &set).expect("script parses");
         let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-        let mut player = StatePlayer::load(set, &refs).expect("player loads");
+        let mut player = StatePlayer::load(&FormatClipEngine, set, &refs).expect("player loads");
         run_script(&mut player, &script).expect("script runs")
     };
     let a = run();

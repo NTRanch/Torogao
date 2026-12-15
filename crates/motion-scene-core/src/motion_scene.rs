@@ -60,8 +60,7 @@ use std::fmt;
 
 use serde_json::Value;
 
-use crate::limits::INPUT_BYTES_MAX;
-use crate::motion_clip::{freeze_hash, validate_clip};
+use crate::clip_seam::{ClipEngine, INPUT_BYTES_MAX};
 use crate::motion_state::{FrameSample, ParamKind, StatePlayer, parse_state_set, trace_lines};
 
 /// The format stamp; the one match site for the token.
@@ -308,7 +307,7 @@ impl Scene {
 /// Validates a scene document from its bytes (structure and
 /// scene-internal references; references into state sets are
 /// checked by [`ScenePlayer::load`]).
-pub fn parse_scene(bytes: &[u8]) -> SceneResult<Scene> {
+pub fn parse_scene(engine: &dyn ClipEngine, bytes: &[u8]) -> SceneResult<Scene> {
     if bytes.len() > INPUT_BYTES_MAX {
         return refuse(
             "TG-SCENE-TOO-LARGE",
@@ -324,12 +323,17 @@ pub fn parse_scene(bytes: &[u8]) -> SceneResult<Scene> {
             format!("document is not JSON: {error}"),
         )
     })?;
-    parse_scene_document(&doc)
+    parse_scene_document(engine, &doc)
 }
 
 /// Freezes a working scene document: validates it and returns
 /// it with a freeze block inserted. The input is not mutated.
-pub fn freeze_scene_document(doc: &Value, compiler: &str, band: &str) -> SceneResult<Value> {
+pub fn freeze_scene_document(
+    engine: &dyn ClipEngine,
+    doc: &Value,
+    compiler: &str,
+    band: &str,
+) -> SceneResult<Value> {
     let root = doc.as_object().ok_or_else(|| {
         SceneError::new("TG-SCENE-NOT-OBJECT", "the document root is not an object")
     })?;
@@ -339,9 +343,9 @@ pub fn freeze_scene_document(doc: &Value, compiler: &str, band: &str) -> SceneRe
             "the document already carries a freeze block; edit a thawed copy",
         );
     }
-    parse_scene_document(doc)?;
+    parse_scene_document(engine, doc)?;
     let mut frozen = doc.clone();
-    let hash = freeze_hash(&frozen);
+    let hash = engine.freeze_hash(&frozen);
     frozen.as_object_mut().expect("root checked above").insert(
         "freeze".to_string(),
         serde_json::json!({"band": band, "compiler": compiler, "sha256": hash}),
@@ -425,7 +429,7 @@ fn finite(value: Option<&Value>, what: &str) -> SceneResult<f64> {
     }
 }
 
-fn parse_scene_document(doc: &Value) -> SceneResult<Scene> {
+fn parse_scene_document(engine: &dyn ClipEngine, doc: &Value) -> SceneResult<Scene> {
     let root = object_of(doc, "the document root")?;
     check_keys(
         root,
@@ -455,7 +459,7 @@ fn parse_scene_document(doc: &Value) -> SceneResult<Scene> {
     let parameters = parse_parameters(root.get("parameters"))?;
     let characters = parse_characters(root.get("characters"), &parameters)?;
     let cues = parse_cues(root.get("cues"), &parameters, &characters)?;
-    let freeze_sha256 = parse_freeze(doc, root.get("freeze"))?;
+    let freeze_sha256 = parse_freeze(engine, doc, root.get("freeze"))?;
     Ok(Scene {
         name,
         rate_num,
@@ -860,7 +864,11 @@ fn parse_action(value: &Value, characters: &[SceneCharacter], cue: &str) -> Scen
     Ok(action)
 }
 
-fn parse_freeze(doc: &Value, value: Option<&Value>) -> SceneResult<Option<String>> {
+fn parse_freeze(
+    engine: &dyn ClipEngine,
+    doc: &Value,
+    value: Option<&Value>,
+) -> SceneResult<Option<String>> {
     let freeze = match value {
         None => return Ok(None),
         Some(Value::Object(freeze)) => freeze,
@@ -872,7 +880,7 @@ fn parse_freeze(doc: &Value, value: Option<&Value>) -> SceneResult<Option<String
     let band = freeze.get("band").and_then(Value::as_str);
     match (sha, compiler, band) {
         (Some(sha), Some(_), Some(_)) if is_hex_sha256(sha) => {
-            if freeze_hash(doc) != sha {
+            if engine.freeze_hash(doc) != sha {
                 return refuse(
                     "TG-SCENE-FREEZE-HASH",
                     "the freeze hash does not reproduce over the canonical document",
@@ -952,15 +960,17 @@ impl ScenePlayer {
     /// a missing or mistyped character parameter, layer, state,
     /// or clip, and a cue `set` on a bound parameter.
     pub fn load(
+        engine: &dyn ClipEngine,
         scene: Scene,
         state_set_documents: &[&[u8]],
         clip_documents: &[&[u8]],
     ) -> SceneResult<ScenePlayer> {
-        let clips_by_name = index_clips(clip_documents)?;
-        let sets_by_name = index_state_sets(&scene, state_set_documents)?;
+        let clips_by_name = index_clips(engine, clip_documents)?;
+        let sets_by_name = index_state_sets(engine, &scene, state_set_documents)?;
         let mut characters = Vec::with_capacity(scene.characters.len());
         for character in &scene.characters {
             characters.push(load_character(
+                engine,
                 &scene,
                 character,
                 &sets_by_name,
@@ -1406,10 +1416,14 @@ fn compare(op: &str, lhs: f64, rhs: f64) -> bool {
 }
 
 /// Clip documents by their `name`, each validated once.
-fn index_clips<'a>(clip_documents: &[&'a [u8]]) -> SceneResult<BTreeMap<String, &'a [u8]>> {
+fn index_clips<'a>(
+    engine: &dyn ClipEngine,
+    clip_documents: &[&'a [u8]],
+) -> SceneResult<BTreeMap<String, &'a [u8]>> {
     let mut by_name: BTreeMap<String, &'a [u8]> = BTreeMap::new();
     for bytes in clip_documents {
-        let report = validate_clip(bytes)
+        let report = engine
+            .inspect_clip(bytes)
             .map_err(|e| SceneError::new(e.code(), format!("clip refuses: {}", e.message())))?;
         if by_name.insert(report.name.clone(), bytes).is_some() {
             return refuse(
@@ -1424,12 +1438,13 @@ fn index_clips<'a>(clip_documents: &[&'a [u8]]) -> SceneResult<BTreeMap<String, 
 /// State-set documents by name, each matched to the scene's
 /// references (frozen, hash-identical, scene rate).
 fn index_state_sets<'a>(
+    engine: &dyn ClipEngine,
     scene: &Scene,
     state_set_documents: &[&'a [u8]],
 ) -> SceneResult<BTreeMap<String, &'a [u8]>> {
     let mut by_name: BTreeMap<String, &'a [u8]> = BTreeMap::new();
     for bytes in state_set_documents {
-        let set = parse_state_set(bytes).map_err(|e| from_state("state set refuses", e))?;
+        let set = parse_state_set(engine, bytes).map_err(|e| from_state("state set refuses", e))?;
         // Every reference to this name (characters may share a
         // set) must name this document's freeze hash.
         let references: Vec<&SetRef> = scene
@@ -1482,6 +1497,7 @@ fn index_state_sets<'a>(
 }
 
 fn load_character(
+    engine: &dyn ClipEngine,
     scene: &Scene,
     character: &SceneCharacter,
     sets_by_name: &BTreeMap<String, &[u8]>,
@@ -1499,7 +1515,7 @@ fn load_character(
                 ),
             );
         };
-        let set = parse_state_set(bytes).map_err(|e| from_state("state set refuses", e))?;
+        let set = parse_state_set(engine, bytes).map_err(|e| from_state("state set refuses", e))?;
         let mut clips: Vec<&[u8]> = Vec::with_capacity(set.clips.len());
         for clip in &set.clips {
             match clips_by_name.get(&clip.name) {
@@ -1515,7 +1531,7 @@ fn load_character(
                 }
             }
         }
-        let player = StatePlayer::load(set, &clips)
+        let player = StatePlayer::load(engine, set, &clips)
             .map_err(|e| from_state(&format!("state set {:?}", reference.name), e))?;
         templates.push(player);
     }

@@ -3,6 +3,7 @@
 //! adversarial (typed refusals, atomicity, negative controls).
 
 use serde_json::{Value, json};
+use torogao_format::FormatClipEngine;
 use torogao_format::motion_scene::{
     SceneFrame, ScenePlayer, character_trace_line, freeze_scene_document, parse_scene,
     parse_scene_script, run_scene_script, scene_trace_digest, scene_trace_lines,
@@ -58,11 +59,12 @@ fn duet_source() -> Value {
 }
 
 fn load(scene: &[u8], sets: &[Vec<u8>]) -> Result<ScenePlayer, String> {
-    let scene = parse_scene(scene).map_err(|e| e.code().to_string())?;
+    let scene = parse_scene(&FormatClipEngine, scene).map_err(|e| e.code().to_string())?;
     let set_refs: Vec<&[u8]> = sets.iter().map(Vec::as_slice).collect();
     let clips = clip_bytes();
     let clip_refs: Vec<&[u8]> = clips.iter().map(Vec::as_slice).collect();
-    ScenePlayer::load(scene, &set_refs, &clip_refs).map_err(|e| e.code().to_string())
+    ScenePlayer::load(&FormatClipEngine, scene, &set_refs, &clip_refs)
+        .map_err(|e| e.code().to_string())
 }
 
 fn run(scene: &[u8], sets: &[Vec<u8>], script: &str) -> Result<Vec<SceneFrame>, String> {
@@ -134,12 +136,12 @@ fn v2_solo_scene_reproduces_state_layer_trace_exactly() {
         &duet_script(),
     )
     .expect("solo runs");
-    let set = parse_state_set(&base_set()).expect("set parses");
+    let set = parse_state_set(&FormatClipEngine, &base_set()).expect("set parses");
     let clips = clip_bytes();
     let clip_refs: Vec<&[u8]> = clips.iter().map(Vec::as_slice).collect();
     let state_script = parse_script(&text(STATE_DIR, "strobe-consent-flow.trace.txt"), &set)
         .expect("state script parses");
-    let mut player = StatePlayer::load(set, &clip_refs).expect("player loads");
+    let mut player = StatePlayer::load(&FormatClipEngine, set, &clip_refs).expect("player loads");
     let lone = trace_lines(&run_script(&mut player, &state_script).expect("lone run"));
     let scene: Vec<String> = solo
         .iter()
@@ -241,9 +243,14 @@ fn v8_in_state_reads_the_previous_frame() {
 
 #[test]
 fn v9_freeze_round_trips_and_validates() {
-    let frozen = freeze_scene_document(&duet_source(), "test", "tier2-1e-6").expect("freezes");
-    let scene = parse_scene(&bytes_of(&frozen)).expect("frozen parses");
-    let committed = parse_scene(&read(SCENE_DIR, "strobe-duet.scene.json")).expect("parses");
+    let frozen = freeze_scene_document(&FormatClipEngine, &duet_source(), "test", "tier2-1e-6")
+        .expect("freezes");
+    let scene = parse_scene(&FormatClipEngine, &bytes_of(&frozen)).expect("frozen parses");
+    let committed = parse_scene(
+        &FormatClipEngine,
+        &read(SCENE_DIR, "strobe-duet.scene.json"),
+    )
+    .expect("parses");
     assert_eq!(scene.freeze_sha256, committed.freeze_sha256);
     assert_eq!(scene.characters.len(), 2);
     assert_eq!(scene.cues.len(), 5);
@@ -346,7 +353,8 @@ fn a8_cue_setting_a_bound_parameter_refuses() {
 fn incompatible_alt() -> (Vec<u8>, String) {
     let mut source = json_of(SCENE_DIR, "strobe-consent-flow-alt.source.json");
     source["layers"][0]["states"][0]["loop"] = json!(false);
-    let frozen = freeze_state_document(&source, "test", "tier2-1e-6").expect("freezes");
+    let frozen =
+        freeze_state_document(&FormatClipEngine, &source, "test", "tier2-1e-6").expect("freezes");
     let hash = frozen["freeze"]["sha256"]
         .as_str()
         .expect("hash")
@@ -367,14 +375,18 @@ fn a9_incompatible_override_set_refuses_at_load() {
 fn a10_refused_swap_leaves_player_unchanged() {
     let clips = clip_bytes();
     let clip_refs: Vec<&[u8]> = clips.iter().map(Vec::as_slice).collect();
-    let set = parse_state_set(&base_set()).expect("parses");
-    let mut player = StatePlayer::load(set, &clip_refs).expect("loads");
+    let set = parse_state_set(&FormatClipEngine, &base_set()).expect("parses");
+    let mut player = StatePlayer::load(&FormatClipEngine, set, &clip_refs).expect("loads");
     for _ in 0..20 {
         player.step();
     }
     let (bytes, _) = incompatible_alt();
-    let bad = StatePlayer::load(parse_state_set(&bytes).expect("parses"), &clip_refs)
-        .expect("bad set loads alone");
+    let bad = StatePlayer::load(
+        &FormatClipEngine,
+        parse_state_set(&FormatClipEngine, &bytes).expect("parses"),
+        &clip_refs,
+    )
+    .expect("bad set loads alone");
     let mut control = player.clone();
     let error = player.swap_set(bad).expect_err("swap refuses");
     assert_eq!(error.code(), "TG-STATE-SWAP-TOPOLOGY");

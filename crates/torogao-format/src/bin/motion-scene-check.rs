@@ -24,6 +24,7 @@
 use std::process::ExitCode;
 
 use serde_json::Value;
+use torogao_format::FormatClipEngine;
 use torogao_format::motion_clip::canonical_bytes;
 use torogao_format::motion_scene::{
     ScenePlayer, SceneResult, freeze_scene_document, parse_scene, parse_scene_script,
@@ -74,7 +75,7 @@ fn main() -> ExitCode {
 fn validate(paths: &[String]) -> ExitCode {
     let mut failed = false;
     for path in paths {
-        let outcome = read(path).map(|bytes| parse_scene(&bytes));
+        let outcome = read(path).map(|bytes| parse_scene(&FormatClipEngine, &bytes));
         match outcome {
             Ok(Ok(scene)) => println!(
                 "OK {path} name={} characters={} parameters={} cues={} freeze={}",
@@ -106,7 +107,7 @@ fn json(path: &str) -> Result<Value, String> {
 }
 
 fn freeze(compiler: &str, band: &str, path: &str) -> Result<ExitCode, String> {
-    match freeze_scene_document(&json(path)?, compiler, band) {
+    match freeze_scene_document(&FormatClipEngine, &json(path)?, compiler, band) {
         Ok(frozen) => {
             println!("{}", torogao_format::jsonfmt::to_d_json(&frozen));
             Ok(ExitCode::SUCCESS)
@@ -149,11 +150,11 @@ fn evaluate(
     sets: &[Vec<u8>],
     clips: &[Vec<u8>],
 ) -> SceneResult<(Vec<String>, String)> {
-    let scene = parse_scene(scene_bytes)?;
+    let scene = parse_scene(&FormatClipEngine, scene_bytes)?;
     let script = parse_scene_script(script_text, &scene)?;
     let set_refs: Vec<&[u8]> = sets.iter().map(Vec::as_slice).collect();
     let clip_refs: Vec<&[u8]> = clips.iter().map(Vec::as_slice).collect();
-    let mut player = ScenePlayer::load(scene, &set_refs, &clip_refs)?;
+    let mut player = ScenePlayer::load(&FormatClipEngine, scene, &set_refs, &clip_refs)?;
     let frames = run_scene_script(&mut player, &script)?;
     Ok((scene_trace_lines(&frames), scene_trace_digest(&frames)))
 }

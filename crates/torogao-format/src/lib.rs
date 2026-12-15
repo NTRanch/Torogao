@@ -52,6 +52,7 @@ pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
 pub mod model;
+pub mod clip_engine;
 pub mod clip_export;
 pub mod motion_clip;
 pub mod motion_clip_eval;
@@ -60,8 +61,6 @@ pub mod motion_clip_exposure;
 pub mod motion_clip_inplace;
 pub mod motion_clip_surface;
 pub mod motion_contact;
-pub mod motion_scene;
-pub mod motion_state;
 pub mod multiplane;
 pub mod paired_scene;
 pub mod parse_error;
@@ -166,6 +165,8 @@ pub use motion_contact::{
     r3 as contact_r3, r4 as contact_r4, run_check as run_contact_check, signed_surface_gap,
     sha256_of as contact_sha256_of, solve as solve_contact,
 };
+pub use clip_engine::FormatClipEngine;
+pub use motion_scene_core::{motion_scene, motion_state};
 pub use motion_state::{
     ChannelKey as StateChannelKey, ClipRef as StateClipRef, CmpOp as StateCmpOp,
     Condition as StateCondition, FrameSample as StateFrameSample, Layer as StateLayer,

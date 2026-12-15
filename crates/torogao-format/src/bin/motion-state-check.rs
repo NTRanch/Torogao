@@ -20,6 +20,7 @@
 
 use std::process::ExitCode;
 
+use torogao_format::FormatClipEngine;
 use torogao_format::motion_clip::canonical_bytes;
 use torogao_format::motion_state::{
     freeze_state_document, parse_script, parse_state_set, run_script, trace_digest, trace_lines,
@@ -50,7 +51,7 @@ fn main() -> ExitCode {
     let mut failed = false;
     for path in &args {
         match std::fs::read(path) {
-            Ok(bytes) => match validate_state_set(&bytes) {
+            Ok(bytes) => match validate_state_set(&FormatClipEngine, &bytes) {
                 Ok(report) => {
                     let hash = report.freeze_sha256.as_deref().unwrap_or("-");
                     println!(
@@ -110,7 +111,7 @@ fn freeze(compiler: &str, band: &str, path: &str) -> ExitCode {
         Ok(doc) => doc,
         Err(code) => return code,
     };
-    match freeze_state_document(&doc, compiler, band) {
+    match freeze_state_document(&FormatClipEngine, &doc, compiler, band) {
         Ok(frozen) => {
             println!("{}", torogao_format::jsonfmt::to_d_json(&frozen));
             ExitCode::SUCCESS
@@ -137,7 +138,7 @@ fn trace(script_path: &str, state_path: &str, clip_paths: &[String]) -> ExitCode
             return ExitCode::FAILURE;
         }
     };
-    let set = match parse_state_set(&state_bytes) {
+    let set = match parse_state_set(&FormatClipEngine, &state_bytes) {
         Ok(set) => set,
         Err(error) => {
             eprintln!("ERR {state_path} {error}");
@@ -162,7 +163,7 @@ fn trace(script_path: &str, state_path: &str, clip_paths: &[String]) -> ExitCode
         }
     }
     let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-    let mut player = match StatePlayer::load(set, &refs) {
+    let mut player = match StatePlayer::load(&FormatClipEngine, set, &refs) {
         Ok(player) => player,
         Err(error) => {
             eprintln!("ERR {state_path} {error}");

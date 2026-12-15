@@ -1,7 +1,7 @@
 //! `torogao-motion-state/1` — the deterministic state layer over
 //! `torogao-motion-clip/2` (animation-gap census layer 10, gap
-//! G-2). Both reference games sequence by code, not by parameter
-//! graphs: named states, named motion sets, baked transitions.
+//! G-2). Sequencing is by code, not by parameter graphs: named
+//! states, named motion sets, baked transitions.
 //! This module is that mechanism in the estate's format law: a
 //! state-set document (canonical JSON, freeze-hash identity,
 //! integer frames only, rational rate) plus a deterministic
@@ -65,12 +65,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::limits::INPUT_BYTES_MAX;
-use crate::motion_clip::{freeze_hash, validate_clip};
-use crate::motion_clip_eval::{Clip2, TargetKind, parse_clip2};
+use crate::clip_seam::{ChannelKind, ClipEngine, ClipPlayback, INPUT_BYTES_MAX};
 
 /// The format stamp. This constant is the one match site for
 /// the token; every comparison goes through it.
@@ -406,7 +405,7 @@ fn finite_number(value: &Value, what: &str) -> StateResult<f64> {
 /// Validates a state-set document from its bytes. A document
 /// carrying a freeze block is held to the frozen rule (the
 /// hash must reproduce).
-pub fn validate_state_set(bytes: &[u8]) -> StateResult<StateReport> {
+pub fn validate_state_set(engine: &dyn ClipEngine, bytes: &[u8]) -> StateResult<StateReport> {
     if bytes.len() > INPUT_BYTES_MAX {
         return refuse(
             "TG-STATE-TOO-LARGE",
@@ -422,13 +421,13 @@ pub fn validate_state_set(bytes: &[u8]) -> StateResult<StateReport> {
             format!("document is not JSON: {error}"),
         )
     })?;
-    validate_state_document(&doc)
+    validate_state_document(engine, &doc)
 }
 
 /// Validates an already-parsed document (see
 /// [`validate_state_set`]).
-pub fn validate_state_document(doc: &Value) -> StateResult<StateReport> {
-    let set = parse_state_document(doc)?;
+pub fn validate_state_document(engine: &dyn ClipEngine, doc: &Value) -> StateResult<StateReport> {
+    let set = parse_state_document(engine, doc)?;
     Ok(StateReport {
         name: set.name.clone(),
         layers: set.layers.len(),
@@ -442,7 +441,7 @@ pub fn validate_state_document(doc: &Value) -> StateResult<StateReport> {
 
 /// Parses and validates a state-set document from its bytes,
 /// returning the typed document the player consumes.
-pub fn parse_state_set(bytes: &[u8]) -> StateResult<StateSet> {
+pub fn parse_state_set(engine: &dyn ClipEngine, bytes: &[u8]) -> StateResult<StateSet> {
     if bytes.len() > INPUT_BYTES_MAX {
         return refuse(
             "TG-STATE-TOO-LARGE",
@@ -458,13 +457,18 @@ pub fn parse_state_set(bytes: &[u8]) -> StateResult<StateSet> {
             format!("document is not JSON: {error}"),
         )
     })?;
-    parse_state_document(&doc)
+    parse_state_document(engine, &doc)
 }
 
 /// Freezes a working document: validates it and returns the
 /// document with its freeze block inserted. The input is not
 /// mutated.
-pub fn freeze_state_document(doc: &Value, compiler: &str, band: &str) -> StateResult<Value> {
+pub fn freeze_state_document(
+    engine: &dyn ClipEngine,
+    doc: &Value,
+    compiler: &str,
+    band: &str,
+) -> StateResult<Value> {
     let root = doc.as_object().ok_or_else(|| {
         StateError::new("TG-STATE-NOT-OBJECT", "the document root is not an object")
     })?;
@@ -474,9 +478,9 @@ pub fn freeze_state_document(doc: &Value, compiler: &str, band: &str) -> StateRe
             "the document already carries a freeze block; edit a thawed copy",
         );
     }
-    parse_state_document(doc)?;
+    parse_state_document(engine, doc)?;
     let mut frozen = doc.clone();
-    let hash = freeze_hash(&frozen);
+    let hash = engine.freeze_hash(&frozen);
     let freeze = serde_json::json!({
         "band": band,
         "compiler": compiler,
@@ -491,7 +495,7 @@ pub fn freeze_state_document(doc: &Value, compiler: &str, band: &str) -> StateRe
 
 /// The full validation + typed parse, in specification order
 /// (deterministic first error).
-fn parse_state_document(doc: &Value) -> StateResult<StateSet> {
+fn parse_state_document(engine: &dyn ClipEngine, doc: &Value) -> StateResult<StateSet> {
     let root = doc.as_object().ok_or_else(|| {
         StateError::new("TG-STATE-NOT-OBJECT", "the document root is not an object")
     })?;
@@ -991,7 +995,7 @@ fn parse_state_document(doc: &Value) -> StateResult<StateSet> {
             let band = freeze.get("band").and_then(Value::as_str);
             match (sha, compiler, band) {
                 (Some(sha), Some(_), Some(_)) if is_hex_sha256(sha) => {
-                    if freeze_hash(doc) != sha {
+                    if engine.freeze_hash(doc) != sha {
                         return refuse(
                             "TG-STATE-FREEZE-HASH",
                             "the freeze hash does not reproduce over the canonical document",
@@ -1128,12 +1132,12 @@ fn parse_condition(value: &Value, parameters: &[Parameter]) -> StateResult<Condi
 /// kind (`joint` / `morph` / `parameter`), name, property.
 pub type ChannelKey = (String, String, String);
 
-fn kind_name(kind: TargetKind) -> &'static str {
+fn kind_name(kind: ChannelKind) -> &'static str {
     match kind {
-        TargetKind::Joint => "joint",
-        TargetKind::Morph => "morph",
-        TargetKind::Parameter => "parameter",
-        TargetKind::PartSet => "part_set",
+        ChannelKind::Joint => "joint",
+        ChannelKind::Morph => "morph",
+        ChannelKind::Parameter => "parameter",
+        ChannelKind::PartSet => "part_set",
     }
 }
 
@@ -1197,7 +1201,7 @@ pub struct FrameSample {
 #[derive(Debug, Clone)]
 pub struct StatePlayer {
     set: StateSet,
-    clips: BTreeMap<String, Clip2>,
+    clips: BTreeMap<String, Arc<dyn ClipPlayback>>,
     params: Vec<ParamRt>,
     layers: Vec<LayerRt>,
     frame: u64,
@@ -1209,11 +1213,15 @@ impl StatePlayer {
     /// and freeze-hash-identical to the registry entry. Also
     /// refuses channel-shape disagreement across clips and a
     /// crossfade longer than its non-looping target state.
-    pub fn load(set: StateSet, clip_documents: &[&[u8]]) -> StateResult<StatePlayer> {
-        let mut clips: BTreeMap<String, Clip2> = BTreeMap::new();
+    pub fn load(
+        engine: &dyn ClipEngine,
+        set: StateSet,
+        clip_documents: &[&[u8]],
+    ) -> StateResult<StatePlayer> {
+        let mut clips: BTreeMap<String, Arc<dyn ClipPlayback>> = BTreeMap::new();
         let mut shapes: BTreeMap<ChannelKey, usize> = BTreeMap::new();
         for bytes in clip_documents {
-            let report = validate_clip(bytes).map_err(|error| {
+            let report = engine.inspect_clip(bytes).map_err(|error| {
                 StateError::new(error.code(), format!("clip refuses: {}", error.message()))
             })?;
             let frozen_hash = match &report.freeze_sha256 {
@@ -1258,34 +1266,34 @@ impl StatePlayer {
                     ),
                 );
             }
-            let clip = parse_clip2(bytes).map_err(|error| {
+            let clip = engine.open_clip(bytes).map_err(|error| {
                 StateError::new(
                     "TG-STATE-CLIP-PARSE",
                     format!("clip {:?} does not parse: {error}", report.name),
                 )
             })?;
-            for channel in &clip.channels {
+            for channel in clip.channels() {
                 let key = (
-                    kind_name(channel.target.kind).to_string(),
-                    channel.target.name.clone(),
-                    channel.target.property.clone(),
+                    kind_name(channel.kind).to_string(),
+                    channel.name.clone(),
+                    channel.property.clone(),
                 );
                 match shapes.get(&key) {
-                    Some(&n) if n != channel.components() => {
+                    Some(&n) if n != channel.components => {
                         return refuse(
                             "TG-STATE-CHANNEL-SHAPE",
                             format!(
                                 "channel {key:?} has {} components in one clip and {n} in another",
-                                channel.components()
+                                channel.components
                             ),
                         );
                     }
                     _ => {
-                        shapes.insert(key, channel.components());
+                        shapes.insert(key, channel.components);
                     }
                 }
             }
-            clips.insert(report.name.clone(), clip);
+            clips.insert(report.name.clone(), Arc::from(clip));
         }
         for entry in &set.clips {
             if !clips.contains_key(&entry.name) {
@@ -1298,8 +1306,10 @@ impl StatePlayer {
 
         // Crossfade-vs-target-length: a fade into a
         // non-looping state may not outlast the state itself.
-        let duration =
-            |clip: &Clip2| -> u64 { (clip.range.end - clip.range.start + 1).max(0) as u64 };
+        let duration = |clip: &dyn ClipPlayback| -> u64 {
+            let (start, end) = clip.frame_span();
+            (end - start + 1).max(0) as u64
+        };
         for layer in &set.layers {
             for transition in &layer.transitions {
                 if transition.crossfade_frames == 0 {
@@ -1326,7 +1336,7 @@ impl StatePlayer {
                         .collect(),
                 };
                 for member in members {
-                    let d = duration(&clips[member]);
+                    let d = duration(clips[member].as_ref());
                     if transition.crossfade_frames > d {
                         return refuse(
                             "TG-STATE-CROSSFADE-TOO-LONG",
@@ -1567,13 +1577,13 @@ impl StatePlayer {
     fn channel_shape(&self) -> BTreeMap<ChannelKey, usize> {
         let mut shape = BTreeMap::new();
         for clip in self.clips.values() {
-            for channel in &clip.channels {
+            for channel in clip.channels() {
                 let key = (
-                    kind_name(channel.target.kind).to_string(),
-                    channel.target.name.clone(),
-                    channel.target.property.clone(),
+                    kind_name(channel.kind).to_string(),
+                    channel.name.clone(),
+                    channel.property.clone(),
                 );
-                shape.insert(key, channel.components());
+                shape.insert(key, channel.components);
             }
         }
         shape
@@ -1648,7 +1658,8 @@ impl StatePlayer {
                     return false;
                 }
                 let clip = &self.clips[&rt.current.clip_name];
-                let duration = (clip.range.end - clip.range.start + 1).max(0) as u64;
+                let (start, end) = clip.frame_span();
+                let duration = (end - start + 1).max(0) as u64;
                 rt.current.age >= duration
             }
         }
@@ -1656,22 +1667,21 @@ impl StatePlayer {
 
     fn sample_state(&self, rt: &StateRt, looping: bool) -> BTreeMap<ChannelKey, Vec<f64>> {
         let clip = &self.clips[&rt.clip_name];
-        let t = if clip.loop_range.is_some() {
-            clip.effective_frame(clip.range.start as f64 + rt.age as f64)
-        } else if looping {
-            let duration = (clip.range.end - clip.range.start + 1).max(1) as f64;
-            clip.range.start as f64 + (rt.age as f64 % duration)
+        let (start, end) = clip.frame_span();
+        let t = if looping && !clip.has_loop() {
+            let duration = (end - start + 1).max(1) as f64;
+            start as f64 + (rt.age as f64 % duration)
         } else {
-            clip.effective_frame(clip.range.start as f64 + rt.age as f64)
+            clip.effective_frame(start + rt.age as i64) as f64
         };
         let mut out = BTreeMap::new();
-        for channel in &clip.channels {
+        for (index, channel) in clip.channels().iter().enumerate() {
             let key = (
-                kind_name(channel.target.kind).to_string(),
-                channel.target.name.clone(),
-                channel.target.property.clone(),
+                kind_name(channel.kind).to_string(),
+                channel.name.clone(),
+                channel.property.clone(),
             );
-            out.insert(key, channel.sample(t));
+            out.insert(key, clip.sample(index, t));
         }
         out
     }

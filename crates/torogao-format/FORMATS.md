@@ -824,7 +824,8 @@ census layer 10, gap G-2, landed 2026-12-11 on branch
 by code — named states, named motion sets, baked transition
 clips — not by parameter graphs; this format is that
 mechanism in the estate's format law. The implementation is
-`src/motion_state.rs`; the gate tool is
+the `motion-scene-core` crate's `motion_state` module, over
+this crate's clip stack (`src/clip_engine.rs`); the gate tool is
 `src/bin/motion-state-check.rs` (validate / `--freeze` /
 `--canonical` / `--trace <script>`).
 
@@ -918,8 +919,8 @@ mechanism in the estate's format law. The implementation is
 Status: AP-08a / AP-08b follow-on, branch
 `claude/torogao-scene-comp-20261213` (2026-12-13). A state set
 is single-rig and single-player. A scene composes several of
-them under one clock. The implementation is
-`src/motion_scene.rs`; the gate tool is
+them under one clock. The implementation is the
+`motion-scene-core` crate's `motion_scene` module; the gate tool is
 `src/bin/motion-scene-check.rs` (validate / `--freeze` /
 `--canonical` / `--trace` / `--twin`).
 

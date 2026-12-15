@@ -29,6 +29,7 @@ use std::process::ExitCode;
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use torogao_format::FormatClipEngine;
 use torogao_format::motion_state::{
     StatePlayer, parse_script, parse_state_set, run_script, trace_digest, trace_lines,
     validate_state_set,
@@ -129,9 +130,9 @@ fn evaluate(
     let mut per_character_lines: Vec<Vec<String>> = Vec::with_capacity(characters.len());
     let mut frames_expected: Option<u64> = None;
     for character in characters {
-        let report = validate_state_set(&character.state_bytes)
+        let report = validate_state_set(&FormatClipEngine, &character.state_bytes)
             .map_err(|e| format!("state set for {:?} refuses: {e}", character.name))?;
-        let set = parse_state_set(&character.state_bytes)
+        let set = parse_state_set(&FormatClipEngine, &character.state_bytes)
             .map_err(|e| format!("state set for {:?} does not parse: {e}", character.name))?;
         summary.push(format!(
             "character {} set={} layers={} states={} transitions={} parameters={} clips={} freeze={}",
@@ -162,7 +163,7 @@ fn evaluate(
             _ => {}
         }
         let clip_refs: Vec<&[u8]> = character.clip_bytes.iter().map(Vec::as_slice).collect();
-        let mut player = StatePlayer::load(set, &clip_refs)
+        let mut player = StatePlayer::load(&FormatClipEngine, set, &clip_refs)
             .map_err(|e| format!("player for {:?} refuses: {e}", character.name))?;
         let samples = run_script(&mut player, &script)
             .map_err(|e| format!("run for {:?} refuses: {e}", character.name))?;
