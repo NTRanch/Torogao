@@ -32,6 +32,7 @@ members = [
     "crates/torogao-graph",
     "crates/torogao-geofunc",
     "crates/torogao-jam-laws",
+    "crates/torogao-l2d-intake",
     "crates/torogao-loops",
     "crates/torogao-meshfit",
     "crates/torogao-model",

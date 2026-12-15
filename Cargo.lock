@@ -10396,6 +10396,16 @@ name = "torogao-jam-laws"
 version = "0.6.0"
 
 [[package]]
+name = "torogao-l2d-intake"
+version = "0.6.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-loops"
 version = "0.6.0"
 
@@ -10559,7 +10569,9 @@ name = "torogao-rig"
 version = "0.6.0"
 dependencies = [
  "image",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
  "torogao-format",
 ]
 

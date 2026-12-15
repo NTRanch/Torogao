@@ -8,7 +8,9 @@ description = "INP1 puppet evaluation for Torogao: container/payload import, fix
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
 
 [dev-dependencies]
 torogao-format = { path = "../torogao-format" }
