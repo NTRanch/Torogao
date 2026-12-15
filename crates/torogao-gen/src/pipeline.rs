@@ -28,7 +28,10 @@ use crate::ipadapter::{load_ip_weights, normalize_reference_embed, rms};
 use crate::limits;
 use crate::lora::{LoadedLora, LoraApplyReport, LoraComponent, LoraSpec, load_lora};
 use crate::rng::GaussianStream;
-use crate::sampler::{SamplerKind, dpmpp_2m, dpmpp_2m_sde, euler_ancestral};
+use crate::sampler::{
+    ApgParams, ApgState, SamplerKind, apg_modified_cond, cfg_rescale_combine, dpmpp_2m,
+    dpmpp_2m_sde, dpmpp_sde, euler, euler_ancestral, unipc,
+};
 use crate::schedule::{Schedule, SchedulerKind};
 use crate::sd::attention::IpContext;
 use crate::sd::unet_2d::{
@@ -48,6 +51,11 @@ const ANCESTRAL_NOISE_SALT: u64 = 0xA11C_E570_5EED_0001;
 /// noise stream and from the ancestral stream, so a
 /// sampler switch never reuses another sampler's draws.
 const SDE_NOISE_SALT: u64 = 0x5DE0_285D_0000_0001;
+
+/// Domain salt for the DPM++ SDE sampler's per-step noise
+/// stream: keyed on `seed ^ DPMPP_SDE_NOISE_SALT`, disjoint
+/// from the initial-noise, ancestral, and 2M-SDE streams.
+const DPMPP_SDE_NOISE_SALT: u64 = 0xD95D_E000_0000_0001;
 /// SDXL VAE scaling factor (0.13025; 0.18215 is the SD 1.x factor).
 const VAE_SCALE: f64 = 0.13025;
 
@@ -68,6 +76,17 @@ pub struct GenParams {
     pub scheduler: SchedulerKind,
     /// Classifier-free guidance scale.
     pub cfg: f32,
+    /// CFG-rescale multiplier in [0, 1]: 0 is the identity
+    /// (plain CFG, byte for byte); above 0 the step's
+    /// combined prediction is std-matched to the cond
+    /// prediction and blended by this factor.
+    pub cfg_rescale: f32,
+    /// APG (adaptive projected guidance) parameters, or
+    /// None for plain CFG composition. APG's identity is
+    /// its absence: at eta 1 with no cap and no momentum
+    /// the executed result is cond + cfg * (cond - uncond),
+    /// not plain CFG (the oracle's own semantics).
+    pub apg: Option<ApgParams>,
     /// Output width in pixels (multiple of 8).
     pub width: u32,
     /// Output height in pixels (multiple of 8).
@@ -124,6 +143,57 @@ impl GenParams {
                     limits::CFG_MAX
                 ),
             ));
+        }
+        if !(limits::CFG_RESCALE_MIN..=limits::CFG_RESCALE_MAX).contains(&self.cfg_rescale) {
+            return Err(bad(
+                "cfg_rescale",
+                format!(
+                    "{} not in {}..={}",
+                    self.cfg_rescale,
+                    limits::CFG_RESCALE_MIN,
+                    limits::CFG_RESCALE_MAX
+                ),
+            ));
+        }
+        if let Some(apg) = &self.apg {
+            let eta = apg.eta as f32;
+            if !(limits::APG_ETA_MIN..=limits::APG_ETA_MAX).contains(&eta) {
+                return Err(bad(
+                    "apg_eta",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.eta,
+                        limits::APG_ETA_MIN,
+                        limits::APG_ETA_MAX
+                    ),
+                ));
+            }
+            let threshold = apg.norm_threshold as f32;
+            if !(limits::APG_NORM_THRESHOLD_MIN..=limits::APG_NORM_THRESHOLD_MAX)
+                .contains(&threshold)
+            {
+                return Err(bad(
+                    "apg_norm_threshold",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.norm_threshold,
+                        limits::APG_NORM_THRESHOLD_MIN,
+                        limits::APG_NORM_THRESHOLD_MAX
+                    ),
+                ));
+            }
+            let momentum = apg.momentum as f32;
+            if !(limits::APG_MOMENTUM_MIN..=limits::APG_MOMENTUM_MAX).contains(&momentum) {
+                return Err(bad(
+                    "apg_momentum",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.momentum,
+                        limits::APG_MOMENTUM_MIN,
+                        limits::APG_MOMENTUM_MAX
+                    ),
+                ));
+            }
         }
         Ok(())
     }
@@ -184,6 +254,8 @@ impl Img2ImgParams {
             sampler: self.sampler,
             scheduler: self.scheduler,
             cfg: self.cfg,
+            cfg_rescale: 0.0,
+            apg: None,
             width: self.init_width,
             height: self.init_height,
         }
@@ -1343,6 +1415,9 @@ impl SdxlModel {
         let added_ref = &prep.added;
         let schedule = &self.schedule;
         let cfg_scale = params.cfg;
+        let cfg_rescale = params.cfg_rescale;
+        let apg_params = params.apg;
+        let apg_state = std::cell::RefCell::new(ApgState::default());
         let steps_total = params.steps;
         let step_counter = std::cell::Cell::new(0usize);
         let control_ref = &prep.control;
@@ -1403,12 +1478,69 @@ impl SdxlModel {
             .to_dtype(DType::F32)?;
             let eps_uncond = eps.narrow(0, 0, 1)?;
             let eps_cond = eps.narrow(0, 1, 1)?;
-            let eps = (eps_uncond.clone() + ((eps_cond - eps_uncond)? * cfg_scale as f64)?)?;
-            let x0 = (x_in - (eps.clone() * sigma)?)?;
+            // Guidance composition. The plain path (no
+            // rescale, APG absent) is the original eps-space
+            // composition, untouched, so the landed
+            // samplers' outputs stay byte-identical. With a
+            // modifier active the composition moves to x0
+            // space, where the oracle's guidance patches
+            // operate: APG rewrites the cond entry first
+            // (its pre_cfg position), then CFG-rescale's
+            // std-matching combination — or the plain
+            // combination — consumes the pair. At cfg 0 the
+            // APG rewrite is skipped (it divides by the
+            // scale; the combination is uncond regardless).
+            if cfg_rescale == 0.0 && apg_params.is_none() {
+                let eps = (eps_uncond.clone() + ((eps_cond - eps_uncond)? * cfg_scale as f64)?)?;
+                let x0 = (x_in - (eps * sigma)?)?;
+                return Ok(x0);
+            }
+            let x0_cond = (x_in - (eps_cond * sigma)?)?;
+            let x0_uncond = (x_in - (eps_uncond * sigma)?)?;
+            let cond_eff = match apg_params {
+                Some(apg) if cfg_scale != 0.0 => apg_modified_cond(
+                    &mut apg_state.borrow_mut(),
+                    &x0_cond,
+                    &x0_uncond,
+                    sigma,
+                    cfg_scale as f64,
+                    apg,
+                )?,
+                _ => x0_cond,
+            };
+            let x0 = if cfg_rescale > 0.0 {
+                cfg_rescale_combine(
+                    x_in,
+                    &cond_eff,
+                    &x0_uncond,
+                    sigma,
+                    cfg_scale as f64,
+                    cfg_rescale as f64,
+                )?
+            } else {
+                (x0_uncond.clone() + ((cond_eff - x0_uncond)? * cfg_scale as f64)?)?
+            };
             Ok(x0)
         };
         let x = match params.sampler {
             SamplerKind::Dpmpp2m => dpmpp_2m(x0_latent, &sigmas, denoise)?,
+            SamplerKind::Euler => euler(x0_latent, &sigmas, denoise)?,
+            SamplerKind::Unipc => unipc(x0_latent, &sigmas, denoise)?,
+            SamplerKind::DpmppSde => {
+                // DPM++ SDE fresh noise: a dedicated
+                // counter stream off the run seed (its own
+                // named salt), drawn per SDE stage whose
+                // sigma_up is positive (the sampler's own
+                // contract), shaped like the latent state.
+                let mut stream = GaussianStream::new(params.seed ^ DPMPP_SDE_NOISE_SALT);
+                let noise_device = dev.clone();
+                dpmpp_sde(x0_latent, &sigmas, denoise, move || {
+                    let mut buf = vec![0f32; n];
+                    stream.fill_gaussian(&mut buf);
+                    Ok(Tensor::from_vec(buf, (1, 4, lh, lw), &Device::Cpu)?
+                        .to_device(&noise_device)?)
+                })?
+            }
             SamplerKind::EulerAncestral => {
                 // Ancestral fresh noise: a dedicated
                 // counter stream off the run seed (named
@@ -1624,6 +1756,8 @@ mod battery {
             sampler: SamplerKind::Dpmpp2m,
             scheduler: SchedulerKind::Karras,
             cfg: 6.0,
+            cfg_rescale: 0.0,
+            apg: None,
             width: 832,
             height: 1216,
         };
@@ -1690,6 +1824,69 @@ mod img2img_tests {
             init_height: 64,
             strength,
         }
+    }
+
+    #[test]
+    fn guidance_bounds_are_enforced_by_name() {
+        // The img2img params carry guidance off; mutate the
+        // equivalent GenParams directly.
+        let base = params(1.0).gen_params();
+        assert!(base.validate().is_ok());
+        let mut p = base.clone();
+        p.cfg_rescale = 0.7;
+        p.apg = Some(ApgParams::default());
+        assert!(p.validate().is_ok());
+        for bad in [-0.1, 1.1, f32::NAN] {
+            let mut p = base.clone();
+            p.cfg_rescale = bad;
+            let err = p.validate().err();
+            assert!(
+                matches!(
+                    err,
+                    Some(GenError::Limit {
+                        field: "cfg_rescale",
+                        ..
+                    })
+                ),
+                "cfg_rescale {bad} gave {err:?}"
+            );
+        }
+        let mut p = base.clone();
+        p.apg = Some(ApgParams {
+            eta: 10.5,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_eta",
+                ..
+            })
+        ));
+        let mut p = base.clone();
+        p.apg = Some(ApgParams {
+            norm_threshold: 51.0,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_norm_threshold",
+                ..
+            })
+        ));
+        let mut p = base;
+        p.apg = Some(ApgParams {
+            momentum: -5.5,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_momentum",
+                ..
+            })
+        ));
     }
 
     #[test]

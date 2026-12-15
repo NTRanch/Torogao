@@ -687,6 +687,25 @@ impl<'a> Executor<'a> {
             return Err(lint(id, "latent_image input is not a LATENT value"));
         };
         let (width, height) = latent.dims();
+        // Guidance inputs are optional literals: absent
+        // cfg_rescale is the identity 0; APG is present iff
+        // any apg_* literal is given, its missing fields
+        // taking the oracle node's defaults.
+        let cfg_rescale = opt_lit_f64(node, id, "cfg_rescale")?.unwrap_or(0.0);
+        let apg = if node.inputs.contains_key("apg_eta")
+            || node.inputs.contains_key("apg_norm_threshold")
+            || node.inputs.contains_key("apg_momentum")
+        {
+            let defaults = torogao_gen::ApgParams::default();
+            Some(torogao_gen::ApgParams {
+                eta: opt_lit_f64(node, id, "apg_eta")?.unwrap_or(defaults.eta),
+                norm_threshold: opt_lit_f64(node, id, "apg_norm_threshold")?
+                    .unwrap_or(defaults.norm_threshold),
+                momentum: opt_lit_f64(node, id, "apg_momentum")?.unwrap_or(defaults.momentum),
+            })
+        } else {
+            None
+        };
         let params = GenParams {
             prompt: String::new(),
             negative: String::new(),
@@ -697,6 +716,8 @@ impl<'a> Executor<'a> {
             scheduler: SchedulerKind::parse(&lit_string(node, id, "scheduler")?)
                 .map_err(gen_to_lint(id))?,
             cfg: lit_f64(node, id, "cfg")? as f32,
+            cfg_rescale: cfg_rescale as f32,
+            apg,
             width,
             height,
         };
@@ -896,6 +917,18 @@ fn lit_f64(node: &Node, id: &str, name: &str) -> Result<f64> {
         .get(name)
         .and_then(Value::as_f64)
         .ok_or_else(|| lint(id, format!("input {name:?} must be a numeric literal")))
+}
+
+/// Read an optional float literal input: absent is None;
+/// present but non-numeric is a lint error.
+fn opt_lit_f64(node: &Node, id: &str, name: &str) -> Result<Option<f64>> {
+    match node.inputs.get(name) {
+        None => Ok(None),
+        Some(value) => value
+            .as_f64()
+            .map(Some)
+            .ok_or_else(|| lint(id, format!("input {name:?} must be a numeric literal"))),
+    }
 }
 
 fn gen_to_lint(id: &str) -> impl Fn(torogao_gen::GenError) -> GraphError + '_ {

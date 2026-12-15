@@ -894,6 +894,90 @@ mechanism in the estate's format law. The implementation is
   script; the G-2 battery is `tests/motion_state_g2.rs`
   and the verdict sheet renders from
   `examples/motion_state_verdict.rs`.
+- Whole-set override swap (AP-08b, branch
+  `claude/torogao-scene-comp-20261213`):
+  `StatePlayer::swap_set` re-binds a running player to a
+  second state set without resetting the clock,
+  parameters, current states, crossfades, playhead ages,
+  or selections. The two sets must pass
+  `check_swap_compatible`: same rig, rate, parameters,
+  motion-set names and member counts, and layers
+  (name, kind, weight, initial, states by name / looping /
+  source kind, transitions identical). Only the clip
+  assignment may differ; anything else refuses
+  `TG-STATE-SWAP-TOPOLOGY`. A swap that would change the
+  composed channel shape refuses `TG-STATE-SWAP-SHAPE`.
+  Live clips remap by position: a single-clip state takes
+  the incoming state's clip, and motion-set member i
+  becomes member i of the same-named set. A refused swap
+  leaves the player unchanged. `StatePlayer::layer_state`
+  reads the state a layer is in or crossfading into.
+
+## torogao-motion-scene/1 — scene composition over the state layer
+
+Status: AP-08a / AP-08b follow-on, branch
+`claude/torogao-scene-comp-20261213` (2026-12-13). A state set
+is single-rig and single-player. A scene composes several of
+them under one clock. The implementation is
+`src/motion_scene.rs`; the gate tool is
+`src/bin/motion-scene-check.rs` (validate / `--freeze` /
+`--canonical` / `--trace` / `--twin`).
+
+- `format`: the string `torogao-motion-scene/1`
+  (`MOTION_SCENE_FORMAT`, the one match site). Unknown keys
+  refuse `TG-SCENE-UNKNOWN-KEY` at every object level.
+- `name` (≤128 bytes), `rate` (rational; every state set
+  must match it, or it refuses `TG-SCENE-RATE-MISMATCH`).
+- `parameters`: the shared scene parameter space
+  (`float` / `bool` / `trigger`, the state layer's kinds;
+  ≤64).
+- `characters` (1..=8, stepped in document order):
+  `{name, state_sets: [{name, sha256}...], bind?:
+  [{scene, param}...]}`. The first set is the starting set;
+  the rest are whole-set overrides. All of a character's
+  sets must swap in cleanly at load (the dry run is the real
+  `swap_set`), so a swap never fails mid-run. A binding
+  pushes a scene parameter into a same-typed character
+  parameter every frame (`TG-SCENE-BIND-TYPE` on mismatch).
+  Every reference to a set name must carry the supplied
+  document's freeze hash (`TG-SCENE-SET-HASH`).
+- `cues` (≤256): `{name, when, do: [action...]}`. `when` is
+  one term or `{"all": [term...]}` (flat, 1..=8). Terms:
+  `{"in_state": {character, layer, state}}` (cross-character),
+  or scene `bool` / `trigger` / `float` terms. Actions (≤16):
+  `trigger`, `set`, `select`, `swap`, each naming a
+  character. A cue may not `set` a bound parameter
+  (`TG-SCENE-BOUND-PARAM`). A cue `select` must hold in
+  every state set the character can be on
+  (`TG-SCENE-SELECT`).
+- Evaluator, per scene frame, fixed order: (1) scripted
+  commands; (2) bindings push; (3) every cue condition is
+  evaluated before any cue acts, with `in_state` reading
+  each layer as of the end of the previous frame. A cue
+  fires on the rising edge (it holds now and did not at the
+  previous evaluation; initially it did not), applying its
+  actions in order, with cues in document order. (4) Each
+  character steps once. (5) Scene triggers clear. A
+  one-character scene with no cues reproduces the state
+  layer's own trace exactly.
+- `freeze`: the motion-clip/2 rule (`canonical_bytes` /
+  `freeze_hash`).
+- Script grammar: `frames <n>`; `at <f> set <param> <v>`;
+  `at <f> trigger <param>`;
+  `at <f> select <character> <layer> <state> <clip>`;
+  `at <f> swap <character> <state-set>`.
+- Worked example of record: `tests/golden/motion-scene-1/`.
+  `strobe-duet` puts two characters on the Strobe consent
+  flow. The partner follows the lead through three
+  cross-character cues, and the lead swaps to the override
+  set `strobe-consent-flow-alt` while `look >= 0.8`. It is
+  frozen with a 168-frame golden trace. `strobe-solo` is
+  the zero-drift equivalence fixture. The battery is
+  `tests/motion_scene_ap08.rs`.
+- Not in this format: a per-frame bake of scene output to
+  frozen motion-clip/2. Clip freeze renormalises rotation
+  keys, and crossfaded rotations are not unit length, so a
+  bake needs its own stated tolerance and gate.
 
 ## torogao-paired-scene/1 — the paired-scene spec (two-body contact authoring)
 

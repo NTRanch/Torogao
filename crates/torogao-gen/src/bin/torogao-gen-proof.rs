@@ -79,7 +79,7 @@ fn main() -> ExitCode {
         (w, Some(o), Some(r), Some(i)) => (w, o, r, i),
         _ => {
             eprintln!(
-                "usage: torogao-gen-proof (--weights DIR | --checkpoint FILE [--tokenizers DIR]) --out PNG --record JSON --run-id ID [--prompt S] [--negative S] [--seed N] [--steps N] [--sampler dpmpp_2m|euler_ancestral] [--scheduler karras|normal] [--cfg F] [--width N] [--height N] [--lora FILE[@WEIGHT]]... [--controlnet F --pose PNG [--cn-strength F] [--cn-type T] [--cn-start F] [--cn-end F]] [--ipadapter F --clip-vision F --reference PNG [--ip-scale F]] [--init PNG [--strength F]]"
+                "usage: torogao-gen-proof (--weights DIR | --checkpoint FILE [--tokenizers DIR]) --out PNG --record JSON --run-id ID [--prompt S] [--negative S] [--seed N] [--steps N] [--sampler dpmpp_2m|euler|euler_ancestral|dpmpp_sde|dpmpp_2m_sde|unipc] [--scheduler karras|normal] [--cfg F] [--cfg-rescale F] [--apg-eta F] [--apg-norm-threshold F] [--apg-momentum F] [--width N] [--height N] [--lora FILE[@WEIGHT]]... [--controlnet F --pose PNG [--cn-strength F] [--cn-type T] [--cn-start F] [--cn-end F]] [--ipadapter F --clip-vision F --reference PNG [--ip-scale F]] [--init PNG [--strength F]]"
             );
             return ExitCode::from(2);
         }
@@ -214,6 +214,28 @@ fn main() -> ExitCode {
         cfg: arg(&args, "--cfg")
             .and_then(|v| v.parse().ok())
             .unwrap_or(6.0),
+        cfg_rescale: arg(&args, "--cfg-rescale")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0),
+        apg: if arg(&args, "--apg-eta").is_some()
+            || arg(&args, "--apg-norm-threshold").is_some()
+            || arg(&args, "--apg-momentum").is_some()
+        {
+            let defaults = torogao_gen::ApgParams::default();
+            Some(torogao_gen::ApgParams {
+                eta: arg(&args, "--apg-eta")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(defaults.eta),
+                norm_threshold: arg(&args, "--apg-norm-threshold")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(defaults.norm_threshold),
+                momentum: arg(&args, "--apg-momentum")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(defaults.momentum),
+            })
+        } else {
+            None
+        },
         width: arg(&args, "--width")
             .and_then(|v| v.parse().ok())
             .unwrap_or(1024),
