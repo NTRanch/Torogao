@@ -20,6 +20,12 @@
 //! - [`legpixel`] — the C9 pixel manifest shape of
 //!   `part-spec/1` (grid parts with pixels: composite assembly
 //!   + seam continuity + manifest round-trip).
+//! - [`cutspec`] — `part-cut-spec/1` (raster cutting:
+//!   declarative vector paths cut a source image into
+//!   nested parts, the holes completed by the named
+//!   [`complete`] modes, the whole judged by the
+//!   [`recompose`] gate — partition exactness plus a
+//!   bounded completion perturbation).
 //!
 //! Every leg runs the **dual gates**: per-part gates (pivot
 //! resolves and is placed, palette anchors exact, the part is
@@ -46,8 +52,13 @@
 
 pub mod assemble;
 pub mod common;
+pub mod complete;
+pub mod cutpath;
+pub mod cutspec;
 pub mod gates;
 pub mod leg2d;
 pub mod leg3d;
 pub mod legflat;
 pub mod legpixel;
+pub mod raster;
+pub mod recompose;
