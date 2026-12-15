@@ -9,3 +9,7 @@ result
 
 # Build artefacts at any depth (the root-only /target above let crates/torogao-toolbench/target into history; purged 2026-12-08)
 **/target/
+
+# SCIP index (generated on demand by `just scip`; never committed)
+index.scip
+.scip/
