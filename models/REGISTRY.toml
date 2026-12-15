@@ -33,3 +33,13 @@ manifest = "sdxl/clip-vit-h-14-laion2b/artefact.toml"
 id = "wrenna-face"
 family = "sdxl"
 manifest = "sdxl/wrenna-face/artefact.toml"
+
+[[artefact]]
+id = "controlnet-union-sdxl-promax"
+family = "sdxl"
+manifest = "sdxl/controlnet-union-sdxl-promax/artefact.toml"
+
+[[artefact]]
+id = "cond-tier-pose"
+family = "sdxl"
+manifest = "sdxl/cond-tier-pose/artefact.toml"

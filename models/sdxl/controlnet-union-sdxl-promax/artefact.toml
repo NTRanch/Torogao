@@ -1,0 +1,10 @@
+id = "controlnet-union-sdxl-promax"
+family = "sdxl"
+role = "controlnet"
+path = "/home/phaedrus/.HF/models/conditioning/controlnet/diffusion_pytorch_model_promax.safetensors"
+file_names = ["diffusion_pytorch_model_promax.safetensors"]
+sha256 = "9fae2e50cb431bfcbe05822b59ec2228df545ef27f711dea8949e9f4ed9f7cdc"
+bytes = 2513342408
+source = "xinsir/controlnet-union-sdxl-1.0 release weight; mirrored to huggingface.co/NTRanch/controlnet-union-sdxl-promax (commit bd8ff0abe6eb183e2bb10051850af5e3687fe59b) by the model-census lane 2026-12-13; re-supplied from that mirror 2026-12-14 under the Owner's commission"
+licence = "Apache-2.0 per the upstream card (census S12.45 licence gate PASS)"
+gate = "model-gate v1.4 PASS at re-supply intake 2026-12-14 (863 tensors, structure ok); sha256 verified byte-for-byte against the mirror LFS oid of record at download and again at the placed path"
