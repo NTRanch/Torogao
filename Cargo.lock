@@ -10439,6 +10439,7 @@ version = "0.6.0"
 name = "torogao-part-assembly"
 version = "0.6.0"
 dependencies = [
+ "png 0.18.1",
  "serde_json",
  "sha2 0.10.9",
  "torogao-format",
