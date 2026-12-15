@@ -265,12 +265,12 @@ fn neck(
     c5: &Tensor,
 ) -> Result<(Tensor, Tensor, Tensor)> {
     let out1 = detect_block(weights, "neck.detect1", c5)?;
-    let up = conv_bn(weights, "neck.conv1", &out1, 1, 0)?
-        .upsample_nearest2d(c4.dim(2)?, c4.dim(3)?)?;
+    let up =
+        conv_bn(weights, "neck.conv1", &out1, 1, 0)?.upsample_nearest2d(c4.dim(2)?, c4.dim(3)?)?;
     let cat = Tensor::cat(&[&up, c4], 1)?;
     let out2 = detect_block(weights, "neck.detect2", &cat)?;
-    let up2 = conv_bn(weights, "neck.conv2", &out2, 1, 0)?
-        .upsample_nearest2d(c3.dim(2)?, c3.dim(3)?)?;
+    let up2 =
+        conv_bn(weights, "neck.conv2", &out2, 1, 0)?.upsample_nearest2d(c3.dim(2)?, c3.dim(3)?)?;
     let cat2 = Tensor::cat(&[&up2, c3], 1)?;
     let out3 = detect_block(weights, "neck.detect3", &cat2)?;
     Ok((out1, out2, out3))
