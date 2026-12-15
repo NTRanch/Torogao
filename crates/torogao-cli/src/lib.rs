@@ -49,6 +49,7 @@ pub mod segments;
 pub mod sessionbuild;
 pub mod specials;
 pub mod subliminal;
+pub mod tasks;
 pub mod templates;
 pub mod tracking;
 pub mod tutorials;
