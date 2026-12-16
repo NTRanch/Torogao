@@ -16,6 +16,7 @@ pub mod node;
 pub mod param;
 pub mod physics;
 pub mod puppet;
+pub mod scene_spec;
 pub mod transform;
 
 pub use animation::{Animation, AnimationLane, AnimationPlayback, AnimationPlayer, Keyframe};
@@ -24,6 +25,11 @@ pub use math::{Mat3, Mat4, Vec2, Vec3, Vec4};
 pub use node::{MeshData, Node, NodeArena, SimplePhysicsState};
 pub use param::{Binding, MergeMode, Parameter};
 pub use puppet::{Clock, Puppet, PuppetMeta, TextureSlotInfo};
+pub use scene_spec::{
+    ExtResource, ProjectInventory, Resolution, ResourceBody, SceneKind, SceneSpec, SceneSpecError,
+    SceneSpecResult, SetCounts, SpecNode, SpecTransform, TransformField, count_set, freeze_hash_set,
+    parse_scene_spec, scene_spec_from_value, validate_resolutions,
+};
 pub use transform::Transform;
 
 #[cfg(test)]
