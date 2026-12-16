@@ -17,8 +17,7 @@ use motion_scene_core::secondary::{
     AnticipationEvent, AuthoredBlock, CONVERSION_DIRECT, CONVERSION_MAGICA_V1, Chain, ChainNode,
     Collider, ConversionResolution, DepthCurve, DynamicBoneAuthored, InitialState, LoopMode,
     MagicaAuthored, SecondaryFragment, SolverBlock, SolverProfileRef, TG_SECM_CONVERSION_REQUIRED,
-    TG_SECM_CONVERSION_UNAVAILABLE, TG_SECM_CONVERSION_UNKNOWN, TG_SECM_RESERVED, WindAuthored,
-    resolve_conversion,
+    TG_SECM_CONVERSION_UNKNOWN, TG_SECM_RESERVED, WindAuthored, resolve_conversion,
 };
 use motion_scene_core::secondary_solve::{
     Osc1dParams, Osc1dState, effective_solver_params, evaluate_osc1d_chain,
@@ -208,13 +207,16 @@ fn r0_unknown_conversion_refuses() {
 }
 
 #[test]
-fn r0_known_unavailable_conversion_validates_but_refuses_at_solve() {
-    // magica-v1 is a named conversion of the spec; its mapping is
-    // rung R2. The fragment validates; evaluation refuses rather
-    // than inventing the mapping.
+fn r2_magica_v1_validates_and_evaluates() {
+    // Rung R2 supersedes this test's R0 form (which asserted the
+    // TG-SECM-012 refusal): magica-v1 is registered now, the
+    // fragment validates, and evaluation derives its parameters
+    // through the conversion. The full conversion battery —
+    // analytic values, refusals, population envelopes — lives in
+    // `tests/secondary_convert_battery.rs`.
     assert_eq!(
         resolve_conversion(CONVERSION_MAGICA_V1),
-        ConversionResolution::KnownUnavailable
+        ConversionResolution::MagicaV1
     );
     let mut frag = osc_fragment(osc_chain());
     frag.conversion = Some(CONVERSION_MAGICA_V1.into());
@@ -222,11 +224,18 @@ fn r0_known_unavailable_conversion_validates_but_refuses_at_solve() {
     frag.chains[0].solver = None;
     let report = SecondaryFragment::from_bytes(&frag.canonical_bytes()).expect("validates");
     let chain = &report.fragment.chains[0];
-    let err = effective_solver_params(&report.fragment, chain).unwrap_err();
-    assert_eq!(err.code, TG_SECM_CONVERSION_UNAVAILABLE, "{err}");
+    let params = effective_solver_params(&report.fragment, chain).expect("converts");
+    // The fixture: damping 0.1 constant, spring_power keys
+    // (0 → 0.03, 1 → 0.01) at 60 Hz. Depth 0 converts through
+    // the discrete-oscillator equivalence (see the convert
+    // battery for the hand-computed values).
+    let omega0 = params.omega.sample(0.0);
+    assert!(
+        (omega0 - 10.761518128143308).abs() / 10.761518128143308 < 1e-9,
+        "{omega0}"
+    );
     let targets = vec![0.0; 8];
-    let err = evaluate_osc1d_chain(&report.fragment, chain, &targets).unwrap_err();
-    assert_eq!(err.code, TG_SECM_CONVERSION_UNAVAILABLE, "{err}");
+    evaluate_osc1d_chain(&report.fragment, chain, &targets).expect("evaluates");
 }
 
 #[test]
