@@ -36,6 +36,8 @@ fn solver_block(omega: f64, zeta: f64) -> SolverBlock {
         bending_weight: 0.5,
         friction: 0.05,
         motion_max_distance: None,
+        angle_restoration: None,
+        angle_limit: None,
     }
 }
 
@@ -723,7 +725,12 @@ fn r1_strand_determinism_twin_evaluation() {
 }
 
 #[test]
-fn r1_chain3d_refuses_until_r3() {
+fn r3_chain3d_refuses_in_the_osc1d_solver() {
+    // Supersedes r1_chain3d_refuses_until_r3 (named in the R3
+    // record): chain3d no longer refuses as a profile — rung R3
+    // implements it in secondary_chain3d — but the osc1d solver
+    // still refuses it by name. The chain3d battery carries the
+    // positive evaluation.
     let mut frag = osc_fragment(osc_chain());
     frag.solver_profile.id = "chain3d".into();
     frag.chains[0].nodes.push(node("n1", 1.0, [0.0, -0.1, 0.0]));

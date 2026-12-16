@@ -226,7 +226,12 @@ fn r2_curve_pair_converts_pointwise_at_union_keys() {
 }
 
 #[test]
-fn r2_magica_sample_object_converts() {
+fn r3_magica_sample_object_converts_with_restoration() {
+    // Supersedes r2_magica_sample_object_converts (named in the
+    // R3 record): rung R3 built the chain3d angle constraints,
+    // so magica-v1 now converts angle_restoration by identity
+    // and the R2-era "does not convert angle restoration/limit"
+    // warning is gone. The (ω, ζ) assertions are R2's, unchanged.
     // The D7 census sample object (bundle
     // 3f71d6371e10bd26e63b2d0449a565b7, decode=exact): damping
     // 0.05, springPower 0.01, gravity 1 down, tether 0.5/0.5,
@@ -255,8 +260,8 @@ fn r2_magica_sample_object_converts() {
     });
     let ch = chain("sample", vec![node("n0", 0.0, [0.0, 0.0, 0.0])], authored);
     let frag = fragment("osc1d", CONVERSION_MAGICA_V1, ch);
-    // Through the document path: validation warns about the two
-    // unconverted blocks, and nothing else.
+    // Through the document path: validation warns about the
+    // wind block (still unconverted), and nothing else.
     let report = SecondaryFragment::from_bytes(&frag.canonical_bytes()).expect("validates");
     assert!(
         report
@@ -266,16 +271,24 @@ fn r2_magica_sample_object_converts() {
         "warnings: {:?}",
         report.warnings
     );
+    let chain = &report.fragment.chains[0];
+    let params = effective_solver_params(&report.fragment, chain).expect("converts");
+    // Rung R3: the restoration curve converts by identity; no
+    // angle warning remains (the fixture carries no authored
+    // angle_limit, the one angle field still unconverted).
     assert!(
-        report
+        !report
             .warnings
             .iter()
-            .any(|w| w.contains("does not convert angle restoration/limit")),
+            .any(|w| w.contains("angle restoration/limit")),
         "warnings: {:?}",
         report.warnings
     );
-    let chain = &report.fragment.chains[0];
-    let params = effective_solver_params(&report.fragment, chain).expect("converts");
+    assert_eq!(
+        params.angle_restoration,
+        Some(DepthCurve::Keys(vec![(0.0, 1.0), (1.0, 0.0973)]))
+    );
+    assert_eq!(params.angle_limit, None);
     assert!(rel_err(params.omega.sample(0.0), 6.094866986801323) < 1e-9);
     assert!(rel_err(params.zeta.sample(0.0), 0.30194406395034085) < 1e-9);
     assert_eq!(params.gravity, [0.0, -9.81, 0.0]);
@@ -413,6 +426,8 @@ fn r2_conversion_refusals_carry_named_codes() {
         bending_weight: 0.0,
         friction: 0.0,
         motion_max_distance: None,
+        angle_restoration: None,
+        angle_limit: None,
     });
     let frag = fragment("osc1d", CONVERSION_DYNAMICBONE_V1, ch.clone());
     let err = effective_solver_params(&frag, &ch).unwrap_err();

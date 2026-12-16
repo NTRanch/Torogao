@@ -16,8 +16,10 @@
 //!   (a scalar on all 80: {1.0 ×49, 0.5 ×22, 0.241 ×9});
 //! - `angle_restoration` = the angleRestorationConstraint
 //!   stiffness curve as authored (design §3), when used
-//!   (all 80); not converted by magica-v1, carried for
-//!   fidelity;
+//!   (all 80); since rung R3 magica-v1 converts it by identity
+//!   into the solver block (the strand2d profile this gate
+//!   evaluates carries the field unapplied — it has no angle
+//!   constraint);
 //! - `angle_limit` is omitted: the read carries one
 //!   limitAngle value, which does not determine the schema's
 //!   (min, max) pair, and the field does not enter the
