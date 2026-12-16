@@ -12,3 +12,4 @@ pub mod clip_seam;
 pub mod motion_scene;
 pub mod motion_state;
 pub mod secondary;
+pub mod secondary_solve;
