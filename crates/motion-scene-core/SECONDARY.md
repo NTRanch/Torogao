@@ -2,7 +2,8 @@
 
 The authored secondary-motion layer for the shared motion core
 (`motion-scene-core::secondary` schema + validation, rung R0;
-`motion-scene-core::secondary_solve` solvers, rung R1). Design of
+`motion-scene-core::secondary_solve` solvers, rung R1;
+`motion-scene-core::secondary_chain3d` solver, rung R3). Design of
 record: the secondary-motion layer design lane (2026-12-16),
 §§1–4 and §8. This document is the format's short spec; the
 module docs carry the full rationale.
@@ -38,7 +39,10 @@ physical constants. A chain stores both layers:
   and the Phase 03 census. What a human edits; what an importer
   from read production data writes.
 - `solver` — derived physical parameters (ω rad/s, ζ, gravity,
-  wind, constraint weights, friction, motion guard).
+  wind, constraint weights, friction, motion guard, and —
+  since rung R3 — the angle-restoration weight curve and the
+  angle-limit pair, both always present in canonical form,
+  `null` when unset).
 
 `conversion` names the versioned conversion that produces the
 solver layer from the authored layer. It is spec data. The
@@ -79,9 +83,17 @@ this conversion's id (`TG-SECM-013`).
   distance_weight = max(compression, stretch), else 1;
   bending_weight = the bending_stiffness curve's maximum,
   else 0; motion guard = the authored motion_max_distance.
+  Angle restoration converts **by identity** since rung R3
+  (the authored stiffness curve becomes the solver weight
+  curve unchanged — the D7 read's field form is per-depth
+  stiffness weights in [0, 1], the same form the solver
+  consumes; a curve leaving [0, 1] refuses `TG-SECM-003`).
   Not converted (validation warns): the wind block (no wind
-  source in the read population), angle restoration/limit
-  (no angle constraint in the R1 profiles), and the spring
+  source in the read population), the authored angle limit
+  (the read carries a single limitAngle value in degrees
+  whose referent no estate read establishes, and one value
+  does not determine the solver's (min, max) pair — the pair
+  is authored outright under `direct`), and the spring
   tuple's limit/ratio/noise (limit semantics unestablished).
   Friction is 0 (the authored schema carries no friction
   field).
@@ -134,7 +146,7 @@ Plane colliders parse as a tag and refuse at validation
 population. MagicaWindZone fields are absent for the same
 reason. Neither silently defaults.
 
-## Solvers (R1)
+## Solvers (R1–R3)
 
 - `osc1d` — per-channel oscillator tracking the channel's own
   authored curve (semi-implicit Euler, target held across
@@ -147,16 +159,46 @@ reason. Neither silently defaults.
   relaxation (distance, bending, colliders, motion guard) and a
   position-consistent velocity update. Evaluates rest x/y
   components.
-- `chain3d` — schema known; the solver is rung R3 and refuses
-  (`TG-SECM-016`).
+- `chain3d` — the driver-coupled 3D profile (rung R3): the
+  evaluation input is the chain's **animated pose stream**
+  (per frame, the position every node would occupy with the
+  layer off). The root is pinned to its animated position;
+  every free node is pulled toward its animated position by
+  its (ω, ζ) spring with velocity damped relative to the
+  node's animated velocity, plus gravity and wind; inertia
+  enters through the pose field's motion. The animated target
+  is interpolated linearly across a frame's substeps (the
+  target velocity is the interpolation slope — a held
+  frame-end target makes the follower chase a staircase that
+  leads the true ramp, and under constant root acceleration
+  the lead grows secularly; the R3 battery's planted controls
+  gate the cured behaviour). Bounded relaxation follows the
+  design §2 order: distance, bending, angle restoration
+  (segment directions pulled toward their animated
+  directions by the solver weight curve), angle limit (the
+  bend angle at each interior node clamped into the solver
+  pair, expressed on cosines), sphere/capsule colliders,
+  motion guard; then the position-consistent velocity
+  update. Blend-form weights (bending, angle restoration)
+  are per-frame totals, distributed evenly over the frame's
+  relaxation applications
+  (`w_app = 1 − (1 − w)^(1/(substeps × iterations))`), so a
+  fragment's meaning does not depend on its solver iteration
+  budget — per-application weights compounded a
+  population-typical restoration curve into a near-total
+  projection and collapsed the layer's deviation to
+  milliradians on the R3 corpus gate's first run.
+  `TG-SECM-016` now fires only when a fragment is
+  evaluated through the wrong solver's entry point.
 
 Anticipation events and authored overshoot shaping are schema +
 validation in R0/R1; their evaluation is rung R4.
 
 ## Determinism
 
-Evaluation is a pure function of (fragment, driver stream,
-spec'd initial state): fixed-step semi-implicit integration,
+Evaluation is a pure function of (fragment, driver stream —
+for `chain3d`, the base pose stream — and spec'd initial
+state): fixed-step semi-implicit integration,
 f64, canonical ordering, bounded iteration counts, no wall
 clock, no RNG, no platform transcendentals in the integration
 path. Same-build twin evaluation is byte-identical (gated);
