@@ -33,7 +33,9 @@
 //!   driver (root) position stream plus gravity/wind, with the
 //!   rest shape from the spec. Its energy comes from the driver,
 //!   not from the strand's own curve. The full `chain3d` profile
-//!   is rung R3 and refuses here
+//!   (rung R3) lives in [`super::secondary_chain3d`] — driven by
+//!   the whole animated pose field, not a root stream — and a
+//!   chain3d fragment handed to these solvers still refuses
 //!   ([`TG_SECM_PROFILE_UNIMPLEMENTED`]).
 //!
 //! ## Relationship to prior art
@@ -133,7 +135,7 @@ fn require_profile(fragment: &SecondaryFragment, want: &str) -> SecResult<()> {
     if fragment.solver_profile.id == super::secondary::PROFILE_CHAIN3D {
         return Err(SecError::new(
             TG_SECM_PROFILE_UNIMPLEMENTED,
-            "the chain3d profile is rung R3; this build implements osc1d and strand2d",
+            "the chain3d profile is evaluated by secondary_chain3d::evaluate_chain3d_chain, not by the osc1d/strand2d solvers",
         ));
     }
     Err(SecError::new(

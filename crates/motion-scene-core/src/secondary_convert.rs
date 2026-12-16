@@ -107,9 +107,33 @@
 //!   magnitude. Validation warns when the block is present with
 //!   influence > 0. Scenes that establish a wind author it
 //!   under `direct`.
-//! - `angle_restoration` / `angle_limit` → **not converted**
-//!   (validation warns): the R1 solver profiles carry no angle
-//!   constraint; that is `chain3d` territory (rung R3).
+//! - `angle_restoration` → **converted by identity** (since
+//!   rung R3, which built the `chain3d` angle constraints):
+//!   the authored stiffness curve becomes the solver block's
+//!   restoration weight curve unchanged. The D7 reads
+//!   establish the field's form — `useAngleRestoration` with a
+//!   per-depth stiffness curve whose values are weights in
+//!   [0, 1] (sample: 1 → 0.0973…; the population's curves are
+//!   in the R2 evidence JSON) — and the chain3d constraint
+//!   consumes exactly a per-depth weight in [0, 1], so the
+//!   identity is a unit-preserving carry, not an invented
+//!   mapping. A curve leaving [0, 1] refuses
+//!   ([`TG_SECM_RANGE`]): a weight outside the interval is
+//!   outside the read form. Under the strand2d/osc1d profiles
+//!   the converted field is carried but not applied (those
+//!   profiles have no angle constraint).
+//! - `angle_limit` → **not converted** (validation warns):
+//!   the D7 read carries a single `limitAngle` value in
+//!   degrees ({15, 45, 60, 75, 80} over the population, use
+//!   on 49 of 80) whose referent — bend angle at a node,
+//!   deviation from the animated direction, or another angle
+//!   — no estate read establishes, and one value does not
+//!   determine the schema's `(min_rad, max_rad)` pair. This
+//!   is the spring-limit discipline applied to the angle
+//!   field: unestablished semantics do not convert. The
+//!   chain3d solver implements the pair (estate-defined: the
+//!   bend angle at each interior node), authored outright
+//!   under `direct`.
 //! - `friction` = 0.0: the authored schema carries no friction
 //!   field (the D7 sample's friction 0.05 lives in a constraint
 //!   block the schema does not carry).
@@ -406,6 +430,25 @@ fn convert_magica(
         .as_ref()
         .map(|c| c.extrema().1.clamp(0.0, 1.0))
         .unwrap_or(0.0);
+    // Angle restoration converts by identity (module docs);
+    // the weight curve must stay inside the read form's
+    // [0, 1] interval.
+    let angle_restoration = match &m.angle_restoration {
+        None => None,
+        Some(c) => {
+            let (lo, hi) = c.extrema();
+            if lo < 0.0 || hi > 1.0 {
+                return fail(
+                    TG_SECM_RANGE,
+                    format!(
+                        "chain {:?}: magica angle_restoration range [{lo}, {hi}] outside [0, 1]; the read form is a stiffness weight curve in that interval",
+                        chain.name
+                    ),
+                );
+            }
+            Some(c.clone())
+        }
+    };
     Ok(SolverBlock {
         omega,
         zeta,
@@ -415,6 +458,10 @@ fn convert_magica(
         bending_weight,
         friction: 0.0,
         motion_max_distance: m.motion_max_distance,
+        angle_restoration,
+        // Not converted (module docs): the read's single
+        // degree value does not determine the pair.
+        angle_limit: None,
     })
 }
 
@@ -430,6 +477,10 @@ fn convert_dynamicbone(chain: &Chain, d: &DynamicBoneAuthored) -> SecResult<Solv
         bending_weight: 0.0,
         friction: 0.0,
         motion_max_distance,
+        // The DynamicBone family carries no angle fields, and
+        // Phase 08's fitted model has no angle constraint.
+        angle_restoration: None,
+        angle_limit: None,
     })
 }
 

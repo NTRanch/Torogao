@@ -113,8 +113,8 @@ pub const TG_SECM_RESERVED: &str = "TG-SECM-014";
 /// The solver profile id or version is not one this build knows.
 pub const TG_SECM_PROFILE: &str = "TG-SECM-015";
 /// The solver was asked to evaluate a fragment whose profile it
-/// does not implement (chain3d before rung R3; wrong solver for
-/// the profile).
+/// does not implement (wrong solver for the profile; since rung
+/// R3 every named profile has an implementing entry point).
 pub const TG_SECM_PROFILE_UNIMPLEMENTED: &str = "TG-SECM-016";
 
 const MAX_CHAINS: usize = 256;
@@ -418,6 +418,16 @@ pub struct SolverBlock {
     /// Motion guard: maximum distance a node may sit from its
     /// animated (driver + rest) pose. `None` = no guard.
     pub motion_max_distance: Option<f64>,
+    /// Angle-restoration weight per depth in [0, 1] (chain3d):
+    /// the relaxation weight pulling each segment's direction
+    /// toward its animated segment direction. `None` = no
+    /// restoration constraint.
+    pub angle_restoration: Option<DepthCurve>,
+    /// Angle limit (min_rad, max_rad) on the bend angle at
+    /// each interior node (chain3d): the angle between the
+    /// node's incoming and outgoing segment directions,
+    /// 0 = straight. `None` = no limit.
+    pub angle_limit: Option<(f64, f64)>,
 }
 
 /// A collider shape. `Plane` is schema-reserved: it parses as a
@@ -874,9 +884,9 @@ fn validate_chain(
                     chain.name, w.influence
                 ));
             }
-            if m.angle_restoration.is_some() || m.angle_limit.is_some() {
+            if m.angle_limit.is_some() {
                 warnings.push(format!(
-                    "chain {:?}: magica-v1 does not convert angle restoration/limit: the R1 solver profiles carry no angle constraint (chain3d territory, rung R3)",
+                    "chain {:?}: magica-v1 does not convert the authored angle_limit: the D7 read carries a single limitAngle value in degrees whose referent no estate read establishes, and one value does not determine the schema's (min, max) radian pair; author the pair as a solver block under `direct` (angle restoration, by contrast, converts by identity since rung R3)",
                     chain.name
                 ));
             }
@@ -1188,6 +1198,27 @@ fn validate_solver(name: &str, s: &SolverBlock, warnings: &mut Vec<String>) -> S
         return fail(
             TG_SECM_RANGE,
             format!("chain {name:?}: solver motion_max_distance must be positive"),
+        );
+    }
+    if let Some(c) = &s.angle_restoration {
+        let (lo, hi) = c.extrema();
+        if lo < 0.0 || hi > 1.0 {
+            return fail(
+                TG_SECM_RANGE,
+                format!(
+                    "chain {name:?}: solver angle_restoration range [{lo}, {hi}] outside [0, 1] (it is a relaxation weight)"
+                ),
+            );
+        }
+    }
+    if let Some((mn, mx)) = s.angle_limit
+        && (!mn.is_finite() || !mx.is_finite() || mn < 0.0 || mx > std::f64::consts::PI || mn > mx)
+    {
+        return fail(
+            TG_SECM_RANGE,
+            format!(
+                "chain {name:?}: solver angle_limit ({mn}, {mx}) outside 0 <= min <= max <= pi"
+            ),
         );
     }
     Ok(())
@@ -1633,6 +1664,20 @@ fn solver_to_value(s: &SolverBlock) -> Value {
         "motion_max_distance".into(),
         s.motion_max_distance.map_or(Value::Null, num),
     );
+    m.insert(
+        "angle_restoration".into(),
+        match &s.angle_restoration {
+            None => Value::Null,
+            Some(c) => c.to_value(),
+        },
+    );
+    m.insert(
+        "angle_limit".into(),
+        match s.angle_limit {
+            None => Value::Null,
+            Some((mn, mx)) => Value::Array(vec![num(mn), num(mx)]),
+        },
+    );
     Value::Object(m)
 }
 
@@ -2009,6 +2054,8 @@ fn solver_from_value(v: &Value, what: &str) -> SecResult<SolverBlock> {
             "bending_weight",
             "friction",
             "motion_max_distance",
+            "angle_restoration",
+            "angle_limit",
         ],
         what,
     )?;
@@ -2032,6 +2079,23 @@ fn solver_from_value(v: &Value, what: &str) -> SecResult<SolverBlock> {
         bending_weight: as_f64(req(obj, "bending_weight", what)?, what)?,
         friction: as_f64(req(obj, "friction", what)?, what)?,
         motion_max_distance: opt_f64(obj, "motion_max_distance", what)?,
+        angle_restoration: match obj.get("angle_restoration") {
+            None | Some(Value::Null) => None,
+            Some(cv) => Some(DepthCurve::from_value(cv, what)?),
+        },
+        angle_limit: match obj.get("angle_limit") {
+            None | Some(Value::Null) => None,
+            Some(lv) => {
+                let pair = as_arr(lv, what)?;
+                if pair.len() != 2 {
+                    return fail(
+                        TG_SECM_MALFORMED,
+                        format!("{what}: angle_limit is not a (min, max) pair"),
+                    );
+                }
+                Some((as_f64(&pair[0], what)?, as_f64(&pair[1], what)?))
+            }
+        },
     })
 }
 
