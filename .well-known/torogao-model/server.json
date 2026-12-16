@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "io.github.NTRanch/identity": {
+        "cratesIo": "https://crates.io/users/NTRanch",
+        "github": "https://github.com/NTRanch",
+        "publisher": "NTRanch"
+      },
+      "io.github.NTRanch/torogao-model": {
+        "agentCard": ".well-known/torogao-model/agent-card.json",
+        "versionNote": "Server version of record is 0.1.0: the torogao-model crate in the NTRanch/torogao repo (Sculta mesh tools: eval, export, inspect, tx). Its binaries live in /opt/torogao/bin beside the torogao engine's server by Owner ruling 2026-12-16, and it is enrolled as a co-located member of the torogao root under gunsmith's co-located server slot."
+      },
+      "io.github.NTRanch/torogao-model/generated-from": {
+        "date": "2026-12-16",
+        "generator": "gunsmith 0.11.0",
+        "sourceCommit": "dc8f4550"
+      }
+    }
+  },
+  "description": "Torogao Model: Sculta mesh tooling over MCP — evaluate mesh scripts, inspect and transform meshes, and export GLB/STL.",
+  "name": "io.github.NTRanch/torogao-model",
+  "packages": [
+    {
+      "identifier": "torogao-model",
+      "registryType": "cargo",
+      "transport": {
+        "type": "stdio"
+      },
+      "version": "0.1.0"
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/NTRanch/torogao"
+  },
+  "title": "Torogao Model",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/NTRanch/torogao"
+}
