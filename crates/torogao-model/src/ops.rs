@@ -942,29 +942,170 @@ pub fn bevel(
 // shell
 // ----------------------------------------------------------------
 
-/// Hollow a solid: build an inner copy of the mesh offset
-/// inward by `thickness` along angle-weighted vertex normals
-/// (each vertex normal is the sum of adjacent unit face
-/// normals weighted by the corner angle at that vertex),
-/// with reversed winding, its faces tagged `inner`.
+/// One offset plane equation at a vertex: a unit outward
+/// normal `n` and an inward offset `o`; every plane passes
+/// through the vertex `v`, so the offset plane is
+/// `n . x = n . v - o`. Body planes carry `o = thickness`;
+/// rim planes (the dropped top faces at an open rim) carry
+/// `o = 0` — a rim vertex stays in the opening's plane.
+type PlaneEq = (V3, f64);
+
+/// Solve three plane equations by Cramer's rule.
+fn solve_three(v: V3, eqs: &[PlaneEq; 3]) -> Option<(f64, V3)> {
+    let (a, b, c) = (eqs[0].0, eqs[1].0, eqs[2].0);
+    let det = dot(a, cross(b, c));
+    if det == 0.0 {
+        return None;
+    }
+    let rhs = [
+        dot(a, v) - eqs[0].1,
+        dot(b, v) - eqs[1].1,
+        dot(c, v) - eqs[2].1,
+    ];
+    let p = scale(
+        add(
+            add(scale(cross(b, c), rhs[0]), scale(cross(c, a), rhs[1])),
+            scale(cross(a, b), rhs[2]),
+        ),
+        1.0 / det,
+    );
+    Some((det.abs(), p))
+}
+
+/// Solve for the true-offset position of one vertex from its
+/// plane equations (`eqs[..rim_count]` are rim equations,
+/// the rest body equations):
+///
+/// - 1 equation: the normal offset `v - o n`.
+/// - 2 equations: the point on both offset planes closest to
+///   `v` — the displacement lies in the span of the two
+///   normals and solves the 2x2 Gram system (for equal
+///   offsets `t` and cosine `c` this is the familiar
+///   `-t (n1 + n2) / (1 + c)`).
+/// - 3 or more equations: the equations do not concur in
+///   general, so this lane's stated choice is the triple
+///   whose normals are most independent (maximum
+///   |determinant|), solved exactly. For a rim vertex the
+///   triple must include a rim equation: the rim constraint
+///   is mandatory, not one candidate among many — without it
+///   a bevel corner fan's diagonal plane can win the
+///   determinant contest and drag the rim vertex deep below
+///   the opening plane. The caller validates the result
+///   against *every* equation and falls back when it is
+///   implausible, so the ignored planes can demote a bad
+///   solve but never silently pass one.
+///
+/// Returns `None` when the system is degenerate (near-parallel
+/// normals in the 2-equation case, or no admissible triple
+/// with |det| above 1e-9 in the 3+-equation case).
+fn offset_point(v: V3, eqs: &[PlaneEq], rim_count: usize) -> Option<V3> {
+    match eqs.len() {
+        0 => None,
+        1 => Some(sub(v, scale(eqs[0].0, eqs[0].1))),
+        2 => {
+            let (n1, o1) = eqs[0];
+            let (n2, o2) = eqs[1];
+            let c = dot(n1, n2);
+            let denom = 1.0 - c * c;
+            if denom < 1e-12 {
+                return None;
+            }
+            let a = (-o1 + o2 * c) / denom;
+            let b = (-o2 + o1 * c) / denom;
+            Some(add(v, add(scale(n1, a), scale(n2, b))))
+        }
+        _ => {
+            let mut best: Option<(f64, V3)> = None;
+            for i in 0..eqs.len() {
+                for j in (i + 1)..eqs.len() {
+                    for k in (j + 1)..eqs.len() {
+                        // Rim equations come first, so a
+                        // triple contains one iff its smallest
+                        // index is a rim index.
+                        if rim_count > 0 && i >= rim_count {
+                            continue;
+                        }
+                        let triple = [eqs[i], eqs[j], eqs[k]];
+                        if let Some((det_abs, p)) = solve_three(v, &triple)
+                            && best.as_ref().is_none_or(|(d, _)| det_abs > *d)
+                        {
+                            best = Some((det_abs, p));
+                        }
+                    }
+                }
+            }
+            match best {
+                Some((det_abs, p)) if det_abs > 1e-9 => Some(p),
+                _ => None,
+            }
+        }
+    }
+}
+
+/// Whether a candidate inner vertex is plausible: finite;
+/// its inward distance from every body plane — the signed
+/// distance it moved against that plane's outward normal —
+/// lies in `[-tol, 4t + tol]` (an exact offset sits at
+/// exactly `t`); and it stays on every rim plane (distance
+/// within `tol`). A solve that lands outside the original
+/// solid on some body plane, implausibly deep against a
+/// plane the chosen triple did not include, or off the
+/// opening plane is rejected so the caller can fall back
+/// for that vertex.
+fn offset_plausible(v: V3, p: V3, body: &[V3], rim: &[V3], t: f64) -> bool {
+    if !p.iter().all(|c| c.is_finite()) {
+        return false;
+    }
+    let tol = 1e-9 + 1e-7 * t;
+    body.iter().all(|n| {
+        let inward = -dot(*n, sub(p, v));
+        inward >= -tol && inward <= 4.0 * t + tol
+    }) && rim.iter().all(|n| dot(*n, sub(p, v)).abs() <= tol)
+}
+
+/// Hollow a solid: build an inner copy of the mesh as a true
+/// offset polyhedron — for each vertex, the distinct planes
+/// of its adjacent faces are each offset inward by
+/// `thickness` and the inner vertex is the point satisfying
+/// the offset plane equations (see [`offset_point`] for the
+/// 1-, 2- and 3+-plane cases and the stated max-|det| triple
+/// choice). This keeps the wall thickness uniform: at a box
+/// corner the inner vertex lands at distance `thickness`
+/// from all three faces, where the previous angle-weighted
+/// vertex-normal offset landed at `thickness / sqrt(3)` from
+/// each and systematically over-enlarged the cavity. A vertex
+/// whose plane system is degenerate, or whose solution is
+/// implausible against its remaining planes, falls back to
+/// the angle-weighted vertex-normal offset for that vertex
+/// alone. Inner faces keep the original connectivity with
+/// reversed winding and are tagged `inner`. When the top is
+/// opened, the dropped top faces' planes enter a rim
+/// vertex's system at offset zero: the rim vertex stays in
+/// the top plane, inset by `thickness` from the side planes
+/// only, so the lip is flat and one thickness wide.
 ///
 /// With `open_top = true`, the outer top faces (selector
 /// `FaceDir::Top`) and their inner counterparts are dropped
-/// and the rim loop(s) are bridged with quads tagged `wall`,
+/// and the rim loop(s) are bridged with quads tagged `wall`
+/// (bridging the outer rim loop to the new inner rim loop),
 /// giving an open container. With `open_top = false` the
 /// result is two closed components — outer shell plus
 /// reversed inner shell — whose signed volumes subtract, so
 /// the total is the hollow volume `outer - inner`; that is
 /// the documented hollow-closed semantics.
 ///
-/// The result is checked with `check_invariants`; a failure
-/// is refused by name.
+/// Cavity inversion is refused by name: if `thickness` is so
+/// large that the offset planes cross, the inner polyhedron
+/// (the inner vertices under the original connectivity) has
+/// non-positive signed volume and the shell refuses before
+/// building anything. The result is additionally checked
+/// with `check_invariants`; a failure is refused by name.
 ///
 /// Refusals: `thickness` not positive and finite; a vertex
 /// with no well-defined normal; `open_top` on a mesh with no
-/// top faces (the selector refusal propagates); a post-shell
-/// invariant failure (for example a thickness so large the
-/// inner shell inverts).
+/// top faces (the selector refusal propagates); a cavity
+/// inversion (inner polyhedron volume not positive); a
+/// post-shell invariant failure.
 pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpError> {
     if !thickness.is_finite() || thickness <= 0.0 {
         return Err(refused(format!(
@@ -976,8 +1117,12 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
     } else {
         BTreeSet::new()
     };
-    // Angle-weighted vertex normals.
+    // Unit face normals and per-vertex adjacency, plus the
+    // angle-weighted vertex normals used as the per-vertex
+    // fallback offset.
+    let mut face_units: Vec<V3> = Vec::with_capacity(mesh.faces.len());
     let mut accum: Vec<V3> = vec![[0.0; 3]; mesh.verts.len()];
+    let mut v_faces: Vec<Vec<usize>> = vec![Vec::new(); mesh.verts.len()];
     for (fi, f) in mesh.faces.iter().enumerate() {
         let p: [V3; 3] = [
             mesh.verts[f.verts[0] as usize],
@@ -987,7 +1132,9 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
         let Some(n_hat) = unit(mesh.face_normal(fi)) else {
             return Err(refused(format!("shell: face {fi} is degenerate")));
         };
+        face_units.push(n_hat);
         for k in 0..3 {
+            v_faces[f.verts[k] as usize].push(fi);
             let v = p[k];
             let e1 = unit(sub(p[(k + 1) % 3], v));
             let e2 = unit(sub(p[(k + 2) % 3], v));
@@ -999,13 +1146,85 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
             *slot = add(*slot, scale(n_hat, angle));
         }
     }
+    // True-offset inner vertices: one solved point per
+    // original vertex, shared by every face at that vertex by
+    // construction, so the inner surface cannot tear.
     let nv = mesh.verts.len();
-    let mut verts: Vec<V3> = mesh.verts.clone();
-    for (i, a) in accum.iter().enumerate() {
-        let n_hat = unit(*a)
-            .ok_or_else(|| refused(format!("shell: vertex {i} has no well-defined normal")))?;
-        verts.push(sub(mesh.verts[i], scale(n_hat, thickness)));
+    let mut inner_verts: Vec<V3> = Vec::with_capacity(nv);
+    for i in 0..nv {
+        let v = mesh.verts[i];
+        // Distinct planes at this vertex, split by role:
+        // adjacent faces with (near-)parallel unit normals
+        // share one plane. Kept faces are body planes (offset
+        // by `thickness`); faces dropped for the opening are
+        // rim planes (offset zero — a rim vertex lies in the
+        // opening's own plane, the flat lip of the container,
+        // one thickness in from the side walls, not one
+        // thickness below the top: offsetting it by the
+        // dropped top plane as well would slant the wall
+        // bridge into a frustum and shrink the material the
+        // analytic inset says is there).
+        let mut body: Vec<V3> = Vec::new();
+        let mut rim: Vec<V3> = Vec::new();
+        for &fi in &v_faces[i] {
+            let n = face_units[fi];
+            let slot = if open_top && top_faces.contains(&fi) {
+                &mut rim
+            } else {
+                &mut body
+            };
+            if !slot.iter().any(|p| dot(*p, n) > 1.0 - 1e-9) {
+                slot.push(n);
+            }
+        }
+        // Rim equations first: `offset_point` requires any
+        // 3+-equation triple to include one of them.
+        let mut eqs: Vec<PlaneEq> = Vec::with_capacity(rim.len() + body.len());
+        eqs.extend(rim.iter().map(|n| (*n, 0.0)));
+        eqs.extend(body.iter().map(|n| (*n, thickness)));
+        let body_eqs: Vec<PlaneEq> = body.iter().map(|n| (*n, thickness)).collect();
+        let solved = offset_point(v, &eqs, rim.len())
+            .filter(|p| offset_plausible(v, *p, &body, &rim, thickness))
+            .or_else(|| {
+                // The rim-constrained system failed: try the
+                // body planes alone before the normal fallback.
+                if rim.is_empty() {
+                    None
+                } else {
+                    offset_point(v, &body_eqs, 0)
+                        .filter(|p| offset_plausible(v, *p, &body, &[], thickness))
+                }
+            });
+        let inner_v = match solved {
+            Some(p) => p,
+            None => {
+                let n_hat = unit(accum[i]).ok_or_else(|| {
+                    refused(format!("shell: vertex {i} has no well-defined normal"))
+                })?;
+                sub(v, scale(n_hat, thickness))
+            }
+        };
+        inner_verts.push(inner_v);
     }
+    // Cavity-inversion guard: the inner polyhedron under the
+    // original connectivity must keep positive signed volume.
+    // When the offset planes cross (thickness beyond the
+    // cavity), it inverts and its volume goes non-positive —
+    // refuse by name instead of relying on the invariant gate
+    // alone (an inverted inner shell can still be manifold
+    // with positive total volume).
+    let inner_mesh = Mesh {
+        verts: inner_verts.clone(),
+        faces: mesh.faces.clone(),
+        materials: Vec::new(),
+    };
+    if inner_mesh.signed_volume() <= 0.0 {
+        return Err(refused(format!(
+            "shell: thickness {thickness} inverts the cavity (inner offset polyhedron has non-positive volume); refusing"
+        )));
+    }
+    let mut verts: Vec<V3> = mesh.verts.clone();
+    verts.extend_from_slice(&inner_verts);
     let inner = |v: u32| -> u32 { v + nv as u32 };
     let mut faces: Vec<Face> = Vec::new();
     for (fi, f) in mesh.faces.iter().enumerate() {

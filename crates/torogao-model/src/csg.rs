@@ -68,24 +68,29 @@
 //!
 //! # Known limit
 //!
-//! Exactly coincident faces — two input faces that are coplanar,
-//! oriented the same way, and overlapping, the classic example
-//! being the difference of a solid with an identical copy of
-//! itself — are ambiguous to any plane-classification scheme,
-//! and worse than ambiguous: for the identical difference the
-//! outside clip keeps every face (each is coplanar-front at
-//! its own node, whose front subtree is empty) while the
-//! inside clip against the inverted tree drops every face, so
-//! the result would be the left solid returned untouched and
-//! invariant-clean — a silently wrong success. Such inputs are
-//! therefore detected before clipping (see
-//! [`has_coincident_overlap`]) and the operation returns
-//! `OpError::Refused` naming the coincidence, rather than
-//! emitting a corrupt or wrong mesh. Perturbing one input by
-//! more than `eps` removes the ambiguity. Coincident faces of
+//! Exactly coincident *solids* — every face of each input
+//! coincident-overlap-covered by faces of the other, the
+//! classic example being the difference of a solid with an
+//! identical copy of itself — are ambiguous to any
+//! plane-classification scheme, and worse than ambiguous: for
+//! the identical difference the outside clip keeps every face
+//! (each is coplanar-front at its own node, whose front
+//! subtree is empty) while the inside clip against the
+//! inverted tree drops every face, so the result would be
+//! the left solid returned untouched and invariant-clean — a
+//! silently wrong success. That configuration is therefore
+//! detected before clipping (see [`fully_coincident`]) and a
+//! difference returns `OpError::Refused` naming the
+//! coincidence, rather than emitting a wrong mesh.
+//! *Partial* coincidence — one face of a cutter flush with
+//! one face of the target, like a door box whose bottom sits
+//! on the same plane as the walls it cuts — is not ambiguous:
+//! the classic clip resolves it (coplanar fragments are
+//! classified by orientation against each node plane and keep
+//! descending, so the side planes of the cutter still discard
+//! the covered part), and it is accepted. Coincident faces of
 //! *opposite* orientation — two solids merely touching face
-//! to face — are not ambiguous in this scheme (the back-side
-//! classification resolves them) and are accepted.
+//! to face — are likewise accepted.
 //!
 //! # Determinism and bounds
 //!
@@ -385,29 +390,70 @@ impl Node {
     /// back side of a node with no back subtree is inside the
     /// solid and dropped, and a fragment on the front side of a
     /// node with no front subtree is outside and kept as-is.
-    fn clip_polygons(&self, polys: &[Polygon], eps: f64) -> Vec<Polygon> {
+    /// `cf_inside` selects the classification of fragments
+    /// coplanar with a node plane and facing the same way as
+    /// the node's polygons: `true` treats them as
+    /// infinitesimally inside the solid (clipped against the
+    /// back subtree, dropped where covered), `false` treats
+    /// them as infinitesimally outside (the canonical front
+    /// routing, kept where not covered from the front side).
+    /// A union runs its two clips with opposite settings so a
+    /// coincident surface patch is dropped by one side and
+    /// kept by the other — never both, never neither.
+    fn clip_polygons(&self, polys: &[Polygon], eps: f64, cf_inside: bool) -> Vec<Polygon> {
         let Some(plane) = self.plane else {
             return polys.to_vec();
         };
         let mut front: Vec<Polygon> = Vec::new();
         let mut back: Vec<Polygon> = Vec::new();
+        let mut coplanar_front: Vec<Polygon> = Vec::new();
         for poly in polys {
             match split_polygon(&plane, poly, eps) {
-                Split::CoplanarFront(p) | Split::Front(p) => front.push(p),
+                Split::Front(p) => front.push(p),
                 Split::CoplanarBack(p) | Split::Back(p) => back.push(p),
+                Split::CoplanarFront(p) => coplanar_front.push(p),
                 Split::Spanning(f, b) => {
                     front.push(f);
                     back.push(b);
                 }
             }
         }
+        if !cf_inside {
+            // Canonical routing: same-orientation coplanar
+            // fragments join the front list and are clipped by
+            // the front subtree (kept wholesale when there is
+            // none — a supporting plane's front is empty).
+            front.extend(coplanar_front);
+            coplanar_front = Vec::new();
+        }
         if let Some(child) = &self.front {
-            front = child.clip_polygons(&front, eps);
+            front = child.clip_polygons(&front, eps, cf_inside);
         }
         if let Some(child) = &self.back {
-            back = child.clip_polygons(&back, eps);
+            back = child.clip_polygons(&back, eps, cf_inside);
+            // A fragment coplanar with this node's plane and
+            // facing the same way as the node's own polygons
+            // lies on the solid's surface at this patch, which
+            // makes it infinitesimally *inside* the solid for
+            // classification purposes: whether each part of it
+            // is covered is decided by the solid's other faces,
+            // and those live in the back subtree (the interior
+            // side of an outward-facing patch). Routing it to
+            // the front instead would keep it wholesale
+            // whenever the front side is empty — the root plane
+            // of a box cutter is its bottom face, whose front
+            // subtree is always empty — so a flush-bottomed
+            // cutter's footprint would survive on the target's
+            // bottom face, unsplit by the cutter's side planes.
+            // Clip it against the back subtree; with no back
+            // subtree there is no interior to cover it, and it
+            // is kept as the canonical scheme keeps it.
+            if !coplanar_front.is_empty() {
+                front.extend(child.clip_polygons(&coplanar_front, eps, cf_inside));
+            }
         } else {
             back = Vec::new();
+            front.extend(coplanar_front);
         }
         front.extend(back);
         front
@@ -517,12 +563,36 @@ fn mesh_polygons(
 /// the assembled mesh is geometrically closed (its volume is
 /// already exact) but fails the edge-pairing invariant. The
 /// cure is local: whenever a vertex lies on a triangle's edge,
-/// split the triangle into the two triangles that use that
+/// split the triangle into the triangles that use that
 /// vertex, and repeat until no edge carries a foreign vertex.
-/// Each split strictly increases the triangle count and is
-/// bounded by the number of (triangle, vertex) incidences, so
-/// the loop terminates; the pass cap is a belt-and-braces bound
-/// after which the invariant gate refuses by name as before.
+///
+/// Splits are computed per *edge*, not per face: the split
+/// decision for a vertex on an edge depends only on the
+/// vertex and the edge's endpoints, so every face sharing the
+/// edge applies the same split set and the pairing is
+/// preserved by construction. Candidate vertices for an edge
+/// come from a uniform grid over the vertices (cell size a
+/// sixty-fourth of the bounding-box diagonal), never from an
+/// all-vertices rescan: a pass costs roughly a lookup per
+/// edge instead of a vertex scan per face edge, and all split
+/// vertices on one edge are applied in a single pass, so the
+/// pass count stays in single digits where the naive
+/// one-split-per-face fixpoint needed dozens of full rescans.
+///
+/// The on-edge tolerance starts at the classification scale
+/// (1e-9 of the diagonal). Where two solids meet nearly
+/// tangentially (a small cylinder piercing a sphere near the
+/// sphere's equator-on cross-section, say), the two sides'
+/// intersection chains are computed through different plane
+/// sequences and can diverge by far more than that — measured
+/// up to ~2e-5 on a 0.21-diagonal part — leaving a handful of
+/// edges no strict pass can stitch. So when a strict fixpoint
+/// still leaves open edges, the tolerance widens by 32x per
+/// round (capped at 3e-4 of the diagonal, far below any
+/// feature the weld grid represents at these scales) and
+/// stitching resumes; a round that closes the pairing stops
+/// the widening, and a mesh that no round can close still
+/// meets the invariant gate and refuses by name as before.
 fn resolve_t_junctions(verts: &[Vec3], mut faces: Vec<Face>) -> Vec<Face> {
     if verts.is_empty() || faces.is_empty() {
         return faces;
@@ -535,85 +605,252 @@ fn resolve_t_junctions(verts: &[Vec3], mut faces: Vec<Face>) -> Vec<Face> {
             hi[k] = hi[k].max(v[k]);
         }
     }
-    // A vertex that geometrically lies on an edge agrees with
-    // the edge's line to within split-interpolation error,
-    // which is far below the weld grid; the tolerance is the
-    // classification epsilon's scale (1e-9 of the diagonal).
-    let tol = norm(sub(hi, lo)) * 1e-9;
-    if tol <= 0.0 || tol.is_nan() {
+    let diag = norm(sub(hi, lo));
+    if diag <= 0.0 || diag.is_nan() {
         return faces;
     }
+    // Uniform vertex grid, built once: the vertices never
+    // change during resolution, only the faces do.
+    let cell = diag / 64.0;
+    let mut grid: std::collections::HashMap<(i64, i64, i64), Vec<u32>> =
+        std::collections::HashMap::new();
+    for (i, p) in verts.iter().enumerate() {
+        grid.entry(grid_cell(p, cell)).or_default().push(i as u32);
+    }
     const MAX_PASSES: usize = 128;
-    for _ in 0..MAX_PASSES {
-        let mut changed = false;
-        let mut i = 0;
-        while i < faces.len() {
-            let f = faces[i].clone();
-            let mut split: Option<(usize, u32)> = None; // (edge index, vertex)
-            'edges: for e in 0..3 {
-                let a = f.verts[e];
-                let b = f.verts[(e + 1) % 3];
-                let pa = verts[a as usize];
-                let pb = verts[b as usize];
-                let ab = sub(pb, pa);
-                let len2 = dot(ab, ab);
-                if len2 <= 0.0 || len2.is_nan() {
-                    continue;
-                }
-                for (vi, p) in verts.iter().enumerate() {
-                    let vi = vi as u32;
-                    if vi == a || vi == b || vi == f.verts[(e + 2) % 3] {
-                        continue;
-                    }
-                    // Cheap reject: outside the edge's
-                    // tolerance-expanded bounding box.
-                    let mut inside = true;
-                    for k in 0..3 {
-                        let (mn, mx) = if pa[k] <= pb[k] {
-                            (pa[k], pb[k])
-                        } else {
-                            (pb[k], pa[k])
-                        };
-                        if p[k] < mn - tol || p[k] > mx + tol {
-                            inside = false;
-                            break;
-                        }
-                    }
-                    if !inside {
-                        continue;
-                    }
-                    let t = dot(sub(*p, pa), ab) / len2;
-                    if t <= 1e-9 || t >= 1.0 - 1e-9 {
-                        continue;
-                    }
-                    let closest = [pa[0] + ab[0] * t, pa[1] + ab[1] * t, pa[2] + ab[2] * t];
-                    if norm(sub(*p, closest)) < tol {
-                        split = Some((e, vi));
-                        break 'edges;
-                    }
-                }
+    // Runaway guard: resolution only ever needs a modest
+    // multiple of the assembled face count; past this the
+    // invariant gate's refusal is the honest outcome.
+    let face_cap = faces.len() * 8 + 4096;
+    let tol_cap = diag * 3e-4;
+    let mut tol = diag * 1e-9;
+    loop {
+        // Strict rounds scan every edge. Widened rounds scan
+        // only the edges that are currently open: a split can
+        // only stitch an edge that is failing to pair, and
+        // scanning every edge at a widened tolerance would let
+        // the dense vertex clusters around a near-tangential
+        // contact refine each other's diagonals without bound.
+        let widened = tol > diag * 1e-9 * 1.5;
+        for _ in 0..MAX_PASSES {
+            let only = if widened {
+                Some(open_edge_set(&faces))
+            } else {
+                None
+            };
+            if widened && only.as_ref().is_some_and(|set| set.is_empty()) {
+                break;
             }
-            if let Some((e, v)) = split {
-                let a = f.verts[e];
-                let b = f.verts[(e + 1) % 3];
-                let c = f.verts[(e + 2) % 3];
-                let mut f1 = Face::new([a, v, c]);
-                f1.tags.clone_from(&f.tags);
-                f1.mat = f.mat;
-                let mut f2 = Face::new([v, b, c]);
-                f2.tags.clone_from(&f.tags);
-                f2.mat = f.mat;
-                faces[i] = f1;
-                faces.push(f2);
-                changed = true;
+            let splits = find_edge_splits(verts, &faces, tol, &grid, cell, only.as_ref());
+            if splits.is_empty() {
+                break;
             }
-            i += 1;
+            let before = faces.len();
+            faces = apply_edge_splits(faces, &splits);
+            if faces.len() == before || faces.len() > face_cap {
+                break;
+            }
         }
-        if !changed {
+        if count_open_edges(&faces) == 0 || tol >= tol_cap || faces.len() > face_cap {
             break;
         }
+        tol = (tol * 32.0).min(tol_cap);
     }
     faces
+}
+
+/// The grid cell of a point for the resolver's vertex index.
+fn grid_cell(p: &Vec3, cell: f64) -> (i64, i64, i64) {
+    (
+        (p[0] / cell).floor() as i64,
+        (p[1] / cell).floor() as i64,
+        (p[2] / cell).floor() as i64,
+    )
+}
+
+/// For every undirected edge of the assembled faces, the
+/// vertices lying in its interior (within `tol` of the
+/// segment, parameter strictly between the endpoints), sorted
+/// along the edge from its lower-indexed endpoint. Candidate
+/// vertices come from the grid cells overlapped by the
+/// edge's tolerance-expanded bounding box; an edge whose box
+/// spans an unreasonable number of cells (a rare long
+/// diagonal) falls back to scanning every vertex, so the
+/// result is the same either way — only the cost differs.
+fn find_edge_splits(
+    verts: &[Vec3],
+    faces: &[Face],
+    tol: f64,
+    grid: &std::collections::HashMap<(i64, i64, i64), Vec<u32>>,
+    cell: f64,
+    only_edges: Option<&BTreeSet<(u32, u32)>>,
+) -> BTreeMap<(u32, u32), Vec<u32>> {
+    let mut edges: BTreeSet<(u32, u32)> = BTreeSet::new();
+    for f in faces {
+        for e in 0..3 {
+            let (a, b) = (f.verts[e], f.verts[(e + 1) % 3]);
+            edges.insert(if a < b { (a, b) } else { (b, a) });
+        }
+    }
+    if let Some(only) = only_edges {
+        edges.retain(|e| only.contains(e));
+    }
+    let mut out: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+    for &(a, b) in &edges {
+        let pa = verts[a as usize];
+        let pb = verts[b as usize];
+        let ab = sub(pb, pa);
+        let len2 = dot(ab, ab);
+        if len2 <= 0.0 || len2.is_nan() {
+            continue;
+        }
+        let mut mn = [0i64; 3];
+        let mut mx = [0i64; 3];
+        let mut cells: i64 = 1;
+        for k in 0..3 {
+            mn[k] = ((pa[k].min(pb[k]) - tol) / cell).floor() as i64;
+            mx[k] = ((pa[k].max(pb[k]) + tol) / cell).floor() as i64;
+            cells = cells.saturating_mul(mx[k] - mn[k] + 1);
+        }
+        let mut cand: Vec<u32> = Vec::new();
+        if cells > 8192 {
+            cand.extend(0..verts.len() as u32);
+        } else {
+            for cx in mn[0]..=mx[0] {
+                for cy in mn[1]..=mx[1] {
+                    for cz in mn[2]..=mx[2] {
+                        if let Some(vs) = grid.get(&(cx, cy, cz)) {
+                            cand.extend_from_slice(vs);
+                        }
+                    }
+                }
+            }
+        }
+        let mut hits: Vec<(f64, u32)> = Vec::new();
+        for vi in cand {
+            if vi == a || vi == b {
+                continue;
+            }
+            let p = verts[vi as usize];
+            // Cheap reject: outside the edge's
+            // tolerance-expanded bounding box.
+            let mut inside = true;
+            for k in 0..3 {
+                let (mn_k, mx_k) = if pa[k] <= pb[k] {
+                    (pa[k], pb[k])
+                } else {
+                    (pb[k], pa[k])
+                };
+                if p[k] < mn_k - tol || p[k] > mx_k + tol {
+                    inside = false;
+                    break;
+                }
+            }
+            if !inside {
+                continue;
+            }
+            let t = dot(sub(p, pa), ab) / len2;
+            if t <= 1e-9 || t >= 1.0 - 1e-9 {
+                continue;
+            }
+            let closest = [pa[0] + ab[0] * t, pa[1] + ab[1] * t, pa[2] + ab[2] * t];
+            if norm(sub(p, closest)) < tol {
+                hits.push((t, vi));
+            }
+        }
+        if !hits.is_empty() {
+            hits.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+            hits.dedup_by(|x, y| x.1 == y.1);
+            out.insert((a, b), hits.into_iter().map(|h| h.1).collect());
+        }
+    }
+    out
+}
+
+/// Apply per-edge split sets to every face: a face whose edge
+/// `(x, y)` carries split vertices `v1..vk` (in `x`-to-`y`
+/// order) is replaced by the chain of triangles
+/// `(x, v1, w), (v1, v2, w), ..., (vk, y, w)`, where `w` is
+/// the face's third vertex — the fan the single-vertex split
+/// produced, generalised to the whole chain at once. A split
+/// vertex equal to the face's own third vertex is skipped for
+/// that face (it is that face's corner, not a foreign vertex;
+/// the degenerate configuration is left for the gate).
+fn apply_edge_splits(faces: Vec<Face>, splits: &BTreeMap<(u32, u32), Vec<u32>>) -> Vec<Face> {
+    let mut out: Vec<Face> = Vec::with_capacity(faces.len() + splits.len());
+    for f in &faces {
+        let mut tris: Vec<[u32; 3]> = vec![f.verts];
+        for e in 0..3 {
+            let (x, y) = (f.verts[e], f.verts[(e + 1) % 3]);
+            let key = if x < y { (x, y) } else { (y, x) };
+            let Some(vs) = splits.get(&key) else {
+                continue;
+            };
+            // `vs` is sorted from the key's first endpoint;
+            // re-orient it along this face's direction.
+            let ordered: Vec<u32> = if x < y {
+                vs.clone()
+            } else {
+                vs.iter().rev().copied().collect()
+            };
+            let mut next: Vec<[u32; 3]> = Vec::with_capacity(tris.len() + ordered.len());
+            for t in tris {
+                let Some(i) = (0..3).find(|&i| t[i] == x && t[(i + 1) % 3] == y) else {
+                    next.push(t);
+                    continue;
+                };
+                let w = t[(i + 2) % 3];
+                let usable: Vec<u32> = ordered
+                    .iter()
+                    .copied()
+                    .filter(|&v| v != w && v != x && v != y)
+                    .collect();
+                if usable.is_empty() {
+                    next.push(t);
+                    continue;
+                }
+                let mut prev = x;
+                for v in usable {
+                    next.push([prev, v, w]);
+                    prev = v;
+                }
+                next.push([prev, y, w]);
+            }
+            tris = next;
+        }
+        for t in tris {
+            let mut nf = Face::new(t);
+            nf.tags.clone_from(&f.tags);
+            nf.mat = f.mat;
+            out.push(nf);
+        }
+    }
+    out
+}
+
+/// How many undirected edges of `faces` are not shared by
+/// exactly two faces — the resolver's own progress measure,
+/// mirroring the edge-pairing half of [`check_invariants`].
+fn count_open_edges(faces: &[Face]) -> usize {
+    open_edge_set(faces).len()
+}
+
+/// The set of undirected edges of `faces` not shared by
+/// exactly two faces.
+fn open_edge_set(faces: &[Face]) -> BTreeSet<(u32, u32)> {
+    let mut counts: BTreeMap<(u32, u32), usize> = BTreeMap::new();
+    for f in faces {
+        for e in 0..3 {
+            let (a, b) = (f.verts[e], f.verts[(e + 1) % 3]);
+            let key = if a < b { (a, b) } else { (b, a) };
+            *counts.entry(key).or_insert(0) += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .filter(|(_, c)| *c != 2)
+        .map(|(k, _)| k)
+        .collect()
 }
 
 /// Fan-triangulate the kept fragments, weld their vertices on
@@ -678,31 +915,40 @@ fn assemble(polys: Vec<Polygon>, materials: Vec<Material>, op_name: &str) -> Res
     Ok(mesh)
 }
 
-/// Whether any face of `a` is coplanar with, oriented the
-/// same way as, and overlapping a face of `b`.
+/// Whether the two solids coincide: every face of `a` is
+/// fully covered by coincident overlapping faces of `b`, and
+/// every face of `b` is fully covered by coincident
+/// overlapping faces of `a`.
 ///
-/// This is the coincident-face ambiguity of the module docs,
-/// and it is worse than the docs' duplicate-face failure mode:
+/// This is the coincident-solid ambiguity of the module docs:
 /// for the difference of a solid with an identical copy, the
 /// outside clip keeps every face (each is coplanar-front at
 /// its own node, whose front subtree is empty) while the
 /// inside clip against the inverted tree drops every face
 /// (coplanar-back at the swapped childless side), so assembly
-/// returns the left solid untouched and invariant-clean — a
-/// silently wrong success. Detecting the configuration and
-/// refusing by name is the only honest outcome a
-/// plane-classification scheme can give. Opposite-orientation
-/// coincident faces (two solids merely touching face to face)
-/// are *not* ambiguous in this scheme — the back-side
-/// classification resolves them — and are not flagged.
+/// would return the left solid untouched and invariant-clean
+/// — a silently wrong success. Detecting the configuration
+/// and refusing by name is the only honest outcome a
+/// plane-classification scheme can give. *Partial* coincidence
+/// (a cutter face flush with part of a target face) is not
+/// flagged: coverage is measured per face, so a face counts
+/// only when coincident partners cover its whole area.
+///
+/// Opposite-orientation coincident faces (two solids merely
+/// touching face to face) are *not* ambiguous in this scheme
+/// — the back-side classification resolves them — and never
+/// count as coverage.
 ///
 /// Faces are bucketed by dominant normal axis, orientation and
 /// quantised plane offset so the pairwise overlap test only
-/// runs for candidate pairs; the overlap itself is the area of
+/// runs for candidate pairs; a pair's overlap is the area of
 /// the two triangles' intersection in their common plane,
 /// computed by Sutherland–Hodgman clipping in the projection
-/// that drops the dominant axis.
-fn has_coincident_overlap(a: &[Polygon], b: &[Polygon], diag: f64) -> bool {
+/// that drops the dominant axis. Faces of one closed solid
+/// that share a plane and orientation are interior-disjoint,
+/// so a face's coverage is the sum of its pairwise overlaps,
+/// compared against its own (projected) area.
+fn fully_coincident(a: &[Polygon], b: &[Polygon], diag: f64) -> bool {
     // Plane-offset bucket width and distance tolerance: the
     // weld grid's scale, far above split-interpolation error
     // and far below any feature the weld grid can represent.
@@ -721,12 +967,38 @@ fn has_coincident_overlap(a: &[Polygon], b: &[Polygon], diag: f64) -> bool {
         let sign: i8 = if n[axis] >= 0.0 { 1 } else { -1 };
         (axis, sign, (p.plane.d / width).floor() as i64)
     };
+    // Projected area of one face in its dominant-axis
+    // projection. Coverage and face area are compared in the
+    // same projection, so the projection's foreshortening
+    // factor cancels.
+    let proj_area = |p: &Polygon, axis: usize| -> f64 {
+        let (u, v) = match axis {
+            0 => (1, 2),
+            1 => (0, 2),
+            _ => (0, 1),
+        };
+        let t = [
+            [p.points[0][u], p.points[0][v]],
+            [p.points[1][u], p.points[1][v]],
+            [p.points[2][u], p.points[2][v]],
+        ];
+        0.5 * ((t[0][0] * t[1][1] - t[1][0] * t[0][1])
+            + (t[1][0] * t[2][1] - t[2][0] * t[1][1])
+            + (t[2][0] * t[0][1] - t[0][0] * t[2][1]))
+            .abs()
+    };
+    let covered = |sum: f64, area: f64| -> bool {
+        // Fully covered, allowing interpolation-scale slack.
+        sum + area_tol >= area * (1.0 - 1e-9)
+    };
     let mut buckets: BTreeMap<(usize, i8, i64), Vec<usize>> = BTreeMap::new();
     for (i, p) in b.iter().enumerate() {
         buckets.entry(bucket_of(p)).or_default().push(i);
     }
-    for pa in a {
+    let mut covered_b: Vec<f64> = vec![0.0; b.len()];
+    for pa in a.iter() {
         let (axis, sign, cell) = bucket_of(pa);
+        let mut sum = 0.0;
         for dc in -1..=1i64 {
             let Some(idxs) = buckets.get(&(axis, sign, cell + dc)) else {
                 continue;
@@ -743,13 +1015,24 @@ fn has_coincident_overlap(a: &[Polygon], b: &[Polygon], diag: f64) -> bool {
                 if (pa.plane.d - pb.plane.d).abs() > tol_d {
                     continue;
                 }
-                if triangles_overlap_in_plane(pa, pb, axis) > area_tol {
-                    return true;
+                let overlap = triangles_overlap_in_plane(pa, pb, axis);
+                if overlap > 0.0 {
+                    sum += overlap;
+                    covered_b[j] += overlap;
                 }
             }
         }
+        if !covered(sum, proj_area(pa, axis)) {
+            return false;
+        }
     }
-    false
+    for (j, pb) in b.iter().enumerate() {
+        let (axis, _, _) = bucket_of(pb);
+        if !covered(covered_b[j], proj_area(pb, axis)) {
+            return false;
+        }
+    }
+    true
 }
 
 /// The area of the intersection of two coplanar triangles,
@@ -839,8 +1122,8 @@ fn triangles_overlap_in_plane(a: &Polygon, b: &Polygon, axis: usize) -> f64 {
 /// Refuses by name on: an input over the per-side face budget,
 /// an empty input, non-finite coordinates, a degenerate input
 /// face, an out-of-range vertex or material reference,
-/// coincident overlapping faces between the inputs (see the
-/// module docs), a working set over budget, an empty result,
+/// a difference of coincident solids (see the module docs),
+/// a working set over budget, an empty result,
 /// or a result that fails [`check_invariants`].
 pub fn boolean(a: &Mesh, b: &Mesh, op: BoolOp) -> Result<Mesh, OpError> {
     let op_name = op.name();
@@ -897,11 +1180,12 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: BoolOp) -> Result<Mesh, OpError> {
     let a_polys = mesh_polygons(a, &remap_a, op_name)?;
     let b_polys = mesh_polygons(b, &remap_b, op_name)?;
 
-    if has_coincident_overlap(&a_polys, &b_polys, diag) {
+    if op == BoolOp::Difference && fully_coincident(&a_polys, &b_polys, diag) {
         return Err(OpError::Refused(format!(
-            "boolean {op_name}: inputs have coincident overlapping faces \
-             (coplanar, same orientation), which plane classification \
-             cannot resolve; perturb one input to remove the coincidence"
+            "boolean {op_name}: inputs are coincident solids (every face \
+             of each is covered by a coincident face of the other), which \
+             plane classification cannot resolve; perturb one input to \
+             remove the coincidence"
         )));
     }
 
@@ -915,15 +1199,15 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: BoolOp) -> Result<Mesh, OpError> {
     // tree keeps inside fragments.
     let out: Vec<Polygon> = match op {
         BoolOp::Union => {
-            let mut out = tree_b.clip_polygons(&a_polys, eps);
-            out.extend(tree_a.clip_polygons(&b_polys, eps));
+            let mut out = tree_b.clip_polygons(&a_polys, eps, true);
+            out.extend(tree_a.clip_polygons(&b_polys, eps, false));
             out
         }
         BoolOp::Difference => {
-            let mut out = tree_b.clip_polygons(&a_polys, eps);
+            let mut out = tree_b.clip_polygons(&a_polys, eps, true);
             let mut inv_a = tree_a.clone();
             inv_a.invert();
-            let mut inner = inv_a.clip_polygons(&b_polys, eps);
+            let mut inner = inv_a.clip_polygons(&b_polys, eps, true);
             // B's surface inside A bounds the removed volume;
             // flipped, it faces into that volume and closes
             // the result.
@@ -936,10 +1220,10 @@ pub fn boolean(a: &Mesh, b: &Mesh, op: BoolOp) -> Result<Mesh, OpError> {
         BoolOp::Intersection => {
             let mut inv_b = tree_b.clone();
             inv_b.invert();
-            let mut out = inv_b.clip_polygons(&a_polys, eps);
+            let mut out = inv_b.clip_polygons(&a_polys, eps, true);
             let mut inv_a = tree_a.clone();
             inv_a.invert();
-            out.extend(inv_a.clip_polygons(&b_polys, eps));
+            out.extend(inv_a.clip_polygons(&b_polys, eps, true));
             out
         }
     };

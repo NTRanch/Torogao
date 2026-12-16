@@ -1,0 +1,1 @@
+part = box(0.1, 0.06, 0.04) | bevel(all, 0.004, segs=2) | shell(0.003) | cut(cyl(0.01, 0.12))

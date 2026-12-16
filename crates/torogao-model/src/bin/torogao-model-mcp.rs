@@ -15,9 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{
-    CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig,
-};
+use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::schemars;
 use rmcp::transport::stdio;
 use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt, tool, tool_handler, tool_router};
@@ -144,8 +142,10 @@ fn write_export(
     format: &str,
     path: &str,
 ) -> Result<(), String> {
-    let refs: Vec<(&str, &Mesh)> =
-        parts.iter().map(|(n, m)| (n.as_str(), m.as_ref())).collect();
+    let refs: Vec<(&str, &Mesh)> = parts
+        .iter()
+        .map(|(n, m)| (n.as_str(), m.as_ref()))
+        .collect();
     let unit = unit_from(session.unit_symbol())
         .ok_or_else(|| format!("unknown session unit '{}'", session.unit_symbol()))?;
     let bytes: Vec<u8> = match format {
@@ -154,8 +154,8 @@ fn write_export(
                 write_stl(refs[0].1)
             } else {
                 let meshes: Vec<Mesh> = parts.iter().map(|(_, m)| (**m).clone()).collect();
-                let merged = ops::merge(&meshes)
-                    .map_err(|e| format!("merging parts for STL: {e}"))?;
+                let merged =
+                    ops::merge(&meshes).map_err(|e| format!("merging parts for STL: {e}"))?;
                 write_stl(&merged)
             }
         }
@@ -173,8 +173,10 @@ fn write_export(
 }
 
 fn write_render(parts: &[(String, Arc<Mesh>)], path: &str) -> Result<(), String> {
-    let refs: Vec<(&str, &Mesh)> =
-        parts.iter().map(|(n, m)| (n.as_str(), m.as_ref())).collect();
+    let refs: Vec<(&str, &Mesh)> = parts
+        .iter()
+        .map(|(n, m)| (n.as_str(), m.as_ref()))
+        .collect();
     let png = render_views(&refs, View::Quad, 512);
     std::fs::write(path, png).map_err(|e| format!("writing {path}: {e}"))
 }
@@ -205,16 +207,26 @@ impl ModelServer {
         let last = report.bound.last().map(|s| s.as_str());
         if let Some(path) = &args.export_path {
             let format = format_of(args.export_format.as_deref(), path);
-            match collect_parts(&session, args.scene.unwrap_or(false), args.part.as_deref(), last)
-                .and_then(|parts| write_export(&session, &parts, &format, path))
+            match collect_parts(
+                &session,
+                args.scene.unwrap_or(false),
+                args.part.as_deref(),
+                last,
+            )
+            .and_then(|parts| write_export(&session, &parts, &format, path))
             {
                 Ok(()) => text.push_str(&format!("\nexported: {path} ({format})")),
                 Err(e) => return err_result(format!("ERR: {e}")),
             }
         }
         if let Some(path) = &args.render_path {
-            match collect_parts(&session, args.scene.unwrap_or(false), args.part.as_deref(), last)
-                .and_then(|parts| write_render(&parts, path))
+            match collect_parts(
+                &session,
+                args.scene.unwrap_or(false),
+                args.part.as_deref(),
+                last,
+            )
+            .and_then(|parts| write_render(&parts, path))
             {
                 Ok(()) => text.push_str(&format!("\nrendered: {path}")),
                 Err(e) => return err_result(format!("ERR: {e}")),
@@ -245,10 +257,7 @@ impl ModelServer {
     #[tool(
         description = "Session transactions: action checkpoint|rollback|undo|redo, with tag for checkpoint/rollback (default \"default\")."
     )]
-    async fn tx(
-        &self,
-        Parameters(args): Parameters<TxArgs>,
-    ) -> Result<CallToolResult, McpError> {
+    async fn tx(&self, Parameters(args): Parameters<TxArgs>) -> Result<CallToolResult, McpError> {
         let mut session = self.lock();
         let tag = args.tag.as_deref().unwrap_or("default");
         match args.action.as_str() {
@@ -277,8 +286,13 @@ impl ModelServer {
     ) -> Result<CallToolResult, McpError> {
         let session = self.lock();
         let format = format_of(args.format.as_deref(), &args.path);
-        match collect_parts(&session, args.scene.unwrap_or(false), args.part.as_deref(), None)
-            .and_then(|parts| write_export(&session, &parts, &format, &args.path))
+        match collect_parts(
+            &session,
+            args.scene.unwrap_or(false),
+            args.part.as_deref(),
+            None,
+        )
+        .and_then(|parts| write_export(&session, &parts, &format, &args.path))
         {
             Ok(()) => ok(format!("exported: {} ({format})", args.path)),
             Err(e) => err_result(format!("ERR: {e}")),
@@ -289,8 +303,7 @@ impl ModelServer {
 #[tool_handler]
 impl ServerHandler for ModelServer {
     fn get_info(&self) -> ServerConfig {
-        let mut config =
-            ServerConfig::new(ServerCapabilities::builder().enable_tools().build());
+        let mut config = ServerConfig::new(ServerCapabilities::builder().enable_tools().build());
         config.server_info = Implementation::new("torogao-model", env!("CARGO_PKG_VERSION"));
         config
     }
@@ -298,13 +311,27 @@ impl ServerHandler for ModelServer {
 
 fn spec_topic(name: &str) -> Option<String> {
     let text = match name {
-        "primitives" => "box(sx,sy,sz) cyl(r,h,segs=32,axis=\"z\") cone(r0,r1,h) sphere(r,segs=32,rings=) icosphere(r,subdiv=1) torus(R,r,segs=32,rings=) pipe(ro,ri,h) revolve(profile,segs=32) extrude2d(poly,z0,z1,holes=) loft(sections,segs=24,exact=false) tube(path,r=0.08,segs=16) arc_tube(center=,rx=,rz=,start=-90,end=90,r=0.08,segs=32) sweep(profile,path,scale_end=1,twist=0,closed=false) load(path). All accept at= (centre point or list of points, 512 max) and z0= (base height). bezier(points,segs=24)/nurbs(points,degree=3,segs=32,weights=) return paths.",
-        "ops" => "Stages: move rot scale mirror align align_z0 on(base,gap=0) add(tool,at=) cut(tool,at=) intersect(tool) bevel(edges,w,segs=1) shell(t,open_top=true) subsurf(levels=1) extrude(faces,d) inset(faces,amt,depth=0) mat(name,color=,metallic=,roughness=,emissive=,emissive_strength=,double_sided=,faces=) color(r,g,b[,a]) array(n,step=)/pattern_linear radial(n,r=,axis=)/pattern_radial tag(name) section(z). Tool args: mesh, call, or bare part name.",
-        "selectors" => "Edge selectors: vertical horizontal top_rim bottom_rim outer_rim boundary sharp sharp:<deg> all. Face selectors: top bottom front back left right sides all tagged:<name>. Strings or bare identifiers in selector position.",
-        "math" => "+ - * / // % floor semantics; string+ joins; list+list concatenates; sqrt sin cos tan asin acos atan atan2 abs deg rad floor ceil round min max clamp pow len sum pi; rand(i, seed=0) SplitMix64 over IEEE-754 bits, [0,1); range(a[,b[,step]]) 512 max; comprehensions [e for x in xs]; macros def name(p, q=d) = expr.",
-        "units" => "units(\"m\"|\"cm\"|\"mm\"|\"um\"|\"in\"|\"ft\"), default m. GLB scales to meters; 3MF/STEP declare; STL/OBJ raw.",
-        "formats" => "Export stl obj glb 3mf step; import via load(): obj stl glb. Render: software PNG quad/front/back/right/left/top/iso (CLI).",
-        "remainder" => "Not in subset: gear/thread/text3d, compact dialect, group()/pivot()/smooth()/flat(), deform/uv/decimate/remesh topics, SVG blueprint, .blend bridge, GLB textures/skin/animation, analytic STEP.",
+        "primitives" => {
+            "box(sx,sy,sz) cyl(r,h,segs=32,axis=\"z\") cone(r0,r1,h) sphere(r,segs=32,rings=) icosphere(r,subdiv=1) torus(R,r,segs=32,rings=) pipe(ro,ri,h) revolve(profile,segs=32) extrude2d(poly,z0,z1,holes=) loft(sections,segs=24,exact=false) tube(path,r=0.08,segs=16) arc_tube(center=,rx=,rz=,start=-90,end=90,r=0.08,segs=32) sweep(profile,path,scale_end=1,twist=0,closed=false) load(path). All accept at= (centre point or list of points, 512 max) and z0= (base height). bezier(points,segs=24)/nurbs(points,degree=3,segs=32,weights=) return paths."
+        }
+        "ops" => {
+            "Stages: move rot scale mirror align align_z0 on(base,gap=0) add(tool,at=) cut(tool,at=) intersect(tool) bevel(edges,w,segs=1) shell(t,open_top=true) subsurf(levels=1) extrude(faces,d) inset(faces,amt,depth=0) mat(name,color=,metallic=,roughness=,emissive=,emissive_strength=,double_sided=,faces=) color(r,g,b[,a]) array(n,step=)/pattern_linear radial(n,r=,axis=)/pattern_radial tag(name) section(z). Tool args: mesh, call, or bare part name."
+        }
+        "selectors" => {
+            "Edge selectors: vertical horizontal top_rim bottom_rim outer_rim boundary sharp sharp:<deg> all. Face selectors: top bottom front back left right sides all tagged:<name>. Strings or bare identifiers in selector position."
+        }
+        "math" => {
+            "+ - * / // % floor semantics; string+ joins; list+list concatenates; sqrt sin cos tan asin acos atan atan2 abs deg rad floor ceil round min max clamp pow len sum pi; rand(i, seed=0) SplitMix64 over IEEE-754 bits, [0,1); range(a[,b[,step]]) 512 max; comprehensions [e for x in xs]; macros def name(p, q=d) = expr."
+        }
+        "units" => {
+            "units(\"m\"|\"cm\"|\"mm\"|\"um\"|\"in\"|\"ft\"), default m. GLB scales to meters; 3MF/STEP declare; STL/OBJ raw."
+        }
+        "formats" => {
+            "Export stl obj glb 3mf step; import via load(): obj stl glb. Render: software PNG quad/front/back/right/left/top/iso (CLI)."
+        }
+        "remainder" => {
+            "Not in subset: gear/thread/text3d, compact dialect, group()/pivot()/smooth()/flat(), deform/uv/decimate/remesh topics, SVG blueprint, .blend bridge, GLB textures/skin/animation, analytic STEP."
+        }
         _ => return None,
     };
     Some(text.to_string())

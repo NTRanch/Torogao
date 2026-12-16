@@ -142,15 +142,18 @@ fn view_of(name: &str) -> Result<View, (u8, String)> {
 /// The parts an export or render acts on: all parts with
 /// `--scene`, else one part (the named one, else the last one
 /// the script bound, else the only part).
+/// Named parts with their meshes, in document order.
+type Parts = Vec<(String, Arc<Mesh>)>;
+
 fn collect_parts(
     session: &Session,
     scene: bool,
     part: Option<&str>,
     last_bound: Option<&str>,
-) -> Result<Vec<(String, Arc<Mesh>)>, (u8, String)> {
+) -> Result<Parts, (u8, String)> {
     let doc = session.document();
     if scene {
-        let parts: Vec<(String, Arc<Mesh>)> = doc
+        let parts: Parts = doc
             .part_names()
             .filter_map(|name| doc.part(name).map(|m| (name.to_string(), m)))
             .collect();
