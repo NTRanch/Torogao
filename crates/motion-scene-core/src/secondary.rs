@@ -34,12 +34,14 @@
 //!
 //! A fragment with authored values but no named conversion
 //! **refuses to evaluate** ([`TG_SECM_CONVERSION_REQUIRED`]). The
-//! conversion registry in this rung resolves only
-//! [`CONVERSION_DIRECT`] (author ω/ζ outright); `magica-v1` and
-//! `dynamicbone-v1` are *known* ids whose conversions are rung R2
-//! — a fragment naming one validates, and refuses at solve time
-//! ([`TG_SECM_CONVERSION_UNAVAILABLE`]) rather than silently
-//! inventing a mapping.
+//! conversion registry resolves [`CONVERSION_DIRECT`] (author
+//! ω/ζ outright) and, since rung R2, `magica-v1` and
+//! `dynamicbone-v1` — their mappings live in
+//! [`super::secondary_convert`] and derive the solver block at
+//! solve time. A future conversion id this spec revision names
+//! but no build registers yet would validate and refuse at solve
+//! time ([`TG_SECM_CONVERSION_UNAVAILABLE`]) rather than
+//! silently inventing a mapping; no current id resolves there.
 //!
 //! ## Reserved forms
 //!
@@ -68,9 +70,13 @@ pub const SECONDARY_FORMAT: &str = "torogao-secondary-motion/1";
 /// parameters (ω/ζ/weights) outright; any authored block present
 /// alongside is documentary and does not drive evaluation.
 pub const CONVERSION_DIRECT: &str = "direct";
-/// Known conversion id whose mapping is rung R2 (not registered).
+/// Registered conversion (rung R2): MagicaCloth authored
+/// values → solver parameters. The mapping and its evidence
+/// live in [`super::secondary_convert`].
 pub const CONVERSION_MAGICA_V1: &str = "magica-v1";
-/// Known conversion id whose mapping is rung R2 (not registered).
+/// Registered conversion (rung R2): DynamicBone authored
+/// values → solver parameters. The mapping and its evidence
+/// live in [`super::secondary_convert`].
 pub const CONVERSION_DYNAMICBONE_V1: &str = "dynamicbone-v1";
 
 /// Solver profile ids known to this spec revision.
@@ -94,7 +100,9 @@ pub const TG_SECM_CONVERSION_REQUIRED: &str = "TG-SECM-010";
 /// knows at all.
 pub const TG_SECM_CONVERSION_UNKNOWN: &str = "TG-SECM-011";
 /// The named conversion is known but not registered in this
-/// build (magica-v1 / dynamicbone-v1 before rung R2).
+/// build. Reserved for future conversion ids: since rung R2
+/// every id this spec revision names is registered, so no
+/// current id resolves here.
 pub const TG_SECM_CONVERSION_UNAVAILABLE: &str = "TG-SECM-012";
 /// A chain carries no usable parameters: no solver block, and no
 /// authored block a registered conversion could consume.
@@ -153,10 +161,20 @@ fn fail<T>(code: &'static str, message: impl Into<String>) -> SecResult<T> {
 /// Resolution of a conversion id against the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConversionResolution {
-    /// Registered in this build (only `direct` at rung R0/R1).
+    /// Registered in this build: the author writes solver
+    /// parameters outright.
     Direct,
+    /// Registered in this build (rung R2): the `magica-v1`
+    /// conversion in [`super::secondary_convert`].
+    MagicaV1,
+    /// Registered in this build (rung R2): the `dynamicbone-v1`
+    /// conversion in [`super::secondary_convert`].
+    DynamicBoneV1,
     /// A conversion id the spec names but this build does not
-    /// register (rung R2 territory).
+    /// register. No current id resolves here; the arm exists so
+    /// a future named conversion refuses honestly
+    /// ([`TG_SECM_CONVERSION_UNAVAILABLE`]) instead of being
+    /// invented at solve time.
     KnownUnavailable,
     /// Not a conversion id this spec revision knows.
     Unknown,
@@ -168,14 +186,19 @@ pub enum ConversionResolution {
 pub fn resolve_conversion(id: &str) -> ConversionResolution {
     match id {
         CONVERSION_DIRECT => ConversionResolution::Direct,
-        CONVERSION_MAGICA_V1 | CONVERSION_DYNAMICBONE_V1 => ConversionResolution::KnownUnavailable,
+        CONVERSION_MAGICA_V1 => ConversionResolution::MagicaV1,
+        CONVERSION_DYNAMICBONE_V1 => ConversionResolution::DynamicBoneV1,
         _ => ConversionResolution::Unknown,
     }
 }
 
 /// The conversions registered in this build.
-pub fn registered_conversions() -> [&'static str; 1] {
-    [CONVERSION_DIRECT]
+pub fn registered_conversions() -> [&'static str; 3] {
+    [
+        CONVERSION_DIRECT,
+        CONVERSION_MAGICA_V1,
+        CONVERSION_DYNAMICBONE_V1,
+    ]
 }
 
 /// The solver profile version this build knows for `id`, if the
@@ -836,6 +859,43 @@ fn validate_chain(
             "chain {:?}: authored values are documentary under conversion `direct`; the solver block drives evaluation",
             chain.name
         ));
+    }
+    // Rung R2 conversion notices: what the named conversion does
+    // not carry. Warnings, never refusals — the values still
+    // convert (see `secondary_convert` for the dispositions and
+    // their evidence).
+    match (f.conversion.as_deref(), &chain.authored) {
+        (Some(CONVERSION_MAGICA_V1), Some(AuthoredBlock::Magica(m))) => {
+            if let Some(w) = &m.wind
+                && w.influence > 0.0
+            {
+                warnings.push(format!(
+                    "chain {:?}: magica-v1 does not convert the authored wind block (influence {}): no wind source exists in the read population (D7 — MagicaWindZone not found); author wind as a solver block under `direct` where a scene establishes one",
+                    chain.name, w.influence
+                ));
+            }
+            if m.angle_restoration.is_some() || m.angle_limit.is_some() {
+                warnings.push(format!(
+                    "chain {:?}: magica-v1 does not convert angle restoration/limit: the R1 solver profiles carry no angle constraint (chain3d territory, rung R3)",
+                    chain.name
+                ));
+            }
+            if m.spring.is_some() {
+                warnings.push(format!(
+                    "chain {:?}: magica-v1 does not convert the spring constraint's limit/ratio/noise: no estate read establishes the limit's semantics, and the motion guard is the separate motion_max_distance field",
+                    chain.name
+                ));
+            }
+        }
+        (Some(CONVERSION_DYNAMICBONE_V1), Some(AuthoredBlock::DynamicBone(d)))
+            if d.inert != 0.0 =>
+        {
+            warnings.push(format!(
+                "chain {:?}: dynamicbone-v1 does not convert inert ({}): Phase 08's admitted fits are reproduced by the inert-free equivalence (group g5 carries inert 0.339); root coupling in the estate solvers is structural",
+                chain.name, d.inert
+            ));
+        }
+        _ => {}
     }
     for col in &chain.colliders {
         validate_collider(&chain.name, col)?;

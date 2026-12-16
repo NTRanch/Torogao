@@ -51,6 +51,8 @@
 //!   core. Different input form, different layer; neither
 //!   supersedes the other.
 
+use std::borrow::Cow;
+
 use super::secondary::{
     Chain, ConversionResolution, InitialState, LoopMode, PROFILE_OSC1D, PROFILE_STRAND2D, SecError,
     SecResult, SecondaryFragment, SolverBlock, TG_SECM_CONVERSION_REQUIRED,
@@ -63,16 +65,20 @@ use super::secondary::{
 ///
 /// - authored values + no named conversion → refuse
 ///   ([`TG_SECM_CONVERSION_REQUIRED`]);
+/// - authored values + a registered conversion (`magica-v1`,
+///   `dynamicbone-v1`) → the conversion derives the block
+///   ([`super::secondary_convert`]); the derived block is owned,
+///   hence the `Cow`;
 /// - authored values + a known-but-unregistered conversion →
-///   refuse ([`TG_SECM_CONVERSION_UNAVAILABLE`]) — the mapping
-///   is rung R2 and is never invented here;
+///   refuse ([`TG_SECM_CONVERSION_UNAVAILABLE`]) — a mapping is
+///   never invented here (no current id resolves there);
 /// - a solver block under `direct` (or with no authored block)
 ///   → the solver block drives;
 /// - neither block → refuse ([`TG_SECM_NO_PARAMS`]).
 pub fn effective_solver_params<'a>(
     fragment: &SecondaryFragment,
     chain: &'a Chain,
-) -> SecResult<&'a SolverBlock> {
+) -> SecResult<Cow<'a, SolverBlock>> {
     if chain.authored.is_some() {
         match fragment.conversion.as_deref() {
             None => {
@@ -86,11 +92,16 @@ pub fn effective_solver_params<'a>(
             }
             Some(id) => match super::secondary::resolve_conversion(id) {
                 ConversionResolution::Direct => {}
+                ConversionResolution::MagicaV1 | ConversionResolution::DynamicBoneV1 => {
+                    if let Some(block) = super::secondary_convert::convert_chain(fragment, chain)? {
+                        return Ok(Cow::Owned(block));
+                    }
+                }
                 ConversionResolution::KnownUnavailable => {
                     return Err(SecError::new(
                         TG_SECM_CONVERSION_UNAVAILABLE,
                         format!(
-                            "chain {:?}: conversion {id:?} is named but not registered in this build (rung R2)",
+                            "chain {:?}: conversion {id:?} is named but not registered in this build",
                             chain.name
                         ),
                     ));
@@ -104,7 +115,7 @@ pub fn effective_solver_params<'a>(
             },
         }
     }
-    chain.solver.as_ref().ok_or_else(|| {
+    chain.solver.as_ref().map(Cow::Borrowed).ok_or_else(|| {
         SecError::new(
             TG_SECM_NO_PARAMS,
             format!(
@@ -569,7 +580,7 @@ pub fn evaluate_strand2d_chain(
         strand2d_step(
             &mut state,
             chain,
-            params,
+            &params,
             root,
             prev_root,
             fragment.frame_dt(),
