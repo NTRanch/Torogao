@@ -40,14 +40,61 @@ physical constants. A chain stores both layers:
 - `solver` — derived physical parameters (ω rad/s, ζ, gravity,
   wind, constraint weights, friction, motion guard).
 
-`conversion` names the versioned conversion that produced the
+`conversion` names the versioned conversion that produces the
 solver layer from the authored layer. It is spec data. The
-registry in this build resolves only `direct` (author ω/ζ
-outright). `magica-v1` / `dynamicbone-v1` are known ids whose
-conversions are rung R2: a fragment naming one validates and
-refuses at evaluation (`TG-SECM-012`) rather than inventing a
-mapping. A fragment with authored values and **no** named
-conversion refuses at validation (`TG-SECM-010`).
+registry resolves `direct` (author ω/ζ outright) and, since
+rung R2, `magica-v1` and `dynamicbone-v1` (below). A fragment
+with authored values and **no** named conversion refuses at
+validation (`TG-SECM-010`); an unknown conversion id refuses
+(`TG-SECM-011`); `TG-SECM-012` is reserved for a future named
+conversion no build registers yet.
+
+## The R2 conversions (`secondary_convert`)
+
+Both conversions share one core, the **discrete-oscillator
+equivalence**. The production per-tick form (Phase 08's
+validated synthetic single-particle model) is
+`x' = (1 − e)·(x + (1 − d)·(x − x_prev))` with retention loss
+`d` (either family's damping) and restoring scale `e`
+(DynamicBone elasticity; MagicaCloth springPower — a
+normalised force scale in the same slot). The continuous
+oscillator equivalent to the recurrence's poles is the
+conversion: complex poles give ω = √(α² + ω_d²), ζ = α/ω with
+α = −fs·½·ln((1−e)(1−d)); real poles give the dominant-pole
+rate ω = −fs·ln λ₊, ζ = 1. It reproduces Phase 08's admitted
+single-particle fits (6/6 groups) to machine precision —
+including g5, whose inert 0.339 does not enter (ω, ζ). Curves
+convert pointwise at the union of the input curves' key
+depths. Refusals (all `TG-SECM-003` unless noted): restoring
+scale ≤ 0 (unit pole, no finite ω), a non-positive tick rate,
+values outside the equivalence's domain, a stiffness guard
+bound that is not positive, a stored solver block carried
+alongside authored values under a deriving conversion
+(`TG-SECM-002`), and the other family's authored block under
+this conversion's id (`TG-SECM-013`).
+
+- `magica-v1` — tick rate = the fragment's `frame_rate_hz`
+  (the population's updateMode 10 is not decoded by any estate
+  read). gravity = gravity_scale × 9.81 × gravity_direction;
+  distance_weight = max(compression, stretch), else 1;
+  bending_weight = the bending_stiffness curve's maximum,
+  else 0; motion guard = the authored motion_max_distance.
+  Not converted (validation warns): the wind block (no wind
+  source in the read population), angle restoration/limit
+  (no angle constraint in the R1 profiles), and the spring
+  tuple's limit/ratio/noise (limit semantics unestablished).
+  Friction is 0 (the authored schema carries no friction
+  field).
+- `dynamicbone-v1` — tick rate = the component's
+  update_rate_hz (60 Hz on all 91 census rows). The stiffness
+  curve becomes the motion guard: the tightest per-node bound
+  2·(1 − stiffness(depth))·segment length (Phase 08's clamp
+  form, measured from the animated pose). gravity 0, no wind,
+  friction 0 (Phase 08's fitted model carries them zero or
+  absent), distance_weight 1 (its exact length hold),
+  bending_weight 0 (no bending term in its constraint set).
+  inert is not converted (validation warns when non-zero):
+  root coupling in the estate solvers is structural.
 
 ## Chains
 
