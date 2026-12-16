@@ -1,0 +1,1214 @@
+//! Mesh operations: pure functions from mesh values to new
+//! mesh values (clean-room formulations of the documented
+//! Sculta operator set).
+//!
+//! Every operation returns `Result<Mesh, OpError>` and
+//! refuses by name on bad input — an empty merge, an
+//! out-of-range array count, an inset that would invert a
+//! face. `bevel` and `shell` additionally run
+//! `mesh::check_invariants` on their result and refuse by
+//! name when it fails, so a caller never receives a silently
+//! broken solid from them. Materials are preserved through
+//! every operation; `merge` unifies material tables by name.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::document::OpError;
+use crate::mesh::{Face, Mesh, check_invariants};
+use crate::prims::Axis;
+use crate::selector::{FaceDir, Selector, resolve_faces};
+
+// ----------------------------------------------------------------
+// Small vector helpers (mesh.rs keeps its own private copies).
+// ----------------------------------------------------------------
+
+type V3 = [f64; 3];
+
+fn add(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn sub(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn scale(a: V3, s: f64) -> V3 {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+
+fn dot(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: V3, b: V3) -> V3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn norm(a: V3) -> f64 {
+    dot(a, a).sqrt()
+}
+
+fn unit(a: V3) -> Option<V3> {
+    let n = norm(a);
+    if n.is_finite() && n > 1e-300 {
+        Some(scale(a, 1.0 / n))
+    } else {
+        None
+    }
+}
+
+fn refused(why: String) -> OpError {
+    OpError::Refused(why)
+}
+
+fn check_finite(name: &str, v: f64) -> Result<(), OpError> {
+    if !v.is_finite() {
+        return Err(refused(format!("{name} must be finite, got {v}")));
+    }
+    Ok(())
+}
+
+/// Axis-aligned bounding box `(min, max)`; refuses on a mesh
+/// with no vertices.
+fn bbox(mesh: &Mesh) -> Result<(V3, V3), OpError> {
+    if mesh.verts.is_empty() {
+        return Err(refused("mesh has no vertices".to_string()));
+    }
+    let mut lo = mesh.verts[0];
+    let mut hi = mesh.verts[0];
+    for v in &mesh.verts {
+        for k in 0..3 {
+            lo[k] = lo[k].min(v[k]);
+            hi[k] = hi[k].max(v[k]);
+        }
+    }
+    Ok((lo, hi))
+}
+
+fn axis_index(axis: Axis) -> usize {
+    match axis {
+        Axis::X => 0,
+        Axis::Y => 1,
+        Axis::Z => 2,
+    }
+}
+
+/// Translate a mesh, preserving faces and materials.
+fn translated(mesh: &Mesh, delta: V3) -> Mesh {
+    Mesh {
+        verts: mesh
+            .verts
+            .iter()
+            .map(|v| [v[0] + delta[0], v[1] + delta[1], v[2] + delta[2]])
+            .collect(),
+        faces: mesh.faces.clone(),
+        materials: mesh.materials.clone(),
+    }
+}
+
+// ----------------------------------------------------------------
+// Merge and transforms
+// ----------------------------------------------------------------
+
+/// Concatenate meshes into one: vertex indices are offset per
+/// input, and material tables are merged by name (the first
+/// material with a given name wins; face `mat` indices are
+/// remapped into the merged table).
+///
+/// Refusals: an empty input slice.
+pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
+    if meshes.is_empty() {
+        return Err(refused("merge needs at least one mesh".to_string()));
+    }
+    let mut verts: Vec<V3> = Vec::new();
+    let mut faces: Vec<Face> = Vec::new();
+    let mut materials: Vec<crate::material::Material> = Vec::new();
+    for m in meshes {
+        // Remap this mesh's material indices into the table.
+        let mut remap: Vec<Option<u32>> = Vec::with_capacity(m.materials.len());
+        for mat in &m.materials {
+            if let Some(pos) = materials.iter().position(|x| x.name == mat.name) {
+                remap.push(Some(pos as u32));
+            } else {
+                materials.push(mat.clone());
+                remap.push(Some((materials.len() - 1) as u32));
+            }
+        }
+        let base = verts.len() as u32;
+        verts.extend_from_slice(&m.verts);
+        for f in &m.faces {
+            let mut nf = f.clone();
+            nf.verts = [f.verts[0] + base, f.verts[1] + base, f.verts[2] + base];
+            nf.mat = f
+                .mat
+                .and_then(|mi| remap.get(mi as usize).copied().flatten());
+            faces.push(nf);
+        }
+    }
+    Ok(Mesh {
+        verts,
+        faces,
+        materials,
+    })
+}
+
+/// Rotate a mesh about the origin by `rx`, `ry`, `rz`
+/// degrees. Order: the X rotation is applied first, then Y,
+/// then Z — i.e. `v' = Rz * Ry * Rx * v`, matching the DSL
+/// `rot(rx, ry, rz)` stage.
+///
+/// Refusals: a non-finite angle.
+pub fn rotate(mesh: &Mesh, rx: f64, ry: f64, rz: f64) -> Result<Mesh, OpError> {
+    check_finite("rotate rx", rx)?;
+    check_finite("rotate ry", ry)?;
+    check_finite("rotate rz", rz)?;
+    let (sx, cx) = rx.to_radians().sin_cos();
+    let (sy, cy) = ry.to_radians().sin_cos();
+    let (sz, cz) = rz.to_radians().sin_cos();
+    let rot = |v: V3| -> V3 {
+        // Rx
+        let v = [v[0], cx * v[1] - sx * v[2], sx * v[1] + cx * v[2]];
+        // Ry
+        let v = [cy * v[0] + sy * v[2], v[1], -sy * v[0] + cy * v[2]];
+        // Rz
+        [cz * v[0] - sz * v[1], sz * v[0] + cz * v[1], v[2]]
+    };
+    Ok(Mesh {
+        verts: mesh.verts.iter().map(|&v| rot(v)).collect(),
+        faces: mesh.faces.clone(),
+        materials: mesh.materials.clone(),
+    })
+}
+
+/// Rotate about a single coordinate axis through the origin.
+fn rotate_axis(mesh: &Mesh, axis: Axis, deg: f64) -> Result<Mesh, OpError> {
+    match axis {
+        Axis::X => rotate(mesh, deg, 0.0, 0.0),
+        Axis::Y => rotate(mesh, 0.0, deg, 0.0),
+        Axis::Z => rotate(mesh, 0.0, 0.0, deg),
+    }
+}
+
+/// Mirror a mesh across the plane through the origin
+/// perpendicular to `axis`: the axis coordinate is negated
+/// and every triangle's winding is reversed, so the result
+/// stays outward wound with positive volume.
+pub fn mirror(mesh: &Mesh, axis: Axis) -> Result<Mesh, OpError> {
+    let k = axis_index(axis);
+    let mut out = mesh.clone();
+    for v in &mut out.verts {
+        v[k] = -v[k];
+    }
+    for f in &mut out.faces {
+        f.verts = [f.verts[0], f.verts[2], f.verts[1]];
+    }
+    Ok(out)
+}
+
+/// How `align_to` anchors a mesh's bounding box on an axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AlignMode {
+    Min,
+    Center,
+    Max,
+}
+
+/// Translate `mesh` along `axis` only, so that its bounding
+/// box's min / centre / max on that axis (per `mode`) lands
+/// exactly on `val`. The other two axes are untouched.
+///
+/// Refusals: a non-finite `val`; a mesh with no vertices.
+pub fn align_to(mesh: &Mesh, axis: Axis, mode: AlignMode, val: f64) -> Result<Mesh, OpError> {
+    check_finite("align_to val", val)?;
+    let (lo, hi) = bbox(mesh)?;
+    let k = axis_index(axis);
+    let anchor = match mode {
+        AlignMode::Min => lo[k],
+        AlignMode::Center => (lo[k] + hi[k]) / 2.0,
+        AlignMode::Max => hi[k],
+    };
+    let mut delta = [0.0; 3];
+    delta[k] = val - anchor;
+    Ok(translated(mesh, delta))
+}
+
+/// Place `mesh` on top of `base` along Z (the DSL `on`
+/// stage): the mesh's bounding-box minimum z becomes the
+/// base's maximum z plus `gap`. X and Y are untouched, and
+/// the placement is absolute — the mesh's authored z does not
+/// matter.
+///
+/// Refusals: a non-finite `gap`; either mesh empty of
+/// vertices.
+pub fn on_top(mesh: &Mesh, base: &Mesh, gap: f64) -> Result<Mesh, OpError> {
+    check_finite("on_top gap", gap)?;
+    let (mlo, _) = bbox(mesh)?;
+    let (_, bhi) = bbox(base)?;
+    let dz = bhi[2] + gap - mlo[2];
+    Ok(translated(mesh, [0.0, 0.0, dz]))
+}
+
+/// Merge `n` copies of `mesh`, copy `i` translated by
+/// `i * step` (copy 0 is the mesh itself, untranslated).
+///
+/// Refusals: `n` outside 1..=512; a non-finite step component.
+pub fn array(mesh: &Mesh, n: u32, step: V3) -> Result<Mesh, OpError> {
+    if n == 0 || n > 512 {
+        return Err(refused(format!("array n must be in 1..=512, got {n}")));
+    }
+    for (k, c) in step.iter().enumerate() {
+        check_finite(&format!("array step component {k}"), *c)?;
+    }
+    let mut copies: Vec<Mesh> = Vec::with_capacity(n as usize);
+    for i in 0..n {
+        let s = i as f64;
+        copies.push(translated(mesh, [step[0] * s, step[1] * s, step[2] * s]));
+    }
+    merge(&copies)
+}
+
+/// Merge `n` copies of `mesh` arranged radially about `axis`
+/// through the origin. Semantics: the mesh is first translated
+/// so it sits at distance `r` from the axis — for axis Z by
+/// `(r, 0, 0)`, for axis X by `(0, r, 0)`, for axis Y by
+/// `(0, 0, r)` — and copy `i` is that placement rotated about
+/// the axis by `i * 360 / n` degrees. Copy 0 is the unrotated
+/// placement.
+///
+/// Refusals: `n` outside 1..=512; `r` negative or non-finite.
+pub fn radial(mesh: &Mesh, n: u32, r: f64, axis: Axis) -> Result<Mesh, OpError> {
+    if n == 0 || n > 512 {
+        return Err(refused(format!("radial n must be in 1..=512, got {n}")));
+    }
+    if !r.is_finite() || r < 0.0 {
+        return Err(refused(format!(
+            "radial r must be non-negative and finite, got {r}"
+        )));
+    }
+    let offset = match axis {
+        Axis::X => [0.0, r, 0.0],
+        Axis::Y => [0.0, 0.0, r],
+        Axis::Z => [r, 0.0, 0.0],
+    };
+    let placed = translated(mesh, offset);
+    let mut copies: Vec<Mesh> = Vec::with_capacity(n as usize);
+    for i in 0..n {
+        let ang = 360.0 * (i as f64) / (n as f64);
+        copies.push(rotate_axis(&placed, axis, ang)?);
+    }
+    merge(&copies)
+}
+
+// ----------------------------------------------------------------
+// inset_faces
+// ----------------------------------------------------------------
+
+/// Inset the selected faces: each selected triangle is shrunk
+/// in its own plane toward its centroid — every corner moves
+/// along its angle bisector by `amt / sin(half-angle)`, which
+/// puts the shrunk edge exactly `amt` from the original edge —
+/// and the ring between the original and shrunk triangles is
+/// filled with coplanar strip triangles, so the face's area is
+/// partitioned, never holed. When `depth != 0`, the shrunk
+/// face is additionally pushed by `depth` along its own
+/// (unit) face normal and walled to the strip ring, forming a
+/// raised panel (positive depth) or pocket (negative).
+///
+/// Route note: the shrink is per-face (corners are split per
+/// selected face), and the push is a direct wall build here
+/// rather than a call into `document::extrude_faces`, because
+/// the shrunk faces are interior faces of the rebuilt mesh,
+/// not a boundary selection of the input.
+///
+/// Refusals: an empty selection; a face index out of range;
+/// `amt` not positive and finite; `depth` non-finite; a
+/// degenerate selected face; an `amt` so large the shrunk
+/// triangle would invert (named per face).
+pub fn inset_faces(
+    mesh: &Mesh,
+    selected: &BTreeSet<usize>,
+    amt: f64,
+    depth: f64,
+) -> Result<Mesh, OpError> {
+    if selected.is_empty() {
+        return Err(refused(
+            "inset_faces: selection is empty; refusing to no-op".to_string(),
+        ));
+    }
+    if !amt.is_finite() || amt <= 0.0 {
+        return Err(refused(format!(
+            "inset_faces amt must be positive and finite, got {amt}"
+        )));
+    }
+    check_finite("inset_faces depth", depth)?;
+    for &fi in selected {
+        if fi >= mesh.faces.len() {
+            return Err(refused(format!(
+                "inset_faces: face index {fi} out of range (mesh has {} faces)",
+                mesh.faces.len()
+            )));
+        }
+    }
+    let mut verts: Vec<V3> = mesh.verts.clone();
+    let mut faces: Vec<Face> = Vec::new();
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        if !selected.contains(&fi) {
+            faces.push(f.clone());
+            continue;
+        }
+        let p: [V3; 3] = [
+            mesh.verts[f.verts[0] as usize],
+            mesh.verts[f.verts[1] as usize],
+            mesh.verts[f.verts[2] as usize],
+        ];
+        let n_raw = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+        let n_hat =
+            unit(n_raw).ok_or_else(|| refused(format!("inset_faces: face {fi} is degenerate")))?;
+        // Overshoot validation: a triangle inset by `amt`
+        // degenerates exactly when `amt` reaches the face's
+        // inradius (area / semiperimeter) and inverts beyond
+        // it. The shrunk-normal sign check below cannot catch
+        // this on its own: past the inradius the moved corners
+        // cross the centroid and re-emerge with the original
+        // orientation, so the sign test passes on a face that
+        // has already inverted. Refuse at or past the inradius
+        // by name, per face.
+        let area = 0.5 * norm(n_raw);
+        let perimeter = norm(sub(p[1], p[0])) + norm(sub(p[2], p[1])) + norm(sub(p[0], p[2]));
+        if perimeter <= 0.0 {
+            return Err(refused(format!("inset_faces: face {fi} is degenerate")));
+        }
+        let inradius = 2.0 * area / perimeter;
+        if amt >= inradius {
+            return Err(refused(format!(
+                "inset_faces: amt {amt} meets or exceeds the inradius {inradius} of face {fi}; the shrunk face would invert"
+            )));
+        }
+        // Shrunk corners, in the face plane.
+        let mut shrunk: [u32; 3] = [0; 3];
+        for k in 0..3 {
+            let v = p[k];
+            let prev = p[(k + 2) % 3];
+            let next = p[(k + 1) % 3];
+            let u1 = unit(sub(prev, v))
+                .ok_or_else(|| refused(format!("inset_faces: face {fi} has a zero-length edge")))?;
+            let u2 = unit(sub(next, v))
+                .ok_or_else(|| refused(format!("inset_faces: face {fi} has a zero-length edge")))?;
+            let bis = add(u1, u2);
+            let bis_len = norm(bis);
+            if bis_len < 1e-12 {
+                return Err(refused(format!(
+                    "inset_faces: face {fi} has a degenerate corner"
+                )));
+            }
+            // |u1 + u2| = 2 cos(half-angle); the corner travels
+            // amt / sin(half-angle) along the bisector.
+            let cos_half = bis_len / 2.0;
+            let sin_half = (1.0 - cos_half * cos_half).max(0.0).sqrt();
+            if sin_half < 1e-12 {
+                return Err(refused(format!(
+                    "inset_faces: face {fi} has a degenerate corner"
+                )));
+            }
+            let moved = add(v, scale(bis, amt / (bis_len * sin_half)));
+            shrunk[k] = verts.len() as u32;
+            verts.push(moved);
+        }
+        let sp: [V3; 3] = [
+            verts[shrunk[0] as usize],
+            verts[shrunk[1] as usize],
+            verts[shrunk[2] as usize],
+        ];
+        let shrunk_normal = cross(sub(sp[1], sp[0]), sub(sp[2], sp[0]));
+        if dot(shrunk_normal, n_raw) <= 0.0 {
+            return Err(refused(format!(
+                "inset_faces: amt {amt} is too large for face {fi} (shrunk face inverts)"
+            )));
+        }
+        // Planar strips between the original and shrunk edges.
+        for k in 0..3 {
+            let k2 = (k + 1) % 3;
+            let (a, b) = (f.verts[k], f.verts[k2]);
+            let (a2, b2) = (shrunk[k], shrunk[k2]);
+            let mut s1 = Face::new([a, b, b2]);
+            s1.tags = f.tags.clone();
+            s1.mat = f.mat;
+            let mut s2 = Face::new([a, b2, a2]);
+            s2.tags = f.tags.clone();
+            s2.mat = f.mat;
+            faces.push(s1);
+            faces.push(s2);
+        }
+        if depth != 0.0 {
+            // Raise the shrunk face along its normal; wall the
+            // gap between the base ring and the raised ring.
+            let off = scale(n_hat, depth);
+            let mut raised: [u32; 3] = [0; 3];
+            for k in 0..3 {
+                raised[k] = verts.len() as u32;
+                verts.push(add(sp[k], off));
+            }
+            for k in 0..3 {
+                let k2 = (k + 1) % 3;
+                let (a, b) = (shrunk[k], shrunk[k2]);
+                let (a2, b2) = (raised[k], raised[k2]);
+                let mut w1 = Face::new([a, b, b2]).with_tag("wall");
+                w1.mat = f.mat;
+                let mut w2 = Face::new([a, b2, a2]).with_tag("wall");
+                w2.mat = f.mat;
+                faces.push(w1);
+                faces.push(w2);
+            }
+            let mut cap = Face::new(raised);
+            cap.tags = f.tags.clone();
+            cap.mat = f.mat;
+            faces.push(cap);
+        } else {
+            let mut cap = Face::new(shrunk);
+            cap.tags = f.tags.clone();
+            cap.mat = f.mat;
+            faces.push(cap);
+        }
+    }
+    Ok(Mesh {
+        verts,
+        faces,
+        materials: mesh.materials.clone(),
+    })
+}
+
+// ----------------------------------------------------------------
+// bevel (corner-shrink method)
+// ----------------------------------------------------------------
+
+/// The welded corner index of `vertex` in `face`.
+fn corner_of(corner_idx: &[Vec<u32>], mesh: &Mesh, face: usize, vertex: u32) -> u32 {
+    let f = &mesh.faces[face];
+    for k in 0..3 {
+        if f.verts[k] == vertex {
+            return corner_idx[face][k];
+        }
+    }
+    corner_idx[face][0] // unreachable for a well-formed call
+}
+
+/// Chamfer or fillet the selected edges by the corner-shrink
+/// method:
+///
+/// 1. Vertices are split per face-corner. In each face, a
+///    corner is offset from every selected edge that is
+///    incident to its vertex and lies in the face's plane:
+///    it moves in the face plane away from that edge by
+///    `width` (along the in-plane perpendicular); a corner
+///    touching two such edges is offset from both by solving
+///    the two distance constraints in the plane (with equal
+///    widths the solution is `width / (1 + cos)` along each
+///    perpendicular). Selected edges whose adjacent faces
+///    are coplanar (triangulation diagonals inside a flat
+///    surface) are dropped first — they have no dihedral to
+///    chamfer.
+/// 2. Original faces are rebuilt from the moved corners.
+/// 3. Corners are welded by exact position, so faces whose
+///    moved edges coincide share them again.
+/// 4. Each selected edge's gap is filled with a strip of
+///    `segs` quads following the circular arc between the two
+///    adjacent faces' moved edges (`segs = 1` is a flat
+///    chamfer). Any *unselected* edge whose moved edges
+///    diverged gets a flat gap quad (or triangle) — this is
+///    what closes the surface along edges adjacent to a
+///    bevelled vertex.
+/// 5. At each vertex where the corners did not all weld back
+///    together, the remaining gap is filled with a fan over
+///    the corner loop (through the strips' arc endpoints).
+///
+/// The result is checked with `check_invariants`; a failure
+/// is refused by name rather than returned.
+///
+/// Refusals: empty edge set; an edge that is not shared by
+/// exactly two faces; `width` not positive and finite; `segs`
+/// outside 1..=64; a corner whose two selected edges are
+/// near-parallel in a face (offset undefined); a post-bevel
+/// invariant failure.
+pub fn bevel(
+    mesh: &Mesh,
+    edges: &BTreeSet<(u32, u32)>,
+    width: f64,
+    segs: u32,
+) -> Result<Mesh, OpError> {
+    if edges.is_empty() {
+        return Err(refused(
+            "bevel: edge selection is empty; refusing to no-op".to_string(),
+        ));
+    }
+    if !width.is_finite() || width <= 0.0 {
+        return Err(refused(format!(
+            "bevel width must be positive and finite, got {width}"
+        )));
+    }
+    if segs == 0 || segs > 64 {
+        return Err(refused(format!("bevel segs must be in 1..=64, got {segs}")));
+    }
+    let edge_map = mesh.edge_map();
+    for e in edges {
+        match edge_map.get(e) {
+            Some(half) if half.len() == 2 => {}
+            Some(half) => {
+                return Err(refused(format!(
+                    "bevel: edge ({}, {}) is shared by {} faces, not 2",
+                    e.0,
+                    e.1,
+                    half.len()
+                )));
+            }
+            None => {
+                return Err(refused(format!(
+                    "bevel: edge ({}, {}) does not exist in the mesh",
+                    e.0, e.1
+                )));
+            }
+        }
+    }
+    // Effective selection: a selected edge whose two adjacent
+    // faces are coplanar has no dihedral to chamfer — it is a
+    // triangulation diagonal inside one flat surface (an
+    // `EdgeClass::All` selection on a triangulated box names
+    // six of them), and offsetting corners from it cuts the
+    // flat face along a line that is not a surface edge,
+    // pushing corners outside the solid. Such edges are
+    // dropped from the selection; if nothing effective
+    // remains, refuse rather than no-op.
+    let mut eff_edges: BTreeSet<(u32, u32)> = BTreeSet::new();
+    for e in edges {
+        let half = &edge_map[e];
+        let na = unit(mesh.face_normal(half[0].0));
+        let nb = unit(mesh.face_normal(half[1].0));
+        let coplanar = match (na, nb) {
+            (Some(a), Some(b)) => dot(a, b) > 1.0 - 1e-9,
+            _ => false,
+        };
+        if !coplanar {
+            eff_edges.insert(*e);
+        }
+    }
+    if eff_edges.is_empty() {
+        return Err(refused(
+            "bevel: every selected edge joins coplanar faces; nothing to chamfer".to_string(),
+        ));
+    }
+    let edges = &eff_edges;
+    // Selected edges incident to each vertex, for step 1.
+    let mut incident_sel: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for &(a, b) in edges {
+        incident_sel.entry(a).or_default().push(b);
+        incident_sel.entry(b).or_default().push(a);
+    }
+    // Step 1: moved corner positions, per (face, corner).
+    //
+    // A corner is offset from every selected edge that is
+    // incident to its vertex AND lies in this face's plane
+    // (edge direction perpendicular to the face normal) — not
+    // merely from the two edges of this one triangle. A quad
+    // surface arrives as two triangles sharing a diagonal:
+    // each triangle contains only one of the quad's two rim
+    // edges at a corner, so per-triangle offsets tear the
+    // quad along its diagonal and the two halves compute
+    // different shrunk corners. Considering every in-plane
+    // incident selected edge makes both halves compute the
+    // same shrunk corner, so the diagonal stays welded and no
+    // gap filler is needed along it. An incident selected
+    // edge that leaves the face's plane contributes nothing
+    // here: its in-plane perpendicular is undefined (the
+    // direction is parallel to the normal), and the strip
+    // over that edge accounts for the offset in the adjacent
+    // face instead.
+    let mut corner_pos: Vec<Vec<V3>> = Vec::with_capacity(mesh.faces.len());
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        let p: [V3; 3] = [
+            mesh.verts[f.verts[0] as usize],
+            mesh.verts[f.verts[1] as usize],
+            mesh.verts[f.verts[2] as usize],
+        ];
+        let n_hat = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))
+            .ok_or_else(|| refused(format!("bevel: face {fi} is degenerate")))?;
+        let centroid = scale(add(add(p[0], p[1]), p[2]), 1.0 / 3.0);
+        let mut row: Vec<V3> = Vec::with_capacity(3);
+        for k in 0..3 {
+            let v = p[k];
+            let mut dirs: Vec<V3> = Vec::new();
+            if let Some(nbrs) = incident_sel.get(&f.verts[k]) {
+                for &nb in nbrs {
+                    let edge_dir = unit(sub(mesh.verts[nb as usize], v)).ok_or_else(|| {
+                        refused(format!("bevel: face {fi} has a zero-length edge"))
+                    })?;
+                    if dot(edge_dir, n_hat).abs() > 1e-9 {
+                        continue; // edge leaves this face's plane
+                    }
+                    let mut d = cross(n_hat, edge_dir);
+                    if dot(d, sub(centroid, v)) < 0.0 {
+                        d = scale(d, -1.0);
+                    }
+                    let d = unit(d).ok_or_else(|| {
+                        refused(format!("bevel: face {fi} corner offset is undefined"))
+                    })?;
+                    if !dirs.contains(&d) {
+                        dirs.push(d);
+                    }
+                }
+            }
+            let moved = match dirs.len() {
+                0 => v,
+                1 => add(v, scale(dirs[0], width)),
+                _ => {
+                    let cos = dot(dirs[0], dirs[1]).clamp(-1.0, 1.0);
+                    if 1.0 + cos < 1e-9 {
+                        return Err(refused(format!(
+                            "bevel: corner at vertex {} in face {fi} has near-parallel selected edges; offset undefined",
+                            f.verts[k]
+                        )));
+                    }
+                    let a = width / (1.0 + cos);
+                    add(v, scale(add(dirs[0], dirs[1]), a))
+                }
+            };
+            row.push(moved);
+        }
+        corner_pos.push(row);
+    }
+    // Step 3 (weld) applied before rebuilding: corners with
+    // exactly equal positions share one vertex.
+    let mut weld: BTreeMap<[u64; 3], u32> = BTreeMap::new();
+    let mut verts: Vec<V3> = Vec::new();
+    let mut corner_idx: Vec<Vec<u32>> = Vec::with_capacity(mesh.faces.len());
+    for row in &corner_pos {
+        let mut idx_row: Vec<u32> = Vec::with_capacity(3);
+        for p in row {
+            let key = [p[0].to_bits(), p[1].to_bits(), p[2].to_bits()];
+            let idx = *weld.entry(key).or_insert_with(|| {
+                verts.push(*p);
+                (verts.len() - 1) as u32
+            });
+            idx_row.push(idx);
+        }
+        corner_idx.push(idx_row);
+    }
+    // Step 2: rebuilt original faces.
+    let mut faces: Vec<Face> = Vec::new();
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        let mut nf = Face::new([corner_idx[fi][0], corner_idx[fi][1], corner_idx[fi][2]]);
+        nf.tags = f.tags.clone();
+        nf.mat = f.mat;
+        faces.push(nf);
+    }
+    // Step 4a: arc strips over selected edges. For edge (u, v),
+    // face A is the one traversing u -> v, face B the other.
+    let mut grids: BTreeMap<(u32, u32), Vec<[u32; 2]>> = BTreeMap::new();
+    for e in edges {
+        let (u, v) = *e;
+        let half = &edge_map[e];
+        let (fa, fb) = if half[0].1 == u {
+            (half[0].0, half[1].0)
+        } else {
+            (half[1].0, half[0].0)
+        };
+        let ou = mesh.verts[u as usize];
+        let ov = mesh.verts[v as usize];
+        let axis_dir = match unit(sub(ov, ou)) {
+            Some(d) => d,
+            None => continue,
+        };
+        let ca_u = corner_of(&corner_idx, mesh, fa, u);
+        let ca_v = corner_of(&corner_idx, mesh, fa, v);
+        let cb_u = corner_of(&corner_idx, mesh, fb, u);
+        let cb_v = corner_of(&corner_idx, mesh, fb, v);
+        if ca_u == cb_u && ca_v == cb_v {
+            continue; // offsets coincide; the faces still share the edge
+        }
+        let arc_point = |pa: V3, pb: V3, origin: V3, t: f64| -> V3 {
+            if t == 0.0 {
+                return pa;
+            }
+            if t == 1.0 {
+                return pb;
+            }
+            let foot_a = add(origin, scale(axis_dir, dot(sub(pa, origin), axis_dir)));
+            let foot_b = add(origin, scale(axis_dir, dot(sub(pb, origin), axis_dir)));
+            let ra = sub(pa, foot_a);
+            let rb = sub(pb, foot_b);
+            let foot = add(foot_a, scale(sub(foot_b, foot_a), t));
+            let (la, lb) = (norm(ra), norm(rb));
+            let vec = if la < 1e-300 || lb < 1e-300 {
+                add(ra, scale(sub(rb, ra), t))
+            } else {
+                let cos = (dot(ra, rb) / (la * lb)).clamp(-1.0, 1.0);
+                let omega = cos.acos();
+                if omega < 1e-12 {
+                    add(ra, scale(sub(rb, ra), t))
+                } else {
+                    let s = omega.sin();
+                    add(
+                        scale(ra, ((1.0 - t) * omega).sin() / s),
+                        scale(rb, (t * omega).sin() / s),
+                    )
+                }
+            };
+            add(foot, vec)
+        };
+        let mut grid: Vec<[u32; 2]> = Vec::with_capacity(segs as usize + 1);
+        for s in 0..=segs {
+            let t = (s as f64) / (segs as f64);
+            let iu = if s == 0 {
+                ca_u
+            } else if s == segs {
+                cb_u
+            } else {
+                let p = arc_point(verts[ca_u as usize], verts[cb_u as usize], ou, t);
+                verts.push(p);
+                (verts.len() - 1) as u32
+            };
+            let iv = if s == 0 {
+                ca_v
+            } else if s == segs {
+                cb_v
+            } else {
+                let p = arc_point(verts[ca_v as usize], verts[cb_v as usize], ov, t);
+                verts.push(p);
+                (verts.len() - 1) as u32
+            };
+            grid.push([iu, iv]);
+        }
+        for s in 0..segs as usize {
+            let (p0, q0) = (grid[s][0], grid[s][1]);
+            let (p1, q1) = (grid[s + 1][0], grid[s + 1][1]);
+            faces.push(Face::new([p0, q1, q0]));
+            faces.push(Face::new([p0, p1, q1]));
+        }
+        grids.insert(*e, grid);
+    }
+    // Step 4b: flat gap fillers over unselected edges whose
+    // moved segments diverged.
+    for (e, half) in &edge_map {
+        if edges.contains(e) || half.len() != 2 {
+            continue;
+        }
+        let (fa, from_a, to_a) = half[0];
+        let (fb, from_b, _) = half[1];
+        // Face A traverses from_a -> to_a; face B traverses it
+        // back (from_b == to_a), so B's corners at the shared
+        // vertices are: at to_a it is `from_b`'s corner, at
+        // from_a it is B's remaining corner.
+        let p = corner_of(&corner_idx, mesh, fa, from_a);
+        let q = corner_of(&corner_idx, mesh, fa, to_a);
+        let r = corner_of(&corner_idx, mesh, fb, from_b);
+        let s = corner_of(&corner_idx, mesh, fb, from_a);
+        if p == s && q == r {
+            continue; // segments coincide after welding
+        }
+        // Winding: the filler is adjacent to both faces, so
+        // every boundary edge must run opposite to the
+        // neighbour that owns it — the A segment is traversed
+        // q -> p (face A runs p -> q), the B segment s -> r
+        // (face B runs r -> s), and the cross edges at the
+        // endpoints run p -> s and r -> q (the corner fans
+        // traverse them back). The cycle is therefore
+        // (p, s, r, q), not (p, q, r, s).
+        if q == r {
+            faces.push(Face::new([p, s, q]));
+        } else if p == s {
+            faces.push(Face::new([p, r, q]));
+        } else {
+            faces.push(Face::new([p, s, r]));
+            faces.push(Face::new([p, r, q]));
+        }
+    }
+    // Step 5: corner fans. Walk the faces around each original
+    // vertex in winding order; the loop runs over the welded
+    // corners, crossing selected edges through the strips' arc
+    // points and unselected edges directly.
+    for v in 0..mesh.verts.len() as u32 {
+        let incident: Vec<usize> = (0..mesh.faces.len())
+            .filter(|&fi| mesh.faces[fi].verts.contains(&v))
+            .collect();
+        if incident.len() < 3 {
+            continue;
+        }
+        // Build the cycle of faces around v.
+        let mut cycle: Vec<usize> = vec![incident[0]];
+        let mut complete = false;
+        for _ in 0..incident.len() {
+            let cur = *cycle.last().unwrap();
+            let f = &mesh.faces[cur];
+            let k = (0..3).find(|&k| f.verts[k] == v).unwrap();
+            let next_v = f.verts[(k + 1) % 3];
+            let key = if v < next_v { (v, next_v) } else { (next_v, v) };
+            let Some(half) = edge_map.get(&key) else {
+                break;
+            };
+            let Some(other) = half.iter().map(|h| h.0).find(|&g| g != cur) else {
+                break;
+            };
+            if other == cycle[0] {
+                complete = cycle.len() == incident.len();
+                break;
+            }
+            if cycle.contains(&other) {
+                break;
+            }
+            cycle.push(other);
+        }
+        if !complete {
+            continue;
+        }
+        let mut loop_pts: Vec<u32> = Vec::new();
+        for (ci, &fi) in cycle.iter().enumerate() {
+            let c = corner_of(&corner_idx, mesh, fi, v);
+            if loop_pts.last() != Some(&c) {
+                loop_pts.push(c);
+            }
+            // Transition across the edge (v, next_v) to the
+            // next face in the cycle.
+            let f = &mesh.faces[fi];
+            let k = (0..3).find(|&k| f.verts[k] == v).unwrap();
+            let next_v = f.verts[(k + 1) % 3];
+            let key = if v < next_v { (v, next_v) } else { (next_v, v) };
+            if edges.contains(&key)
+                && let Some(grid) = grids.get(&key)
+            {
+                let col = if v == key.0 { 0 } else { 1 };
+                let half = &edge_map[&key];
+                let a_face = if half[0].1 == key.0 {
+                    half[0].0
+                } else {
+                    half[1].0
+                };
+                if fi == a_face {
+                    for row in grid.iter().take(segs as usize).skip(1) {
+                        loop_pts.push(row[col]);
+                    }
+                } else {
+                    for row in grid.iter().take(segs as usize).skip(1).rev() {
+                        loop_pts.push(row[col]);
+                    }
+                }
+            }
+            let _ = ci;
+        }
+        if loop_pts.len() > 1 && loop_pts.first() == loop_pts.last() {
+            loop_pts.pop();
+        }
+        if loop_pts.len() < 3 {
+            continue;
+        }
+        let mut centroid = [0.0; 3];
+        for &idx in &loop_pts {
+            let p = verts[idx as usize];
+            centroid[0] += p[0] / loop_pts.len() as f64;
+            centroid[1] += p[1] / loop_pts.len() as f64;
+            centroid[2] += p[2] / loop_pts.len() as f64;
+        }
+        let centre = verts.len() as u32;
+        verts.push(centroid);
+        for i in 0..loop_pts.len() {
+            let j = (i + 1) % loop_pts.len();
+            // Winding: the loop is walked in face-winding
+            // order around the vertex (face A across to face
+            // B), and the strips/fillers traverse their cross
+            // edges at this vertex in that same A -> B order.
+            // An adjacent fan face must traverse each shared
+            // cross edge in the opposite direction, so the fan
+            // triangles run (centre, loop[j], loop[i]).
+            faces.push(Face::new([centre, loop_pts[j], loop_pts[i]]));
+        }
+    }
+    let out = Mesh {
+        verts,
+        faces,
+        materials: mesh.materials.clone(),
+    };
+    let report = check_invariants(&out);
+    if !report.ok() {
+        return Err(refused(format!(
+            "bevel result failed invariant check: {}",
+            report.failures.join("; ")
+        )));
+    }
+    Ok(out)
+}
+
+// ----------------------------------------------------------------
+// shell
+// ----------------------------------------------------------------
+
+/// Hollow a solid: build an inner copy of the mesh offset
+/// inward by `thickness` along angle-weighted vertex normals
+/// (each vertex normal is the sum of adjacent unit face
+/// normals weighted by the corner angle at that vertex),
+/// with reversed winding, its faces tagged `inner`.
+///
+/// With `open_top = true`, the outer top faces (selector
+/// `FaceDir::Top`) and their inner counterparts are dropped
+/// and the rim loop(s) are bridged with quads tagged `wall`,
+/// giving an open container. With `open_top = false` the
+/// result is two closed components — outer shell plus
+/// reversed inner shell — whose signed volumes subtract, so
+/// the total is the hollow volume `outer - inner`; that is
+/// the documented hollow-closed semantics.
+///
+/// The result is checked with `check_invariants`; a failure
+/// is refused by name.
+///
+/// Refusals: `thickness` not positive and finite; a vertex
+/// with no well-defined normal; `open_top` on a mesh with no
+/// top faces (the selector refusal propagates); a post-shell
+/// invariant failure (for example a thickness so large the
+/// inner shell inverts).
+pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpError> {
+    if !thickness.is_finite() || thickness <= 0.0 {
+        return Err(refused(format!(
+            "shell thickness must be positive and finite, got {thickness}"
+        )));
+    }
+    let top_faces: BTreeSet<usize> = if open_top {
+        resolve_faces(mesh, &Selector::Faces(FaceDir::Top))?
+    } else {
+        BTreeSet::new()
+    };
+    // Angle-weighted vertex normals.
+    let mut accum: Vec<V3> = vec![[0.0; 3]; mesh.verts.len()];
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        let p: [V3; 3] = [
+            mesh.verts[f.verts[0] as usize],
+            mesh.verts[f.verts[1] as usize],
+            mesh.verts[f.verts[2] as usize],
+        ];
+        let Some(n_hat) = unit(mesh.face_normal(fi)) else {
+            return Err(refused(format!("shell: face {fi} is degenerate")));
+        };
+        for k in 0..3 {
+            let v = p[k];
+            let e1 = unit(sub(p[(k + 1) % 3], v));
+            let e2 = unit(sub(p[(k + 2) % 3], v));
+            let (Some(e1), Some(e2)) = (e1, e2) else {
+                return Err(refused(format!("shell: face {fi} has a zero-length edge")));
+            };
+            let angle = dot(e1, e2).clamp(-1.0, 1.0).acos();
+            let slot = &mut accum[f.verts[k] as usize];
+            *slot = add(*slot, scale(n_hat, angle));
+        }
+    }
+    let nv = mesh.verts.len();
+    let mut verts: Vec<V3> = mesh.verts.clone();
+    for (i, a) in accum.iter().enumerate() {
+        let n_hat = unit(*a)
+            .ok_or_else(|| refused(format!("shell: vertex {i} has no well-defined normal")))?;
+        verts.push(sub(mesh.verts[i], scale(n_hat, thickness)));
+    }
+    let inner = |v: u32| -> u32 { v + nv as u32 };
+    let mut faces: Vec<Face> = Vec::new();
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        if open_top && top_faces.contains(&fi) {
+            continue;
+        }
+        faces.push(f.clone());
+    }
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        if open_top && top_faces.contains(&fi) {
+            continue;
+        }
+        let mut nf = Face::new([inner(f.verts[0]), inner(f.verts[2]), inner(f.verts[1])]);
+        nf.tags = f.tags.clone();
+        nf.tags.insert("inner".to_string());
+        nf.mat = f.mat;
+        faces.push(nf);
+    }
+    if open_top {
+        // Bridge every edge shared by exactly one dropped top
+        // face and one kept face, following the top face's
+        // traversal of the edge.
+        for half in mesh.edge_map().values() {
+            if half.len() != 2 {
+                continue;
+            }
+            let (f0, f1) = (half[0].0, half[1].0);
+            let (top_half, _) = if top_faces.contains(&f0) && !top_faces.contains(&f1) {
+                (half[0], half[1])
+            } else if top_faces.contains(&f1) && !top_faces.contains(&f0) {
+                (half[1], half[0])
+            } else {
+                continue;
+            };
+            let (a, b) = (top_half.1, top_half.2);
+            faces.push(Face::new([a, b, inner(b)]).with_tag("wall"));
+            faces.push(Face::new([a, inner(b), inner(a)]).with_tag("wall"));
+        }
+    }
+    let out = Mesh {
+        verts,
+        faces,
+        materials: mesh.materials.clone(),
+    };
+    let report = check_invariants(&out);
+    if !report.ok() {
+        return Err(refused(format!(
+            "shell result failed invariant check: {}",
+            report.failures.join("; ")
+        )));
+    }
+    Ok(out)
+}
+
+// ----------------------------------------------------------------
+// subsurf (Catmull-Clark)
+// ----------------------------------------------------------------
+
+/// Catmull-Clark subdivision, `levels` times. Triangles are
+/// treated as polygons: each becomes 3 quads, emitted as 6
+/// triangles, so the face count multiplies by 6 per level.
+/// Face points are centroids; edge points average the edge
+/// endpoints and the adjacent face points; vertex points use
+/// the standard `(F + 2R + (n-3)V) / n` rule with `F` the
+/// average adjacent face point, `R` the average adjacent edge
+/// midpoint, and `n` the number of adjacent faces. Boundary
+/// edges and vertices (only possible on an open input) fall
+/// back to midpoint / boundary rules. Child faces inherit
+/// their parent face's tags and material.
+///
+/// Refusals: `levels` above 3.
+pub fn subsurf(mesh: &Mesh, levels: u32) -> Result<Mesh, OpError> {
+    if levels > 3 {
+        return Err(refused(format!(
+            "subsurf levels must be in 0..=3, got {levels}"
+        )));
+    }
+    let mut cur = mesh.clone();
+    for _ in 0..levels {
+        cur = subsurf_once(&cur);
+    }
+    Ok(cur)
+}
+
+/// One Catmull-Clark step.
+fn subsurf_once(mesh: &Mesh) -> Mesh {
+    let nv = mesh.verts.len();
+    let nf = mesh.faces.len();
+    // Face points.
+    let mut face_pts: Vec<V3> = Vec::with_capacity(nf);
+    for fi in 0..nf {
+        face_pts.push(mesh.face_centroid(fi));
+    }
+    // Edge points, keyed by undirected edge (BTreeMap order).
+    let edge_map = mesh.edge_map();
+    let mut edge_pts: BTreeMap<(u32, u32), u32> = BTreeMap::new();
+    let mut verts: Vec<V3> = Vec::new();
+    // Vertex points occupy 0..nv; edge points follow; face
+    // points come last.
+    verts.resize(nv, [0.0; 3]);
+    for (e, half) in &edge_map {
+        let a = mesh.verts[e.0 as usize];
+        let b = mesh.verts[e.1 as usize];
+        let mut p = add(a, b);
+        let mut w = 2.0;
+        let mut seen: Vec<usize> = Vec::new();
+        for h in half {
+            if !seen.contains(&h.0) {
+                seen.push(h.0);
+                p = add(p, face_pts[h.0]);
+                w += 1.0;
+            }
+        }
+        let idx = verts.len() as u32;
+        verts.push(scale(p, 1.0 / w));
+        edge_pts.insert(*e, idx);
+    }
+    let face_base = verts.len() as u32;
+    verts.extend_from_slice(&face_pts);
+    // Adjacency for vertex points.
+    let mut v_faces: Vec<Vec<usize>> = vec![Vec::new(); nv];
+    let mut v_edges: Vec<Vec<(u32, u32)>> = vec![Vec::new(); nv];
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        for v in f.verts {
+            v_faces[v as usize].push(fi);
+        }
+    }
+    for e in edge_map.keys() {
+        v_edges[e.0 as usize].push(*e);
+        v_edges[e.1 as usize].push(*e);
+    }
+    for v in 0..nv {
+        let p = mesh.verts[v];
+        let adj_faces = &v_faces[v];
+        let adj_edges = &v_edges[v];
+        if adj_faces.is_empty() || adj_edges.is_empty() {
+            verts[v] = p; // isolated vertex: keep it
+            continue;
+        }
+        // Boundary edges at this vertex (one incident face).
+        let boundary: Vec<(u32, u32)> = adj_edges
+            .iter()
+            .copied()
+            .filter(|e| edge_map[e].len() == 1)
+            .collect();
+        if !boundary.is_empty() && boundary.len() <= 2 {
+            // Boundary rule: 3/4 V + 1/8 (n1 + n2) over the
+            // boundary neighbours (each counted once).
+            let mut sum = scale(p, 6.0);
+            let mut nbrs: Vec<u32> = Vec::new();
+            for e in &boundary {
+                let other = if e.0 as usize == v { e.1 } else { e.0 };
+                if !nbrs.contains(&other) {
+                    nbrs.push(other);
+                    sum = add(sum, mesh.verts[other as usize]);
+                }
+            }
+            let w = 6.0 + nbrs.len() as f64;
+            verts[v] = scale(sum, 1.0 / w);
+            continue;
+        }
+        let n = adj_faces.len() as f64;
+        let mut f_avg = [0.0; 3];
+        for &fi in adj_faces {
+            f_avg = add(f_avg, face_pts[fi]);
+        }
+        f_avg = scale(f_avg, 1.0 / n);
+        let mut r_avg = [0.0; 3];
+        for e in adj_edges {
+            let mid = scale(add(mesh.verts[e.0 as usize], mesh.verts[e.1 as usize]), 0.5);
+            r_avg = add(r_avg, mid);
+        }
+        r_avg = scale(r_avg, 1.0 / adj_edges.len() as f64);
+        // (F + 2R + (n-3)V) / n
+        verts[v] = scale(
+            add(add(f_avg, scale(r_avg, 2.0)), scale(p, n - 3.0)),
+            1.0 / n,
+        );
+    }
+    // New faces: per triangle, three quads around the face
+    // point, each split into two triangles.
+    let mut faces: Vec<Face> = Vec::with_capacity(nf * 6);
+    let eidx = |a: u32, b: u32| -> u32 {
+        let key = if a < b { (a, b) } else { (b, a) };
+        edge_pts[&key]
+    };
+    for (fi, f) in mesh.faces.iter().enumerate() {
+        let (a, b, c) = (f.verts[0], f.verts[1], f.verts[2]);
+        let fp = face_base + fi as u32;
+        let (eab, ebc, eca) = (eidx(a, b), eidx(b, c), eidx(c, a));
+        let quads: [[u32; 4]; 3] = [[a, eab, fp, eca], [b, ebc, fp, eab], [c, eca, fp, ebc]];
+        for q in quads {
+            for tri in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+                let mut nf = Face::new(tri);
+                nf.tags = f.tags.clone();
+                nf.mat = f.mat;
+                faces.push(nf);
+            }
+        }
+    }
+    Mesh {
+        verts,
+        faces,
+        materials: mesh.materials.clone(),
+    }
+}

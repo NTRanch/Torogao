@@ -4,17 +4,28 @@
 //! Meshes are values: every editing operation produces a new
 //! `Mesh` and leaves its input untouched, so a `Document` can
 //! hold parts behind `Arc` and snapshot itself in O(1).
+//!
+//! Grown from the `torogao-model-proto` mechanisms crate: faces
+//! gained a material index and meshes a material table (see
+//! [`crate::material`]); the type gained the measurement
+//! helpers (`bbox`, `surface_area`, `vertex_normal`, `welded`)
+//! the full operation set builds on. The invariant gate itself
+//! is unchanged — it is the commit predicate of record.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+use crate::material::Material;
 
 /// One triangle. `tags` carries semantic labels propagated by
 /// the operations that produced the face (for example `wall`
 /// for the side faces an extrusion raises), so later selectors
 /// can address faces by the role they were created with.
+/// `mat` indexes the owning mesh's material table.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
     pub verts: [u32; 3],
     pub tags: BTreeSet<String>,
+    pub mat: Option<u32>,
 }
 
 impl Face {
@@ -22,11 +33,17 @@ impl Face {
         Face {
             verts,
             tags: BTreeSet::new(),
+            mat: None,
         }
     }
 
     pub fn with_tag(mut self, tag: &str) -> Self {
         self.tags.insert(tag.to_string());
+        self
+    }
+
+    pub fn with_mat(mut self, mat: u32) -> Self {
+        self.mat = Some(mat);
         self
     }
 }
@@ -35,6 +52,8 @@ impl Face {
 pub struct Mesh {
     pub verts: Vec<[f64; 3]>,
     pub faces: Vec<Face>,
+    /// The material table faces index into via `Face::mat`.
+    pub materials: Vec<Material>,
 }
 
 type Vec3 = [f64; 3];
@@ -48,6 +67,10 @@ pub type EdgeMap = BTreeMap<EdgeKey, Vec<(usize, u32, u32)>>;
 
 fn sub(a: Vec3, b: Vec3) -> Vec3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn add(a: Vec3, b: Vec3) -> Vec3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 fn cross(a: Vec3, b: Vec3) -> Vec3 {
@@ -66,7 +89,24 @@ fn norm(a: Vec3) -> f64 {
     dot(a, a).sqrt()
 }
 
+fn normalize(a: Vec3) -> Vec3 {
+    let l = norm(a);
+    if l < 1e-300 {
+        [0.0, 0.0, 0.0]
+    } else {
+        [a[0] / l, a[1] / l, a[2] / l]
+    }
+}
+
 impl Mesh {
+    pub fn empty() -> Mesh {
+        Mesh {
+            verts: Vec::new(),
+            faces: Vec::new(),
+            materials: Vec::new(),
+        }
+    }
+
     /// An axis-aligned box centred at `center`, outward winding,
     /// 8 vertices and 12 triangles. Face order is fixed:
     /// bottom, top, front, back, left, right (two triangles
@@ -103,6 +143,7 @@ impl Mesh {
         Mesh {
             verts,
             faces: tris.iter().map(|t| Face::new(*t)).collect(),
+            materials: Vec::new(),
         }
     }
 
@@ -126,6 +167,101 @@ impl Mesh {
             out[2] += p[2] / 3.0;
         }
         out
+    }
+
+    /// Angle-weighted vertex normal: adjacent face normals,
+    /// each weighted by the face's corner angle at the vertex.
+    pub fn vertex_normal(&self, v: usize) -> Vec3 {
+        let p = self.verts[v];
+        let mut acc = [0.0; 3];
+        for (fi, f) in self.faces.iter().enumerate() {
+            let Some(pos) = f.verts.iter().position(|&x| x as usize == v) else {
+                continue;
+            };
+            let others: Vec<Vec3> = f
+                .verts
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != pos)
+                .map(|(_, &x)| self.verts[x as usize])
+                .collect();
+            let e1 = normalize(sub(others[0], p));
+            let e2 = normalize(sub(others[1], p));
+            let angle = dot(e1, e2).clamp(-1.0, 1.0).acos();
+            let n = normalize(self.face_normal(fi));
+            acc = add(acc, [n[0] * angle, n[1] * angle, n[2] * angle]);
+        }
+        normalize(acc)
+    }
+
+    /// Axis-aligned bounding box `(min, max)`; an empty mesh
+    /// reports the degenerate origin box.
+    pub fn bbox(&self) -> (Vec3, Vec3) {
+        if self.verts.is_empty() {
+            return ([0.0; 3], [0.0; 3]);
+        }
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        for v in &self.verts {
+            for i in 0..3 {
+                if v[i] < min[i] {
+                    min[i] = v[i];
+                }
+                if v[i] > max[i] {
+                    max[i] = v[i];
+                }
+            }
+        }
+        (min, max)
+    }
+
+    /// Total surface area.
+    pub fn surface_area(&self) -> f64 {
+        let mut area = 0.0;
+        for fi in 0..self.faces.len() {
+            area += 0.5 * norm(self.face_normal(fi));
+        }
+        area
+    }
+
+    /// A welded copy: vertices with identical bit patterns are
+    /// merged (first occurrence wins) and faces that collapse
+    /// below three distinct vertices are dropped. Tags,
+    /// material indices, and the material table carry over.
+    pub fn welded(&self) -> Mesh {
+        let mut index: BTreeMap<[u64; 3], u32> = BTreeMap::new();
+        let mut verts: Vec<Vec3> = Vec::new();
+        let mut remap: Vec<u32> = Vec::with_capacity(self.verts.len());
+        for v in &self.verts {
+            let key = [v[0].to_bits(), v[1].to_bits(), v[2].to_bits()];
+            let id = *index.entry(key).or_insert_with(|| {
+                let id = verts.len() as u32;
+                verts.push(*v);
+                id
+            });
+            remap.push(id);
+        }
+        let mut faces = Vec::with_capacity(self.faces.len());
+        for f in &self.faces {
+            let nv = [
+                remap[f.verts[0] as usize],
+                remap[f.verts[1] as usize],
+                remap[f.verts[2] as usize],
+            ];
+            if nv[0] == nv[1] || nv[1] == nv[2] || nv[0] == nv[2] {
+                continue;
+            }
+            faces.push(Face {
+                verts: nv,
+                tags: f.tags.clone(),
+                mat: f.mat,
+            });
+        }
+        Mesh {
+            verts,
+            faces,
+            materials: self.materials.clone(),
+        }
     }
 
     /// Every undirected edge, mapped to its incident
@@ -164,6 +300,7 @@ impl Mesh {
                 .map(|v| [v[0] + delta[0], v[1] + delta[1], v[2] + delta[2]])
                 .collect(),
             faces: self.faces.clone(),
+            materials: self.materials.clone(),
         }
     }
 
@@ -175,6 +312,7 @@ impl Mesh {
                 .map(|v| [v[0] * factor[0], v[1] * factor[1], v[2] * factor[2]])
                 .collect(),
             faces: self.faces.clone(),
+            materials: self.materials.clone(),
         }
     }
 }

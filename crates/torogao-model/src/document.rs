@@ -6,6 +6,13 @@
 //! transaction's working copy, a checkpoint, or a command's
 //! before-image) shares every unmodified part and copies only
 //! the map. Nothing in this module mutates a mesh in place.
+//!
+//! Grown from the `torogao-model-proto` mechanisms crate: the
+//! document gained `vars` — typed script variables (numbers,
+//! strings, lists, vec3s) for the pipe DSL. Meshes are never
+//! vars; a mesh value is always a part. Vars ride the same
+//! command stack as parts (see `Command::SetVar`), so a
+//! script's variables undo and redo with its geometry.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -13,10 +20,20 @@ use std::sync::Arc;
 use crate::mesh::{Face, Mesh};
 use crate::selector::SelectorError;
 
+/// A typed script variable value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum VarValue {
+    Num(f64),
+    Str(String),
+    List(Vec<VarValue>),
+    Vec3([f64; 3]),
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Document {
     parts: BTreeMap<String, Arc<Mesh>>,
     scalars: BTreeMap<String, f64>,
+    vars: BTreeMap<String, VarValue>,
 }
 
 impl Document {
@@ -50,6 +67,22 @@ impl Document {
 
     pub fn remove_scalar(&mut self, key: &str) -> Option<f64> {
         self.scalars.remove(key)
+    }
+
+    pub fn var(&self, key: &str) -> Option<&VarValue> {
+        self.vars.get(key)
+    }
+
+    pub fn set_var(&mut self, key: &str, value: VarValue) {
+        self.vars.insert(key.to_string(), value);
+    }
+
+    pub fn remove_var(&mut self, key: &str) -> Option<VarValue> {
+        self.vars.remove(key)
+    }
+
+    pub fn var_names(&self) -> impl Iterator<Item = &str> {
+        self.vars.keys().map(|k| k.as_str())
     }
 }
 
@@ -159,7 +192,11 @@ pub fn extrude_faces(
         faces.push(Face::new([*a, *b, b2]).with_tag("wall"));
         faces.push(Face::new([*a, b2, a2]).with_tag("wall"));
     }
-    Ok(Mesh { verts, faces })
+    Ok(Mesh {
+        verts,
+        faces,
+        materials: mesh.materials.clone(),
+    })
 }
 
 /// Add `tag` to every face in `selected`.

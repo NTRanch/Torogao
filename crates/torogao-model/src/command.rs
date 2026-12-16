@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 
-use crate::document::Document;
+use crate::document::{Document, VarValue};
 use crate::mesh::Mesh;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +46,14 @@ pub enum Command {
         before: Option<f64>,
         after: f64,
     },
+    /// Set a typed script variable (see `Document::vars`).
+    SetVar {
+        key: String,
+        before: Option<VarValue>,
+        after: VarValue,
+    },
+    /// Remove a typed script variable.
+    RemoveVar { key: String, before: VarValue },
     /// One user-level act made of several commands: a single
     /// stack entry, a single undo step.
     Composite {
@@ -73,6 +81,8 @@ impl Command {
                 format!("apply-stage:{stage} on {target}")
             }
             Command::SetScalar { key, .. } => format!("set-scalar:{key}"),
+            Command::SetVar { key, .. } => format!("set-var:{key}"),
+            Command::RemoveVar { key, .. } => format!("remove-var:{key}"),
             Command::Composite { label, .. } => format!("composite:{label}"),
             Command::RestoreCheckpoint { tag, .. } => format!("restore-checkpoint:{tag}"),
         }
@@ -86,6 +96,10 @@ impl Command {
             }
             Command::ApplyStage { target, after, .. } => doc.insert_part(target, after.clone()),
             Command::SetScalar { key, after, .. } => doc.set_scalar(key, *after),
+            Command::SetVar { key, after, .. } => doc.set_var(key, after.clone()),
+            Command::RemoveVar { key, .. } => {
+                doc.remove_var(key);
+            }
             Command::Composite { children, .. } => {
                 for child in children {
                     child.execute(doc);
@@ -117,6 +131,13 @@ impl Command {
                     doc.remove_scalar(key);
                 }
             },
+            Command::SetVar { key, before, .. } => match before {
+                Some(value) => doc.set_var(key, value.clone()),
+                None => {
+                    doc.remove_var(key);
+                }
+            },
+            Command::RemoveVar { key, before } => doc.set_var(key, before.clone()),
             Command::Composite { children, .. } => {
                 for child in children.iter().rev() {
                     child.undo(doc);

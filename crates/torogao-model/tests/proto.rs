@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use torogao_model_proto::mesh::check_invariants;
-use torogao_model_proto::selector::{
+use torogao_model::mesh::check_invariants;
+use torogao_model::selector::{
     EdgeClass, FaceDir, Selector, SelectorError, resolve_edges, resolve_faces,
 };
-use torogao_model_proto::{Mesh, Pipe, Session, Source, Stage, TxError};
+use torogao_model::{Mesh, Pipe, Session, Source, Stage, TxError};
 
 fn box_mesh() -> Mesh {
     Mesh::box_at([2.0, 2.0, 2.0], [0.0, 0.0, 0.0])

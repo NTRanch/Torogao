@@ -38,6 +38,9 @@ pub enum EdgeClass {
     TopRim,
     /// Edges where a bottom face meets a side face.
     BottomRim,
+    /// Top rim and bottom rim together — the silhouette edges
+    /// of a prismatic part.
+    OuterRim,
     /// Edges with exactly one incident face.
     Boundary,
     /// Edges whose dihedral angle is at least `degrees`.
@@ -196,19 +199,20 @@ pub fn resolve_edges(
                     None => false,
                 }
             }
-            EdgeClass::TopRim | EdgeClass::BottomRim => {
+            EdgeClass::TopRim | EdgeClass::BottomRim | EdgeClass::OuterRim => {
                 if half.len() != 2 {
                     false
                 } else {
                     let dirs: Vec<Option<FaceDir>> =
                         half.iter().map(|h| face_dir_of(mesh, h.0)).collect();
-                    let rim = if class == EdgeClass::TopRim {
-                        FaceDir::Top
-                    } else {
-                        FaceDir::Bottom
+                    let top_or_bottom =
+                        dirs.contains(&Some(FaceDir::Top)) || dirs.contains(&Some(FaceDir::Bottom));
+                    let wanted = match class {
+                        EdgeClass::TopRim => dirs.contains(&Some(FaceDir::Top)),
+                        EdgeClass::BottomRim => dirs.contains(&Some(FaceDir::Bottom)),
+                        _ => top_or_bottom,
                     };
-                    dirs.contains(&Some(rim))
-                        && dirs.iter().any(|d| dir_matches(FaceDir::Sides, *d))
+                    wanted && dirs.iter().any(|d| dir_matches(FaceDir::Sides, *d))
                 }
             }
             EdgeClass::Sharp { degrees } => {

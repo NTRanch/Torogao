@@ -144,6 +144,11 @@ pub struct Session {
     stack: Stack,
     checkpoints: BTreeMap<String, Document>,
     strict: bool,
+    /// The session's display unit symbol (see
+    /// `crate::export::unit_from` for the accepted set).
+    /// Geometry is stored in scene units; the symbol scales
+    /// exports to meters and names 3MF/STEP units.
+    unit: String,
 }
 
 impl Default for Session {
@@ -160,7 +165,36 @@ impl Session {
             stack: Stack::new(),
             checkpoints: BTreeMap::new(),
             strict: true,
+            unit: "m".to_string(),
         }
+    }
+
+    /// The session's unit symbol (default `"m"`).
+    pub fn unit_symbol(&self) -> &str {
+        &self.unit
+    }
+
+    pub(crate) fn set_unit_symbol(&mut self, symbol: String) {
+        self.unit = symbol;
+    }
+
+    /// Whether the strict invariant gate is on.
+    pub fn is_strict(&self) -> bool {
+        self.strict
+    }
+
+    /// Names of the checkpoints currently set, in order.
+    pub fn checkpoint_names(&self) -> Vec<&str> {
+        self.checkpoints.keys().map(|k| k.as_str()).collect()
+    }
+
+    /// Commit a transaction staged on a working copy: swap the
+    /// working document in and record the composite as one
+    /// stack entry. The pipe DSL's evaluator stages its work
+    /// this way (its stage set is larger than [`Stage`]).
+    pub(crate) fn commit_working(&mut self, working: Document, composite: Command) {
+        self.doc = working;
+        self.stack.push_committed(composite);
     }
 
     /// A session with the invariant gate off, for intermediate
