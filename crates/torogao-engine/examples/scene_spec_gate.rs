@@ -113,9 +113,16 @@ fn main() -> ExitCode {
     let mut resources = 0usize;
     let mut transforms = 0usize;
     let mut lowered = 0usize;
+    let mut control_lowered = 0usize;
+    let mut animation_lowered = 0usize;
     let mut parent_forward = 0usize;
     let mut max_properties = 0usize;
     let mut dangling: BTreeSet<String> = BTreeSet::new();
+    // Per-type lowering coverage (the L-4 tranche's gate
+    // table): [total, transform lowered, control-rect
+    // lowered, animation-player lowered] per node type.
+    let mut by_type: std::collections::BTreeMap<String, [usize; 4]> =
+        std::collections::BTreeMap::new();
     for spec in &specs {
         match spec.kind {
             SceneKind::Scene => scenes += 1,
@@ -128,6 +135,19 @@ fn main() -> ExitCode {
             if node.lowered_transform().is_some() {
                 lowered += 1;
             }
+            if node.lowered_control_rect().is_some() {
+                control_lowered += 1;
+            }
+            if node.lowered_animation_player().is_some() {
+                animation_lowered += 1;
+            }
+            let entry = by_type
+                .entry(node.node_type.clone().unwrap_or_else(|| "<none>".to_string()))
+                .or_default();
+            entry[0] += 1;
+            entry[1] += usize::from(node.lowered_transform().is_some());
+            entry[2] += usize::from(node.lowered_control_rect().is_some());
+            entry[3] += usize::from(node.lowered_animation_player().is_some());
             if let Some(parent) = node.parent
                 && parent > node.index
             {
@@ -165,6 +185,16 @@ fn main() -> ExitCode {
         "resolutions_validated": true,
         "transform_blocks": transforms,
         "transforms_lowered": lowered,
+        "control_rects_lowered": control_lowered,
+        "animation_players_lowered": animation_lowered,
+        "lowering_by_type": by_type.iter().map(|(t, c)| {
+            (t.clone(), serde_json::json!({
+                "total": c[0],
+                "transform": c[1],
+                "control_rect": c[2],
+                "animation_player": c[3],
+            }))
+        }).collect::<serde_json::Map<String, serde_json::Value>>(),
         "parent_forward_refs": parent_forward,
         "max_properties_per_node": max_properties,
         "canonical_bytes": bytes1.len(),

@@ -169,10 +169,18 @@ pub struct ReceiverRegistry {
 /// declaring a smaller set is censused against its own
 /// set by the compiler, not by this registry).
 ///
-/// Not landed: `TG-SCENE` (no scene-spec receiver in the
-/// tree), and all three sub-receivers (crosswalk section 5,
-/// gaps 2–4). `TG-NARR` is never a receiver question: it is
-/// the by-design no-consumer category and is counted
+/// Landed 2026-12-16: `TG-SCENE` — the estate-scene-spec
+/// receiver in torogao-engine (`scene_spec`: the /1 loader
+/// landed on main as `f3acde7b`, and the /2 revision plus
+/// the per-type Control/AnimationPlayer lowering followed
+/// in the vanguard follow-ons rung; `f3acde7b` is an
+/// ancestor of the main tip this registry was amended
+/// against, `db9d1c35`, verified by merge-base at
+/// amendment time).
+///
+/// Not landed: all three sub-receivers (crosswalk section
+/// 5, gaps 2–4). `TG-NARR` is never a receiver question:
+/// it is the by-design no-consumer category and is counted
 /// separately.
 pub fn current_registry() -> ReceiverRegistry {
     ReceiverRegistry {
@@ -186,6 +194,7 @@ pub fn current_registry() -> ReceiverRegistry {
             "TG-CLIPFACE",
             "TG-CLIPBODY",
             "TG-HYPNO",
+            "TG-SCENE",
         ]
         .iter()
         .map(|id| id.to_string())

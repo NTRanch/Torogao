@@ -19,6 +19,19 @@
 //! property keys, so two loads of the same document produce
 //! byte-identical text, and [`freeze_hash_set`] hashes a
 //! whole loaded set in source order.
+//!
+//! The /2 revision and the first per-type lowering tranche
+//! landed with the vanguard follow-ons rung (2026-12-16):
+//! /2 documents state parentage by path plus a detached
+//! flag and carry both script measures per document, all
+//! validated against the derived arena at load (the
+//! landing record's deviations D-1 and D-3; D-2 was a
+//! contract-wording fix on the emitter side). The lowering
+//! tranche adds [`SpecNode::lowered_control_rect`] (the
+//! Control family) and
+//! [`SpecNode::lowered_animation_player`] (the
+//! AnimationPlayer binding) beside the /1 transform
+//! lowering.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -30,8 +43,18 @@ use sha2::{Digest, Sha256};
 use crate::math::{Vec2, Vec3};
 use crate::transform::Transform;
 
-/// The format token this receiver accepts.
+/// The format token this receiver accepts (/1).
 pub const SCENE_SPEC_FORMAT: &str = "estate-scene-spec/1";
+
+/// The /2 format token (vanguard follow-ons rung,
+/// 2026-12-16): parentage is stated by path with an
+/// explicit detachment flag, and every document carries
+/// both script measures by name. Both additions are
+/// checked against the arena the loader derives — a /2
+/// document that disagrees with its own nodes is refused,
+/// so the stated form can never drift from the derived
+/// form.
+pub const SCENE_SPEC_FORMAT_V2: &str = "estate-scene-spec/2";
 
 /// Whole-document byte cap.
 pub const DOC_BYTES_MAX: usize = 64 * 1024 * 1024;
@@ -236,10 +259,27 @@ pub struct ResourceBody {
     pub properties: Map<String, Value>,
 }
 
-/// One loaded `estate-scene-spec/1` document: a flat node
-/// arena plus its resource table.
+/// The two script measures a /2 document carries by name
+/// (the /1 loader counted them in two different places —
+/// the census's "scene scripts" was the project-wide
+/// distinct-path count while the loader's was per-node
+/// attachments; /2 names both, per document).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScriptMeasures {
+    /// Distinct `Script` ext-resource paths in this
+    /// document's table.
+    pub distinct_script_paths: u64,
+    /// Nodes carrying a script attachment in this
+    /// document.
+    pub node_script_attachments: u64,
+}
+
+/// One loaded `estate-scene-spec` document (/1 or /2): a
+/// flat node arena plus its resource table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneSpec {
+    /// The spec version the document declared (1 or 2).
+    pub spec_version: u32,
     /// The document's own path (`res://…`).
     pub source: String,
     /// Scene or resource.
@@ -264,6 +304,9 @@ pub struct SceneSpec {
     pub resource: Option<ResourceBody>,
     /// Signal-connection count (endpoints not carried in /1).
     pub connections: u64,
+    /// The stated script measures (/2 documents only;
+    /// validated against the arena at load).
+    pub script_measures: Option<ScriptMeasures>,
 }
 
 // ---------------------------------------------------------------------
@@ -381,34 +424,37 @@ pub fn parse_scene_spec(bytes: &[u8]) -> SceneSpecResult<SceneSpec> {
 /// JSON value (the form a census finding carries inline).
 pub fn scene_spec_from_value(doc: &Value) -> SceneSpecResult<SceneSpec> {
     let root = object_of(doc, "the document root")?;
-    check_keys(
-        root,
-        &[
-            "spec",
-            "source",
-            "kind",
-            "format",
-            "uid",
-            "resource_type",
-            "script_class",
-            "ext_resources",
-            "sub_resources",
-            "nodes",
-            "resource",
-            "connections",
-        ],
-        "the document",
-    )?;
-    match root.get("spec").and_then(Value::as_str) {
-        Some(token) if token == SCENE_SPEC_FORMAT => {}
+    let spec_version: u32 = match root.get("spec").and_then(Value::as_str) {
+        Some(token) if token == SCENE_SPEC_FORMAT => 1,
+        Some(token) if token == SCENE_SPEC_FORMAT_V2 => 2,
         Some(token) => {
             return refuse(
                 "TG-SPEC-FORMAT",
-                format!("spec is {token:?}, not {SCENE_SPEC_FORMAT:?}"),
+                format!(
+                    "spec is {token:?}, not {SCENE_SPEC_FORMAT:?} or {SCENE_SPEC_FORMAT_V2:?}"
+                ),
             );
         }
         None => return refuse("TG-SPEC-FORMAT", "the document carries no spec token"),
+    };
+    let mut allowed: Vec<&str> = vec![
+        "spec",
+        "source",
+        "kind",
+        "format",
+        "uid",
+        "resource_type",
+        "script_class",
+        "ext_resources",
+        "sub_resources",
+        "nodes",
+        "resource",
+        "connections",
+    ];
+    if spec_version == 2 {
+        allowed.push("script_measures");
     }
+    check_keys(root, &allowed, "the document")?;
     let source = text_of(
         required(root, "source", "the document")?,
         "the document source",
@@ -452,8 +498,76 @@ pub fn scene_spec_from_value(doc: &Value) -> SceneSpecResult<SceneSpec> {
         "the document connections",
     )?;
     let resource = parse_resource_body(required(root, "resource", "the document")?, kind)?;
-    let mut nodes = parse_nodes(required(root, "nodes", "the document")?)?;
+    let (mut nodes, stated_parentage) =
+        parse_nodes(required(root, "nodes", "the document")?, spec_version)?;
     let root_index = validate_arena(&mut nodes, kind, &source)?;
+    if spec_version == 2 {
+        // The /2 stated parentage must agree with the
+        // arena the loader derived: parent_path is the
+        // parent node's path (null exactly when the parent
+        // index is null), and detached restates the
+        // derived detached-override mark.
+        for (node, stated) in nodes.iter().zip(stated_parentage.iter()) {
+            let derived_path = node.parent.map(|p| nodes[p].path.as_str());
+            if stated.parent_path.as_deref() != derived_path {
+                return refuse(
+                    "TG-SPEC-VALUE",
+                    format!(
+                        "node {:?} states parent_path {:?} but its parent resolves to {:?}",
+                        node.path, stated.parent_path, derived_path
+                    ),
+                );
+            }
+            if stated.detached != node.detached {
+                return refuse(
+                    "TG-SPEC-VALUE",
+                    format!(
+                        "node {:?} states detached={} but the arena derives {}",
+                        node.path, stated.detached, node.detached
+                    ),
+                );
+            }
+        }
+    }
+    let script_measures = if spec_version == 2 {
+        let measures_value = required(root, "script_measures", "the document")?;
+        let measures_obj = object_of(measures_value, "script_measures")?;
+        check_keys(
+            measures_obj,
+            &["distinct_script_paths", "node_script_attachments"],
+            "script_measures",
+        )?;
+        let stated = ScriptMeasures {
+            distinct_script_paths: count_of(
+                required(measures_obj, "distinct_script_paths", "script_measures")?,
+                "distinct_script_paths",
+            )?,
+            node_script_attachments: count_of(
+                required(measures_obj, "node_script_attachments", "script_measures")?,
+                "node_script_attachments",
+            )?,
+        };
+        let derived = ScriptMeasures {
+            distinct_script_paths: ext_resources
+                .iter()
+                .filter(|e| e.res_type == "Script")
+                .filter_map(|e| e.path.as_deref())
+                .collect::<BTreeSet<&str>>()
+                .len() as u64,
+            node_script_attachments: nodes.iter().filter(|n| n.script.is_some()).count() as u64,
+        };
+        if stated != derived {
+            return refuse(
+                "TG-SPEC-VALUE",
+                format!(
+                    "script_measures states {stated:?} but the document derives {derived:?}"
+                ),
+            );
+        }
+        Some(stated)
+    } else {
+        None
+    };
     // Referential integrity runs over the finished arena: the
     // script / instance paths must name table entries, and
     // every {"ref": "ext"} property value must name a table id.
@@ -481,6 +595,7 @@ pub fn scene_spec_from_value(doc: &Value) -> SceneSpecResult<SceneSpec> {
         }
     }
     Ok(SceneSpec {
+        spec_version,
         source,
         kind,
         format,
@@ -493,6 +608,7 @@ pub fn scene_spec_from_value(doc: &Value) -> SceneSpecResult<SceneSpec> {
         root: root_index,
         resource,
         connections,
+        script_measures,
     })
 }
 
@@ -669,26 +785,59 @@ fn parse_transform_field(value: &Value, what: &str) -> SceneSpecResult<Transform
     Ok(TransformField::Call { name, args })
 }
 
-fn parse_nodes(value: &Value) -> SceneSpecResult<Vec<SpecNode>> {
+/// The parentage a /2 node states about itself, held
+/// beside the arena until the arena is validated and the
+/// two can be compared.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct StatedParentage {
+    parent_path: Option<String>,
+    detached: bool,
+}
+
+fn parse_nodes(
+    value: &Value,
+    spec_version: u32,
+) -> SceneSpecResult<(Vec<SpecNode>, Vec<StatedParentage>)> {
     let items = array_of(value, "nodes", NODES_MAX)?;
     let mut out = Vec::with_capacity(items.len());
+    let mut stated_parentage = Vec::with_capacity(items.len());
     for item in items {
         let obj = object_of(item, "a node")?;
-        check_keys(
-            obj,
-            &[
-                "index",
-                "name",
-                "path",
-                "type",
-                "parent",
-                "instance_of",
-                "script",
-                "transform",
-                "properties",
-            ],
-            "a node",
-        )?;
+        let mut allowed: Vec<&str> = vec![
+            "index",
+            "name",
+            "path",
+            "type",
+            "parent",
+            "instance_of",
+            "script",
+            "transform",
+            "properties",
+        ];
+        if spec_version == 2 {
+            allowed.push("parent_path");
+            allowed.push("detached");
+        }
+        check_keys(obj, &allowed, "a node")?;
+        if spec_version == 2 {
+            let parent_path = text_opt(
+                required(obj, "parent_path", "a node")?,
+                "a node parent_path",
+            )?;
+            let detached = match required(obj, "detached", "a node")? {
+                Value::Bool(flag) => *flag,
+                _ => {
+                    return refuse(
+                        "TG-SPEC-SHAPE",
+                        "a node detached field is not a boolean".to_string(),
+                    );
+                }
+            };
+            stated_parentage.push(StatedParentage {
+                parent_path,
+                detached,
+            });
+        }
         let index = count_of(required(obj, "index", "a node")?, "a node index")?;
         let index = usize::try_from(index).map_err(|_| {
             SceneSpecError::new(
@@ -738,7 +887,7 @@ fn parse_nodes(value: &Value) -> SceneSpecResult<Vec<SpecNode>> {
             properties,
         });
     }
-    Ok(out)
+    Ok((out, stated_parentage))
 }
 
 /// Validates the arena's structure — indices, parents,
@@ -1025,7 +1174,191 @@ impl SpecNode {
         transform.update();
         Some(transform)
     }
+
+    /// Lowers the node's Control layout to a
+    /// [`ControlRect`]: the four anchors and four offsets
+    /// the Godot Control layout model positions a widget
+    /// by. Anchors/offsets live in the node's property
+    /// block (the spec carries no transform block for
+    /// Control nodes); absent entries take the Godot
+    /// defaults (anchor 0.0, offset 0.0 — the top-left
+    /// layout every Control starts from).
+    ///
+    /// Returns `None` when the node is not a Control-family
+    /// type, and when an authored anchor/offset value is
+    /// not a plain number (a raw spelling stays unlowered,
+    /// named by the consumer's coverage table).
+    pub fn lowered_control_rect(&self) -> Option<ControlRect> {
+        let node_type = self.node_type.as_deref()?;
+        if !is_control_type(node_type) {
+            return None;
+        }
+        let number = |key: &str| -> Option<f32> {
+            match self.properties.get(key) {
+                None => Some(0.0),
+                Some(value) => value.as_f64().map(|n| n as f32),
+            }
+        };
+        Some(ControlRect {
+            anchor_left: number("anchor_left")?,
+            anchor_top: number("anchor_top")?,
+            anchor_right: number("anchor_right")?,
+            anchor_bottom: number("anchor_bottom")?,
+            offset_left: number("offset_left")?,
+            offset_top: number("offset_top")?,
+            offset_right: number("offset_right")?,
+            offset_bottom: number("offset_bottom")?,
+        })
+    }
+
+    /// Lowers the node's AnimationPlayer binding: the
+    /// player node's own authored settings — which node it
+    /// roots its tracks at, what plays on scene start, and
+    /// its speed scale. The animation *data* (libraries,
+    /// tracks, keys) lives in sub-resources, whose bodies
+    /// the spec counts but does not carry — so clip data
+    /// cannot lower from a spec document at all; that is
+    /// the named remainder of this tranche, not a silent
+    /// gap.
+    ///
+    /// Returns `None` for non-AnimationPlayer nodes and
+    /// when an authored setting is in a form this lowering
+    /// does not cover.
+    pub fn lowered_animation_player(&self) -> Option<AnimationPlayerBinding> {
+        if self.node_type.as_deref() != Some("AnimationPlayer") {
+            return None;
+        }
+        let text_setting = |key: &str| -> Option<Option<String>> {
+            match self.properties.get(key) {
+                None => Some(None),
+                Some(Value::String(text)) => Some(Some(text.clone())),
+                Some(Value::Object(obj)) if obj.len() == 1 => match obj.get("raw") {
+                    Some(Value::String(text)) => Some(Some(text.clone())),
+                    _ => None,
+                },
+                Some(_) => None,
+            }
+        };
+        let speed_scale = match self.properties.get("speed_scale") {
+            None => 1.0,
+            Some(value) => value.as_f64()? as f32,
+        };
+        Some(AnimationPlayerBinding {
+            root_node: text_setting("root_node")?,
+            autoplay: text_setting("autoplay")?,
+            speed_scale,
+        })
+    }
 }
+
+/// A Control node's lowered layout: anchors (fractions of
+/// the parent rect) and offsets (pixels from the anchored
+/// position), the Godot Control layout model's own terms.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ControlRect {
+    /// `anchor_left` (default 0.0).
+    pub anchor_left: f32,
+    /// `anchor_top` (default 0.0).
+    pub anchor_top: f32,
+    /// `anchor_right` (default 0.0).
+    pub anchor_right: f32,
+    /// `anchor_bottom` (default 0.0).
+    pub anchor_bottom: f32,
+    /// `offset_left` (default 0.0).
+    pub offset_left: f32,
+    /// `offset_top` (default 0.0).
+    pub offset_top: f32,
+    /// `offset_right` (default 0.0).
+    pub offset_right: f32,
+    /// `offset_bottom` (default 0.0).
+    pub offset_bottom: f32,
+}
+
+/// An AnimationPlayer node's lowered binding: the
+/// player-level settings a runtime needs before any clip
+/// data exists.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnimationPlayerBinding {
+    /// The `root_node` NodePath the player's tracks are
+    /// relative to, when authored (Godot's default is the
+    /// player's parent).
+    pub root_node: Option<String>,
+    /// The `autoplay` animation name, when authored.
+    pub autoplay: Option<String>,
+    /// The `speed_scale` multiplier (default 1.0).
+    pub speed_scale: f32,
+}
+
+/// The Godot Control family: the engine's own class tree
+/// under `Control`, as node-type spellings. A type not in
+/// this table is not a Control for lowering purposes —
+/// custom classes report their script type spelling and
+/// stay unlowered by name.
+pub fn is_control_type(node_type: &str) -> bool {
+    CONTROL_TYPES.contains(&node_type)
+}
+
+/// The Control-family type spellings (Godot 4 class tree,
+/// `Control` and its descendants that appear as scene
+/// node types).
+const CONTROL_TYPES: &[&str] = &[
+    "AspectRatioContainer",
+    "BaseButton",
+    "BoxContainer",
+    "Button",
+    "CenterContainer",
+    "CheckBox",
+    "CheckButton",
+    "CodeEdit",
+    "ColorPicker",
+    "ColorPickerButton",
+    "ColorRect",
+    "Container",
+    "Control",
+    "FoldableContainer",
+    "FlowContainer",
+    "GraphEdit",
+    "GridContainer",
+    "HBoxContainer",
+    "HFlowContainer",
+    "HScrollBar",
+    "HSeparator",
+    "HSlider",
+    "HSplitContainer",
+    "Label",
+    "LineEdit",
+    "LinkButton",
+    "MarginContainer",
+    "MenuBar",
+    "MenuButton",
+    "NinePatchRect",
+    "OptionButton",
+    "Panel",
+    "PanelContainer",
+    "ProgressBar",
+    "ReferenceRect",
+    "RichTextLabel",
+    "ScrollBar",
+    "ScrollContainer",
+    "Slider",
+    "SpinBox",
+    "SplitContainer",
+    "SubViewportContainer",
+    "TabBar",
+    "TabContainer",
+    "TextEdit",
+    "TextureButton",
+    "TextureProgressBar",
+    "TextureRect",
+    "Tree",
+    "VBoxContainer",
+    "VFlowContainer",
+    "VScrollBar",
+    "VSeparator",
+    "VSlider",
+    "VSplitContainer",
+    "VideoStreamPlayer",
+];
 
 // ---------------------------------------------------------------------
 // Canonical serialisation + freeze hash.
@@ -1120,7 +1453,14 @@ impl SceneSpec {
     pub fn canonical_json(&self) -> String {
         let mut out = String::new();
         out.push_str("{\"spec\":");
-        push_json_string(&mut out, SCENE_SPEC_FORMAT);
+        push_json_string(
+            &mut out,
+            if self.spec_version == 2 {
+                SCENE_SPEC_FORMAT_V2
+            } else {
+                SCENE_SPEC_FORMAT
+            },
+        );
         out.push_str(",\"source\":");
         push_json_string(&mut out, &self.source);
         out.push_str(",\"kind\":");
@@ -1170,6 +1510,15 @@ impl SceneSpec {
                 Some(p) => out.push_str(&p.to_string()),
                 None => out.push_str("null"),
             }
+            if self.spec_version == 2 {
+                out.push_str(",\"parent_path\":");
+                match node.parent {
+                    Some(p) => push_json_string(&mut out, &self.nodes[p].path),
+                    None => out.push_str("null"),
+                }
+                out.push_str(",\"detached\":");
+                out.push_str(if node.detached { "true" } else { "false" });
+            }
             out.push_str(",\"instance_of\":");
             push_opt_text(&mut out, &node.instance_of);
             out.push_str(",\"script\":");
@@ -1208,6 +1557,16 @@ impl SceneSpec {
         }
         out.push_str(",\"connections\":");
         out.push_str(&self.connections.to_string());
+        if self.spec_version == 2 {
+            let measures = self
+                .script_measures
+                .expect("a /2 document always carries validated script measures");
+            out.push_str(",\"script_measures\":{\"distinct_script_paths\":");
+            out.push_str(&measures.distinct_script_paths.to_string());
+            out.push_str(",\"node_script_attachments\":");
+            out.push_str(&measures.node_script_attachments.to_string());
+            out.push('}');
+        }
         out.push('}');
         out
     }
@@ -1669,9 +2028,17 @@ mod tests {
     fn refuses_a_wrong_spec_token_and_shape() {
         assert_eq!(
             code_of(tweaked(SCENE_DOC, |v| {
-                v["spec"] = Value::from("estate-scene-spec/2");
+                v["spec"] = Value::from("estate-scene-spec/3");
             })),
             "TG-SPEC-FORMAT"
+        );
+        // A /1 document merely relabelled /2 refuses too:
+        // the /2 fields it does not carry are required.
+        assert_eq!(
+            code_of(tweaked(SCENE_DOC, |v| {
+                v["spec"] = Value::from("estate-scene-spec/2");
+            })),
+            "TG-SPEC-SHAPE"
         );
         assert_eq!(
             code_of(tweaked(SCENE_DOC, |v| {
@@ -1768,5 +2135,123 @@ mod tests {
         let empty = ProjectInventory::default();
         let error = validate_resolutions(&spec, &empty).expect_err("must refuse");
         assert_eq!(error.code, "TG-SPEC-RESOLUTION");
+    }
+
+    /// The /2 form of the fixture scene: same arena, with
+    /// stated parentage and both script measures.
+    fn spec2_value() -> Value {
+        let mut value: Value = serde_json::from_str(SCENE_DOC).expect("fixture is JSON");
+        value["spec"] = Value::from(SCENE_SPEC_FORMAT_V2);
+        value["nodes"][0]["parent_path"] = Value::Null;
+        value["nodes"][0]["detached"] = Value::from(false);
+        value["nodes"][1]["parent_path"] = Value::from("Root");
+        value["nodes"][1]["detached"] = Value::from(false);
+        value["script_measures"] = serde_json::json!({
+            "distinct_script_paths": 1,
+            "node_script_attachments": 1,
+        });
+        value
+    }
+
+    fn parse_value(value: &Value) -> SceneSpecResult<SceneSpec> {
+        parse_scene_spec(
+            serde_json::to_string(value)
+                .expect("serialises")
+                .as_bytes(),
+        )
+    }
+
+    #[test]
+    fn spec2_document_loads_and_round_trips() {
+        let spec = parse_value(&spec2_value()).expect("the /2 fixture loads");
+        assert_eq!(spec.spec_version, 2);
+        assert_eq!(
+            spec.script_measures,
+            Some(ScriptMeasures {
+                distinct_script_paths: 1,
+                node_script_attachments: 1,
+            })
+        );
+        let canonical = spec.canonical_json();
+        assert!(canonical.contains("\"spec\":\"estate-scene-spec/2\""));
+        assert!(canonical.contains("\"parent_path\":\"Root\""));
+        assert!(canonical.contains("\"detached\":false"));
+        // The canonical form re-loads to the same arena.
+        let reloaded = parse(&canonical).expect("the canonical /2 form re-loads");
+        assert_eq!(reloaded, spec);
+    }
+
+    #[test]
+    fn spec2_parentage_and_measure_lies_refuse() {
+        let mut wrong_path = spec2_value();
+        wrong_path["nodes"][1]["parent_path"] = Value::from("Elsewhere");
+        assert_eq!(code_of(parse_value(&wrong_path)), "TG-SPEC-VALUE");
+
+        let mut wrong_detached = spec2_value();
+        wrong_detached["nodes"][1]["detached"] = Value::from(true);
+        assert_eq!(code_of(parse_value(&wrong_detached)), "TG-SPEC-VALUE");
+
+        let mut wrong_measures = spec2_value();
+        wrong_measures["script_measures"]["node_script_attachments"] = Value::from(7);
+        assert_eq!(code_of(parse_value(&wrong_measures)), "TG-SPEC-VALUE");
+
+        // A /2 document missing the measures refuses too.
+        let mut missing = spec2_value();
+        missing
+            .as_object_mut()
+            .expect("object")
+            .remove("script_measures");
+        assert_eq!(code_of(parse_value(&missing)), "TG-SPEC-SHAPE");
+    }
+
+    #[test]
+    fn lowers_control_rect_with_godot_defaults() {
+        let spec = tweaked(SCENE_DOC, |v| {
+            v["nodes"][1]["type"] = Value::from("TextureRect");
+            v["nodes"][1]["properties"]["anchor_right"] = Value::from(1.0);
+            v["nodes"][1]["properties"]["offset_right"] = Value::from(-16.0);
+            v["nodes"][1]["properties"]["offset_top"] = Value::from(24.0);
+        })
+        .expect("the Control fixture parses");
+        let rect = spec.nodes[1]
+            .lowered_control_rect()
+            .expect("a Control node lowers");
+        assert_eq!(rect.anchor_left, 0.0);
+        assert_eq!(rect.anchor_right, 1.0);
+        assert_eq!(rect.offset_right, -16.0);
+        assert_eq!(rect.offset_top, 24.0);
+        assert_eq!(rect.offset_bottom, 0.0);
+        // The Node2D root is not a Control.
+        assert!(spec.nodes[0].lowered_control_rect().is_none());
+    }
+
+    #[test]
+    fn control_rect_raw_value_stays_unlowered() {
+        let spec = tweaked(SCENE_DOC, |v| {
+            v["nodes"][1]["type"] = Value::from("Label");
+            v["nodes"][1]["properties"]["anchor_left"] =
+                serde_json::json!({"raw": "anchor_preset"});
+        })
+        .expect("the raw-anchor fixture parses");
+        assert!(spec.nodes[1].lowered_control_rect().is_none());
+    }
+
+    #[test]
+    fn lowers_animation_player_binding() {
+        let spec = tweaked(SCENE_DOC, |v| {
+            v["nodes"][1]["type"] = Value::from("AnimationPlayer");
+            v["nodes"][1]["properties"]["autoplay"] = Value::from("idle");
+            v["nodes"][1]["properties"]["speed_scale"] = Value::from(1.5);
+            v["nodes"][1]["properties"]["root_node"] =
+                serde_json::json!({"raw": "NodePath(\"..\")"});
+        })
+        .expect("the AnimationPlayer fixture parses");
+        let binding = spec.nodes[1]
+            .lowered_animation_player()
+            .expect("an AnimationPlayer lowers its binding");
+        assert_eq!(binding.autoplay.as_deref(), Some("idle"));
+        assert_eq!(binding.speed_scale, 1.5);
+        assert_eq!(binding.root_node.as_deref(), Some("NodePath(\"..\")"));
+        assert!(spec.nodes[0].lowered_animation_player().is_none());
     }
 }
