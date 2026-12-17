@@ -141,7 +141,7 @@
   "defaultOutputModes": [
     "application/json"
   ],
-  "description": "Torogao, the NTRanch character-animation editor and engine: an MCP server (stdio transport, rmcp, MCP modern era 2026-07-28) serving the one tool registry (57 tools) for realtime 2D puppet projects — project inspection and validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB expression mapping, scenes and Playroom sessions, tracking, video timelines, and writer and tutorial tools. This card is a discovery record and capability manifest for catalogues, registries, and client-config generators; Torogao does not expose an A2A endpoint.",
+  "description": "Torogao, the NTRanch character-animation editor and engine: an MCP server (stdio transport, rmcp, MCP modern era 2026-07-28) serving the one tool registry (105 tools) for realtime 2D puppet projects — project inspection and validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB expression mapping, scenes and Playroom sessions, tracking, video timelines, and writer and tutorial tools. This card is a discovery record and capability manifest for catalogues, registries, and client-config generators; Torogao does not expose an A2A endpoint.",
   "documentationUrl": "https://github.com/NTRanch/torogao",
   "name": "Torogao",
   "provider": {
