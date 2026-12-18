@@ -33,8 +33,8 @@ pub mod value;
 
 pub use anim::{AnimEvent, AnimPlayer};
 pub use audio::{
-    AudioChannels, AudioError, AudioEvent, MIN_VOLUME_DB, MUSIC_CHANNEL, PlayRequest,
-    PlayerEvent, StreamPlayer, VolumeModel,
+    AudioChannels, AudioError, AudioEvent, MIN_VOLUME_DB, MUSIC_CHANNEL, PlayRequest, PlayerEvent,
+    StreamPlayer, VolumeModel,
 };
 pub use layout::{LayoutMap, Rect, layout, minimum_size};
 pub use registry::{Registry, RegistryEntry};
