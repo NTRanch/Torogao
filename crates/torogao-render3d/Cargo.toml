@@ -108,3 +108,7 @@ path = "src/bin/state_scene_drive.rs"
 [[bin]]
 name = "render3d-fluid"
 path = "src/bin/fluid.rs"
+
+[[bin]]
+name = "render3d-dotfilter"
+path = "src/bin/dotfilter.rs"
