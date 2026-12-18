@@ -10697,6 +10697,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-vcam"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-viseme"
 version = "0.6.0"
 dependencies = [
