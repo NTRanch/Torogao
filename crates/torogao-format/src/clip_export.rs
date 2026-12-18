@@ -103,6 +103,11 @@ impl std::error::Error for ExportError {}
 /// The result type every export operation returns.
 pub type ExportResult<T> = Result<T, ExportError>;
 
+/// One channel's round-trip measurement: the key is
+/// (target kind, target name, property); the value is the
+/// maximum deviation observed at the probe set.
+pub type ChannelDeviation = ((String, String, String), f64);
+
 fn refuse<T>(code: impl Into<String>, message: impl Into<String>) -> ExportResult<T> {
     Err(ExportError::new(code, message))
 }
@@ -786,7 +791,7 @@ pub fn export_gltf(clip_bytes: &[u8], skeleton: &Skeleton) -> ExportResult<GltfE
             4 => (5126, "VEC4"),
             _ => (5126, "SCALAR"),
         };
-        let count = if components == 0 { 0 } else { data.len() / components };
+        let count = data.len().checked_div(components).unwrap_or(0);
         // Bounds for every accessor, recomputed from the data
         // itself. The glTF spec requires min/max on POSITION
         // accessors and on animation sampler inputs, and a
@@ -1206,7 +1211,7 @@ fn read_accessor_wide(gltf: &Value, bin: &[u8], index: usize, components: usize)
 /// report calls exported has no measurement (or vice versa).
 pub fn reconcile(
     report: &LossReport,
-    measured: &[((String, String, String), f64)],
+    measured: &[ChannelDeviation],
 ) -> ExportResult<()> {
     for entry in &report.channels {
         if entry.disposition != "exported" {
@@ -1407,7 +1412,7 @@ pub fn verify_gltf(
     skeleton: &Skeleton,
     glb: &[u8],
     report: &LossReport,
-) -> ExportResult<Vec<((String, String, String), f64)>> {
+) -> ExportResult<Vec<ChannelDeviation>> {
     let (clip, _) = gated_parse(clip_bytes)?;
     let fps = clip.rate.fps();
     let (gltf, bin) = read_glb(glb)?;
@@ -1420,7 +1425,6 @@ pub fn verify_gltf(
         sampler: SamplerData,
         node: String,
         path: String,
-        morph_width: usize,
     }
     let mut measured_samplers: Vec<Measured> = Vec::new();
     for channel_json in animation["channels"].as_array().cloned().unwrap_or_default() {
@@ -1475,11 +1479,10 @@ pub fn verify_gltf(
             },
             node: node_name,
             path,
-            morph_width,
         });
     }
 
-    let mut measured: Vec<((String, String, String), f64)> = Vec::new();
+    let mut measured: Vec<ChannelDeviation> = Vec::new();
     for channel in &clip.channels {
         match channel.target.kind {
             TargetKind::Joint => {
@@ -1595,18 +1598,12 @@ pub fn humanoid_muscles(bone: &str) -> Option<Vec<MuscleAxis>> {
         "RightEye" => vec![a("Right Eye Down-Up", 0, 30.0), a("Right Eye In-Out", 1, 35.0)],
         _ => {
             // Sides: Left / Right prefixed limb bones.
-            let (side, rest) = if let Some(rest) = bone.strip_prefix("Left") {
-                ("Left", rest)
-            } else if let Some(rest) = bone.strip_prefix("Right") {
-                ("Right", rest)
-            } else {
-                return None;
-            };
+            bone.strip_prefix("Left")
+                .or_else(|| bone.strip_prefix("Right"))?;
             // Muscle names are per-side string literals in
             // Unity; build them from the side at run time via
             // leaked-free static pairs: match the full bone
             // name against the generated table below.
-            let _ = (side, rest);
             return humanoid_muscles_sided(bone);
         }
     };
@@ -1662,13 +1659,10 @@ fn finger_muscles(bone: &str) -> Option<Vec<MuscleAxis>> {
     // Bone names: <Side><Finger><Segment>, Finger in
     // Thumb/Index/Middle/Ring/Little, Segment in
     // Proximal/Intermediate/Distal (muscle segments 1/2/3).
-    let (side, rest) = if let Some(r) = bone.strip_prefix("Left") {
-        ("Left", r)
-    } else if let Some(r) = bone.strip_prefix("Right") {
-        ("Right", r)
-    } else {
-        return None;
-    };
+    let (side, rest) = bone
+        .strip_prefix("Left")
+        .map(|r| ("Left", r))
+        .or_else(|| bone.strip_prefix("Right").map(|r| ("Right", r)))?;
     let fingers = ["Thumb", "Index", "Middle", "Ring", "Little"];
     let segments = [("Proximal", 1), ("Intermediate", 2), ("Distal", 3)];
     for finger in fingers {
@@ -2261,7 +2255,7 @@ pub fn verify_unity_humanoid(
     skeleton: &Skeleton,
     document: &Value,
     report: &LossReport,
-) -> ExportResult<Vec<((String, String, String), f64)>> {
+) -> ExportResult<Vec<ChannelDeviation>> {
     let (clip, _) = gated_parse(clip_bytes)?;
     if document["format"].as_str() != Some(UNITY_HUMANOID_FORMAT) {
         return refuse("TG-EXPORT-UNITY-FORMAT", "document is not a torogao-unity-humanoid/1 document");
@@ -2271,7 +2265,7 @@ pub fn verify_unity_humanoid(
     })?;
     let find = |name: &str| -> Option<&UnityCurve> { curves.iter().find(|c| c.name == name) };
 
-    let mut measured: Vec<((String, String, String), f64)> = Vec::new();
+    let mut measured: Vec<ChannelDeviation> = Vec::new();
     for channel in &clip.channels {
         match channel.target.kind {
             TargetKind::Joint => match channel.target.property.as_str() {
@@ -2332,7 +2326,7 @@ pub fn verify_unity_humanoid(
                             })?;
                             got[ci] = sample_curve(curve, t);
                         }
-                        delta = delta.max(delta_max(&source, &got.to_vec(), false));
+                        delta = delta.max(delta_max(&source, got.as_ref(), false));
                     }
                     measured.push((("joint".into(), "Hips".into(), "translation".into()), delta));
                 }
