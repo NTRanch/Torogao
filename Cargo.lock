@@ -10587,6 +10587,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-scene"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-scene-systems"
 version = "0.6.0"
 
