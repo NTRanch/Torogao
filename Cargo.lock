@@ -10606,6 +10606,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-secondary-springs"
+version = "0.6.0"
+dependencies = [
+ "serde_json",
+ "torogao-format",
+ "torogao-secondary",
+ "torogao-springs",
+]
+
+[[package]]
 name = "torogao-session"
 version = "0.6.0"
 dependencies = [

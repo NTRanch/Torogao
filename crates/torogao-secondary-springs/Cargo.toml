@@ -1,0 +1,13 @@
+[package]
+name = "torogao-secondary-springs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Consumption path for the GAP-05 torogao-secondary-motion/1 sidecar (torogao-secondary, T11) into torogao-springs (G-6): format adapter plus the pendulum-to-spring-damper parameter mapping with named losses. No integrator lives here — torogao-springs owns spring solving."
+
+[dependencies]
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+torogao-format = { path = "../torogao-format" }
+torogao-secondary = { path = "../torogao-secondary" }
+torogao-springs = { path = "../torogao-springs" }

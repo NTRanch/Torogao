@@ -56,6 +56,7 @@ members = [
     "crates/torogao-scene-systems",
     "crates/torogao-scene",
     "crates/torogao-secondary",
+    "crates/torogao-secondary-springs",
     "crates/torogao-session",
     "crates/torogao-springs",
     "crates/torogao-spine-pose",
