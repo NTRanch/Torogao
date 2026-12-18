@@ -84,6 +84,8 @@ pub mod h264;
 #[forbid(unsafe_code)]
 pub mod jiggle;
 #[forbid(unsafe_code)]
+pub mod fluid;
+#[forbid(unsafe_code)]
 pub mod lightgroups;
 /// Lightmap UV authoring (B3 follow-on): the
 /// deterministic, append-only step that writes a

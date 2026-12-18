@@ -1,0 +1,108 @@
+#version 460
+// Fluid force stage (lane V4): push mode 0 = emitter
+// injection, mode 1 = gravity. Mirrors FluidSim::inject
+// and FluidSim::apply_gravity operation-for-operation.
+// In-place: every invocation touches only its own face
+// or cell, so no cross-invocation hazard exists.
+// Domain: (width + 1) x (height + 1) invocations; each
+// handles the u-face, v-face and dye cell at its corner.
+#include "fluid.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, set = 0, binding = 1) buffer UBuf {
+    float data[];
+} u_buf;
+layout(std430, set = 0, binding = 2) buffer VBuf {
+    float data[];
+} v_buf;
+layout(std430, set = 0, binding = 3) buffer DyeBuf {
+    float data[];
+} dye_buf;
+layout(std430, set = 0, binding = 7) readonly buffer UBlocked {
+    uint data[];
+} ub_buf;
+layout(std430, set = 0, binding = 8) readonly buffer VBlocked {
+    uint data[];
+} vb_buf;
+layout(std430, set = 0, binding = 9) readonly buffer Solid {
+    uint data[];
+} solid_buf;
+
+layout(push_constant) uniform Push {
+    uint mode; // 0 inject, 1 gravity
+    uint dom_x;
+    uint dom_y;
+} push;
+
+void main() {
+    uint gx = gl_GlobalInvocationID.x;
+    uint gy = gl_GlobalInvocationID.y;
+    if (gx >= push.dom_x || gy >= push.dom_y) {
+        return;
+    }
+    uint w = params.width;
+    uint h = params.height;
+    bool has_u = gy < h; // u-face (gx, gy), gx in 0..=w
+    bool has_v = gx < w; // v-face (gx, gy), gy in 0..=h
+    bool has_cell = gx < w && gy < h;
+
+    if (push.mode == 1) {
+        // Gravity: uniform body acceleration on every
+        // unblocked face.
+        if (has_u && ub_buf.data[gy * (w + 1) + gx] == 0) {
+            u_buf.data[gy * (w + 1) + gx] += params.gravity.x * params.dt;
+        }
+        if (has_v && vb_buf.data[gy * w + gx] == 0) {
+            v_buf.data[gy * w + gx] += params.gravity.y * params.dt;
+        }
+        return;
+    }
+
+    // Injection: per element, emitters accumulate in
+    // spec order — the CPU reference's order.
+    for (uint e = 0; e < params.emitter_count; e++) {
+        float rate = params.emitter_vel[e].z;
+        if (rate == 0.0) {
+            continue;
+        }
+        vec2 centre = params.emitters[e].xy;
+        float radius = params.emitters[e].z;
+        if (has_u && ub_buf.data[gy * (w + 1) + gx] == 0) {
+            vec2 pos = vec2(float(gx), float(gy) + 0.5);
+            float dist = length(pos - centre);
+            if (dist <= radius) {
+                float falloff = 1.0 - dist / radius;
+                uint i = gy * (w + 1) + gx;
+                u_buf.data[i] = clamp(
+                    u_buf.data[i]
+                        + params.emitter_vel[e].x * rate * falloff * params.dt,
+                    -FLUID_SPEED_MAX, FLUID_SPEED_MAX);
+            }
+        }
+        if (has_v && vb_buf.data[gy * w + gx] == 0) {
+            vec2 pos = vec2(float(gx) + 0.5, float(gy));
+            float dist = length(pos - centre);
+            if (dist <= radius) {
+                float falloff = 1.0 - dist / radius;
+                uint i = gy * w + gx;
+                v_buf.data[i] = clamp(
+                    v_buf.data[i]
+                        + params.emitter_vel[e].y * rate * falloff * params.dt,
+                    -FLUID_SPEED_MAX, FLUID_SPEED_MAX);
+            }
+        }
+        if (has_cell && solid_buf.data[gy * w + gx] == 0) {
+            vec2 pos = vec2(float(gx) + 0.5, float(gy) + 0.5);
+            float dist = length(pos - centre);
+            if (dist <= radius) {
+                float falloff = 1.0 - dist / radius;
+                uint i = gy * w + gx;
+                dye_buf.data[i] = min(
+                    dye_buf.data[i]
+                        + params.emitters[e].w * rate * falloff * params.dt,
+                    FLUID_DYE_MAX);
+            }
+        }
+    }
+}

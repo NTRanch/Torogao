@@ -104,3 +104,7 @@ path = "src/bin/scene3d_still.rs"
 [[bin]]
 name = "render3d-state-scene"
 path = "src/bin/state_scene_drive.rs"
+
+[[bin]]
+name = "render3d-fluid"
+path = "src/bin/fluid.rs"

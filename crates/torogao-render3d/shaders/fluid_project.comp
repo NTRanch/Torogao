@@ -1,0 +1,58 @@
+#version 460
+// Fluid projection stage (lane V4): subtract the
+// pressure gradient from the velocity faces. Mirrors
+// the final loop of FluidSim::project. In-place is
+// safe: a face's update reads only pressure and its
+// own current value. Domain (width + 1) x (height + 1)
+// invocations, like the force stage; wall faces are
+// blocked and skipped (held at zero).
+#include "fluid.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, set = 0, binding = 1) buffer UBuf {
+    float data[];
+} u_buf;
+layout(std430, set = 0, binding = 2) buffer VBuf {
+    float data[];
+} v_buf;
+layout(std430, set = 0, binding = 3) readonly buffer PBuf {
+    float data[];
+} p_buf;
+layout(std430, set = 0, binding = 7) readonly buffer UBlocked {
+    uint data[];
+} ub_buf;
+layout(std430, set = 0, binding = 8) readonly buffer VBlocked {
+    uint data[];
+} vb_buf;
+
+layout(push_constant) uniform Push {
+    uint unused;
+    uint dom_x;
+    uint dom_y;
+} push;
+
+void main() {
+    uint gx = gl_GlobalInvocationID.x;
+    uint gy = gl_GlobalInvocationID.y;
+    if (gx >= push.dom_x || gy >= push.dom_y) {
+        return;
+    }
+    uint w = params.width;
+    uint h = params.height;
+    // u-face (gx, gy): interior faces have 1 <= gx < w;
+    // the rest are wall faces, blocked by construction.
+    if (gy < h && gx >= 1 && gx < w) {
+        uint i = gy * (w + 1) + gx;
+        if (ub_buf.data[i] == 0) {
+            u_buf.data[i] -= p_buf.data[gy * w + gx] - p_buf.data[gy * w + gx - 1];
+        }
+    }
+    // v-face (gx, gy): interior faces have 1 <= gy < h.
+    if (gx < w && gy >= 1 && gy < h) {
+        uint i = gy * w + gx;
+        if (vb_buf.data[i] == 0) {
+            v_buf.data[i] -= p_buf.data[gy * w + gx] - p_buf.data[(gy - 1) * w + gx];
+        }
+    }
+}
