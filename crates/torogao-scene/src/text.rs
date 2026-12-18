@@ -317,13 +317,11 @@ impl<'a> Reader<'a> {
         Ok(self.chars[start..self.pos].iter().collect())
     }
 
-    fn parse_value(
-        &mut self,
-        depth: usize,
-        values_seen: &mut usize,
-    ) -> Result<Value, ParseError> {
+    fn parse_value(&mut self, depth: usize, values_seen: &mut usize) -> Result<Value, ParseError> {
         if depth > MAX_VALUE_DEPTH {
-            return Err(self.err(format!("value nesting exceeds the cap of {MAX_VALUE_DEPTH}")));
+            return Err(self.err(format!(
+                "value nesting exceeds the cap of {MAX_VALUE_DEPTH}"
+            )));
         }
         *values_seen += 1;
         if *values_seen > MAX_VALUES {
@@ -357,9 +355,9 @@ impl<'a> Reader<'a> {
                         Some(',') => {}
                         Some(']') => break,
                         other => {
-                            return Err(self.err(format!(
-                                "expected ',' or ']' in array, found {other:?}"
-                            )))
+                            return Err(
+                                self.err(format!("expected ',' or ']' in array, found {other:?}"))
+                            );
                         }
                     }
                 }
@@ -385,7 +383,7 @@ impl<'a> Reader<'a> {
                         other => {
                             return Err(self.err(format!(
                                 "expected ',' or '}}' in dictionary, found {other:?}"
-                            )))
+                            )));
                         }
                     }
                 }
@@ -445,7 +443,7 @@ impl<'a> Reader<'a> {
                 other => {
                     return Err(self.err(format!(
                         "expected ',' or ')' in {name}(...), found {other:?}"
-                    )))
+                    )));
                 }
             }
         }
@@ -513,12 +511,12 @@ impl<'a> Reader<'a> {
                         match char::from_u32(code) {
                             Some(c) => out.push(c),
                             None => {
-                                return Err(self.err(format!("invalid unicode scalar {code:#x}")))
+                                return Err(self.err(format!("invalid unicode scalar {code:#x}")));
                             }
                         }
                     }
                     Some(other) => {
-                        return Err(self.err(format!("unknown escape \\{other} in string")))
+                        return Err(self.err(format!("unknown escape \\{other} in string")));
                     }
                 },
                 Some(c) => out.push(c),
@@ -535,13 +533,11 @@ impl<'a> Reader<'a> {
         if matches!(self.peek(), Some(c) if c.is_alphabetic()) {
             let word = self.parse_identifier()?;
             return match word.as_str() {
-                "inf" => Ok(Value::Float(
-                    if self.chars[start] == '-' {
-                        f64::NEG_INFINITY
-                    } else {
-                        f64::INFINITY
-                    },
-                )),
+                "inf" => Ok(Value::Float(if self.chars[start] == '-' {
+                    f64::NEG_INFINITY
+                } else {
+                    f64::INFINITY
+                })),
                 "nan" => Ok(Value::Float(f64::NAN)),
                 _ => Err(self.err(format!("unknown numeric literal {word:?}"))),
             };
@@ -572,13 +568,11 @@ impl<'a> Reader<'a> {
             return Err(self.err(format!("malformed number at column {start}")));
         }
         if is_float {
-            text
-                .parse::<f64>()
+            text.parse::<f64>()
                 .map(Value::Float)
                 .map_err(|_| self.err(format!("malformed float {text:?}")))
         } else {
-            text
-                .parse::<i64>()
+            text.parse::<i64>()
                 .map(Value::Int)
                 .map_err(|_| self.err(format!("malformed integer {text:?}")))
         }
@@ -647,10 +641,7 @@ fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
 /// constructors are a named parse error — the parser never
 /// silently drops a shape it does not understand.
 fn constructor(name: &str, args: Vec<Value>, line: usize) -> Result<Value, ParseError> {
-    let err = |message: String| ParseError {
-        line,
-        message,
-    };
+    let err = |message: String| ParseError { line, message };
     let nums = |args: &[Value], want: usize| -> Result<Vec<f64>, ParseError> {
         if args.len() != want {
             return Err(err(format!(
@@ -788,7 +779,7 @@ fn constructor(name: &str, args: Vec<Value>, line: usize) -> Result<Value, Parse
                         return Err(err(format!(
                             "PackedByteArray element is not a byte: {}",
                             describe(other)
-                        )))
+                        )));
                     }
                 }
             }
@@ -802,7 +793,7 @@ fn constructor(name: &str, args: Vec<Value>, line: usize) -> Result<Value, Parse
                     None => {
                         return Err(err(format!(
                             "PackedStringArray element is not a string: {a:?}"
-                        )))
+                        )));
                     }
                 }
             }
@@ -829,7 +820,9 @@ fn constructor(name: &str, args: Vec<Value>, line: usize) -> Result<Value, Parse
                     }
                     other => {
                         let v = other.as_f64().ok_or_else(|| {
-                            err(format!("PackedColorArray element is not a Color: {other:?}"))
+                            err(format!(
+                                "PackedColorArray element is not a Color: {other:?}"
+                            ))
                         })?;
                         pending.push(v);
                         if pending.len() == 4 {
@@ -869,9 +862,7 @@ fn constructor(name: &str, args: Vec<Value>, line: usize) -> Result<Value, Parse
                     other => match other.as_f64() {
                         Some(v) => out.push(v),
                         None => {
-                            return Err(err(format!(
-                                "{name} element is not a vector: {other:?}"
-                            )))
+                            return Err(err(format!("{name} element is not a vector: {other:?}")));
                         }
                     },
                 }
@@ -946,10 +937,7 @@ mod tests {
         );
         let node = &file.sections[1];
         let parts = node.prop("parts").expect("parts");
-        assert_eq!(
-            parts.dict_get("A"),
-            Some(&Value::NodePath("X".to_string()))
-        );
+        assert_eq!(parts.dict_get("A"), Some(&Value::NodePath("X".to_string())));
         assert_eq!(
             node.prop("tex"),
             Some(&Value::Array(vec![Value::ExtResource("4_fk".to_string())]))
@@ -1001,7 +989,8 @@ mod tests {
 
     #[test]
     fn truncated_file_is_refused() {
-        let bad = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node2D\"]\nposition = Vector2(1,\n";
+        let bad =
+            "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node2D\"]\nposition = Vector2(1,\n";
         assert!(parse(bad).is_err());
     }
 

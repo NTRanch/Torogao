@@ -16,9 +16,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use torogao_scene::{
-    AnimEvent, AnimPlayer, Registry, SceneTree, SignalTable,
-};
+use torogao_scene::{AnimEvent, AnimPlayer, Registry, SceneTree, SignalTable};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -43,7 +41,8 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
             "--root" => {
                 i += 1;
                 root = Some(PathBuf::from(
-                    args.get(i).ok_or((1u8, "--root needs a directory".to_string()))?,
+                    args.get(i)
+                        .ok_or((1u8, "--root needs a directory".to_string()))?,
                 ));
             }
             "--play" => {
@@ -205,7 +204,11 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
 fn print_tree(tree: &SceneTree, id: usize, depth: usize) {
     let Some(node) = tree.node(id) else { return };
     let indent = "  ".repeat(depth + 1);
-    let inst = if node.instance_root { " [instance]" } else { "" };
+    let inst = if node.instance_root {
+        " [instance]"
+    } else {
+        ""
+    };
     println!("{indent}{} : {}{inst}", node.name, node.type_name);
     for child in node.children.clone() {
         print_tree(tree, child, depth + 1);

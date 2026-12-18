@@ -33,8 +33,8 @@ pub use anim::{AnimEvent, AnimPlayer};
 pub use layout::{LayoutMap, Rect, layout, minimum_size};
 pub use registry::{Registry, RegistryEntry};
 pub use scene::{
-    AnimationDef, ConnectionDef, FileDef, NodeDef, ResourceDef, SceneDef, TrackDef, TrackKind,
-    TrackKeys,
+    AnimationDef, ConnectionDef, FileDef, NodeDef, ResourceDef, SceneDef, TrackDef, TrackKeys,
+    TrackKind,
 };
 pub use signals::{Connection, Delivery, SignalTable};
 pub use text::{ParseError, RawFile, parse};
