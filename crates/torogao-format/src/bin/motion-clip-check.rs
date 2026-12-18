@@ -30,6 +30,20 @@ use torogao_format::motion_clip::{canonical_bytes, freeze_document, validate_cli
 
 const USAGE: &str = "usage: motion-clip-check [--freeze <compiler> <band> | --canonical | --admitted <registry>] <file>...";
 
+/// The name a result line prints for a path: its final
+/// component only. Result lines are recorded into conversion
+/// reports and compared across runs; an absolute or
+/// run-root-relative path would leak the caller's working
+/// tree into those bytes and break their determinism (the
+/// leak of record: the animation rung's finding 7). A path
+/// with no final component prints as given.
+fn display_name(path: &str) -> &str {
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
@@ -51,22 +65,23 @@ fn main() -> ExitCode {
     }
     let mut failed = false;
     for path in &args {
+        let name = display_name(path);
         match std::fs::read(path) {
             Ok(bytes) => match validate_clip(&bytes) {
                 Ok(report) => {
                     let hash = report.freeze_sha256.as_deref().unwrap_or("-");
                     println!(
-                        "OK {path} name={} channels={} keys={} freeze={hash}",
+                        "OK {name} name={} channels={} keys={} freeze={hash}",
                         report.name, report.channels, report.keys
                     );
                 }
                 Err(error) => {
-                    println!("ERR {path} {error}");
+                    println!("ERR {name} {error}");
                     failed = true;
                 }
             },
             Err(error) => {
-                println!("ERR {path} TG-CLIP-READ: {error}");
+                println!("ERR {name} TG-CLIP-READ: {error}");
                 failed = true;
             }
         }
@@ -79,10 +94,11 @@ fn main() -> ExitCode {
 }
 
 fn canonical(path: &str) -> ExitCode {
+    let name = display_name(path);
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("ERR {path} TG-CLIP-READ: {error}");
+            eprintln!("ERR {name} TG-CLIP-READ: {error}");
             return ExitCode::FAILURE;
         }
     };
@@ -92,44 +108,46 @@ fn canonical(path: &str) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("ERR {path} TG-CLIP-NOT-JSON: {error}");
+            eprintln!("ERR {name} TG-CLIP-NOT-JSON: {error}");
             ExitCode::FAILURE
         }
     }
 }
 
 fn admitted(registry_path: &str, paths: &[String]) -> ExitCode {
+    let registry_name = display_name(registry_path);
     let registry_bytes = match std::fs::read(registry_path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("ERR {registry_path} TG-REGISTRY-READ: {error}");
+            eprintln!("ERR {registry_name} TG-REGISTRY-READ: {error}");
             return ExitCode::FAILURE;
         }
     };
     let registry = match parse_registry(&registry_bytes) {
         Ok(registry) => registry,
         Err(error) => {
-            eprintln!("ERR {registry_path} {error}");
+            eprintln!("ERR {registry_name} {error}");
             return ExitCode::FAILURE;
         }
     };
     let mut failed = false;
     for path in paths {
+        let name = display_name(path);
         match std::fs::read(path) {
             Ok(bytes) => match admit_for_playback(&bytes, &registry, registry.version) {
                 Ok(report) => {
                     println!(
-                        "ADMITTED {path} name={} registry={} version={}",
+                        "ADMITTED {name} name={} registry={} version={}",
                         report.name, registry.registry, registry.version
                     );
                 }
                 Err(error) => {
-                    println!("REFUSED {path} {error}");
+                    println!("REFUSED {name} {error}");
                     failed = true;
                 }
             },
             Err(error) => {
-                println!("ERR {path} TG-CLIP-READ: {error}");
+                println!("ERR {name} TG-CLIP-READ: {error}");
                 failed = true;
             }
         }
@@ -142,17 +160,18 @@ fn admitted(registry_path: &str, paths: &[String]) -> ExitCode {
 }
 
 fn freeze(compiler: &str, band: &str, path: &str) -> ExitCode {
+    let name = display_name(path);
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("ERR {path} TG-CLIP-READ: {error}");
+            eprintln!("ERR {name} TG-CLIP-READ: {error}");
             return ExitCode::FAILURE;
         }
     };
     let doc: serde_json::Value = match serde_json::from_slice(&bytes) {
         Ok(doc) => doc,
         Err(error) => {
-            eprintln!("ERR {path} TG-CLIP-NOT-JSON: {error}");
+            eprintln!("ERR {name} TG-CLIP-NOT-JSON: {error}");
             return ExitCode::FAILURE;
         }
     };
@@ -162,8 +181,23 @@ fn freeze(compiler: &str, band: &str, path: &str) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("ERR {path} {error}");
+            eprintln!("ERR {name} {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_name;
+
+    #[test]
+    fn display_name_is_the_basename_from_any_root() {
+        // The determinism control: the same clip reached from
+        // two different run roots prints one name.
+        assert_eq!(display_name("/run/a/clips/x.json"), "x.json");
+        assert_eq!(display_name("/other/root/x.json"), "x.json");
+        assert_eq!(display_name("x.json"), "x.json");
+        assert_eq!(display_name("clips/x.json"), "x.json");
     }
 }

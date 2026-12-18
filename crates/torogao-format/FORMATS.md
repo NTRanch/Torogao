@@ -653,6 +653,52 @@ the unamended specification describes.
   untouched by torogao, exactly as `segments` is now censused
   by torogao and carried untouched by lumen.
 
+### Amendment 2026-12-17 — zero rotation tangents; negative-time sidecars
+
+Two rulings from the Modification App animation rung
+(lane C, RECORD-C findings 3/5/9 and 4), landed on branch
+`pax/modapp-codify-anim-20261217`:
+
+**Zero rotation tangents validate.** The validator's
+zero-quaternion refusal (`TG-CLIP-ZERO-QUATERNION`) now
+binds key VALUES only. A tangent is a derivative with
+respect to frames: evaluation renormalises the Hermite
+result (the value), never a tangent, and the evaluator
+reads a missing tangent as zeros — a zero tangent is that
+same zero derivative, stated explicitly. Before this
+amendment the validator refused documents the evaluator
+evaluates exactly, and converters were forced to
+downgrade cubic rotation segments with a zero endpoint
+tangent to linear, measuring the deviation as a
+format-forced loss (397 segments in the proving corpus;
+median deviation 0.00059 rad, max 0.7847 rad). A zero
+quaternion as a key VALUE still refuses: it has no
+normal. Planted controls pin both halves (validator tests
+in `src/motion_clip.rs`; the evaluator equivalence in
+`src/motion_clip_eval.rs`). Converters working under
+conversion law v2.2 keep the downgrade until the law is
+re-proven against this amendment; the amendment changes
+what the format accepts, not what any landed clip
+contains.
+
+**Negative key times and `frame_zero_source_time`.** The
+format requires `range.start >= 0`, so a source animation
+whose keys begin before time 0 (Godot pre-roll keys)
+cannot carry its true negative frames. The
+companion-sidecar convention of record: the producing
+converter re-bases the whole clip by the shift that
+brings its earliest key to frame 0 — values, relative
+timing, and tangents unchanged — and records
+`frame_zero_source_time` (the source time, in seconds, of
+clip frame 0; negative) in the clip's sidecar and in any
+index that maps the clip. The frozen document itself
+carries no trace of the shift. A consumer aligning
+several clips on one shared timeline MUST shift each clip
+by its `frame_zero_source_time` (converted at the clip's
+own rate); a clip with no sidecar entry aligns at 0. The
+consumer-side duty is pinned in
+[`CONSUMPTION-CONTRACT.md`](CONSUMPTION-CONTRACT.md).
+
 ### Successors
 
 A future `torogao-motion-clip/3` is a deliberate, gated act,
