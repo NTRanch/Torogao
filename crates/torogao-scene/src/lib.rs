@@ -5,9 +5,10 @@
 //! general from the Godot scene model the estate's clean-room
 //! programme keeps meeting: text-scene parsing, a `res://`
 //! resource registry, live scene trees with instancing, signal
-//! tables, Godot-model animation playback, tweens, and
-//! container layout. Everything is a deterministic data core —
-//! no rendering, no audio, no wall clock: hosts advance time
+//! tables, Godot-model animation playback, audio state,
+//! tweens, and container layout. Everything is a deterministic
+//! data core — no rendering, no audio device, no wall clock:
+//! hosts advance time
 //! explicitly and drain event queues, so a run is reproducible
 //! bit for bit.
 //!
@@ -20,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anim;
+pub mod audio;
 pub mod layout;
 pub mod registry;
 pub mod scene;
@@ -30,6 +32,10 @@ pub mod tween;
 pub mod value;
 
 pub use anim::{AnimEvent, AnimPlayer};
+pub use audio::{
+    AudioChannels, AudioError, AudioEvent, MIN_VOLUME_DB, MUSIC_CHANNEL, PlayRequest,
+    PlayerEvent, StreamPlayer, VolumeModel,
+};
 pub use layout::{LayoutMap, Rect, layout, minimum_size};
 pub use registry::{Registry, RegistryEntry};
 pub use scene::{

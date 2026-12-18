@@ -3,6 +3,9 @@
 //! Usage:
 //!   torogao-scene-inspect <scene.tscn> [--root <dir>]
 //!       [--play <animation>] [--seconds <n>] [--step <dt>]
+//!   torogao-scene-inspect --audio --root <dir>
+//!       Census every scene under the root for audio player
+//!       nodes and print the state each one declares.
 //!
 //! Loads a scene (with `--root`, the whole directory becomes
 //! the resource registry, so instanced scenes and external
@@ -16,9 +19,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use torogao_scene::{
-    AnimEvent, AnimPlayer, Registry, SceneTree, SignalTable,
-};
+use torogao_scene::{AnimEvent, AnimPlayer, Registry, SceneTree, SignalTable, StreamPlayer};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,6 +36,7 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
     let mut scene_path: Option<PathBuf> = None;
     let mut root: Option<PathBuf> = None;
     let mut play: Option<String> = None;
+    let mut audio = false;
     let mut seconds: f64 = 1.0;
     let mut step: f64 = 0.25;
     let mut i = 0;
@@ -43,8 +45,12 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
             "--root" => {
                 i += 1;
                 root = Some(PathBuf::from(
-                    args.get(i).ok_or((1u8, "--root needs a directory".to_string()))?,
+                    args.get(i)
+                        .ok_or((1u8, "--root needs a directory".to_string()))?,
                 ));
+            }
+            "--audio" => {
+                audio = true;
             }
             "--play" => {
                 i += 1;
@@ -80,6 +86,13 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
             }
         }
         i += 1;
+    }
+    if audio {
+        let root_dir = root.ok_or((
+            1u8,
+            "usage: torogao-scene-inspect --audio --root <dir>".to_string(),
+        ))?;
+        return run_audio(&root_dir);
     }
     let scene_path = scene_path.ok_or((
         1u8,
@@ -205,9 +218,87 @@ fn run(args: &[String]) -> Result<(), (u8, String)> {
 fn print_tree(tree: &SceneTree, id: usize, depth: usize) {
     let Some(node) = tree.node(id) else { return };
     let indent = "  ".repeat(depth + 1);
-    let inst = if node.instance_root { " [instance]" } else { "" };
+    let inst = if node.instance_root {
+        " [instance]"
+    } else {
+        ""
+    };
     println!("{indent}{} : {}{inst}", node.name, node.type_name);
     for child in node.children.clone() {
         print_tree(tree, child, depth + 1);
+    }
+}
+
+/// The audio census: walk a root for `.tscn` files, parse
+/// each into the registry, and adopt every audio player node
+/// it declares. Parse failures are reported and skipped, so
+/// the census covers the population that parses — the same
+/// population the runtime itself can load.
+fn run_audio(root_dir: &std::path::Path) -> Result<(), (u8, String)> {
+    let mut files = Vec::new();
+    collect_scenes(root_dir, &mut files);
+    files.sort();
+    let mut registry = Registry::new();
+    let mut players_total = 0usize;
+    let mut scenes_with_audio = 0usize;
+    for file in &files {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            eprintln!("  unreadable: {}", file.display());
+            continue;
+        };
+        let rel = file.strip_prefix(root_dir).unwrap_or(file);
+        let key = Registry::normalize(&rel.to_string_lossy().replace('\\', "/"));
+        if let Err(e) = registry.insert_text(&key, &text) {
+            eprintln!("  parse failure: {key} — {e}");
+            continue;
+        }
+        let Some(def) = registry.scene(&key) else {
+            continue;
+        };
+        let mut scene_players = 0usize;
+        for node in &def.nodes {
+            if let Some(player) = StreamPlayer::from_node_def(def, node) {
+                scene_players += 1;
+                println!(
+                    "{key} :: {} : {} custom={} stream={:?} autoplay={} volume_db={}",
+                    node.name,
+                    node.type_name.as_deref().unwrap_or(""),
+                    player.volume().is_custom(),
+                    player.stream(),
+                    player.autoplay(),
+                    player.volume_db()
+                );
+            }
+        }
+        if scene_players > 0 {
+            scenes_with_audio += 1;
+        }
+        players_total += scene_players;
+    }
+    println!(
+        "audio players: {players_total} across {scenes_with_audio} scenes ({} scene files)",
+        files.len()
+    );
+    Ok(())
+}
+
+fn collect_scenes(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    const MAX_FILES: usize = 10_000;
+    if out.len() >= MAX_FILES {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_scenes(&path, out);
+        } else if path.extension().is_some_and(|e| e == "tscn") {
+            out.push(path);
+        }
+        if out.len() >= MAX_FILES {
+            return;
+        }
     }
 }
