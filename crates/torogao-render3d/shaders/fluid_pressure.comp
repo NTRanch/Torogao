@@ -1,0 +1,64 @@
+#version 460
+// Fluid pressure stage (lane V4): ONE Jacobi sweep of
+// the pressure Poisson solve per dispatch; the host
+// runs the spec's iteration count, ping-ponging
+// PIn/POut. Mirrors the Jacobi loop of
+// FluidSim::project: p = (sum of neighbour pressures
+// - divergence) / 4, with a solid neighbour resolving
+// to the centre pressure (zero normal gradient) and
+// solid cells held at zero.
+#include "fluid.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, set = 0, binding = 1) readonly buffer DivBuf {
+    float data[];
+} div_buf;
+layout(std430, set = 0, binding = 2) readonly buffer PIn {
+    float data[];
+} p_in;
+layout(std430, set = 0, binding = 3) buffer POut {
+    float data[];
+} p_out;
+layout(std430, set = 0, binding = 9) readonly buffer Solid {
+    uint data[];
+} solid_buf;
+
+layout(push_constant) uniform Push {
+    uint unused;
+    uint dom_x;
+    uint dom_y;
+} push;
+
+void main() {
+    uint gx = gl_GlobalInvocationID.x;
+    uint gy = gl_GlobalInvocationID.y;
+    if (gx >= push.dom_x || gy >= push.dom_y) {
+        return;
+    }
+    uint w = params.width;
+    uint h = params.height;
+    uint i = gy * w + gx;
+    if (solid_buf.data[i] != 0) {
+        p_out.data[i] = 0.0;
+        return;
+    }
+    float centre = p_in.data[i];
+    uint lx = gx == 0 ? 0 : gx - 1;
+    uint rx = min(gx + 1, w - 1);
+    uint by = gy == 0 ? 0 : gy - 1;
+    uint ty = min(gy + 1, h - 1);
+    float l = solid_buf.data[gy * w + lx] != 0
+        ? centre
+        : p_in.data[gy * w + lx];
+    float r = solid_buf.data[gy * w + rx] != 0
+        ? centre
+        : p_in.data[gy * w + rx];
+    float b = solid_buf.data[by * w + gx] != 0
+        ? centre
+        : p_in.data[by * w + gx];
+    float t = solid_buf.data[ty * w + gx] != 0
+        ? centre
+        : p_in.data[ty * w + gx];
+    p_out.data[i] = (l + r + b + t - div_buf.data[i]) / 4.0;
+}

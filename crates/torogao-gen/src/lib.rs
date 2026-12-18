@@ -26,7 +26,7 @@ pub mod rng;
 pub mod sampler;
 pub mod schedule;
 /// Vendored candle-transformers stable-diffusion modules
-/// (see the module's own header for provenance and the one
+/// (see the module's own header for provenence and the one
 /// patch). Upstream code keeps upstream's documentation
 /// state, so missing_docs is allowed inside this module
 /// only; every torogao-gen module carries the crate deny.
@@ -38,8 +38,8 @@ pub use conditioning::{CnType, ConditioningSpec, ControlSpec, IpSpec};
 pub use error::{GenError, Result};
 pub use lora::LoraSpec;
 pub use pipeline::{
-    ConditioningAssets, GenParams, GeneratedImage, Img2ImgParams, Img2ImgRecord, LoadReport,
-    SdxlModel,
+    ConditioningAssets, DecodedImage, EncodedText, GenParams, GeneratedImage, Img2ImgParams,
+    Img2ImgRecord, InitLatent, LoadReport, SampledLatent, SdxlModel,
 };
-pub use sampler::SamplerKind;
+pub use sampler::{ApgParams, SamplerKind};
 pub use schedule::SchedulerKind;

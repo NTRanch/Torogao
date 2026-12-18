@@ -1,0 +1,13 @@
+[package]
+name = "torogao-l2d-intake"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Live2D-class puppet intake for Torogao: the M1 intake-suitability checklist gate (full body, both eyes open, plain background, arms lowered) and the generative candidate routes — A-pose redraw (M1) and wide-surface completion (M4b) — under generator discipline: candidates are construction-class material filed beside the hash-pinned keeper anchor and never replace it; canon changes only through the Owner's keeper verdict (identity lock Step 0)."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"

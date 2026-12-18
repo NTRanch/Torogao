@@ -11,6 +11,7 @@ serde_json = { workspace = true }
 torogao-edit-broker = { path = "../torogao-edit-broker" }
 torogao-comfy = { path = "../torogao-comfy" }
 lane-gate = { path = "../lane-gate" }
+libc = "0.2"
 
 [lib]
 name = "torogao_gen_broker"

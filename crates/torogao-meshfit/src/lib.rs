@@ -19,6 +19,11 @@
 //!   disposition; agglomerative merging only (the graph-cut
 //!   refinement pass is a named, unimplemented follow-on;
 //!   see the module docs for the known-limit numbers).
+//! - **Semantic selectors** ([`selector`]): named /
+//!   directional / rim / extremal selectors as pure functions
+//!   over mesh geometry and topology, with a parsed string
+//!   form — mesh operations address elements by meaning, not
+//!   by raw index.
 //! - **S2** canonical skeleton fitting ([`skeleton`]): the
 //!   65-joint Mixamo-compatible skeleton placed by hash-bound
 //!   anchor sets, with per-bone residuals.
@@ -41,6 +46,12 @@
 //!   verified at certification time, voided automatically by
 //!   any edit — and the S5 battery judges certificate state
 //!   (M0) instead of recomputing proofs unconditionally.
+//! - **Construction ops** ([`ops`], [`csg`]): boolean
+//!   union / cut / intersect, bevel, solidify (shell), and
+//!   array over welded primitives, targeted with the
+//!   semantic selector vocabulary ([`selector`]). Every
+//!   op output carries a B1 certificate ([`cert`]) or the
+//!   op refuses — a failed certificate is a failed op.
 //! - **S5/S6** gate battery & gated export ([`gates`],
 //!   [`pipeline`]): M1-C donor ceiling (pre-conform,
 //!   mandatory — [`ceiling`]), M1-F identity fidelity,
@@ -49,11 +60,26 @@
 //!   deformation (Blender-stage), M4 export census, M5
 //!   twin-run determinism. No gate, no ship.
 //!
-//! Front ends: [`generate`] (torogao-owned TRELLIS.2 workflow,
-//! driven through ComfyUI's API per the Owner's 2026-11-29
+//! - **Unreal-bound export conventions** ([`uecheck`]): the
+//!   deterministic checker for the conventions the estate's
+//!   Unreal exports must satisfy (collision/socket naming and
+//!   binding, ground-pivot, FBX axis frame and unit scale),
+//!   derived from the GamePrep 3D demo files and the Unreal
+//!   Exporter add-on (Owner rulings 2026-12-10).
+//!
+//! Front ends: [`generate`] (torogao-owned TRELLIS.2 native
+//! runner, `trellis2-native/1`, per the Owner's 2026-11-29
 //! ruling), [`frameselect`] (video route 1: frames as view
 //! donors), [`photogrammetry`] (video route 2: Meshroom, rigid
 //! subjects only).
+//!
+//! Recursive subdivision ([`recsubdiv`]): the deterministic
+//! fractal-mesh generator re-authored from the run-2
+//! `rec_subdivision` Geometry Nodes group - a bounded repeat
+//! loop of random quad bisections under an explicit
+//! depth/seed contract (same mesh + depth + seed, same
+//! output), with the source's `iter_fact` stamp and output
+//! merge.
 //!
 //! Guided retopo ([`retopo`]): the stroke-data patch-fill
 //! stage — a `guided-retopo-strokes/1` document (surface
@@ -68,6 +94,12 @@
 //! replaced by the estate `meshfit-triangulate` crate, see
 //! `tools/optcuts/PATCHES.md`) wrapped with the study stage's
 //! validation refusals and per-component invocation.
+//!
+//! **Remesh stage** ([`remesh`]): the route-C surface-nets
+//! remesher with the sheet-split — the donor's thick body is
+//! remeshed to the finish bars while its sheet structures
+//! (hair mass, sheet clothing) are carried through verbatim
+//! as a separate class with preservation gates.
 //!
 //! **Mesh repair** ([`repair`]): the FillMesh operator set
 //! (hole detection and fill, quad-notch repair, vertex
@@ -95,6 +127,7 @@ pub mod ceiling;
 pub mod census;
 pub mod cert;
 pub mod conform;
+pub mod csg;
 pub mod disposition;
 pub mod error;
 pub mod facestate;
@@ -105,18 +138,23 @@ pub mod geom;
 pub mod glb;
 pub mod glb_build;
 pub mod hash;
+pub mod lsystem;
 pub mod measure;
 pub mod morphs;
+pub mod ops;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
+pub mod recsubdiv;
 pub mod refine;
 pub mod regions;
 pub mod register;
+pub mod remesh;
 pub mod repair;
 pub mod retopo;
 pub mod review;
 pub mod segmentation;
+pub mod selector;
 pub mod separate;
 pub mod skeleton;
 pub mod spatial;
@@ -124,4 +162,5 @@ pub mod surface;
 pub mod targetset;
 pub mod test_fixtures;
 pub mod transfer;
+pub mod uecheck;
 pub mod unwrap;

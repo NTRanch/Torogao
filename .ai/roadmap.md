@@ -108,7 +108,12 @@ Note (2026-11-01): the tree's version was corrected from 1.0.0 to 0.4.0 (see the
   - verify: cargo test -p torogao-jam-laws build_up
   - evidence: 1 verify commands, all exit 0 at 2026-10-31T12:12:17Z
 
-## Phase 8 — Terrain (torogao-terrain)
+## Phase 8 - Behaviour (2026-12-12 commission)
+- [ ] R-715 Shared-core behaviour crate (torogao-behaviour): behaviour trees + HSM + statecharts over a typed scoped blackboard, clean-room from the LimboAI / godot-statecharts designs
+  - verify: /home/phaedrus/.local/share/pax/heavy-broker/run_brokered.sh --job-id behaviour-crate-gate-20261212 --class cpu --peak-gb 12 -- /home/phaedrus/.local/share/pax/behaviour-gate.sh
+  - evidence:
+
+## Phase 9 — Terrain (torogao-terrain)
 - [ ] R-801 Heightfield terrain crate landed: region data model (torogao-terrain/1), CPU-baked LOD meshing with skirts and a bitwise seam checker, seeded scatter to frozen terrain-instance-list/1 (clean-room adaptation of Terrain3D's design; lane record: terrain3d-adaptation-20261212)
   - verify: cargo test -p torogao-terrain
   - evidence:

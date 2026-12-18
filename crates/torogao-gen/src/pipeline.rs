@@ -28,7 +28,10 @@ use crate::ipadapter::{load_ip_weights, normalize_reference_embed, rms};
 use crate::limits;
 use crate::lora::{LoadedLora, LoraApplyReport, LoraComponent, LoraSpec, load_lora};
 use crate::rng::GaussianStream;
-use crate::sampler::{SamplerKind, dpmpp_2m, euler_ancestral};
+use crate::sampler::{
+    ApgParams, ApgState, SamplerKind, apg_modified_cond, cfg_rescale_combine, dpmpp_2m,
+    dpmpp_2m_sde, dpmpp_sde, euler, euler_ancestral, unipc,
+};
 use crate::schedule::{Schedule, SchedulerKind};
 use crate::sd::attention::IpContext;
 use crate::sd::unet_2d::{
@@ -41,6 +44,18 @@ const PAD_ID: u32 = 49407;
 /// the ancestral draws must not replay the initial-noise
 /// stream, so they run off the run seed XOR this salt.
 const ANCESTRAL_NOISE_SALT: u64 = 0xA11C_E570_5EED_0001;
+
+/// Domain salt for the DPM++ 2M SDE sampler's per-step
+/// noise stream: the SDE steps draw from a stream keyed
+/// on `seed ^ SDE_NOISE_SALT`, disjoint from the initial
+/// noise stream and from the ancestral stream, so a
+/// sampler switch never reuses another sampler's draws.
+const SDE_NOISE_SALT: u64 = 0x5DE0_285D_0000_0001;
+
+/// Domain salt for the DPM++ SDE sampler's per-step noise
+/// stream: keyed on `seed ^ DPMPP_SDE_NOISE_SALT`, disjoint
+/// from the initial-noise, ancestral, and 2M-SDE streams.
+const DPMPP_SDE_NOISE_SALT: u64 = 0xD95D_E000_0000_0001;
 /// SDXL VAE scaling factor (0.13025; 0.18215 is the SD 1.x factor).
 const VAE_SCALE: f64 = 0.13025;
 
@@ -61,6 +76,17 @@ pub struct GenParams {
     pub scheduler: SchedulerKind,
     /// Classifier-free guidance scale.
     pub cfg: f32,
+    /// CFG-rescale multiplier in [0, 1]: 0 is the identity
+    /// (plain CFG, byte for byte); above 0 the step's
+    /// combined prediction is std-matched to the cond
+    /// prediction and blended by this factor.
+    pub cfg_rescale: f32,
+    /// APG (adaptive projected guidance) parameters, or
+    /// None for plain CFG composition. APG's identity is
+    /// its absence: at eta 1 with no cap and no momentum
+    /// the executed result is cond + cfg * (cond - uncond),
+    /// not plain CFG (the oracle's own semantics).
+    pub apg: Option<ApgParams>,
     /// Output width in pixels (multiple of 8).
     pub width: u32,
     /// Output height in pixels (multiple of 8).
@@ -117,6 +143,57 @@ impl GenParams {
                     limits::CFG_MAX
                 ),
             ));
+        }
+        if !(limits::CFG_RESCALE_MIN..=limits::CFG_RESCALE_MAX).contains(&self.cfg_rescale) {
+            return Err(bad(
+                "cfg_rescale",
+                format!(
+                    "{} not in {}..={}",
+                    self.cfg_rescale,
+                    limits::CFG_RESCALE_MIN,
+                    limits::CFG_RESCALE_MAX
+                ),
+            ));
+        }
+        if let Some(apg) = &self.apg {
+            let eta = apg.eta as f32;
+            if !(limits::APG_ETA_MIN..=limits::APG_ETA_MAX).contains(&eta) {
+                return Err(bad(
+                    "apg_eta",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.eta,
+                        limits::APG_ETA_MIN,
+                        limits::APG_ETA_MAX
+                    ),
+                ));
+            }
+            let threshold = apg.norm_threshold as f32;
+            if !(limits::APG_NORM_THRESHOLD_MIN..=limits::APG_NORM_THRESHOLD_MAX)
+                .contains(&threshold)
+            {
+                return Err(bad(
+                    "apg_norm_threshold",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.norm_threshold,
+                        limits::APG_NORM_THRESHOLD_MIN,
+                        limits::APG_NORM_THRESHOLD_MAX
+                    ),
+                ));
+            }
+            let momentum = apg.momentum as f32;
+            if !(limits::APG_MOMENTUM_MIN..=limits::APG_MOMENTUM_MAX).contains(&momentum) {
+                return Err(bad(
+                    "apg_momentum",
+                    format!(
+                        "{} not in {}..={}",
+                        apg.momentum,
+                        limits::APG_MOMENTUM_MIN,
+                        limits::APG_MOMENTUM_MAX
+                    ),
+                ));
+            }
         }
         Ok(())
     }
@@ -177,6 +254,8 @@ impl Img2ImgParams {
             sampler: self.sampler,
             scheduler: self.scheduler,
             cfg: self.cfg,
+            cfg_rescale: 0.0,
+            apg: None,
             width: self.init_width,
             height: self.init_height,
         }
@@ -278,6 +357,71 @@ pub struct GeneratedImage {
     /// Img2img provenance (Lane A, R-2); `None` exactly
     /// when the run was not img2img.
     pub img2img: Option<Img2ImgRecord>,
+}
+
+/// One prompt encoded for the staged API (the graph
+/// executor's CLIPTextEncode output): the sequence
+/// context, the pooled embedding, and the encoder block
+/// count the CFG alignment consumes. Built by
+/// [`SdxlModel::encode_text`]; the sampling stage pairs a
+/// positive and a negative value.
+pub struct EncodedText {
+    context: Tensor,
+    pooled: Tensor,
+    blocks: usize,
+}
+
+/// An init latent handed to the sampling stage directly
+/// (the graph executor's VAEEncode output): the scaled
+/// posterior-mean latent, the img2img strength, and the
+/// source image bytes' SHA-256 for the provenance
+/// record.
+pub struct InitLatent {
+    latent: Tensor,
+    strength: f32,
+    source_sha256: String,
+}
+
+impl InitLatent {
+    /// Build an init latent from a VAE-encoded tensor
+    /// (already scaled by the pipeline's latent factor),
+    /// a strength in (0, 1], and the source image's
+    /// SHA-256 hex.
+    pub fn new(latent: Tensor, strength: f32, source_sha256: String) -> Self {
+        Self {
+            latent,
+            strength,
+            source_sha256,
+        }
+    }
+}
+
+/// The outcome of a staged sampling run
+/// ([`SdxlModel::sample_latent`]): the final latent plus
+/// the provenance the run record needs.
+pub struct SampledLatent {
+    /// The sampled latent, in the pipeline's latent
+    /// convention (decode divides by the VAE scale).
+    pub latent: Tensor,
+    /// SHA-256 of the latent noise buffer (pre-sampler).
+    pub noise_sha256: String,
+    /// Img2img provenance; `None` exactly when the run
+    /// was not img2img.
+    pub img2img: Option<Img2ImgRecord>,
+    /// Stage 2 conditioning provenance; `None` exactly
+    /// when the run was unconditioned.
+    pub conditioning: Option<ConditioningRecord>,
+}
+
+/// An image decoded from a latent by the staged API
+/// ([`SdxlModel::decode_latent`]).
+pub struct DecodedImage {
+    /// RGB pixels, row-major, `width * height * 3` bytes.
+    pub rgb: Vec<u8>,
+    /// Image width.
+    pub width: u32,
+    /// Image height.
+    pub height: u32,
 }
 
 /// Loaded Stage 2 conditioning assets (D-936), built from
@@ -406,6 +550,29 @@ struct Img2ImgStart {
     latent: Tensor,
     strength: f32,
     init_sha256: String,
+}
+
+/// The CFG batch and Stage 2 conditioning state for one
+/// sampling run, built by `prepare_sampling` and consumed
+/// by `run_sampling`'s denoise closure.
+struct PreparedSampling {
+    /// The aligned, batched sequence context (f16,
+    /// [uncond | cond] rows).
+    context: Tensor,
+    /// The added-conditioning rows (f16, [uncond | cond]).
+    added: Tensor,
+    /// Stage 2 conditioning provenance for the run record.
+    record: Option<ConditioningRecord>,
+    /// The loaded ControlNet assets, when conditioned.
+    control: Option<ControlAssets>,
+    /// The joined added-conditioning batch the
+    /// ControlNet consumes, when a ControlNet is present.
+    joined_batch: Option<Tensor>,
+    /// The duplicated, normalised IP token batch, when
+    /// IP-Adapter conditioning is present.
+    ip_tokens_batch: Option<Tensor>,
+    /// The IP-Adapter attention scale.
+    ip_scale: f64,
 }
 
 /// Where the UNet weights come from at generate time.
@@ -968,18 +1135,33 @@ impl SdxlModel {
     /// (upstream candle exposes no seedable sample; the
     /// vendored VAE's `mean` accessor exists for this).
     fn encode_init(&self, params: &Img2ImgParams) -> Result<Tensor> {
-        let (w, h) = (params.init_width as usize, params.init_height as usize);
-        let px: Vec<f32> = params
-            .init_rgb
-            .iter()
-            .map(|v| f32::from(*v) / 127.5 - 1.0)
-            .collect();
+        self.encode_rgb_latent(&params.init_rgb, params.init_width, params.init_height)
+    }
+
+    /// VAE-encode raw RGB pixels into the pipeline's
+    /// latent convention (the body of `encode_init`,
+    /// shared with the staged API): the posterior mean,
+    /// scaled by `VAE_SCALE`.
+    fn encode_rgb_latent(&self, rgb: &[u8], width: u32, height: u32) -> Result<Tensor> {
+        let (w, h) = (width as usize, height as usize);
+        let px: Vec<f32> = rgb.iter().map(|v| f32::from(*v) / 127.5 - 1.0).collect();
         let t = Tensor::from_vec(px, (1, h, w, 3), &Device::Cpu)?
             .permute((0, 3, 1, 2))?
             .to_device(&self.device)?
             .to_dtype(DType::F32)?;
         let dist = self.vae.encode(&t)?;
         Ok((dist.mean().clone() * VAE_SCALE)?)
+    }
+
+    /// VAE-encode an image for the staged API (the graph
+    /// executor's VAEEncode op): RGB pixels in, the scaled
+    /// posterior-mean latent out — the exact inverse of
+    /// [`SdxlModel::decode_latent`]'s division.
+    ///
+    /// # Errors
+    /// Returns tensor errors from the encode.
+    pub fn encode_image_latent(&self, rgb: &[u8], width: u32, height: u32) -> Result<Tensor> {
+        self.encode_rgb_latent(rgb, width, height)
     }
 
     /// Generate one image with Stage 2 conditioning
@@ -999,32 +1181,127 @@ impl SdxlModel {
         self.generate_inner(params, Some(assets), None)
     }
 
-    fn generate_inner(
+    /// Encode one prompt for the staged API (the graph
+    /// executor's CLIPTextEncode op): both CLIPs, the
+    /// sequence context, the pooled embedding, and the
+    /// block count.
+    ///
+    /// # Errors
+    /// Returns tokenizer errors from the encode.
+    pub fn encode_text(&self, text: &str) -> Result<EncodedText> {
+        let (context, pooled, blocks) = self.encode(text)?;
+        Ok(EncodedText {
+            context,
+            pooled,
+            blocks,
+        })
+    }
+
+    /// Run the sampling stage for the staged API (the
+    /// graph executor's KSampler op): prepare the CFG
+    /// batch and conditioning against a freshly loaded
+    /// UNet, walk the ladder from `params` (starting from
+    /// `init`'s latent when one is given), and return the
+    /// final latent with its provenance. The UNet is
+    /// released before this returns, so a following
+    /// [`SdxlModel::decode_latent`] keeps the residency
+    /// discipline of the one-shot paths.
+    ///
+    /// # Errors
+    /// Returns the same typed errors as `generate`, plus
+    /// `gen_limit` on an out-of-range init strength and
+    /// `gen_conditioning` on a UNet/assets disagreement.
+    pub fn sample_latent(
         &self,
         params: &GenParams,
+        positive: &EncodedText,
+        negative: &EncodedText,
         assets: Option<ConditioningAssets>,
-        img2img: Option<Img2ImgStart>,
-    ) -> Result<GeneratedImage> {
+        init: Option<InitLatent>,
+    ) -> Result<SampledLatent> {
         params.validate()?;
-        let started = std::time::Instant::now();
-        let dev = &self.device;
-        let (ctx_uncond, pooled_uncond, blocks_uncond) = self.encode(&params.negative)?;
-        let (ctx_cond, pooled_cond, blocks_cond) = self.encode(&params.prompt)?;
+        if let Some(init) = &init {
+            if !init.strength.is_finite() || init.strength <= 0.0 || init.strength > 1.0 {
+                return Err(GenError::Limit {
+                    field: "strength",
+                    detail: format!("staged init strength {} outside (0, 1]", init.strength),
+                });
+            }
+        }
+        let (mut unet, add_embedding) = self.load_unet()?;
+        let prep = self.prepare_sampling(
+            params,
+            positive,
+            negative,
+            assets,
+            &mut unet,
+            &add_embedding,
+        )?;
+        let init = init.map(|i| Img2ImgStart {
+            latent: i.latent,
+            strength: i.strength,
+            init_sha256: i.source_sha256,
+        });
+        let (latent, noise_sha256, img2img) = self.run_sampling(params, &prep, &mut unet, init)?;
+        Ok(SampledLatent {
+            latent,
+            noise_sha256,
+            img2img,
+            conditioning: prep.record,
+        })
+    }
+
+    /// Decode a latent for the staged API (the graph
+    /// executor's VAEDecode op): divide by the VAE scale,
+    /// decode, and map to u8 RGB — the same tail the
+    /// one-shot paths finish with.
+    ///
+    /// # Errors
+    /// Returns tensor errors from the decode.
+    pub fn decode_latent(&self, latent: &Tensor) -> Result<DecodedImage> {
+        let decoded = self.vae.decode(&(latent / VAE_SCALE)?)?;
+        let img = (((decoded / 2.0)? + 0.5)?.clamp(0.0, 1.0)? * 255.0)?;
+        let img = img.to_dtype(DType::U8)?.i(0)?.permute((1, 2, 0))?;
+        let (h, w, _) = img.dims3()?;
+        let rgb = img.flatten_all()?.to_vec1::<u8>()?;
+        Ok(DecodedImage {
+            rgb,
+            width: w as u32,
+            height: h as u32,
+        })
+    }
+
+    /// Build the CFG batch and the Stage 2 conditioning
+    /// state for one sampling run (extracted from
+    /// `generate_inner` so the staged API shares it
+    /// exactly): context alignment by LCM repetition, the
+    /// added-conditioning rows, IP weight attachment, and
+    /// the ControlNet batch inputs. `unet` is mutated only
+    /// by the IP attach, as before.
+    fn prepare_sampling(
+        &self,
+        params: &GenParams,
+        positive: &EncodedText,
+        negative: &EncodedText,
+        assets: Option<ConditioningAssets>,
+        unet: &mut UNet2DConditionModel,
+        add_embedding: &(Linear, Linear),
+    ) -> Result<PreparedSampling> {
         // The CFG batch needs one sequence length for both
         // rows: the oracle aligns by repeating the shorter
         // context to the LCM of the two lengths (exact for
         // cross-attention; see text::aligned_repeats).
-        let (rep_uncond, rep_cond) = crate::text::aligned_repeats(blocks_uncond, blocks_cond)?;
-        let ctx_uncond = repeat_context(&ctx_uncond, rep_uncond)?;
-        let ctx_cond = repeat_context(&ctx_cond, rep_cond)?;
+        let (rep_uncond, rep_cond) =
+            crate::text::aligned_repeats(negative.blocks, positive.blocks)?;
+        let ctx_uncond = repeat_context(&negative.context, rep_uncond)?;
+        let ctx_cond = repeat_context(&positive.context, rep_cond)?;
         let context = Tensor::cat(&[&ctx_uncond, &ctx_cond], 0)?
             .to_dtype(DType::F16)?
-            .to_device(dev)?;
-        let (mut unet, add_embedding) = self.load_unet()?;
+            .to_device(&self.device)?;
         let added = Tensor::cat(
             &[
-                &self.added(&add_embedding, &pooled_uncond, params.width, params.height)?,
-                &self.added(&add_embedding, &pooled_cond, params.width, params.height)?,
+                &self.added(add_embedding, &negative.pooled, params.width, params.height)?,
+                &self.added(add_embedding, &positive.pooled, params.width, params.height)?,
             ],
             0,
         )?;
@@ -1059,8 +1336,8 @@ impl SdxlModel {
             if c.is_some() {
                 joined_batch = Some(Tensor::cat(
                     &[
-                        &self.added_joined(&pooled_uncond, params.width, params.height)?,
-                        &self.added_joined(&pooled_cond, params.width, params.height)?,
+                        &self.added_joined(&negative.pooled, params.width, params.height)?,
+                        &self.added_joined(&positive.pooled, params.width, params.height)?,
                     ],
                     0,
                 )?);
@@ -1068,6 +1345,32 @@ impl SdxlModel {
             control = c;
             record = Some(rec);
         }
+        Ok(PreparedSampling {
+            context,
+            added,
+            record,
+            control,
+            joined_batch,
+            ip_tokens_batch,
+            ip_scale,
+        })
+    }
+
+    /// Walk the ladder for one sampling run (extracted
+    /// from `generate_inner` so the staged API shares it
+    /// exactly): seeded initial noise, the img2img ladder
+    /// truncation and start state when `img2img` is given,
+    /// the CFG denoise closure, and the sampler dispatch.
+    /// Returns the final latent, the noise hash, and the
+    /// img2img provenance record.
+    fn run_sampling(
+        &self,
+        params: &GenParams,
+        prep: &PreparedSampling,
+        unet: &mut UNet2DConditionModel,
+        img2img: Option<Img2ImgStart>,
+    ) -> Result<(Tensor, String, Option<Img2ImgRecord>)> {
+        let dev = &self.device;
         let lw = (params.width / 8) as usize;
         let lh = (params.height / 8) as usize;
         let n = 4 * lw * lh;
@@ -1108,15 +1411,19 @@ impl SdxlModel {
             Some(start) => (&start.latent + &(noise_t * sigmas[0])?)?,
             None => (noise_t * sigmas[0])?,
         };
-        let context_ref = &context;
-        let added_ref = &added;
+        let context_ref = &prep.context;
+        let added_ref = &prep.added;
         let schedule = &self.schedule;
         let cfg_scale = params.cfg;
+        let cfg_rescale = params.cfg_rescale;
+        let apg_params = params.apg;
+        let apg_state = std::cell::RefCell::new(ApgState::default());
         let steps_total = params.steps;
         let step_counter = std::cell::Cell::new(0usize);
-        let control_ref = &control;
-        let joined_ref = &joined_batch;
-        let ip_tokens_ref = &ip_tokens_batch;
+        let control_ref = &prep.control;
+        let joined_ref = &prep.joined_batch;
+        let ip_tokens_ref = &prep.ip_tokens_batch;
+        let ip_scale = prep.ip_scale;
         let denoise = |x_in: &Tensor, sigma: f64| -> Result<Tensor> {
             // EPS preconditioning (ComfyUI model_sampling
             // EPS.calculate_input, sigma_data = 1): the UNet
@@ -1134,7 +1441,7 @@ impl SdxlModel {
                 let mut mid_res: Option<Tensor> = None;
                 if let (Some(cn), Some(joined)) = (control_ref, joined_ref) {
                     let frac = step as f64 / steps_total as f64;
-                    if frac >= cn.start && frac < cn.end {
+                    if crate::conditioning::control_window_active(frac, cn.start, cn.end) {
                         let pose_batch = Tensor::cat(&[&cn.pose, &cn.pose], 0)?;
                         let (down, mid) = cn.net.forward(
                             &xb,
@@ -1171,12 +1478,69 @@ impl SdxlModel {
             .to_dtype(DType::F32)?;
             let eps_uncond = eps.narrow(0, 0, 1)?;
             let eps_cond = eps.narrow(0, 1, 1)?;
-            let eps = (eps_uncond.clone() + ((eps_cond - eps_uncond)? * cfg_scale as f64)?)?;
-            let x0 = (x_in - (eps.clone() * sigma)?)?;
+            // Guidance composition. The plain path (no
+            // rescale, APG absent) is the original eps-space
+            // composition, untouched, so the landed
+            // samplers' outputs stay byte-identical. With a
+            // modifier active the composition moves to x0
+            // space, where the oracle's guidance patches
+            // operate: APG rewrites the cond entry first
+            // (its pre_cfg position), then CFG-rescale's
+            // std-matching combination — or the plain
+            // combination — consumes the pair. At cfg 0 the
+            // APG rewrite is skipped (it divides by the
+            // scale; the combination is uncond regardless).
+            if cfg_rescale == 0.0 && apg_params.is_none() {
+                let eps = (eps_uncond.clone() + ((eps_cond - eps_uncond)? * cfg_scale as f64)?)?;
+                let x0 = (x_in - (eps * sigma)?)?;
+                return Ok(x0);
+            }
+            let x0_cond = (x_in - (eps_cond * sigma)?)?;
+            let x0_uncond = (x_in - (eps_uncond * sigma)?)?;
+            let cond_eff = match apg_params {
+                Some(apg) if cfg_scale != 0.0 => apg_modified_cond(
+                    &mut apg_state.borrow_mut(),
+                    &x0_cond,
+                    &x0_uncond,
+                    sigma,
+                    cfg_scale as f64,
+                    apg,
+                )?,
+                _ => x0_cond,
+            };
+            let x0 = if cfg_rescale > 0.0 {
+                cfg_rescale_combine(
+                    x_in,
+                    &cond_eff,
+                    &x0_uncond,
+                    sigma,
+                    cfg_scale as f64,
+                    cfg_rescale as f64,
+                )?
+            } else {
+                (x0_uncond.clone() + ((cond_eff - x0_uncond)? * cfg_scale as f64)?)?
+            };
             Ok(x0)
         };
         let x = match params.sampler {
             SamplerKind::Dpmpp2m => dpmpp_2m(x0_latent, &sigmas, denoise)?,
+            SamplerKind::Euler => euler(x0_latent, &sigmas, denoise)?,
+            SamplerKind::Unipc => unipc(x0_latent, &sigmas, denoise)?,
+            SamplerKind::DpmppSde => {
+                // DPM++ SDE fresh noise: a dedicated
+                // counter stream off the run seed (its own
+                // named salt), drawn per SDE stage whose
+                // sigma_up is positive (the sampler's own
+                // contract), shaped like the latent state.
+                let mut stream = GaussianStream::new(params.seed ^ DPMPP_SDE_NOISE_SALT);
+                let noise_device = dev.clone();
+                dpmpp_sde(x0_latent, &sigmas, denoise, move || {
+                    let mut buf = vec![0f32; n];
+                    stream.fill_gaussian(&mut buf);
+                    Ok(Tensor::from_vec(buf, (1, 4, lh, lw), &Device::Cpu)?
+                        .to_device(&noise_device)?)
+                })?
+            }
             SamplerKind::EulerAncestral => {
                 // Ancestral fresh noise: a dedicated
                 // counter stream off the run seed (named
@@ -1192,22 +1556,58 @@ impl SdxlModel {
                         .to_device(&noise_device)?)
                 })?
             }
+            SamplerKind::Dpmpp2mSde => {
+                // SDE fresh noise: a dedicated counter
+                // stream off the run seed (its own named
+                // salt), drawn on every non-terminal step
+                // (the sampler's own contract), shaped
+                // like the latent state.
+                let mut stream = GaussianStream::new(params.seed ^ SDE_NOISE_SALT);
+                let noise_device = dev.clone();
+                dpmpp_2m_sde(x0_latent, &sigmas, denoise, move || {
+                    let mut buf = vec![0f32; n];
+                    stream.fill_gaussian(&mut buf);
+                    Ok(Tensor::from_vec(buf, (1, 4, lh, lw), &Device::Cpu)?
+                        .to_device(&noise_device)?)
+                })?
+            }
         };
+        Ok((x, noise_sha256, img2img_record))
+    }
+
+    fn generate_inner(
+        &self,
+        params: &GenParams,
+        assets: Option<ConditioningAssets>,
+        img2img: Option<Img2ImgStart>,
+    ) -> Result<GeneratedImage> {
+        params.validate()?;
+        let started = std::time::Instant::now();
+        let negative = self.encode_text(&params.negative)?;
+        let positive = self.encode_text(&params.prompt)?;
+        let (mut unet, add_embedding) = self.load_unet()?;
+        let prep = self.prepare_sampling(
+            params,
+            &positive,
+            &negative,
+            assets,
+            &mut unet,
+            &add_embedding,
+        )?;
+        let (x, noise_sha256, img2img_record) =
+            self.run_sampling(params, &prep, &mut unet, img2img)?;
         // Staged residency: the UNet and its projection are
         // released before the decode phase (see load_unet).
         drop(unet);
         drop(add_embedding);
-        let decoded = self.vae.decode(&(&x / VAE_SCALE)?)?;
-        let img = (((decoded / 2.0)? + 0.5)?.clamp(0.0, 1.0)? * 255.0)?;
-        let img = img.to_dtype(DType::U8)?.i(0)?.permute((1, 2, 0))?;
-        let rgb = img.flatten_all()?.to_vec1::<u8>()?;
+        let decoded = self.decode_latent(&x)?;
         Ok(GeneratedImage {
-            rgb,
+            rgb: decoded.rgb,
             width: params.width,
             height: params.height,
             elapsed_ms: started.elapsed().as_millis() as u64,
             noise_sha256,
-            conditioning: record,
+            conditioning: prep.record,
             img2img: img2img_record,
         })
     }
@@ -1356,6 +1756,8 @@ mod battery {
             sampler: SamplerKind::Dpmpp2m,
             scheduler: SchedulerKind::Karras,
             cfg: 6.0,
+            cfg_rescale: 0.0,
+            apg: None,
             width: 832,
             height: 1216,
         };
@@ -1422,6 +1824,69 @@ mod img2img_tests {
             init_height: 64,
             strength,
         }
+    }
+
+    #[test]
+    fn guidance_bounds_are_enforced_by_name() {
+        // The img2img params carry guidance off; mutate the
+        // equivalent GenParams directly.
+        let base = params(1.0).gen_params();
+        assert!(base.validate().is_ok());
+        let mut p = base.clone();
+        p.cfg_rescale = 0.7;
+        p.apg = Some(ApgParams::default());
+        assert!(p.validate().is_ok());
+        for bad in [-0.1, 1.1, f32::NAN] {
+            let mut p = base.clone();
+            p.cfg_rescale = bad;
+            let err = p.validate().err();
+            assert!(
+                matches!(
+                    err,
+                    Some(GenError::Limit {
+                        field: "cfg_rescale",
+                        ..
+                    })
+                ),
+                "cfg_rescale {bad} gave {err:?}"
+            );
+        }
+        let mut p = base.clone();
+        p.apg = Some(ApgParams {
+            eta: 10.5,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_eta",
+                ..
+            })
+        ));
+        let mut p = base.clone();
+        p.apg = Some(ApgParams {
+            norm_threshold: 51.0,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_norm_threshold",
+                ..
+            })
+        ));
+        let mut p = base;
+        p.apg = Some(ApgParams {
+            momentum: -5.5,
+            ..ApgParams::default()
+        });
+        assert!(matches!(
+            p.validate().err(),
+            Some(GenError::Limit {
+                field: "apg_momentum",
+                ..
+            })
+        ));
     }
 
     #[test]

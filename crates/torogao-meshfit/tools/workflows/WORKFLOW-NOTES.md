@@ -120,3 +120,21 @@ everything downstream of the freeze is byte-reproducible
 (M5). Per-generator-version variance (repeat-run Chamfer) is
 measured once and recorded in the freeze record's variance
 note.
+
+
+---
+
+**Phase 4 re-point (2026-11-30, Tier B).** The embedded asset
+`trellis2_image_to_glb.workflow.json` is **deleted** and the
+crate's driver no longer speaks to ComfyUI: `generate.rs` now
+drives the torogao-native runner
+(`tools/trellis2-native/trellis2_runner.py`, definition
+`trellis2-native/1`) as a bounded subprocess, and the
+generation record pins (runner SHA-256 + weights-manifest
+SHA-256 + upstream TRELLIS.2 commit) instead of this asset's
+hash. `--comfy` refuses with a pointer to `--trellis2-runner`.
+This file remains as the provenance record of the retired
+asset and of the oracle graph `trellis2-blockout/1` whose
+stage shape the runner replicates; the registry graph of
+record itself lives in `workflows/comfy/trellis2-blockout/`
+and is untouched. Record: `~/workspace/trellis-tierb-20261130/PHASE-4-RECORD.md`.

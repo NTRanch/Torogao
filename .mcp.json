@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "torogao": {
+      "command": "/opt/torogao/bin/torogao",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

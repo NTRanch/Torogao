@@ -9,8 +9,10 @@
 //! surface's material channels land through the Stage 5
 //! receivers; a planted beat naming a nonexistent channel
 //! is still caught and named; the section 5 sub-receiver
-//! gaps and TG-SCENE remain named drops; a clean census
-//! reports zero unnamed drops.
+//! gaps remain named drops (TG-SCENE landed 2026-12-16 —
+//! the estate-scene-spec receiver in torogao-engine — and
+//! is no longer among them); a clean census reports zero
+//! unnamed drops.
 
 use torogao_motion_clip::crosswalk::{
     Beat, DropReason, RefKind, census_beats, census_crosswalk, current_registry, parse_crosswalk,
@@ -58,15 +60,15 @@ fn crosswalk_census_counts_and_named_drops() {
     let rows = parse_crosswalk(FIXTURE).expect("fixture parses");
     let report = census_crosswalk(&rows, &current_registry());
     // Mechanical consequences of the fixture: 16 references,
-    // 12 landed (7 category references — TG-HYPNO /
-    // TG-CLIPFACE / TG-CLIPBODY — plus the 5 material
-    // references, landed through the Stage 5 receivers),
-    // 4 named drops, 0 unnamed.
+    // 13 landed (8 category references — TG-HYPNO /
+    // TG-CLIPFACE / TG-CLIPBODY / TG-SCENE — plus the 5
+    // material references, landed through the Stage 5
+    // receivers), 3 named drops, 0 unnamed.
     assert_eq!(report.units, 9);
     assert_eq!(report.references, 16);
-    assert_eq!(report.landed, 12);
+    assert_eq!(report.landed, 13);
     assert_eq!(report.by_design, 0);
-    assert_eq!(report.named_drops(), 4);
+    assert_eq!(report.named_drops(), 3);
     assert_eq!(report.unnamed_drops(), 0);
 
     // The landed face-compiler surface's material channels
@@ -82,10 +84,13 @@ fn crosswalk_census_counts_and_named_drops() {
     );
 
     // The section 5 sub-receiver gaps are named too.
+    // (mech-app-mediated-induction's TG-SCENE reference is
+    // not here: TG-SCENE landed, so it lands; the same
+    // mechanism's scene.diegetic-device sub-receiver has
+    // not, so it still drops by name.)
     for (mechanism, reference) in [
         ("mech-magical-mind-control", "clip2.shader-module"),
         ("mech-app-mediated-induction", "scene.diegetic-device"),
-        ("mech-app-mediated-induction", "TG-SCENE"),
         ("mech-demonic-curse-seal", "body.material-channel"),
     ] {
         assert!(

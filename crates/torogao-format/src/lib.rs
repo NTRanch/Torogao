@@ -52,12 +52,15 @@ pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
 pub mod model;
+pub mod clip_engine;
+pub mod clip_export;
 pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_events;
 pub mod motion_clip_exposure;
+pub mod motion_clip_inplace;
 pub mod motion_clip_surface;
-pub mod motion_state;
+pub mod motion_contact;
 pub mod multiplane;
 pub mod paired_scene;
 pub mod parse_error;
@@ -139,10 +142,31 @@ pub use motion_clip_events::{
     events_from_document, events_from_section, events_to_value, free_event_names,
     is_well_known_event_name,
 };
+pub use motion_clip_inplace::{
+    InPlaceOptions, InPlaceReport, InPlaceSpace, InPlaceVariant, in_place_document,
+};
 pub use motion_clip_surface::{
     SurfaceFrame, SurfaceLayer, SurfacePoint, surface_from_document, surface_from_section,
     surface_to_value,
 };
+pub use motion_contact::{
+    ANCHORS_FORMAT as CONTACT_ANCHORS_FORMAT, Anchor as ContactAnchor,
+    AnchorKind as ContactAnchorKind, AnchorSet as ContactAnchorSet, CHECK_FORMAT as CONTACT_CHECK_FORMAT,
+    ClipSampler as ContactClipSampler, CONTACT_FORMAT, CheckRun as ContactCheckRun, ContactError,
+    ContactPair, ContactResult,
+    ContactSet, Coupling as ContactCoupling, FrameMeasure as ContactFrameMeasure,
+    FrameRow as ContactFrameRow, HeadFrame as ContactHeadFrame, InputIds as ContactInputIds,
+    InsideVert as ContactInsideVert, OFFSETS_FORMAT as CONTACT_OFFSETS_FORMAT,
+    PairBand as ContactPairBand, PairState as ContactPairState, PoseState as ContactPoseState,
+    Rig as ContactRig, Role as ContactRole, RoundInfo as ContactRoundInfo, Scene as ContactScene,
+    SolveOutput as ContactSolveOutput, TRACE_FORMAT as CONTACT_TRACE_FORMAT, base_poses,
+    canonical_json as contact_canonical_json, determine_head_frame, document_sha256,
+    frame_measure as contact_frame_measure, is_authored as contact_is_authored, pose_from_offsets,
+    r3 as contact_r3, r4 as contact_r4, run_check as run_contact_check, signed_surface_gap,
+    sha256_of as contact_sha256_of, solve as solve_contact,
+};
+pub use clip_engine::FormatClipEngine;
+pub use motion_scene_core::{motion_scene, motion_state};
 pub use motion_state::{
     ChannelKey as StateChannelKey, ClipRef as StateClipRef, CmpOp as StateCmpOp,
     Condition as StateCondition, FrameSample as StateFrameSample, Layer as StateLayer,

@@ -3,6 +3,14 @@
 //! Subcommands:
 //! - `intake <file.glb> [variance-note]` — S0 freeze record as
 //!   JSON on stdout.
+//! - `remesh <donor.glb> --cell-mm 2.4 --out-dir DIR` — the
+//!   remesh stage (route C + sheet-split): writes body.glb
+//!   (the remeshed body), whole.glb (the whole-donor remesh,
+//!   cured), donor-body.glb (the donor's body class) and
+//!   sheets.glb (the carried sheet class, one mesh per
+//!   component) into DIR, and prints the stage report as JSON
+//!   (censuses, sheet preservation, M1/M2 of the body against
+//!   the donor's body class, output hashes).
 //! - `cas-compare <prediction.glb> <reference.glb>` — the
 //!   M2-CAS comparison instrument on two GLB files: the CAS
 //!   Chamfer readout as JSON (all parts of each file merged).
@@ -77,10 +85,14 @@
 //! - `frames <dir> --select N` — video route 1 frame census +
 //!   selection record as JSON.
 //! - `meshroom-probe` — video route 2 install state as JSON.
-//! - `generate --comfy URL --image NAME --seed-structure N
-//!   --seed-shape N --prefix P --out file.glb` — torogao-owned
-//!   TRELLIS.2 generation through ComfyUI's API; the output is
-//!   written raw and its S0 freeze record printed.
+//! - `generate --trellis2-runner PATH --image PATH
+//!   [--trellis2-python PATH] [--cond-fixture P.pt |
+//!   --dinov3-dir DIR] --seed-structure N --seed-shape N
+//!   --prefix P --out file.glb` — torogao-owned TRELLIS.2
+//!   generation through the native runner (trellis2-native/1);
+//!   the output is written raw and its S0 freeze record
+//!   printed. (`--comfy` is refused with a pointer here: the
+//!   ComfyUI transport was retired in the Tier B re-point.)
 //! - `derive-anchors --input file.glb --part NAME --out A.json
 //!   --derivation-out D.json [--method pivot|centroid]
 //!   [--name SET]` — TG-4 anchor derivation from one skinned
@@ -97,26 +109,44 @@
 //!   [--bin PATH]` — the OptCuts UV unwrap stage: validates the
 //!   input (exit 2 on degenerate faces, 3 on non-manifold
 //!   input), unwraps per connected component with the vendored
-//!   binary (`tools/optcuts`), and merges the results; exit 4
-//!   on partial coverage. Prints the coverage record as JSON.
+//   binary (`tools/optcuts`), and merges the results; exit 4
+//   on partial coverage. Prints the coverage record as JSON.
+//! - `ops <boolean <union|cut|intersect> <a.glb> <b.glb>
+//   <out.glb> | bevel <width> <segments> <in.glb> <out.glb>
+//   [selector-expr] | solidify <thickness> <in.glb>
+//   <out.glb> | array <count> <dx> <dy> <dz> <in.glb>
+//   <out.glb> | stats <in.glb>>` — the construction ops
+//   over GLB files (node world transforms baked, parts
+//!   merged). Bevel targets sharp edges (>= 30 degrees) by
+//!   default, or the given selector expression. Every
+//!   output is B1-certified in the library before it is
+//!   written, or the op refuses and no file is written.
+//!   `ops stats` prints the welded census and measures as
+//!   JSON (the bench checker's vocabulary).
 
 use std::collections::HashMap;
 use std::process::ExitCode;
 
 use torogao_meshfit::anchors::{AnchorMethod, canonical_parents, derive_anchors};
 use torogao_meshfit::census::{self, FrozenInput};
+use torogao_meshfit::csg::{BooleanOp, boolean};
 use torogao_meshfit::disposition::DispositionPlan;
 use torogao_meshfit::error::MeshfitError;
 use torogao_meshfit::frameselect;
-use torogao_meshfit::generate::{ComfyClient, GenerationRequest};
+use torogao_meshfit::generate::{GenerationRequest, RunnerClient};
 use torogao_meshfit::hash::geometry_hash;
+use torogao_meshfit::ops::{
+    ArraySpec, BevelSpec, EdgeTarget, SolidifySpec, array, bevel, solidify,
+};
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, RefineRequest, run_pipeline, twin_check};
 use torogao_meshfit::refine::{
     ProtocolConfig, RefineConfig, RefineDisposition, RefineInput, RefineJoint, RefinementRecord,
     binding_for, influences_from_rows, refine as run_refine, rows_from_influences,
 };
+use torogao_meshfit::remesh::{RemeshOptions, run_stage, subsets_glb_bytes};
 use torogao_meshfit::review::{AdjustmentSurface, FittingRecord, ReviewCommand, ReviewSession};
+use torogao_meshfit::selector::Selector;
 use torogao_meshfit::skeleton::AnchorSet;
 use torogao_meshfit::unwrap;
 
@@ -196,10 +226,9 @@ fn cmd_cas_compare(args: &[String]) -> CliResult<()> {
     let reference_path = args.get(1).ok_or(usage)?;
     let load_merged = |path: &str| -> CliResult<(Vec<[f32; 3]>, Vec<u32>)> {
         let bytes = io_read(path)?;
-        let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes)
-            .map_err(|err| err.to_string())?;
-        let parts =
-            torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
+        let doc =
+            torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+        let parts = torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
         let sets: Vec<(&[[f32; 3]], &[u32])> = parts
             .iter()
             .map(|part| (part.data.positions.as_slice(), part.data.indices.as_slice()))
@@ -224,9 +253,7 @@ fn cmd_cas_compare(args: &[String]) -> CliResult<()> {
 /// or silently dropped.
 /// The `--refine <config.json> [--refine-required]` flags as
 /// a pipeline request.
-fn refine_from_flags(
-    flags: &HashMap<String, String>,
-) -> CliResult<Option<RefineRequest>> {
+fn refine_from_flags(flags: &HashMap<String, String>) -> CliResult<Option<RefineRequest>> {
     match flags.get("--refine") {
         None => Ok(None),
         Some(path) => {
@@ -1157,8 +1184,8 @@ fn cmd_retopo(args: &[String]) -> CliResult<u8> {
         return Ok(64);
     }
     let (mesh_path, strokes_path, out_path) = (&args[0], &args[1], &args[2]);
-    let mesh_text = String::from_utf8(io_read(mesh_path)?)
-        .map_err(|err| format!("read {mesh_path}: {err}"))?;
+    let mesh_text =
+        String::from_utf8(io_read(mesh_path)?).map_err(|err| format!("read {mesh_path}: {err}"))?;
     let strokes_text = String::from_utf8(io_read(strokes_path)?)
         .map_err(|err| format!("read {strokes_path}: {err}"))?;
     let outcome = torogao_meshfit::retopo::parse_obj(&mesh_text, mesh_path).and_then(|mesh| {
@@ -1256,7 +1283,23 @@ fn cmd_frames(args: &[String]) -> CliResult<()> {
 
 fn cmd_generate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
-    let client = ComfyClient::new(flag(&flags, "comfy")?).map_err(|err| err.to_string())?;
+    if flags.contains_key("--comfy") {
+        return Err("the ComfyUI generation transport was retired in the \
+                    trellis2-native/1 re-point (Tier B Phase 4); use \
+                    --trellis2-runner <path to trellis2_runner.py>"
+            .to_string());
+    }
+    let mut client =
+        RunnerClient::new(flag(&flags, "trellis2-runner")?).map_err(|err| err.to_string())?;
+    if let Ok(python) = flag(&flags, "trellis2-python") {
+        client = client.with_python(python);
+    }
+    if let Ok(fixture) = flag(&flags, "cond-fixture") {
+        client = client.with_cond_fixture(fixture);
+    }
+    if let Ok(dir) = flag(&flags, "dinov3-dir") {
+        client = client.with_dinov3_dir(dir);
+    }
     let request = GenerationRequest {
         input_image: flag(&flags, "image")?.to_string(),
         seed_structure: flag(&flags, "seed-structure")?
@@ -1273,12 +1316,15 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     let frozen = census::intake(
         &output.glb_bytes,
         &output.output_filename,
-        "TRELLIS.2 via torogao-owned workflow (see generate.rs); variance per generator version",
+        "TRELLIS.2 via the torogao-native runner (trellis2-native/1); variance per generator version",
     )
     .map_err(|err| err.to_string())?;
     print_json(&serde_json::json!({
-        "prompt_id": output.prompt_id,
-        "workflow_sha256": output.workflow_sha256,
+        "definition_version": output.definition.version,
+        "definition_sha256": output.definition.definition_sha256,
+        "runner_sha256": output.definition.runner_sha256,
+        "weights_manifest_sha256": output.definition.weights_manifest_sha256,
+        "trellis2_commit": output.definition.trellis2_commit,
         "freeze": frozen.record,
     }))
 }
@@ -1420,7 +1466,8 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
         .max_by_key(|part| part.data.positions.len())
         .ok_or("the rig carries no skinned part")?;
     let skin = torogao_meshfit::geom::extract_skin(&doc, 0).map_err(|err| err.to_string())?;
-    let nodes = torogao_meshfit::geom::node_world_transforms(&doc).map_err(|err| err.to_string())?;
+    let nodes =
+        torogao_meshfit::geom::node_world_transforms(&doc).map_err(|err| err.to_string())?;
     // Node -> parent node, from the document's children lists.
     let mut node_parent: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
     if let Some(node_list) = doc.json.get("nodes").and_then(|value| value.as_array()) {
@@ -1441,7 +1488,9 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
         .map(|(index, &node)| {
             let world = &nodes[node].world;
             let parent = node_parent.get(&node).and_then(|parent_node| {
-                skin.joint_nodes.iter().position(|candidate| candidate == parent_node)
+                skin.joint_nodes
+                    .iter()
+                    .position(|candidate| candidate == parent_node)
             });
             RefineJoint {
                 name: skin.joint_names[index].clone(),
@@ -1471,9 +1520,10 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
             };
             (outcome.record, rows)
         }
-        Err(torogao_meshfit::error::MeshfitError::RefineRefused { code, detail }) => {
-            (RefinementRecord::refused(&config, &binding, code, &detail), None)
-        }
+        Err(torogao_meshfit::error::MeshfitError::RefineRefused { code, detail }) => (
+            RefinementRecord::refused(&config, &binding, code, &detail),
+            None,
+        ),
         Err(err) => return Err(err.to_string()),
     };
     let record_json = serde_json::to_string_pretty(&record).map_err(|err| err.to_string())?;
@@ -1498,7 +1548,8 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
                 .get("attributes")
                 .and_then(|attrs| attrs.get("WEIGHTS_0"))
                 .and_then(|value| value.as_u64())
-                .ok_or("part primitive has no WEIGHTS_0")? as usize;
+                .ok_or("part primitive has no WEIGHTS_0")?
+                as usize;
             let accessor = doc
                 .json
                 .get("accessors")
@@ -1514,7 +1565,8 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
             let view_index = accessor
                 .get("bufferView")
                 .and_then(|v| v.as_u64())
-                .ok_or("WEIGHTS_0 accessor has no bufferView")? as usize;
+                .ok_or("WEIGHTS_0 accessor has no bufferView")?
+                as usize;
             let view = doc
                 .json
                 .get("bufferViews")
@@ -1522,7 +1574,10 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
                 .and_then(|list| list.get(view_index))
                 .ok_or("WEIGHTS_0 bufferView missing")?;
             let offset = view.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize
-                + accessor.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                + accessor
+                    .get("byteOffset")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as usize;
             for (row_index, row) in weights.iter().enumerate() {
                 for (slot, value) in row.iter().enumerate() {
                     let at = offset + (row_index * 4 + slot) * 4;
@@ -1535,17 +1590,302 @@ fn cmd_refine(args: &[String]) -> CliResult<u8> {
     Ok(if refined_rows.is_some() { 0 } else { 2 })
 }
 
+/// Load a GLB as one world-space primitive: every node's
+/// mesh parts baked by the node's world transform and
+/// merged. The construction ops' input shape (the bench
+/// inputs carry their placement on nodes).
+fn load_world_primitive(path: &str) -> CliResult<torogao_meshfit::geom::PrimitiveData> {
+    let bytes = io_read(path)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let parts = torogao_meshfit::geom::extract_parts(&doc).map_err(|err| err.to_string())?;
+    let nodes =
+        torogao_meshfit::geom::node_world_transforms(&doc).map_err(|err| err.to_string())?;
+    let mut merged = torogao_meshfit::geom::PrimitiveData {
+        positions: Vec::new(),
+        normals: None,
+        uvs: None,
+        indices: Vec::new(),
+        joints: None,
+        weights: None,
+        morph_names: Vec::new(),
+        morph_positions: Vec::new(),
+    };
+    for node in &nodes {
+        let Some(mesh_index) = node.mesh else {
+            continue;
+        };
+        for part in parts.iter().filter(|part| part.mesh_index == mesh_index) {
+            let base = merged.positions.len() as u32;
+            merged.positions.extend(
+                part.data
+                    .positions
+                    .iter()
+                    .map(|point| torogao_meshfit::geom::transform_point(&node.world, *point)),
+            );
+            merged
+                .indices
+                .extend(part.data.indices.iter().map(|index| index + base));
+        }
+    }
+    if merged.positions.is_empty() {
+        return Err(format!("{path}: no node carries a mesh"));
+    }
+    Ok(merged)
+}
+
+fn parse_ops_f32(text: &str, what: &str) -> CliResult<f32> {
+    text.parse::<f32>()
+        .map_err(|_| format!("{what}: `{text}` is not a number"))
+}
+
+/// The welded census + measures of a primitive, in the
+/// bench checker's vocabulary: vertex/face counts after
+/// the weld, boundary and non-manifold edge counts,
+/// signed volume, surface area, bounding box, and the B1
+/// certificate state.
+fn ops_stats(data: &torogao_meshfit::geom::PrimitiveData) -> CliResult<serde_json::Value> {
+    let welded = torogao_meshfit::ops::weld(data).map_err(|err| err.to_string())?;
+    let edges = torogao_meshfit::selector::derived_edges(&welded);
+    let mut incidence: std::collections::BTreeMap<[u32; 2], usize> =
+        std::collections::BTreeMap::new();
+    for triangle in welded.indices.chunks_exact(3) {
+        for corner in 0..3 {
+            let (a, b) = (triangle[corner], triangle[(corner + 1) % 3]);
+            *incidence
+                .entry(if a < b { [a, b] } else { [b, a] })
+                .or_default() += 1;
+        }
+    }
+    let boundary = incidence.values().filter(|&&count| count == 1).count();
+    let nonmanifold = incidence.values().filter(|&&count| count > 2).count();
+    let positions: Vec<[f64; 3]> = welded
+        .positions
+        .iter()
+        .map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])])
+        .collect();
+    let mut volume = 0.0f64;
+    let mut area = 0.0f64;
+    for triangle in welded.indices.chunks_exact(3) {
+        let (a, b, c) = (
+            positions[triangle[0] as usize],
+            positions[triangle[1] as usize],
+            positions[triangle[2] as usize],
+        );
+        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let cross = [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0],
+        ];
+        volume += (a[0] * cross[0] + a[1] * cross[1] + a[2] * cross[2]) / 6.0;
+        area += 0.5 * (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+    }
+    let (min, max) = torogao_meshfit::geom::bounds(&welded.positions);
+    let certificate = torogao_meshfit::cert::certify(&welded);
+    Ok(serde_json::json!({
+        "vertices": welded.positions.len(),
+        "faces": welded.indices.len() / 3,
+        "edges": edges.len(),
+        "boundary_edges": boundary,
+        "nonmanifold_edges": nonmanifold,
+        "signed_volume": volume,
+        "area": area,
+        "bbox_min": min,
+        "bbox_max": max,
+        "certified": certificate.is_ok(),
+        "fingerprint": certificate.ok().map(|cert| cert.fingerprint),
+    }))
+}
+
+fn cmd_ops(args: &[String]) -> CliResult<u8> {
+    let usage = "usage: meshfit ops <boolean <union|cut|intersect> <a.glb> <b.glb> <out.glb> | bevel <width> <segments> <in.glb> <out.glb> [selector-expr] | solidify <thickness> <in.glb> <out.glb> | array <count> <dx> <dy> <dz> <in.glb> <out.glb> | stats <in.glb>>";
+    let sub = args.first().map(String::as_str).ok_or(usage)?;
+    let rest = &args[1..];
+    match sub {
+        "boolean" => {
+            let op = match rest.first().map(String::as_str) {
+                Some("union") => BooleanOp::Union,
+                Some("cut") => BooleanOp::Cut,
+                Some("intersect") => BooleanOp::Intersect,
+                _ => return Err(usage.to_string()),
+            };
+            let a = load_world_primitive(rest.get(1).ok_or(usage)?)?;
+            let b = load_world_primitive(rest.get(2).ok_or(usage)?)?;
+            let out = boolean(&a, &b, op).map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(3).ok_or(usage)?, "boolean", &out)?;
+        }
+        "bevel" => {
+            let width = parse_ops_f32(rest.first().ok_or(usage)?, "bevel width")?;
+            let segments: u32 = rest
+                .get(1)
+                .ok_or(usage)?
+                .parse()
+                .map_err(|_| "bevel segments: not a count".to_string())?;
+            let data = load_world_primitive(rest.get(2).ok_or(usage)?)?;
+            let target = match rest.get(4) {
+                Some(expr) => {
+                    EdgeTarget::Selector(Selector::parse(expr).map_err(|err| err.to_string())?)
+                }
+                None => EdgeTarget::Sharp {
+                    min_angle_deg: 30.0,
+                },
+            };
+            let out = bevel(
+                &data,
+                &BevelSpec {
+                    width_m: width,
+                    segments,
+                    target,
+                },
+            )
+            .map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(3).ok_or(usage)?, "bevel", &out)?;
+        }
+        "solidify" => {
+            let thickness = parse_ops_f32(rest.first().ok_or(usage)?, "solidify thickness")?;
+            let data = load_world_primitive(rest.get(1).ok_or(usage)?)?;
+            let out = solidify(
+                &data,
+                &SolidifySpec {
+                    thickness_m: thickness,
+                },
+            )
+            .map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(2).ok_or(usage)?, "solidify", &out)?;
+        }
+        "array" => {
+            let count: u32 = rest
+                .first()
+                .ok_or(usage)?
+                .parse()
+                .map_err(|_| "array count: not a count".to_string())?;
+            let offset = [
+                parse_ops_f32(rest.get(1).ok_or(usage)?, "array dx")?,
+                parse_ops_f32(rest.get(2).ok_or(usage)?, "array dy")?,
+                parse_ops_f32(rest.get(3).ok_or(usage)?, "array dz")?,
+            ];
+            let data = load_world_primitive(rest.get(4).ok_or(usage)?)?;
+            let out = array(&data, &ArraySpec { count, offset }).map_err(|err| err.to_string())?;
+            write_part_glb(rest.get(5).ok_or(usage)?, "array", &out)?;
+        }
+        "stats" => {
+            let data = load_world_primitive(rest.first().ok_or(usage)?)?;
+            print_json(&ops_stats(&data)?)?;
+        }
+        _ => return Err(usage.to_string()),
+    }
+    Ok(0)
+}
+
+/// Merge a document's parts into one world-space position /
+/// index set (node world transforms applied per part; a mesh
+/// instanced by several nodes takes its first node's
+/// transform). The remesh stage works on merged world
+/// geometry, as the spike harness did.
+fn merged_world_geometry(
+    doc: &torogao_meshfit::glb::GlbDocument,
+) -> CliResult<(Vec<[f32; 3]>, Vec<u32>)> {
+    let parts = torogao_meshfit::geom::extract_parts(doc).map_err(|err| err.to_string())?;
+    let nodes = torogao_meshfit::geom::node_world_transforms(doc).map_err(|err| err.to_string())?;
+    let mut world_by_mesh: HashMap<usize, [f32; 16]> = HashMap::new();
+    for node in &nodes {
+        if let Some(mesh_index) = node.mesh {
+            world_by_mesh.entry(mesh_index).or_insert(node.world);
+        }
+    }
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    for part in &parts {
+        let base = u32::try_from(positions.len())
+            .map_err(|_| "merged vertex count overflows u32".to_string())?;
+        let matrix = world_by_mesh.get(&part.mesh_index);
+        for point in &part.data.positions {
+            let placed = match matrix {
+                Some(world) => torogao_meshfit::geom::transform_point(world, *point),
+                None => *point,
+            };
+            positions.push(placed);
+        }
+        indices.extend(part.data.indices.iter().map(|index| index + base));
+    }
+    Ok((positions, indices))
+}
+
+fn cmd_remesh(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let donor_path = args
+        .first()
+        .ok_or("usage: meshfit remesh <donor.glb> --cell-mm 2.4 --out-dir DIR")?;
+    let cell_mm: f32 = flag(&flags, "cell-mm")?
+        .parse()
+        .map_err(|_| "--cell-mm is not a number".to_string())?;
+    let out_dir = flag(&flags, "out-dir")?;
+    let bytes = io_read(donor_path)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let (positions, indices) = merged_world_geometry(&doc)?;
+    let output = run_stage(
+        &positions,
+        &indices,
+        &RemeshOptions {
+            cell_m: cell_mm / 1000.0,
+            close: true,
+        },
+    )
+    .map_err(|err| err.to_string())?;
+    std::fs::create_dir_all(out_dir).map_err(|err| format!("create {out_dir}: {err}"))?;
+    let body_bytes = subsets_glb_bytes(&[("body", &output.body)]);
+    let whole_bytes = subsets_glb_bytes(&[("whole", &output.whole)]);
+    let donor_body_bytes = subsets_glb_bytes(&[("donor-body", &output.donor_body)]);
+    let sheet_refs: Vec<(String, &torogao_meshfit::remesh::SubsetMesh)> = output
+        .sheet_parts
+        .iter()
+        .enumerate()
+        .map(|(index, part)| (format!("sheet-{index:04}"), part))
+        .collect();
+    let sheet_part_refs: Vec<(&str, &torogao_meshfit::remesh::SubsetMesh)> = sheet_refs
+        .iter()
+        .map(|(name, part)| (name.as_str(), *part))
+        .collect();
+    let sheets_bytes = subsets_glb_bytes(&sheet_part_refs);
+    io_write(&format!("{out_dir}/body.glb"), &body_bytes)?;
+    io_write(&format!("{out_dir}/whole.glb"), &whole_bytes)?;
+    io_write(&format!("{out_dir}/donor-body.glb"), &donor_body_bytes)?;
+    io_write(&format!("{out_dir}/sheets.glb"), &sheets_bytes)?;
+    let file_record = |bytes: &[u8], subset: &torogao_meshfit::remesh::SubsetMesh| {
+        serde_json::json!({
+            "bytes": bytes.len(),
+            "sha256": torogao_meshfit::hash::sha256_hex(bytes),
+            "geometry_hash": geometry_hash(&subset.positions, &subset.indices),
+        })
+    };
+    print_json(&serde_json::json!({
+        "report": output.report,
+        "outputs": {
+            "body": file_record(&body_bytes, &output.body),
+            "whole": file_record(&whole_bytes, &output.whole),
+            "donor_body": file_record(&donor_body_bytes, &output.donor_body),
+            "sheets": {
+                "bytes": sheets_bytes.len(),
+                "sha256": torogao_meshfit::hash::sha256_hex(&sheets_bytes),
+                "components": output.sheet_parts.len(),
+            },
+        },
+    }))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap> ..."
+            "usage: meshfit <intake|remesh|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
     let rest = &args[1..];
     let result: CliResult<u8> = match command.as_str() {
         "intake" => cmd_intake(rest).map(|()| 0),
+        "remesh" => cmd_remesh(rest).map(|()| 0),
         "cas-compare" => cmd_cas_compare(rest).map(|()| 0),
         "targetset" => cmd_targetset(rest).map(|()| 0),
         "proportions" => cmd_proportions(rest).map(|()| 0),
@@ -1571,6 +1911,7 @@ fn main() -> ExitCode {
         "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
         "retopo" => cmd_retopo(rest),
         "unwrap" => cmd_unwrap(rest),
+        "ops" => cmd_ops(rest),
         other => Err(format!("unknown subcommand {other}")),
     };
     match result {

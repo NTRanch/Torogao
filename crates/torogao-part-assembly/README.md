@@ -94,6 +94,66 @@ census of record are the silhouette evidence that shape carries),
 assembly document reconstructs the input manifest field-for-field
 and re-composites to the same hash).
 
+## Raster part cutting (`part-cut-spec/1`)
+
+The second surface of this crate cuts a finished raster (a
+painted character on one canvas) into puppet parts. The spec
+is again the surface — one JSON document:
+
+- `canvas` — the source image's size; any other size is
+  refused (`CANVAS_MISMATCH`).
+- `cuts` — the parts in authoring order. Each cut names a
+  `path`: an SVG-subset vector boundary (`M`/`L`/`Q`/`C`/`Z`,
+  absolute canvas coordinates) that a human edits as text, or
+  `"*"` for "the rest of my parent". A cut may name a
+  `parent` (declared earlier): a child may only draw on its
+  parent's pixels — nested subdivision — and siblings are
+  cut front to back, so an earlier sibling claims an overlap
+  first. The parent's own layer is what no child claimed.
+- `under` — the completion painted into the hole a part
+  leaves in its parent, for when the part moves: an integer
+  0–100 (extend the surrounding paint that many pixels,
+  default 3), `"x"` / `"y"` (interpolate across the hole
+  along that axis), or `"skin"` (two-dimensional
+  interpolation with outlier suppression, for small holes in
+  near-uniform paint). All four are deterministic
+  interpolations of the surrounding paint.
+- `inlays` — a flat colour painted over a named part's
+  completed layer, for residual artefacts interpolation
+  cannot remove.
+- `thresholds` — the recomposition gate's bounds, with
+  named defaults (partition: IoU ≥ 1.0, mean error ≤ 0,
+  high-error pixels ≤ 0; completion: mean ≤ 0.02,
+  high-error ≤ 1% of canvas).
+
+Commands: `part-assembly cut --spec S.json --source IMG.png
+--out DIR` writes one full-canvas PNG per part (the
+delivered layer: original pixels plus completion) and the
+`part-cut-report/1` document (per-part pixel counts and
+SHA-256s, per-stage metrics, gate rows). Exit 0 pass / 1
+gate failure / 2 refusal by name, as everywhere in this
+crate. `part-assembly check --source PARENT.png --layers
+A.png,B.png` runs the recomposition gate over layers from
+any source (named back-to-front): silhouette IoU,
+mean premultiplied error, and high-error pixel count
+against the reference. `part-assembly retain --parent
+P.png --layers ... --out DIR [--inside I.png]`
+restores colours a split distorted: where one layer
+contributes at least half of a pixel, that layer's colour
+is set back to the parent's.
+
+The cut gates: `PART_NONEMPTY` (a cut that claims no
+pixels is a failure, not a part), `CHILD_CLIP` (path
+pixels outside the parent are clipped and named; a spec
+may allow them via `allow_clip_overflow`), and per parent
+plus whole-canvas `RECOMPOSITION_EXACT` /
+`COMPLETION_PERTURBATION` — the partition layers must
+recompose to the source exactly; the delivered layers
+(completion included) must stay inside the perturbation
+bound. The planted-defect controls live in
+`tests/cutting.rs`: an erased block, a recoloured pixel,
+and a shifted layer must all trip the gate.
+
 ## Consumers
 
 The weighted-mesh puppet runtime and the fathom

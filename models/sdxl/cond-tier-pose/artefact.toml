@@ -1,0 +1,10 @@
+id = "cond-tier-pose"
+family = "sdxl"
+role = "input-image"
+path = "/home/phaedrus/ComfyUI/input/cond-tier-pose.png"
+file_names = ["cond-tier-pose.png"]
+sha256 = "0f0664b619d76ce5f91ac03ed4d38610757fa5b9fc1cba5ccc637f88f5aa293b"
+bytes = 5731
+source = "Estate-drawn OpenPose-format skeleton (side-lying figure) at 1024x1024, authored 2026-12-14 as the ControlNet runtime-proof conditioning fixture for the conditioning tier"
+licence = "Estate-produced input image; no third-party terms"
+gate = "Not a model artefact; identity by sha256 at registration 2026-12-14"

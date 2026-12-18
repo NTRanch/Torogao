@@ -53,6 +53,16 @@ pub enum MeshfitError {
     /// caller exports the S3 weights with the refusal in the
     /// record rather than a silently regressed set.
     RefineRefused { code: &'static str, detail: String },
+    /// The recursive-subdivision generator (run-2 RUN2-13
+    /// adaptation) refused by a named guard. The refusal names
+    /// the guard in `code` (depth-bound, ratio-range,
+    /// face-not-quad, ...) rather than failing silently.
+    RecSubdivRefused {
+        /// The guard that refused, by name.
+        code: &'static str,
+        /// Bounded context for the refusal.
+        detail: String,
+    },
     /// A disposition plan is structurally invalid — most importantly,
     /// it attempts a silent whole-mesh keep, which is not an
     /// available outcome under the pipeline design.
@@ -142,6 +152,19 @@ pub enum MeshfitError {
         /// What was looked for and where.
         detail: String,
     },
+    /// A construction op (boolean / bevel / solidify /
+    /// array, [`crate::ops`] / [`crate::csg`]) refused its
+    /// input or its parameters: the named op does not run on
+    /// geometry outside its contracts, and an op whose
+    /// output fails B1 certification has failed, not
+    /// partially succeeded.
+    OpRefused {
+        /// The refusing op: "boolean" | "bevel" |
+        /// "solidify" | "array" | "weld".
+        op: &'static str,
+        /// Why, in plain words.
+        detail: String,
+    },
 }
 
 impl fmt::Display for MeshfitError {
@@ -179,6 +202,9 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::RefineRefused { code, detail } => {
                 write!(f, "pose-midpoint refinement refused [{code}]: {detail}")
+            }
+            MeshfitError::RecSubdivRefused { code, detail } => {
+                write!(f, "recursive subdivision refused [{code}]: {detail}")
             }
             MeshfitError::InvalidDisposition { detail } => {
                 write!(f, "invalid disposition plan: {detail}")
@@ -241,6 +267,9 @@ impl fmt::Display for MeshfitError {
             ),
             MeshfitError::UnwrapUnavailable { detail } => {
                 write!(f, "unwrap stage unavailable: {detail}")
+            }
+            MeshfitError::OpRefused { op, detail } => {
+                write!(f, "op refused ({op}): {detail}")
             }
         }
     }

@@ -456,6 +456,32 @@ below (`torogao-symmetry-table/1`,
 Bounds live in `torogao-format`'s `limits.rs` (the `CLIP_*`
 constants), as everywhere in this crate.
 
+### The in-place conversion (crate surface, 2026-12-10)
+
+Not a format change: a document transform the crate
+performs on `/2` documents, re-authored from the In Placer
+add-on under the run-2 walk's ADAPT ruling
+(`src/motion_clip_inplace.rs`; gate tool
+`src/bin/motion-clip-inplace.rs`). The transform removes
+root motion per axis from the named root joint's
+`translation` channel: the four operators of the original
+(forward, lateral, upward, forward-and-lateral) in its two
+axis conventions (armature-object space; root-bone local
+space). It is specified by evaluated outcomes — each
+removed component is constant at every instant (the keys'
+components are set to the constant and their Hermite
+tangents zeroed — exactly for a zero constant, and within
+Hermite basis rounding of 1e-12 for the pin constant),
+each preserved component evaluates
+bit-identically to the input — and it records itself in
+the op log before re-freezing through the standing freeze,
+so the output is an ordinary frozen `/2` document. The
+one adjustment from the original: its object-space upward
+operator pinned the channel to the playhead frame's value;
+the transform takes that frame as an explicit option
+(default: the range start), there being no playhead in a
+clip pipeline.
+
 ### Golden vectors
 
 Executable form: `torogao-format` `tests/motion_clip_golden.rs`
@@ -626,6 +652,52 @@ the unamended specification describes.
   ruling 2026-12-01) is censused by lumen and carried
   untouched by torogao, exactly as `segments` is now censused
   by torogao and carried untouched by lumen.
+
+### Amendment 2026-12-17 — zero rotation tangents; negative-time sidecars
+
+Two rulings from the Modification App animation rung
+(lane C, RECORD-C findings 3/5/9 and 4), landed on branch
+`pax/modapp-codify-anim-20261217`:
+
+**Zero rotation tangents validate.** The validator's
+zero-quaternion refusal (`TG-CLIP-ZERO-QUATERNION`) now
+binds key VALUES only. A tangent is a derivative with
+respect to frames: evaluation renormalises the Hermite
+result (the value), never a tangent, and the evaluator
+reads a missing tangent as zeros — a zero tangent is that
+same zero derivative, stated explicitly. Before this
+amendment the validator refused documents the evaluator
+evaluates exactly, and converters were forced to
+downgrade cubic rotation segments with a zero endpoint
+tangent to linear, measuring the deviation as a
+format-forced loss (397 segments in the proving corpus;
+median deviation 0.00059 rad, max 0.7847 rad). A zero
+quaternion as a key VALUE still refuses: it has no
+normal. Planted controls pin both halves (validator tests
+in `src/motion_clip.rs`; the evaluator equivalence in
+`src/motion_clip_eval.rs`). Converters working under
+conversion law v2.2 keep the downgrade until the law is
+re-proven against this amendment; the amendment changes
+what the format accepts, not what any landed clip
+contains.
+
+**Negative key times and `frame_zero_source_time`.** The
+format requires `range.start >= 0`, so a source animation
+whose keys begin before time 0 (Godot pre-roll keys)
+cannot carry its true negative frames. The
+companion-sidecar convention of record: the producing
+converter re-bases the whole clip by the shift that
+brings its earliest key to frame 0 — values, relative
+timing, and tangents unchanged — and records
+`frame_zero_source_time` (the source time, in seconds, of
+clip frame 0; negative) in the clip's sidecar and in any
+index that maps the clip. The frozen document itself
+carries no trace of the shift. A consumer aligning
+several clips on one shared timeline MUST shift each clip
+by its `frame_zero_source_time` (converted at the clip's
+own rate); a clip with no sidecar entry aligns at 0. The
+consumer-side duty is pinned in
+[`CONSUMPTION-CONTRACT.md`](CONSUMPTION-CONTRACT.md).
 
 ### Successors
 
@@ -798,7 +870,8 @@ census layer 10, gap G-2, landed 2026-12-11 on branch
 by code — named states, named motion sets, baked transition
 clips — not by parameter graphs; this format is that
 mechanism in the estate's format law. The implementation is
-`src/motion_state.rs`; the gate tool is
+the `motion-scene-core` crate's `motion_state` module, over
+this crate's clip stack (`src/clip_engine.rs`); the gate tool is
 `src/bin/motion-state-check.rs` (validate / `--freeze` /
 `--canonical` / `--trace <script>`).
 
@@ -868,6 +941,90 @@ mechanism in the estate's format law. The implementation is
   script; the G-2 battery is `tests/motion_state_g2.rs`
   and the verdict sheet renders from
   `examples/motion_state_verdict.rs`.
+- Whole-set override swap (AP-08b, branch
+  `claude/torogao-scene-comp-20261213`):
+  `StatePlayer::swap_set` re-binds a running player to a
+  second state set without resetting the clock,
+  parameters, current states, crossfades, playhead ages,
+  or selections. The two sets must pass
+  `check_swap_compatible`: same rig, rate, parameters,
+  motion-set names and member counts, and layers
+  (name, kind, weight, initial, states by name / looping /
+  source kind, transitions identical). Only the clip
+  assignment may differ; anything else refuses
+  `TG-STATE-SWAP-TOPOLOGY`. A swap that would change the
+  composed channel shape refuses `TG-STATE-SWAP-SHAPE`.
+  Live clips remap by position: a single-clip state takes
+  the incoming state's clip, and motion-set member i
+  becomes member i of the same-named set. A refused swap
+  leaves the player unchanged. `StatePlayer::layer_state`
+  reads the state a layer is in or crossfading into.
+
+## torogao-motion-scene/1 — scene composition over the state layer
+
+Status: AP-08a / AP-08b follow-on, branch
+`claude/torogao-scene-comp-20261213` (2026-12-13). A state set
+is single-rig and single-player. A scene composes several of
+them under one clock. The implementation is the
+`motion-scene-core` crate's `motion_scene` module; the gate tool is
+`src/bin/motion-scene-check.rs` (validate / `--freeze` /
+`--canonical` / `--trace` / `--twin`).
+
+- `format`: the string `torogao-motion-scene/1`
+  (`MOTION_SCENE_FORMAT`, the one match site). Unknown keys
+  refuse `TG-SCENE-UNKNOWN-KEY` at every object level.
+- `name` (≤128 bytes), `rate` (rational; every state set
+  must match it, or it refuses `TG-SCENE-RATE-MISMATCH`).
+- `parameters`: the shared scene parameter space
+  (`float` / `bool` / `trigger`, the state layer's kinds;
+  ≤64).
+- `characters` (1..=8, stepped in document order):
+  `{name, state_sets: [{name, sha256}...], bind?:
+  [{scene, param}...]}`. The first set is the starting set;
+  the rest are whole-set overrides. All of a character's
+  sets must swap in cleanly at load (the dry run is the real
+  `swap_set`), so a swap never fails mid-run. A binding
+  pushes a scene parameter into a same-typed character
+  parameter every frame (`TG-SCENE-BIND-TYPE` on mismatch).
+  Every reference to a set name must carry the supplied
+  document's freeze hash (`TG-SCENE-SET-HASH`).
+- `cues` (≤256): `{name, when, do: [action...]}`. `when` is
+  one term or `{"all": [term...]}` (flat, 1..=8). Terms:
+  `{"in_state": {character, layer, state}}` (cross-character),
+  or scene `bool` / `trigger` / `float` terms. Actions (≤16):
+  `trigger`, `set`, `select`, `swap`, each naming a
+  character. A cue may not `set` a bound parameter
+  (`TG-SCENE-BOUND-PARAM`). A cue `select` must hold in
+  every state set the character can be on
+  (`TG-SCENE-SELECT`).
+- Evaluator, per scene frame, fixed order: (1) scripted
+  commands; (2) bindings push; (3) every cue condition is
+  evaluated before any cue acts, with `in_state` reading
+  each layer as of the end of the previous frame. A cue
+  fires on the rising edge (it holds now and did not at the
+  previous evaluation; initially it did not), applying its
+  actions in order, with cues in document order. (4) Each
+  character steps once. (5) Scene triggers clear. A
+  one-character scene with no cues reproduces the state
+  layer's own trace exactly.
+- `freeze`: the motion-clip/2 rule (`canonical_bytes` /
+  `freeze_hash`).
+- Script grammar: `frames <n>`; `at <f> set <param> <v>`;
+  `at <f> trigger <param>`;
+  `at <f> select <character> <layer> <state> <clip>`;
+  `at <f> swap <character> <state-set>`.
+- Worked example of record: `tests/golden/motion-scene-1/`.
+  `strobe-duet` puts two characters on the Strobe consent
+  flow. The partner follows the lead through three
+  cross-character cues, and the lead swaps to the override
+  set `strobe-consent-flow-alt` while `look >= 0.8`. It is
+  frozen with a 168-frame golden trace. `strobe-solo` is
+  the zero-drift equivalence fixture. The battery is
+  `tests/motion_scene_ap08.rs`.
+- Not in this format: a per-frame bake of scene output to
+  frozen motion-clip/2. Clip freeze renormalises rotation
+  keys, and crossfaded rotations are not unit length, so a
+  bake needs its own stated tolerance and gate.
 
 ## torogao-paired-scene/1 — the paired-scene spec (two-body contact authoring)
 
@@ -1517,3 +1674,103 @@ windows summing to 933) as
 mechanically from the F3 packet and the moc3 key pool;
 `tests/cubism_keyforms_t8.rs` runs the gates and the
 planted controls.
+
+## torogao-motion-contact/0 — declared two-body contact (anchors, contact set, offsets, trace)
+
+Status: **built 2026-12-12** (animation quality-gap
+programme, G-9; design of record
+`~/workspace/animation-gap-g9-20261211/RECORD.md`, build
+record `~/workspace/animation-gap-g9-solver-20261211/RECORD.md`).
+Contact here is a *declared relation between named anchors
+on two rigs* — authored, frozen and evaluated like a clip,
+never emergent collision physics. A bounded corrector
+solves toward the declared relations and emits an offset
+document plus a contact-event trace; the frozen clips are
+never mutated. This family is the solver-side companion of
+`torogao-paired-scene/1` (the authoring surface: instances,
+placements, a contact sheet with bands and waivers) and of
+`torogao-pin-declaration/1` (the pin record): paired-scene
+declares intent at authoring time; the contact formats
+below carry the per-rig anchors, the solver's contact set,
+its emitted offsets, and its event/parameter trace.
+
+Owner of record: `torogao-format` (`src/motion_contact.rs`;
+gate tool `src/bin/motion-contact-check.rs`). Refusals are
+`TG-CONTACT-*`. All four documents are canonical JSON;
+frames are integers everywhere (a non-integer frame refuses,
+`TG-CONTACT-FLOAT-FRAME`); the offsets document carries the
+clip format's freeze hash over itself.
+
+- `torogao-motion-contact-anchors/0` — one rig's named
+  surface anchors: `{format, rig: {name, rig_document_sha256,
+  glb_sha256}, anchors: [{id, kind, joint | joints, offset_m,
+  provisional}]}`. Kinds: `joint` (the joint origin),
+  `centroid` (the mean of the named joints' origins),
+  `offset` (a joint origin plus an offset rotated by the
+  joint's global rotation). The GLB SHA-256 pin refuses a
+  mismatched rig artefact (`TG-CONTACT-RIG-PIN`); an anchor
+  naming a joint the rig does not carry refuses
+  (`TG-CONTACT-UNKNOWN-JOINT`); duplicate ids refuse. An
+  anchor whose offset is a probe value rather than a
+  measured surface point carries `provisional: true` — the
+  flag is data and travels with every verdict the anchor
+  feeds.
+- `torogao-motion-contact/0` — the contact set:
+  `{format, name, scene: {rate, range, staging}, pairs,
+  couplings}`. A pair is `{id, mode, a, b, span, band,
+  beats?, priority?}` with `mode` `hold` or `approach`,
+  endpoints `{role, anchor}` naming a role (`front` /
+  `behind`) and an anchor id, an integer `span` inside the
+  scene range (`TG-CONTACT-SPAN-OUTSIDE`), and a `band`
+  `{touch_max_gap_m, authored_depth_max_m}` whose authored
+  depth may not exceed 30 mm (`TG-CONTACT-BAND-TOO-WIDE`) —
+  the band is the authored-contact tolerance, not a
+  penetration licence. An `approach` pair carries `beats`:
+  authored anchor-distance targets at integer frames inside
+  the span. Two `hold` pairs sharing an anchor over
+  overlapping spans refuse unless a `priority` orders them
+  (`TG-CONTACT-ANCHOR-CONFLICT`). A pair naming an anchor
+  its role's anchor set does not carry refuses
+  (`TG-CONTACT-UNKNOWN-ANCHOR`). A coupling is
+  `{parameter, role, driver, arc}`: the reaction law that
+  turns contact events and the pressure proxy into
+  frame-indexed `torogao-motion-state/1`-consumable
+  parameter values in the trace; `arc` endpoints are
+  labelled by provenance (`design-of-record` vs
+  `clip-channel-endpoints`).
+- `torogao-motion-contact-offsets/0` — the corrector's
+  output: per-frame extra root offsets for the corrected
+  role plus only the joint key overrides that differ from
+  the frozen clip's own keys, the input hashes (both clips,
+  the contact set, both GLBs), the corrector account
+  (rounds, caps, IK status counts, the determined head
+  frame), and a freeze block. Read-back is exact: applying
+  the document to the frozen clip reproduces the
+  corrector's poses (the G-9 B3 gate: joint positions
+  bit-exact, orientation residue at float64 conditioning
+  noise). The frozen inputs' hashes are re-verified after
+  every run; a changed input refuses the verdict.
+- `torogao-motion-contact-trace/0` — the event and
+  parameter trace: per pair, the enter/release events and
+  hold intervals derived from the postsolve measurement,
+  the per-frame anchor distances and signed surface gaps,
+  the pressure proxy series (mean authored-zone depth over
+  the pair's band), and the coupling outputs as
+  frame-indexed parameter series in clip parameter units
+  (milli-units), each with its driver and arc provenance
+  stated. The trace is the contact layer's only output to
+  the state layer: it feeds parameters; it never writes
+  morphs, bones or clips. Twin runs of the corrector over
+  identical inputs produce byte-identical offsets and
+  traces (the G-9 A5 gate).
+
+Trial of record: TS-1 (Solenne/Sable, 300 frames at
+30 fps; two hold pairs, one approach pair, seven couplings)
+with the TS-4 planted controls, measured in the G-9 build
+record above — including its negative results: the
+declared `grip.R` hold does not exist in the authored
+staging (the palm rides 0.125–0.175 m off the surface on
+every frame), and the approach pair's beats and anchors
+carry two different ear definitions, so its hold never
+engages. The formats carry those facts as data; no field
+in this family can turn a failed relation green.

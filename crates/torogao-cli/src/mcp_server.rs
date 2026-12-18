@@ -34,13 +34,15 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorCode,
-    ExtensionCapabilities, Implementation, InitializeResult, ListPromptsResult,
-    ListResourceTemplatesResult, ListResourcesResult, ListToolsResult, MetaObject,
-    PaginatedRequestParams, ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse,
-    ReadResourceResult, ResourceContents, ServerCapabilities, Tool, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ContentBlock,
+    CreateTaskResult, ErrorCode, ExtensionCapabilities, GetTaskParams, GetTaskResult,
+    Implementation, InitializeResult, ListPromptsResult, ListResourceTemplatesResult,
+    ListResourcesResult, ListToolsResult, MetaObject, PaginatedRequestParams, ProtocolVersion,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, ResourceContents,
+    ServerCapabilities, TASKS_EXTENSION_ID, Tool, ToolAnnotations, UpdateTaskParams,
 };
 use rmcp::service::RequestContext;
+use rmcp::task_manager::{TaskExit, TaskManager, TaskOptions};
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::{Value, json};
 use torogao_format::jsonfmt::to_d_json;
@@ -144,7 +146,15 @@ fn call_tool(name: &str, arguments: &Value) -> Result<CallToolResult, ErrorData>
 /// registry is stateless per call (handlers read project files
 /// from disk), so dispatch runs on a blocking thread and calls
 /// may proceed concurrently without shared state.
-pub struct CliServer;
+/// The CLI MCP handler. Stateless for tools (every call delegates
+/// to the one registry); the one piece of state is the MCP Tasks
+/// store (rmcp's `TaskManager`), which exists only so declaring
+/// clients can hold durable handles over the heavy tools named by
+/// the `crate::tasks` policy.
+#[derive(Clone, Default)]
+pub struct CliServer {
+    tasks: TaskManager,
+}
 
 impl ServerHandler for CliServer {
     fn get_info(&self) -> InitializeResult {
@@ -167,6 +177,11 @@ impl ServerHandler for CliServer {
             mcp_app::UI_EXTENSION_ID.to_string(),
             mcp_app::extension_settings(),
         );
+        // MCP Tasks (SEP-2663): advertised with empty settings —
+        // support, no options. The service layer gates tasks/*
+        // and task results on the client's per-request
+        // declaration; see `crate::tasks` for the tool policy.
+        extensions.insert(TASKS_EXTENSION_ID.to_string(), serde_json::Map::new());
         capabilities.extensions = Some(extensions);
         info.capabilities = capabilities;
         info.server_info = server_info;
@@ -256,10 +271,51 @@ impl ServerHandler for CliServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         let arguments = Value::Object(request.arguments.unwrap_or_default());
+        // MCP Tasks (SEP-2663), additive path: a client that
+        // declared the extension on this request, calling a
+        // policy-eligible heavy tool (`crate::tasks`), gets a
+        // CreateTaskResult; the work runs under the TaskManager
+        // and the terminal tasks/get inlines the very result the
+        // synchronous path returns. Every other call — undeclared
+        // client, or a fast tool — keeps the synchronous path
+        // below, byte for byte. (The service layer additionally
+        // refuses a task result to an undeclared client with
+        // -32021, so this branch cannot leak a handle.)
+        let declared = context
+            .client_capabilities()
+            .is_some_and(|caps| caps.supports_tasks());
+        if declared && crate::tasks::is_task_eligible(&name) {
+            let task = self.tasks.spawn(
+                TaskOptions::new()
+                    .with_ttl_ms(crate::tasks::TTL_MS)
+                    .with_poll_interval_ms(crate::tasks::POLL_MS),
+                move |ctx| {
+                    Box::pin(async move {
+                        let outcome =
+                            tokio::task::spawn_blocking(move || call_tool(&name, &arguments)).await;
+                        // Cooperative cancel: the registry call is
+                        // blocking and cannot be interrupted, so a
+                        // cancel that landed while it ran discards
+                        // the result instead of delivering it.
+                        if ctx.is_cancel_requested() {
+                            return Err(TaskExit::Cancelled);
+                        }
+                        match outcome {
+                            Ok(result) => result.map_err(TaskExit::Error),
+                            Err(join) => Err(TaskExit::Error(ErrorData::internal_error(
+                                format!("tool task failed: {join}"),
+                                None,
+                            ))),
+                        }
+                    })
+                },
+            );
+            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
         let outcome = tokio::task::spawn_blocking(move || call_tool(&name, &arguments)).await;
         match outcome {
             Ok(result) => result.map(CallToolResponse::from),
@@ -268,6 +324,39 @@ impl ServerHandler for CliServer {
                 None,
             )),
         }
+    }
+
+    /// SEP-2663 `tasks/get`: the TaskManager's current state,
+    /// with the terminal result/error inlined. Unknown ids are
+    /// the manager's `-32602` refusal.
+    async fn get_task(
+        &self,
+        request: GetTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetTaskResult, ErrorData> {
+        Ok(GetTaskResult::new(self.tasks.get_task(&request.task_id)?))
+    }
+
+    /// SEP-2663 `tasks/update`: deliver `inputResponses` to the
+    /// running operation; unknown keys are ignored by the manager
+    /// per spec.
+    async fn update_task(
+        &self,
+        request: UpdateTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        self.tasks
+            .update_task(&request.task_id, request.input_responses)
+    }
+
+    /// SEP-2663 `tasks/cancel`: cooperative — the manager records
+    /// the intent and the operation settles the task.
+    async fn cancel_task(
+        &self,
+        request: CancelTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        self.tasks.cancel_task(&request.task_id)
     }
 }
 
@@ -324,7 +413,7 @@ mod tests {
 
     #[test]
     fn instructions_are_wired_from_the_capability_doc() {
-        let info = CliServer.get_info();
+        let info = CliServer::default().get_info();
         let text = info.instructions.expect("instructions are set");
         assert_eq!(text.chars().count(), 1414);
         assert_eq!(

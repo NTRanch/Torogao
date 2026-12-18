@@ -334,6 +334,47 @@ pub fn load_pose(path: &Path, width: u32, height: u32) -> Result<LoadedPose> {
     Ok(LoadedPose { rgb, stats })
 }
 
+/// Whether the ControlNet branch applies at sampler-step
+/// fraction `frac` under the window `[start, end)`: active
+/// at `frac == start`, inactive at `frac == end`. This is
+/// the single statement of the window rule — the sampling
+/// loop calls it, so the tested predicate is the executed
+/// predicate.
+///
+/// # Errors
+/// None: the predicate is total. Window *validity* is
+/// [`check_control_window`]'s job, enforced when a
+/// conditioning request is built.
+pub fn control_window_active(frac: f64, start: f64, end: f64) -> bool {
+    frac >= start && frac < end
+}
+
+/// Validate a ControlNet step window and strength when a
+/// conditioning request is built: the window must be a
+/// sub-range of `[0, 1]` with `start <= end` (an empty
+/// window is valid and means "never applies"), and the
+/// strength must be finite and non-negative.
+///
+/// # Errors
+/// Returns `gen_conditioning` on any violation — a
+/// malformed window is a refused request, never a
+/// silently clamped one.
+pub fn check_control_window(strength: f64, start: f64, end: f64) -> Result<()> {
+    if !strength.is_finite() || strength < 0.0 {
+        return Err(GenError::Conditioning {
+            detail: format!("controlnet strength {strength} is not a finite non-negative scale"),
+        });
+    }
+    if !(0.0..=1.0).contains(&start) || !(0.0..=1.0).contains(&end) || start > end {
+        return Err(GenError::Conditioning {
+            detail: format!(
+                "controlnet window [{start}, {end}) is not a sub-range of [0, 1] with start <= end"
+            ),
+        });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,6 +440,54 @@ mod tests {
                 assert_eq!(e.code(), "gen_conditioning");
             }
             other => panic!("expected gen_conditioning, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn control_window_predicate_boundaries() {
+        // Validation: inside, at the start edge (active),
+        // at the end edge (inactive), outside on both sides.
+        assert!(control_window_active(0.5, 0.25, 0.75));
+        assert!(control_window_active(0.25, 0.25, 0.75));
+        assert!(!control_window_active(0.75, 0.25, 0.75));
+        assert!(!control_window_active(0.1, 0.25, 0.75));
+        assert!(!control_window_active(0.9, 0.25, 0.75));
+        // The full window is active from the first step.
+        assert!(control_window_active(0.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn control_window_empty_window_never_applies() {
+        // Planted control: a zero-width window [0.5, 0.5)
+        // must be inactive at every fraction, including
+        // 0.5 itself — a window bug here would condition
+        // steps the graph said to skip.
+        for i in 0..=10 {
+            let frac = f64::from(i) / 10.0;
+            assert!(!control_window_active(frac, 0.5, 0.5), "frac {frac}");
+        }
+    }
+
+    #[test]
+    fn control_window_validation_refuses_bad_ranges() {
+        // Validation: the full range and an empty window pass.
+        assert!(check_control_window(1.0, 0.0, 1.0).is_ok());
+        assert!(check_control_window(0.0, 0.5, 0.5).is_ok());
+        // Adversarial: inverted, out-of-range, and
+        // non-finite inputs refuse typed.
+        for (s, a, b) in [
+            (1.0, 0.75, 0.25),
+            (1.0, -0.1, 0.5),
+            (1.0, 0.0, 1.5),
+            (-1.0, 0.0, 1.0),
+            (f64::NAN, 0.0, 1.0),
+            (1.0, f64::NAN, 1.0),
+        ] {
+            let err = check_control_window(s, a, b).err();
+            assert!(
+                matches!(err, Some(GenError::Conditioning { .. })),
+                "({s}, {a}, {b}) must refuse, got {err:?}"
+            );
         }
     }
 }

@@ -1,1 +1,169 @@
-{"capabilities":{"extensions":[{"description":"This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.","params":{"implementation":"rmcp","interface":"mcp","invocation":{"args":["mcp"],"command":"/opt/torogao/bin/torogao","protocolEra":"2026-07-28","transport":"stdio"},"registryName":"io.github.NTRanch/torogao"},"required":false,"uri":"https://qompass.ai/extensions/mcp-interface/v1"}],"pushNotifications":false,"streaming":false},"defaultInputModes":["application/json"],"defaultOutputModes":["application/json"],"description":"Torogao, the NTRanch character-animation editor and engine: an MCP server (stdio transport, rmcp, MCP modern era 2026-07-28) serving the one tool registry (57 tools) for realtime 2D puppet projects — project inspection and validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB expression mapping, scenes and Playroom sessions, tracking, video timelines, and writer and tutorial tools. This card is a discovery record and capability manifest for catalogues, registries, and client-config generators; Torogao does not expose an A2A endpoint.","documentationUrl":"https://github.com/NTRanch/torogao","name":"Torogao","provider":{"organization":"NTRanch","url":"https://github.com/NTRanch"},"skills":[{"description":"Inspect INP/INX projects (census, metadata, node tree, parameters, parts, textures), read container-only project information, and run the structural validation gates with stable TG- findings; the project-writing apply-fixes tool is declared disabled pending its write gate.","id":"project-inspection","name":"Project inspection and validation","tags":["mcp","projects","validation"]},{"description":"List rig templates and physics-chain presets, instantiate a template into a new INP puppet file, and export a project to the lumen-rig model format with a reasoned conversion report.","id":"rig-templates-export","name":"Rig templates and export","tags":["mcp","rigs","templates","export"]},{"description":"Create character projects from lane packs and governed states, check expression coverage against a pack's governed set, list stored states and variants, apply a state or variant in preview, and read lane-pack, rating-stamp, and consent-model information.","id":"character-expressions","name":"Characters and governed expressions","tags":["mcp","characters","expressions","canon"]},{"description":"Bake, render, and validate deterministic procedural audio recipes, list the SFX library, validate voice records, analyze WAV audio into lip-sync viseme proposals, and author, bake, check, and validate viseme tracks against the mouth-parameter contract.","id":"audio-viseme-voice","name":"Audio, viseme, and voice","tags":["mcp","audio","viseme","voice"]},{"description":"Run the deterministic fixed-step physics preview under a scripted input track, compile and validate torogao-effects stacks against a project's live parameters, and simulate scene fluids against hit areas.","id":"physics-effects","name":"Physics and effects","tags":["mcp","physics","effects","simulation"]},{"description":"Read a GLB container's nodes, meshes, skins, morph targets, and animations; check that every governed expression maps to morphs the GLB has, and resolve one governed expression to its morph weights.","id":"glb-expression-mapping","name":"GLB and 3D expression mapping","tags":["mcp","glb","3d","expressions"]},{"description":"Read and validate scene documents, author and list hit areas and motion events, create and open Playroom sessions, update and compose session snapshots, and list, apply, and save preference sets.","id":"scenes-playroom","name":"Scenes and Playroom sessions","tags":["mcp","scenes","playroom","sessions"]},{"description":"Build and render session documents into audio recipes and rendered output, validate session documents, check tracking-set coverage, validate tracking takes, and bake tracking takes to curve sets.","id":"sessions-tracking","name":"Sessions and tracking","tags":["mcp","sessions","tracking"]},{"description":"Build a torogao-timeline from a clip list, validate timelines, measure cuts against the tempo beat grid, and export edit-decision artifacts (ffmpeg concat list, JSON EDL, chapters).","id":"video-timelines","name":"Video timelines","tags":["mcp","video","timelines"]},{"description":"Build canon-grounded writer scaffolds and gated model-lane scene drafts (a canon gap returns the gap instead of drafting), and list tutorial lessons, run lesson checks, and read tutorial progress.","id":"writer-tutorials","name":"Writer and tutorials","tags":["mcp","writer","tutorials","narrative"]}],"supportedInterfaces":[{"protocolBinding":"https://qompass.ai/extensions/mcp-interface/v1","protocolVersion":"1.0","url":"/opt/torogao/bin/torogao"}],"version":"0.6.0"}
+{
+  "capabilities": {
+    "extensions": [
+      {
+        "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
+        "params": {
+          "generatedFrom": {
+            "date": "2026-12-16",
+            "generator": "gunsmith 0.10.0",
+            "sourceCommit": "97cf6a1f"
+          },
+          "implementation": "rmcp",
+          "interface": "mcp",
+          "invocation": {
+            "args": [
+              "mcp"
+            ],
+            "command": "/opt/torogao/bin/torogao",
+            "protocolEra": "2026-07-28",
+            "transport": "stdio"
+          },
+          "registryName": "io.github.NTRanch/torogao",
+          "tools": [
+            "apply-fixes",
+            "apply-state",
+            "attack_record_validate",
+            "audio-bake",
+            "audio-render",
+            "audio-validate",
+            "awareness-meter-define",
+            "battle_evaluate",
+            "battle_table_validate",
+            "conversation_graph_validate",
+            "conversation_graph_walk",
+            "create-character",
+            "durability-define",
+            "effects-compile",
+            "effects-validate",
+            "encounter_wave_census",
+            "encounter_wave_roundtrip",
+            "encounter_wave_validate",
+            "escape-gauge-define",
+            "events-author",
+            "events-list",
+            "export-rig",
+            "expression-check",
+            "fluid-sim",
+            "gauge-define",
+            "glb-expression-check",
+            "glb-info",
+            "glb-resolve-expression",
+            "hitareas-author",
+            "hitareas-list",
+            "inspect",
+            "instantiate-template",
+            "lipsync-analyze",
+            "list-states",
+            "list-templates",
+            "meshy_analyze_printability",
+            "meshy_animate",
+            "meshy_auto_split",
+            "meshy_cancel_task",
+            "meshy_check_balance",
+            "meshy_convert",
+            "meshy_creative_lab",
+            "meshy_download_model",
+            "meshy_get_task_status",
+            "meshy_image_to_3d",
+            "meshy_image_to_image",
+            "meshy_list_animations",
+            "meshy_list_models",
+            "meshy_list_tasks",
+            "meshy_list_usage",
+            "meshy_multi_image_to_3d",
+            "meshy_process_multicolor",
+            "meshy_relief",
+            "meshy_remesh",
+            "meshy_repair_printability",
+            "meshy_resize",
+            "meshy_retexture",
+            "meshy_rig",
+            "meshy_send_to_slicer",
+            "meshy_text_to_3d",
+            "meshy_text_to_3d_refine",
+            "meshy_text_to_image",
+            "meshy_text_to_motion",
+            "meshy_uv_unwrap",
+            "pack-info",
+            "physics-preview",
+            "playroom-compose",
+            "playroom-create",
+            "playroom-open",
+            "playroom-set",
+            "prefset-apply",
+            "prefset-list",
+            "prefset-save",
+            "project-info",
+            "puzzle-derive-define",
+            "rating-check",
+            "restraint-state-define",
+            "scene-info",
+            "scene-validate",
+            "score-table-define",
+            "segment_manifest_freeze",
+            "segment_manifest_validate",
+            "segment_play",
+            "session-build",
+            "session-validate",
+            "sfx-list",
+            "stat-counter-define",
+            "tracking-bake",
+            "tracking-check",
+            "tracking-validate",
+            "tutorial-check",
+            "tutorial-list",
+            "tutorial-status",
+            "validate",
+            "video-build",
+            "video-export",
+            "video-tempo",
+            "video-validate",
+            "viseme-author",
+            "viseme-bake",
+            "viseme-check",
+            "viseme-validate",
+            "voice-check",
+            "writer-draft",
+            "writer-scaffold"
+          ]
+        },
+        "required": false,
+        "uri": "https://qompass.ai/extensions/mcp-interface/v1"
+      }
+    ],
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "description": "Torogao, the NTRanch character-animation editor and engine: an MCP server (stdio transport, rmcp, MCP modern era 2026-07-28) serving the one tool registry (105 tools) for realtime 2D puppet projects — project inspection and validation, rig templates and export, governed expressions and characters, audio and viseme work, physics and effects, GLB expression mapping, scenes and Playroom sessions, tracking, video timelines, and writer and tutorial tools. This card is a discovery record and capability manifest for catalogues, registries, and client-config generators; Torogao does not expose an A2A endpoint.",
+  "documentationUrl": "https://github.com/NTRanch/torogao",
+  "name": "Torogao",
+  "provider": {
+    "organization": "NTRanch",
+    "url": "https://github.com/NTRanch"
+  },
+  "skills": [
+    {
+      "description": "apply-fixes: Would rewrite a project file to repair validation findings automatically; apply-state: Runs the deterministic physics preview with a stored expression state and/or stage variant applied as an input layer; attack_record_validate: Validate an attack/1 record document against the combat-data crate: parse + shape validation, plus binding validation when any registry argument (clip_ids, collider_sets, templates) is supplied; audio-bake: Bakes a WAV file's amplitude envelope (house attack/release follower constants) into a torogao-curves/1 document that drives parameters; audio-render: Renders a recipe deterministically to a 48 kHz 24-bit WAV master normalized to the loudness standard, plus a manifest (recipe hash, seed, engine, measured loudness and true peak, license); audio-validate: Checks a torogao-audio-recipe/1 document against the recipe schema and returns findings with stable TG-AUDIO- codes; awareness-meter-define: Defines and validates a torogao-awareness-meter/1 document: a leveled suspicion meter (cap, per-level threshold and duration, thresholds strictly increasing) plus per-source cooldowns split by player state; battle_evaluate: Run the battle/1 algebra evaluators over one case table (statblock_cases, recovery_cases, judge_cases, or frame_sim_cases with the frame_rows companion) and return the canonical result text with its sha256; battle_table_validate: Parse and validate one battle/1 table (shared-core battle spec, bundled by torogao) against the spec's validators; companion tables (skills, buffs, frame_rows) enable the cross-table validators and case evaluators; conversation_graph_validate: Run the conversation-graph/1; conversation_graph_walk: Run the conversation-graph/1; create-character: The Character Creator, headless: lane pack + base template + presets + a character record (consent validated against the pack's model) become a NEW project carrying the pack's governed states; durability-define: Defines and validates a torogao-durability/1 document: per-part equipment durability values, each with a break threshold in (0, durability]; effects-compile: Compiles a torogao-effects/1 stack against a project's live parameters into a torogao-effects-manifest/1; effects-validate: Validates a torogao-effects/1 stack; with a project, dashboard bindings resolve against its live parameters; encounter_wave_census: Parse, validate, and deterministically simulate a wave/1 encounter, returning the census text (event trace + spawn census) exactly as the wave1 CLI prints it, with its sha256; encounter_wave_roundtrip: Parse a wave/1 document and return its canonical form, with byte_identical reporting whether the input already was the canonical bytes (the CLI encodes a mismatch as exit 1 + 'differs'; the tool returns the verdict as data); encounter_wave_validate: Parse and validate a wave/1 encounter document against the ratified format rules (roster/flag references, mode rules, the boss-placement rule); escape-gauge-define: Defines and validates a torogao-escape-gauge/1 document: an alternating-input (left/right) escape gauge with a per-press gain, a per-tick decay, and an escape threshold in (0, 1]; events-author: Validates an event spec against the project's animations (unknown motion / beyond duration refuse, typed) and writes a NEW project file carrying the events; events-list: Reads the consumer layer's motionEvents of a project; export-rig: Converts a project to the lumen-rig model format, writing the model and a conversion report (mapped / approximated / dropped, every entry reasoned) to the named output directory; expression-check: Checks a project's states against a lane pack's governed expression set; missing names are listed (TG-EXPR-MISSING); fluid-sim: Runs the deterministic fixed-step fluid simulation for a scene's emitters against the project's EXT hit areas and writes the torogao-fluid/1 landing record; gauge-define: Defines and validates a torogao-dual-gauge/1 document: exactly two gauges, each advancing and regressing per fixed tick, clamped to [0, 1]; glb-expression-check: Cross-medium governance: every governed expression of the pack must map to morphs the GLB actually has, at weights in [0, 1]; glb-info: Reads a GLB container: nodes, meshes, skins, morph targets, animations; glb-resolve-expression: Resolves one governed expression name to its morph weights from an expression map; hitareas-author: Writes a NEW project file whose consumer layer carries the spec's hit areas; the spec is validated first (unknown part or bad shape refuses the write); hitareas-list: Lists a project's consumer-layer hit areas (names, shapes, part bindings); inspect: Loads an INP/INX project and returns its census: metadata, node tree, parameters, parts, and texture slots; instantiate-template: Instantiates a puppet template plus zero or more physics-chain presets into a NEW INP puppet file at the named output path; lipsync-analyze: Measures a WAV (RMS, zero-crossing, spectral centroid per 1/60 s frame) and writes a lip-sync PROPOSAL: track, baked curves, and the features behind every event; list-states: Lists a project's stored expression states, stage variants, blend shapes, hit areas, tracking claims, and rating meta from its vendor-extension section; list-templates: Lists the rig templates and physics-chain presets available for instantiation (base puppets, the six physics presets, and any lane-pack templates); meshy_analyze_printability: A native mesh census in Meshy's printability shape: watertightness, boundary (open) edges, non-manifold edges, degenerate triangles, signed volume, bounding box; meshy_animate: Meshy animation applies a preset action to a rigged model; meshy_auto_split: Meshy auto-split cuts a model to fit a printer's build volume; meshy_cancel_task: Cancels a running local task (its broker job is interrupted: a queued job never runs; a running origination's result is discarded, the seat's documented semantics); meshy_check_balance: Meshy's credit balance; meshy_convert: Converts a GLB to OBJ or STL with native local writers (GLB passes through unchanged); meshy_creative_lab: Meshy Creative Lab turns photos into product models (figures, lamps, keychains, magnets) through Meshy's own cloud pipelines; meshy_download_model: Copies a SUCCEEDED local task's model artefact (and textures, unless include_textures=false) into the Meshy output layout {cwd}/meshy_output/{timestamp}_{prompt-slug}_{id}/, or to the exact file path save_to names; meshy_get_task_status: Reads one local task from the meshy job store, refreshing broker-backed tasks from the gen-broker first; meshy_image_to_3d: Local image-to-3D: submits the image to the torogao-gen-broker's comfy route, which runs the registered TRELLIS; meshy_image_to_image: Local image-to-image: a PNG canvas plus an instruction prompt, run on the Qwen instruction-edit route via the torogao-gen-broker's edit route (torogao-edit-broker, configuration 'faithful'); meshy_list_animations: Meshy's preset animation library; meshy_list_models: Lists SUCCEEDED model-producing tasks (image-to-3d, text-to-3d, remesh, convert, resize by default) in the local meshy job store — the local counterpart of Meshy's model library; meshy_list_tasks: Lists tasks in the local meshy job store, newest first by default; meshy_list_usage: Meshy's credit usage history; meshy_multi_image_to_3d: Meshy's multi-view image-to-3D; meshy_process_multicolor: Meshy multicolour processing splits a textured model into per-colour print files; meshy_relief: Meshy relief turns a photo into a bas-relief model and depth map; meshy_remesh: Local remesh via the estate Blender full build: voxel remesh toward target_polycount, then a shrinkwrap pass back to the source surface; meshy_repair_printability: Meshy print repair fixes a model for 3D printing; meshy_resize: Uniformly scales a GLB so its height (resize_height, metres) or longest side (resize_longest_side) matches, seating it per origin_at (bottom default, center, origin); meshy_retexture: Meshy retexture generates a new texture set for an existing mesh; meshy_rig: Meshy rigging auto-rigs an arbitrary model; meshy_send_to_slicer: Meshy sends a model to a 3D-print slicer (Bambu Studio / OrcaSlicer); meshy_text_to_3d: Local text-to-3D as one task over two broker legs: origination (wai txt2img) generates a design image, then the TRELLIS; meshy_text_to_3d_refine: Meshy's refine pass textures a text-to-3d preview; meshy_text_to_image: Local text-to-image: submits the prompt to the torogao-gen-broker's origination route (wai SDXL txt2img on the torogao-gen seat) and returns a local task id; meshy_text_to_motion: Meshy text-to-motion generates an animation from a prompt; meshy_uv_unwrap: Meshy UV unwrap generates a UV layout for a GLB; pack-info: Returns a lane pack in full: lane profile, rating rules and stamp contract, consent model, governed expression set, tracking sets, arc ladder, and word-count bounds; physics-preview: Steps a project's physics at a fixed rate (default 60/s) under a scripted input track and returns every parameter's curve as a canonical torogao-curves/1 document; playroom-compose: Runs the session's full composition (state, variant, controllers, drivers, scene fluids) and returns the snapshot: series, expressions fired, fluid runs; playroom-create: The Playroom creator tool: creates a character project (create-character machinery) and opens a session on it in one call; playroom-open: Creates a torogao-playroom/1 session for a character: pack, scene, activity, expression state, vocal lane; playroom-set: Sets one session field (scene, activity, expressionState, variant, vocalMode, vocalIntensity, drivers); prefset-apply: Applies a named set to a session, validating wardrobe articles and their parts against the character (TG-WARDROBE-UNKNOWN-PART on a missing part); prefset-list: Lists the named preference sets in the sets directory (Addition S data default); prefset-save: Saves a named torogao-preference-set/1 set — from a set document or harvested from a session (wardrobe, morphs, appearance, controllers); project-info: Reads only the INP container (no puppet load): file size, metadata, payload sections, and texture section summary; puzzle-derive-define: Defines and validates a torogao-puzzle-derive/1 rule set: the expected puzzle state as a pure function of a unit's serial code (prefix bands, digit parity, digit-sum band, all carried as data); rating-check: Returns the rating stamp a project would export with, and reports a typed mismatch when the rating is one its lane forbids; restraint-state-define: Defines and validates a torogao-restraint-state/1 document: a multi-stage restraint state whose stages each name the mash count that escapes them; scene-info: Returns the census of a scene document (torogao-scene/1): plates, fixtures, props, fluid emitters, characters, effects; scene-validate: Validates a scene structurally and, with a project, grounded: anchor parts, hook parameters, dashboard bindings, emitter sources and consent records against the pack consent model; score-table-define: Defines and validates a torogao-score-table/1 document: an event-priced score award table plus a peak-then-decay escape resolution (peak, decay per tick, floor); segment_manifest_freeze: Validate and freeze a segment-manifest/1 document: returns the frozen document in canonical bytes (text) plus its freeze hash; segment_manifest_validate: Validate a segment-manifest/1 document against the format's typed rules; segment_play: Play a segment-manifest/1 document through the generic scene player (one director clock, surrender/restore, embargo) and return the deterministic segment-trace/1 document; session-build: Compiles a session into a torogao-audio-recipe/1 (phases become crossfaded binaural stems) and renders it through the P2 audio renderer into the named output directory; session-validate: Structural validation of a torogao-session/1 document, including the subliminal depth and solo-peak rules; sfx-list: Lists the SFX library index: named entries authored as deterministic audio recipes, attachable as cue points in scene data; stat-counter-define: Defines and validates a torogao-stat-counters/1 document: stat counters carried on a character record, each with a [min, max] range and an initial value inside it; tracking-bake: Resamples a tracking take onto the step grid by linear interpolation into a torogao-curves/1 set the preview consumes through the authored-motion override; tracking-check: Checks a project's parameters against a governed tracking set: every ID present (TG-TRACK-MISSING) and in range (TG-TRACK-RANGE); tracking-validate: Validates a torogao-tracking-take/1 take against a pack tracking set: known IDs, declared ranges, ordered times; tutorial-check: Runs one lesson's machine check against a project through the criteria validator, preview composer, coverage helpers and export builder; on a pass, records the completion in the progress store (user state only); tutorial-list: Lists the lessons of a lane pack's tutorial track (torogao-lessons/1 data) with levels, XP and check kinds; tutorial-status: Reads the local tutorial progress store (Addition S state path by default): XP total, completions, lessons remaining; validate: Runs the structural validation gates over a project and returns the findings (stable TG- codes); a clean project returns result \"clean\" with an empty findings list; video-build: Sequences a flat clip list back-to-back onto one video track as a torogao-timeline/1 document; video-export: Writes the edit-decision artifacts for a timeline: ffmpeg concat list, JSON EDL, chapters; video-tempo: Measures clip boundaries against the tempo beat grid: which cuts land on the beat and by how much others miss; video-validate: Validates a torogao-timeline/1 document: clip ranges, per-track overlap, motionTake references, overlays; viseme-author: Turns an authoring spec (explicit event ends) into a canonical torogao-viseme-track/1, validating visemes, order and overlaps; viseme-bake: Bakes a viseme track (timed viseme events) into a torogao-curves/1 document over the contract mouth parameters, using the contract's hold/blend rule; viseme-check: Checks a project against the viseme contract: every contract mouth parameter must be present (error TG-VISEME-PARAM-MISSING) and bound or driven (warning TG-VISEME-PARAM-UNBOUND); viseme-validate: Validates a track's format, order and overlaps, plus the project's mouth parameters against the viseme contract; voice-check: Validates a voice record: estate-synthetic provenance only (TG-VOICE-PROVENANCE) and a versioned anchor (TG-VOICE-ANCHOR); writer-draft: Builds the writer core's scaffold first — a canon gap returns the gap and the model is never asked — then fills its slots through the lane transport and gates the draft (deny scan, word bounds, refrain closing); any failure refuses the whole draft, named; writer-scaffold: Builds a canon-grounded scene scaffold for (character x kink x stage), or a loud gap report naming the missing canon when the canon does not cover the request (apply-fixes, apply-state, attack_record_validate, audio-bake, audio-render, audio-validate, awareness-meter-define, battle_evaluate, battle_table_validate, conversation_graph_validate, conversation_graph_walk, create-character, durability-define, effects-compile, effects-validate, encounter_wave_census, encounter_wave_roundtrip, encounter_wave_validate, escape-gauge-define, events-author, events-list, export-rig, expression-check, fluid-sim, gauge-define, glb-expression-check, glb-info, glb-resolve-expression, hitareas-author, hitareas-list, inspect, instantiate-template, lipsync-analyze, list-states, list-templates, meshy_analyze_printability, meshy_animate, meshy_auto_split, meshy_cancel_task, meshy_check_balance, meshy_convert, meshy_creative_lab, meshy_download_model, meshy_get_task_status, meshy_image_to_3d, meshy_image_to_image, meshy_list_animations, meshy_list_models, meshy_list_tasks, meshy_list_usage, meshy_multi_image_to_3d, meshy_process_multicolor, meshy_relief, meshy_remesh, meshy_repair_printability, meshy_resize, meshy_retexture, meshy_rig, meshy_send_to_slicer, meshy_text_to_3d, meshy_text_to_3d_refine, meshy_text_to_image, meshy_text_to_motion, meshy_uv_unwrap, pack-info, physics-preview, playroom-compose, playroom-create, playroom-open, playroom-set, prefset-apply, prefset-list, prefset-save, project-info, puzzle-derive-define, rating-check, restraint-state-define, scene-info, scene-validate, score-table-define, segment_manifest_freeze, segment_manifest_validate, segment_play, session-build, session-validate, sfx-list, stat-counter-define, tracking-bake, tracking-check, tracking-validate, tutorial-check, tutorial-list, tutorial-status, validate, video-build, video-export, video-tempo, video-validate, viseme-author, viseme-bake, viseme-check, viseme-validate, voice-check, writer-draft, writer-scaffold).",
+      "id": "torogao-surface",
+      "name": "torogao surface",
+      "tags": [
+        "mcp"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "protocolBinding": "https://qompass.ai/extensions/mcp-interface/v1",
+      "protocolVersion": "1.0",
+      "url": "/opt/torogao/bin/torogao"
+    }
+  ],
+  "version": "0.6.0"
+}

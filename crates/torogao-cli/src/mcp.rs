@@ -39,7 +39,7 @@ async fn serve() -> std::io::Result<()> {
     let stdout: mcp_guard::SharedStdout = Arc::new(Mutex::new(tokio::io::stdout()));
 
     let ordering = mcp_guard::Ordering::new();
-    let handler = CliServer;
+    let handler = CliServer::default();
     let serve = tokio::spawn(async move {
         let transport = AsyncRwTransport::new_server(server_read, server_write);
         match handler.serve(transport).await {

@@ -344,8 +344,14 @@ def main():
     for frame in range(49):
         clip_values = dict(clipmath.evaluate_all(doc_a, frame))
         for bone_name in ROT_PLAN:
-            diff = quat_max_diff(poses_before[frame][bone_name],
-                                 poses_after[frame][bone_name])
+            # Both sides compared as applied rotations, exactly
+            # as the clip leg below: the freeze renormalises
+            # quaternion keys, and a componentwise curve's
+            # mid-segment values sit off unit -- a raw comparison
+            # reads the renormalisation as pose error (AP-02a).
+            diff = quat_max_diff(
+                quat_normalized(poses_before[frame][bone_name]),
+                quat_normalized(poses_after[frame][bone_name]))
             worst_blender = max(worst_blender, diff)
             clip_q = clip_values["joint:{}:rotation".format(bone_name)]
             # Both sides compared as applied rotations: a

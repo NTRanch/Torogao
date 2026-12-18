@@ -1259,6 +1259,33 @@ mod tests {
     }
 
     #[test]
+    fn cubic_quat_zero_tangents_match_the_missing_tangent_reading() {
+        // The evaluator-side half of the zero-tangent
+        // amendment (validator: motion_clip.rs): an explicit
+        // zero tangent and a missing tangent are the same
+        // derivative. Between identity and the 180-degree Y
+        // quaternion, both readings sample identically, and
+        // the middle frame is the renormalised midpoint —
+        // the 90-degree quaternion.
+        let mut a = key(0, "cubic", vec![0.0, 0.0, 0.0, 1.0]);
+        a.out_tangent = Some(vec![0.0, 0.0, 0.0, 0.0]);
+        let mut b = key(10, "cubic", vec![0.0, 1.0, 0.0, 0.0]);
+        b.in_tangent = Some(vec![0.0, 0.0, 0.0, 0.0]);
+        let explicit = channel(vec![a, b]);
+        let missing = channel(vec![
+            key(0, "cubic", vec![0.0, 0.0, 0.0, 1.0]),
+            key(10, "cubic", vec![0.0, 1.0, 0.0, 0.0]),
+        ]);
+        for t in [2.5, 5.0, 7.5] {
+            assert_eq!(explicit.sample(t), missing.sample(t));
+        }
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        let mid = explicit.sample(5.0);
+        assert!((mid[1] - s).abs() < 1e-12);
+        assert!((mid[3] - s).abs() < 1e-12);
+    }
+
+    #[test]
     fn parse_reads_a_minimal_document() {
         let bytes = doc(&chan_json(
             "{\"frame\":0,\"interp\":\"step\",\"value\":1.5}",

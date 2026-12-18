@@ -35,7 +35,7 @@
 //! ComfyUI-alive probe target when a fixture wants the edit
 //! route resident.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -46,12 +46,41 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use torogao_gen_broker::{base64_decode, base64_encode, sha256_hex};
 
+mod common;
+
+use common::{FD_DRIVER, FD_PROBE, fd_points_at, plant_inheritable_fd, scratch_dir};
+
 const PIN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 const STUB_SERVER: &str = r#"
-import hashlib, json, struct, sys, threading
+import hashlib, json, os, struct, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+def shed_inherited_fds():
+    # A fixture stub is a daemon-shaped child: it must not
+    # hold descriptors its launcher held (in the 2026-12-07
+    # incident, orphaned stubs held the estate heavy-
+    # compute lock for ~3 h through an inherited fd). The
+    # census listdir's own descriptor is in the list; it is
+    # closed by the time the names are read, and closing an
+    # unopen number is a caught OSError.
+    try:
+        names = os.listdir("/proc/self/fd")
+    except OSError:
+        return
+    for name in names:
+        try:
+            fd = int(name)
+        except ValueError:
+            continue
+        if fd > 2:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+shed_inherited_fds()
 
 MODE = sys.argv[1]
 PORT = int(sys.argv[2])
@@ -228,19 +257,71 @@ fn free_port() -> u16 {
         .port()
 }
 
+/// Descriptors this process holds above stderr, from its
+/// own /proc/self/fd census. The census iterator's own
+/// descriptor appears in the list; it is closed by the time
+/// the iterator has been consumed, and the one caller treats
+/// a stale number as a no-op (its fcntl fails EBADF).
+fn held_fds() -> Vec<i32> {
+    let Ok(entries) = std::fs::read_dir("/proc/self/fd") else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter_map(|name| name.parse::<i32>().ok())
+        .filter(|&fd| fd > 2)
+        .collect()
+}
+
+/// Mark every descriptor this process holds above stderr
+/// close-on-exec, immediately before a spawn: the fixture's
+/// children (broker and stubs alike) are daemon-shaped and
+/// must start from stdio alone, never from their launcher's
+/// table — in the 2026-12-07 incident the enclosing
+/// flock(1)'s lock descriptor rode exactly this path into
+/// orphans that held the lock for ~3 h. Marking changes
+/// only what exec does with a descriptor: a lock this
+/// process holds through one stays held while it runs.
+#[allow(unsafe_code)]
+fn scrub_inherited_fds() {
+    for fd in held_fds() {
+        // SAFETY: fcntl F_SETFD on a descriptor this process
+        // owns, from its own census a moment ago; a stale
+        // number (the census descriptor itself) fails EBADF
+        // and is skipped by the flags check.
+        unsafe {
+            let flags = libc::fcntl(fd, libc::F_GETFD);
+            if flags >= 0 {
+                libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC);
+            }
+        }
+    }
+}
+
+/// Spawn with a scrubbed descriptor table (see
+/// `scrub_inherited_fds`). Every fixture spawn goes through
+/// here; the descriptor regression test below fails if a
+/// plain `.spawn()` creeps back in.
+fn spawn_scrubbed(command: &mut Command, what: &str) -> Child {
+    scrub_inherited_fds();
+    command.spawn().expect(what)
+}
+
 fn spawn_stub(root: &Path, mode: &str, port: u16) -> Child {
     let script = root.join("stub.py");
-    Command::new("python3")
-        .args([
-            script.to_str().expect("script path"),
-            mode,
-            &port.to_string(),
-            root.to_str().expect("root path"),
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("stub spawns")
+    spawn_scrubbed(
+        Command::new("python3")
+            .args([
+                script.to_str().expect("script path"),
+                mode,
+                &port.to_string(),
+                root.to_str().expect("root path"),
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null()),
+        "stub spawns",
+    )
 }
 
 /// Start a fixture. `comfy_alive` points the broker's
@@ -284,7 +365,8 @@ fn start_fixture_with_seat(
     };
     let stderr_path = root.join("broker.stderr.log");
     let stderr_file = std::fs::File::create(&stderr_path).expect("stderr log");
-    let broker = Command::new(env!("CARGO_BIN_EXE_torogao-gen-broker"))
+    let mut broker = Command::new(env!("CARGO_BIN_EXE_torogao-gen-broker"));
+    broker
         .args([
             "--port",
             &port.to_string(),
@@ -302,9 +384,8 @@ fn start_fixture_with_seat(
             &deadline_secs.to_string(),
         ])
         .stdout(Stdio::null())
-        .stderr(Stdio::from(stderr_file))
-        .spawn()
-        .expect("broker spawns");
+        .stderr(Stdio::from(stderr_file));
+    let broker = spawn_scrubbed(&mut broker, "broker spawns");
     children.push(broker);
     // Wait for the surface to answer, and for BOTH stubs to
     // answer too — a stub that failed to start (or is still
@@ -913,8 +994,28 @@ fn unknown_jobs_are_not_found() {
 // the driver's standing-approval list, as a JSON file.
 
 const COMFY_STUB: &str = r#"
-import json, sys
+import json, os, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+def shed_inherited_fds():
+    # See STUB_SERVER: a daemon-shaped fixture child sheds
+    # its launcher's descriptors at startup.
+    try:
+        names = os.listdir("/proc/self/fd")
+    except OSError:
+        return
+    for name in names:
+        try:
+            fd = int(name)
+        except ValueError:
+            continue
+        if fd > 2:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+shed_inherited_fds()
 
 PORT = int(sys.argv[1])
 OUT = b"comfy-stub-output-bytes"
@@ -1049,22 +1150,24 @@ fn start_comfy_fixture(test_name: &str, approvals_json: &str) -> (Fixture, Strin
     let mut children = Vec::new();
     children.push(spawn_stub(&root, "seat", seat_port));
     children.push(spawn_stub(&root, "edit", edit_port));
-    let comfy_stub = Command::new("python3")
-        .args([
-            root.join("comfy_stub.py")
-                .to_str()
-                .expect("comfy stub path"),
-            &comfy_port.to_string(),
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("comfy stub spawns");
+    let comfy_stub = spawn_scrubbed(
+        Command::new("python3")
+            .args([
+                root.join("comfy_stub.py")
+                    .to_str()
+                    .expect("comfy stub path"),
+                &comfy_port.to_string(),
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null()),
+        "comfy stub spawns",
+    );
     children.push(comfy_stub);
     let port = free_port();
     let stderr_path = root.join("broker.stderr.log");
     let stderr_file = std::fs::File::create(&stderr_path).expect("stderr log");
-    let broker = Command::new(env!("CARGO_BIN_EXE_torogao-gen-broker"))
+    let mut broker = Command::new(env!("CARGO_BIN_EXE_torogao-gen-broker"));
+    broker
         .args([
             "--port",
             &port.to_string(),
@@ -1089,9 +1192,8 @@ fn start_comfy_fixture(test_name: &str, approvals_json: &str) -> (Fixture, Strin
             "--comfy-external",
         ])
         .stdout(Stdio::null())
-        .stderr(Stdio::from(stderr_file))
-        .spawn()
-        .expect("broker spawns");
+        .stderr(Stdio::from(stderr_file));
+    let broker = spawn_scrubbed(&mut broker, "broker spawns");
     children.push(broker);
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
@@ -1252,4 +1354,52 @@ fn a_comfy_job_without_a_standing_approval_fails_by_name() {
         message.contains("unapproved_execution"),
         "fails by name: {message}"
     );
+}
+
+// -- Descriptor hygiene ---------------------------------------------------------
+//
+// Regression for the 2026-12-07 incident (T8 record §4): no
+// fixture child — broker or stub — may hold a descriptor its
+// launcher held. The plant is a descriptor with FD_CLOEXEC
+// cleared, the state flock(1) leaves its lock descriptor in.
+
+#[test]
+fn fixture_children_do_not_inherit_held_descriptors() {
+    let dir = scratch_dir("fdplant");
+    let plant_path = dir.join("plant.bin");
+    std::fs::write(&plant_path, b"plant").expect("plant file");
+    let probe_path = dir.join("probe.py");
+    std::fs::write(&probe_path, FD_PROBE).expect("probe script");
+    let verdict_path = dir.join("verdict.txt");
+    // Positive control, self-contained: a driver that opens
+    // the plant, marks it inheritable, and execs the probe
+    // must report YES — otherwise a clean fixture census
+    // below would prove nothing.
+    let mut control = Command::new("python3")
+        .args([
+            "-c",
+            FD_DRIVER,
+            probe_path.to_str().expect("probe path"),
+            verdict_path.to_str().expect("verdict path"),
+            plant_path.to_str().expect("plant path"),
+        ])
+        .spawn()
+        .expect("control spawns");
+    control.wait().expect("control exits");
+    assert_eq!(
+        std::fs::read_to_string(&verdict_path).expect("verdict"),
+        "YES",
+        "positive control: the probe must see an inheritable descriptor"
+    );
+    let _plant = plant_inheritable_fd(&plant_path);
+    let fixture = start_fixture("fdhygiene", true, 1800);
+    for child in &fixture.children {
+        assert!(
+            !fd_points_at(child.id(), &plant_path),
+            "fixture child {} inherited the planted descriptor",
+            child.id()
+        );
+    }
+    drop(fixture);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -539,7 +539,7 @@ pub struct Command {
 /// regrouping; F10 splits by its own name — scene tools
 /// to Scenes, effects/fluid tools to Effects — because
 /// Addition Y gives scenes and effects separate stages.
-pub const TOOL_HOMES: [(&str, Area, &str); 64] = [
+pub const TOOL_HOMES: [(&str, Area, &str); 105] = [
     // Playroom — F9 playroom & session lifecycle + F2
     // state/preview/physics evaluation (the live stage).
     ("playroom-create", Area::Playroom, "F9"),
@@ -620,12 +620,72 @@ pub const TOOL_HOMES: [(&str, Area, &str); 64] = [
     ("encounter_wave_validate", Area::Toolbox, "F1"),
     ("encounter_wave_census", Area::Toolbox, "F1"),
     ("encounter_wave_roundtrip", Area::Toolbox, "F1"),
+    // The interaction-document define tools are the same
+    // F1 shape: read-only define-and-validate over data
+    // documents (gauges, meters, counters, restraint and
+    // score documents), returning the canonical definition.
+    ("awareness-meter-define", Area::Toolbox, "F1"),
+    ("durability-define", Area::Toolbox, "F1"),
+    ("escape-gauge-define", Area::Toolbox, "F1"),
+    ("gauge-define", Area::Toolbox, "F1"),
+    ("puzzle-derive-define", Area::Toolbox, "F1"),
+    ("restraint-state-define", Area::Toolbox, "F1"),
+    ("score-table-define", Area::Toolbox, "F1"),
+    ("stat-counter-define", Area::Toolbox, "F1"),
+    // The battle/1 and conversation-graph/1 document tools
+    // likewise: spec validation and deterministic
+    // evaluation over data documents (the battle algebra
+    // evaluators, the graph validator and walker) — F1
+    // like the combat-data tools above.
+    ("battle_evaluate", Area::Toolbox, "F1"),
+    ("battle_table_validate", Area::Toolbox, "F1"),
+    ("conversation_graph_validate", Area::Toolbox, "F1"),
+    ("conversation_graph_walk", Area::Toolbox, "F1"),
     ("apply-fixes", Area::Toolbox, "F4"),
     // Convert — F5 rig export & 3D interchange.
     ("export-rig", Area::Convert, "F5"),
     ("glb-info", Area::Convert, "F5"),
     ("glb-expression-check", Area::Convert, "F5"),
     ("glb-resolve-expression", Area::Convert, "F5"),
+    // The meshy namespace (registry 5.1.0) is the
+    // Meshy-compatible local surface: 3D generation
+    // and interchange plus its task/model library —
+    // F5 beside the rig-export and GLB tools.
+    ("meshy_analyze_printability", Area::Convert, "F5"),
+    ("meshy_cancel_task", Area::Convert, "F5"),
+    ("meshy_convert", Area::Convert, "F5"),
+    ("meshy_download_model", Area::Convert, "F5"),
+    ("meshy_get_task_status", Area::Convert, "F5"),
+    ("meshy_image_to_3d", Area::Convert, "F5"),
+    ("meshy_image_to_image", Area::Convert, "F5"),
+    ("meshy_list_models", Area::Convert, "F5"),
+    ("meshy_list_tasks", Area::Convert, "F5"),
+    ("meshy_remesh", Area::Convert, "F5"),
+    ("meshy_resize", Area::Convert, "F5"),
+    ("meshy_text_to_3d", Area::Convert, "F5"),
+    ("meshy_text_to_image", Area::Convert, "F5"),
+    // The surface's disabled citizens: declared for
+    // discovery with no local route of record; each
+    // refuses typed with its gate text, which the
+    // home reports — the apply-fixes pattern, homed
+    // by function (F5), not under F4's write-gate
+    // class.
+    ("meshy_animate", Area::Convert, "F5"),
+    ("meshy_auto_split", Area::Convert, "F5"),
+    ("meshy_check_balance", Area::Convert, "F5"),
+    ("meshy_creative_lab", Area::Convert, "F5"),
+    ("meshy_list_animations", Area::Convert, "F5"),
+    ("meshy_list_usage", Area::Convert, "F5"),
+    ("meshy_multi_image_to_3d", Area::Convert, "F5"),
+    ("meshy_process_multicolor", Area::Convert, "F5"),
+    ("meshy_relief", Area::Convert, "F5"),
+    ("meshy_repair_printability", Area::Convert, "F5"),
+    ("meshy_retexture", Area::Convert, "F5"),
+    ("meshy_rig", Area::Convert, "F5"),
+    ("meshy_send_to_slicer", Area::Convert, "F5"),
+    ("meshy_text_to_3d_refine", Area::Convert, "F5"),
+    ("meshy_text_to_motion", Area::Convert, "F5"),
+    ("meshy_uv_unwrap", Area::Convert, "F5"),
     // Tutorials — F12.
     ("tutorial-list", Area::Tutorials, "F12"),
     ("tutorial-status", Area::Tutorials, "F12"),

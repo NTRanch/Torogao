@@ -9,3 +9,4 @@ description = "2D skeletal compositor for torogao: bundled shared-core Spine con
 torogao-spine-pose = { path = "../torogao-spine-pose" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"

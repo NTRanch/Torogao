@@ -7,6 +7,7 @@
 
 use serde_json::{json, Value};
 
+use torogao_format::FormatClipEngine;
 use torogao_format::jsonfmt::to_d_json;
 use torogao_format::motion_clip::freeze_document;
 use torogao_format::motion_state::{
@@ -197,10 +198,10 @@ fn test_clips() -> Vec<Value> {
 }
 
 fn load_player(doc: &Value, clips: &[Value]) -> StatePlayer {
-    let set = parse_state_set(&bytes(doc)).expect("state doc parses");
+    let set = parse_state_set(&FormatClipEngine, &bytes(doc)).expect("state doc parses");
     let clip_bytes: Vec<Vec<u8>> = clips.iter().map(bytes).collect();
     let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-    StatePlayer::load(set, &refs).expect("player loads")
+    StatePlayer::load(&FormatClipEngine, set, &refs).expect("player loads")
 }
 
 fn run(doc: &Value, clips: &[Value], script_text: &str) -> Vec<FrameSample> {
@@ -237,12 +238,13 @@ fn golden_worked_example_freezes_and_reproduces() {
     .expect("source parses");
     let frozen_bytes =
         std::fs::read(format!("{dir}/strobe-consent-flow.state.json")).expect("frozen reads");
-    let report = validate_state_set(&frozen_bytes).expect("frozen validates");
+    let report = validate_state_set(&FormatClipEngine, &frozen_bytes).expect("frozen validates");
     assert_eq!(report.name, "strobe-consent-flow");
     assert_eq!(report.layers, 2);
     assert_eq!(report.states, 5);
     assert_eq!(report.transitions, 6);
     let frozen = torogao_format::motion_state::freeze_state_document(
+&FormatClipEngine,
         &source,
         "torogao-format motion_state g2 (2026-12-11)",
         "tier2-1e-6",
@@ -278,10 +280,10 @@ fn golden_sequence_plays_end_to_end_and_twin_runs_identical() {
     let script_text =
         std::fs::read_to_string(format!("{dir}/strobe-consent-flow.trace.txt")).expect("script");
     let run_once = || {
-        let set = parse_state_set(&state_bytes).expect("set parses");
+        let set = parse_state_set(&FormatClipEngine, &state_bytes).expect("set parses");
         let script = parse_script(&script_text, &set).expect("script parses");
         let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-        let mut player = StatePlayer::load(set, &refs).expect("player loads");
+        let mut player = StatePlayer::load(&FormatClipEngine, set, &refs).expect("player loads");
         run_script(&mut player, &script).expect("script runs")
     };
     let a = run_once();
@@ -423,7 +425,7 @@ fn motion_set_selection_changes_the_played_clip() {
 // -----------------------------------------------------------------
 
 fn expect_code(doc: &Value, code: &str) {
-    let err = parse_state_set(&bytes(doc)).expect_err("document must refuse");
+    let err = parse_state_set(&FormatClipEngine, &bytes(doc)).expect_err("document must refuse");
     assert_eq!(err.code(), code, "wrong refusal: {err}");
 }
 
@@ -515,10 +517,10 @@ fn adversarial_clip_hash_mismatch_refuses_at_load() {
     let clips = test_clips();
     let mut doc = state_doc(&clips);
     doc["clips"][0]["sha256"] = json!(OTHER_RIG);
-    let set = parse_state_set(&bytes(&doc)).expect("doc itself is well-formed");
+    let set = parse_state_set(&FormatClipEngine, &bytes(&doc)).expect("doc itself is well-formed");
     let clip_bytes: Vec<Vec<u8>> = clips.iter().map(bytes).collect();
     let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-    let err = StatePlayer::load(set, &refs).expect_err("load must refuse");
+    let err = StatePlayer::load(&FormatClipEngine, set, &refs).expect_err("load must refuse");
     assert_eq!(err.code(), "TG-STATE-CLIP-HASH");
 }
 
@@ -529,10 +531,10 @@ fn adversarial_rig_mismatch_refuses_at_load() {
     // The registry names the other-rig clip's hash, so the
     // hash check passes and the rig check is what fires.
     let doc = state_doc(&clips);
-    let set = parse_state_set(&bytes(&doc)).expect("doc parses");
+    let set = parse_state_set(&FormatClipEngine, &bytes(&doc)).expect("doc parses");
     let clip_bytes: Vec<Vec<u8>> = clips.iter().map(bytes).collect();
     let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-    let err = StatePlayer::load(set, &refs).expect_err("load must refuse");
+    let err = StatePlayer::load(&FormatClipEngine, set, &refs).expect_err("load must refuse");
     assert_eq!(err.code(), "TG-STATE-RIG-MISMATCH");
 }
 
@@ -541,10 +543,10 @@ fn adversarial_crossfade_longer_than_target_refuses_at_load() {
     let clips = test_clips();
     let mut doc = state_doc(&clips);
     doc["layers"][0]["transitions"][0]["crossfade_frames"] = json!(30);
-    let set = parse_state_set(&bytes(&doc)).expect("doc parses");
+    let set = parse_state_set(&FormatClipEngine, &bytes(&doc)).expect("doc parses");
     let clip_bytes: Vec<Vec<u8>> = clips.iter().map(bytes).collect();
     let refs: Vec<&[u8]> = clip_bytes.iter().map(Vec::as_slice).collect();
-    let err = StatePlayer::load(set, &refs).expect_err("load must refuse");
+    let err = StatePlayer::load(&FormatClipEngine, set, &refs).expect_err("load must refuse");
     assert_eq!(err.code(), "TG-STATE-CROSSFADE-TOO-LONG");
 }
 
@@ -552,11 +554,11 @@ fn adversarial_crossfade_longer_than_target_refuses_at_load() {
 fn adversarial_tampered_freeze_hash_refuses() {
     let clips = test_clips();
     let doc = state_doc(&clips);
-    let frozen = torogao_format::motion_state::freeze_state_document(&doc, "g2-test", "test-band")
+    let frozen = torogao_format::motion_state::freeze_state_document(&FormatClipEngine, &doc, "g2-test", "test-band")
         .expect("doc freezes");
     let mut tampered = frozen.clone();
     tampered["name"] = json!("test-flow-tampered");
     expect_code(&tampered, "TG-STATE-FREEZE-HASH");
     // The untampered frozen document validates.
-    assert!(parse_state_set(&bytes(&frozen)).is_ok());
+    assert!(parse_state_set(&FormatClipEngine, &bytes(&frozen)).is_ok());
 }

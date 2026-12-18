@@ -48,6 +48,12 @@ pub mod contactao;
 pub mod envpkg;
 #[forbid(unsafe_code)]
 pub mod envset;
+/// exploded-view/1: staged exploded-view choreography
+/// for scene-3d/1 assemblies — offsets, stages,
+/// stagger and easings as data, evaluated
+/// deterministically against the scene part table.
+#[forbid(unsafe_code)]
+pub mod explode3d;
 #[forbid(unsafe_code)]
 pub mod error;
 /// Facestate player hookup (F4 hookup): the thin
@@ -77,6 +83,8 @@ pub mod h264;
 /// secondary motion over skinned positions.
 #[forbid(unsafe_code)]
 pub mod jiggle;
+#[forbid(unsafe_code)]
+pub mod fluid;
 #[forbid(unsafe_code)]
 pub mod lightgroups;
 /// Lightmap UV authoring (B3 follow-on): the

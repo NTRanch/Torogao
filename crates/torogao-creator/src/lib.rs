@@ -14,6 +14,11 @@
 //! The garment library is catalogue data with per-medium
 //! coverage and the relief-vs-surface classification
 //! ([`garments`]).
+//!
+//! Strand physics is declared per strand — geometry,
+//! geometry-capped travel, period, pins — and compiled to
+//! INP `SimplePhysics` constants ([`strand_physics`]),
+//! with periods seedable from measured feature timers.
 
 #![forbid(unsafe_code)]
 
@@ -22,5 +27,6 @@ pub mod garments;
 pub mod live2d;
 pub mod profile;
 pub mod sprite;
+pub mod strand_physics;
 
 pub use profile::fill_profile;

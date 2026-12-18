@@ -1,0 +1,10 @@
+id = "clip-vit-large-patch14-tokenizer"
+family = "sdxl"
+role = "tokenizer"
+path = "/home/phaedrus/.local/share/models/sdxl/tokenizer.json"
+file_names = ["tokenizer.json"]
+sha256 = "a83e0809aa4c3af7208b2df632a7a69668c6d48775b3c3fe4e1b1199d1f8b8f4"
+bytes = 2224003
+source = "openai/clip-vit-large-patch14 (HF hub), fast-tokenizer file, acquired 2026-12-12 for the native route; the SDXL base repo ships slow format only"
+licence = "MIT (OpenAI CLIP)"
+gate = "Tokenizer data file; identity by sha256 + token-stream probe vs torogao-gen text constants (vocab 49408, BOS 49406, EOS 49407) at intake 2026-12-12"

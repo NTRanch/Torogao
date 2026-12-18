@@ -1,0 +1,10 @@
+id = "wrenna-face"
+family = "sdxl"
+role = "input-image"
+path = "/home/phaedrus/ComfyUI/input/wrenna-face.png"
+file_names = ["wrenna-face.png"]
+sha256 = "5ed8dc391c588c55a162420dda82fe2382f88a4bfaf10c693d6c5d893628dc26"
+bytes = 866428
+source = "Estate input image in the ComfyUI input directory; reference face of the wai-manga-panel img2img and ipadapter variants"
+licence = "Estate-produced input image; no third-party terms"
+gate = "Not a model artefact; identity by sha256 at registration 2026-12-12"

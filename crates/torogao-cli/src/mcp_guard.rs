@@ -237,7 +237,11 @@ fn classify(line: &[u8]) -> Action {
     };
     // The baseline rejected a method-less frame before reading
     // the id, so this class answers with id null unconditionally.
-    let Some(method) = object.get("method").and_then(Value::as_str) else {
+    let Some(method_owned) = object
+        .get("method")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+    else {
         return Action::Respond(error_frame(
             Value::Null,
             INVALID_REQUEST,
@@ -251,6 +255,7 @@ fn classify(line: &[u8]) -> Action {
         return Action::Drop;
     }
     let id = object.get("id").cloned().unwrap_or(Value::Null);
+    let method = method_owned.as_str();
     match method {
         "initialize" => {
             let requested = object
@@ -268,6 +273,8 @@ fn classify(line: &[u8]) -> Action {
         | "resources/templates/list" => Action::Forward(normalize_params(value)),
         "resources/read" => classify_read(value, id),
         "tools/call" => classify_call(value, id),
+        "tasks/get" | "tasks/cancel" => classify_task(value, id, &method_owned, false),
+        "tasks/update" => classify_task(value, id, &method_owned, true),
         other => Action::Respond(error_frame(
             id,
             METHOD_NOT_FOUND,
@@ -312,6 +319,43 @@ fn classify_read(value: Value, id: Value) -> Action {
             "resources/read requires a uri",
         )),
     }
+}
+
+/// Shape-validate a `tasks/*` frame (SEP-2663; the template's
+/// guard pattern): a missing or non-string `taskId` is refused
+/// here with `-32602` `invalid_arguments`; for `tasks/update`, an
+/// `inputResponses` that is present but not an object is refused
+/// the same way. Well-shaped frames forward to the handler, which
+/// owns the unknown-task refusal.
+fn classify_task(value: Value, id: Value, method: &str, is_update: bool) -> Action {
+    let task_id_ok = value
+        .get("params")
+        .and_then(|p| p.get("taskId"))
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.is_empty());
+    if !task_id_ok {
+        return Action::Respond(error_frame(
+            id,
+            INVALID_ARGUMENTS,
+            "invalid_arguments",
+            &format!("{method} requires a taskId"),
+        ));
+    }
+    if is_update {
+        let responses_ok = match value.get("params").and_then(|p| p.get("inputResponses")) {
+            None => true,
+            Some(r) => r.is_object(),
+        };
+        if !responses_ok {
+            return Action::Respond(error_frame(
+                id,
+                INVALID_ARGUMENTS,
+                "invalid_arguments",
+                "tasks/update inputResponses must be an object",
+            ));
+        }
+    }
+    Action::Forward(value)
 }
 
 /// Reproduce the baseline's `tools/call` shape rejections in

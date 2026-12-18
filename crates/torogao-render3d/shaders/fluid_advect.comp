@@ -1,0 +1,114 @@
+#version 460
+// Fluid advection stage (lane V4): semi-Lagrangian
+// backtrace, one dispatch per field (push field:
+// 0 = u faces, 1 = v faces, 2 = dye). Mirrors
+// FluidSim::advect_velocity / advect_dye: the sample
+// positions, clamp rule and bilerp expression are the
+// CPU reference's. Blocked faces and solid cells write
+// zero. For the dye dispatch the host binds the NEW
+// velocity buffers as the inputs — the CPU order
+// (velocity first, dye with the new velocity).
+#include "fluid.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, set = 0, binding = 1) readonly buffer UIn {
+    float data[];
+} u_in;
+layout(std430, set = 0, binding = 2) buffer UOut {
+    float data[];
+} u_out;
+layout(std430, set = 0, binding = 3) readonly buffer VIn {
+    float data[];
+} v_in;
+layout(std430, set = 0, binding = 4) buffer VOut {
+    float data[];
+} v_out;
+layout(std430, set = 0, binding = 5) readonly buffer DyeIn {
+    float data[];
+} dye_in;
+layout(std430, set = 0, binding = 6) buffer DyeOut {
+    float data[];
+} dye_out;
+layout(std430, set = 0, binding = 7) readonly buffer UBlocked {
+    uint data[];
+} ub_buf;
+layout(std430, set = 0, binding = 8) readonly buffer VBlocked {
+    uint data[];
+} vb_buf;
+layout(std430, set = 0, binding = 9) readonly buffer Solid {
+    uint data[];
+} solid_buf;
+
+layout(push_constant) uniform Push {
+    uint field; // 0 u, 1 v, 2 dye
+    uint dom_x;
+    uint dom_y;
+} push;
+
+float sample_u(vec2 p) {
+    uint fw = params.width + 1;
+    FluidCoords s = fluid_coords(fw, params.height, vec2(0.0, 0.5), p);
+    return fluid_bilerp(
+        u_in.data[s.y0 * fw + s.x0], u_in.data[s.y0 * fw + s.x1],
+        u_in.data[s.y1 * fw + s.x0], u_in.data[s.y1 * fw + s.x1], s.t);
+}
+
+float sample_v(vec2 p) {
+    uint fw = params.width;
+    FluidCoords s = fluid_coords(fw, params.height + 1, vec2(0.5, 0.0), p);
+    return fluid_bilerp(
+        v_in.data[s.y0 * fw + s.x0], v_in.data[s.y0 * fw + s.x1],
+        v_in.data[s.y1 * fw + s.x0], v_in.data[s.y1 * fw + s.x1], s.t);
+}
+
+float sample_dye(vec2 p) {
+    uint fw = params.width;
+    FluidCoords s = fluid_coords(fw, params.height, vec2(0.5, 0.5), p);
+    return fluid_bilerp(
+        dye_in.data[s.y0 * fw + s.x0], dye_in.data[s.y0 * fw + s.x1],
+        dye_in.data[s.y1 * fw + s.x0], dye_in.data[s.y1 * fw + s.x1],
+        s.t);
+}
+
+vec2 velocity_at(vec2 p) {
+    return vec2(sample_u(p), sample_v(p));
+}
+
+void main() {
+    uint gx = gl_GlobalInvocationID.x;
+    uint gy = gl_GlobalInvocationID.y;
+    if (gx >= push.dom_x || gy >= push.dom_y) {
+        return;
+    }
+    uint w = params.width;
+    float dt = params.dt;
+    if (push.field == 0) {
+        uint i = gy * (w + 1) + gx;
+        if (ub_buf.data[i] != 0) {
+            u_out.data[i] = 0.0;
+            return;
+        }
+        vec2 pos = vec2(float(gx), float(gy) + 0.5);
+        vec2 bt = pos - velocity_at(pos) * dt;
+        u_out.data[i] = sample_u(bt);
+    } else if (push.field == 1) {
+        uint i = gy * w + gx;
+        if (vb_buf.data[i] != 0) {
+            v_out.data[i] = 0.0;
+            return;
+        }
+        vec2 pos = vec2(float(gx) + 0.5, float(gy));
+        vec2 bt = pos - velocity_at(pos) * dt;
+        v_out.data[i] = sample_v(bt);
+    } else {
+        uint i = gy * w + gx;
+        if (solid_buf.data[i] != 0) {
+            dye_out.data[i] = 0.0;
+            return;
+        }
+        vec2 pos = vec2(float(gx) + 0.5, float(gy) + 0.5);
+        vec2 bt = pos - velocity_at(pos) * dt;
+        dye_out.data[i] = sample_dye(bt);
+    }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "torogao-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Godot-model scene runtime for torogao: text-scene parsing, scene instancing, signals, animation playback, audio state, tweens, and container layout as a deterministic data core"
+
+[dependencies]
+
+[[bin]]
+name = "torogao-scene-inspect"
+path = "src/bin/scene-inspect.rs"

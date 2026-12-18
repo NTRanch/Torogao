@@ -917,10 +917,35 @@ fn value_components(property: &str) -> usize {
     }
 }
 
-/// Checks one value or tangent against its property's shape:
-/// finite components, and a rotation is never the zero
-/// quaternion (evaluation normalises; zero has no normal).
+/// Checks one key value against its property's shape:
+/// finite components, and a rotation value is never the
+/// zero quaternion (evaluation normalises values; zero has
+/// no normal).
 fn validate_value(value: &Value, property: &str, context: &str) -> ClipResult<()> {
+    validate_components(value, property, context, true)
+}
+
+/// Checks one tangent against its property's shape: finite
+/// components of the value's shape — and nothing more. A
+/// tangent is a derivative with respect to frames, never
+/// normalised, so a zero tangent is a meaningful zero
+/// derivative: the evaluator reads a missing tangent as
+/// zeros. The zero-quaternion refusal therefore does not
+/// apply here (amendment of record: FORMATS.md,
+/// torogao-motion-clip/2, "zero rotation tangents").
+fn validate_tangent(value: &Value, property: &str, context: &str) -> ClipResult<()> {
+    validate_components(value, property, context, false)
+}
+
+/// The shared shape check behind `validate_value` and
+/// `validate_tangent`; `zero_refuses` carries the one
+/// semantic difference between a value and its derivative.
+fn validate_components(
+    value: &Value,
+    property: &str,
+    context: &str,
+    zero_refuses: bool,
+) -> ClipResult<()> {
     let components = value_components(property);
     if components == 0 {
         return match value.as_f64() {
@@ -968,7 +993,7 @@ fn validate_value(value: &Value, property: &str, context: &str) -> ClipResult<()
             }
         }
     }
-    if property == "rotation" && norm_sq == 0.0 {
+    if zero_refuses && property == "rotation" && norm_sq == 0.0 {
         return Err(ClipError::new(
             "TG-CLIP-ZERO-QUATERNION",
             format!("{context} is the zero quaternion"),
@@ -1162,7 +1187,7 @@ fn validate_channel(
         for (field, needed) in [("in_tangent", needs_in), ("out_tangent", needs_out)] {
             match (key.get(field), needed) {
                 (Some(tangent), true) => {
-                    validate_value(tangent, &property, &format!("{key_context} {field}"))?;
+                    validate_tangent(tangent, &property, &format!("{key_context} {field}"))?;
                 }
                 (Some(_), false) => {
                     return Err(ClipError::new(
@@ -1556,6 +1581,55 @@ mod tests {
         assert_eq!(
             refused.expect_err("auto must refuse").code(),
             "TG-CLIP-UNRESOLVED-TANGENT"
+        );
+    }
+
+    fn rotation_cubic(zero_tangents: bool, zero_value: bool) -> Value {
+        let tangent = if zero_tangents {
+            serde_json::json!([0.0, 0.0, 0.0, 0.0])
+        } else {
+            serde_json::json!([0.0, 0.0, 0.25, 0.0])
+        };
+        let first_value = if zero_value {
+            serde_json::json!([0.0, 0.0, 0.0, 0.0])
+        } else {
+            serde_json::json!([0.0, 0.0, 0.0, 1.0])
+        };
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        let mut doc = minimal_working();
+        doc["channels"] = serde_json::json!([{
+            "target": {"kind": "joint", "name": "Hips", "property": "rotation"},
+            "keys": [
+                {"frame": 0, "value": first_value, "interp": "cubic",
+                 "out_tangent": tangent},
+                {"frame": 24,
+                 "value": [0.0, 0.0, s, s],
+                 "interp": "step", "in_tangent": tangent}
+            ]
+        }]);
+        doc
+    }
+
+    #[test]
+    fn zero_rotation_tangents_validate() {
+        // Planted control for the tangent amendment: a cubic
+        // rotation segment whose endpoint tangents are exactly
+        // zero is a pair of zero derivatives — the evaluator
+        // reads a missing tangent as zeros — and must validate.
+        let report = validate_document(&rotation_cubic(true, false))
+            .expect("zero rotation tangents validate");
+        assert_eq!(report.keys, 2);
+    }
+
+    #[test]
+    fn zero_rotation_value_still_refuses() {
+        // The other half of the control pair: the zero
+        // quaternion as a VALUE still has no normal and
+        // refuses under its standing code.
+        let refused = validate_document(&rotation_cubic(false, true));
+        assert_eq!(
+            refused.expect_err("zero value must refuse").code(),
+            "TG-CLIP-ZERO-QUATERNION"
         );
     }
 

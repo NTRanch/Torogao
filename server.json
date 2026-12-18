@@ -1,14 +1,25 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.NTRanch/torogao",
-  "title": "Torogao",
-  "description": "Torogao CLI tools: registry, MCP/A2A servers, scenes, writer, tutorials, toolbox, and conversion.",
-  "version": "0.6.0",
-  "websiteUrl": "https://github.com/NTRanch/torogao",
-  "repository": {
-    "url": "https://github.com/NTRanch/torogao",
-    "source": "github"
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "io.github.NTRanch/identity": {
+        "cratesIo": "https://crates.io/users/NTRanch",
+        "github": "https://github.com/NTRanch",
+        "publisher": "NTRanch"
+      },
+      "io.github.NTRanch/torogao": {
+        "agentCard": ".well-known/agent-card.json",
+        "versionNote": "Server version of record is 0.6.0: the mobile release line — Torogao Mobile completed on the pax/torogao-mobile-20261126 branch (helper-strip wiring, gates re-run on the final tree, branch pushed and read-back verified; record: torogao-mobile-tonight-20261127), the Slint 1.19.1 landing (Decision 6), and the torogao-format D-JSON sorted-keys cure (record: torogao-format-jsonfmt-20261127) — cut over the 0.5.3 CLI release line. The torogao CLI crate in this repo (crates/torogao-cli/Cargo.toml) is 0.6.0. The packages entry is the cargo package only; no mcpb bundle is asserted."
+      },
+      "io.github.NTRanch/torogao/generated-from": {
+        "date": "2026-12-16",
+        "generator": "gunsmith 0.10.0",
+        "sourceCommit": "97cf6a1f"
+      }
+    }
   },
+  "description": "Torogao CLI tools: registry, MCP/A2A servers, scenes, writer, tutorials, toolbox, and conversion.",
+  "name": "io.github.NTRanch/torogao",
   "packages": [
     {
       "identifier": "torogao",
@@ -19,17 +30,11 @@
       "version": "0.6.0"
     }
   ],
-  "_meta": {
-    "io.modelcontextprotocol.registry/publisher-provided": {
-      "io.github.NTRanch/identity": {
-        "cratesIo": "https://crates.io/users/NTRanch",
-        "github": "https://github.com/NTRanch",
-        "publisher": "NTRanch"
-      },
-      "io.github.NTRanch/torogao": {
-        "agentCard": ".well-known/agent-card.json",
-        "versionNote": "Server version of record is 0.6.0: the mobile release line \u2014 Torogao Mobile completed on the pax/torogao-mobile-20261126 branch (helper-strip wiring, gates re-run on the final tree, branch pushed and read-back verified; record: torogao-mobile-tonight-20261127), the Slint 1.19.1 landing (Decision 6), and the torogao-format D-JSON sorted-keys cure (record: torogao-format-jsonfmt-20261127) \u2014 cut over the 0.5.3 CLI release line. The torogao CLI crate in this repo (crates/torogao-cli/Cargo.toml) is 0.6.0. The packages entry is the cargo package only; no mcpb bundle is asserted."
-      }
-    }
-  }
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/NTRanch/torogao"
+  },
+  "title": "Torogao",
+  "version": "0.6.0",
+  "websiteUrl": "https://github.com/NTRanch/torogao"
 }
