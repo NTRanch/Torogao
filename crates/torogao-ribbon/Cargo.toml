@@ -1,0 +1,14 @@
+[package]
+name = "torogao-ribbon"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+description = "Estate ribbon surface: a camera-facing strip laid by distance-stepped emission, with arc-length-parameterised width/colour and world-pinned UV tiling."
+rust-version = "1.85"
+
+# Self-contained by design: this crate carries its own workspace table so
+# either engine tree (torogao, lumen) can consume it by path without the
+# crate joining that tree's workspace. Zero external dependencies.
+[workspace]
+
+[dependencies]
