@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Godot-model scene runtime for torogao: text-scene parsing, scene instancing, signals, animation playback, tweens, and container layout as a deterministic data core"
+description = "Godot-model scene runtime for torogao: text-scene parsing, scene instancing, signals, animation playback, audio state, tweens, and container layout as a deterministic data core"
 
 [dependencies]
 
