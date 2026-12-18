@@ -315,17 +315,15 @@ impl SceneTree {
         let Some(sub) = sub else {
             return self.set_prop(id, property, value);
         };
-        let current = self
-            .get_prop(id, property)
-            .cloned()
-            .ok_or_else(|| SceneError::NodeNotFound {
-                path: format!("#{id}:{property}"),
-            })?;
-        let component = value
-            .as_f64()
-            .ok_or_else(|| SceneError::Definition {
-                message: format!("sub-property {property}:{sub} needs a numeric value"),
-            })?;
+        let current =
+            self.get_prop(id, property)
+                .cloned()
+                .ok_or_else(|| SceneError::NodeNotFound {
+                    path: format!("#{id}:{property}"),
+                })?;
+        let component = value.as_f64().ok_or_else(|| SceneError::Definition {
+            message: format!("sub-property {property}:{sub} needs a numeric value"),
+        })?;
         let updated = match current {
             Value::Vector2(mut v) => {
                 match sub {
@@ -334,7 +332,7 @@ impl SceneTree {
                     other => {
                         return Err(SceneError::Definition {
                             message: format!("Vector2 has no component {other:?}"),
-                        })
+                        });
                     }
                 }
                 Value::Vector2(v)
@@ -347,7 +345,7 @@ impl SceneTree {
                     other => {
                         return Err(SceneError::Definition {
                             message: format!("Vector3 has no component {other:?}"),
-                        })
+                        });
                     }
                 }
                 Value::Vector3(v)
@@ -361,7 +359,7 @@ impl SceneTree {
                     other => {
                         return Err(SceneError::Definition {
                             message: format!("Vector4 has no component {other:?}"),
-                        })
+                        });
                     }
                 }
                 Value::Vector4(v)
@@ -375,15 +373,17 @@ impl SceneTree {
                     other => {
                         return Err(SceneError::Definition {
                             message: format!("Color has no component {other:?}"),
-                        })
+                        });
                     }
                 }
                 Value::Colour(c)
             }
             other => {
                 return Err(SceneError::Definition {
-                    message: format!("property {property} of shape {other:?} has no sub-components"),
-                })
+                    message: format!(
+                        "property {property} of shape {other:?} has no sub-components"
+                    ),
+                });
             }
         };
         self.set_prop(id, property, updated)
@@ -401,7 +401,11 @@ fn build_subtree(
 ) -> Result<NodeId, SceneError> {
     if depth > MAX_INSTANCE_DEPTH {
         return Err(SceneError::InstanceDepth {
-            path: def.nodes.first().map(|n| n.name.clone()).unwrap_or_default(),
+            path: def
+                .nodes
+                .first()
+                .map(|n| n.name.clone())
+                .unwrap_or_default(),
         });
     }
     let def_idx = tree.intern_def(def);
@@ -427,15 +431,19 @@ fn build_subtree(
             // Instancing: build the referenced scene under the
             // anchor this node's parent resolves to, then rename
             // its root and apply this node's overrides.
-            let ext = def.ext_resource(ext_id).ok_or_else(|| SceneError::Definition {
-                message: format!("node {:?}: unknown ext_resource {ext_id}", node_def.name),
-            })?;
+            let ext = def
+                .ext_resource(ext_id)
+                .ok_or_else(|| SceneError::Definition {
+                    message: format!("node {:?}: unknown ext_resource {ext_id}", node_def.name),
+                })?;
             let scene_path = ext.path.clone().ok_or_else(|| SceneError::Definition {
                 message: format!("node {:?}: instanced resource has no path", node_def.name),
             })?;
-            let inner = registry.scene(&scene_path).ok_or_else(|| SceneError::ResourceMissing {
-                path: scene_path.clone(),
-            })?;
+            let inner = registry
+                .scene(&scene_path)
+                .ok_or_else(|| SceneError::ResourceMissing {
+                    path: scene_path.clone(),
+                })?;
             let parent_id = resolve_parent(tree, &by_path, anchor, node_def)?;
             let inner_root = build_subtree(tree, inner, registry, depth + 1, parent_id)?;
             if let Some(root_node) = tree.node_mut(inner_root) {
@@ -479,9 +487,11 @@ fn build_subtree(
                 }
             }
             Some(_) => {
-                let parent_id = resolve_parent(tree, &by_path, anchor, node_def)?
-                    .ok_or_else(|| SceneError::NodeNotFound {
-                        path: node_def.parent.clone().unwrap_or_default(),
+                let parent_id =
+                    resolve_parent(tree, &by_path, anchor, node_def)?.ok_or_else(|| {
+                        SceneError::NodeNotFound {
+                            path: node_def.parent.clone().unwrap_or_default(),
+                        }
                     })?;
                 tree.node_mut(id).expect("fresh node").parent = Some(parent_id);
                 if let Some(p) = tree.node_mut(parent_id) {
@@ -517,9 +527,7 @@ fn resolve_parent(
                 // reached through the anchor chain; fall back to
                 // a tree lookup from the anchor.
                 if let Some(anchor_id) = anchor {
-                    tree.get_node_from(anchor_id, parent)
-                        .map(Some)
-                        .ok_or(e)
+                    tree.get_node_from(anchor_id, parent).map(Some).ok_or(e)
                 } else {
                     Err(e)
                 }

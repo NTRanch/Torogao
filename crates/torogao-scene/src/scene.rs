@@ -211,7 +211,10 @@ fn define_scene(raw: &RawFile) -> Result<SceneDef, DefineError> {
     for section in &raw.sections {
         match section.kind.as_str() {
             "gd_scene" => {
-                def.uid = section.attr("uid").and_then(Value::as_str).map(str::to_string);
+                def.uid = section
+                    .attr("uid")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
             "ext_resource" => {
                 let id = section
@@ -227,8 +230,14 @@ fn define_scene(raw: &RawFile) -> Result<SceneDef, DefineError> {
                 def.ext_resources.push(ExtResourceDef {
                     id,
                     type_name,
-                    path: section.attr("path").and_then(Value::as_str).map(str::to_string),
-                    uid: section.attr("uid").and_then(Value::as_str).map(str::to_string),
+                    path: section
+                        .attr("path")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    uid: section
+                        .attr("uid")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
                 });
             }
             "sub_resource" => {
@@ -277,7 +286,7 @@ fn define_node(section: &RawSection) -> Result<NodeDef, DefineError> {
         Some(other) => {
             return Err(err(format!(
                 "node {name:?}: instance is not an ExtResource: {other:?}"
-            )))
+            )));
         }
         None => None,
     };
@@ -296,8 +305,14 @@ fn define_node(section: &RawSection) -> Result<NodeDef, DefineError> {
     };
     Ok(NodeDef {
         name,
-        type_name: section.attr("type").and_then(Value::as_str).map(str::to_string),
-        parent: section.attr("parent").and_then(Value::as_str).map(str::to_string),
+        type_name: section
+            .attr("type")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        parent: section
+            .attr("parent")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         instance,
         groups,
         props: section.props.clone(),
@@ -374,16 +389,17 @@ fn define_resource(raw: &RawFile) -> Result<ResourceDef, DefineError> {
 /// animation names to resource references.
 fn library_entries(props: &[(String, Value)]) -> Vec<(String, ResourceRef)> {
     let mut out = Vec::new();
-    let data = props
-        .iter()
-        .find(|(k, _)| k == "_data")
-        .map(|(_, v)| v);
+    let data = props.iter().find(|(k, _)| k == "_data").map(|(_, v)| v);
     if let Some(Value::Dict(entries)) = data {
         for (key, value) in entries {
             let Some(name) = key.as_str() else { continue };
             match value {
-                Value::SubResource(id) => out.push((name.to_string(), ResourceRef::Sub(id.clone()))),
-                Value::ExtResource(id) => out.push((name.to_string(), ResourceRef::Ext(id.clone()))),
+                Value::SubResource(id) => {
+                    out.push((name.to_string(), ResourceRef::Sub(id.clone())))
+                }
+                Value::ExtResource(id) => {
+                    out.push((name.to_string(), ResourceRef::Ext(id.clone())))
+                }
                 _ => {}
             }
         }
@@ -471,7 +487,10 @@ pub fn animation_from_props(props: &[(String, Value)]) -> AnimationDef {
         tracks.push(track_from_props(props, n));
     }
     AnimationDef {
-        name: get("resource_name").and_then(Value::as_str).unwrap_or("").to_string(),
+        name: get("resource_name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
         length: get("length").and_then(Value::as_f64).unwrap_or(1.0),
         loop_mode: get("loop_mode").and_then(Value::as_f64).unwrap_or(0.0) as i64,
         step: get("step").and_then(Value::as_f64).unwrap_or(0.0),
@@ -537,7 +556,10 @@ fn track_keys(keys: Option<&Value>, kind: TrackKind) -> TrackKeys {
         Some(Value::PackedFloat32Array(t)) => t.clone(),
         _ => Vec::new(),
     };
-    let update = keys.dict_get("update").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+    let update = keys
+        .dict_get("update")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0) as i64;
     let values = match keys.dict_get("values") {
         Some(Value::Array(items)) => items.clone(),
         _ => Vec::new(),

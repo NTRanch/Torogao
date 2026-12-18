@@ -152,7 +152,10 @@ pub fn minimum_size(tree: &SceneTree, id: NodeId) -> Vec2 {
     }
     let children = control_children(tree, id);
     let child_mins: Vec<Vec2> = children.iter().map(|c| minimum_size(tree, *c)).collect();
-    let type_name = tree.node(id).map(|n| n.type_name.clone()).unwrap_or_default();
+    let type_name = tree
+        .node(id)
+        .map(|n| n.type_name.clone())
+        .unwrap_or_default();
     let sep = separation(tree, id);
     let content = match type_name.as_str() {
         "HBoxContainer" => {
@@ -258,7 +261,10 @@ fn anchored_rect(tree: &SceneTree, id: NodeId, parent: Rect) -> Rect {
 }
 
 fn arrange_container(tree: &SceneTree, id: NodeId, rect: Rect, out: &mut LayoutMap) {
-    let type_name = tree.node(id).map(|n| n.type_name.clone()).unwrap_or_default();
+    let type_name = tree
+        .node(id)
+        .map(|n| n.type_name.clone())
+        .unwrap_or_default();
     let children = control_children(tree, id);
     let sep = separation(tree, id);
     match type_name.as_str() {

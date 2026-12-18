@@ -19,7 +19,7 @@
 use std::collections::BTreeMap;
 
 use crate::registry::Registry;
-use crate::scene::{AnimationDef, ResourceRef, SceneDef, TrackKind, TrackKeys};
+use crate::scene::{AnimationDef, ResourceRef, SceneDef, TrackKeys, TrackKind};
 use crate::tree::{NodeId, SceneError, SceneTree};
 use crate::value::Value;
 
@@ -360,11 +360,8 @@ impl AnimPlayer {
                             Some(Value::Array(items)) => items.clone(),
                             _ => Vec::new(),
                         };
-                        self.events.push(AnimEvent::MethodCall {
-                            node,
-                            method,
-                            args,
-                        });
+                        self.events
+                            .push(AnimEvent::MethodCall { node, method, args });
                     }
                     TrackKind::Animation => {
                         let Some((node, _, _)) = self.resolve_track(tree, &track.path) else {
@@ -512,27 +509,29 @@ fn resolve_library(
             let resource = registry
                 .resource(&path)
                 .ok_or(SceneError::ResourceMissing { path: path.clone() })?;
-            let entries = resource.animation_library().ok_or_else(|| {
-                SceneError::Animation {
+            let entries = resource
+                .animation_library()
+                .ok_or_else(|| SceneError::Animation {
                     message: format!("resource {path} is not an AnimationLibrary"),
-                }
-            })?;
+                })?;
             (entries, Some(resource.clone()))
         }
         other => {
             return Err(SceneError::Animation {
                 message: format!("library reference has unsupported value {other:?}"),
-            })
+            });
         }
     };
     let mut resolved = BTreeMap::new();
     for (anim_name, r) in entries {
         let def = match (&r, &owner_resource) {
-            (ResourceRef::Sub(id), Some(resource)) => resource
-                .animation_sub(id)
-                .ok_or_else(|| SceneError::Animation {
-                    message: format!("library entry sub-resource {id} is not an Animation"),
-                })?,
+            (ResourceRef::Sub(id), Some(resource)) => {
+                resource
+                    .animation_sub(id)
+                    .ok_or_else(|| SceneError::Animation {
+                        message: format!("library entry sub-resource {id} is not an Animation"),
+                    })?
+            }
             _ => resolve_animation(scene_def, registry, &r)?,
         };
         resolved.insert(anim_name, def);
@@ -640,26 +639,20 @@ fn cubic_sample(values: &[Value], i: usize, w: f64) -> Value {
         (Value::Float(a), Value::Float(b), Value::Float(c), Value::Float(d)) => {
             Value::Float(catmull(*a, *b, *c, *d))
         }
-        (
-            Value::Vector2(a),
-            Value::Vector2(b),
-            Value::Vector2(c),
-            Value::Vector2(d),
-        ) => Value::Vector2(crate::value::Vec2 {
-            x: catmull(a.x, b.x, c.x, d.x),
-            y: catmull(a.y, b.y, c.y, d.y),
-        }),
-        (
-            Value::Colour(a),
-            Value::Colour(b),
-            Value::Colour(c),
-            Value::Colour(d),
-        ) => Value::Colour(crate::value::Colour {
-            r: catmull(a.r, b.r, c.r, d.r),
-            g: catmull(a.g, b.g, c.g, d.g),
-            b: catmull(a.b, b.b, c.b, d.b),
-            a: catmull(a.a, b.a, c.a, d.a),
-        }),
+        (Value::Vector2(a), Value::Vector2(b), Value::Vector2(c), Value::Vector2(d)) => {
+            Value::Vector2(crate::value::Vec2 {
+                x: catmull(a.x, b.x, c.x, d.x),
+                y: catmull(a.y, b.y, c.y, d.y),
+            })
+        }
+        (Value::Colour(a), Value::Colour(b), Value::Colour(c), Value::Colour(d)) => {
+            Value::Colour(crate::value::Colour {
+                r: catmull(a.r, b.r, c.r, d.r),
+                g: catmull(a.g, b.g, c.g, d.g),
+                b: catmull(a.b, b.b, c.b, d.b),
+                a: catmull(a.a, b.a, c.a, d.a),
+            })
+        }
         _ => p1.interpolate(p2, w),
     }
 }
@@ -775,7 +768,9 @@ mod tests {
         assert!(!player.is_playing());
         let events = player.take_events();
         assert!(
-            events.iter().any(|e| matches!(e, AnimEvent::Finished { .. })),
+            events
+                .iter()
+                .any(|e| matches!(e, AnimEvent::Finished { .. })),
             "events: {events:?}"
         );
     }

@@ -117,8 +117,7 @@ pub fn ease(transition: Transition, ease: Ease, t: f64) -> f64 {
                     if t < 0.5 {
                         ((2.0 * t).powi(2) * ((C2 + 1.0) * 2.0 * t - C2)) / 2.0
                     } else {
-                        ((2.0 * t - 2.0).powi(2) * ((C2 + 1.0) * (2.0 * t - 2.0) + C2) + 2.0)
-                            / 2.0
+                        ((2.0 * t - 2.0).powi(2) * ((C2 + 1.0) * (2.0 * t - 2.0) + C2) + 2.0) / 2.0
                     }
                 }
                 Ease::OutIn => out_in(t, |x| 1.0 + C3 * (x - 1.0).powi(3) + C1 * (x - 1.0).powi(2)),
@@ -333,11 +332,14 @@ impl Tween {
     /// Set the transition/ease/delay of the most recently
     /// added property step.
     pub fn set_trans(&mut self, transition: Transition, ease: Ease) -> &mut Tween {
-        if let Some((Step::Property {
-            transition: tr,
-            ease: e,
-            ..
-        }, _)) = self.steps.last_mut()
+        if let Some((
+            Step::Property {
+                transition: tr,
+                ease: e,
+                ..
+            },
+            _,
+        )) = self.steps.last_mut()
         {
             *tr = transition;
             *e = ease;
@@ -458,7 +460,9 @@ impl Tween {
 
 fn step_duration(step: &Step) -> f64 {
     match step {
-        Step::Property { duration, delay, .. } => duration + delay,
+        Step::Property {
+            duration, delay, ..
+        } => duration + delay,
         Step::Interval { duration } => *duration,
         Step::Callback { .. } => 0.0,
     }
@@ -526,8 +530,7 @@ mod tests {
         // Build a tree through the scene pipeline.
         let text = "[gd_scene format=3]\n\n[node name=\"Root\" type=\"Node2D\"]\n\n[node name=\"Box\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(0, 0)\n";
         let raw = crate::text::parse(text).expect("parse");
-        let crate::scene::FileDef::Scene(def) = crate::scene::define(&raw).expect("define")
-        else {
+        let crate::scene::FileDef::Scene(def) = crate::scene::define(&raw).expect("define") else {
             panic!("scene")
         };
         let registry = crate::registry::Registry::new();
@@ -535,7 +538,12 @@ mod tests {
         tree.instantiate(&def, &registry).expect("instantiate");
         let box_node = tree.get_node("Box").expect("box");
         let mut tween = Tween::new();
-        tween.tween_property(box_node, "position", Value::Vector2(Vec2 { x: 10.0, y: 0.0 }), 1.0);
+        tween.tween_property(
+            box_node,
+            "position",
+            Value::Vector2(Vec2 { x: 10.0, y: 0.0 }),
+            1.0,
+        );
         tween.advance(&mut tree, 0.5);
         assert_eq!(
             tree.get_prop(box_node, "position"),

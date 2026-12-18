@@ -88,10 +88,7 @@ impl SignalTable {
 
     /// Make a connection at runtime. Refuses a duplicate
     /// (same source, signal, target, and method).
-    pub fn connect(
-        &mut self,
-        connection: Connection,
-    ) -> Result<(), SceneError> {
+    pub fn connect(&mut self, connection: Connection) -> Result<(), SceneError> {
         if self.is_connected(
             connection.from,
             &connection.signal,
@@ -110,13 +107,7 @@ impl SignalTable {
     }
 
     /// Remove a connection; returns whether one was removed.
-    pub fn disconnect(
-        &mut self,
-        from: NodeId,
-        signal: &str,
-        to: NodeId,
-        method: &str,
-    ) -> bool {
+    pub fn disconnect(&mut self, from: NodeId, signal: &str, to: NodeId, method: &str) -> bool {
         let before = self.connections.len();
         self.connections.retain(|c| {
             !(c.from == from && c.signal == signal && c.to == to && c.method == method)
@@ -125,9 +116,9 @@ impl SignalTable {
     }
 
     pub fn is_connected(&self, from: NodeId, signal: &str, to: NodeId, method: &str) -> bool {
-        self.connections.iter().any(|c| {
-            c.from == from && c.signal == signal && c.to == to && c.method == method
-        })
+        self.connections
+            .iter()
+            .any(|c| c.from == from && c.signal == signal && c.to == to && c.method == method)
     }
 
     pub fn len(&self) -> usize {

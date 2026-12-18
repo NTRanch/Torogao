@@ -88,7 +88,7 @@ impl Registry {
                 return Err(ParseError {
                     line: 0,
                     message: e.message,
-                })
+                });
             }
         }
         Ok(())
@@ -209,7 +209,10 @@ mod tests {
     #[test]
     fn bad_text_is_a_named_failure_not_a_panic() {
         let mut registry = Registry::new();
-        let result = registry.insert_text("res://bad.tscn", "[gd_scene format=3]\n\n[node name=\"R\" type=\"N\"]\nx = Wobble(1)\n");
+        let result = registry.insert_text(
+            "res://bad.tscn",
+            "[gd_scene format=3]\n\n[node name=\"R\" type=\"N\"]\nx = Wobble(1)\n",
+        );
         assert!(result.is_err());
         assert!(!registry.exists("res://bad.tscn"));
     }

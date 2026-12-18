@@ -103,9 +103,7 @@ impl Value {
         let w = weight.clamp(0.0, 1.0);
         match (self, other) {
             (Value::Float(a), Value::Float(b)) => Value::Float(a + (b - a) * w),
-            (Value::Int(a), Value::Int(b)) => {
-                Value::Float(*a as f64 + (*b as f64 - *a as f64) * w)
-            }
+            (Value::Int(a), Value::Int(b)) => Value::Float(*a as f64 + (*b as f64 - *a as f64) * w),
             (Value::Float(a), Value::Int(b)) => Value::Float(a + (*b as f64 - a) * w),
             (Value::Int(a), Value::Float(b)) => Value::Float(*a as f64 + (b - *a as f64) * w),
             (Value::Vector2(a), Value::Vector2(b)) => Value::Vector2(Vec2 {
