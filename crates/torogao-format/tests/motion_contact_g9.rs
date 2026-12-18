@@ -17,7 +17,6 @@ use torogao_format::motion_contact as mc;
 // ---------------------------------------------------------------------
 
 struct GlbBuilder {
-    json_chunks: Vec<u8>,
     bin: Vec<u8>,
     views: Vec<Value>,
     accessors: Vec<Value>,
@@ -26,7 +25,6 @@ struct GlbBuilder {
 impl GlbBuilder {
     fn new() -> GlbBuilder {
         GlbBuilder {
-            json_chunks: Vec::new(),
             bin: Vec::new(),
             views: Vec::new(),
             accessors: Vec::new(),

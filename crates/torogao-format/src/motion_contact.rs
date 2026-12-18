@@ -742,8 +742,8 @@ impl Rig {
                 }
             }
         }
-        for i in 0..nodes.len() {
-            if !seen[i] {
+        for (i, &was_seen) in seen.iter().enumerate() {
+            if !was_seen {
                 topo.push(i);
             }
         }
@@ -3366,7 +3366,7 @@ pub fn solve(
         // Centred 5-frame smoothing over the whole table,
         // then the magnitude cap.
         let table: Vec<V3> = poses.iter().map(|p| p.extra_offset).collect();
-        for i in 0..n {
+        for (i, pose) in poses.iter_mut().enumerate() {
             let lo = i.saturating_sub(2);
             let hi = (i + 3).min(n);
             let mut acc = [0.0; 3];
@@ -3378,7 +3378,7 @@ pub fn solve(
             if mag > SOLVE_CAP_M {
                 sm = v_scale(sm, SOLVE_CAP_M / mag);
             }
-            poses[i].extra_offset = sm;
+            pose.extra_offset = sm;
         }
         // Charter (G-9 charter spike, 2026-12-12): project
         // the root offsets at declared-beat frames so the
@@ -3600,13 +3600,13 @@ fn frame_row(frame: i64, m: &FrameMeasure) -> FrameRow {
     }
 }
 
+/// One pair's event/hold table: events are (frame, kind)
+/// pairs; holds are (start frame, end frame) pairs.
+type PairEvents = (Vec<(i64, &'static str)>, Vec<(i64, i64)>);
+
 /// Events and hold intervals for one pair from its per-frame
 /// relation states: (events, holds).
-fn pair_events(
-    frames: &[i64],
-    states: &[Vec<PairState>],
-    pair_id: &str,
-) -> (Vec<(i64, &'static str)>, Vec<(i64, i64)>) {
+fn pair_events(frames: &[i64], states: &[Vec<PairState>], pair_id: &str) -> PairEvents {
     let mut events = Vec::new();
     let mut holds = Vec::new();
     let mut in_rel = false;
