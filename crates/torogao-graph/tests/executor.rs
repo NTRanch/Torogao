@@ -273,7 +273,9 @@ fn implemented_classes_cover_the_conditioning_tier() {
     assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"ControlNetLoader"));
     assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"ControlNetApplyAdvanced"));
     assert!(torogao_graph::exec::IMPLEMENTED_CLASSES.contains(&"IPAdapterAdvanced"));
-    assert_eq!(torogao_graph::exec::IMPLEMENTED_CLASSES.len(), 12);
+    assert_eq!(torogao_graph::exec::IMPLEMENTED_CLASSES.len(), 13);
+}
+
 fn named_png(dir: &Path, name: &str) -> PathBuf {
     let path = dir.join(name);
     let img = image::RgbImage::from_pixel(8, 8, image::Rgb([30, 30, 200]));

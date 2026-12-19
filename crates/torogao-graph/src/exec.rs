@@ -1014,7 +1014,8 @@ impl<'a> Executor<'a> {
                 height: plan.run_height,
             };
             let assets = self.ip_assets(ctx, id, &mv, plan.run_width, plan.run_height)?;
-            let sampled = model.sample_latent(&params, &pos.encoded, &neg.encoded, assets, Some(init))?;
+            let sampled =
+                model.sample_latent(&params, &pos.encoded, &neg.encoded, assets, Some(init))?;
             ctx.report
                 .sampler_facts
                 .push((format!("{id}/face{index}"), sampled.noise_sha256.clone()));
