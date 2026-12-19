@@ -63,7 +63,7 @@ physics and effects.
 - Caption any frame shown to the Owner with its class (fixture /
   construction / finished); quality language attaches only to
   finished-class frames.
-- `.ai/roadmap.md` is worked through bloch (`bloch task start
+- `.agents/roadmap.md` is worked through bloch (`bloch task start
   R-xxx` / `bloch task done R-xxx`, which runs the task's
   `verify:` commands with no override). Its Phase 1–6 items stand
   as recorded — the tree's version was corrected from 1.0.0 to
