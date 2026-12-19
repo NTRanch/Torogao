@@ -1,0 +1,289 @@
+[
+  {
+    "ID": "ClothC10028",
+    "GoodClothMatID": "ClothC10028_G",
+    "BadClothMatID": "ClothC10028_B",
+    "NakeClothMatID": "ClothC10028_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothM10030",
+    "GoodClothMatID": "ClothM10030_G",
+    "BadClothMatID": "ClothM10030_B",
+    "NakeClothMatID": "ClothM10030_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothSister",
+    "GoodClothMatID": "ClothSister_G",
+    "BadClothMatID": "ClothSister_B",
+    "NakeClothMatID": "ClothSister_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothMary",
+    "GoodClothMatID": "ClothMary_G",
+    "BadClothMatID": "ClothMary_B",
+    "NakeClothMatID": "ClothMary_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10002",
+    "GoodClothMatID": "ClothC10002_G",
+    "BadClothMatID": "ClothC10002_B",
+    "NakeClothMatID": "ClothC10002_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10004",
+    "GoodClothMatID": "ClothC10004_G",
+    "BadClothMatID": "ClothC10004_B",
+    "NakeClothMatID": "ClothC10004_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10005",
+    "GoodClothMatID": "ClothC10005_G",
+    "BadClothMatID": "ClothC10005_B",
+    "NakeClothMatID": "ClothC10005_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10011",
+    "GoodClothMatID": "ClothC10011_G",
+    "BadClothMatID": "ClothC10011_B",
+    "NakeClothMatID": "ClothC10011_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10012",
+    "GoodClothMatID": "ClothC10012_G",
+    "BadClothMatID": "ClothC10012_B",
+    "NakeClothMatID": "ClothC10012_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10013",
+    "GoodClothMatID": "ClothC10013_G",
+    "BadClothMatID": "ClothC10013_B",
+    "NakeClothMatID": "ClothC10013_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10014",
+    "GoodClothMatID": "ClothC10014_G",
+    "BadClothMatID": "ClothC10014_B",
+    "NakeClothMatID": "ClothC10014_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10015",
+    "GoodClothMatID": "ClothC10015_G",
+    "BadClothMatID": "ClothC10015_B",
+    "NakeClothMatID": "ClothC10015_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10016",
+    "GoodClothMatID": "ClothC10016_G",
+    "BadClothMatID": "ClothC10016_B",
+    "NakeClothMatID": "ClothC10016_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10017",
+    "GoodClothMatID": "ClothC10017_G",
+    "BadClothMatID": "ClothC10017_B",
+    "NakeClothMatID": "ClothC10017_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10018",
+    "GoodClothMatID": "ClothC10018_G",
+    "BadClothMatID": "ClothC10018_B",
+    "NakeClothMatID": "ClothC10018_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10019",
+    "GoodClothMatID": "ClothC10019_G",
+    "BadClothMatID": "ClothC10019_B",
+    "NakeClothMatID": "ClothC10019_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10020",
+    "GoodClothMatID": "ClothC10020_G",
+    "BadClothMatID": "ClothC10020_B",
+    "NakeClothMatID": "ClothC10020_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10021",
+    "GoodClothMatID": "ClothC10021_G",
+    "BadClothMatID": "ClothC10021_B",
+    "NakeClothMatID": "ClothC10021_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10022",
+    "GoodClothMatID": "ClothC10022_G",
+    "BadClothMatID": "ClothC10022_B",
+    "NakeClothMatID": "ClothC10022_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10023",
+    "GoodClothMatID": "ClothC10023_G",
+    "BadClothMatID": "ClothC10023_B",
+    "NakeClothMatID": "ClothC10023_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10024",
+    "GoodClothMatID": "ClothC10024_G",
+    "BadClothMatID": "ClothC10024_B",
+    "NakeClothMatID": "ClothC10024_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10025",
+    "GoodClothMatID": "ClothC10025_G",
+    "BadClothMatID": "ClothC10025_B",
+    "NakeClothMatID": "ClothC10025_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10026",
+    "GoodClothMatID": "ClothC10026_G",
+    "BadClothMatID": "ClothC10026_B",
+    "NakeClothMatID": "ClothC10026_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10027",
+    "GoodClothMatID": "ClothC10027_G",
+    "BadClothMatID": "ClothC10027_B",
+    "NakeClothMatID": "ClothC10027_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10028",
+    "GoodClothMatID": "ClothC10028_G",
+    "BadClothMatID": "ClothC10028_B",
+    "NakeClothMatID": "ClothC10028_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10029",
+    "GoodClothMatID": "ClothC10029_G",
+    "BadClothMatID": "ClothC10029_B",
+    "NakeClothMatID": "ClothC10029_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothC10030",
+    "GoodClothMatID": "ClothC10030_G",
+    "BadClothMatID": "ClothC10030_B",
+    "NakeClothMatID": "ClothC10030_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1001",
+    "GoodClothMatID": "NY1001_G",
+    "BadClothMatID": "NY1001_B",
+    "NakeClothMatID": "NY1001_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1002",
+    "GoodClothMatID": "NY1002_G",
+    "BadClothMatID": "NY1002_B",
+    "NakeClothMatID": "NY1002_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1003",
+    "GoodClothMatID": "NY1003_G",
+    "BadClothMatID": "NY1003_B",
+    "NakeClothMatID": "NY1003_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1004",
+    "GoodClothMatID": "NY1004_G",
+    "BadClothMatID": "NY1004_B",
+    "NakeClothMatID": "NY1004_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1005",
+    "GoodClothMatID": "NY1005_G",
+    "BadClothMatID": "NY1005_B",
+    "NakeClothMatID": "NY1005_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1006",
+    "GoodClothMatID": "NY1006_G",
+    "BadClothMatID": "NY1006_B",
+    "NakeClothMatID": "NY1006_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1007",
+    "GoodClothMatID": "NY1007_G",
+    "BadClothMatID": "NY1007_B",
+    "NakeClothMatID": "NY1007_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1008",
+    "GoodClothMatID": "NY1008_G",
+    "BadClothMatID": "NY1008_B",
+    "NakeClothMatID": "NY1008_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1009",
+    "GoodClothMatID": "NY1009_G",
+    "BadClothMatID": "NY1009_B",
+    "NakeClothMatID": "NY1009_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1010",
+    "GoodClothMatID": "NY1010_G",
+    "BadClothMatID": "NY1010_B",
+    "NakeClothMatID": "NY1010_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1011",
+    "GoodClothMatID": "NY1011_G",
+    "BadClothMatID": "NY1011_B",
+    "NakeClothMatID": "NY1011_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1012",
+    "GoodClothMatID": "NY1012_G",
+    "BadClothMatID": "NY1012_B",
+    "NakeClothMatID": "NY1012_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "NY1013",
+    "GoodClothMatID": "NY1013_G",
+    "BadClothMatID": "NY1013_B",
+    "NakeClothMatID": "NY1013_N",
+    "MaskClothID": "None"
+  },
+  {
+    "ID": "ClothKunChongWoman",
+    "GoodClothMatID": "ClothKunChongWoman_G",
+    "BadClothMatID": "ClothKunChongWoman_B",
+    "NakeClothMatID": "ClothKunChongWoman_N",
+    "MaskClothID": ""
+  }
+]

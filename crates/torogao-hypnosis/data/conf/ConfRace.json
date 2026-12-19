@@ -1,0 +1,20 @@
+[
+  {
+    "Lv1": "Human",
+    "Lv2": "Elf",
+    "Lv3": "Elf",
+    "Lv4": "Elf"
+  },
+  {
+    "Lv1": "Human",
+    "Lv2": "Orc",
+    "Lv3": "Orc",
+    "Lv4": "Orc"
+  },
+  {
+    "Lv1": "Human",
+    "Lv2": "Human",
+    "Lv3": "Human",
+    "Lv4": "Human"
+  }
+]

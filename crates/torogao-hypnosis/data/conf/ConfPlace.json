@@ -1,0 +1,67 @@
+[
+  {
+    "ID": "Place1",
+    "BuyTicketPrice": 1000,
+    "BuyItemPrice": 1000,
+    "BuyItemID": "PosRuJiao",
+    "BuyItemAct": "FunAddPos",
+    "ActData": "None",
+    "ActTwo": "None",
+    "ItemType": "POS",
+    "ItemLocal": "PosRuJiao",
+    "ActivePlaceID": "Place2:Place3",
+    "BuyItemChat": "None"
+  },
+  {
+    "ID": "Place2",
+    "BuyTicketPrice": 1500,
+    "BuyItemPrice": 1500,
+    "BuyItemID": "None",
+    "BuyItemAct": "FunAddCanMakeup",
+    "ActData": "None",
+    "ActTwo": "None",
+    "ItemType": "None",
+    "ItemLocal": "CanMakeup",
+    "ActivePlaceID": "None",
+    "BuyItemChat": "None"
+  },
+  {
+    "ID": "Place3",
+    "BuyTicketPrice": 3000,
+    "BuyItemPrice": 3000,
+    "BuyItemID": "AddCloth1",
+    "BuyItemAct": "FunAddCloth",
+    "ActData": "ClothC10020",
+    "ActTwo": "None",
+    "ItemType": "CLOTH",
+    "ItemLocal": "AddCloth",
+    "ActivePlaceID": "Place4:Place5",
+    "BuyItemChat": "None"
+  },
+  {
+    "ID": "Place4",
+    "BuyTicketPrice": 4000,
+    "BuyItemPrice": 4000,
+    "BuyItemID": "AddNy1",
+    "BuyItemAct": "FunAddCloth",
+    "ActData": "NY1001:NY1002",
+    "ActTwo": "None",
+    "ItemType": "CLOTH",
+    "ItemLocal": "AddNy",
+    "ActivePlaceID": "None",
+    "BuyItemChat": "None"
+  },
+  {
+    "ID": "Place5",
+    "BuyTicketPrice": 10000,
+    "BuyItemPrice": 10000,
+    "BuyItemID": "JNZY",
+    "BuyItemAct": "FunAddNewSkill",
+    "ActData": "None",
+    "ActTwo": "None",
+    "ItemType": "SKILL",
+    "ItemLocal": "JNZY",
+    "ActivePlaceID": "None",
+    "BuyItemChat": "TryChat"
+  }
+]

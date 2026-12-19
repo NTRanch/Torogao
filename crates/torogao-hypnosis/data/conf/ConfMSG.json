@@ -1,0 +1,38 @@
+[
+  {
+    "ID": "Msg1001",
+    "NPCID": "HouseWife",
+    "IMG": "None",
+    "MsgID": "Msg1001"
+  },
+  {
+    "ID": "Msg1002",
+    "NPCID": "GYMGirl",
+    "IMG": "None",
+    "MsgID": "Msg1002"
+  },
+  {
+    "ID": "Msg1003",
+    "NPCID": "GYMGirl",
+    "IMG": "Photo",
+    "MsgID": "Msg1003"
+  },
+  {
+    "ID": "Msg1004",
+    "NPCID": "GYMGirl",
+    "IMG": "None",
+    "MsgID": "Msg1004"
+  },
+  {
+    "ID": "Msg1005",
+    "NPCID": "GYMGirl",
+    "IMG": "None",
+    "MsgID": "Msg1005"
+  },
+  {
+    "ID": "Msg1006",
+    "NPCID": "GYMGirl",
+    "IMG": "None",
+    "MsgID": "Msg1006"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "ID": "BossGirl",
+    "LikesGO": "18RGame:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+  },
+  {
+    "ID": "NvFangDongGirl",
+    "LikesGO": "Rose:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+  },
+  {
+    "ID": "RenQiGirl",
+    "LikesGO": "Bear:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+  },
+  {
+    "ID": "Fboy",
+    "LikesGO": "BangBangTang",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+  }
+]

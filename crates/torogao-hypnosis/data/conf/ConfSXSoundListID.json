@@ -1,0 +1,54 @@
+[
+  {
+    "ID": "SXSound1",
+    "SXSound": "SS1:SS2:SS3:SS4:SS5:SS6:SS7"
+  },
+  {
+    "ID": "SXSound2",
+    "SXSound": "SS7:SS8:SS9:SS10:SS11:SS12:SS13"
+  },
+  {
+    "ID": "SXSound3",
+    "SXSound": "SS14:SS15:SS16:SS17:SS18:SS19:SS20"
+  },
+  {
+    "ID": "SXSound4",
+    "SXSound": "SS21:SS22:SS23:SS24:SS25:SS26:SS27"
+  },
+  {
+    "ID": "SXSound5",
+    "SXSound": "SS28:SS29:SS30:SS31:SS32:SS33:SS34"
+  },
+  {
+    "ID": "SoundSigh1",
+    "SXSound": "Soundsigh_01:Soundsigh_02:Soundsigh_03:Soundsigh_04:Soundsigh_05"
+  },
+  {
+    "ID": "SoundSigh2",
+    "SXSound": "Soundsigh_06:Soundsigh_07:Soundsigh_08:Soundsigh_09:Soundsigh_10"
+  },
+  {
+    "ID": "SoundSigh3",
+    "SXSound": "Soundsigh_11:Soundsigh_12:Soundsigh_13:Soundsigh_14:Soundsigh_15"
+  },
+  {
+    "ID": "SoundSigh4",
+    "SXSound": "Soundsigh_11:Soundsigh_12:Soundsigh_13:Soundsigh_14:Soundsigh_15"
+  },
+  {
+    "ID": "SoundSigh5",
+    "SXSound": "Soundsigh_16:Soundsigh_17:Soundsigh_18:Soundsigh_19:Soundsigh_20"
+  },
+  {
+    "ID": "SoundSigh6",
+    "SXSound": "Soundsigh_21:Soundsigh_22:Soundsigh_23:Soundsigh_24:Soundsigh_25"
+  },
+  {
+    "ID": "SoundSigh7",
+    "SXSound": "Soundsigh_26:Soundsigh_27:Soundsigh_28:Soundsigh_29:Soundsigh_30"
+  },
+  {
+    "ID": "SoundSigh8",
+    "SXSound": "Soundsigh_31:Soundsigh_32:Soundsigh_33:Soundsigh_34:Soundsigh_35"
+  }
+]

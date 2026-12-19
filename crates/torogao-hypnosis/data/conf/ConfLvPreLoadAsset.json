@@ -1,0 +1,27 @@
+[
+  {
+    "ID": "Lv0",
+    "PoolBodyPart": "BaseBoneShowSxChar:BaseBonePunishSxChar:BaseBone_Boss",
+    "PoolFx": "DeathFx"
+  },
+  {
+    "ID": "Lv1",
+    "PoolBodyPart": "BaseBoneShowSxChar:BaseBonePunishSxChar:BaseBone_Boss",
+    "PoolFx": "DeathFx"
+  },
+  {
+    "ID": "Lv2",
+    "PoolBodyPart": "BaseBoneShowSxChar:BaseBonePunishSxChar:BaseBone_Boss",
+    "PoolFx": "DeathFx"
+  },
+  {
+    "ID": "Lv3",
+    "PoolBodyPart": "BaseBoneShowSxChar:BaseBonePunishSxChar:BaseBone_Boss",
+    "PoolFx": "DeathFx"
+  },
+  {
+    "ID": "Lv4",
+    "PoolBodyPart": "BaseBoneShowSxChar:BaseBonePunishSxChar:BaseBone_Boss",
+    "PoolFx": "DeathFx"
+  }
+]

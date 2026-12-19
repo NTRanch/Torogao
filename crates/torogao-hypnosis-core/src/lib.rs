@@ -19,6 +19,7 @@ pub mod dialogue;
 pub mod economy;
 pub mod navigation;
 pub mod replay;
+pub mod rng;
 pub mod save;
 pub mod scenes;
 mod battle_data;

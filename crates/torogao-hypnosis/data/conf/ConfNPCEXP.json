@@ -1,0 +1,17 @@
+[
+  {
+    "Lv": 0,
+    "Exp": 30,
+    "EventID": "Evt1"
+  },
+  {
+    "Lv": 1,
+    "Exp": 60,
+    "EventID": "Evt2"
+  },
+  {
+    "Lv": 2,
+    "Exp": 100,
+    "EventID": "Evt3"
+  }
+]

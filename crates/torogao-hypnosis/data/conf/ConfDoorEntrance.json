@@ -1,0 +1,112 @@
+[
+  {
+    "ID": "HomeToMainCity",
+    "Pos": "1:1:1",
+    "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+    "ID": "MainCItyToHome",
+    "Pos": "3.41:0.2:-0.3",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "HomeFloor2ToFloor1",
+    "Pos": "-0.32:0.2:-11.20009",
+    "NodeDoor": "NodeIntoHomeFloor1"
+  },
+  {
+    "ID": "HomeFloor1ToFloor2",
+    "Pos": "0.11:0.23:-11.36",
+    "NodeDoor": "NodeIntoHomeFloor2"
+  },
+  {
+    "ID": "HomeFloor2ToFloor3",
+    "Pos": "0.0005688518:0.1999997:-11.70066",
+    "NodeDoor": "NodeIntoHomeFloor3"
+  },
+  {
+    "ID": "HomeFloor3ToFloor2",
+    "Pos": "0.11:0.23:-11.36",
+    "NodeDoor": "NodeIntoHomeFloor2"
+  },
+  {
+    "ID": "HomeFloor1Room1Out",
+    "Pos": "0.04010172:0.1999991:-0.4507431",
+    "NodeDoor": "NodeHomeFloor1Room1Out"
+  },
+  {
+    "ID": "HomeFloor1Room2Out",
+    "Pos": "0.03777663:0.1999991:-6.929263",
+    "NodeDoor": "NodeHomeFloor1Room2Out"
+  },
+  {
+    "ID": "HomeFloor2Room1Out",
+    "Pos": "-0.06585675:0.1999991:-6.810533",
+    "NodeDoor": "NodeHomeFloor2Room1Out"
+  },
+  {
+    "ID": "HomeFloor2Room2Out",
+    "Pos": "0.03306514:0.1999991:-0.4452173",
+    "NodeDoor": "NodeHomeFloor2Room2Out"
+  },
+  {
+    "ID": "HomeFloor3Room1Out",
+    "Pos": "-0.06585675:0.1999991:-6.810533",
+    "NodeDoor": "NodeHomeFloor3Room1Out"
+  },
+  {
+    "ID": "HomeFloor3Room2Out",
+    "Pos": "0.03306514:0.1999991:-0.4452173",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "HomeFloor1ToRoom1",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "NodeHomeFloor1Room1Door"
+  },
+  {
+    "ID": "HomeFloor1ToRoom2",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "NodeHomeFloor1Room2Door"
+  },
+  {
+    "ID": "HomeFloor2ToRoom1",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "HomeFloor2ToRoom2",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "HomeFloor3ToRoom1",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "HomeFloor3ToRoom2",
+    "Pos": "4.325767:0.199998:-2.786022",
+    "NodeDoor": "None"
+  },
+  {
+    "ID": "RoomPark",
+    "Pos": "2.837221:0.2019961:-2.811056",
+    "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+    "ID": "RoomGym",
+    "Pos": "3.169:-0.45:-5.38",
+    "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+    "ID": "RoomGymToMaiCity",
+    "Pos": "3.169:-0.45:-5.38",
+    "NodeDoor": "NodeGymToMainCity"
+  },
+  {
+    "ID": "RoomShop",
+    "Pos": "-0.4377496:0.2019975:-2.116581",
+    "NodeDoor": "NodeHomeToMainCity"
+  }
+]

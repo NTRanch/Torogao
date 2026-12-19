@@ -1,0 +1,13 @@
+[
+  {
+    "ID": "T1",
+    "TaskData": 1000,
+    "MaxCount": 1,
+    "Lv": 1,
+    "Icon": "T1",
+    "LocalName": "SlimeKillers",
+    "LocalNameDes": "SlimeKillersDes",
+    "RewardItem": "None",
+    "Rewardcon": "PotionTuoYi"
+  }
+]
