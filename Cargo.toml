@@ -22,6 +22,8 @@ members = [
     "crates/torogao-gencond",
     "crates/torogao-jam-laws",
     "crates/torogao-loops",
+    "crates/torogao-maji-iki-core",
+    "crates/torogao-maji-iki",
     "crates/torogao-meshfit",
     "crates/torogao-mobile-core",
     "crates/torogao-mobile-slint",
