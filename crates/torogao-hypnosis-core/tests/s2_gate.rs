@@ -664,7 +664,7 @@ fn s2_ec_14() {
 fn s2_ec_15() {
     let t = tables();
     assert_eq!(STAMINA_MAX, 100);
-    assert!(STAMINA_MAX >= 40);
+    assert!(GameState::new_game(&t, 1).stamina >= 40);
     assert_eq!(GameState::new_game(&t, 1).stamina, STAMINA_MAX);
 }
 
@@ -1478,9 +1478,11 @@ fn s2_sv_05() {
     save_slot(&dir, "1", &s, SaveOptions::default()).unwrap();
     save_base_config(&dir, &BaseConfig::default()).unwrap();
     let slot_bytes = std::fs::read(dir.join("slot-1.hmsave")).unwrap();
-    let mut cfg = BaseConfig::default();
-    cfg.language = "ja".into();
-    cfg.music_volume = 10;
+    let cfg = BaseConfig {
+        language: "ja".into(),
+        music_volume: 10,
+        ..Default::default()
+    };
     save_base_config(&dir, &cfg).unwrap();
     assert_eq!(
         std::fs::read(dir.join("slot-1.hmsave")).unwrap(),

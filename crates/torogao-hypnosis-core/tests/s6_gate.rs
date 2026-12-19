@@ -249,7 +249,7 @@ fn dead_references_are_eleven_named_with_citations() {
         .map(|r| {
             r.trim_end_matches(" rows)")
                 .rsplit('(')
-                .nth(0)
+                .next()
                 .and_then(|n| n.trim().parse::<u64>().ok())
                 .unwrap_or(0)
         })
