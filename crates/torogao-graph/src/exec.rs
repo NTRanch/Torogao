@@ -1002,11 +1002,19 @@ impl<'a> Executor<'a> {
                 sampler,
                 scheduler,
                 cfg: cfg as f32,
+                // Guidance extensions stay at their
+                // identities: cfg_rescale 0 is plain CFG
+                // byte for byte, and APG's identity is
+                // its absence (the GenParams contract);
+                // the op's literals of record carry
+                // neither.
+                cfg_rescale: 0.0,
+                apg: None,
                 width: plan.run_width,
                 height: plan.run_height,
             };
             let assets = self.ip_assets(ctx, id, &mv, plan.run_width, plan.run_height)?;
-            let sampled = model.sample_latent(&params, &pos, &neg, assets, Some(init))?;
+            let sampled = model.sample_latent(&params, &pos.encoded, &neg.encoded, assets, Some(init))?;
             ctx.report
                 .sampler_facts
                 .push((format!("{id}/face{index}"), sampled.noise_sha256.clone()));
