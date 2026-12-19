@@ -46,6 +46,95 @@ pub struct SkillExpRow {
 pub fn skills() -> &'static [Skill] {
     crate::battle_data::SKILLS
 }
+
+/// The ConfSkillExp ladder (ConfPowerExp ≡ ConfSkillExp, I-6).
+pub fn skill_exp_ladder() -> &'static [SkillExpRow] {
+    crate::battle_data::SKILL_EXP_LADDER
+}
+
+/// The ladder row for one level, if the ladder carries it.
+pub fn skill_exp_for_lv(lv: i64) -> Option<&'static SkillExpRow> {
+    skill_exp_ladder().iter().find(|r| r.lv == lv)
+}
+
+/// Highest ladder level whose cumulative-to-next cost a fighter
+/// with `exp` total experience has reached: levels are consumed in
+/// ladder order while the remaining exp covers each row's `exp`.
+pub fn skill_level_for_exp(mut exp: i64) -> i64 {
+    let mut lv = 0;
+    for row in skill_exp_ladder() {
+        if exp < row.exp {
+            break;
+        }
+        exp -= row.exp;
+        lv = row.lv + 1;
+    }
+    lv
+}
+
+/// NPC fight table: (npc_id, hp, atk) for the six fightable NPCs.
+/// This is the resolver's missing combatant source at 319ceba4:
+/// `resolve_bout` took bare `PartyMember` values, so NPC-led bouts
+/// had no data path — `npc_party_member` is that path.
+pub fn npc_fight_data() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::NPC_FIGHT_DATA
+}
+
+/// One NPC's fight row: (hp, atk).
+pub fn npc_fight(id: &str) -> Option<(i64, i64)> {
+    npc_fight_data()
+        .iter()
+        .find(|(n, _, _)| *n == id)
+        .map(|(_, hp, atk)| (*hp, *atk))
+}
+
+/// Build the party member for an NPC-led bout: the NPC's census HP
+/// plus the skill it brings. `None` for an NPC with no fight row.
+pub fn npc_party_member(id: &str, skill: &'static Skill) -> Option<PartyMember> {
+    npc_fight(id).map(|(hp, _)| PartyMember { hp, skill })
+}
+
+/// ConfBtnSkillLv rows: (button_id, cost_a, cost_b) — the
+/// skill-button level costs the fight UI charges.
+pub fn btn_skill_lv() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::BTN_SKILL_LV
+}
+
+/// ConfSkillCost rows: (skill_id, cost_a, cost_b) — unlock costs
+/// for the SX/battle skill set.
+pub fn skill_costs() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::SKILL_COST
+}
+
+/// One skill's unlock-cost row.
+pub fn skill_cost(id: &str) -> Option<(i64, i64)> {
+    skill_costs()
+        .iter()
+        .find(|(n, _, _)| *n == id)
+        .map(|(_, a, b)| (*a, *b))
+}
+
+/// Battle item rows: (item_id, cost_a, cost_b).
+pub fn battle_items() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::BATTLE_ITEMS
+}
+
+/// Talent rows: (talent_id, tier, magnitude).
+pub fn talents() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::TALENTS
+}
+
+/// Every talent row for one talent id (talents repeat per tier —
+/// e.g. `CallCool4` carries two distinct rows in the source).
+pub fn talent_rows(id: &str) -> Vec<&'static (&'static str, i64, i64)> {
+    talents().iter().filter(|(n, _, _)| *n == id).collect()
+}
+
+/// ConfLvCreateMob rows: (level_id, a, b). The source table is
+/// degenerate — a single `Lv1` row — carried as censused.
+pub fn lv_create_mob() -> &'static [(&'static str, i64, i64)] {
+    crate::battle_data::LV_CREATE_MOB
+}
 pub fn mobs() -> &'static [Mob] {
     crate::battle_data::MOBS
 }
@@ -125,7 +214,10 @@ pub fn resolve_bout(party: &[PartyMember], mob: &Mob, seed: u64) -> BoutOutcome 
                 let var = 90 + rng.below(21) as i64; // 90..=110 %
                 let dmg = party[i].skill.damage * var / 100;
                 mob_hp -= dmg;
-                log.push_str(&format!("t{ticks}:p{i}:{}:{}->{mob_hp}\n", party[i].skill.id, dmg));
+                log.push_str(&format!(
+                    "t{ticks}:p{i}:{}:{}->{mob_hp}\n",
+                    party[i].skill.id, dmg
+                ));
                 if mob_hp <= 0 {
                     break;
                 }
@@ -146,7 +238,10 @@ pub fn resolve_bout(party: &[PartyMember], mob: &Mob, seed: u64) -> BoutOutcome 
                 shield[i] -= absorbed;
                 dmg -= absorbed;
                 party_hp[i] -= dmg;
-                log.push_str(&format!("t{ticks}:mob:{}:{}->{}\n", mob.id, dmg, party_hp[i]));
+                log.push_str(&format!(
+                    "t{ticks}:mob:{}:{}->{}\n",
+                    mob.id, dmg, party_hp[i]
+                ));
             }
         }
         if party_hp.iter().all(|&h| h <= 0) {

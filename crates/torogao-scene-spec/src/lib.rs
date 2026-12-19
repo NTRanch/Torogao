@@ -91,7 +91,8 @@ pub struct StateTransition {
 }
 
 /// Per-character (per-controller) state→frozen-clip table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// PartialEq only (no Eq): transitions carry census f32 timing fields.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SexyStateTable {
     pub controller: &'static str,
     pub characters: &'static [&'static str],
@@ -102,8 +103,8 @@ pub struct SexyStateTable {
     pub clips: &'static [&'static str],
     pub states: &'static [StateEntry],
     /// Every census transition of the controller, in census order:
-    /// entry selector, per-state transitions, any-state
-    /// transitions, exit selector.
+    /// entry and exit selectors, per-state transitions,
+    /// any-state transitions.
     pub transitions: &'static [StateTransition],
 }
 
@@ -155,7 +156,10 @@ impl SexyStateTable {
     /// Outgoing census transitions of one state (empty for
     /// pseudo-nodes' targets and for terminal states).
     pub fn transitions_from(&self, state: &str) -> Vec<&StateTransition> {
-        self.transitions.iter().filter(|t| t.from == state).collect()
+        self.transitions
+            .iter()
+            .filter(|t| t.from == state)
+            .collect()
     }
 }
 
