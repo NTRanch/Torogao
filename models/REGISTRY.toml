@@ -43,3 +43,8 @@ manifest = "sdxl/controlnet-union-sdxl-promax/artefact.toml"
 id = "cond-tier-pose"
 family = "sdxl"
 manifest = "sdxl/cond-tier-pose/artefact.toml"
+
+[[artefact]]
+id = "anime-face-yolov3"
+family = "sdxl"
+manifest = "sdxl/anime-face-yolov3/artefact.toml"

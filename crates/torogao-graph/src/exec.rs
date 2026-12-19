@@ -14,13 +14,14 @@
 //!
 //! The Phase A op set is the SDXL serving set:
 //! CheckpointLoaderSimple, CLIPTextEncode,
-//! EmptyLatentImage, LoadImage, VAEEncode, KSampler,
-//! VAEDecode, SaveImage, IPAdapterUnifiedLoader, and
-//! IPAdapterAdvanced. The conditioning tier adds
-//! ControlNetLoader and ControlNetApplyAdvanced (the
-//! ControlNet half of Stage 2 conditioning; the
-//! IP-Adapter half is the IPAdapter pair above). Every
-//! other class is refused at lint by name — the
+//! EmptyLatentImage, FaceDetail, LoadImage, VAEEncode,
+//! KSampler, VAEDecode, SaveImage,
+//! IPAdapterUnifiedLoader, and IPAdapterAdvanced. The
+//! conditioning tier adds ControlNetLoader and
+//! ControlNetApplyAdvanced (the ControlNet half of
+//! Stage 2 conditioning; the IP-Adapter half is the
+//! IPAdapter pair above). Every other class is refused
+//! at lint by name — the
 //! executor never improvises an op.
 
 use std::collections::HashMap;
@@ -34,7 +35,9 @@ use torogao_gen::{
     CnType, ConditioningSpec, ControlSpec, GenParams, IpSpec, SamplerKind, SchedulerKind,
 };
 
+use crate::detail::{FaceBox, composite, crop_resize, plan_crop, resize_rgb, sort_faces};
 use crate::error::{GraphError, Result, lint};
+use crate::facedet::FaceDetector;
 use crate::graph::{Graph, Node, as_link, sha256_hex};
 use crate::registry::Registry;
 
@@ -51,12 +54,13 @@ pub const MAX_RESIDENT_MODELS: usize = 1;
 pub const PRESET_PLUS: &str = "PLUS (high strength)";
 
 /// The implemented op classes, in registry order.
-pub const IMPLEMENTED_CLASSES: [&str; 12] = [
+pub const IMPLEMENTED_CLASSES: [&str; 13] = [
     "CheckpointLoaderSimple",
     "CLIPTextEncode",
     "ControlNetApplyAdvanced",
     "ControlNetLoader",
     "EmptyLatentImage",
+    "FaceDetail",
     "IPAdapterAdvanced",
     "IPAdapterUnifiedLoader",
     "KSampler",
@@ -74,8 +78,8 @@ fn output_arity(class_type: &str) -> Option<usize> {
         "ControlNetApplyAdvanced" | "IPAdapterUnifiedLoader" => Some(2),
         "ControlNetLoader" => Some(1),
         "LoadImage" => Some(2),
-        "CLIPTextEncode" | "EmptyLatentImage" | "IPAdapterAdvanced" | "KSampler" | "VAEDecode"
-        | "VAEEncode" => Some(1),
+        "CLIPTextEncode" | "EmptyLatentImage" | "FaceDetail" | "IPAdapterAdvanced" | "KSampler"
+        | "VAEDecode" | "VAEEncode" => Some(1),
         "SaveImage" => Some(0),
         _ => None,
     }
@@ -227,6 +231,7 @@ pub struct Executor<'a> {
     device: Device,
     models: HashMap<String, Rc<SdxlModel>>,
     tokenizer_dir: Option<PathBuf>,
+    detector: Option<FaceDetector>,
 }
 
 impl<'a> Executor<'a> {
@@ -237,6 +242,7 @@ impl<'a> Executor<'a> {
             device,
             models: HashMap::new(),
             tokenizer_dir: None,
+            detector: None,
         }
     }
 
@@ -437,6 +443,7 @@ impl<'a> Executor<'a> {
                 }))
             }
             "KSampler" => self.exec_ksampler(ctx, id, node),
+            "FaceDetail" => self.exec_face_detail(ctx, id, node),
             "VAEDecode" => {
                 let samples = self.input_link(ctx, node, id, "samples")?;
                 let vae = self.input_link(ctx, node, id, "vae")?;
@@ -799,6 +806,239 @@ impl<'a> Executor<'a> {
             source_sha256: sampled.noise_sha256,
         }))
     }
+
+    /// Build the conditioning assets for a model value's
+    /// applied IP-Adapter state, if any, sized to one
+    /// run's dimensions. Shared by KSampler and
+    /// FaceDetail: the conditioning loader takes the
+    /// reference by path, so an in-memory reference is
+    /// first written under the output dir.
+    fn ip_assets(
+        &mut self,
+        ctx: &mut RunCtx<'_>,
+        id: &str,
+        mv: &ModelValue,
+        width: u32,
+        height: u32,
+    ) -> Result<Option<ConditioningAssets>> {
+        let Some(applied) = &mv.ip_applied else {
+            return Ok(None);
+        };
+        let reference_path = match &applied.reference.path {
+            Some(path) => path.clone(),
+            None => {
+                let tmp = ctx.output_dir.join(format!("ip-reference-{id}.png"));
+                write_png(&applied.reference, &tmp)?;
+                tmp
+            }
+        };
+        let spec = ConditioningSpec {
+            control: None,
+            ip: Some(IpSpec {
+                ipadapter_path: applied.paths.ipadapter.clone(),
+                clip_vision_path: applied.paths.clip_vision.clone(),
+                reference_path,
+                scale: applied.scale,
+            }),
+        };
+        let assets = ConditioningAssets::load(&spec, width, height, &self.device)?;
+        Ok(Some(assets))
+    }
+
+    /// The run's face detector, loaded lazily from the
+    /// registry's one family-sdxl `face_detector`
+    /// artefact and cached for the executor's lifetime.
+    fn detector(&mut self) -> Result<&FaceDetector> {
+        if self.detector.is_none() {
+            let found = self.registry.by_role(FAMILY_SDXL, "face_detector");
+            if found.len() != 1 {
+                return Err(GraphError::Registry {
+                    artefact: String::new(),
+                    detail: format!(
+                        "family {FAMILY_SDXL} must register exactly 1 face_detector \
+                         artefact, found {}",
+                        found.len()
+                    ),
+                });
+            }
+            self.detector = Some(FaceDetector::load(&found[0].file_path())?);
+        }
+        Ok(self.detector.as_ref().expect("detector loaded above"))
+    }
+
+    /// The FaceDetail pass: detect faces in the input
+    /// image, re-diffuse a crop around each through the
+    /// checkpoint's img2img path at the node's denoise,
+    /// and composite the results back with a feathered
+    /// edge, in the deterministic face order of
+    /// [`sort_faces`] with per-face seed `seed + index`.
+    /// No detected face (or no plannable crop) returns
+    /// the input image value untouched, so a faceless
+    /// input is a byte-identical passthrough.
+    fn exec_face_detail(&mut self, ctx: &mut RunCtx<'_>, id: &str, node: &Node) -> Result<Value2> {
+        // Literals validate before any link is pulled:
+        // an out-of-bound value refuses the node before
+        // a detector runs or a checkpoint loads.
+        let seed = opt_u64(node, id, "seed", 0)?;
+        let denoise = opt_f64(node, id, "denoise", 0.45)?;
+        if !(denoise > 0.0 && denoise <= 1.0) {
+            return Err(lint(
+                id,
+                format!("denoise {denoise} refused: must be in (0, 1]"),
+            ));
+        }
+        let steps = opt_u64(node, id, "steps", 20)?;
+        if !(1..=150).contains(&steps) {
+            return Err(lint(
+                id,
+                format!("steps {steps} refused: must be in 1..=150"),
+            ));
+        }
+        let cfg = opt_f64(node, id, "cfg", 7.0)?;
+        if !(0.0..=30.0).contains(&cfg) {
+            return Err(lint(id, format!("cfg {cfg} refused: must be in [0, 30]")));
+        }
+        let sampler = SamplerKind::parse(&opt_string(node, id, "sampler_name", "dpmpp_2m")?)
+            .map_err(gen_to_lint(id))?;
+        let scheduler = SchedulerKind::parse(&opt_string(node, id, "scheduler", "karras")?)
+            .map_err(gen_to_lint(id))?;
+        let threshold = opt_f64(node, id, "detector_threshold", 0.5)?;
+        if !(0.0..=1.0).contains(&threshold) {
+            return Err(lint(
+                id,
+                format!("detector_threshold {threshold} refused: must be in [0, 1]"),
+            ));
+        }
+        let margin = opt_f64(node, id, "crop_margin", 0.30)?;
+        if !(0.0..=1.0).contains(&margin) {
+            return Err(lint(
+                id,
+                format!("crop_margin {margin} refused: must be in [0, 1]"),
+            ));
+        }
+        let target = opt_u64(node, id, "crop_target", 1024)?;
+        if !(64..=4096).contains(&target) {
+            return Err(lint(
+                id,
+                format!("crop_target {target} refused: must be in 64..=4096"),
+            ));
+        }
+        let feather = opt_u64(node, id, "feather_px", 16)?;
+        if feather > 256 {
+            return Err(lint(
+                id,
+                format!("feather_px {feather} refused: must be in 0..=256"),
+            ));
+        }
+        let max_faces = opt_u64(node, id, "max_faces", 8)?;
+        if !(1..=64).contains(&max_faces) {
+            return Err(lint(
+                id,
+                format!("max_faces {max_faces} refused: must be in 1..=64"),
+            ));
+        }
+
+        let image_v = self.input_link(ctx, node, id, "image")?;
+        let Value2::Image(image) = image_v else {
+            return Err(lint(id, "image input is not an IMAGE value"));
+        };
+        let model_v = self.input_link(ctx, node, id, "model")?;
+        let Value2::Model(mv) = model_v else {
+            return Err(lint(id, "model input is not a MODEL value"));
+        };
+        let positive = self.input_link(ctx, node, id, "positive")?;
+        let negative = self.input_link(ctx, node, id, "negative")?;
+        let (Value2::Text(pos), Value2::Text(neg)) = (positive, negative) else {
+            return Err(lint(
+                id,
+                "positive/negative inputs are not CONDITIONING values",
+            ));
+        };
+
+        let mut faces: Vec<FaceBox> = {
+            let detector = self.detector()?;
+            detector
+                .detect(&image.rgb, image.width, image.height)?
+                .into_iter()
+                .filter(|f| f64::from(f.score) >= threshold)
+                .collect()
+        };
+        sort_faces(&mut faces);
+        faces.truncate(max_faces as usize);
+        if faces.is_empty() {
+            return Ok(Value2::Image(image));
+        }
+
+        let model = self.model(&mv.checkpoint_id)?;
+        let mut out_rgb = image.rgb.clone();
+        for (index, face) in faces.iter().enumerate() {
+            // Each face index is bounded by max_faces
+            // (<= 64), so the seed offset cannot wrap
+            // past the node's seed in practice; the
+            // wrapping add keeps even that case defined.
+            let Some(plan) = plan_crop(
+                face,
+                image.width,
+                image.height,
+                margin as f32,
+                target as u32,
+            ) else {
+                continue;
+            };
+            let crop =
+                crop_resize(&image.rgb, image.width, image.height, &plan).ok_or_else(|| {
+                    GraphError::Io {
+                        what: "face crop".into(),
+                        detail: "buffer size mismatch".into(),
+                    }
+                })?;
+            let init_latent = model.encode_image_latent(&crop, plan.run_width, plan.run_height)?;
+            let init = InitLatent::new(init_latent, denoise as f32, sha256_hex(&crop));
+            let params = GenParams {
+                prompt: String::new(),
+                negative: String::new(),
+                seed: seed.wrapping_add(index as u64),
+                steps: steps as usize,
+                sampler,
+                scheduler,
+                cfg: cfg as f32,
+                width: plan.run_width,
+                height: plan.run_height,
+            };
+            let assets = self.ip_assets(ctx, id, &mv, plan.run_width, plan.run_height)?;
+            let sampled = model.sample_latent(&params, &pos, &neg, assets, Some(init))?;
+            ctx.report
+                .sampler_facts
+                .push((format!("{id}/face{index}"), sampled.noise_sha256.clone()));
+            let decoded = model.decode_latent(&sampled.latent)?;
+            let patch = resize_rgb(
+                &decoded.rgb,
+                decoded.width,
+                decoded.height,
+                plan.width,
+                plan.height,
+            )
+            .ok_or_else(|| GraphError::Io {
+                what: "face patch".into(),
+                detail: "buffer size mismatch".into(),
+            })?;
+            composite(
+                &mut out_rgb,
+                image.width,
+                image.height,
+                &patch,
+                &plan,
+                feather as u32,
+            );
+        }
+        Ok(Value2::Image(ImageValue {
+            path: None,
+            sha256: sha256_hex(&out_rgb),
+            rgb: out_rgb,
+            width: image.width,
+            height: image.height,
+        }))
+    }
 }
 
 /// Per-run mutable state.
@@ -928,6 +1168,46 @@ fn opt_lit_f64(node: &Node, id: &str, name: &str) -> Result<Option<f64>> {
             .as_f64()
             .map(Some)
             .ok_or_else(|| lint(id, format!("input {name:?} must be a numeric literal"))),
+    }
+}
+
+/// Read an optional unsigned-integer literal input,
+/// falling back to `default` when the graph omits it.
+/// A present value of the wrong type refuses, exactly
+/// like the required readers above. Used by FaceDetail,
+/// whose literals all carry defaults of record.
+fn opt_u64(node: &Node, id: &str, name: &str, default: u64) -> Result<u64> {
+    match node.inputs.get(name) {
+        None => Ok(default),
+        Some(v) => v.as_u64().ok_or_else(|| {
+            lint(
+                id,
+                format!("input {name:?} must be an unsigned integer literal"),
+            )
+        }),
+    }
+}
+
+/// Read an optional float literal input (integers
+/// count), with the same contract as [`opt_u64`].
+fn opt_f64(node: &Node, id: &str, name: &str, default: f64) -> Result<f64> {
+    match node.inputs.get(name) {
+        None => Ok(default),
+        Some(v) => v
+            .as_f64()
+            .ok_or_else(|| lint(id, format!("input {name:?} must be a numeric literal"))),
+    }
+}
+
+/// Read an optional string literal input, with the
+/// same contract as [`opt_u64`].
+fn opt_string(node: &Node, id: &str, name: &str, default: &str) -> Result<String> {
+    match node.inputs.get(name) {
+        None => Ok(default.to_string()),
+        Some(v) => v
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| lint(id, format!("input {name:?} must be a string literal"))),
     }
 }
 

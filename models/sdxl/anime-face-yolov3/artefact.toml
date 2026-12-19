@@ -1,0 +1,10 @@
+id = "anime-face-yolov3"
+family = "sdxl"
+role = "face_detector"
+path = "/home/phaedrus/.local/share/models/facedet/anime-face-yolov3.safetensors"
+file_names = ["anime-face-yolov3.safetensors"]
+sha256 = "23bbc708146bcbc1c910f00fe152adbc70d7658d875a0121eaf4ee61d978b2c4"
+bytes = 246354512
+source = "hysts/anime-face-detector-yolov3 (Hugging Face Hub), safetensors converted from mmdet_anime-face_yolov3.pth (mmdetection v2.28.2); downloaded 2026-12-13"
+licence = "MIT (repo licence tag, verified at intake)"
+gate = "model_gate.py PASS 2026-12-13 (primo-model-census lane discipline)"
