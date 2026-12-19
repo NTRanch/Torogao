@@ -10,11 +10,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod audio;
 pub mod battle;
 pub mod characters;
 pub mod data;
+pub mod mesh_parts;
 pub mod part_rig;
 pub mod phase;
+pub mod presentation;
 pub mod replay;
 pub mod rng;
 pub mod save;
