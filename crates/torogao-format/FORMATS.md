@@ -1774,3 +1774,130 @@ every frame), and the approach pair's beats and anchors
 carry two different ear definitions, so its hold never
 engages. The formats carry those facts as data; no field
 in this family can turn a failed relation green.
+
+## torogao-mesh/1 — the converted-mesh artefact form
+
+Status: **adopted 2026-12-19** (Owner ruling 2026-12-19
+07:29 PT; design of record primo
+`~/.local/share/pax/fathom-converter-surfaces-20261219/DESIGN.md`
+§4, adopted as proposed — no redesign, no additions beyond
+what §4 states). Adoption registers the format; it does not
+claim a converter emits it yet: conversion is blocked
+upstream by the render-data tail decoder (a native decode
+rung: FStaticMeshRenderData / FSkeletalMeshRenderData),
+as §4 states.
+
+Owner of record: `torogao-format`. The format's validation
+route is a new `torogao-format` checker, named by §4 as
+part of this design; that checker does not exist yet, and
+no checker implementation is claimed by this entry.
+
+### Specification
+
+- Form: **GLB (glTF 2.0 binary)** as the converted-mesh
+  artefact form. `torogao-mesh/1` is a GLB profile, not a
+  new container: a `/1` artefact is a GLB file carrying
+  the profile's stated constraints.
+- Buffer layout is **deterministic**: the same converted
+  mesh emits the same GLB bytes.
+- Scale: the UE cm→m scale is **stated** — geometry is
+  carried in metres, converted from Unreal centimetres.
+- Material slots are carried **by name**.
+- Morph targets are carried as **glTF morph targets**.
+- A skeleton is carried as **skins** (glTF skins).
+
+### Golden vectors
+
+None yet. No converted-mesh artefact exists to pin until
+the upstream render-data tail decoder lands; the first
+artefacts converted under this profile are pinned in this
+crate's test suite under the registry's companion
+discipline when the checker lands.
+
+### Successors
+
+A future `torogao-mesh/2` is a deliberate, gated act, like
+every entry here: new entry, new goldens, and a stated
+migration for meshes converted under `/1`. The `/1`
+meaning above never changes.
+
+## torogao-image/1 — the converted-image artefact form
+
+Status: **adopted 2026-12-19** (Owner ruling 2026-12-19
+07:29 PT; design of record primo
+`~/.local/share/pax/fathom-converter-surfaces-20261219/DESIGN.md`
+§4, adopted as proposed — no redesign, no additions beyond
+what §4 states). Adoption registers the format; it does not
+claim a converter emits it yet: a `/1` image is emitted
+from the platform tail once a pixel-layout rung decodes
+it, as §4 states.
+
+Owner of record: `torogao-format`. §4 names no checker for
+this format, and none is claimed by this entry.
+
+### Specification
+
+- Form: **PNG, lossless RGBA8**. A `/1` artefact is a PNG
+  file carrying pixels in RGBA8, losslessly.
+- Emission: from the Texture2D platform tail, once the
+  pixel-layout rung decodes the pixel format and the mip
+  chain. (Per §4: fathom already owns BC1/BC3/BC7 decoders
+  in `texture_codec.rs` for the Unity surface; the UE
+  platform-tail layout is the missing piece — its bulk
+  closure is proven in §2 of the design of record.)
+
+### Golden vectors
+
+None yet. No converted-image artefact exists to pin until
+the pixel-layout rung decodes the platform tail; the
+first artefacts converted under this format are pinned
+in this crate's test suite under the registry's companion
+discipline at that point.
+
+### Successors
+
+A future `torogao-image/2` is a deliberate, gated act,
+like every entry here: new entry, new goldens, and a
+stated migration for images converted under `/1`. The
+`/1` meaning above never changes.
+
+## torogao-audio/1 — the converted-audio artefact form
+
+Status: **adopted 2026-12-19** (Owner ruling 2026-12-19
+07:29 PT; design of record primo
+`~/.local/share/pax/fathom-converter-surfaces-20261219/DESIGN.md`
+§4, adopted as proposed — no redesign, no additions beyond
+what §4 states). Adoption registers the format; it does not
+claim a converter emits it yet: conversion is blocked
+upstream by the bulk-chunk join rung (chunk-id → export
+association for IoStore bulk data), as §4 states — the
+audio bulk is not in the SoundWave export, and no landed
+rung joins the bulk chunks to it.
+
+Owner of record: `torogao-format`. §4 names no checker for
+this format, and none is claimed by this entry.
+
+### Specification
+
+- Form: **the joined bulk stream as stored**. A `/1`
+  artefact carries the SoundWave's audio bulk in its
+  stored form, undecoded: Ogg, ADPCM, or PCM, identified
+  by magic.
+- Decode: where the stored form is **PCM**, a `/1`
+  conversion additionally carries a **WAV decode** of it.
+  No decode is stated for the other stored forms.
+
+### Golden vectors
+
+None yet. No converted-audio artefact exists to pin until
+the bulk-chunk join rung lands; the first artefacts
+converted under this format are pinned in this crate's
+test suite under the registry's companion discipline at
+that point.
+
+### Successors
+
+A future `torogao-audio/2` is a deliberate, gated act,
+like every entry here: new entry, new goldens, and a
+stated migration for audio converted under `/1`. The
+`/1` meaning above never changes.
