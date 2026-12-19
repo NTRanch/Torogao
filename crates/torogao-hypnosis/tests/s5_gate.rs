@@ -160,7 +160,7 @@ fn dialogue_spot_checks_translation_and_replacement() {
     // A translated class-(b) cell (BossGirl, from the manifest).
     let cell = table
         .get(
-            "ChatBossGirl1级催眠",
+            "ChatBossGirl1级催眠#daf14f92",
             "daf14f923bea770699f0cbd66ba0792c.je__-2617079717281379991.json",
         )
         .expect("translated cell present");

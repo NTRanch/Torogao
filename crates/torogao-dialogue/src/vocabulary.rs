@@ -513,7 +513,7 @@ pub static HOTCALLS: &[HotCallSpec] = &[
 
 /// HotCalls refused by name: no typed mapping exists and the importer
 /// emits the node as a named refusal instead of dropping it.
-pub static REFUSED_HOTCALLS: &[(&'static str, &'static str)] = &[
+pub static REFUSED_HOTCALLS: &[(&str, &str)] = &[
     ("FunSetEndContinuData", "No decompile file and zero references anywhere in the 536-file hot-update decompile (grep EndContinu: no hits); no native-side evidence either. The mechanism, if any, does not exist in the recovered code - refused by name."),
 ];
 
@@ -521,7 +521,7 @@ pub fn spec_for(hotcall: &str) -> Option<&'static HotCallSpec> { HOTCALLS.iter()
 pub fn refusal_for(hotcall: &str) -> Option<&'static str> { REFUSED_HOTCALLS.iter().find(|(n, _)| *n == hotcall).map(|(_, why)| *why) }
 
 /// Field types per variant, for data-driven construction by importers.
-pub static VARIANT_FIELDS: &[(&'static str, &[(&'static str, &'static str)])] = &[
+pub static VARIANT_FIELDS: &[(&str, &[(&str, &str)])] = &[
     ("AddAnimationEvent", &[("char", "String"), ("anim", "String"), ("event_fn", "String"), ("at_time", "f64"), ("sound", "String")]),
     ("AddCMDu", &[("char", "String"), ("amount", "i64")]),
     ("AddCMProgress", &[("char", "String"), ("amount", "i64")]),
