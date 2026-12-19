@@ -1,0 +1,9 @@
+[package]
+name = "torogao-hypnosis-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Framework-free core for the clean-room Hypnosis Master build in torogao: skeleton modules for the dialogue-graph interpreter, CM hypnosis progression, part-assembled characters, SX scenes, navigation, economy loop, battle, config-table data, audio, saves, and deterministic replay. No behaviour beyond the S0 shell. No studied-game assets, text, or code."
+
+[dependencies]

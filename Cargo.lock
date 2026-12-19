@@ -10393,6 +10393,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-hypnosis"
+version = "0.6.0"
+dependencies = [
+ "torogao-hypnosis-core",
+]
+
+[[package]]
+name = "torogao-hypnosis-core"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-jam-laws"
 version = "0.6.0"
 

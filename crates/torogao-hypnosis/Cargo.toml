@@ -1,0 +1,14 @@
+[package]
+name = "torogao-hypnosis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room Hypnosis Master title crate for torogao: a thin title shell over torogao-hypnosis-core, with the deterministic hypnosis-smoke binary as the S0 proof artefact. No studied-game assets, text, or code."
+
+[dependencies]
+torogao-hypnosis-core = { path = "../torogao-hypnosis-core" }
+
+[[bin]]
+name = "hypnosis-smoke"
+path = "src/main.rs"
