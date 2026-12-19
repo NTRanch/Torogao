@@ -36,6 +36,24 @@
 //! needs. Inter-segment coupling is through FK positions only
 //! (v1; named in the G-6 record).
 //!
+//! The orientation channel (the v2 input surface):
+//! [`SpringWorld::step_with_orientations`] additionally takes
+//! each anchor's current orientation — a unit quaternion
+//! (x, y, z, w), glTF order — expressing the anchor frame's
+//! rotation relative to its rest orientation. A chain's rest
+//! directions are then evaluated in that frame: segment `i`
+//! springs toward `R(q) · rest_dir[i]` and is angle-clamped
+//! against it, so a root joint rotating about its own
+//! position — invisible to the position channel, which sees
+//! an unmoved anchor — drives its chains. Segment directions
+//! and angular velocities remain world-frame state, and
+//! gravity remains the world vector it is: the channel
+//! rotates the rest frame, not the world. An anchor absent
+//! from the orientation map, an explicit identity quaternion,
+//! and a degenerate (zero-length or non-finite) quaternion
+//! all reduce to the v1 evaluation with no extra arithmetic
+//! on the v1 path.
+//!
 //! Determinism law (estate D-1397): fixed step `dt = 1/rate`,
 //! integer frames, f64 arithmetic in fixed iteration order over
 //! `Vec`s, no clock, no randomness, no hash-map iteration in
@@ -221,6 +239,41 @@ impl SpringWorld {
     /// absent holds its last anchor position (and sees zero
     /// anchor acceleration).
     pub fn step(&mut self, anchors: &BTreeMap<String, [f64; 3]>) {
+        self.step_frame(anchors, None);
+    }
+
+    /// Step one integer frame with the orientation channel:
+    /// as [`SpringWorld::step`], plus each anchor's current
+    /// orientation. `orientations` maps anchor joint name →
+    /// unit quaternion (x, y, z, w), glTF order: the anchor
+    /// frame's rotation relative to its rest orientation
+    /// (for a skeletal host, `W_current · W_rest⁻¹` of the
+    /// anchor joint). A chain anchored at that joint has its
+    /// rest directions evaluated in the rotated frame for
+    /// this step — the spring target and the angle-limit
+    /// reference rotate with the root; segment state stays in
+    /// world axes and gravity stays the world vector.
+    ///
+    /// Input posture mirrors the position channel's: the step
+    /// path never fails. An anchor absent from the map is
+    /// evaluated exactly as in [`SpringWorld::step`]; a
+    /// non-unit quaternion is normalized; a degenerate one
+    /// (zero length, or a non-finite component) is treated as
+    /// no orientation. An explicit identity quaternion is
+    /// bit-identical to the un-oriented path.
+    pub fn step_with_orientations(
+        &mut self,
+        anchors: &BTreeMap<String, [f64; 3]>,
+        orientations: &BTreeMap<String, [f64; 4]>,
+    ) {
+        self.step_frame(anchors, Some(orientations));
+    }
+
+    fn step_frame(
+        &mut self,
+        anchors: &BTreeMap<String, [f64; 3]>,
+        orientations: Option<&BTreeMap<String, [f64; 4]>>,
+    ) {
         let dt = self.dt;
         for ci in 0..self.chains.len() {
             let params = self.payload.regions[self.chains[ci].region_idx].params;
@@ -238,20 +291,30 @@ impl SpringWorld {
             let g_dir = V3 { x: 0.0, y: -1.0, z: 0.0 };
             let retention = 1.0 - params.drag * DRAG_SHAPE;
             let limit_rad = params.limit_angle_deg.to_radians();
+            // This frame's rest directions for the chain: the
+            // build-time directions, rotated by the anchor's
+            // orientation when the host supplied a usable one
+            // (v2 channel). `None` keeps the build-time slice —
+            // the v1 path performs no extra arithmetic.
+            let oriented: Option<Vec<V3>> = orientations
+                .and_then(|m| m.get(&sim.anchor_joint))
+                .and_then(|q| quat_unit(*q))
+                .map(|q| sim.rest_dir.iter().map(|d| quat_rotate(q, *d)).collect());
             for i in 0..sim.dir.len() {
                 let d = sim.dir[i];
                 let len = sim.rest_len[i].max(1e-6);
+                let rest_i = oriented.as_ref().map_or(sim.rest_dir[i], |v| v[i]);
                 let mut alpha = d
                     .cross(g_dir)
                     .scale(GRAVITY * params.gravity_power / len)
-                    .add(d.cross(sim.rest_dir[i]).scale(params.stiffness * SPRING_SCALE));
+                    .add(d.cross(rest_i).scale(params.stiffness * SPRING_SCALE));
                 if params.inert > 0.0 {
                     alpha = alpha.add(d.cross(accel.scale(-1.0)).scale(params.inert / len));
                 }
                 let w = sim.ang_vel[i].add(alpha.scale(dt)).scale(retention);
                 sim.ang_vel[i] = w;
                 let rotated = rotate(d, w, dt);
-                sim.dir[i] = clamp_dir(rotated, sim.rest_dir[i], limit_rad);
+                sim.dir[i] = clamp_dir(rotated, rest_i, limit_rad);
             }
         }
         self.frame += 1;
@@ -355,6 +418,35 @@ fn rotate(d: V3, w: V3, dt: f64) -> V3 {
         .add(axis.cross(d).scale(angle.sin()))
         .add(axis.scale(axis.dot(d) * (1.0 - angle.cos())))
         .norm()
+}
+
+/// Normalize a host-supplied orientation quaternion
+/// (x, y, z, w). Returns `None` for a degenerate input
+/// (zero length or a non-finite component): the step path
+/// is infallible, and a degenerate orientation is treated
+/// as no orientation — the same posture as an absent anchor
+/// in the position channel. An exact identity quaternion
+/// also returns `None`: rotation by it is the identity, and
+/// the un-oriented path must stay bit-identical.
+fn quat_unit(q: [f64; 4]) -> Option<[f64; 4]> {
+    if q == [0.0, 0.0, 0.0, 1.0] {
+        return None;
+    }
+    let n = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if !n.is_finite() || n == 0.0 {
+        return None;
+    }
+    Some([q[0] / n, q[1] / n, q[2] / n, q[3] / n])
+}
+
+/// Rotate vector `v` by unit quaternion `q` (x, y, z, w):
+/// `v' = v + w·t + u × t` with `t = 2·(u × v)`, `u` the
+/// vector part. The same right-hand convention as the
+/// glTF rotation the estate's GLB layer composes.
+fn quat_rotate(q: [f64; 4], v: V3) -> V3 {
+    let u = V3 { x: q[0], y: q[1], z: q[2] };
+    let t = u.cross(v).scale(2.0);
+    v.add(t.scale(q[3])).add(u.cross(t))
 }
 
 /// Clamp `dir` to within `limit_rad` of `rest_dir` (both unit).

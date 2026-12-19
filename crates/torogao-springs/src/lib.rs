@@ -7,6 +7,12 @@
 //!   gate-5b derivers emit (Lux pattern; fleet-buildout springs
 //!   records). Payload *derivation* lives with the derivers and
 //!   is NOT re-implemented here — this crate consumes payloads.
+//!   The evaluator's input surface is v2: alongside anchor
+//!   positions, `SpringWorld::step_with_orientations` takes
+//!   each anchor's current orientation (unit quaternion,
+//!   glTF order) and evaluates chain rest directions in the
+//!   anchor's rotated frame, so root-joint rotation drives
+//!   chains. The payload document is unchanged (still v1).
 //! - The parametric builder's aux-chain authoring surface:
 //!   hair / skirt / breast chains authored against a skeleton's
 //!   joint names, emitting both the skeleton additions and the
