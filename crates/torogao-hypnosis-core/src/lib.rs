@@ -20,6 +20,7 @@ pub mod data;
 pub mod dialogue;
 pub mod economy;
 pub mod navigation;
+pub mod playthrough;
 pub mod replay;
 pub mod rng;
 pub mod save;

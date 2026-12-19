@@ -21,5 +21,9 @@ name = "hypnosis-import-dialogue"
 path = "src/bin/hypnosis-import-dialogue.rs"
 
 [[bin]]
+name = "hypnosis-playthrough"
+path = "src/playthrough_main.rs"
+
+[[bin]]
 name = "hypnosis-replay"
 path = "src/replay_main.rs"
