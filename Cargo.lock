@@ -10258,6 +10258,17 @@ name = "torogao-loops"
 version = "0.6.0"
 
 [[package]]
+name = "torogao-maji-iki"
+version = "0.6.0"
+dependencies = [
+ "torogao-maji-iki-core",
+]
+
+[[package]]
+name = "torogao-maji-iki-core"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-meshfit"
 version = "0.6.0"
 dependencies = [

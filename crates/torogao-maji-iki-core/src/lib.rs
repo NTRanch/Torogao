@@ -16,6 +16,7 @@ pub mod data;
 pub mod part_rig;
 pub mod phase;
 pub mod replay;
+pub mod rng;
 pub mod save;
 pub mod stills;
 pub mod time_loop;
