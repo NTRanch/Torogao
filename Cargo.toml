@@ -59,6 +59,7 @@ members = [
     "crates/torogao-runtime",
     "crates/torogao-scene-systems",
     "crates/torogao-scene",
+    "crates/torogao-scene-spec",
     "crates/torogao-secondary",
     "crates/torogao-secondary-springs",
     "crates/torogao-session",

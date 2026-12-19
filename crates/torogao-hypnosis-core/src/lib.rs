@@ -21,6 +21,8 @@ pub mod navigation;
 pub mod replay;
 pub mod save;
 pub mod scenes;
+mod battle_data;
+mod scenes_data;
 pub mod side_systems;
 
 /// The fixed shell line the S0 smoke binary prints. Deterministic

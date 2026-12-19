@@ -10402,6 +10402,10 @@ dependencies = [
 [[package]]
 name = "torogao-hypnosis-core"
 version = "0.6.0"
+dependencies = [
+ "serde_json",
+ "torogao-scene-spec",
+]
 
 [[package]]
 name = "torogao-jam-laws"
@@ -10611,6 +10615,10 @@ dependencies = [
 
 [[package]]
 name = "torogao-scene"
+version = "0.6.0"
+
+[[package]]
+name = "torogao-scene-spec"
 version = "0.6.0"
 
 [[package]]
