@@ -76,10 +76,6 @@ pub struct Adapted {
 /// The named losses, stated once, carried in every report.
 fn mapping_losses() -> Vec<String> {
     vec![
-        "S2S-LOSS-ROOT-ORIENTATION: the authored drive (root-joint rotation) has no channel in \
-         torogao-springs v1 (position anchors only); under the authoring probe's drive the \
-         springs path reads exactly 0.0 mm tip travel"
-            .to_string(),
         "S2S-LOSS-PER-SEGMENT-OMEGA: per-segment omega collapses to one per-region stiffness, \
          calibrated on the tip segment"
             .to_string(),

@@ -11,3 +11,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 torogao-format = { path = "../torogao-format" }
 torogao-secondary = { path = "../torogao-secondary" }
 torogao-springs = { path = "../torogao-springs" }
+
+[dev-dependencies]
+sha2 = "0.10"

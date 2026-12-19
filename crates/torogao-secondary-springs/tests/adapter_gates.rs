@@ -8,13 +8,17 @@
 //! malformed, mismatched, or out-of-band input is refused by
 //! name.
 //!
-//! One test is a pinned finding, not a pass/fail gate on the
-//! adapter: `probe_drive_reads_zero_through_springs_v1`
-//! measures the S2S-LOSS-ROOT-ORIENTATION divergence (the
-//! authoring probe's rotational drive has no channel in
-//! springs v1). If springs gains an orientation channel, that
-//! test fails loudly and must be replaced by a
-//! figure-reproduction gate.
+//! The probe gate
+//! (`probe_drive_reproduces_oracle_figures_through_springs_v2`)
+//! runs the authoring probe's rotational drive through the
+//! adapter + springs v2's orientation channel and compares
+//! figures against the authoring oracle on the same geometry.
+//! It replaces the v1 pinned finding
+//! (`probe_drive_reads_zero_through_springs_v1`, which
+//! measured exactly 0.0 mm through the position-only path —
+//! the S2S-LOSS-ROOT-ORIENTATION divergence, now discharged);
+//! the undriven control inside the gate still pins the v1
+//! path at exactly 0.0.
 
 use std::collections::BTreeMap;
 
@@ -143,7 +147,15 @@ fn adapts_fixture_document() {
     assert_eq!(report.calibration_rate_hz, CALIBRATION_RATE_HZ);
     assert_eq!(report.collider_count, 2);
     assert!((report.hit_radius_m - 67.319_996_654_987_34 / 1000.0).abs() < 1e-15);
-    assert_eq!(report.losses.len(), 5);
+    assert_eq!(report.losses.len(), 4);
+    assert!(
+        report
+            .losses
+            .iter()
+            .all(|l| !l.contains("ROOT-ORIENTATION")),
+        "the discharged orientation loss must not be carried: {:?}",
+        report.losses
+    );
     assert_eq!(report.components.len(), 2);
 
     let hair = &report.components[0];
@@ -365,48 +377,287 @@ fn twin_run_determinism() {
     assert_eq!(wa.all_positions(), wb.all_positions());
 }
 
-/// The pinned finding (S2S-LOSS-ROOT-ORIENTATION): the
-/// authoring probe drives its chain by rotating the root
-/// joint; the rotation does not move the root's position, and
-/// springs v1 anchors are positions only — so the same drive
-/// through the springs path reads exactly zero travel, while
-/// the authoring oracle on the same geometry reads the
-/// authored response. This test pins the divergence by
-/// measurement. If springs gains an orientation channel,
-/// this test must be replaced by a figure-reproduction gate.
-#[test]
-fn probe_drive_reads_zero_through_springs_v1() {
+/// Run the authoring probe's drive through the adapter +
+/// springs v2: both root joints' orientations follow
+/// q(t) = (sin(phi/2), 0, 0, cos(phi/2)) with phi the probe's
+/// 0.35 rad / 0.5 Hz / 2 s rotation about world X; anchors
+/// static; 480 Hz; 7 s. Frame k uses phi(k * dt) — the
+/// probe's own step indexing (`probe::simulate_kc`). Returns
+/// the per-step tip offsets (metres; index 0 = rest) for
+/// `chain` and the tip position at t = 0.5 s (drive peak).
+fn driven_offsets(chain: &str) -> (Vec<f64>, [f64; 3]) {
     let adapted = adapt(&fixture_sidecar(), &fixture_glb()).expect("fixture adapts");
-    let hair = &adapted.report.components[0];
     let rest = adapted
         .rests
         .iter()
-        .find(|r| r.chain_name == "HairLock")
-        .expect("HairLock rest")
+        .find(|r| r.chain_name == chain)
+        .expect("chain rest")
         .clone();
     let tip_rest = *rest.rest_positions.last().expect("tip");
-    // The authoring oracle, on this fixture's geometry.
-    let oracle = sec_probe::simulate(tip_rest, rest.anchor_rest, hair.tip_omega_rad_s, hair.zeta);
-    assert!(
-        oracle.travel_mm > 50.0,
-        "oracle must show a live response on the fixture geometry, got {} mm",
-        oracle.travel_mm
-    );
-    // The springs path under the same drive: the rotating
-    // root's position is constant, so the anchor trajectory
-    // is the static one.
     let mut world = SpringWorld::new(adapted.payload.clone(), &adapted.rests, CALIBRATION_RATE_HZ)
         .expect("world builds");
     let anchors = static_anchors();
+    let mut offsets = Vec::with_capacity(480 * 7 + 1);
+    offsets.push(0.0);
+    let mut tip_at_half = tip_rest;
+    for step in 1..=(480 * 7) {
+        let t = step as f64 / 480.0;
+        let phi = if t < 2.0 {
+            0.35 * (2.0 * std::f64::consts::PI * 0.5 * t).sin()
+        } else {
+            0.0
+        };
+        let q = [(phi / 2.0).sin(), 0.0, 0.0, (phi / 2.0).cos()];
+        let mut orientations = BTreeMap::new();
+        orientations.insert("mixamorig:Head".to_string(), q);
+        orientations.insert("mixamorig:Hips".to_string(), q);
+        world.step_with_orientations(&anchors, &orientations);
+        offsets.push(tip_travel(&world, chain, tip_rest));
+        if step == 240 {
+            tip_at_half = *world
+                .chain_positions(chain)
+                .expect("chain exists")
+                .last()
+                .expect("tip");
+        }
+    }
+    (offsets, tip_at_half)
+}
+
+/// The authoring probe's settle definition, applied to a
+/// per-step offset series (probe.rs): the earliest t >= drive
+/// end from which the offset stays within 5 mm of rest.
+fn settle_from_offsets(offsets: &[f64]) -> Option<f64> {
+    let dt = 1.0 / 480.0;
+    let start = (2.0 / dt) as usize;
+    let mut last_outside = None;
+    for (i, off) in offsets.iter().enumerate().skip(start) {
+        if off * 1000.0 >= 5.0 {
+            last_outside = Some(i);
+        }
+    }
+    match last_outside {
+        Some(i) if i + 1 < offsets.len() => Some((i + 1) as f64 * dt),
+        Some(_) => None,
+        None => Some(2.0),
+    }
+}
+
+/// The authoring oracle's tip position at t = 0.5 s.
+/// `probe::simulate` returns travel and settle only, so this
+/// mirrors its integration (k = omega^2, c = 2 * zeta *
+/// omega, semi-implicit Euler at 480 Hz, target = rest
+/// rotated about the pivot by phi(t)) for the first 240
+/// steps to expose the trajectory point the direction check
+/// compares against. The figure gate itself uses the real
+/// `simulate`.
+fn oracle_tip_at_half_s(chain: &str) -> ([f64; 3], [f64; 3]) {
+    let adapted = adapt(&fixture_sidecar(), &fixture_glb()).expect("fixture adapts");
+    let comp = adapted
+        .report
+        .components
+        .iter()
+        .find(|c| c.name == chain)
+        .expect("component");
+    let rest = adapted
+        .rests
+        .iter()
+        .find(|r| r.chain_name == chain)
+        .expect("chain rest")
+        .clone();
+    let tip_rest = *rest.rest_positions.last().expect("tip");
+    let pivot = rest.anchor_rest;
+    let (k, c) = (
+        comp.tip_omega_rad_s * comp.tip_omega_rad_s,
+        2.0 * comp.zeta * comp.tip_omega_rad_s,
+    );
+    let dt = 1.0 / 480.0;
+    let (mut x, mut v) = (tip_rest, [0.0f64; 3]);
+    for step in 1..=240usize {
+        let t = step as f64 * dt;
+        let phi = 0.35 * (2.0 * std::f64::consts::PI * 0.5 * t).sin();
+        let rel = [
+            tip_rest[0] - pivot[0],
+            tip_rest[1] - pivot[1],
+            tip_rest[2] - pivot[2],
+        ];
+        let (sn, cs) = phi.sin_cos();
+        let target = [
+            pivot[0] + rel[0],
+            pivot[1] + rel[1] * cs - rel[2] * sn,
+            pivot[2] + rel[1] * sn + rel[2] * cs,
+        ];
+        for i in 0..3 {
+            let a = -k * (x[i] - target[i]) - c * v[i];
+            v[i] += a * dt;
+            x[i] += v[i] * dt;
+        }
+    }
+    (x, tip_rest)
+}
+
+/// The probe gate, discharged form: the authoring probe's
+/// rotational drive, run through the adapter + springs v2's
+/// orientation channel, reproduces the authoring oracle's
+/// figures on the same geometry.
+///
+/// Tolerances, stated in advance (lane record, "V2 lane
+/// addendum" — written before any v2 figure was measured):
+/// the oracle is a translational spring on the tip point;
+/// springs is angular per segment over a series chain whose
+/// segment omegas differ from the tip's (base slower, mid
+/// faster) and whose damping is envelope-matched, not
+/// trajectory-matched. Travel: within +/-25% of the oracle.
+/// Settle (the oracle's own 5 mm-band definition): within
+/// [0.5x, 2.0x] of the oracle. Direction at drive peak
+/// (t = 0.5 s): the springs tip's displacement must agree in
+/// sign with the oracle tip's on its dominant component, and
+/// the tip-to-tip distance must be <= 0.6x the oracle travel
+/// (magnitude alone cannot catch a conjugated or wrong-axis
+/// rotation; this can).
+#[test]
+fn probe_drive_reproduces_oracle_figures_through_springs_v2() {
+    let adapted = adapt(&fixture_sidecar(), &fixture_glb()).expect("fixture adapts");
+    for comp in &adapted.report.components {
+        let rest = adapted
+            .rests
+            .iter()
+            .find(|r| r.chain_name == comp.name)
+            .expect("chain rest")
+            .clone();
+        let tip_rest = *rest.rest_positions.last().expect("tip");
+        let oracle =
+            sec_probe::simulate(tip_rest, rest.anchor_rest, comp.tip_omega_rad_s, comp.zeta);
+        let oracle_settle = oracle.settle_s.expect("oracle settles");
+        let (offsets, _) = driven_offsets(&comp.name);
+        let travel_mm = offsets.iter().copied().fold(0.0, f64::max) * 1000.0;
+        let settle = settle_from_offsets(&offsets).expect("springs path settles within the run");
+        eprintln!(
+            "probe gate {}: springs travel {travel_mm:.2} mm vs oracle {:.2} mm; \
+             springs settle {settle:.3} s vs oracle {oracle_settle:.3} s",
+            comp.name, oracle.travel_mm
+        );
+        assert!(
+            (travel_mm - oracle.travel_mm).abs() <= 0.25 * oracle.travel_mm,
+            "{}: springs travel {travel_mm} mm vs oracle {} mm (tolerance +/-25%)",
+            comp.name,
+            oracle.travel_mm
+        );
+        assert!(
+            settle >= 0.5 * oracle_settle && settle <= 2.0 * oracle_settle,
+            "{}: springs settle {settle} s vs oracle {oracle_settle} s (tolerance [0.5x, 2.0x])",
+            comp.name
+        );
+    }
+    // Direction at drive peak, HairLock (the chain of record).
+    let (_, tip_s) = driven_offsets("HairLock");
+    let (tip_o, tip_rest) = oracle_tip_at_half_s("HairLock");
+    let d_s = [
+        tip_s[0] - tip_rest[0],
+        tip_s[1] - tip_rest[1],
+        tip_s[2] - tip_rest[2],
+    ];
+    let d_o = [
+        tip_o[0] - tip_rest[0],
+        tip_o[1] - tip_rest[1],
+        tip_o[2] - tip_rest[2],
+    ];
+    let dom = (0..3)
+        .max_by(|&a, &b| d_o[a].abs().partial_cmp(&d_o[b].abs()).expect("finite"))
+        .expect("component");
+    assert!(
+        d_o[dom].abs() > 0.01,
+        "oracle tip must be well off rest at drive peak, dominant component {} m",
+        d_o[dom]
+    );
+    assert!(
+        d_s[dom].signum() == d_o[dom].signum() && d_s[dom].abs() > 0.005,
+        "springs tip must displace the same way as the oracle's on the dominant component:          springs {d_s:?} vs oracle {d_o:?}"
+    );
+    let oracle = sec_probe::simulate(
+        tip_rest,
+        adapted
+            .rests
+            .iter()
+            .find(|r| r.chain_name == "HairLock")
+            .expect("rest")
+            .anchor_rest,
+        adapted.report.components[0].tip_omega_rad_s,
+        adapted.report.components[0].zeta,
+    );
+    let tip_gap = ((tip_s[0] - tip_o[0]).powi(2)
+        + (tip_s[1] - tip_o[1]).powi(2)
+        + (tip_s[2] - tip_o[2]).powi(2))
+    .sqrt();
+    assert!(
+        tip_gap <= 0.6 * oracle.travel_mm / 1000.0,
+        "tip-to-tip distance at drive peak {tip_gap} m exceeds 0.6x oracle travel {} mm",
+        oracle.travel_mm
+    );
+    // Undriven control: the same world through the v1
+    // position-only path under the probe's (position-static)
+    // drive still reads exactly zero — the channel, not some
+    // incidental motion, carries the response above.
+    let mut world = SpringWorld::new(adapted.payload.clone(), &adapted.rests, CALIBRATION_RATE_HZ)
+        .expect("world builds");
+    let anchors = static_anchors();
+    let hair_rest = *adapted
+        .rests
+        .iter()
+        .find(|r| r.chain_name == "HairLock")
+        .expect("rest")
+        .rest_positions
+        .last()
+        .expect("tip");
     let mut max_travel = 0.0f64;
     for _ in 0..(480 * 7) {
         world.step(&anchors);
-        max_travel = max_travel.max(tip_travel(&world, "HairLock", tip_rest));
+        max_travel = max_travel.max(tip_travel(&world, "HairLock", hair_rest));
     }
     assert_eq!(
         max_travel, 0.0,
-        "springs v1 must read exactly zero under the rotational drive (missing orientation channel)"
+        "the v1 path must still read exactly zero under the rotational drive"
     );
+}
+
+/// One driven run's checkpoints: state hashes plus the
+/// final positions of every chain.
+type DrivenRun = (Vec<String>, Vec<(String, Vec<[f64; 3]>)>);
+
+#[test]
+fn twin_run_determinism_under_orientation_drive() {
+    let run = || -> DrivenRun {
+        let adapted = adapt(&fixture_sidecar(), &fixture_glb()).expect("fixture adapts");
+        let mut world =
+            SpringWorld::new(adapted.payload.clone(), &adapted.rests, CALIBRATION_RATE_HZ)
+                .expect("world builds");
+        let anchors = static_anchors();
+        let mut hashes = Vec::new();
+        for step in 1..=(480 * 7) {
+            let t = step as f64 / 480.0;
+            let phi = if t < 2.0 {
+                0.35 * (2.0 * std::f64::consts::PI * 0.5 * t).sin()
+            } else {
+                0.0
+            };
+            let q = [(phi / 2.0).sin(), 0.0, 0.0, (phi / 2.0).cos()];
+            let mut orientations = BTreeMap::new();
+            orientations.insert("mixamorig:Head".to_string(), q);
+            orientations.insert("mixamorig:Hips".to_string(), q);
+            world.step_with_orientations(&anchors, &orientations);
+            if step % 60 == 0 {
+                hashes.push(world.state_hash());
+            }
+        }
+        (hashes, world.all_positions())
+    };
+    let (h1, p1) = run();
+    let (h2, p2) = run();
+    assert_eq!(
+        h1, h2,
+        "driven twin runs must be hash-equal at every checkpoint"
+    );
+    assert_eq!(p1, p2, "driven twin runs must end position-identical");
 }
 
 #[test]

@@ -74,6 +74,27 @@
 //!   step path (it is parsed and band-checked only), so this
 //!   is carried metadata, not a collision model.
 //!
+//! # The orientation channel (springs v2)
+//!
+//! The authored model's drive is *rotation of the root
+//! joint*. Springs v1 anchors were positions only, so a root
+//! rotating about its own position moved nothing through
+//! this adapter — measured exactly 0.0 mm tip travel under
+//! the authoring probe's drive, against the probe's 202.93 mm
+//! on the T11 HairLock of record. That was a missing input
+//! channel in springs, not a calibration error. Springs v2
+//! supplies it: `SpringWorld::step_with_orientations` takes
+//! each anchor's current orientation (unit quaternion, glTF
+//! order) alongside its position and evaluates chain rest
+//! directions in the anchor's rotated frame. The host
+//! supplies root-joint orientations at runtime exactly as it
+//! already supplies their positions; the sidecar carries no
+//! motion data, so nothing further is owed by the mapping.
+//! The former S2S-LOSS-ROOT-ORIENTATION is discharged, and
+//! the gate battery's probe gate now runs the oracle's drive
+//! through the springs path and compares figures
+//! (`probe_drive_reproduces_oracle_figures_through_springs_v2`).
+//!
 //! # Named mapping losses
 //!
 //! The mapping is faithful where the springs model has a
@@ -81,21 +102,6 @@
 //! following, by name (also carried in every
 //! [`adapt::MappingReport`]):
 //!
-//! - **S2S-LOSS-ROOT-ORIENTATION** — the authored model's
-//!   drive is *rotation of the root joint*. Springs v1 anchors
-//!   are positions only: rest directions and gravity are
-//!   frozen in world axes at build time, and a root rotating
-//!   about its own position does not move its anchor. Under
-//!   the authoring probe's drive the springs path therefore
-//!   reads exactly 0.0 mm tip travel, where the probe reads
-//!   the authored figure (202.93 mm for the T11 HairLock of
-//!   record). This is a missing input channel in springs v1
-//!   (recorded as its boundary in the G-6 corpus review), not
-//!   a calibration error, and no parameter choice in the
-//!   payload space can repair it. The gate battery pins it by
-//!   measurement (`probe_drive_reads_zero_through_springs_v1`)
-//!   so a future orientation channel fails that test loudly
-//!   and forces re-gating.
 //! - **S2S-LOSS-PER-SEGMENT-OMEGA** — the authored `omega`
 //!   varies per segment; springs applies one stiffness per
 //!   region. The adapter calibrates on the tip segment (the
