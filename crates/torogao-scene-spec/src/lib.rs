@@ -50,8 +50,10 @@ impl FrozenClip {
 
 /// One state in a per-character sexy state table. `clip` is the
 /// frozen clip the state plays (empty = the state carries no clip
-/// of its own in the source census); `next` is the authored
-/// successor (transitions authored from names + config, DESIGN Q2).
+/// of its own in the source census); `next` is the census-derived
+/// first successor: the destination of the state's first transition
+/// in the HM-T2 AnimatorController census (empty = the state has no
+/// outgoing transition). The full edge set is `SexyStateTable::transitions`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StateEntry {
     pub name: &'static str,
@@ -59,15 +61,50 @@ pub struct StateEntry {
     pub next: &'static str,
 }
 
+/// One transition condition, carried as the HM-T2 census gives it:
+/// the AnimatorParameter name (`event`, resolved from the
+/// controller's parameter table), its hashed ID, and the census
+/// mode/threshold/exit-time fields.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TransitionCondition {
+    pub event: &'static str,
+    pub event_id: u32,
+    pub mode: u8,
+    pub mode_name: &'static str,
+    pub threshold: f32,
+    pub exit_time: f32,
+}
+
+/// One census-derived transition between states. `from` is a state
+/// name, or a census pseudo-node: `"Entry"` (the entry selector,
+/// targeting the controller's default state), `"AnyState"` (an
+/// any-state transition) or `"Exit"` (the exit selector, whose
+/// census destination is null, carried as `to == ""`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StateTransition {
+    pub from: &'static str,
+    pub to: &'static str,
+    pub duration: f32,
+    pub exit_time: f32,
+    pub has_exit_time: bool,
+    pub conditions: &'static [TransitionCondition],
+}
+
 /// Per-character (per-controller) state→frozen-clip table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SexyStateTable {
     pub controller: &'static str,
     pub characters: &'static [&'static str],
+    /// The controller's census default state (entry target).
+    pub default_state: &'static str,
     /// The controller's distinct clip names (a clip need not be a
     /// state name — e.g. `Idle1` is a clip with no same-named state).
     pub clips: &'static [&'static str],
     pub states: &'static [StateEntry],
+    /// Every census transition of the controller, in census order:
+    /// entry selector, per-state transitions, any-state
+    /// transitions, exit selector.
+    pub transitions: &'static [StateTransition],
 }
 
 impl SexyStateTable {
@@ -98,7 +135,27 @@ impl SexyStateTable {
                 }
             }
         }
+        for t in self.transitions {
+            log.push_str("transition:");
+            log.push_str(t.from);
+            log.push_str("->");
+            log.push_str(t.to);
+            for c in t.conditions {
+                log.push_str(" [if ");
+                log.push_str(c.event);
+                log.push('#');
+                log.push_str(&c.event_id.to_string());
+                log.push(']');
+            }
+            log.push('\n');
+        }
         log
+    }
+
+    /// Outgoing census transitions of one state (empty for
+    /// pseudo-nodes' targets and for terminal states).
+    pub fn transitions_from(&self, state: &str) -> Vec<&StateTransition> {
+        self.transitions.iter().filter(|t| t.from == state).collect()
     }
 }
 
@@ -140,7 +197,9 @@ impl SceneSpec {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let (k, v) = line.split_once('=').ok_or_else(|| format!("no '=' in line: {line}"))?;
+            let (k, v) = line
+                .split_once('=')
+                .ok_or_else(|| format!("no '=' in line: {line}"))?;
             match k {
                 "id" => s.id = v.to_string(),
                 "kind" => s.kind = v.to_string(),
@@ -154,13 +213,24 @@ impl SceneSpec {
                 }
                 "beat" => {
                     // id:participant=X:anim=Y:face=Z
-                    let mut beat = Beat { id: String::new(), participant: String::new(), anim: String::new(), face: String::new() };
+                    let mut beat = Beat {
+                        id: String::new(),
+                        participant: String::new(),
+                        anim: String::new(),
+                        face: String::new(),
+                    };
                     let mut parts = v.split(':');
                     beat.id = parts.next().unwrap_or("").to_string();
                     for p in parts {
-                        if let Some(x) = p.strip_prefix("participant=") { beat.participant = x.to_string(); }
-                        if let Some(x) = p.strip_prefix("anim=") { beat.anim = x.to_string(); }
-                        if let Some(x) = p.strip_prefix("face=") { beat.face = x.to_string(); }
+                        if let Some(x) = p.strip_prefix("participant=") {
+                            beat.participant = x.to_string();
+                        }
+                        if let Some(x) = p.strip_prefix("anim=") {
+                            beat.anim = x.to_string();
+                        }
+                        if let Some(x) = p.strip_prefix("face=") {
+                            beat.face = x.to_string();
+                        }
                     }
                     s.beats.push(beat);
                 }
@@ -170,7 +240,12 @@ impl SceneSpec {
                     let (tl, rest) = v.split_once(':').ok_or("soundbed")?;
                     let (clip, times) = rest.split_once('@').ok_or("soundbed")?;
                     let (start, dur) = times.split_once('+').ok_or("soundbed")?;
-                    s.sound_bed.push((tl.to_string(), clip.to_string(), start.to_string(), dur.to_string()));
+                    s.sound_bed.push((
+                        tl.to_string(),
+                        clip.to_string(),
+                        start.to_string(),
+                        dur.to_string(),
+                    ));
                 }
                 "timing" => {
                     // success:N:fail:M
@@ -230,7 +305,10 @@ impl SceneSpec {
             log.push_str(dur);
             log.push('\n');
         }
-        log.push_str(&format!("window:success={}:fail={}\n", self.success_pass_time, self.fail_pass_time));
+        log.push_str(&format!(
+            "window:success={}:fail={}\n",
+            self.success_pass_time, self.fail_pass_time
+        ));
         log.push_str("exit:");
         log.push_str(&self.exit_graph_id);
         log.push('\n');

@@ -13,10 +13,14 @@
 
 use torogao_hypnosis::core::data::{DialogueTable, EnOrigin, Language, LocalizationTable};
 
-const LOCALIZATION_TSV: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/text/localization.tsv"));
-const DIALOGUE_TSV: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/dialogue/dialogue.tsv"));
+const LOCALIZATION_TSV: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/data/text/localization.tsv"
+));
+const DIALOGUE_TSV: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/data/dialogue/dialogue.tsv"
+));
 
 fn localization() -> LocalizationTable {
     LocalizationTable::from_tsv(LOCALIZATION_TSV).expect("localization.tsv parses")
@@ -64,8 +68,14 @@ fn localization_decoding_is_correct_on_sampled_rows() {
     let table = localization();
     assert_eq!(table.get("ShenMiShangDIan", Language::Cn), Some("神秘商店"));
     assert_eq!(table.get("ShenMiShangDIan", Language::Jp), Some("謎の店"));
-    assert_eq!(table.get("ShenMiShangDIan", Language::Kr), Some("신비한 상점"));
-    assert_eq!(table.get("ShenMiShangDIan", Language::En), Some("Mystery shop"));
+    assert_eq!(
+        table.get("ShenMiShangDIan", Language::Kr),
+        Some("신비한 상점")
+    );
+    assert_eq!(
+        table.get("ShenMiShangDIan", Language::En),
+        Some("Mystery shop")
+    );
     assert_eq!(table.get("ItemShop", Language::Cn), Some("道具店"));
     assert_eq!(table.get("ItemShop", Language::Jp), Some("小道具屋"));
     // Simplified vs traditional told apart on a differing pair.
@@ -149,7 +159,11 @@ fn dialogue_structurally_empty_cells_were_not_filled() {
     let class_c: Vec<_> = table.cells().iter().filter(|c| c.class == 'c').collect();
     assert_eq!(class_c.len(), 27);
     for cell in class_c {
-        assert!(cell.text.is_empty_all(), "class-(c) cell {} was filled", cell.node_file);
+        assert!(
+            cell.text.is_empty_all(),
+            "class-(c) cell {} was filled",
+            cell.node_file
+        );
         assert_eq!(cell.en_origin, EnOrigin::None);
     }
 }
@@ -186,8 +200,16 @@ fn dialogue_spot_checks_translation_and_replacement() {
     // always as shipped text, never as a translation or a
     // replacement product.
     for cell in table.cells() {
-        if cell.text.en.starts_with("Cousin had a very comfortable look") {
-            assert_eq!(cell.class, 'd', "Cousin line survives outside class (d): {}", cell.node_file);
+        if cell
+            .text
+            .en
+            .starts_with("Cousin had a very comfortable look")
+        {
+            assert_eq!(
+                cell.class, 'd',
+                "Cousin line survives outside class (d): {}",
+                cell.node_file
+            );
             assert_eq!(cell.en_origin, EnOrigin::Shipped);
         }
         if cell.text.en.trim() == "Exercise Can Contribute to Your Health" {

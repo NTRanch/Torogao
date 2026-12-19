@@ -165,41 +165,74 @@ impl std::error::Error for CmdError {}
 pub enum Command {
     /// Dialogue-node CMDu add; `delta` is the node's own parameter
     /// (recovered — there is no fixed per-action table).
-    AddCmDu { char: String, delta: i64 },
-    AddQiMiDu { char: String, delta: i64 },
-    AddCmDuAndQiMiDu { char: String, cm_delta: i64, qi_delta: i64 },
+    AddCmDu {
+        char: String,
+        delta: i64,
+    },
+    AddQiMiDu {
+        char: String,
+        delta: i64,
+    },
+    AddCmDuAndQiMiDu {
+        char: String,
+        cm_delta: i64,
+        qi_delta: i64,
+    },
     /// HGDu add (recovered clamp-100). Unknown char = no-op.
-    AddHgDu { char: String, data: i64 },
+    AddHgDu {
+        char: String,
+        data: i64,
+    },
     /// YD add through the recovered level/exp writer.
-    AddYd { char: String, data: i64 },
+    AddYd {
+        char: String,
+        data: i64,
+    },
     /// The talked-today setter (`FunAddTalkedToday`); the
     /// predicate is `CharState.talked_today` (`FunIsTalkToday`).
-    Talk { char: String },
+    Talk {
+        char: String,
+    },
     Work,
     WashWc,
     Sex,
     PowerTrain,
     SkillTrain,
-    Massage { char: String },
+    Massage {
+        char: String,
+    },
     ClimbRope,
     BiaoJie,
     WakeBiaoJie,
     /// `FunPassTime`: clears temporary room events; never rolls
     /// the day over and never resets talked-today (S2-DAY-05).
-    PassTime { hours: i64 },
+    PassTime {
+        hours: i64,
+    },
     /// `FunSleepOneDay`: day +1, talked-today reset, stamina
     /// restored; on day 30 it ends the campaign instead.
     Sleep,
     /// Buy a CM skill (ConfSkillCost): price debit + the row's
     /// QiMiDu prerequisite. Already-owned = no-op, debit 0
     /// (S2-AR-06).
-    BuyCmSkill { char: String, skill: String },
-    UpgradeBtnSkill { skill: String },
-    BuyShopItem { item: String },
-    SetRoom { room: String },
+    BuyCmSkill {
+        char: String,
+        skill: String,
+    },
+    UpgradeBtnSkill {
+        skill: String,
+    },
+    BuyShopItem {
+        item: String,
+    },
+    SetRoom {
+        room: String,
+    },
     /// Battle-only RNG draw (S4's consumer; the CM paths never
     /// draw). Exists so replay/save carry RNG determinism.
-    BattleRoll { bound: u64 },
+    BattleRoll {
+        bound: u64,
+    },
 }
 
 impl Command {

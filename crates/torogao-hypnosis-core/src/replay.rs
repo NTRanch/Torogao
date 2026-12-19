@@ -142,7 +142,11 @@ impl ReplayOutcome {
     }
 }
 
-fn run(engine: &mut Engine, tables: &Tables, commands: &[Command]) -> Result<Vec<String>, ReplayError> {
+fn run(
+    engine: &mut Engine,
+    tables: &Tables,
+    commands: &[Command],
+) -> Result<Vec<String>, ReplayError> {
     let mut step_checksums = Vec::new();
     for cmd in commands {
         engine

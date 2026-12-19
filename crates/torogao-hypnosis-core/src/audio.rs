@@ -89,7 +89,10 @@ pub enum ResolveError {
     UnknownSoundBed(String),
     /// A defined sound list whose member is a source dead
     /// reference; names the list and the dead member.
-    DeadListMember { list: String, clip: String },
+    DeadListMember {
+        list: String,
+        clip: String,
+    },
 }
 
 impl fmt::Display for ResolveError {
@@ -100,7 +103,10 @@ impl fmt::Display for ResolveError {
             ResolveError::UnknownScene(n) => write!(f, "unknown timeline scene ID: {n}"),
             ResolveError::UnknownSoundBed(n) => write!(f, "unknown sound-bed name: {n}"),
             ResolveError::DeadListMember { list, clip } => {
-                write!(f, "sound list {list} member {clip} is a source dead reference")
+                write!(
+                    f,
+                    "sound list {list} member {clip} is a source dead reference"
+                )
             }
         }
     }
@@ -328,7 +334,7 @@ impl AudioBank {
                     return Err(ResolveError::DeadListMember {
                         list: id.to_owned(),
                         clip: m.clone(),
-                    })
+                    });
                 }
             }
         }

@@ -20,9 +20,7 @@ use std::path::Path;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
-use torogao_dialogue::vocabulary::{
-    Binding, HotCallClass, refusal_for, spec_for, variant_fields,
-};
+use torogao_dialogue::vocabulary::{Binding, HotCallClass, refusal_for, spec_for, variant_fields};
 use torogao_dialogue::{DialogueDocument, Edge, Node, NodeKind, OptionChoice, SCHEMA};
 
 /// Script PathIDs of the two Talk node shapes (chat + only-chat).
@@ -32,9 +30,24 @@ const OPTION_SCRIPT: i64 = 8946727354573412032;
 
 /// Infrastructure fields excluded from `Flow` node params.
 const INFRA_FIELDS: &[&str] = &[
-    "m_GameObject", "m_Enabled", "m_Script", "m_Name", "graph", "position", "ports", "ID",
-    "Enter", "Exit", "isStating", "NextPortID", "WaitTime", "MyColor", "IsOption", "IsChat",
-    "NextPortData", "ListNextPortData",
+    "m_GameObject",
+    "m_Enabled",
+    "m_Script",
+    "m_Name",
+    "graph",
+    "position",
+    "ports",
+    "ID",
+    "Enter",
+    "Exit",
+    "isStating",
+    "NextPortID",
+    "WaitTime",
+    "MyColor",
+    "IsOption",
+    "IsChat",
+    "NextPortData",
+    "ListNextPortData",
 ];
 
 /// A HotCall refused by name during import.
@@ -101,7 +114,9 @@ fn get_i64(v: &Value, key: &str) -> i64 {
 }
 
 fn script_id(v: &Value) -> i64 {
-    v.get("m_Script").map(|s| get_i64(s, "m_PathID")).unwrap_or(0)
+    v.get("m_Script")
+        .map(|s| get_i64(s, "m_PathID"))
+        .unwrap_or(0)
 }
 
 fn flow_mnemonic(script: i64, v: &Value) -> String {
@@ -174,7 +189,10 @@ fn convert(raw: &str, ty: &str, node_desc: &str) -> Result<Value, String> {
 
 /// Build the typed vocabulary value for one HotCall node from the
 /// generated binding table.
-fn build_typed(spec: &torogao_dialogue::vocabulary::HotCallSpec, node: &Value) -> Result<Value, String> {
+fn build_typed(
+    spec: &torogao_dialogue::vocabulary::HotCallSpec,
+    node: &Value,
+) -> Result<Value, String> {
     let fields = variant_fields(spec.variant).unwrap_or(&[]);
     if fields.is_empty() {
         return Ok(Value::String(spec.variant.to_string()));
@@ -215,12 +233,7 @@ fn build_typed(spec: &torogao_dialogue::vocabulary::HotCallSpec, node: &Value) -
     Ok(Value::Object(outer))
 }
 
-fn convert_node(
-    graph_id: &str,
-    pid: i64,
-    node: &Value,
-    report: &mut ImportReport,
-) -> Node {
+fn convert_node(graph_id: &str, pid: i64, node: &Value, report: &mut ImportReport) -> Node {
     let node_id = format!("{graph_id}:{pid}");
     let name = get_str(node, "m_Name");
     let script = script_id(node);
@@ -229,12 +242,20 @@ fn convert_node(
         let keys: Vec<String> = node
             .get("ListOptionLocationKey")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+            .map(|a| {
+                a.iter()
+                    .map(|x| x.as_str().unwrap_or("").to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         let temps: Vec<String> = node
             .get("ListOptionTempDes")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+            .map(|a| {
+                a.iter()
+                    .map(|x| x.as_str().unwrap_or("").to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         let options = keys
             .iter()
@@ -256,7 +277,9 @@ fn convert_node(
                 {
                     Ok(condition) => NodeKind::Gate { condition },
                     Err(why) => {
-                        report.anomalies.push(format!("{node_id}: {hotcall}: {why}"));
+                        report
+                            .anomalies
+                            .push(format!("{node_id}: {hotcall}: {why}"));
                         refused_kind(&hotcall, &format!("typed build failed: {why}"), node)
                     }
                 },
@@ -265,7 +288,9 @@ fn convert_node(
                 {
                     Ok(effect) => NodeKind::Effect { effect },
                     Err(why) => {
-                        report.anomalies.push(format!("{node_id}: {hotcall}: {why}"));
+                        report
+                            .anomalies
+                            .push(format!("{node_id}: {hotcall}: {why}"));
                         refused_kind(&hotcall, &format!("typed build failed: {why}"), node)
                     }
                 },
@@ -317,7 +342,11 @@ fn convert_node(
             params,
         }
     };
-    Node { id: node_id, name, kind }
+    Node {
+        id: node_id,
+        name,
+        kind,
+    }
 }
 
 fn refused_kind(hotcall: &str, reason: &str, node: &Value) -> NodeKind {
@@ -376,7 +405,9 @@ pub fn import_typetrees(typetrees_dir: &Path) -> Result<ImportReport, String> {
     // prefix when the same name occurs in more than one bundle.
     let mut name_counts: HashMap<String, usize> = HashMap::new();
     for key in &graph_keys {
-        *name_counts.entry(get_str(&objects[key], "m_Name")).or_default() += 1;
+        *name_counts
+            .entry(get_str(&objects[key], "m_Name"))
+            .or_default() += 1;
     }
     let graph_id_of = |key: &(String, i64)| -> String {
         let name = get_str(&objects[key], "m_Name");
@@ -452,9 +483,7 @@ pub fn import_typetrees(typetrees_dir: &Path) -> Result<ImportReport, String> {
                         .map(|conns| {
                             conns
                                 .iter()
-                                .map(|c| {
-                                    c.get("node").map(|n| get_i64(n, "m_PathID")).unwrap_or(0)
-                                })
+                                .map(|c| c.get("node").map(|n| get_i64(n, "m_PathID")).unwrap_or(0))
                                 .filter(|p| *p != 0)
                                 .collect()
                         })

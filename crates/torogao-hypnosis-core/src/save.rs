@@ -130,7 +130,12 @@ pub fn canonical(state: &GameState) -> String {
     }
     s.push_str(&format!(
         "btn_owned={}\n",
-        state.btn_owned.iter().map(|k| esc(k)).collect::<Vec<_>>().join(",")
+        state
+            .btn_owned
+            .iter()
+            .map(|k| esc(k))
+            .collect::<Vec<_>>()
+            .join(",")
     ));
     for (id, n) in &state.achievements {
         s.push_str(&format!("ach.{}={}\n", esc(id), n));
@@ -140,7 +145,12 @@ pub fn canonical(state: &GameState) -> String {
     }
     s.push_str(&format!(
         "keywords={}\n",
-        state.keywords.iter().map(|k| esc(k)).collect::<Vec<_>>().join(",")
+        state
+            .keywords
+            .iter()
+            .map(|k| esc(k))
+            .collect::<Vec<_>>()
+            .join(",")
     ));
     s
 }
@@ -238,7 +248,7 @@ fn parse_canonical(payload: &str) -> Result<GameState, SaveError> {
                             _ => {
                                 return Err(SaveError::Malformed(format!(
                                     "unknown char field {fk}"
-                                )))
+                                )));
                             }
                         }
                     }
@@ -291,10 +301,14 @@ pub enum SaveError {
     ChecksumMismatch,
     Malformed(String),
     /// Primary and every backup generation failed verification.
-    AllGenerationsCorrupt { slot: String },
+    AllGenerationsCorrupt {
+        slot: String,
+    },
     /// Verify-after-write failed; the save was NOT silently kept.
     VerifyAfterWrite,
-    NotFound { slot: String },
+    NotFound {
+        slot: String,
+    },
 }
 
 impl fmt::Display for SaveError {

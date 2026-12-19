@@ -12,6 +12,7 @@
 
 pub mod audio;
 pub mod battle;
+mod battle_data;
 pub mod characters;
 pub mod cm;
 pub mod data;
@@ -22,7 +23,6 @@ pub mod replay;
 pub mod rng;
 pub mod save;
 pub mod scenes;
-mod battle_data;
 mod scenes_data;
 pub mod side_systems;
 

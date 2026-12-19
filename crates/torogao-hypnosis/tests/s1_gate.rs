@@ -37,12 +37,20 @@ fn s1_gate_full_import() {
     // Chat-prefixed documents; the plan's ~140 Chat estimate was a
     // partial sweep — the artefact governs).
     assert_eq!(first.documents.len(), 256);
-    let chat = first.documents.iter().filter(|d| d.name.starts_with("Chat")).count();
+    let chat = first
+        .documents
+        .iter()
+        .filter(|d| d.name.starts_with("Chat"))
+        .count();
     assert_eq!(chat, 130);
     assert_eq!(first.total_node_objects, 3327);
     assert_eq!(first.orphan_nodes, 0);
     assert_eq!(first.dangling_edges, 0);
-    assert!(first.anomalies.is_empty(), "anomalies: {:?}", first.anomalies);
+    assert!(
+        first.anomalies.is_empty(),
+        "anomalies: {:?}",
+        first.anomalies
+    );
 
     // Exactly one refusal, named: FunSetEndContinuData.
     assert_eq!(first.refusals.len(), 1);
@@ -61,7 +69,10 @@ fn s1_gate_full_import() {
         }
         fnv1a_hex(corpus.as_bytes())
     };
-    assert_eq!(corpus_hash(&first.documents), corpus_hash(&second.documents));
+    assert_eq!(
+        corpus_hash(&first.documents),
+        corpus_hash(&second.documents)
+    );
 
     // Twin run: interpreter traces are byte-identical per graph.
     for doc in &first.documents {

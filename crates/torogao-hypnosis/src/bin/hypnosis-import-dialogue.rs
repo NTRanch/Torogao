@@ -22,11 +22,15 @@ fn arg_value(args: &[String], flag: &str) -> Option<String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(typetrees) = arg_value(&args, "--typetrees") else {
-        eprintln!("usage: hypnosis-import-dialogue --typetrees DIR --out DIR [--world-data F --world-edges F] [--cmdu F]");
+        eprintln!(
+            "usage: hypnosis-import-dialogue --typetrees DIR --out DIR [--world-data F --world-edges F] [--cmdu F]"
+        );
         std::process::exit(2);
     };
     let Some(out) = arg_value(&args, "--out") else {
-        eprintln!("usage: hypnosis-import-dialogue --typetrees DIR --out DIR [--world-data F --world-edges F] [--cmdu F]");
+        eprintln!(
+            "usage: hypnosis-import-dialogue --typetrees DIR --out DIR [--world-data F --world-edges F] [--cmdu F]"
+        );
         std::process::exit(2);
     };
     let report = match import_typetrees(&PathBuf::from(&typetrees)) {
@@ -46,7 +50,10 @@ fn main() {
     let mut corpus = String::new();
     for doc in &report.documents {
         let file_name = document_file_name(&doc.graph_id);
-        assert!(names.insert(file_name.clone()), "file name collision: {file_name}");
+        assert!(
+            names.insert(file_name.clone()),
+            "file name collision: {file_name}"
+        );
         let json = doc.to_canonical_json();
         corpus.push_str(&json);
         if let Err(e) = std::fs::write(out_dir.join(&file_name), format!("{json}\n")) {
@@ -61,14 +68,24 @@ fn main() {
         .iter()
         .filter(|d| d.name.starts_with("Chat"))
         .count();
-    println!("graphs frozen: {} (Chat-prefixed: {})", report.documents.len(), chat_count);
-    println!("nodes converted: {total_nodes} (node objects in population: {}, orphans not in any graph: {})", report.total_node_objects, report.orphan_nodes);
+    println!(
+        "graphs frozen: {} (Chat-prefixed: {})",
+        report.documents.len(),
+        chat_count
+    );
+    println!(
+        "nodes converted: {total_nodes} (node objects in population: {}, orphans not in any graph: {})",
+        report.total_node_objects, report.orphan_nodes
+    );
     println!("dangling edges skipped: {}", report.dangling_edges);
     println!("corpus hash (fnv1a): {}", fnv1a_hex(corpus.as_bytes()));
     println!("cmdu deltas: {}", report.cmdu_deltas.len());
     println!("refusals: {}", report.refusals.len());
     for r in &report.refusals {
-        println!("  REFUSED {} in {} node {} ({})", r.hotcall, r.graph_id, r.node_id, r.reason);
+        println!(
+            "  REFUSED {} in {} node {} ({})",
+            r.hotcall, r.graph_id, r.node_id, r.reason
+        );
     }
     for a in &report.anomalies {
         println!("  ANOMALY {a}");
@@ -80,7 +97,8 @@ fn main() {
             "count": report.cmdu_deltas.len(),
             "deltas": report.cmdu_deltas,
         });
-        if let Err(e) = std::fs::write(&cmdu_path, serde_json::to_string_pretty(&payload).unwrap()) {
+        if let Err(e) = std::fs::write(&cmdu_path, serde_json::to_string_pretty(&payload).unwrap())
+        {
             eprintln!("write {cmdu_path}: {e}");
             std::process::exit(1);
         }
@@ -100,8 +118,14 @@ fn main() {
                 rs.iter()
                     .map(|r| {
                         (
-                            r.get("ID").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
-                            r.get("NodeChat").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
+                            r.get("ID")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
+                            r.get("NodeChat")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
                         )
                     })
                     .collect()
@@ -114,8 +138,14 @@ fn main() {
                 rs.iter()
                     .map(|r| {
                         (
-                            r.get("ID").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
-                            r.get("NodeDoor").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
+                            r.get("ID")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
+                            r.get("NodeDoor")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("")
+                                .to_string(),
                         )
                     })
                     .collect()
@@ -152,7 +182,10 @@ fn main() {
             "reachable_from_home_floor1": home_reachable,
             "note": "Graph-carried edges only. MainCity has no outgoing graph edges: city exits run through the city-place UI (config-side, see the S3 world data adjacency). Three Out entrances name door graphs absent from the population (unresolved_entrances).",
         });
-        if let Err(e) = std::fs::write(&world_edges_path, serde_json::to_string_pretty(&payload).unwrap()) {
+        if let Err(e) = std::fs::write(
+            &world_edges_path,
+            serde_json::to_string_pretty(&payload).unwrap(),
+        ) {
             eprintln!("write {world_edges_path}: {e}");
             std::process::exit(1);
         }

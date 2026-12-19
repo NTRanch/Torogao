@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use torogao_hypnosis_core::cm::Tables;
-use torogao_hypnosis_core::replay::{replay, BATTERY_SCRIPT};
+use torogao_hypnosis_core::replay::{BATTERY_SCRIPT, replay};
 
 fn conf_dir() -> PathBuf {
     if let Ok(d) = std::env::var("HYPNOSIS_CONF_DIR") {
@@ -36,8 +36,8 @@ fn load_tables() -> Result<Tables, String> {
         "ConfGameDefaultData",
     ] {
         let path = dir.join(format!("{name}.json"));
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("read {}: {e}", path.display()))?;
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
         texts.insert(name.to_string(), text);
     }
     Tables::from_texts(&texts).map_err(|e| e.to_string())

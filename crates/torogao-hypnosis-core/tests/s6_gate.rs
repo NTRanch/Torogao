@@ -60,13 +60,27 @@ fn thirteen_sound_lists_defined() {
     let b = bank();
     assert_eq!(b.sound_list_ids().count(), 13);
     for id in [
-        "SXSound1", "SXSound2", "SXSound3", "SXSound4", "SXSound5", "SoundSigh1", "SoundSigh2",
-        "SoundSigh3", "SoundSigh4", "SoundSigh5", "SoundSigh6", "SoundSigh7", "SoundSigh8",
+        "SXSound1",
+        "SXSound2",
+        "SXSound3",
+        "SXSound4",
+        "SXSound5",
+        "SoundSigh1",
+        "SoundSigh2",
+        "SoundSigh3",
+        "SoundSigh4",
+        "SoundSigh5",
+        "SoundSigh6",
+        "SoundSigh7",
+        "SoundSigh8",
     ] {
         assert!(b.sound_list(id).is_ok(), "list {id} defined");
     }
     // SoundSigh4 is identical to SoundSigh3 in the source artefact.
-    assert_eq!(b.sound_list("SoundSigh3").unwrap(), b.sound_list("SoundSigh4").unwrap());
+    assert_eq!(
+        b.sound_list("SoundSigh3").unwrap(),
+        b.sound_list("SoundSigh4").unwrap()
+    );
 }
 
 #[test]
@@ -74,8 +88,17 @@ fn sound_lists_resolve_or_dead_members_are_named() {
     let b = bank();
     // Eleven lists fully resolve to banked clips.
     for id in [
-        "SXSound3", "SXSound4", "SXSound5", "SoundSigh1", "SoundSigh2", "SoundSigh3",
-        "SoundSigh4", "SoundSigh5", "SoundSigh6", "SoundSigh7", "SoundSigh8",
+        "SXSound3",
+        "SXSound4",
+        "SXSound5",
+        "SoundSigh1",
+        "SoundSigh2",
+        "SoundSigh3",
+        "SoundSigh4",
+        "SoundSigh5",
+        "SoundSigh6",
+        "SoundSigh7",
+        "SoundSigh8",
     ] {
         let clips = b
             .resolve_sound_list(id)
@@ -149,7 +172,11 @@ fn tl_nv_fang_dong_idle_is_a_sound_bed_not_a_clip() {
         .collect();
     assert_eq!(
         cues,
-        [("B1", 0.0, 1.9331), ("B2", 2.1167, 2.184), ("BA2", 4.3006, 2.3093)]
+        [
+            ("B1", 0.0, 1.9331),
+            ("B2", 2.1167, 2.184),
+            ("BA2", 4.3006, 2.3093)
+        ]
     );
     for c in &bed.cues {
         assert!(b.clip(&c.clip).is_ok(), "bed cue {} banked", c.clip);
@@ -174,27 +201,43 @@ fn dead_references_are_eleven_named_with_citations() {
     let names: Vec<&str> = b.dead_references().map(|d| d.name.as_str()).collect();
     assert_eq!(names.len(), 11);
     for n in [
-        "SS1", "SS2", "SS3", "SS4", "SS5", "SS6", "SS7", "potionui", "Soundshoot_fireball",
-        "Soundmagic_light", "SoundUseSkillXixueAxe",
+        "SS1",
+        "SS2",
+        "SS3",
+        "SS4",
+        "SS5",
+        "SS6",
+        "SS7",
+        "potionui",
+        "Soundshoot_fireball",
+        "Soundmagic_light",
+        "SoundUseSkillXixueAxe",
     ] {
-        let d = b.dead_reference(n).unwrap_or_else(|| panic!("{n} is a dead reference"));
-        assert!(!d.referenced_by.is_empty(), "{n} cites its referencing rows");
+        let d = b
+            .dead_reference(n)
+            .unwrap_or_else(|| panic!("{n} is a dead reference"));
+        assert!(
+            !d.referenced_by.is_empty(),
+            "{n} cites its referencing rows"
+        );
         // A dead reference never resolves as a clip.
         assert_eq!(b.clip(n), Err(ResolveError::UnknownClip(n.to_owned())));
     }
     // Spot-check the citations.
-    assert!(b
-        .dead_reference("SS7")
-        .unwrap()
-        .referenced_by
-        .iter()
-        .any(|r| r.contains("SXSound2")));
-    assert!(b
-        .dead_reference("potionui")
-        .unwrap()
-        .referenced_by
-        .iter()
-        .any(|r| r.contains("ConfItem") && r.contains("33 rows")));
+    assert!(
+        b.dead_reference("SS7")
+            .unwrap()
+            .referenced_by
+            .iter()
+            .any(|r| r.contains("SXSound2"))
+    );
+    assert!(
+        b.dead_reference("potionui")
+            .unwrap()
+            .referenced_by
+            .iter()
+            .any(|r| r.contains("ConfItem") && r.contains("33 rows"))
+    );
     // Soundshoot_fireball: 14 ConfSkill rows split across the
     // FxSound (5) and Fx2Sound (9) fields.
     let fireball_rows: u64 = b
@@ -258,5 +301,10 @@ fn unknown_ids_are_refused_by_name() {
         Err(ResolveError::UnknownSoundBed("NoSuchBed".to_owned()))
     );
     // The refusal names the ID in its message.
-    assert!(b.clip("NoSuchClip").unwrap_err().to_string().contains("NoSuchClip"));
+    assert!(
+        b.clip("NoSuchClip")
+            .unwrap_err()
+            .to_string()
+            .contains("NoSuchClip")
+    );
 }

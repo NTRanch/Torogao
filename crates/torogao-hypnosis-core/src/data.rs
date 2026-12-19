@@ -138,7 +138,7 @@ fn unescape(field: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn parse_rows<'a>(text: &'a str, header: &[&str]) -> Result<Vec<Vec<String>>, String> {
+fn parse_rows(text: &str, header: &[&str]) -> Result<Vec<Vec<String>>, String> {
     let mut lines = text.lines();
     let first = lines.next().ok_or("empty table")?;
     let got: Vec<&str> = first.split('\t').collect();
@@ -159,7 +159,12 @@ fn parse_rows<'a>(text: &'a str, header: &[&str]) -> Result<Vec<Vec<String>>, St
                 header.len()
             ));
         }
-        rows.push(fields.iter().map(|f| unescape(f)).collect::<Result<_, _>>()?);
+        rows.push(
+            fields
+                .iter()
+                .map(|f| unescape(f))
+                .collect::<Result<_, _>>()?,
+        );
     }
     Ok(rows)
 }
@@ -220,8 +225,19 @@ impl DialogueTable {
         let raw = parse_rows(
             text,
             &[
-                "graph", "node_file", "node_pathid", "node_name", "speaker", "char_id", "class",
-                "en_origin", "cn", "en", "jp", "hk", "kr",
+                "graph",
+                "node_file",
+                "node_pathid",
+                "node_name",
+                "speaker",
+                "char_id",
+                "class",
+                "en_origin",
+                "cn",
+                "en",
+                "jp",
+                "hk",
+                "kr",
             ],
         )?;
         let mut cells = Vec::with_capacity(raw.len());
@@ -285,7 +301,10 @@ impl DialogueTable {
 
     /// Cells whose CN source is present (the S5 gate population).
     pub fn source_present_count(&self) -> usize {
-        self.cells.iter().filter(|c| !c.text.cn.trim().is_empty()).count()
+        self.cells
+            .iter()
+            .filter(|c| !c.text.cn.trim().is_empty())
+            .count()
     }
 
     /// Source-present cells carrying EN (the S5 gate numerator).
@@ -309,7 +328,8 @@ mod tests {
 
     #[test]
     fn localization_parses_and_looks_up() {
-        let tsv = "id\tcn\ten\tjp\thk\tkr\torigin\nEvt1\t事件1\tEvent 1\t事件1\t事件1\t\tbuild-added\n";
+        let tsv =
+            "id\tcn\ten\tjp\thk\tkr\torigin\nEvt1\t事件1\tEvent 1\t事件1\t事件1\t\tbuild-added\n";
         let table = LocalizationTable::from_tsv(tsv).unwrap();
         assert_eq!(table.len(), 1);
         assert_eq!(table.get("Evt1", Language::En), Some("Event 1"));

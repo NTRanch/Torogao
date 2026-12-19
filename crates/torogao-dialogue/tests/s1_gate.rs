@@ -7,43 +7,143 @@
 
 use torogao_dialogue::vocabulary::{HOTCALLS, REFUSED_HOTCALLS, spec_for};
 use torogao_dialogue::{
-    AllowAll, DenyAll, DialogueDocument, Edge, Node, NodeKind, OptionChoice, TraceEvent,
-    fnv1a_hex, trace_canonical_json, traverse,
+    AllowAll, DenyAll, DialogueDocument, Edge, Node, NodeKind, OptionChoice, TraceEvent, fnv1a_hex,
+    trace_canonical_json, traverse,
 };
 
 /// The 130 distinct HotCalls of the S1 vocabulary census
 /// (hatch hypnosis-master-build-20261219/S1-VOCABULARY.md §1).
 const CENSUSED_HOTCALLS: &[&str] = &[
-    "BigEnd", "CreatUIFX", "FunActiveCJCamera", "FunAddAniEvent", "FunAddBrokenThing",
-    "FunAddCharInRoom", "FunAddChuiMiandJingDu", "FunAddCMDu", "FunAddExcuteCMEvent",
-    "FunAddExcuteCMSkll", "FunAddGiveRabbitFood", "FunAddItem", "FunAddMoney",
-    "FunAddPoolCharAndGO", "FunAddSencondDayFaceShootData", "FunAddShowNpcEyeMask",
-    "FunAddSleepChar", "FunAddTalkedToday", "FunAddTempEvent", "FunAddTodayMakeMoneyTask",
-    "FunBackToTitle", "FunBrokenShuiGuan", "FunCharAddHappenEvent", "FunCheckSleepXiYuanJieYi",
-    "FunComsueItem", "FunCreatFx", "FunDateGirl", "FunDelRoomCharID", "FunDrugChar",
-    "FunExiSxAnimation", "FunExitSexUI", "FunGetCharCMD", "FunGoToNode", "FunHaveBagItem",
-    "FunHaveBuyCMSkill", "FunHaveCharHappenEvent", "FunHaveCharInRoom", "FunHaveEvent",
-    "FunHaveExcuteCMSkill", "FunHaveExcteCMEvent", "FunHaveGiveRabbitItem", "FunHaveInvestInfo",
-    "FunHaveMoveBarCheck", "FunHavePassTimeTempClearEvent", "FunHaveRoomEvent",
-    "FunHaveSellSxVideo", "FunHaveTodayMakeMoneyTask", "FunHideCameraUI", "FunHideChatUI",
-    "FunHideMainUI", "FunHidePhotoUI", "FunHideShowChar", "FunIntoHouse", "FunIsCharCM",
-    "FunIsCharDruged", "FunIsCharInGuiZi", "FunIsCharSleep", "FunIsGoBroken", "FunIsInHouseID",
-    "FunIsPowerEnough", "FunIsPowerSkill", "FunIsTalkToday", "FunIsSeeInCamera", "FunIsThingBroken", "FunIsUseItem",
-    "FunJustPlaySXAni", "FunNpcPlaySexy", "FunOnlyDateChat", "FunOpenLock", "FunPassTime",
-    "FunPlaySXGYM", "FunPlaySexy", "FunPlaySound", "FunPopTipUp", "FunPopTips", "FunReInsideHouse",
-    "FunRemoveBrokenThing", "FunRemoveRoomEvent", "FunSetCameraPosRotFov",
-    "FunSetCurrentShenSheUseItem", "FunSetEndContinuData", "FunSetWholeCharOffCloth",
-    "FunShowBlackTrans", "FunShowChatFXBG", "FunShowPassWordUI", "FunShowPeepGongYu2UI",
-    "FunShowPopGetNewSkillMsG", "FunShowRedUi", "FunShowTransBalckUI", "FunShowUI",
-    "FunSleepOneDay", "FunStartQianXing", "FunStartQianXingMasterOffice", "FunUnlockCMSkill",
-    "FunUpNpcHgLv", "FunUseBagItem", "GiveAGift", "GiveATaskItem", "GymOutToMainCity",
-    "HaveSxCharInHouse", "InToHeadMasterOfficeRoom", "IntoFloor1Room1", "IntoFloor1Room2",
-    "IntoGongyuFloor1Outside", "IntoGongyuFloor2ZouLang", "IntoHomeFloor1", "IntoHomeFloor2",
-    "IntoHomeFloor3", "IntoMainCity", "IntoXiYuanJieYiRoom", "IsCharBuySXVideo", "MassageChar",
-    "OpenBlackShop", "OpenItemShop", "OptionHaveItem", "OptionTwo", "PlayCGAni", "PullGirlOut",
-    "ReintoRoom", "SellVideo", "SetCam", "ShowEndStroyUI", "ShowHelpUI", "ShowSlashUI",
-    "SkillTraining", "StrengthTraining", "UseIronWire", "UseIronWireToHeadMasterOffice",
-    "WorkInGongDi", "WorkInWC",
+    "BigEnd",
+    "CreatUIFX",
+    "FunActiveCJCamera",
+    "FunAddAniEvent",
+    "FunAddBrokenThing",
+    "FunAddCharInRoom",
+    "FunAddChuiMiandJingDu",
+    "FunAddCMDu",
+    "FunAddExcuteCMEvent",
+    "FunAddExcuteCMSkll",
+    "FunAddGiveRabbitFood",
+    "FunAddItem",
+    "FunAddMoney",
+    "FunAddPoolCharAndGO",
+    "FunAddSencondDayFaceShootData",
+    "FunAddShowNpcEyeMask",
+    "FunAddSleepChar",
+    "FunAddTalkedToday",
+    "FunAddTempEvent",
+    "FunAddTodayMakeMoneyTask",
+    "FunBackToTitle",
+    "FunBrokenShuiGuan",
+    "FunCharAddHappenEvent",
+    "FunCheckSleepXiYuanJieYi",
+    "FunComsueItem",
+    "FunCreatFx",
+    "FunDateGirl",
+    "FunDelRoomCharID",
+    "FunDrugChar",
+    "FunExiSxAnimation",
+    "FunExitSexUI",
+    "FunGetCharCMD",
+    "FunGoToNode",
+    "FunHaveBagItem",
+    "FunHaveBuyCMSkill",
+    "FunHaveCharHappenEvent",
+    "FunHaveCharInRoom",
+    "FunHaveEvent",
+    "FunHaveExcuteCMSkill",
+    "FunHaveExcteCMEvent",
+    "FunHaveGiveRabbitItem",
+    "FunHaveInvestInfo",
+    "FunHaveMoveBarCheck",
+    "FunHavePassTimeTempClearEvent",
+    "FunHaveRoomEvent",
+    "FunHaveSellSxVideo",
+    "FunHaveTodayMakeMoneyTask",
+    "FunHideCameraUI",
+    "FunHideChatUI",
+    "FunHideMainUI",
+    "FunHidePhotoUI",
+    "FunHideShowChar",
+    "FunIntoHouse",
+    "FunIsCharCM",
+    "FunIsCharDruged",
+    "FunIsCharInGuiZi",
+    "FunIsCharSleep",
+    "FunIsGoBroken",
+    "FunIsInHouseID",
+    "FunIsPowerEnough",
+    "FunIsPowerSkill",
+    "FunIsTalkToday",
+    "FunIsSeeInCamera",
+    "FunIsThingBroken",
+    "FunIsUseItem",
+    "FunJustPlaySXAni",
+    "FunNpcPlaySexy",
+    "FunOnlyDateChat",
+    "FunOpenLock",
+    "FunPassTime",
+    "FunPlaySXGYM",
+    "FunPlaySexy",
+    "FunPlaySound",
+    "FunPopTipUp",
+    "FunPopTips",
+    "FunReInsideHouse",
+    "FunRemoveBrokenThing",
+    "FunRemoveRoomEvent",
+    "FunSetCameraPosRotFov",
+    "FunSetCurrentShenSheUseItem",
+    "FunSetEndContinuData",
+    "FunSetWholeCharOffCloth",
+    "FunShowBlackTrans",
+    "FunShowChatFXBG",
+    "FunShowPassWordUI",
+    "FunShowPeepGongYu2UI",
+    "FunShowPopGetNewSkillMsG",
+    "FunShowRedUi",
+    "FunShowTransBalckUI",
+    "FunShowUI",
+    "FunSleepOneDay",
+    "FunStartQianXing",
+    "FunStartQianXingMasterOffice",
+    "FunUnlockCMSkill",
+    "FunUpNpcHgLv",
+    "FunUseBagItem",
+    "GiveAGift",
+    "GiveATaskItem",
+    "GymOutToMainCity",
+    "HaveSxCharInHouse",
+    "InToHeadMasterOfficeRoom",
+    "IntoFloor1Room1",
+    "IntoFloor1Room2",
+    "IntoGongyuFloor1Outside",
+    "IntoGongyuFloor2ZouLang",
+    "IntoHomeFloor1",
+    "IntoHomeFloor2",
+    "IntoHomeFloor3",
+    "IntoMainCity",
+    "IntoXiYuanJieYiRoom",
+    "IsCharBuySXVideo",
+    "MassageChar",
+    "OpenBlackShop",
+    "OpenItemShop",
+    "OptionHaveItem",
+    "OptionTwo",
+    "PlayCGAni",
+    "PullGirlOut",
+    "ReintoRoom",
+    "SellVideo",
+    "SetCam",
+    "ShowEndStroyUI",
+    "ShowHelpUI",
+    "ShowSlashUI",
+    "SkillTraining",
+    "StrengthTraining",
+    "UseIronWire",
+    "UseIronWireToHeadMasterOffice",
+    "WorkInGongDi",
+    "WorkInWC",
 ];
 
 #[test]
@@ -106,7 +206,14 @@ fn chat_student1_fixture() -> DialogueDocument {
         name: graph.to_string(),
         start: format!("{graph}:1"),
         nodes: vec![
-            node(1, "Start", NodeKind::Flow { flow: "Plain".into(), params: Default::default() }),
+            node(
+                1,
+                "Start",
+                NodeKind::Flow {
+                    flow: "Plain".into(),
+                    params: Default::default(),
+                },
+            ),
             node(
                 2,
                 "选择类型",
@@ -132,9 +239,21 @@ fn chat_student1_fixture() -> DialogueDocument {
             ),
         ],
         edges: vec![
-            Edge { from: format!("{graph}:1"), port: 0, to: format!("{graph}:2") },
-            Edge { from: format!("{graph}:2"), port: 0, to: format!("{graph}:3") },
-            Edge { from: format!("{graph}:2"), port: 1, to: format!("{graph}:3") },
+            Edge {
+                from: format!("{graph}:1"),
+                port: 0,
+                to: format!("{graph}:2"),
+            },
+            Edge {
+                from: format!("{graph}:2"),
+                port: 0,
+                to: format!("{graph}:3"),
+            },
+            Edge {
+                from: format!("{graph}:2"),
+                port: 1,
+                to: format!("{graph}:3"),
+            },
         ],
     }
 }
@@ -163,7 +282,11 @@ fn twin_run_traces_are_byte_identical() {
     assert_eq!(fnv1a_hex(first.as_bytes()), fnv1a_hex(second.as_bytes()));
     // The chosen option is the Train branch (index 1).
     let trace = traverse(&doc, &DenyAll, &[1]);
-    assert!(trace.iter().any(|e| matches!(e, TraceEvent::Option { chosen: 1, .. })));
+    assert!(
+        trace
+            .iter()
+            .any(|e| matches!(e, TraceEvent::Option { chosen: 1, .. }))
+    );
     // Frozen bytes are canonical: a parse/serialize round-trip is identity.
     let bytes = doc.to_canonical_json();
     let parsed = DialogueDocument::from_canonical_json(&bytes).unwrap();
@@ -183,29 +306,54 @@ fn gate_ports_follow_the_nextportid_convention() {
             id: format!("{graph}:9"),
             name: "Option Two".into(),
             kind: NodeKind::Gate {
-                condition: torogao_dialogue::GateCondition::HasItem { item: "IronWire".into() },
+                condition: torogao_dialogue::GateCondition::HasItem {
+                    item: "IronWire".into(),
+                },
             },
         },
         Node {
             id: format!("{graph}:10"),
             name: "yes".into(),
-            kind: NodeKind::Flow { flow: "Plain".into(), params: Default::default() },
+            kind: NodeKind::Flow {
+                flow: "Plain".into(),
+                params: Default::default(),
+            },
         },
         Node {
             id: format!("{graph}:11"),
             name: "no".into(),
-            kind: NodeKind::Flow { flow: "Plain".into(), params: Default::default() },
+            kind: NodeKind::Flow {
+                flow: "Plain".into(),
+                params: Default::default(),
+            },
         },
     ];
     doc.edges = vec![
-        Edge { from: format!("{graph}:9"), port: 0, to: format!("{graph}:10") },
-        Edge { from: format!("{graph}:9"), port: -1, to: format!("{graph}:11") },
+        Edge {
+            from: format!("{graph}:9"),
+            port: 0,
+            to: format!("{graph}:10"),
+        },
+        Edge {
+            from: format!("{graph}:9"),
+            port: -1,
+            to: format!("{graph}:11"),
+        },
     ];
     let yes = traverse(&doc, &AllowAll, &[]);
     let no = traverse(&doc, &DenyAll, &[]);
-    assert!(yes.iter().any(|e| matches!(e, TraceEvent::Flow { flow, .. } if flow == "Plain")));
+    assert!(
+        yes.iter()
+            .any(|e| matches!(e, TraceEvent::Flow { flow, .. } if flow == "Plain"))
+    );
     let yes_end = format!("{graph}:10");
     let no_end = format!("{graph}:11");
-    assert!(yes.iter().any(|e| matches!(e, TraceEvent::End { node } if node == &yes_end)));
-    assert!(no.iter().any(|e| matches!(e, TraceEvent::End { node } if node == &no_end)));
+    assert!(
+        yes.iter()
+            .any(|e| matches!(e, TraceEvent::End { node } if node == &yes_end))
+    );
+    assert!(
+        no.iter()
+            .any(|e| matches!(e, TraceEvent::End { node } if node == &no_end))
+    );
 }

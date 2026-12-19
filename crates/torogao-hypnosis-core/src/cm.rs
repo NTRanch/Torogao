@@ -138,8 +138,7 @@ impl std::error::Error for TableError {}
 
 fn parse_rows(text: &str) -> Result<Vec<serde_json::Value>, TableError> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let v: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| TableError(e.to_string()))?;
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| TableError(e.to_string()))?;
     v.as_array()
         .cloned()
         .ok_or_else(|| TableError("top level is not a JSON array".into()))

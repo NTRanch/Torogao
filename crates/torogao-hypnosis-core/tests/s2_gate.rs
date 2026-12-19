@@ -12,13 +12,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use torogao_hypnosis_core::cm::{
-    cm_gate, completion_count, is_char_cm, mary_row, sleep_sx_allowed, CharState, Tables,
+    CharState, Tables, cm_gate, completion_count, is_char_cm, mary_row, sleep_sx_allowed,
 };
 use torogao_hypnosis_core::economy::{CmdError, Command, Engine, GameState, STAMINA_MAX};
-use torogao_hypnosis_core::replay::{replay, BATTERY_SCRIPT};
+use torogao_hypnosis_core::replay::{BATTERY_SCRIPT, replay};
 use torogao_hypnosis_core::save::{
-    canonical, envelope, load_base_config, load_slot, save_base_config, save_slot,
-    save_slot_interrupted, state_checksum, unenvelope, BaseConfig, LoadSource, SaveOptions,
+    BaseConfig, LoadSource, SaveOptions, canonical, envelope, load_base_config, load_slot,
+    save_base_config, save_slot, save_slot_interrupted, state_checksum, unenvelope,
 };
 
 fn tables() -> Tables {
@@ -307,8 +307,16 @@ fn s2_cm_10() {
 fn s2_yd_01() {
     let t = tables();
     assert_eq!(t.sx_need_yd.len(), 6);
-    assert!(t.sx_need_yd.iter().all(|(id, yd)| id == "Sx1Lucy" && *yd == 2));
-    assert_eq!(t.sx_yd_requirement("Sx1Lucy"), None, "dead config: no consumer");
+    assert!(
+        t.sx_need_yd
+            .iter()
+            .all(|(id, yd)| id == "Sx1Lucy" && *yd == 2)
+    );
+    assert_eq!(
+        t.sx_yd_requirement("Sx1Lucy"),
+        None,
+        "dead config: no consumer"
+    );
 }
 
 /// RECOVERED (replaces the spec's Sx1Lucy gate): the code-side YD
@@ -533,7 +541,11 @@ fn s2_ec_07() {
 #[test]
 fn s2_ec_08() {
     let t = tables();
-    assert!(t.shop_item.iter().all(|r| r.add_girl_yd_increase_speed == 0));
+    assert!(
+        t.shop_item
+            .iter()
+            .all(|r| r.add_girl_yd_increase_speed == 0)
+    );
     let mut e = engine(&t);
     e.execute(
         &Command::Massage {
@@ -590,14 +602,15 @@ fn s2_ec_12() {
     assert_eq!(state_checksum(&e.state), before);
     // Massage at 20 stamina: no YD/HGDu effect lands either.
     e.state.stamina = 20;
-    assert!(e
-        .execute(
+    assert!(
+        e.execute(
             &Command::Massage {
                 char: "BossGirl".into()
             },
             &t
         )
-        .is_err());
+        .is_err()
+    );
     assert_eq!(e.state.char("BossGirl").unwrap().yd_exp, 0);
     assert_eq!(e.state.char("BossGirl").unwrap().hgdu, 0);
 }
@@ -686,7 +699,11 @@ fn s2_ec_17() {
     ];
     for (skill, price, qimidu) in rows {
         let row = t.skill_cost_row(skill).unwrap();
-        assert_eq!((row.price, row.qimidu), (price, qimidu), "{skill} table row");
+        assert_eq!(
+            (row.price, row.qimidu),
+            (price, qimidu),
+            "{skill} table row"
+        );
         let mut e = engine(&t);
         e.state.money = price;
         e.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
@@ -699,20 +716,28 @@ fn s2_ec_17() {
         )
         .unwrap();
         assert_eq!(e.state.money, 0, "{skill} exact debit");
-        assert!(e.state.char("TeacherMary").unwrap().cm_skills.iter().any(|s| s == skill));
+        assert!(
+            e.state
+                .char("TeacherMary")
+                .unwrap()
+                .cm_skills
+                .iter()
+                .any(|s| s == skill)
+        );
         // Price − 1 refuses whole.
         let mut e2 = engine(&t);
         e2.state.money = price - 1;
         e2.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
-        assert!(e2
-            .execute(
+        assert!(
+            e2.execute(
                 &Command::BuyCmSkill {
                     char: "TeacherMary".into(),
                     skill: skill.into()
                 },
                 &t
             )
-            .is_err());
+            .is_err()
+        );
         assert_eq!(e2.state.money, price - 1);
         // QiMiDu below the row's value refuses too (the pair is the gate).
         let mut e3 = engine(&t);
@@ -744,7 +769,11 @@ fn s2_ec_18() {
     ];
     for (skill, price, qimidu) in rows {
         let row = t.skill_cost_row(skill).unwrap();
-        assert_eq!((row.price, row.qimidu), (price, qimidu), "{skill} table row");
+        assert_eq!(
+            (row.price, row.qimidu),
+            (price, qimidu),
+            "{skill} table row"
+        );
         let mut e = engine(&t);
         e.state.money = price;
         e.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
@@ -760,15 +789,16 @@ fn s2_ec_18() {
         let mut e2 = engine(&t);
         e2.state.money = price - 1;
         e2.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
-        assert!(e2
-            .execute(
+        assert!(
+            e2.execute(
                 &Command::BuyCmSkill {
                     char: "TeacherMary".into(),
                     skill: skill.into()
                 },
                 &t
             )
-            .is_err());
+            .is_err()
+        );
     }
 }
 
@@ -784,7 +814,11 @@ fn s2_ec_19() {
     ];
     for (skill, price, qimidu) in rows {
         let row = t.skill_cost_row(skill).unwrap();
-        assert_eq!((row.price, row.qimidu), (price, qimidu), "{skill} table row");
+        assert_eq!(
+            (row.price, row.qimidu),
+            (price, qimidu),
+            "{skill} table row"
+        );
         let mut e = engine(&t);
         e.state.money = price;
         e.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
@@ -800,15 +834,16 @@ fn s2_ec_19() {
         let mut e2 = engine(&t);
         e2.state.money = price - 1;
         e2.state.chars.get_mut("TeacherMary").unwrap().qimidu = qimidu;
-        assert!(e2
-            .execute(
+        assert!(
+            e2.execute(
                 &Command::BuyCmSkill {
                     char: "TeacherMary".into(),
                     skill: skill.into()
                 },
                 &t
             )
-            .is_err());
+            .is_err()
+        );
     }
 }
 
@@ -890,7 +925,12 @@ fn s2_ec_20() {
         )
         .unwrap();
     }
-    assert!(e.state.btn_owned.iter().any(|s| s == "SkillAddRecoverSpeed"));
+    assert!(
+        e.state
+            .btn_owned
+            .iter()
+            .any(|s| s == "SkillAddRecoverSpeed")
+    );
 }
 
 /// CENSUSED: every CanUp:false row refuses upgrades at any balance.
@@ -1194,9 +1234,7 @@ fn s2_ar_03() {
         add_girl_yd_increase_speed: 5,
     });
     let mut e = engine(&t);
-    e.state
-        .inventory
-        .insert("TestYDItem".to_string(), 1);
+    e.state.inventory.insert("TestYDItem".to_string(), 1);
     e.execute(
         &Command::Massage {
             char: "RenQiGirl".into(),
@@ -1256,7 +1294,11 @@ fn s2_ar_04() {
         )
         .unwrap();
     }
-    assert_eq!(e.state.char("BossGirl").unwrap().hgdu, 100, "monotonic to clamp");
+    assert_eq!(
+        e.state.char("BossGirl").unwrap().hgdu,
+        100,
+        "monotonic to clamp"
+    );
     // Unknown char: recovered no-op, not an error.
     e.execute(
         &Command::AddHgDu {
@@ -1274,7 +1316,10 @@ fn s2_ar_04() {
 fn s2_ar_05() {
     let t = tables();
     let s = GameState::new_game(&t, 1);
-    assert_eq!(s.char("BossGirl").unwrap().cm_skills, vec!["AddBossYuWang1"]);
+    assert_eq!(
+        s.char("BossGirl").unwrap().cm_skills,
+        vec!["AddBossYuWang1"]
+    );
     assert_eq!(s.char("NvFangDongGirl").unwrap().cm_skills, vec!["PosKJ"]);
     assert_eq!(s.char("RenQiGirl").unwrap().cm_skills, vec!["SXRenQi1"]);
 }
@@ -1403,7 +1448,13 @@ fn s2_sv_04() {
     let t = tables();
     let dir = tmpdir("sv04");
     let mut e = engine(&t);
-    e.execute(&Command::SetRoom { room: "RoomShop".into() }, &t).unwrap();
+    e.execute(
+        &Command::SetRoom {
+            room: "RoomShop".into(),
+        },
+        &t,
+    )
+    .unwrap();
     e.execute(&Command::BattleRoll { bound: 1000 }, &t).unwrap();
     save_slot(&dir, "1", &e.state, SaveOptions::default()).unwrap();
     // Continue without load.
@@ -1431,11 +1482,17 @@ fn s2_sv_05() {
     cfg.language = "ja".into();
     cfg.music_volume = 10;
     save_base_config(&dir, &cfg).unwrap();
-    assert_eq!(std::fs::read(dir.join("slot-1.hmsave")).unwrap(), slot_bytes);
+    assert_eq!(
+        std::fs::read(dir.join("slot-1.hmsave")).unwrap(),
+        slot_bytes
+    );
     assert_eq!(load_base_config(&dir).unwrap().language, "ja");
     let cfg_bytes = std::fs::read(dir.join("base-config.hmconf")).unwrap();
     save_slot(&dir, "1", &s, SaveOptions::default()).unwrap();
-    assert_eq!(std::fs::read(dir.join("base-config.hmconf")).unwrap(), cfg_bytes);
+    assert_eq!(
+        std::fs::read(dir.join("base-config.hmconf")).unwrap(),
+        cfg_bytes
+    );
 }
 
 /// AUTHORED-Q1: an interrupted (tmp-phase) write leaves the
@@ -1468,7 +1525,10 @@ fn s2_sv_07() {
     }
     for name in ["slot-1.hmsave", "slot-1.hmsave.bak1", "slot-1.hmsave.bak2"] {
         let text = std::fs::read_to_string(dir.join(name)).unwrap();
-        assert!(unenvelope(&text).is_ok(), "{name} carries a valid checksum tag");
+        assert!(
+            unenvelope(&text).is_ok(),
+            "{name} carries a valid checksum tag"
+        );
     }
 }
 
@@ -1491,8 +1551,15 @@ fn s2_sv_08() {
             corrupt_write_for_test: true,
         },
     );
-    assert!(res.is_err(), "save must report failure, not keep a bad primary");
-    assert_eq!(load_slot(&dir, "1").unwrap().state, s, "last good state intact");
+    assert!(
+        res.is_err(),
+        "save must report failure, not keep a bad primary"
+    );
+    assert_eq!(
+        load_slot(&dir, "1").unwrap().state,
+        s,
+        "last good state intact"
+    );
 }
 
 /// AUTHORED-Q1 headline: corrupted primary recovers the saved
@@ -1608,7 +1675,12 @@ fn s2_sv_13() {
         ch.has_char_data = true;
     }
     for row in t.skill_cost.clone() {
-        maxed.chars.get_mut("TeacherMary").unwrap().cm_skills.push(row.id);
+        maxed
+            .chars
+            .get_mut("TeacherMary")
+            .unwrap()
+            .cm_skills
+            .push(row.id);
     }
     save_slot(&dir, "b", &maxed, SaveOptions::default()).unwrap();
     assert_eq!(load_slot(&dir, "b").unwrap().state, maxed);
@@ -1634,7 +1706,10 @@ fn s2_sv_14() {
     s.btn_owned.clear();
     let expected = "day=1\nhour=0\nmoney=50000\nstamina=100\ncampaign_ended=0\nend_graph=\nroom=RoomHome\nrng_state=0\ntemp_events_cleared=0\nbtn_owned=\nkeywords=\n";
     assert_eq!(canonical(&s), expected);
-    assert_eq!(state_checksum(&s), torogao_hypnosis_core::save::checksum(expected));
+    assert_eq!(
+        state_checksum(&s),
+        torogao_hypnosis_core::save::checksum(expected)
+    );
 }
 
 /// AUTHORED-Q1 (estate form): slot isolation — saving over slot B

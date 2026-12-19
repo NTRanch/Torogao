@@ -72,24 +72,36 @@ pub enum TraceEvent {
     },
     /// The walk reached a node with no outgoing edge for the
     /// branch it took.
-    End { node: String },
+    End {
+        node: String,
+    },
     /// The walk hit `MAX_STEPS` (a cycle in the frozen graph).
-    Truncated { node: String },
+    Truncated {
+        node: String,
+    },
 }
 
 /// Walk `doc` deterministically. `choices` supplies option indices
 /// in the order options are met; when it runs out, index 0 is used.
-pub fn traverse(doc: &DialogueDocument, oracle: &dyn GateOracle, choices: &[usize]) -> Vec<TraceEvent> {
+pub fn traverse(
+    doc: &DialogueDocument,
+    oracle: &dyn GateOracle,
+    choices: &[usize],
+) -> Vec<TraceEvent> {
     let mut trace = Vec::new();
     let mut choices = choices.iter();
     let mut current: &str = &doc.start;
     for _ in 0..MAX_STEPS {
         let Some(node) = doc.node(current) else {
-            trace.push(TraceEvent::End { node: current.to_string() });
+            trace.push(TraceEvent::End {
+                node: current.to_string(),
+            });
             return trace;
         };
         let next: Option<&str> = match &node.kind {
-            NodeKind::Say { speaker, text_key, .. } => {
+            NodeKind::Say {
+                speaker, text_key, ..
+            } => {
                 trace.push(TraceEvent::Say {
                     node: node.id.clone(),
                     speaker: speaker.clone(),
@@ -98,7 +110,11 @@ pub fn traverse(doc: &DialogueDocument, oracle: &dyn GateOracle, choices: &[usiz
                 doc.first_edge_target(&node.id)
             }
             NodeKind::Option { options } => {
-                let chosen = choices.next().copied().unwrap_or(0).min(options.len().saturating_sub(1));
+                let chosen = choices
+                    .next()
+                    .copied()
+                    .unwrap_or(0)
+                    .min(options.len().saturating_sub(1));
                 trace.push(TraceEvent::Option {
                     node: node.id.clone(),
                     labels: options.iter().map(|o| o.label_key.clone()).collect(),
@@ -143,12 +159,16 @@ pub fn traverse(doc: &DialogueDocument, oracle: &dyn GateOracle, choices: &[usiz
         match next {
             Some(target) => current = target,
             None => {
-                trace.push(TraceEvent::End { node: node.id.clone() });
+                trace.push(TraceEvent::End {
+                    node: node.id.clone(),
+                });
                 return trace;
             }
         }
     }
-    trace.push(TraceEvent::Truncated { node: current.to_string() });
+    trace.push(TraceEvent::Truncated {
+        node: current.to_string(),
+    });
     trace
 }
 
