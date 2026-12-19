@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod import;
+
 pub use torogao_hypnosis_core as core;
 
 pub use torogao_hypnosis_core::SHELL_LINE;

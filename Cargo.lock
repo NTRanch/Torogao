@@ -10267,6 +10267,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-dialogue"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "torogao-edit-broker"
 version = "0.6.0"
 dependencies = [
@@ -10396,6 +10404,9 @@ dependencies = [
 name = "torogao-hypnosis"
 version = "0.6.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "torogao-dialogue",
  "torogao-hypnosis-core",
 ]
 
@@ -10404,6 +10415,7 @@ name = "torogao-hypnosis-core"
 version = "0.6.0"
 dependencies = [
  "serde_json",
+ "torogao-dialogue",
  "torogao-scene-spec",
 ]
 

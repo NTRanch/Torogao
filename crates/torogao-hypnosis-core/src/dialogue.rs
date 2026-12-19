@@ -1,8 +1,11 @@
 //! Dialogue-graph system (S1).
 //!
-//! S0 skeleton: the module exists so the shell builds and the
-//! stage that owns this system has its named home. No behaviour
-//! is implemented at S0.
-//!
-//! The node-graph dialogue interpreter and its closed effect
-//! vocabulary live here from S1.
+//! The estate dialogue surface — frozen document format, closed
+//! effect/gate vocabulary, deterministic interpreter — lives in
+//! the torogao-general `torogao-dialogue` crate (G1) and is
+//! re-exported here so the title core addresses it under one name.
+//! Title-specific state (the gate oracle over CM/economy state)
+//! lands with S2.
+
+pub use torogao_dialogue as surface;
+pub use torogao_dialogue::{DialogueDocument, Effect, GateCondition, NodeKind};

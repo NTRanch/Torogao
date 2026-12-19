@@ -38,6 +38,7 @@ members = [
     "crates/torogao-maji-iki",
     "crates/torogao-hypnosis-core",
     "crates/torogao-hypnosis",
+    "crates/torogao-dialogue",
     "crates/torogao-meshfit",
     "crates/torogao-model",
     "crates/torogao-mobile-core",
