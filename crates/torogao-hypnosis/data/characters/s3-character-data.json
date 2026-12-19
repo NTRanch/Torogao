@@ -1,0 +1,3639 @@
+{
+ "generated": "2026-12-19 S3 prep lane (read-only reconciliation)",
+ "reconciliation": [
+  {
+   "table": "ConfNPC",
+   "artefact_rows": 21,
+   "distinct_ids": 21,
+   "duplicate_ids": [],
+   "census_count": 21,
+   "census_source": "CENSUS A3 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfCloth",
+   "artefact_rows": 41,
+   "distinct_ids": 40,
+   "duplicate_ids": [
+    "ClothC10028"
+   ],
+   "census_count": 41,
+   "census_source": "CENSUS A3 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfFace",
+   "artefact_rows": 26,
+   "distinct_ids": 26,
+   "duplicate_ids": [],
+   "census_count": 26,
+   "census_source": "CENSUS A3 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfHair",
+   "artefact_rows": 32,
+   "distinct_ids": 32,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfShoes",
+   "artefact_rows": 4,
+   "distinct_ids": 4,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfNeiYi",
+   "artefact_rows": 12,
+   "distinct_ids": null,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfEar",
+   "artefact_rows": 7,
+   "distinct_ids": 7,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfBodyHuman",
+   "artefact_rows": 9,
+   "distinct_ids": null,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfBodyElf",
+   "artefact_rows": 7,
+   "distinct_ids": null,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfBodyOrc",
+   "artefact_rows": 5,
+   "distinct_ids": null,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfBaseBodyBone",
+   "artefact_rows": 1,
+   "distinct_ids": null,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfBody",
+   "artefact_rows": 1,
+   "distinct_ids": 1,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfRoom",
+   "artefact_rows": 22,
+   "distinct_ids": 22,
+   "duplicate_ids": [],
+   "census_count": 22,
+   "census_source": "CENSUS A6 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfCity",
+   "artefact_rows": 21,
+   "distinct_ids": 21,
+   "duplicate_ids": [],
+   "census_count": 21,
+   "census_source": "CENSUS A6 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfDoor",
+   "artefact_rows": 7,
+   "distinct_ids": 7,
+   "duplicate_ids": [],
+   "census_count": 7,
+   "census_source": "CENSUS A6 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfDoorEntrance",
+   "artefact_rows": 22,
+   "distinct_ids": 22,
+   "duplicate_ids": [],
+   "census_count": 22,
+   "census_source": "CENSUS A6 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfPlace",
+   "artefact_rows": 5,
+   "distinct_ids": 5,
+   "duplicate_ids": [],
+   "census_count": 5,
+   "census_source": "CENSUS A6 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfAchievement",
+   "artefact_rows": 24,
+   "distinct_ids": 24,
+   "duplicate_ids": [],
+   "census_count": 24,
+   "census_source": "CENSUS A13 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfTask",
+   "artefact_rows": 1,
+   "distinct_ids": 1,
+   "duplicate_ids": [],
+   "census_count": null,
+   "census_source": null,
+   "verdict": "NO CENSUS COUNT"
+  },
+  {
+   "table": "ConfCharLike",
+   "artefact_rows": 4,
+   "distinct_ids": 4,
+   "duplicate_ids": [],
+   "census_count": 4,
+   "census_source": "CENSUS A13",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfChatKeyWord",
+   "artefact_rows": 16,
+   "distinct_ids": 16,
+   "duplicate_ids": [],
+   "census_count": 16,
+   "census_source": "CENSUS A13 / task brief",
+   "verdict": "AGREE"
+  },
+  {
+   "table": "ConfNPCEvent",
+   "artefact_rows": 17,
+   "distinct_ids": 17,
+   "duplicate_ids": [],
+   "census_count": 17,
+   "census_source": "CENSUS X5 (17-ID roster)",
+   "verdict": "AGREE"
+  }
+ ],
+ "wardrobe_id_sets": {
+  "Cloth": [
+   "ClothC10002",
+   "ClothC10004",
+   "ClothC10005",
+   "ClothC10011",
+   "ClothC10012",
+   "ClothC10013",
+   "ClothC10014",
+   "ClothC10015",
+   "ClothC10016",
+   "ClothC10017",
+   "ClothC10018",
+   "ClothC10019",
+   "ClothC10020",
+   "ClothC10021",
+   "ClothC10022",
+   "ClothC10023",
+   "ClothC10024",
+   "ClothC10025",
+   "ClothC10026",
+   "ClothC10027",
+   "ClothC10028",
+   "ClothC10029",
+   "ClothC10030",
+   "ClothKunChongWoman",
+   "ClothM10030",
+   "ClothMary",
+   "ClothSister",
+   "NY1001",
+   "NY1002",
+   "NY1003",
+   "NY1004",
+   "NY1005",
+   "NY1006",
+   "NY1007",
+   "NY1008",
+   "NY1009",
+   "NY1010",
+   "NY1011",
+   "NY1012",
+   "NY1013"
+  ],
+  "Face": [
+   "Angry1",
+   "FaceAngery01",
+   "FaceCloseEyes",
+   "FaceFun",
+   "FaceHappy",
+   "FaceHappyMoutOpen",
+   "FaceReset",
+   "FaceS1",
+   "FaceS2",
+   "FaceS3",
+   "FaceS4",
+   "FaceS5",
+   "FaceS6",
+   "FaceS7",
+   "FaceS8",
+   "FaceScale",
+   "FaceScale2",
+   "FaceShy",
+   "FaceSorrow",
+   "FaceSurprised",
+   "FaceSxFun",
+   "FaceUnHappy",
+   "JianXiao",
+   "SexyFace1",
+   "SexyFace2",
+   "Smile1"
+  ],
+  "Hair": [
+   "Hari10001",
+   "Hari10002",
+   "Hari10003",
+   "Hari10004",
+   "Hari10005",
+   "Hari10006",
+   "Hari10007",
+   "Hari10008",
+   "Hari10009",
+   "Hari10010",
+   "Hari10011",
+   "Hari10012",
+   "Hari10013",
+   "Hari10014",
+   "Hari10015",
+   "Hari10016",
+   "Hari10017",
+   "Hari10018",
+   "Hari10019",
+   "Hari10020",
+   "Hari10021",
+   "Hari10022",
+   "Hari10023",
+   "Hari10024",
+   "Hari10025",
+   "Hari10026",
+   "Hari10027",
+   "Hari10028",
+   "Hari10029",
+   "Hari10030",
+   "Hari10031",
+   "Hari10032"
+  ],
+  "Shoes": [
+   "Shoe10001",
+   "Shoe10002",
+   "Shoe10003",
+   "Shoe10004"
+  ],
+  "Ear": [
+   "Ear10001",
+   "Ear10002",
+   "Ear10003",
+   "Ear10004",
+   "Ear10005",
+   "Ear10006",
+   "Ear10007"
+  ],
+  "NeiYi_values": [
+   "NY1001",
+   "NY1002",
+   "NY1003",
+   "NY1004",
+   "NY1005",
+   "NY1006",
+   "NY1007",
+   "NY1008",
+   "NY1009",
+   "NY1010",
+   "NY1011",
+   "NY1012"
+  ],
+  "Body_values": [
+   "BaseBone",
+   "BodyE10001",
+   "BodyE10002",
+   "BodyE10003",
+   "BodyE10004",
+   "BodyE10005",
+   "BodyE10006",
+   "BodyE10007",
+   "BodyEItemGirl",
+   "BodyH10001",
+   "BodyH10002",
+   "BodyH10003",
+   "BodyH10004",
+   "BodyH10005",
+   "BodyH10006",
+   "BodyH10007",
+   "BodyH10008",
+   "BodyH10009",
+   "BodyO10001",
+   "BodyO10002",
+   "BodyO10003",
+   "BodyO10004",
+   "BodyO10005"
+  ]
+ },
+ "npc_rows": [
+  {
+   "ID": "None",
+   "Body": "None",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:0:0",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:0:0",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#00ECFF",
+   "EarOffset": "0:0:0",
+   "GlassesOffset": "0:0:0",
+   "ShowGlassesOffset": "0:0:0",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatGYMGirl",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "None",
+   "ControllerBattle": "None",
+   "ControllerCharShow": "None",
+   "MenuShowFace": "None",
+   "IdleBQ": "FaceHappyMoutOpen",
+   "MaxCMDu": 80,
+   "MaxHGDu": 10,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "None",
+   "AllID": "None",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "BossGirl",
+   "Body": "Body1024",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10030",
+   "ClothKuZi": "None",
+   "Hair": "Hair10049",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "Shoe10004",
+   "Ear": "None",
+   "Glass": "Glass1001",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01303:0.00495",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01303:0.00495",
+   "IsWholeCharHairOffset": "0:-0.01274:0.00557",
+   "IsWholeCharHairRot": "337.2993:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01218417:0.007038894",
+   "ShowGlassesOffset": "0:-0.01218417:0.007038894",
+   "ShowGlassesRot": "331.5528:0.5800165:359.5238",
+   "WhoCharShowGlassesOffset": "0:-0.012952:0.005219",
+   "WhoCharShowGlassesRot": "339.2313:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatBossGirl",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "ChatCMSuccessBossGirl",
+   "IniCMSKill": "AddBossYuWang1",
+   "ControllerSexy": "BossGirlSEX",
+   "ControllerBattle": "BossGirlBattle",
+   "ControllerCharShow": "ShowBossGirl",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 50,
+   "MaxHGDu": 10,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "BossGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "BossGirlWholeNake",
+   "Body": "Body1024",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10030_1",
+   "ClothKuZi": "None",
+   "Hair": "Hair10049",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "Glass1001",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01303:0.00495",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01303:0.00495",
+   "IsWholeCharHairOffset": "0:-0.01274:0.00557",
+   "IsWholeCharHairRot": "337.2993:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01294:0.00502",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:-0.012952:0.005219",
+   "WhoCharShowGlassesRot": "339.2313:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatBossGirl",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "BossGirlSEX",
+   "ControllerBattle": "BossGirlBattle",
+   "ControllerCharShow": "ShowBossGirl",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 50,
+   "MaxHGDu": 10,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "BossGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "BossGirlWhole",
+   "Body": "Body1024",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10030",
+   "ClothKuZi": "None",
+   "Hair": "Hair10049",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "Glass1001",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01303:0.00495",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01303:0.00495",
+   "IsWholeCharHairOffset": "0:-0.01274:0.00557",
+   "IsWholeCharHairRot": "337.2993:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01294:0.00502",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:-0.012952:0.005219",
+   "WhoCharShowGlassesRot": "339.2313:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatBossGirl",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "BossGirlSEX",
+   "ControllerBattle": "BossGirlBattle",
+   "ControllerCharShow": "ShowBossGirl",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 50,
+   "MaxHGDu": 10,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "BossGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "NvFangDongGirl",
+   "Body": "Body1025",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10031",
+   "ClothKuZi": "None",
+   "Hair": "Hair10006",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "Shoe10004",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01283:0.00481",
+   "HairRotOffSet": "351.5923:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01357:0.00201",
+   "IsWholeCharHairOffset": "0:-0.01294:0.00449",
+   "IsWholeCharHairRot": "341.598:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": true,
+   "IsNeiActive": false,
+   "ChatNode": "ChatNvFangDongGirl",
+   "ChatCMStartNode": "ChatCMStartNvFangDongGirl",
+   "ChatCMEndNode": "ChatCMEndtNvFangDongGirl",
+   "ChatCMSuccess": "ChatCMSuccessNVFangDong",
+   "IniCMSKill": "PosKJ",
+   "ControllerSexy": "NvFangDongSEX",
+   "ControllerBattle": "NvFangDOngBattle",
+   "ControllerCharShow": "ShowNvFangDong",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 60,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "NvFangDongGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "NvFangDongGirlHold",
+   "Body": "Body1025",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10031",
+   "ClothKuZi": "None",
+   "Hair": "Hair10006",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "Shoe10004",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01283:0.00481",
+   "HairRotOffSet": "340.5423:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01287:0.00477",
+   "IsWholeCharHairOffset": "0:-0.01294:0.00449",
+   "IsWholeCharHairRot": "341.598:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": true,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "ChatCMStartNvFangDongGirl",
+   "ChatCMEndNode": "ChatCMEndtNvFangDongGirl",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "NvFangDongSEX",
+   "ControllerBattle": "NvFangDOngBattle",
+   "ControllerCharShow": "ShowNvFangDong",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 60,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "NvFangDongGirlHold",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "NvFangDongGirlHoldNake",
+   "Body": "Body1025",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "Hair10006",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01283:0.00481",
+   "HairRotOffSet": "340.5423:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01287:0.00477",
+   "IsWholeCharHairOffset": "0:-0.01294:0.00449",
+   "IsWholeCharHairRot": "341.598:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": true,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "ChatCMStartNvFangDongGirl",
+   "ChatCMEndNode": "ChatCMEndtNvFangDongGirl",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "NvFangDongSEX",
+   "ControllerBattle": "NvFangDOngBattle",
+   "ControllerCharShow": "ShowNvFangDong",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 60,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "NvFangDongGirlHold",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "NvFangDongGirlHoldNakeNOIK",
+   "Body": "Body1028",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "Hair10006",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01283:0.00481",
+   "HairRotOffSet": "340.5423:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01287:0.00477",
+   "IsWholeCharHairOffset": "0:-0.01294:0.00449",
+   "IsWholeCharHairRot": "341.598:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": true,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "ChatCMStartNvFangDongGirl",
+   "ChatCMEndNode": "ChatCMEndtNvFangDongGirl",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "NvFangDongSEX",
+   "ControllerBattle": "NvFangDOngBattle",
+   "ControllerCharShow": "ShowNvFangDong",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 60,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "NvFangDongGirlHold",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "NvFangDongGirlHoldOffKuzi",
+   "Body": "Body1025",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10031OffKuzi",
+   "ClothKuZi": "None",
+   "Hair": "Hair10006",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01283:0.00481",
+   "HairRotOffSet": "340.5423:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0:-0.01287:0.00477",
+   "IsWholeCharHairOffset": "0:-0.01294:0.00449",
+   "IsWholeCharHairRot": "341.598:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": true,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "ChatCMStartNvFangDongGirl",
+   "ChatCMEndNode": "ChatCMEndtNvFangDongGirl",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "NvFangDongSEX",
+   "ControllerBattle": "NvFangDOngBattle",
+   "ControllerCharShow": "ShowNvFangDong",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 60,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "NvFangDongGirlHold",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "RenQiGirl",
+   "Body": "Body1026",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10032",
+   "ClothKuZi": "None",
+   "Hair": "Hair10051",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "Shoe10004",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0.00053:-0.01378:0.0025",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0.00053:-0.01378:0.0025",
+   "IsWholeCharHairOffset": "0.000483:-0.013812:0.002362",
+   "IsWholeCharHairRot": "351.3419:1.823326:1.823328",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatRenQi",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "ChatCMSuccessRenQi",
+   "IniCMSKill": "SXRenQi1",
+   "ControllerSexy": "RenQiSEX",
+   "ControllerBattle": "RenQiBattle",
+   "ControllerCharShow": "ShowRenQi",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 30,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "RenQiGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "RenQiGirlHoldNake",
+   "Body": "Body1026_1",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "Hair10051",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0.00053:-0.01378:0.0025",
+   "HairRotOffSet": "0:0:0",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "0.00053:-0.01378:0.0025",
+   "IsWholeCharHairOffset": "0.000483:-0.013812:0.002362",
+   "IsWholeCharHairRot": "351.3419:1.823326:1.823328",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00462",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "ChatCMSuccessRenQi",
+   "IniCMSKill": "SXRenQi1",
+   "ControllerSexy": "RenQiSEX",
+   "ControllerBattle": "RenQiBattle",
+   "ControllerCharShow": "ShowRenQi",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 30,
+   "MaxHGDu": 12,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "BossGirlDes",
+   "AllID": "RenQiGirl",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "BodyBoyHaveDK",
+   "Body": "BodyCommo",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.0145:0.00025",
+   "HairRotOffSet": "2.678708:0:357.6546",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.00067:-0.01438:-0.00045",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "BoyHaveDickSEX",
+   "ControllerBattle": "MyBoyBattle",
+   "ControllerCharShow": "ShowBoyHaveDick",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": true,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "BodyBoyHaveDK",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "BodyBoyHaveDKTrans",
+   "Body": "BodyBoyHaveDKTrans",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.0145:0.00025",
+   "HairRotOffSet": "2.678708:0:357.6546",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.00067:-0.01438:-0.00045",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "BoyHaveDickSEX",
+   "ControllerBattle": "MyBoyBattle",
+   "ControllerCharShow": "ShowBoyHaveDick",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": true,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "BodyBoyHaveDKTrans",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "WifeHusHaveDKTrans",
+   "Body": "BodyBoyHaveDKTransHalf",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.0145:0.00025",
+   "HairRotOffSet": "2.678708:0:357.6546",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.00067:-0.01438:-0.00045",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "BoyHaveDickSEX",
+   "ControllerBattle": "MyBoyBattle",
+   "ControllerCharShow": "ShowBoyHaveDick",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": true,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "MyBoyDes",
+   "AllID": "WifeHusHaveDKTrans",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "FDMan",
+   "Body": "Body1027",
+   "BodySkin": "None",
+   "ClothUp": "ClothC10033",
+   "ClothKuZi": "None",
+   "Hair": "Hair10052",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "Shoe10014",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "HairRotOffSet": "349.4513:357.3758:357.3758",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "IsWholeCharHairOffset": "-0.000866:-0.01523:0.0031",
+   "IsWholeCharHairRot": "349.4513:357.3758:357.3758",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatFDMan",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "FDManSEX",
+   "ControllerBattle": "FDManBT",
+   "ControllerCharShow": "FDManHEAD",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "FDManDes",
+   "AllID": "FDMan",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "FDManNake",
+   "Body": "Body1027",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "Hair10052",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "HairRotOffSet": "349.4513:357.3758:357.3758",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatFDMan",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "FDManSEX",
+   "ControllerBattle": "FDManBT",
+   "ControllerCharShow": "FDManHEAD",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "FDManDes",
+   "AllID": "FDMan",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "BodyHand",
+   "Body": "BodyHand",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "HairRotOffSet": "349.4513:357.3758:357.3758",
+   "ShowHatOffset": "0:0:0",
+   "ShowHairOffset": "-0.0008523363:-0.01519703:0.003070985",
+   "IsWholeCharHairOffset": "0:0:0",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01313:0.00483",
+   "GlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesOffset": "0:-0.01313:0.00483",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:-0.0009:0",
+   "DickRot": "20.89498:183.0397:10.46845",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "None",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "FDManSEX",
+   "ControllerBattle": "FDManBT",
+   "ControllerCharShow": "FDManHEAD",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": false,
+   "IsHoldeChar": true,
+   "CanKnowChar": false,
+   "IsShowXY": true,
+   "CharDes": "None",
+   "AllID": "None",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "GirlTuzi",
+   "Body": "BodyTuZi",
+   "BodySkin": "BodyTuziSkinCloth",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "Hair10053",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "Ear10010",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0.00002:-0.01366:0.00211",
+   "HairRotOffSet": "352.1884:0.1930742:0.1930742",
+   "ShowHatOffset": "0:-0.01342:0.00388",
+   "ShowHairOffset": "345.4259:0.03680437:359.9699",
+   "IsWholeCharHairOffset": "0:-0.01342:0.00388",
+   "IsWholeCharHairRot": "345.4259:0.03680437:359.9699",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01365:0.00185",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01294:0.00502",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:-0.012952:0.005219",
+   "WhoCharShowGlassesRot": "339.2313:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatTuzi",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "TeacherSEX",
+   "ControllerBattle": "TuziBattle",
+   "ControllerCharShow": "ShowTuzi",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "GirlTuziDes",
+   "AllID": "GirlTuzi",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "Fboy",
+   "Body": "BodyFboy",
+   "BodySkin": "None",
+   "ClothUp": "ClothFBoy",
+   "ClothKuZi": "None",
+   "Hair": "HairFBoy",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "ShoesFBoy",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0.0001:-0.00824:0.00081",
+   "HairRotOffSet": "355.3459:0:0",
+   "ShowHatOffset": "0.0001:-0.00824:0.00081",
+   "ShowHairOffset": "0:-0.00815:0.00129",
+   "IsWholeCharHairOffset": "0.00001:-0.008237:0.000917",
+   "IsWholeCharHairRot": "354.7318:0.1611403:359.8698",
+   "HairColor": "#63757B",
+   "EarOffset": "0:-0.01365:0.00185",
+   "GlassesOffset": "0:-0.01313:0.00462",
+   "ShowGlassesOffset": "0:-0.01294:0.00502",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:-0.012952:0.005219",
+   "WhoCharShowGlassesRot": "339.2313:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": false,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatFboy",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "TeacherSEX",
+   "ControllerBattle": "FBoyBattle",
+   "ControllerCharShow": "ShowFBoy",
+   "MenuShowFace": "FaceHappy",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": false,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": true,
+   "IsShowXY": true,
+   "CharDes": "FboyDes",
+   "AllID": "Fboy",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": false
+  },
+  {
+   "ID": "BlackManShop",
+   "Body": "BodyBlackMan",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01313:0.00483",
+   "HairRotOffSet": "0:-0.01313:0.00483",
+   "ShowHatOffset": "0:-0.01313:0.00483",
+   "ShowHairOffset": "0:-0.0011:0.00027",
+   "IsWholeCharHairOffset": "4.233937:180:9.8",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "ZhongNIanNanSEX",
+   "EarOffset": "0:0:0",
+   "GlassesOffset": "0:0:0",
+   "ShowGlassesOffset": "0:0:0",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatItemShopMan",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "None",
+   "ControllerBattle": "MyBoyHead",
+   "ControllerCharShow": "None",
+   "MenuShowFace": "None",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": false,
+   "IsShowXY": true,
+   "CharDes": "BlackManDes",
+   "AllID": "BlackManShop",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  },
+  {
+   "ID": "BlackManBlackMaraket",
+   "Body": "BodyBlackMan",
+   "BodySkin": "None",
+   "ClothUp": "None",
+   "ClothKuZi": "None",
+   "Hair": "None",
+   "NeiYi": "None",
+   "DefaultNY": "None",
+   "Shoes": "None",
+   "Ear": "None",
+   "Glass": "None",
+   "Hat": "None",
+   "Dick": "None",
+   "HatOffSet": "0:0:0",
+   "HairOffset": "0:-0.01313:0.00483",
+   "HairRotOffSet": "0:-0.01313:0.00483",
+   "ShowHatOffset": "0:-0.01313:0.00483",
+   "ShowHairOffset": "0:-0.0011:0.00027",
+   "IsWholeCharHairOffset": "4.233937:180:9.8",
+   "IsWholeCharHairRot": "0:0:0",
+   "HairColor": "ZhongNIanNanSEX",
+   "EarOffset": "0:0:0",
+   "GlassesOffset": "0:0:0",
+   "ShowGlassesOffset": "0:0:0",
+   "ShowGlassesRot": "0:0:0",
+   "WhoCharShowGlassesOffset": "0:0:0",
+   "WhoCharShowGlassesRot": "0:0:0",
+   "DickOffSet": "0:0:0",
+   "DickRot": "0:0:0",
+   "BreastScale": 1,
+   "IsBreatBoneMove": true,
+   "IsCreatIK": false,
+   "IsNeiActive": false,
+   "ChatNode": "ChatIBlackMarketMan",
+   "ChatCMStartNode": "None",
+   "ChatCMEndNode": "None",
+   "ChatCMSuccess": "None",
+   "IniCMSKill": "None",
+   "ControllerSexy": "None",
+   "ControllerBattle": "MyBoyHead",
+   "ControllerCharShow": "None",
+   "MenuShowFace": "None",
+   "IdleBQ": "FaceReset",
+   "MaxCMDu": 0,
+   "MaxHGDu": 0,
+   "IsMan": true,
+   "IsMainHero": false,
+   "IsHoldeChar": false,
+   "CanKnowChar": false,
+   "IsShowXY": true,
+   "CharDes": "BlackManDes",
+   "AllID": "BlackManShop",
+   "HeadCapColor": "#41536C",
+   "HaveHeadCap": true
+  }
+ ],
+ "npc_empty_part_fields": [
+  {
+   "npc": "None",
+   "empty_part_fields": [
+    "Body",
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BossGirl",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BossGirlWholeNake",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BossGirlWhole",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirl",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHold",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldNake",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldNakeNOIK",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldOffKuzi",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "RenQiGirl",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "RenQiGirlHoldNake",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BodyBoyHaveDK",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BodyBoyHaveDKTrans",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "WifeHusHaveDKTrans",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "FDMan",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "FDManNake",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BodyHand",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "GirlTuzi",
+   "empty_part_fields": [
+    "ClothUp",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "Fboy",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothKuZi",
+    "NeiYi",
+    "DefaultNY",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BlackManShop",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  },
+  {
+   "npc": "BlackManBlackMaraket",
+   "empty_part_fields": [
+    "BodySkin",
+    "ClothUp",
+    "ClothKuZi",
+    "Hair",
+    "NeiYi",
+    "DefaultNY",
+    "Shoes",
+    "Ear",
+    "Glass",
+    "Hat",
+    "Dick"
+   ]
+  }
+ ],
+ "dangling_references": [
+  {
+   "npc": "BossGirl",
+   "field": "Body",
+   "value": "Body1024",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirl",
+   "field": "Hair",
+   "value": "Hair10049",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirl",
+   "field": "Glass",
+   "value": "Glass1001",
+   "kind": "UNVERIFIABLE - no wardrobe table for this field in the table set"
+  },
+  {
+   "npc": "BossGirlWholeNake",
+   "field": "Body",
+   "value": "Body1024",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirlWholeNake",
+   "field": "ClothUp",
+   "value": "ClothC10030_1",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": [
+    "ClothC10030"
+   ]
+  },
+  {
+   "npc": "BossGirlWholeNake",
+   "field": "Hair",
+   "value": "Hair10049",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirlWholeNake",
+   "field": "Glass",
+   "value": "Glass1001",
+   "kind": "UNVERIFIABLE - no wardrobe table for this field in the table set"
+  },
+  {
+   "npc": "BossGirlWhole",
+   "field": "Body",
+   "value": "Body1024",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirlWhole",
+   "field": "Hair",
+   "value": "Hair10049",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "BossGirlWhole",
+   "field": "Glass",
+   "value": "Glass1001",
+   "kind": "UNVERIFIABLE - no wardrobe table for this field in the table set"
+  },
+  {
+   "npc": "NvFangDongGirl",
+   "field": "Body",
+   "value": "Body1025",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirl",
+   "field": "ClothUp",
+   "value": "ClothC10031",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirl",
+   "field": "Hair",
+   "value": "Hair10006",
+   "kind": "DANGLING - not in Hair",
+   "near_match": [
+    "Hari10006"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHold",
+   "field": "Body",
+   "value": "Body1025",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHold",
+   "field": "ClothUp",
+   "value": "ClothC10031",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHold",
+   "field": "Hair",
+   "value": "Hair10006",
+   "kind": "DANGLING - not in Hair",
+   "near_match": [
+    "Hari10006"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldNake",
+   "field": "Body",
+   "value": "Body1025",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHoldNake",
+   "field": "Hair",
+   "value": "Hair10006",
+   "kind": "DANGLING - not in Hair",
+   "near_match": [
+    "Hari10006"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldNakeNOIK",
+   "field": "Body",
+   "value": "Body1028",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHoldNakeNOIK",
+   "field": "Hair",
+   "value": "Hair10006",
+   "kind": "DANGLING - not in Hair",
+   "near_match": [
+    "Hari10006"
+   ]
+  },
+  {
+   "npc": "NvFangDongGirlHoldOffKuzi",
+   "field": "Body",
+   "value": "Body1025",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHoldOffKuzi",
+   "field": "ClothUp",
+   "value": "ClothC10031OffKuzi",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "NvFangDongGirlHoldOffKuzi",
+   "field": "Hair",
+   "value": "Hair10006",
+   "kind": "DANGLING - not in Hair",
+   "near_match": [
+    "Hari10006"
+   ]
+  },
+  {
+   "npc": "RenQiGirl",
+   "field": "Body",
+   "value": "Body1026",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "RenQiGirl",
+   "field": "ClothUp",
+   "value": "ClothC10032",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "RenQiGirl",
+   "field": "Hair",
+   "value": "Hair10051",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "RenQiGirlHoldNake",
+   "field": "Body",
+   "value": "Body1026_1",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "RenQiGirlHoldNake",
+   "field": "Hair",
+   "value": "Hair10051",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "BodyBoyHaveDK",
+   "field": "Body",
+   "value": "BodyCommo",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "BodyBoyHaveDKTrans",
+   "field": "Body",
+   "value": "BodyBoyHaveDKTrans",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "WifeHusHaveDKTrans",
+   "field": "Body",
+   "value": "BodyBoyHaveDKTransHalf",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "FDMan",
+   "field": "Body",
+   "value": "Body1027",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "FDMan",
+   "field": "ClothUp",
+   "value": "ClothC10033",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "FDMan",
+   "field": "Hair",
+   "value": "Hair10052",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "FDMan",
+   "field": "Shoes",
+   "value": "Shoe10014",
+   "kind": "DANGLING - not in Shoes",
+   "near_match": null
+  },
+  {
+   "npc": "FDManNake",
+   "field": "Body",
+   "value": "Body1027",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "FDManNake",
+   "field": "Hair",
+   "value": "Hair10052",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "BodyHand",
+   "field": "Body",
+   "value": "BodyHand",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "GirlTuzi",
+   "field": "Body",
+   "value": "BodyTuZi",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "GirlTuzi",
+   "field": "BodySkin",
+   "value": "BodyTuziSkinCloth",
+   "kind": "UNVERIFIABLE - no wardrobe table for this field in the table set"
+  },
+  {
+   "npc": "GirlTuzi",
+   "field": "Hair",
+   "value": "Hair10053",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "GirlTuzi",
+   "field": "Ear",
+   "value": "Ear10010",
+   "kind": "DANGLING - not in Ear",
+   "near_match": null
+  },
+  {
+   "npc": "Fboy",
+   "field": "Body",
+   "value": "BodyFboy",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "Fboy",
+   "field": "ClothUp",
+   "value": "ClothFBoy",
+   "kind": "DANGLING - not in Cloth",
+   "near_match": null
+  },
+  {
+   "npc": "Fboy",
+   "field": "Hair",
+   "value": "HairFBoy",
+   "kind": "DANGLING - not in Hair",
+   "near_match": null
+  },
+  {
+   "npc": "Fboy",
+   "field": "Shoes",
+   "value": "ShoesFBoy",
+   "kind": "DANGLING - not in Shoes",
+   "near_match": null
+  },
+  {
+   "npc": "BlackManShop",
+   "field": "Body",
+   "value": "BodyBlackMan",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  },
+  {
+   "npc": "BlackManBlackMaraket",
+   "field": "Body",
+   "value": "BodyBlackMan",
+   "kind": "DANGLING - not in Body_values",
+   "near_match": null
+  }
+ ],
+ "mary_evidence": {
+  "graphs": [
+   "ChatTecherMary",
+   "ChatTecherMaryNakeClass",
+   "ChatTecherMaryNakeOffice",
+   "ChatTecherMaryNakeToilet"
+  ],
+  "nodes": [
+   {
+    "char_id": "TeacherMary",
+    "file": "7eca72e94f3e065bc22b162df8d327b5.je__4848377643185012954.json",
+    "listdata": "{\"ListName\": \"\", \"Min\": 3, \"Max\": 6}"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "82ce79723b4cb33911e7c17037651218.je__-4076523782333935671.json",
+    "pos": "-5.195:0:0.706",
+    "rot": "0:145.6873:0",
+    "defautani": "",
+    "defautface": "",
+    "ischarnake": "0",
+    "iswholechar": "0"
+   },
+   {
+    "char_id": "TeacherMaryNakeClass",
+    "file": "82ce79723b4cb33911e7c17037651218.je__-270395890725697510.json",
+    "pos": "-3.77:0:1.191",
+    "rot": "0:227.2411:0",
+    "defautani": "IdleSXPos1",
+    "defautface": "",
+    "ischarnake": "0",
+    "iswholechar": "0"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "82ce79723b4cb33911e7c17037651218.je__256077618538199283.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomClassRoom"
+   },
+   {
+    "char_id": "SIMTeacherMary",
+    "file": "84ca3590d16c8cb80046a3574e5b6831.je__-1780995938419230798.json",
+    "hotcall": "ShowEndStroyUI",
+    "data": "",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "affec8449e3e38333e76f979b5cc3296.je__-8064387978485124073.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherToliet",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "bb6cd0f8c09c251c4957ef711b95bdc0.je__115623386864365237.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomOfficeHeadMaster"
+   },
+   {
+    "char_id": "TeacherMaryNakeOffice",
+    "file": "bb6cd0f8c09c251c4957ef711b95bdc0.je__3589773759195307002.json",
+    "pos": "3.83:0:0.69",
+    "rot": "0:227.2411:0",
+    "defautani": "IdleSXPos1",
+    "defautface": "",
+    "ischarnake": "0",
+    "iswholechar": "0"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "bb6cd0f8c09c251c4957ef711b95bdc0.je__7200015203584189666.json",
+    "hotcall": "FunNpcPlaySexy",
+    "data": "SxXZAndTeacher",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "e634f6fe1cff51a2290a0c598b56e662.je__1879449021750091798.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherDesk",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMaryNakeToliet",
+    "file": "e90f77905cb8efb0d19aa6976aa70179.je__-497799481323801276.json",
+    "pos": "0.25:0:0.64",
+    "rot": "0:135.9194:0",
+    "defautani": "IdleSXPos1",
+    "defautface": "",
+    "ischarnake": "0",
+    "iswholechar": "0"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "e90f77905cb8efb0d19aa6976aa70179.je__412346704976760645.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomSchoolToliet"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "f173541cd36a5d2826f64860de39ceb8.je__5404486300391710031.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherOffice",
+    "drugcharid": ""
+   }
+  ],
+  "sx_animation_calls": [
+   {
+    "char_id": "TeacherMary",
+    "file": "affec8449e3e38333e76f979b5cc3296.je__-8064387978485124073.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherToliet",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "e634f6fe1cff51a2290a0c598b56e662.je__1879449021750091798.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherDesk",
+    "drugcharid": ""
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "f173541cd36a5d2826f64860de39ceb8.je__5404486300391710031.json",
+    "hotcall": "FunJustPlaySXAni",
+    "data": "SXTeacherOffice",
+    "drugcharid": ""
+   }
+  ],
+  "sexy_calls": [
+   {
+    "char_id": "TeacherMary",
+    "file": "bb6cd0f8c09c251c4957ef711b95bdc0.je__7200015203584189666.json",
+    "hotcall": "FunNpcPlaySexy",
+    "data": "SxXZAndTeacher",
+    "drugcharid": ""
+   }
+  ],
+  "house_checks": [
+   {
+    "char_id": "TeacherMary",
+    "file": "82ce79723b4cb33911e7c17037651218.je__256077618538199283.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomClassRoom"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "bb6cd0f8c09c251c4957ef711b95bdc0.je__115623386864365237.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomOfficeHeadMaster"
+   },
+   {
+    "char_id": "TeacherMary",
+    "file": "e90f77905cb8efb0d19aa6976aa70179.je__412346704976760645.json",
+    "hotcall": "HaveSxCharInHouse",
+    "data": "",
+    "drugcharid": "RoomSchoolToliet"
+   }
+  ],
+  "yd_nodes": [
+   {
+    "char_id": "TeacherMary",
+    "file": "7eca72e94f3e065bc22b162df8d327b5.je__4848377643185012954.json",
+    "listdata": "{\"ListName\": \"\", \"Min\": 3, \"Max\": 6}"
+   }
+  ]
+ },
+ "mary_proposed_row": {
+  "ID": {
+   "value": "TeacherMary",
+   "provenance": "censused - graph CharID in 14 typetree node instances; ConfNPCEvent roster ID"
+  },
+  "AllID": {
+   "value": "TeacherMary",
+   "provenance": "authored-placeholder - follows every other row's AllID==ID pattern"
+  },
+  "CharDes": {
+   "value": "None",
+   "provenance": "authored-placeholder - no description key censused for Mary"
+  },
+  "IsMan": {
+   "value": false,
+   "provenance": "censused - female SX participant in graphs"
+  },
+  "MaxCMDu": {
+   "value": 80,
+   "provenance": "template-default - the ID=None template row's 80 (CENSUS A2 \"template 80\"); DESIGN Q4: no config source exists for Mary, Owner review required"
+  },
+  "MaxHGDu": {
+   "value": 10,
+   "provenance": "template-default - template row's 10; DESIGN Q4 applies"
+  },
+  "ChatNode": {
+   "value": "ChatTecherMary",
+   "provenance": "censused - graph m_Name (sic: \"Techer\" in the artefact), plus Nake variants ChatTecherMaryNakeClass / NakeOffice / NakeToilet"
+  },
+  "ChatCMSuccess": {
+   "value": "None",
+   "provenance": "authored-placeholder - no ChatCMSuccess* graph for Mary censused"
+  },
+  "ChatCMStartNode": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "ChatCMEndNode": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "IniCMSKill": {
+   "value": "None",
+   "provenance": "authored-placeholder - Mary is not a CM-tree character in any censused table"
+  },
+  "ControllerSexy": {
+   "value": "TeacherSEX",
+   "provenance": "censused - ConfNPC rows GirlTuzi and Fboy carry ControllerSexy=\"TeacherSEX\" (CENSUS section 4.4)"
+  },
+  "ControllerBattle": {
+   "value": "None",
+   "provenance": "authored-placeholder - no battle controller censused for Mary"
+  },
+  "ControllerCharShow": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "ClothUp": {
+   "value": "ClothMary",
+   "provenance": "censused - ConfCloth row ClothMary exists (Good/Bad/Nake mats ClothMary_G/_B/_N); assignment to Mary is the only name-consistent reading, labelled template-default inference"
+  },
+  "Body": {
+   "value": "None",
+   "provenance": "authored-placeholder - graph spawn nodes carry Pos/Rot only, no Body part ID"
+  },
+  "Hair": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "NeiYi": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "DefaultNY": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "Shoes": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "Ear": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "Glass": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "Hat": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "Dick": {
+   "value": "None",
+   "provenance": "authored-placeholder"
+  },
+  "BreastScale": {
+   "value": 1,
+   "provenance": "template-default - template row value 1"
+  },
+  "IsBreatBoneMove": {
+   "value": true,
+   "provenance": "template-default - template row value true"
+  },
+  "IsCreatIK": {
+   "value": false,
+   "provenance": "template-default - template row value false"
+  },
+  "HairColor": {
+   "value": "#00ECFF",
+   "provenance": "template-default - template row value #00ECFF"
+  },
+  "offsets_rotations": {
+   "value": "all \"0:0:0\"",
+   "provenance": "template-default - template row carries 0:0:0 in every offset/rotation field"
+  },
+  "sx_animations": {
+   "value": [
+    "SXTeacherDesk",
+    "SXTeacherOffice",
+    "SXTeacherToliet"
+   ],
+   "provenance": "censused - FunJustPlaySXAni HotCall Data values, one typetree node each"
+  },
+  "sexy_scene_call": {
+   "value": "SxXZAndTeacher",
+   "provenance": "censused - FunNpcPlaySexy HotCall Data for CharID TeacherMary"
+  },
+  "spawn_variants": {
+   "value": [
+    "TeacherMary",
+    "TeacherMaryNakeClass",
+    "TeacherMaryNakeOffice",
+    "TeacherMaryNakeToliet"
+   ],
+   "provenance": "censused - graph spawn-node CharIDs; Nake variants carry DefautAni=\"IdleSXPos1\" and per-variant Pos/Rot (in s3-character-data.json mary_evidence)"
+  },
+  "house_presence_rooms": {
+   "value": [
+    "RoomClassRoom",
+    "RoomOfficeHeadMaster",
+    "RoomSchoolToliet"
+   ],
+   "provenance": "censused - HaveSxCharInHouse DrugCharID values for TeacherMary (note: RoomOfficeHeadMaster and RoomSchoolToliet are NOT ConfRoom IDs - see world dangling list)"
+  },
+  "yd_implication": {
+   "value": "graph node for TeacherMary carries ListData [{Min:3, Max:6}] with Des noting a default-character YD value",
+   "provenance": "censused - typetree node in the ChatTecherMary-family bundle 7eca72e9..."
+  },
+  "end_story_variant": {
+   "value": "SIMTeacherMary",
+   "provenance": "censused - ShowEndStroyUI HotCall CharID"
+  }
+ },
+ "tables_full": {
+  "ConfCloth": [
+   {
+    "ID": "ClothC10028",
+    "GoodClothMatID": "ClothC10028_G",
+    "BadClothMatID": "ClothC10028_B",
+    "NakeClothMatID": "ClothC10028_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothM10030",
+    "GoodClothMatID": "ClothM10030_G",
+    "BadClothMatID": "ClothM10030_B",
+    "NakeClothMatID": "ClothM10030_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothSister",
+    "GoodClothMatID": "ClothSister_G",
+    "BadClothMatID": "ClothSister_B",
+    "NakeClothMatID": "ClothSister_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothMary",
+    "GoodClothMatID": "ClothMary_G",
+    "BadClothMatID": "ClothMary_B",
+    "NakeClothMatID": "ClothMary_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10002",
+    "GoodClothMatID": "ClothC10002_G",
+    "BadClothMatID": "ClothC10002_B",
+    "NakeClothMatID": "ClothC10002_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10004",
+    "GoodClothMatID": "ClothC10004_G",
+    "BadClothMatID": "ClothC10004_B",
+    "NakeClothMatID": "ClothC10004_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10005",
+    "GoodClothMatID": "ClothC10005_G",
+    "BadClothMatID": "ClothC10005_B",
+    "NakeClothMatID": "ClothC10005_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10011",
+    "GoodClothMatID": "ClothC10011_G",
+    "BadClothMatID": "ClothC10011_B",
+    "NakeClothMatID": "ClothC10011_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10012",
+    "GoodClothMatID": "ClothC10012_G",
+    "BadClothMatID": "ClothC10012_B",
+    "NakeClothMatID": "ClothC10012_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10013",
+    "GoodClothMatID": "ClothC10013_G",
+    "BadClothMatID": "ClothC10013_B",
+    "NakeClothMatID": "ClothC10013_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10014",
+    "GoodClothMatID": "ClothC10014_G",
+    "BadClothMatID": "ClothC10014_B",
+    "NakeClothMatID": "ClothC10014_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10015",
+    "GoodClothMatID": "ClothC10015_G",
+    "BadClothMatID": "ClothC10015_B",
+    "NakeClothMatID": "ClothC10015_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10016",
+    "GoodClothMatID": "ClothC10016_G",
+    "BadClothMatID": "ClothC10016_B",
+    "NakeClothMatID": "ClothC10016_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10017",
+    "GoodClothMatID": "ClothC10017_G",
+    "BadClothMatID": "ClothC10017_B",
+    "NakeClothMatID": "ClothC10017_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10018",
+    "GoodClothMatID": "ClothC10018_G",
+    "BadClothMatID": "ClothC10018_B",
+    "NakeClothMatID": "ClothC10018_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10019",
+    "GoodClothMatID": "ClothC10019_G",
+    "BadClothMatID": "ClothC10019_B",
+    "NakeClothMatID": "ClothC10019_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10020",
+    "GoodClothMatID": "ClothC10020_G",
+    "BadClothMatID": "ClothC10020_B",
+    "NakeClothMatID": "ClothC10020_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10021",
+    "GoodClothMatID": "ClothC10021_G",
+    "BadClothMatID": "ClothC10021_B",
+    "NakeClothMatID": "ClothC10021_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10022",
+    "GoodClothMatID": "ClothC10022_G",
+    "BadClothMatID": "ClothC10022_B",
+    "NakeClothMatID": "ClothC10022_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10023",
+    "GoodClothMatID": "ClothC10023_G",
+    "BadClothMatID": "ClothC10023_B",
+    "NakeClothMatID": "ClothC10023_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10024",
+    "GoodClothMatID": "ClothC10024_G",
+    "BadClothMatID": "ClothC10024_B",
+    "NakeClothMatID": "ClothC10024_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10025",
+    "GoodClothMatID": "ClothC10025_G",
+    "BadClothMatID": "ClothC10025_B",
+    "NakeClothMatID": "ClothC10025_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10026",
+    "GoodClothMatID": "ClothC10026_G",
+    "BadClothMatID": "ClothC10026_B",
+    "NakeClothMatID": "ClothC10026_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10027",
+    "GoodClothMatID": "ClothC10027_G",
+    "BadClothMatID": "ClothC10027_B",
+    "NakeClothMatID": "ClothC10027_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10028",
+    "GoodClothMatID": "ClothC10028_G",
+    "BadClothMatID": "ClothC10028_B",
+    "NakeClothMatID": "ClothC10028_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10029",
+    "GoodClothMatID": "ClothC10029_G",
+    "BadClothMatID": "ClothC10029_B",
+    "NakeClothMatID": "ClothC10029_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothC10030",
+    "GoodClothMatID": "ClothC10030_G",
+    "BadClothMatID": "ClothC10030_B",
+    "NakeClothMatID": "ClothC10030_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1001",
+    "GoodClothMatID": "NY1001_G",
+    "BadClothMatID": "NY1001_B",
+    "NakeClothMatID": "NY1001_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1002",
+    "GoodClothMatID": "NY1002_G",
+    "BadClothMatID": "NY1002_B",
+    "NakeClothMatID": "NY1002_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1003",
+    "GoodClothMatID": "NY1003_G",
+    "BadClothMatID": "NY1003_B",
+    "NakeClothMatID": "NY1003_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1004",
+    "GoodClothMatID": "NY1004_G",
+    "BadClothMatID": "NY1004_B",
+    "NakeClothMatID": "NY1004_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1005",
+    "GoodClothMatID": "NY1005_G",
+    "BadClothMatID": "NY1005_B",
+    "NakeClothMatID": "NY1005_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1006",
+    "GoodClothMatID": "NY1006_G",
+    "BadClothMatID": "NY1006_B",
+    "NakeClothMatID": "NY1006_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1007",
+    "GoodClothMatID": "NY1007_G",
+    "BadClothMatID": "NY1007_B",
+    "NakeClothMatID": "NY1007_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1008",
+    "GoodClothMatID": "NY1008_G",
+    "BadClothMatID": "NY1008_B",
+    "NakeClothMatID": "NY1008_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1009",
+    "GoodClothMatID": "NY1009_G",
+    "BadClothMatID": "NY1009_B",
+    "NakeClothMatID": "NY1009_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1010",
+    "GoodClothMatID": "NY1010_G",
+    "BadClothMatID": "NY1010_B",
+    "NakeClothMatID": "NY1010_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1011",
+    "GoodClothMatID": "NY1011_G",
+    "BadClothMatID": "NY1011_B",
+    "NakeClothMatID": "NY1011_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1012",
+    "GoodClothMatID": "NY1012_G",
+    "BadClothMatID": "NY1012_B",
+    "NakeClothMatID": "NY1012_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "NY1013",
+    "GoodClothMatID": "NY1013_G",
+    "BadClothMatID": "NY1013_B",
+    "NakeClothMatID": "NY1013_N",
+    "MaskClothID": "None"
+   },
+   {
+    "ID": "ClothKunChongWoman",
+    "GoodClothMatID": "ClothKunChongWoman_G",
+    "BadClothMatID": "ClothKunChongWoman_B",
+    "NakeClothMatID": "ClothKunChongWoman_N",
+    "MaskClothID": ""
+   }
+  ],
+  "ConfFace": [
+   {
+    "ID": "FaceReset",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceHappy",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,36.3:Fcl_ALL_Joy,73.4:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceUnHappy",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,100:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceFun",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,100:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceSorrow",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,100:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceSurprised",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,57.2:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,33.2:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceSxFun",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,55.3:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceS1",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,70.6:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceS2",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,62:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,70.6:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceS3",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,83.7:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,39.9:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceS4",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,53.7:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,39.9:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "SexyFace1",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,63.8:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,47.2:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,26.7:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,49.8:Fcl_MTH_U,25.3:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "SexyFace2",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,63.8:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,47.2:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,26.7:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,49.8:Fcl_MTH_U,25.3:Fcl_MTH_E,0:Fcl_MTH_O,60:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "Angry1",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,43.2:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,54.2:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "Smile1",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,53.1:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,40.3:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,61.7:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "JianXiao",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,100:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,100:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0"
+   },
+   {
+    "ID": "FaceS5",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,82:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,30.5:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceS6",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,55:Fcl_BRW_Fun,0:Fcl_BRW_Joy,98.3:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,10.7:Fcl_EYE_Fun,100:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,71.3:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceS7",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,39.9:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,20.6:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,9.1:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,21.9:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceS8",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,100:Fcl_EYE_Joy,10.5:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,72.3:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceScale",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,33.6:Fcl_ALL_Surprised,30.3:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,69.3:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceScale2",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,8.9:Fcl_ALL_Sorrow,39.2:Fcl_ALL_Surprised,30.3:Fcl_BRW_Angry,24.9:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,18.4:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,30.9:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceHappyMoutOpen",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,73.3:Fcl_MTH_U,0:Fcl_MTH_E,71.1:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceAngery01",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,85.8:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,23.5:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceCloseEyes",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,0:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,60:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   },
+   {
+    "ID": "FaceShy",
+    "FaceData": "Fcl_ALL_Neutral,0:Fcl_ALL_Angry,0:Fcl_ALL_Fun,0:Fcl_ALL_Joy,0:Fcl_ALL_Sorrow,100:Fcl_ALL_Surprised,0:Fcl_BRW_Angry,0:Fcl_BRW_Fun,0:Fcl_BRW_Joy,0:Fcl_BRW_Sorrow,0:Fcl_BRW_Surprised,0:Fcl_EYE_Natural,0:Fcl_EYE_Angry,0:Fcl_EYE_Close,0:Fcl_EYE_Close_R,0:Fcl_EYE_Close_L,0:Fcl_EYE_Fun,0:Fcl_EYE_Joy,0:Fcl_EYE_Joy_R,0:Fcl_EYE_Joy_L,0:Fcl_EYE_Sorrow,0:Fcl_EYE_Surprised,0:Fcl_EYE_Spread,0:Fcl_EYE_Iris_Hide,0:Fcl_EYE_Highlight_Hide,0:Fcl_MTH_Close,0:Fcl_MTH_Up,0:Fcl_MTH_Down,0:Fcl_MTH_Angry,0:Fcl_MTH_Small,0:Fcl_MTH_Large,0:Fcl_MTH_Neutral,0:Fcl_MTH_Fun,0:Fcl_MTH_Joy,0:Fcl_MTH_Sorrow,0:Fcl_MTH_Surprised,0:Fcl_MTH_SkinFung,0:Fcl_MTH_SkinFung_R,0:Fcl_MTH_SkinFung_L,0:Fcl_MTH_I,0:Fcl_MTH_A,0:Fcl_MTH_U,0:Fcl_MTH_E,0:Fcl_MTH_O,0:Fcl_HA_Hide,0:Fcl_HA_Fung1,0:Fcl_HA_Fung1_Low,0:Fcl_HA_Fung1_Up,0:Fcl_HA_Fung2,0:Fcl_HA_Fung2_Low,0:Fcl_HA_Fung2_Up,0:Fcl_HA_Fung3,0:Fcl_HA_Fung3_Up,0:Fcl_HA_Fung3_Low,0:Fcl_HA_Short,0:Fcl_HA_Short_Up,0:Fcl_HA_Short_Low,0:EyeUp,0:EyeDown,0:EyeLeft,0"
+   }
+  ],
+  "ConfHair": [
+   {
+    "ID": "Hari10001"
+   },
+   {
+    "ID": "Hari10002"
+   },
+   {
+    "ID": "Hari10003"
+   },
+   {
+    "ID": "Hari10004"
+   },
+   {
+    "ID": "Hari10005"
+   },
+   {
+    "ID": "Hari10006"
+   },
+   {
+    "ID": "Hari10007"
+   },
+   {
+    "ID": "Hari10008"
+   },
+   {
+    "ID": "Hari10009"
+   },
+   {
+    "ID": "Hari10010"
+   },
+   {
+    "ID": "Hari10011"
+   },
+   {
+    "ID": "Hari10012"
+   },
+   {
+    "ID": "Hari10013"
+   },
+   {
+    "ID": "Hari10014"
+   },
+   {
+    "ID": "Hari10015"
+   },
+   {
+    "ID": "Hari10016"
+   },
+   {
+    "ID": "Hari10017"
+   },
+   {
+    "ID": "Hari10018"
+   },
+   {
+    "ID": "Hari10019"
+   },
+   {
+    "ID": "Hari10020"
+   },
+   {
+    "ID": "Hari10021"
+   },
+   {
+    "ID": "Hari10022"
+   },
+   {
+    "ID": "Hari10023"
+   },
+   {
+    "ID": "Hari10024"
+   },
+   {
+    "ID": "Hari10025"
+   },
+   {
+    "ID": "Hari10026"
+   },
+   {
+    "ID": "Hari10027"
+   },
+   {
+    "ID": "Hari10028"
+   },
+   {
+    "ID": "Hari10029"
+   },
+   {
+    "ID": "Hari10030"
+   },
+   {
+    "ID": "Hari10031"
+   },
+   {
+    "ID": "Hari10032"
+   }
+  ],
+  "ConfShoes": [
+   {
+    "ID": "Shoe10001"
+   },
+   {
+    "ID": "Shoe10002"
+   },
+   {
+    "ID": "Shoe10003"
+   },
+   {
+    "ID": "Shoe10004"
+   }
+  ],
+  "ConfNeiYi": [
+   {
+    "Lv1": "NY1001",
+    "Lv2": "NY1001",
+    "Lv3": "NY1001",
+    "Lv4": "NY1001"
+   },
+   {
+    "Lv1": "NY1002",
+    "Lv2": "NY1002",
+    "Lv3": "NY1002",
+    "Lv4": "NY1002"
+   },
+   {
+    "Lv1": "NY1003",
+    "Lv2": "NY1003",
+    "Lv3": "NY1003",
+    "Lv4": "NY1003"
+   },
+   {
+    "Lv1": "NY1004",
+    "Lv2": "NY1004",
+    "Lv3": "NY1004",
+    "Lv4": "NY1004"
+   },
+   {
+    "Lv1": "NY1001",
+    "Lv2": "NY1005",
+    "Lv3": "NY1005",
+    "Lv4": "NY1005"
+   },
+   {
+    "Lv1": "NY1002",
+    "Lv2": "NY1006",
+    "Lv3": "NY1006",
+    "Lv4": "NY1006"
+   },
+   {
+    "Lv1": "NY1003",
+    "Lv2": "NY1007",
+    "Lv3": "NY1007",
+    "Lv4": "NY1007"
+   },
+   {
+    "Lv1": "NY1004",
+    "Lv2": "NY1008",
+    "Lv3": "NY1008",
+    "Lv4": "NY1008"
+   },
+   {
+    "Lv1": "NY1009",
+    "Lv2": "NY1009",
+    "Lv3": "NY1009",
+    "Lv4": "NY1009"
+   },
+   {
+    "Lv1": "NY1001",
+    "Lv2": "NY1010",
+    "Lv3": "NY1010",
+    "Lv4": "NY1010"
+   },
+   {
+    "Lv1": "NY1002",
+    "Lv2": "NY1011",
+    "Lv3": "NY1011",
+    "Lv4": "NY1011"
+   },
+   {
+    "Lv1": "NY1003",
+    "Lv2": "NY1003",
+    "Lv3": "NY1012",
+    "Lv4": "NY1012"
+   }
+  ],
+  "ConfEar": [
+   {
+    "ID": "Ear10001"
+   },
+   {
+    "ID": "Ear10002"
+   },
+   {
+    "ID": "Ear10003"
+   },
+   {
+    "ID": "Ear10004"
+   },
+   {
+    "ID": "Ear10005"
+   },
+   {
+    "ID": "Ear10006"
+   },
+   {
+    "ID": "Ear10007"
+   }
+  ],
+  "ConfBodyHuman": [
+   {
+    "Lv1": "BodyH10001",
+    "Lv2": "BodyH10001",
+    "Lv3": "BodyH10001",
+    "Lv4": "BodyH10001"
+   },
+   {
+    "Lv1": "BodyH10002",
+    "Lv2": "BodyH10002",
+    "Lv3": "BodyH10002",
+    "Lv4": "BodyH10002"
+   },
+   {
+    "Lv1": "BodyH10003",
+    "Lv2": "BodyH10003",
+    "Lv3": "BodyH10003",
+    "Lv4": "BodyH10003"
+   },
+   {
+    "Lv1": "BodyH10004",
+    "Lv2": "BodyH10004",
+    "Lv3": "BodyH10004",
+    "Lv4": "BodyH10004"
+   },
+   {
+    "Lv1": "BodyH10005",
+    "Lv2": "BodyH10005",
+    "Lv3": "BodyH10005",
+    "Lv4": "BodyH10005"
+   },
+   {
+    "Lv1": "BodyH10006",
+    "Lv2": "BodyH10006",
+    "Lv3": "BodyH10006",
+    "Lv4": "BodyH10006"
+   },
+   {
+    "Lv1": "BodyH10007",
+    "Lv2": "BodyH10007",
+    "Lv3": "BodyH10007",
+    "Lv4": "BodyH10007"
+   },
+   {
+    "Lv1": "BodyH10008",
+    "Lv2": "BodyH10008",
+    "Lv3": "BodyH10008",
+    "Lv4": "BodyH10008"
+   },
+   {
+    "Lv1": "BodyH10009",
+    "Lv2": "BodyH10009",
+    "Lv3": "BodyH10009",
+    "Lv4": "BodyH10009"
+   }
+  ],
+  "ConfBodyElf": [
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10001",
+    "Lv3": "BodyE10001",
+    "Lv4": "BodyE10001"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10002",
+    "Lv3": "BodyE10002",
+    "Lv4": "BodyE10002"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10003",
+    "Lv3": "BodyE10003",
+    "Lv4": "BodyE10003"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10004",
+    "Lv3": "BodyE10004",
+    "Lv4": "BodyE10004"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10005",
+    "Lv3": "BodyE10005",
+    "Lv4": "BodyE10005"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10006",
+    "Lv3": "BodyE10006",
+    "Lv4": "BodyE10006"
+   },
+   {
+    "Lv1": "BodyEItemGirl",
+    "Lv2": "BodyE10007",
+    "Lv3": "BodyE10007",
+    "Lv4": "BodyE10007"
+   }
+  ],
+  "ConfBodyOrc": [
+   {
+    "Lv1": "BodyO10001",
+    "Lv2": "BodyO10001",
+    "Lv3": "BodyO10001",
+    "Lv4": "BodyO10001"
+   },
+   {
+    "Lv1": "BodyO10002",
+    "Lv2": "BodyO10002",
+    "Lv3": "BodyO10002",
+    "Lv4": "BodyO10002"
+   },
+   {
+    "Lv1": "BodyO10003",
+    "Lv2": "BodyO10003",
+    "Lv3": "BodyO10003",
+    "Lv4": "BodyO10003"
+   },
+   {
+    "Lv1": "BodyO10004",
+    "Lv2": "BodyO10004",
+    "Lv3": "BodyO10004",
+    "Lv4": "BodyO10004"
+   },
+   {
+    "Lv1": "BodyO10005",
+    "Lv2": "BodyO10005",
+    "Lv3": "BodyO10005",
+    "Lv4": "BodyO10005"
+   }
+  ],
+  "ConfBaseBodyBone": [
+   {
+    "Lv1": "BaseBone",
+    "Lv2": "BaseBone",
+    "Lv3": "BaseBone",
+    "Lv4": "BaseBone"
+   }
+  ],
+  "ConfAchievement": [
+   {
+    "ID": "SlimeKillers",
+    "MaxCount": 3,
+    "Icon": "SlimeKillers",
+    "LocalName": "SlimeKillers",
+    "LocalNameDes": "SlimeKillersDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 100,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "SlimeMuGu",
+    "MaxCount": 3,
+    "Icon": "SlimeMuGu",
+    "LocalName": "SlimeMuGu",
+    "LocalNameDes": "SlimeMuGuDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 100,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "SpiderKiller",
+    "MaxCount": 3,
+    "Icon": "SpiderKiller",
+    "LocalName": "SpiderKiller",
+    "LocalNameDes": "SpiderKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 200,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "BatKiller",
+    "MaxCount": 3,
+    "Icon": "BatKiller",
+    "LocalName": "BatKiller",
+    "LocalNameDes": "BatKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 200,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "DragonKiller",
+    "MaxCount": 3,
+    "Icon": "DragonKiller",
+    "LocalName": "DragonKiller",
+    "LocalNameDes": "DragonKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 300,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "MageKiller",
+    "MaxCount": 3,
+    "Icon": "MageKiller",
+    "LocalName": "MageKiller",
+    "LocalNameDes": "MageKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 300,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "GolemKiller",
+    "MaxCount": 3,
+    "Icon": "GolemKiller",
+    "LocalName": "GolemKiller",
+    "LocalNameDes": "GolemKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 300,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "GhostKiller",
+    "MaxCount": 3,
+    "Icon": "GhostKiller",
+    "LocalName": "GhostKiller",
+    "LocalNameDes": "GhostKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 300,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "MonsterPlantKiller",
+    "MaxCount": 3,
+    "Icon": "MonsterPlantKiller",
+    "LocalName": "MonsterPlantKiller",
+    "LocalNameDes": "MonsterPlantKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 400,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "ShouRenKiller",
+    "MaxCount": 3,
+    "Icon": "ShouRenKiller",
+    "LocalName": "ShouRenKiller",
+    "LocalNameDes": "ShouRenKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 500,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "SkeletonKiller",
+    "MaxCount": 3,
+    "Icon": "SkeletonKiller",
+    "LocalName": "SkeletonKiller",
+    "LocalNameDes": "SkeletonKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 600,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "TurtleShellKiller",
+    "MaxCount": 3,
+    "Icon": "TurtleShellKiller",
+    "LocalName": "TurtleShellKiller",
+    "LocalNameDes": "TurtleShellKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 700,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "BeholderShellKiller",
+    "MaxCount": 3,
+    "Icon": "BeholderShellKiller",
+    "LocalName": "BeholderShellKiller",
+    "LocalNameDes": "BeholderShellKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 800,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "ChestMonsterKiller",
+    "MaxCount": 3,
+    "Icon": "ChestMonsterKiller",
+    "LocalName": "ChestMonsterKiller",
+    "LocalNameDes": "ChestMonsterKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 900,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "BattleBeeKiller",
+    "MaxCount": 3,
+    "Icon": "BattleBeeKiller",
+    "LocalName": "BattleBeeKiller",
+    "LocalNameDes": "BattleBeeKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1000,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "BishopKnightKiller",
+    "MaxCount": 3,
+    "Icon": "BishopKnightKiller",
+    "LocalName": "BishopKnightKiller",
+    "LocalNameDes": "BishopKnightKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1100,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "CactusKnightKiller",
+    "MaxCount": 3,
+    "Icon": "CactusKnightKiller",
+    "LocalName": "CactusKnightKiller",
+    "LocalNameDes": "CactusKnightKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1200,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "CyclopstKiller",
+    "MaxCount": 3,
+    "Icon": "CyclopstKiller",
+    "LocalName": "CyclopstKiller",
+    "LocalNameDes": "CyclopstKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1300,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "DemonKingKiller",
+    "MaxCount": 3,
+    "Icon": "DemonKingKiller",
+    "LocalName": "DemonKingKiller",
+    "LocalNameDes": "DemonKingKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1400,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "FishmanKiller",
+    "MaxCount": 3,
+    "Icon": "FishmanKiller",
+    "LocalName": "FishmanKiller",
+    "LocalNameDes": "FishmanKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1500,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "NagaWizardKiller",
+    "MaxCount": 3,
+    "Icon": "NagaWizardKiller",
+    "LocalName": "NagaWizardKiller",
+    "LocalNameDes": "NagaWizardKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1600,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "SalamanderKiller",
+    "MaxCount": 3,
+    "Icon": "SalamanderKiller",
+    "LocalName": "SalamanderKiller",
+    "LocalNameDes": "SalamanderKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1700,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "StingRayKiller",
+    "MaxCount": 3,
+    "Icon": "StingRayKiller",
+    "LocalName": "StingRayKiller",
+    "LocalNameDes": "StingRayKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1800,
+    "Func": "AddAchievementReward"
+   },
+   {
+    "ID": "JiaChongKiller",
+    "MaxCount": 3,
+    "Icon": "JiaChongKiller",
+    "LocalName": "JiaChongKiller",
+    "LocalNameDes": "JiaChongKillerDes",
+    "RewardItem": "Coin",
+    "RewardIcon": "Coin",
+    "RewardData": 1900,
+    "Func": "AddAchievementReward"
+   }
+  ],
+  "ConfTask": [
+   {
+    "ID": "T1",
+    "TaskData": 1000,
+    "MaxCount": 1,
+    "Lv": 1,
+    "Icon": "T1",
+    "LocalName": "SlimeKillers",
+    "LocalNameDes": "SlimeKillersDes",
+    "RewardItem": "None",
+    "Rewardcon": "PotionTuoYi"
+   }
+  ],
+  "ConfCharLike": [
+   {
+    "ID": "BossGirl",
+    "LikesGO": "18RGame:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+   },
+   {
+    "ID": "NvFangDongGirl",
+    "LikesGO": "Rose:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+   },
+   {
+    "ID": "RenQiGirl",
+    "LikesGO": "Bear:BookOfGym",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+   },
+   {
+    "ID": "Fboy",
+    "LikesGO": "BangBangTang",
+    "TaskGO": "",
+    "CompleteTask": "S2:S3:S4"
+   }
+  ],
+  "ConfChatKeyWord": [
+   {
+    "ID": "HouseWifeFaceBookChat1",
+    "InfoType": "DayLifeInfo"
+   },
+   {
+    "ID": "GetWIfeRoomKey2",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "ChatOpenRoom2Photo",
+    "InfoType": "RelationShip"
+   },
+   {
+    "ID": "KeyWordHaveLaptop",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "KeyWordHavePhone",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "KeyWordHaveJiaoCheng1",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "ChatWife07",
+    "InfoType": "RelationShip"
+   },
+   {
+    "ID": "ChatWife08",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "HouseWifeFaceBookChat8",
+    "InfoType": "RelationShip"
+   },
+   {
+    "ID": "ChatWife11KeyWord",
+    "InfoType": "RelationShip"
+   },
+   {
+    "ID": "ChatWife12KeyWord",
+    "InfoType": "RelationShip"
+   },
+   {
+    "ID": "HouseWifeFaceBookChat1KeyWord",
+    "InfoType": "DayLifeInfo"
+   },
+   {
+    "ID": "KeyWordGetPhoneNumber",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "HouseWifeFaceBookChat9",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "CharGetNum96",
+    "InfoType": "BaseInfo"
+   },
+   {
+    "ID": "KeyWordBuyABook",
+    "InfoType": "InvestInfo"
+   }
+  ]
+ }
+}

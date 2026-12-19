@@ -1,0 +1,1109 @@
+{
+ "generated": "2026-12-19 S3 prep lane (read-only reconciliation)",
+ "rooms": [
+  {
+   "ID": "MainCity",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeMainCity",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomMy",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeHome",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 22,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomGongYuRoom",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomGongYu",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 37.5,
+   "ClampMinX": 0,
+   "ClampMaxZ": 0,
+   "ClampMinZ": -11,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomOffice",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomLucy",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomCoffee",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomLucy",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomShenShe",
+   "ActivePlaceBtn": "mGOShenShe",
+   "ActiveUIBtn": "mBtnShenshe",
+   "NodeChat": "NodeRoomShenShe",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomClassRoom",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomClassRoom",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 100,
+   "ClampMinX": 0,
+   "ClampMaxZ": 100,
+   "ClampMinZ": 0,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomHomeFloor1",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor1",
+   "NodeCameraChat": "NodeCameraHomeFloor1",
+   "Pos": "23.64:12.44:0.34",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIHomeFloor1",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "NvFangDongGirl"
+  },
+  {
+   "ID": "RoomHomeFloor2",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor2",
+   "NodeCameraChat": "NodeCameraHomeFloor2",
+   "Pos": "17.83:10.33:-2.05",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIHomeFloor2",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -10.7,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomHomeFloor1Room1",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor1Room1",
+   "NodeCameraChat": "None",
+   "Pos": "25.29:12.92:-2.66",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIHomeFloor1Room1",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 38,
+   "ClampMinX": 38,
+   "ClampMaxZ": -3,
+   "ClampMinZ": -3,
+   "NearByChar": "NvFangDongGirl"
+  },
+  {
+   "ID": "RoomHomeFloor1Room2",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor1Room2",
+   "NodeCameraChat": "NodeCameraRoom2HomeFloor1",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 38,
+   "ClampMinX": 38,
+   "ClampMaxZ": -3,
+   "ClampMinZ": -3,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomHomeFloor2Room1",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor2Room1",
+   "NodeCameraChat": "NodeCameraRoom1HomeFloor2",
+   "Pos": "24.84:12.74:-2.7",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 38,
+   "ClampMinX": 38,
+   "ClampMaxZ": -3,
+   "ClampMinZ": -3,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomHomeFloor2Room2",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomHomeFloor2Room2",
+   "NodeCameraChat": "NodeCameraRoom2HomeFloor2",
+   "Pos": "24.84:12.74:-2.7",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIHomeFloor2Room2",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 38,
+   "ClampMinX": 38,
+   "ClampMaxZ": -3,
+   "ClampMinZ": -3,
+   "NearByChar": "NvFangDongGirl"
+  },
+  {
+   "ID": "RoomPark",
+   "ActivePlaceBtn": "mGOGongYuan",
+   "ActiveUIBtn": "mBtngongYuan",
+   "NodeChat": "NodeRoomPark",
+   "NodeCameraChat": "None",
+   "Pos": "22.16:14.21:-0.71",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIRoomPark",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 36.8,
+   "ClampMinX": 29.75,
+   "ClampMaxZ": 1.65,
+   "ClampMinZ": -3.54,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomGym",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomGym",
+   "NodeCameraChat": "None",
+   "Pos": "0:0:0",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 37.2,
+   "ClampMinX": 34.4,
+   "ClampMaxZ": 4,
+   "ClampMinZ": -7,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomShop",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomShop",
+   "NodeCameraChat": "None",
+   "Pos": "16.34:11.22:-4.19",
+   "Rot": "29.62473:285.85:0.7408127",
+   "ViewSide": "14.4",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 23,
+   "ClampMaxX": 35.15,
+   "ClampMinX": 35.15,
+   "ClampMaxZ": -0.5,
+   "ClampMinZ": -0.5,
+   "NearByChar": "None"
+  },
+  {
+   "ID": "RoomBossOffice",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomBossOffice",
+   "NodeCameraChat": "None",
+   "Pos": "17.46:14.1:4.3",
+   "Rot": "34.44886:270.9609:0.1374767",
+   "ViewSide": "11",
+   "UIClass": "None",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "BossGirl"
+  },
+  {
+   "ID": "RoomMainOffice",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomMainOffice",
+   "NodeCameraChat": "None",
+   "Pos": "21.64:21.67:6.31",
+   "Rot": "42.47899:271.0745:0.3195279",
+   "ViewSide": "12",
+   "UIClass": "UIRoomMainOffice",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "BossGirl"
+  },
+  {
+   "ID": "RoomCangKu",
+   "ActivePlaceBtn": "None",
+   "ActiveUIBtn": "None",
+   "NodeChat": "NodeRoomCangKu",
+   "NodeCameraChat": "None",
+   "Pos": "22.13:21.67:6.31",
+   "Rot": "42.47899:271.0745:0.3195279",
+   "ViewSide": "11",
+   "UIClass": "UIRoomCangku",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "BossGirl"
+  },
+  {
+   "ID": "RoomHomeWife",
+   "ActivePlaceBtn": "mGOHouse1",
+   "ActiveUIBtn": "mBtnHouse1",
+   "NodeChat": "NodeRoomHomeWife",
+   "NodeCameraChat": "None",
+   "Pos": "36.71:20.33:6.31",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "8.3",
+   "UIClass": "UIRoomHomeWife",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "RenQiGirl"
+  },
+  {
+   "ID": "RoomHomeWifeOut",
+   "ActivePlaceBtn": "mGOHouse1",
+   "ActiveUIBtn": "mBtnHouse1",
+   "NodeChat": "NodeRoomHomeWifeOut",
+   "NodeCameraChat": "None",
+   "Pos": "32.9:17.4:-0.19",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "10",
+   "UIClass": "UIRoomHomeWifeOut",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "RenQiGirl"
+  },
+  {
+   "ID": "RoomHomeWifeRoom1",
+   "ActivePlaceBtn": "mGOHouse1",
+   "ActiveUIBtn": "mBtnHouse1",
+   "NodeChat": "NodeRoomHomeWifeRoom1",
+   "NodeCameraChat": "None",
+   "Pos": "24.3:12.44:-2.8",
+   "Rot": "27.13514:270.8904:0",
+   "ViewSide": "14.4",
+   "UIClass": "UIRoomHomeWifeRoom1",
+   "DayLightOn": 7,
+   "DayLightOff": 19,
+   "ClampMaxX": 37,
+   "ClampMinX": 36.7,
+   "ClampMaxZ": 1,
+   "ClampMinZ": -9,
+   "NearByChar": "RenQiGirl"
+  }
+ ],
+ "city_locations": [
+  {
+   "ID": "HomeKeTingDay",
+   "CamPos": "-2.23:1.70:-0.21",
+   "CamRot": "20.97:142.803:0",
+   "HouseTalk": "HomeKeTingDay",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeChuFang",
+   "CamPos": "-1.07:1.8:-0.023",
+   "CamRot": "21.314:141.241:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeMyRoom",
+   "CamPos": "0.09:1.53:-1.87",
+   "CamRot": "12.365:-141.26:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeMoonRoom",
+   "CamPos": "0.39:1.78:-1.76",
+   "CamRot": "13.85:250.78:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeSisterRoom",
+   "CamPos": "0.56:1.54:-2.3",
+   "CamRot": "13.17:248.55:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeYuShi",
+   "CamPos": "-1.15:1.76:0.11",
+   "CamRot": "5.09:50.19:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "HomeGirlRoomDoor",
+   "CamPos": "0.3:0.53:2.07",
+   "CamRot": "13.75:186.53:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "FoodShop",
+   "CamPos": "4.69:1.92:-4.2",
+   "CamRot": "1.44:179.6:0.39",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "ItemShop",
+   "CamPos": "4.69:1.92:-4.2",
+   "CamRot": "1.44:179.6:0.39",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "BookShop",
+   "CamPos": "4.69:1.92:-4.2",
+   "CamRot": "1.44:179.6:0.39",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "ClothShop",
+   "CamPos": "4.69:1.92:-4.2",
+   "CamRot": "1.44:179.6:0.39",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "School",
+   "CamPos": "-45.37:5.23:8.64",
+   "CamRot": "9.97:0.14:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "ClasssRoom1",
+   "CamPos": "-27.6:5.33:33.4",
+   "CamRot": "7.49:329.96:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "SchoolMasterRoom",
+   "CamPos": "-7.08:5.08:36.1",
+   "CamRot": "1.03:273.13:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "SchoolManWC",
+   "CamPos": "4.36:5.01:25.92",
+   "CamRot": "7.91:270.55:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "SchoolTiYuGuan",
+   "CamPos": "-2.26:2.36:3.3",
+   "CamRot": "11:358.38:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "AabdonSportfield",
+   "CamPos": "30.23:5.38:-28.11",
+   "CamRot": "17.98:94.54:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "NightClub",
+   "CamPos": "2.31:2.29:7.53",
+   "CamRot": "9.9:215.55:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "DrinkBar",
+   "CamPos": "-0.96:2.12:2.58",
+   "CamRot": "16.43:165.87:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "BarRoom1",
+   "CamPos": "2.97:1.97:2.34",
+   "CamRot": "17.64:199.8:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  },
+  {
+   "ID": "BarBedRoom",
+   "CamPos": "2.75:1.6:0.86",
+   "CamRot": "14.2:220.6:0",
+   "HouseTalk": "None",
+   "CreatCharPos": "80:0.35:15"
+  }
+ ],
+ "doors": [
+  {
+   "ID": "Door1",
+   "CityID": "C1",
+   "CurrentLv": 0,
+   "Pos": "-43:0.93:118.55"
+  },
+  {
+   "ID": "Door2",
+   "CityID": "C2",
+   "CurrentLv": 1,
+   "Pos": "-52:0:198.2"
+  },
+  {
+   "ID": "Door3",
+   "CityID": "C3",
+   "CurrentLv": 2,
+   "Pos": "55:3.1:99.1"
+  },
+  {
+   "ID": "Door4",
+   "CityID": "C4",
+   "CurrentLv": 3,
+   "Pos": "27:-0.11:198.3"
+  },
+  {
+   "ID": "Door5",
+   "CityID": "C5",
+   "CurrentLv": 4,
+   "Pos": "59.7:0:170"
+  },
+  {
+   "ID": "UpShop",
+   "CityID": "Shop1",
+   "CurrentLv": 6,
+   "Pos": "-20.46:0.55:223.21"
+  },
+  {
+   "ID": "Shop2",
+   "CityID": "Shop2",
+   "CurrentLv": 7,
+   "Pos": "43.62:0:240"
+  }
+ ],
+ "door_entrances": [
+  {
+   "ID": "HomeToMainCity",
+   "Pos": "1:1:1",
+   "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+   "ID": "MainCItyToHome",
+   "Pos": "3.41:0.2:-0.3",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "HomeFloor2ToFloor1",
+   "Pos": "-0.32:0.2:-11.20009",
+   "NodeDoor": "NodeIntoHomeFloor1"
+  },
+  {
+   "ID": "HomeFloor1ToFloor2",
+   "Pos": "0.11:0.23:-11.36",
+   "NodeDoor": "NodeIntoHomeFloor2"
+  },
+  {
+   "ID": "HomeFloor2ToFloor3",
+   "Pos": "0.0005688518:0.1999997:-11.70066",
+   "NodeDoor": "NodeIntoHomeFloor3"
+  },
+  {
+   "ID": "HomeFloor3ToFloor2",
+   "Pos": "0.11:0.23:-11.36",
+   "NodeDoor": "NodeIntoHomeFloor2"
+  },
+  {
+   "ID": "HomeFloor1Room1Out",
+   "Pos": "0.04010172:0.1999991:-0.4507431",
+   "NodeDoor": "NodeHomeFloor1Room1Out"
+  },
+  {
+   "ID": "HomeFloor1Room2Out",
+   "Pos": "0.03777663:0.1999991:-6.929263",
+   "NodeDoor": "NodeHomeFloor1Room2Out"
+  },
+  {
+   "ID": "HomeFloor2Room1Out",
+   "Pos": "-0.06585675:0.1999991:-6.810533",
+   "NodeDoor": "NodeHomeFloor2Room1Out"
+  },
+  {
+   "ID": "HomeFloor2Room2Out",
+   "Pos": "0.03306514:0.1999991:-0.4452173",
+   "NodeDoor": "NodeHomeFloor2Room2Out"
+  },
+  {
+   "ID": "HomeFloor3Room1Out",
+   "Pos": "-0.06585675:0.1999991:-6.810533",
+   "NodeDoor": "NodeHomeFloor3Room1Out"
+  },
+  {
+   "ID": "HomeFloor3Room2Out",
+   "Pos": "0.03306514:0.1999991:-0.4452173",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "HomeFloor1ToRoom1",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "NodeHomeFloor1Room1Door"
+  },
+  {
+   "ID": "HomeFloor1ToRoom2",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "NodeHomeFloor1Room2Door"
+  },
+  {
+   "ID": "HomeFloor2ToRoom1",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "HomeFloor2ToRoom2",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "HomeFloor3ToRoom1",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "HomeFloor3ToRoom2",
+   "Pos": "4.325767:0.199998:-2.786022",
+   "NodeDoor": "None"
+  },
+  {
+   "ID": "RoomPark",
+   "Pos": "2.837221:0.2019961:-2.811056",
+   "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+   "ID": "RoomGym",
+   "Pos": "3.169:-0.45:-5.38",
+   "NodeDoor": "NodeHomeToMainCity"
+  },
+  {
+   "ID": "RoomGymToMaiCity",
+   "Pos": "3.169:-0.45:-5.38",
+   "NodeDoor": "NodeGymToMainCity"
+  },
+  {
+   "ID": "RoomShop",
+   "Pos": "-0.4377496:0.2019975:-2.116581",
+   "NodeDoor": "NodeHomeToMainCity"
+  }
+ ],
+ "places": [
+  {
+   "ID": "Place1",
+   "BuyTicketPrice": 1000,
+   "BuyItemPrice": 1000,
+   "BuyItemID": "PosRuJiao",
+   "BuyItemAct": "FunAddPos",
+   "ActData": "None",
+   "ActTwo": "None",
+   "ItemType": "POS",
+   "ItemLocal": "PosRuJiao",
+   "ActivePlaceID": "Place2:Place3",
+   "BuyItemChat": "None"
+  },
+  {
+   "ID": "Place2",
+   "BuyTicketPrice": 1500,
+   "BuyItemPrice": 1500,
+   "BuyItemID": "None",
+   "BuyItemAct": "FunAddCanMakeup",
+   "ActData": "None",
+   "ActTwo": "None",
+   "ItemType": "None",
+   "ItemLocal": "CanMakeup",
+   "ActivePlaceID": "None",
+   "BuyItemChat": "None"
+  },
+  {
+   "ID": "Place3",
+   "BuyTicketPrice": 3000,
+   "BuyItemPrice": 3000,
+   "BuyItemID": "AddCloth1",
+   "BuyItemAct": "FunAddCloth",
+   "ActData": "ClothC10020",
+   "ActTwo": "None",
+   "ItemType": "CLOTH",
+   "ItemLocal": "AddCloth",
+   "ActivePlaceID": "Place4:Place5",
+   "BuyItemChat": "None"
+  },
+  {
+   "ID": "Place4",
+   "BuyTicketPrice": 4000,
+   "BuyItemPrice": 4000,
+   "BuyItemID": "AddNy1",
+   "BuyItemAct": "FunAddCloth",
+   "ActData": "NY1001:NY1002",
+   "ActTwo": "None",
+   "ItemType": "CLOTH",
+   "ItemLocal": "AddNy",
+   "ActivePlaceID": "None",
+   "BuyItemChat": "None"
+  },
+  {
+   "ID": "Place5",
+   "BuyTicketPrice": 10000,
+   "BuyItemPrice": 10000,
+   "BuyItemID": "JNZY",
+   "BuyItemAct": "FunAddNewSkill",
+   "ActData": "None",
+   "ActTwo": "None",
+   "ItemType": "SKILL",
+   "ItemLocal": "JNZY",
+   "ActivePlaceID": "None",
+   "BuyItemChat": "TryChat"
+  }
+ ],
+ "adjacency": {
+  "RoomHomeFloor1": [
+   "MainCity",
+   "RoomHomeFloor1Room1",
+   "RoomHomeFloor1Room2",
+   "RoomHomeFloor2"
+  ],
+  "MainCity": [
+   "RoomGym",
+   "RoomHomeFloor1",
+   "RoomPark",
+   "RoomShop"
+  ],
+  "RoomHomeFloor2": [
+   "RoomHomeFloor1",
+   "RoomHomeFloor2Room1",
+   "RoomHomeFloor2Room2"
+  ],
+  "RoomHomeFloor1Room1": [
+   "RoomHomeFloor1"
+  ],
+  "RoomHomeFloor1Room2": [
+   "RoomHomeFloor1"
+  ],
+  "RoomHomeFloor2Room1": [
+   "RoomHomeFloor2"
+  ],
+  "RoomHomeFloor2Room2": [
+   "RoomHomeFloor2"
+  ],
+  "RoomPark": [
+   "MainCity"
+  ],
+  "RoomGym": [
+   "MainCity"
+  ],
+  "RoomShop": [
+   "MainCity"
+  ]
+ },
+ "edges": [
+  {
+   "from": "RoomHomeFloor1",
+   "to": "MainCity",
+   "via": "HomeToMainCity",
+   "node_door": "NodeHomeToMainCity",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "MainCity",
+   "to": "RoomHomeFloor1",
+   "via": "MainCItyToHome",
+   "node_door": "None",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor2",
+   "to": "RoomHomeFloor1",
+   "via": "HomeFloor2ToFloor1",
+   "node_door": "NodeIntoHomeFloor1",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor1",
+   "to": "RoomHomeFloor2",
+   "via": "HomeFloor1ToFloor2",
+   "node_door": "NodeIntoHomeFloor2",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor1Room1",
+   "to": "RoomHomeFloor1",
+   "via": "HomeFloor1Room1Out",
+   "node_door": "NodeHomeFloor1Room1Out",
+   "basis": "entrance ID XOut name parse (room -> its floor)"
+  },
+  {
+   "from": "RoomHomeFloor1Room2",
+   "to": "RoomHomeFloor1",
+   "via": "HomeFloor1Room2Out",
+   "node_door": "NodeHomeFloor1Room2Out",
+   "basis": "entrance ID XOut name parse (room -> its floor)"
+  },
+  {
+   "from": "RoomHomeFloor2Room1",
+   "to": "RoomHomeFloor2",
+   "via": "HomeFloor2Room1Out",
+   "node_door": "NodeHomeFloor2Room1Out",
+   "basis": "entrance ID XOut name parse (room -> its floor)"
+  },
+  {
+   "from": "RoomHomeFloor2Room2",
+   "to": "RoomHomeFloor2",
+   "via": "HomeFloor2Room2Out",
+   "node_door": "NodeHomeFloor2Room2Out",
+   "basis": "entrance ID XOut name parse (room -> its floor)"
+  },
+  {
+   "from": "RoomHomeFloor1",
+   "to": "RoomHomeFloor1Room1",
+   "via": "HomeFloor1ToRoom1",
+   "node_door": "NodeHomeFloor1Room1Door",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor1",
+   "to": "RoomHomeFloor1Room2",
+   "via": "HomeFloor1ToRoom2",
+   "node_door": "NodeHomeFloor1Room2Door",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor2",
+   "to": "RoomHomeFloor2Room1",
+   "via": "HomeFloor2ToRoom1",
+   "node_door": "None",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomHomeFloor2",
+   "to": "RoomHomeFloor2Room2",
+   "via": "HomeFloor2ToRoom2",
+   "node_door": "None",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomPark",
+   "to": "MainCity",
+   "via": "RoomPark",
+   "node_door": "NodeHomeToMainCity",
+   "basis": "entrance row ID is a ConfRoom ID; NodeDoor=NodeHomeToMainCity"
+  },
+  {
+   "from": "RoomGym",
+   "to": "MainCity",
+   "via": "RoomGym",
+   "node_door": "NodeHomeToMainCity",
+   "basis": "entrance row ID is a ConfRoom ID; NodeDoor=NodeHomeToMainCity"
+  },
+  {
+   "from": "RoomGym",
+   "to": "MainCity",
+   "via": "RoomGymToMaiCity",
+   "node_door": "NodeGymToMainCity",
+   "basis": "entrance ID XToY name parse (contextual endpoint resolution)"
+  },
+  {
+   "from": "RoomShop",
+   "to": "MainCity",
+   "via": "RoomShop",
+   "node_door": "NodeHomeToMainCity",
+   "basis": "entrance row ID is a ConfRoom ID; NodeDoor=NodeHomeToMainCity"
+  }
+ ],
+ "traversal": {
+  "start": "MainCity",
+  "method": "BFS over ConfDoorEntrance-derived edges only (tables alone; NodeRoom* door graphs in typetrees are out of table scope)",
+  "reachable_rooms": [
+   "MainCity",
+   "RoomGym",
+   "RoomHomeFloor1",
+   "RoomHomeFloor1Room1",
+   "RoomHomeFloor1Room2",
+   "RoomHomeFloor2",
+   "RoomHomeFloor2Room1",
+   "RoomHomeFloor2Room2",
+   "RoomPark",
+   "RoomShop"
+  ],
+  "reachable_room_count": 10,
+  "total_rooms": 22,
+  "unreachable_rooms": [
+   "RoomMy",
+   "RoomGongYuRoom",
+   "RoomOffice",
+   "RoomCoffee",
+   "RoomShenShe",
+   "RoomClassRoom",
+   "RoomBossOffice",
+   "RoomMainOffice",
+   "RoomCangKu",
+   "RoomHomeWife",
+   "RoomHomeWifeOut",
+   "RoomHomeWifeRoom1"
+  ],
+  "reachable_city_locations": [],
+  "reachable_city_count": 0,
+  "total_city_locations": 21,
+  "unreachable_city_locations": [
+   "HomeKeTingDay",
+   "HomeChuFang",
+   "HomeMyRoom",
+   "HomeMoonRoom",
+   "HomeSisterRoom",
+   "HomeYuShi",
+   "HomeGirlRoomDoor",
+   "FoodShop",
+   "ItemShop",
+   "BookShop",
+   "ClothShop",
+   "School",
+   "ClasssRoom1",
+   "SchoolMasterRoom",
+   "SchoolManWC",
+   "SchoolTiYuGuan",
+   "AabdonSportfield",
+   "NightClub",
+   "DrinkBar",
+   "BarRoom1",
+   "BarBedRoom"
+  ],
+  "note": "No table field links any ConfCity ID to a room, door or entrance: ConfDoor.CityID values (C1-C5, Shop1, Shop2) match zero ConfCity and zero ConfRoom IDs. ConfCity locations are therefore unreachable FROM THE TABLES ALONE; in the shipped game they are reached through NodeRoom*/NodeDoor graphs and code, which are not table data."
+ },
+ "world_dangling": [
+  {
+   "ref": "HomeFloor2ToFloor3",
+   "kind": "entrance endpoint has no ConfRoom room",
+   "unmapped_endpoints": [
+    "Floor3"
+   ]
+  },
+  {
+   "ref": "HomeFloor3ToFloor2",
+   "kind": "entrance endpoint has no ConfRoom room",
+   "unmapped_endpoints": [
+    "HomeFloor3"
+   ]
+  },
+  {
+   "ref": "HomeFloor3Room1Out",
+   "kind": "entrance Out endpoint has no ConfRoom room",
+   "room": "HomeFloor3Room1"
+  },
+  {
+   "ref": "HomeFloor3Room2Out",
+   "kind": "entrance Out endpoint has no ConfRoom room",
+   "room": "HomeFloor3Room2"
+  },
+  {
+   "ref": "HomeFloor3ToRoom1",
+   "kind": "entrance endpoint has no ConfRoom room",
+   "unmapped_endpoints": [
+    "HomeFloor3",
+    "Room1"
+   ]
+  },
+  {
+   "ref": "HomeFloor3ToRoom2",
+   "kind": "entrance endpoint has no ConfRoom room",
+   "unmapped_endpoints": [
+    "HomeFloor3",
+    "Room2"
+   ]
+  },
+  {
+   "ref": "MainCItyToHome",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "HomeFloor3Room2Out",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "HomeFloor2ToRoom1",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "HomeFloor2ToRoom2",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "HomeFloor3ToRoom1",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "HomeFloor3ToRoom2",
+   "kind": "entrance NodeDoor is \"None\" (no door graph bound)"
+  },
+  {
+   "ref": "Door1",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "C1"
+  },
+  {
+   "ref": "Door2",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "C2"
+  },
+  {
+   "ref": "Door3",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "C3"
+  },
+  {
+   "ref": "Door4",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "C4"
+  },
+  {
+   "ref": "Door5",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "C5"
+  },
+  {
+   "ref": "UpShop",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "Shop1"
+  },
+  {
+   "ref": "Shop2",
+   "kind": "ConfDoor CityID matches no ConfCity ID and no ConfRoom ID",
+   "city_id": "Shop2"
+  }
+ ],
+ "place_unlock_chain": [
+  {
+   "from": "Place1",
+   "activates": "Place2:Place3"
+  },
+  {
+   "from": "Place2",
+   "activates": "None"
+  },
+  {
+   "from": "Place3",
+   "activates": "Place4:Place5"
+  },
+  {
+   "from": "Place4",
+   "activates": "None"
+  },
+  {
+   "from": "Place5",
+   "activates": "None"
+  }
+ ]
+}

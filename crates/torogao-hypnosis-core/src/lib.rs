@@ -13,6 +13,7 @@
 pub mod audio;
 pub mod battle;
 mod battle_data;
+pub mod census;
 pub mod characters;
 pub mod cm;
 pub mod data;
