@@ -1,0 +1,66 @@
+[
+  {
+    "ID": "HouseWifeFaceBookChat1",
+    "InfoType": "DayLifeInfo"
+  },
+  {
+    "ID": "GetWIfeRoomKey2",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "ChatOpenRoom2Photo",
+    "InfoType": "RelationShip"
+  },
+  {
+    "ID": "KeyWordHaveLaptop",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "KeyWordHavePhone",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "KeyWordHaveJiaoCheng1",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "ChatWife07",
+    "InfoType": "RelationShip"
+  },
+  {
+    "ID": "ChatWife08",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "HouseWifeFaceBookChat8",
+    "InfoType": "RelationShip"
+  },
+  {
+    "ID": "ChatWife11KeyWord",
+    "InfoType": "RelationShip"
+  },
+  {
+    "ID": "ChatWife12KeyWord",
+    "InfoType": "RelationShip"
+  },
+  {
+    "ID": "HouseWifeFaceBookChat1KeyWord",
+    "InfoType": "DayLifeInfo"
+  },
+  {
+    "ID": "KeyWordGetPhoneNumber",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "HouseWifeFaceBookChat9",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "CharGetNum96",
+    "InfoType": "BaseInfo"
+  },
+  {
+    "ID": "KeyWordBuyABook",
+    "InfoType": "InvestInfo"
+  }
+]

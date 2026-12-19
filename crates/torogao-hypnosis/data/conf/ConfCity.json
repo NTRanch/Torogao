@@ -1,0 +1,149 @@
+[
+  {
+    "ID": "HomeKeTingDay",
+    "CamPos": "-2.23:1.70:-0.21",
+    "CamRot": "20.97:142.803:0",
+    "HouseTalk": "HomeKeTingDay",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeChuFang",
+    "CamPos": "-1.07:1.8:-0.023",
+    "CamRot": "21.314:141.241:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeMyRoom",
+    "CamPos": "0.09:1.53:-1.87",
+    "CamRot": "12.365:-141.26:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeMoonRoom",
+    "CamPos": "0.39:1.78:-1.76",
+    "CamRot": "13.85:250.78:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeSisterRoom",
+    "CamPos": "0.56:1.54:-2.3",
+    "CamRot": "13.17:248.55:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeYuShi",
+    "CamPos": "-1.15:1.76:0.11",
+    "CamRot": "5.09:50.19:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "HomeGirlRoomDoor",
+    "CamPos": "0.3:0.53:2.07",
+    "CamRot": "13.75:186.53:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "FoodShop",
+    "CamPos": "4.69:1.92:-4.2",
+    "CamRot": "1.44:179.6:0.39",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "ItemShop",
+    "CamPos": "4.69:1.92:-4.2",
+    "CamRot": "1.44:179.6:0.39",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "BookShop",
+    "CamPos": "4.69:1.92:-4.2",
+    "CamRot": "1.44:179.6:0.39",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "ClothShop",
+    "CamPos": "4.69:1.92:-4.2",
+    "CamRot": "1.44:179.6:0.39",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "School",
+    "CamPos": "-45.37:5.23:8.64",
+    "CamRot": "9.97:0.14:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "ClasssRoom1",
+    "CamPos": "-27.6:5.33:33.4",
+    "CamRot": "7.49:329.96:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "SchoolMasterRoom",
+    "CamPos": "-7.08:5.08:36.1",
+    "CamRot": "1.03:273.13:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "SchoolManWC",
+    "CamPos": "4.36:5.01:25.92",
+    "CamRot": "7.91:270.55:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "SchoolTiYuGuan",
+    "CamPos": "-2.26:2.36:3.3",
+    "CamRot": "11:358.38:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "AabdonSportfield",
+    "CamPos": "30.23:5.38:-28.11",
+    "CamRot": "17.98:94.54:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "NightClub",
+    "CamPos": "2.31:2.29:7.53",
+    "CamRot": "9.9:215.55:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "DrinkBar",
+    "CamPos": "-0.96:2.12:2.58",
+    "CamRot": "16.43:165.87:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "BarRoom1",
+    "CamPos": "2.97:1.97:2.34",
+    "CamRot": "17.64:199.8:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  },
+  {
+    "ID": "BarBedRoom",
+    "CamPos": "2.75:1.6:0.86",
+    "CamRot": "14.2:220.6:0",
+    "HouseTalk": "None",
+    "CreatCharPos": "80:0.35:15"
+  }
+]

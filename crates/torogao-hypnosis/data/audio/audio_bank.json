@@ -1,0 +1,3826 @@
+{
+ "schema": "torogao-hypnosis/audio-bank/1",
+ "stage": "S6",
+ "source_manifest": "s6-audio-manifest.json (prep lane, 2026-12-19)",
+ "bank_root": "/mnt/bulk2/pax-seats/hypnosis-master-build-20261219/audio-bank",
+ "bank_file_pattern": "<sha256>.wav (one regular copy per unique hash; names resolve through this table)",
+ "export_count": 252,
+ "unique_sha256_count": 245,
+ "unique_clip_name_count": 249,
+ "total_size_bytes": 169074320,
+ "exports": [
+  {
+   "clip_name": "SoundLongSHot",
+   "export_filename": "004216e764cc23b6ab48a7cfcc6ea336.je__SoundLongSHot.wav",
+   "sha256": "a5c12ad5846d8a30de8faa9ebccb5d37979141820c68da48760697b6c9fe9e35"
+  },
+  {
+   "clip_name": "SoundBigSword",
+   "export_filename": "038280bcb38254c3b1ada37627f68159.je__SoundBigSword.wav",
+   "sha256": "d5b38c3592a857b4808cb0e76ae010a7d9518857b3b52b261dfe2cd84102084e"
+  },
+  {
+   "clip_name": "TimePass",
+   "export_filename": "041e47efe21ece39e905f8187cb4b0f9.je__TimePass.wav",
+   "sha256": "207673c0469574e7e10da8843b97560ad237d1a43be03b39ea4d0c0d6d6d9b22"
+  },
+  {
+   "clip_name": "Soundsigh_36",
+   "export_filename": "08243be33f15146fc40b1d819dd1dbcf.je__Soundsigh_36.wav",
+   "sha256": "efb296a362e877c34a5abbb1cc577f2cbcf888c9f33ef64482270b4c958ed37e"
+  },
+  {
+   "clip_name": "SoundQiaoMen",
+   "export_filename": "08eb3ddcc1e7ad4ffa07b27d1438c193.je__SoundQiaoMen.wav",
+   "sha256": "7fd623a3b75c3a54730e9389dc8cef8782de9a6566c54c153049ce3c655e734d"
+  },
+  {
+   "clip_name": "BA1",
+   "export_filename": "09d972feb67bca17946b7dce7035308c.je__BA1.wav",
+   "sha256": "efd381b3dba058358695c75331d4fe139ddab32fe25f634a066f2ba917498b2a"
+  },
+  {
+   "clip_name": "BA3",
+   "export_filename": "09d972feb67bca17946b7dce7035308c.je__BA3.wav",
+   "sha256": "d5bf8e73bb479d4d621df245128458204403831f4a3b9ab29736cc6655e0e67c"
+  },
+  {
+   "clip_name": "BA5",
+   "export_filename": "09d972feb67bca17946b7dce7035308c.je__BA5.wav",
+   "sha256": "e036ad879b9c751c155869f7ab81fbde50a993ec1641509548ea674a3bd1853f"
+  },
+  {
+   "clip_name": "Success",
+   "export_filename": "0aac0c3db3987554a8c6f1e5e0e45f6a.je__Success.wav",
+   "sha256": "2d33110dd5051a40dd0fedfb006aa886e225a109aa755e106ba13856f9d89532"
+  },
+  {
+   "clip_name": "FxIAmStrong",
+   "export_filename": "0ccb98ceffd026e5fbf0a5c273ed8ec5.je__FxIAmStrong.wav",
+   "sha256": "3a7cd051b040ce8e880ece4447bf4963ea69bdae3958421d48e82e8479c2cda6"
+  },
+  {
+   "clip_name": "SS17",
+   "export_filename": "0db8ea04b6c318b1eb687c66d055359c.je__SS17.wav",
+   "sha256": "632a655d2747a3c08b9591e41a3625986615c3423fae9d60850e52041621e27e"
+  },
+  {
+   "clip_name": "etfx_explosion_storm",
+   "export_filename": "0e6e63ff16518ceb1598f56c6db99f75.je__etfx_explosion_storm.wav",
+   "sha256": "b2b2d8d1a050d0bcd74d4e5505fb9147c4e8fa5a3a9ce05c1d796e040511d1cb"
+  },
+  {
+   "clip_name": "Soundsigh_29",
+   "export_filename": "0f8e7c1d279ea5b4c39679c0aa4165b6.je__Soundsigh_29.wav",
+   "sha256": "50f7960fec470792bf8e352f194ef78f49a43e7b78254b637367407a9976b15e"
+  },
+  {
+   "clip_name": "SS18",
+   "export_filename": "1130b53771e4ffcd784da9ba83fe954c.je__SS18.wav",
+   "sha256": "9d140db8a26f835a072636c412e1af39114c60ed399eac3de00dc0ec19139fac"
+  },
+  {
+   "clip_name": "Soundsigh_05",
+   "export_filename": "118e829307d447041806d17c70aeb732.je__Soundsigh_05.wav",
+   "sha256": "52d9fb46409f6ae7f8fcb956ba1aef12113b397cd037874b953fbe0597f5f69d"
+  },
+  {
+   "clip_name": "Soundsigh_23",
+   "export_filename": "1637ca17c55aae089cec7e62fba19421.je__Soundsigh_23.wav",
+   "sha256": "b702dc55538eea9651b77a3865adb75b18db8d55b2154b2eae40487593843a6a"
+  },
+  {
+   "clip_name": "SS22",
+   "export_filename": "165ec8032d186e5b4132e1f611ae5707.je__SS22.wav",
+   "sha256": "df948f5ab894810318775765fadad8db1fc609f1e7c9119322217a258dffab7b"
+  },
+  {
+   "clip_name": "Soundsigh_01",
+   "export_filename": "16b0361acd035ef7ef33ef1a68d21f86.je__Soundsigh_01.wav",
+   "sha256": "39da98547885a9db052a65805d1598b7eb266ee7331892b7d25b8a81942bcd55"
+  },
+  {
+   "clip_name": "Soundsigh_09",
+   "export_filename": "17a74ffd64218e1dc93896b3d4c200b4.je__Soundsigh_09.wav",
+   "sha256": "3b7fa02311a479579e86a4017fc00560e5283660f3e63e91de7a836c2e081f19"
+  },
+  {
+   "clip_name": "SoundWater",
+   "export_filename": "194bba787f17f52fabefc8a6454b35a2.je__SoundWater.wav",
+   "sha256": "8488a9e5b7a933fa9818a896e5d850257c0cd89a27776267039510236065283f"
+  },
+  {
+   "clip_name": "EJ2",
+   "export_filename": "19665a54e2e8ce4066af9f389bf36cca.je__EJ2.wav",
+   "sha256": "739fe9008a5069048ab0e598f3862debb690684ecc26e1388bbe7486c2744620"
+  },
+  {
+   "clip_name": "Fail",
+   "export_filename": "198c2f530f4170bdf38c938b572ce6aa.je__Fail.wav",
+   "sha256": "3d873a5ba55b0b8f7186f79c28e5b15f73e78f1edd3b301a6c4eeb0d39bea5b5"
+  },
+  {
+   "clip_name": "B2",
+   "export_filename": "1b32db08a3958b3e678843c9da8b80bf.je__B2.wav",
+   "sha256": "08cfb1affe461e98ec100982e4fc4db74cdfc91476c83ab8e4ce6d0623acf572"
+  },
+  {
+   "clip_name": "SoundCharOut",
+   "export_filename": "1bbf5776da91c4857c1a109f3d5be78f.je__SoundCharOut.wav",
+   "sha256": "5f347fff9ce6d2dfad5c659ebcf284876863f4e35b89bbf7ebd2895fdb2f8b4b"
+  },
+  {
+   "clip_name": "SoundFlap",
+   "export_filename": "1cce83107490c3773494096b3f7dd86b.je__SoundFlap.wav",
+   "sha256": "db8afd4959d0b12ed8d8711b5a02b21a205699a6534ac72aeaccb0cbb0eee6e3"
+  },
+  {
+   "clip_name": "SoundClothOFF",
+   "export_filename": "1e115bfeb9cec54b0f5a38addd3a66d9.je__SoundClothOFF.wav",
+   "sha256": "15de18f47be2bcdfcf8fa107489cdd0c8a4ff0b4511a7fd7cc111b1757286a1f"
+  },
+  {
+   "clip_name": "Soundsigh_26",
+   "export_filename": "1e3ad93b1bb8e84aa498da5f68c208b1.je__Soundsigh_26.wav",
+   "sha256": "5d70759c919b0a7d5d05ad7d13379da8bfd4ceea0868c2ac12107deb5fbf553a"
+  },
+  {
+   "clip_name": "SoundJiNai",
+   "export_filename": "1f066f9f51012f872fbc0659d2df4a98.je__SoundJiNai.wav",
+   "sha256": "7633bb9c072ac2348fef13c11f486193386303cdde49b6db5c523d2f6b446112"
+  },
+  {
+   "clip_name": "tap",
+   "export_filename": "1f2207bd4f2199cd3e68ee30bee7726b.je__tap.wav",
+   "sha256": "46a0d2750e66ffbe81757eeaa8abe90fdbf241ccd0e345bf310f1fce8b25db15"
+  },
+  {
+   "clip_name": "EJ1",
+   "export_filename": "2193e7fed09b76109c40b3e659433bc8.je__EJ1.wav",
+   "sha256": "47a7562f760a88ed4b68e74cdaa633f2704fc4df90346bf17707fe7ded0587b3"
+  },
+  {
+   "clip_name": "SoundInsert3",
+   "export_filename": "21ae6630dcea818ede7eb958e6148075.je__SoundInsert3.wav",
+   "sha256": "7cb1e0ebb6ff11dca24fcf12657ca3471512f8270d88400e54a0cbbd62490de2"
+  },
+  {
+   "clip_name": "SS28",
+   "export_filename": "22f16392f448025b83120bd0f4abdae2.je__SS28.wav",
+   "sha256": "ea26a121d35befd60f6c67b0d75bfaee33501ac451f7f935fdf29270b90853c4"
+  },
+  {
+   "clip_name": "Soundsigh_12",
+   "export_filename": "243c6a9f68539e637e92ff44e67f1300.je__Soundsigh_12.wav",
+   "sha256": "52c8e92c01bb1810c09a97efefadd8200149cc3451e09d64e7001c07649f8263"
+  },
+  {
+   "clip_name": "SoundTouchBreast5",
+   "export_filename": "256417a56b7067de693514f9caffadec.je__SoundTouchBreast5.wav",
+   "sha256": "2c3d18fb26ae8caebfa4256291b43a4e4b0f65f29b80cece9ce6d563a335a693"
+  },
+  {
+   "clip_name": "etfx_explosion_poof",
+   "export_filename": "25b70cc9d724a77a8bfe88302f89e315.je__etfx_explosion_poof.wav",
+   "sha256": "1dc5600f7e9748ae5160297a166ae53f0ea6fddbf31db772dfb95e72fb4bb62a"
+  },
+  {
+   "clip_name": "BD1",
+   "export_filename": "2666f4db74b7ade85020f92c3a7d2ca1.je__BD1.wav",
+   "sha256": "9c5587034e25a672b6b9aa70ba10dba1d4cfd232c91c56633f64251801aac7ce"
+  },
+  {
+   "clip_name": "BD2",
+   "export_filename": "2666f4db74b7ade85020f92c3a7d2ca1.je__BD2.wav",
+   "sha256": "e2e34e63459bb63bfbe3808596b0697644901d0c4308f94f7b5e3e54f2e41848"
+  },
+  {
+   "clip_name": "BD3",
+   "export_filename": "2666f4db74b7ade85020f92c3a7d2ca1.je__BD3.wav",
+   "sha256": "514e9385c0349ae69ecfb4113793b268b3167650e8c9b03652065e22ca71f4f0"
+  },
+  {
+   "clip_name": "BD4",
+   "export_filename": "2666f4db74b7ade85020f92c3a7d2ca1.je__BD4.wav",
+   "sha256": "f90e3aa6127458c6d1f55eafff0d4d4f7e75b5d74c81668a26f56f8ac202d00c"
+  },
+  {
+   "clip_name": "BD5",
+   "export_filename": "2666f4db74b7ade85020f92c3a7d2ca1.je__BD5.wav",
+   "sha256": "c5bb1bd22c21596680319f6f84f5febc64ebe2c3fbfc22bc60e29797ddfea519"
+  },
+  {
+   "clip_name": "TLAddMSpeedPro",
+   "export_filename": "28763cae3809e686c29a5f4fdb16ffb9.je__TLAddMSpeedPro.wav",
+   "sha256": "ee0c4eb88fb0f98782a87b0dc06ffe623fbffeae44c837a4a4237e24e3dada72"
+  },
+  {
+   "clip_name": "SoundUIOut",
+   "export_filename": "2a77347d87984f3e8a9be08c84b64e27.je__SoundUIOut.wav",
+   "sha256": "e59969dad602589d6805e8fae559b38058b0ef6bafcaaf1c6f0536464fdd74f2"
+  },
+  {
+   "clip_name": "SoundDiCi",
+   "export_filename": "2dfe1dd42cccf3fe2a91be29c4285a08.je__SoundDiCi.wav",
+   "sha256": "a4a5e71f3951c1255ebe784bfa7a6761c485821119f74d76c64128818048f2cf"
+  },
+  {
+   "clip_name": "BL1",
+   "export_filename": "2f530d21761d101b8882332ec63b64e9.je__BL1.wav",
+   "sha256": "cd56b1f84aa2585e0024cdc415907e8c5f9cf84ca376c3eeb7eb5e47e0bc4e4c"
+  },
+  {
+   "clip_name": "BL2",
+   "export_filename": "2f530d21761d101b8882332ec63b64e9.je__BL2.wav",
+   "sha256": "c9083692944499bb80242d216b2e4f92825c5e473df726910fb0a978e5e45d98"
+  },
+  {
+   "clip_name": "BL5",
+   "export_filename": "2f530d21761d101b8882332ec63b64e9.je__BL5.wav",
+   "sha256": "3b2da71bffb0c98fa247a5861bf43c15343be397dd90bb81439946cadd4407c4"
+  },
+  {
+   "clip_name": "SS33",
+   "export_filename": "2fd0d84a97ba6246397966e447463823.je__SS33.wav",
+   "sha256": "0132e6a11ed289f521680019f4e8ebff921b0d78a4352329094d5255b14e8794"
+  },
+  {
+   "clip_name": "SoundInsert001",
+   "export_filename": "3011be2aab5f4f80c82fe168c40e59f8.je__SoundInsert001.wav",
+   "sha256": "8aea7a6738ace58de7bfc27ad849fb30010940dd294797b715d82504c07520aa"
+  },
+  {
+   "clip_name": "SoundHitAxe",
+   "export_filename": "303c2acb09f83f50471a1f27026035d9.je__SoundHitAxe.wav",
+   "sha256": "d4a4dc970779f9cbe4f33691eee216b74d3b915dcbce0f1b8def163c5269c6d9"
+  },
+  {
+   "clip_name": "SoundInser2",
+   "export_filename": "323f004774af10a4c704e9f4022b41bd.je__SoundInser2.wav",
+   "sha256": "19739c9128f38c28c20caa2c38782c40a064c688bcfac6293622c16fc10d1d0d"
+  },
+  {
+   "clip_name": "Soundsigh_21",
+   "export_filename": "32629cbf57f3db5eb971ad0d98fdd33b.je__Soundsigh_21.wav",
+   "sha256": "bc8ed406d7091c8ee4d2ce59548cb66e9bf6049670800c9e6ada71392ca1bb4b"
+  },
+  {
+   "clip_name": "JackSound",
+   "export_filename": "32ebae7a99c1c969dc326c0ccfdb7a74.je__JackSound.wav",
+   "sha256": "9be3d6f5cb6b56d43ee4fa5dbcb4252a0718144393ec0ab5dc96072d181a9d2e"
+  },
+  {
+   "clip_name": "ManSound2",
+   "export_filename": "32ebae7a99c1c969dc326c0ccfdb7a74.je__ManSound2.wav",
+   "sha256": "429b499fdcb4bd167e543f018b53011fdf7e2e5aa68f30cce4db275585fcb18f"
+  },
+  {
+   "clip_name": "ManSound3",
+   "export_filename": "32ebae7a99c1c969dc326c0ccfdb7a74.je__ManSound3.wav",
+   "sha256": "26cf7ea670ba9da227bbc7fbf416d406e0bddf5c43b3d33398e634e14df0d146"
+  },
+  {
+   "clip_name": "SS30",
+   "export_filename": "38a3a03871dbbecf3028a2bd015cfae8.je__SS30.wav",
+   "sha256": "17f5f2acc2114b94e73f1c654d132522171103d1aec14393878019039c943d52"
+  },
+  {
+   "clip_name": "Soundsigh_30",
+   "export_filename": "39523fe7ddaf3fed62a4bfb6242be92c.je__Soundsigh_30.wav",
+   "sha256": "3e6b293f89aef7765695732de89ff49db7f2ae5005ba860e6f28ab4e61f7181f"
+  },
+  {
+   "clip_name": "ThreeSkillUse",
+   "export_filename": "3b99f1c0c0f030c21b39152b754682f3.je__ThreeSkillUse.wav",
+   "sha256": "f3170a6af1f550c04dd1f0dd33eec272e1807ebf1496d3421477ae780e622949"
+  },
+  {
+   "clip_name": "SoundManHit",
+   "export_filename": "3c94b2f8b41ffbcd42fb101ec51b37c8.je__SoundManHit.wav",
+   "sha256": "bf498715f11aa36b8f710eefffdc5c5dd37efb4f7ccba21bf139278b0429eb9c"
+  },
+  {
+   "clip_name": "SoundBugExplosin",
+   "export_filename": "3e047d4768fd463d215f154f5259be28.je__SoundBugExplosin.wav",
+   "sha256": "dd82971794f50de9cb9b906c52eb72a06b123a8d4f6a0f0e296d5edc490635bc"
+  },
+  {
+   "clip_name": "Soundsigh_11",
+   "export_filename": "3e8a8e1b387789bf49f35880c64dd3d1.je__Soundsigh_11.wav",
+   "sha256": "57ee3bf1cd4e6b449493aab958b95fec1b6633d6dcd07658c78db29372280db5"
+  },
+  {
+   "clip_name": "SoundLvUP",
+   "export_filename": "3f69843e27ef3ee91669ec8d80cdbefb.je__SoundLvUP.wav",
+   "sha256": "6c9fae237d6eb1a95d580dee5c830367cc9fedf296cbeec46394b3efe642377f"
+  },
+  {
+   "clip_name": "SoundXuanFengZhan",
+   "export_filename": "3f9fb75418c95eb9dcb1cd220d976ab7.je__SoundXuanFengZhan.wav",
+   "sha256": "2333aac1b1a5977cce5b5fa20d77c0138f1d0db35a120906b7efcb4840f85009"
+  },
+  {
+   "clip_name": "CombineUP",
+   "export_filename": "41429d815bd279bca2b8c9e189994163.je__CombineUP.wav",
+   "sha256": "b43f54987b6fb908dd3e6d2732289958a4d60de94d432ab86a3ec4b77ea5b8e1"
+  },
+  {
+   "clip_name": "BGMLogo",
+   "export_filename": "41d178c618a6e81243fb4813d4ac4ced.je__BGMLogo.wav",
+   "sha256": "6027a54a4982426d93cc79a9b22bdcd78571f4e4beae337c3ed454025ed46349"
+  },
+  {
+   "clip_name": "SoundClimb",
+   "export_filename": "41f520dbf87b76cd364687bba02e8269.je__SoundClimb.wav",
+   "sha256": "5fd505992e4061b6d73d800caa2e22f3fb532683275fcc314fce173375e73654"
+  },
+  {
+   "clip_name": "Atk1",
+   "export_filename": "425d684667dbebb8f7258f40545d45c7.je__Atk1.wav",
+   "sha256": "70f2711937d55e9dc3c378e112ac64bfafb0d6a7cae6efbe1ea49f0f0390a105"
+  },
+  {
+   "clip_name": "SoundGetNewChar",
+   "export_filename": "452c24509a15e6c299e8876031d3f314.je__SoundGetNewChar.wav",
+   "sha256": "f26f723b97dd33617ac477e7245def793ddde68cb5e708c0d14184f5d8df0b6f"
+  },
+  {
+   "clip_name": "Soundsigh_27",
+   "export_filename": "4698980f6d623b8cb4167499bc8582c7.je__Soundsigh_27.wav",
+   "sha256": "12cb085d675439ee57164070bdc1ca6466886016975ea16605b12a1b558b521d"
+  },
+  {
+   "clip_name": "SoundSlap",
+   "export_filename": "4727cb31ff1085413c2287918c0456a2.je__SoundSlap.wav",
+   "sha256": "e82e079b21f82d3eadbe0635fff6334f955d9c2bc128c052a63480a62678db1d"
+  },
+  {
+   "clip_name": "magic_light",
+   "export_filename": "49ef8520dcc0163c3256fcb44603dc80.je__magic_light.wav",
+   "sha256": "32d988637aa6d99b9ed7d3db65c5c1aa887e9aa884bef7710b9a4981feb0fa9b"
+  },
+  {
+   "clip_name": "JackSound",
+   "export_filename": "4b10c3649c6faf77c6a517897d202295.je__JackSound.wav",
+   "sha256": "9be3d6f5cb6b56d43ee4fa5dbcb4252a0718144393ec0ab5dc96072d181a9d2e"
+  },
+  {
+   "clip_name": "SS24",
+   "export_filename": "4c674a4fee758bba581a87f2e92d2a1d.je__SS24.wav",
+   "sha256": "c7613a80115bcd3a136cdc28ab0af5b5ed5f96db956fb3ec202c600f97f00310"
+  },
+  {
+   "clip_name": "SoundTouchGirl1",
+   "export_filename": "4d0fa545dd66e6a4489f0642a1c6d953.je__SoundTouchGirl1.wav",
+   "sha256": "a809b72abaa0f6a7f3f19182832a151733a7a038b27671062f7229de7b41e6be"
+  },
+  {
+   "clip_name": "ManSound3",
+   "export_filename": "4dc786ae253a6e2767411f2788aa01b1.je__ManSound3.wav",
+   "sha256": "26cf7ea670ba9da227bbc7fbf416d406e0bddf5c43b3d33398e634e14df0d146"
+  },
+  {
+   "clip_name": "UIPanelUP",
+   "export_filename": "4f1484beac1ec9f1a13365ba162aeeb9.je__UIPanelUP.wav",
+   "sha256": "66035f83c271abeba390e40a8dde8b6ed6b811ea0644c37ed55ee4dd7f67021d"
+  },
+  {
+   "clip_name": "SoundWork",
+   "export_filename": "4f5263145af150ad11ab19ab6be4321f.je__SoundWork.wav",
+   "sha256": "721437db9de4e19faf65fedc5838a4feb6eaa94b2882938bbee7510c0c3d11c3"
+  },
+  {
+   "clip_name": "STATE_STUN",
+   "export_filename": "50766e0ca97ef5737dddb3b8185c36b0.je__STATE_STUN.wav",
+   "sha256": "903ec1086d0af7521a8c14708bdb0ca3766c99c49949d182a352f1e90836e3c3"
+  },
+  {
+   "clip_name": "Hurt3",
+   "export_filename": "51014d8a4ebdec6315d85f615af1b7fb.je__Hurt3.wav",
+   "sha256": "354a994c8cd8de92ada3dabe693d2e589ac12a470de6565a773798730697b01d"
+  },
+  {
+   "clip_name": "SoundGaoChao2",
+   "export_filename": "517873ec0fa5cfc5157e1baa382a2fdd.je__SoundGaoChao2.wav",
+   "sha256": "d7e36f6bec08ee4a12406e426ff364b3c2792dab69b4feb73e7c9142225d3061"
+  },
+  {
+   "clip_name": "SS19",
+   "export_filename": "51f177ae2f2a9c62e6bb6e8ebb210435.je__SS19.wav",
+   "sha256": "4da19bb97dbb2a085e1823f3dc252edb233d0b810de3ad351e82c144d089a6ce"
+  },
+  {
+   "clip_name": "SS10",
+   "export_filename": "5343d9c1ed4938ca915f31aab0a4d4a1.je__SS10.wav",
+   "sha256": "c8b86beaf1d1f1bf7e4c58e4a863b58cbcbf3bdc9b463c43d3ff7300f52d2b2e"
+  },
+  {
+   "clip_name": "Soundsigh_15",
+   "export_filename": "54f354f06390582fb4ce0729663d992a.je__Soundsigh_15.wav",
+   "sha256": "d265d76b59955395a7bf7353410f6668b5e37776937801b14f1c44ab4fbde87e"
+  },
+  {
+   "clip_name": "SS20",
+   "export_filename": "56a6d0768eff317415f5e65f8d895775.je__SS20.wav",
+   "sha256": "c7366fcf972fddaad3cef5ecd3b2034e35c61138a56a0f8f665936bfd89791d6"
+  },
+  {
+   "clip_name": "SoundShengGuang",
+   "export_filename": "57e17d910b635d2319be952b7b562878.je__SoundShengGuang.wav",
+   "sha256": "fd4ebe4d4170050e0671ea0de7e39211a0f762d5ece8c6eb1adaca8ef678ec3f"
+  },
+  {
+   "clip_name": "SoundTips1",
+   "export_filename": "580ac1afe525dd75f20de9ea2a1193df.je__SoundTips1.wav",
+   "sha256": "92fed8513dc09e323c885226a17142dc8b8d11f777290d18eaca8150b7c7161e"
+  },
+  {
+   "clip_name": "SoundLose",
+   "export_filename": "58ec5a856432262dc640aa95447a97d4.je__SoundLose.wav",
+   "sha256": "a0d6ea1552b1ab124d622d1a2c4cd45eab77fb794e8c879218e22894c2df0583"
+  },
+  {
+   "clip_name": "GetCoin",
+   "export_filename": "593ad494381e26614b6386f323656917.je__GetCoin.wav",
+   "sha256": "ec34beed777eef6e64588c0ae9b163ec8f67844fa18903da60dd13d0d1521e5d"
+  },
+  {
+   "clip_name": "SoundFlap1",
+   "export_filename": "5a601d7ec7aeb60ab7a15baf7e56c3d2.je__SoundFlap1.wav",
+   "sha256": "0bea1b22dbbc96a978548c16322fb12728091a42d9aaa60db8665a032aba0b75"
+  },
+  {
+   "clip_name": "SoundTouchBreast6",
+   "export_filename": "5afbc4088108c430c6d57f1eeb422bfe.je__SoundTouchBreast6.wav",
+   "sha256": "34a25aa2db1d1318a5b6263858bb6e75814ef2d84309a67ef348024443556477"
+  },
+  {
+   "clip_name": "Soundsigh_22",
+   "export_filename": "5c60dd7ee18db814d80cd3f8617d76f8.je__Soundsigh_22.wav",
+   "sha256": "01efff22d95c6355f3d8270c6d850feb95571fdc9a091318250a7d817167e6c5"
+  },
+  {
+   "clip_name": "SoundWallOut",
+   "export_filename": "5c945e961ab5b7f38297ea313d1380f4.je__SoundWallOut.wav",
+   "sha256": "2591c579d255a7a6837b2fb6d6edfb44f12adfe066a4ffe37971d7f8d4069bcb"
+  },
+  {
+   "clip_name": "SoundCleanWC",
+   "export_filename": "5cad1254ead711fbe492027ddcdb7b7b.je__SoundCleanWC.wav",
+   "sha256": "9387dcfbdb9c42d1b3cdcecbe69ef0059608f2bf3e7b453c07d110fb99c5e8fb"
+  },
+  {
+   "clip_name": "SoundRefresh",
+   "export_filename": "5d081501723318d1409371875d71f4fa.je__SoundRefresh.wav",
+   "sha256": "5bef766ad031ee98fbb9fc6c4a2e4f52db75177fae7a49f139b9a3305e105a4d"
+  },
+  {
+   "clip_name": "SoundShieldRe",
+   "export_filename": "5d59ec3bc552ff310a0fd77d3e3681d5.je__SoundShieldRe.wav",
+   "sha256": "42f6e3010ea619cd6a16bef05f586e2c25316ac7f21cb30d4f47033e590cbde1"
+  },
+  {
+   "clip_name": "SoundGaoChao1",
+   "export_filename": "5f427af6890a218ef23d74c31f56eb34.je__SoundGaoChao1.wav",
+   "sha256": "0fc424a312452123d2c9cb2b8426f2cee777650ef659914ebff98245dfb6b445"
+  },
+  {
+   "clip_name": "SoundHuXuanBiao",
+   "export_filename": "5f7265080c7f29e42a5add46ef1a9def.je__SoundHuXuanBiao.wav",
+   "sha256": "677ff9b489eb6cf23285a60b0eaaaaef3de111b301286485ab692480dbb4249b"
+  },
+  {
+   "clip_name": "SoundBaoFengZhen",
+   "export_filename": "60c167f9aa07e0d9ce2395489be406f8.je__SoundBaoFengZhen.wav",
+   "sha256": "3ef99231d3100a4fc4c70bad34df231339e2c7b766c5efb2e58e76390a1b5338"
+  },
+  {
+   "clip_name": "SoundCM",
+   "export_filename": "629dd6684d5f00c35966728afb18a926.je__SoundCM.wav",
+   "sha256": "2b0d98ad722f4b0c966e3e1fccbed296e6fdc34d5ae476d821b61e548b8cc75b"
+  },
+  {
+   "clip_name": "SoundTouchBreast3",
+   "export_filename": "630d85f2814d39008b7a5f12772f0a95.je__SoundTouchBreast3.wav",
+   "sha256": "63a7a1f901c4390d105ad53d4092c7a085abfd811e18def0270398c0faeb8005"
+  },
+  {
+   "clip_name": "SoundStepSkull",
+   "export_filename": "6315b5101b5ae21db790ab4d7e8149a6.je__SoundStepSkull.wav",
+   "sha256": "c70dc5b3136e1d7d59551eead9e9cc668d6fbeadb218400fdca7e28715071590"
+  },
+  {
+   "clip_name": "SoundTouchFireWall",
+   "export_filename": "6473835401d2b6a2d7a6621e97d43f06.je__SoundTouchFireWall.wav",
+   "sha256": "c89c30858600dc28bc47cd559fda512978dbc4d5b06348bc7c178ccab9c155ec"
+  },
+  {
+   "clip_name": "Soundsigh_07",
+   "export_filename": "6588396258e40db65a786543e40660cf.je__Soundsigh_07.wav",
+   "sha256": "e0609aebc614339334e2cd710e673ef8c855c14f8f1ac2e39855377b91bce5fb"
+  },
+  {
+   "clip_name": "SoundGetnewTalent",
+   "export_filename": "682c00ae7ef8a3fede103df04f1a510f.je__SoundGetnewTalent.wav",
+   "sha256": "abeec6eb39456548aedb64ac2f63b385aa8d0c7137c4a35f56b727db3efbe3f9"
+  },
+  {
+   "clip_name": "SoundYunShi",
+   "export_filename": "698438e8a789f1bb7df56d0c56c9ad2b.je__SoundYunShi.wav",
+   "sha256": "d5944d00c1c6e5a25a9f1cc0773710b9e7eac1de5e0f5c1a4fa3960bb83eb8be"
+  },
+  {
+   "clip_name": "Soundsigh_08",
+   "export_filename": "6b4f6e00a1265c7d0bdd8703068b25b8.je__Soundsigh_08.wav",
+   "sha256": "1a4c5782a4b1dfa8e7e0158f43f55ed6629c005c26e0d05dbe71f43166620f4f"
+  },
+  {
+   "clip_name": "SoundYunShiImpact",
+   "export_filename": "6b8f57bf85c2d807bd37fe51fbba7c88.je__SoundYunShiImpact.wav",
+   "sha256": "d34f57b29a9233421924497edbbf7630f9776f8bcdc7984c20bf6cb1a0ad600d"
+  },
+  {
+   "clip_name": "SS34",
+   "export_filename": "6d0a97f2f94571af37fc4081dfa32dd5.je__SS34.wav",
+   "sha256": "c3da73409335ab72db8597a2e33ecf12e85f52a0540a2841abc12150ba28bdad"
+  },
+  {
+   "clip_name": "SoundSlash",
+   "export_filename": "6df45eee4745c11ee72656dab4435ef3.je__SoundSlash.wav",
+   "sha256": "2f46d00e0d1902119fc23d34bc55073b943edc800691d5931a407207a3fa9835"
+  },
+  {
+   "clip_name": "SoundTouch001",
+   "export_filename": "7487b99ce81de618276dd2054b7772fa.je__SoundTouch001.wav",
+   "sha256": "85030a953ea4fd304d4971351644962ac63c8e09ba668be1b8df7abb8f416099"
+  },
+  {
+   "clip_name": "BGMLV1",
+   "export_filename": "7512b828e53b721871635a303b7f653e.je__BGMLV1.wav",
+   "sha256": "4b0a1ec8a672b3e01e59bccdba9d42236e1026417e12eed258687856c65cb227"
+  },
+  {
+   "clip_name": "SoundHitBut",
+   "export_filename": "75bac37b22144238f1ac96ac31228d5a.je__SoundHitBut.wav",
+   "sha256": "db8afd4959d0b12ed8d8711b5a02b21a205699a6534ac72aeaccb0cbb0eee6e3"
+  },
+  {
+   "clip_name": "SoundWindHit",
+   "export_filename": "76c9d034954a21dfab4269605fad6aa4.je__SoundWindHit.wav",
+   "sha256": "a5e595de0ba61939cdb9cd22f0c7375cfd6215d727c6cb01405cc645a662907e"
+  },
+  {
+   "clip_name": "Thread",
+   "export_filename": "76d7cb5097adb17983bd57730304975e.je__Thread.wav",
+   "sha256": "15639ac814b5d1fda7ffefdf888c8fc3ebfe67b2ec24d292b4b027812d68a6bd"
+  },
+  {
+   "clip_name": "SoundLearNewSkill",
+   "export_filename": "78539859482f296d380fd032dead3d54.je__SoundLearNewSkill.wav",
+   "sha256": "b6577c24ef47ac0f3f120afdba89dc5887ae64be9c71141f5fe96f11577419f6"
+  },
+  {
+   "clip_name": "SS31",
+   "export_filename": "7a89ce5bb1d2f4deb4ff2ac8a8dde331.je__SS31.wav",
+   "sha256": "ad1757d81f7208190b56c26872a5cf6bcca964ef6bb66981a16d0c142f079e92"
+  },
+  {
+   "clip_name": "hit",
+   "export_filename": "7afc27fd45e8b3dd9c2e081476709a2c.je__hit.wav",
+   "sha256": "817d368ae261deea50aade6a745652c66f7c503f328de6af01dc2f8f65427033"
+  },
+  {
+   "clip_name": "FxCallAball",
+   "export_filename": "7ea3c0cd87969350c7300c9b2cd20418.je__FxCallAball.wav",
+   "sha256": "5531cb0bcd5bec36e82ab9a17c4c9a6bbdb1f5f9fa8748c4511543d396e0f940"
+  },
+  {
+   "clip_name": "SoundElectryHit",
+   "export_filename": "810d945afb52bfbb01b464ff8705d905.je__SoundElectryHit.wav",
+   "sha256": "13919af27c0d3d35e754cd719ccf23aee354b40c9a2a5b926fda7e0d6672c8b4"
+  },
+  {
+   "clip_name": "ManSound4",
+   "export_filename": "82b4c0b2803438e41aa592c028441a5e.je__ManSound4.wav",
+   "sha256": "40ae800b2f822bca1991854c621b497f040090b500be76efc21bf53f3e5d0eec"
+  },
+  {
+   "clip_name": "SoundTouch",
+   "export_filename": "82bb1e173c073174da7a9acb3e7aae49.je__SoundTouch.wav",
+   "sha256": "719d5749641dad341647ca8c84d3dad4dca0d0dac5b73306232fd058d0616827"
+  },
+  {
+   "clip_name": "SDPosionSex",
+   "export_filename": "82c95d2302c415f9e18ed36af4bf7a63.je__SDPosionSex.wav",
+   "sha256": "562f183abaca6532e182bf39f160b2295a36dc5d38150adad47d5d4ea1a9f685"
+  },
+  {
+   "clip_name": "Soundsigh_39",
+   "export_filename": "867d57e80cbd1851ac23bbf217cecb04.je__Soundsigh_39.wav",
+   "sha256": "c0ecdeba81f859c6caed2412c81984a81ae66af94f6334f33b3fedd8d241beff"
+  },
+  {
+   "clip_name": "Soundlick1",
+   "export_filename": "870a67001791dba5c0da15312622255d.je__Soundlick1.wav",
+   "sha256": "d9133216ef03cb1a1f3be2ea0670da950b8200b294ca4b44b5e519b1b7091734"
+  },
+  {
+   "clip_name": "SoundPistonKJ",
+   "export_filename": "876595feeb7ba00a71425f0023602ab9.je__SoundPistonKJ.wav",
+   "sha256": "366479ae497777d508ecca14d746dcac5b633a6155d414d73bfea79a6f130238"
+  },
+  {
+   "clip_name": "BC1",
+   "export_filename": "899fc9052ea41314fa139c29ffefcbfa.je__BC1.wav",
+   "sha256": "28e01813ee8d30c14069aefdb584baf55abe85845ea73923e15c93a76e20d324"
+  },
+  {
+   "clip_name": "BC2",
+   "export_filename": "899fc9052ea41314fa139c29ffefcbfa.je__BC2.wav",
+   "sha256": "67a6580b9078dcd536299b590d7dde98d7cb545553e51b554c0a2305fe03c432"
+  },
+  {
+   "clip_name": "BC3",
+   "export_filename": "899fc9052ea41314fa139c29ffefcbfa.je__BC3.wav",
+   "sha256": "87827a2b27c566e9a94d081fa5f874c8286e9b55fc27b59dd9d735a6eebfc37a"
+  },
+  {
+   "clip_name": "BC4",
+   "export_filename": "899fc9052ea41314fa139c29ffefcbfa.je__BC4.wav",
+   "sha256": "79e43a768df0749a7f633c1b0b8cafbe0bebd8476fba722c4f5fd682c85982a0"
+  },
+  {
+   "clip_name": "BC5",
+   "export_filename": "899fc9052ea41314fa139c29ffefcbfa.je__BC5.wav",
+   "sha256": "f62003ff2b3ad1486e03d2beac777ecbcefa647637d87882c7e00c667dc0250e"
+  },
+  {
+   "clip_name": "BGMSEXY",
+   "export_filename": "8ac32d4a8190eb180316861044980ac8.je__BGMSEXY.wav",
+   "sha256": "f28690e4ee1ed5eb60c840b27a542ed5e5d91266afd3251eeab20d88a54ee49a"
+  },
+  {
+   "clip_name": "SoundAddHG",
+   "export_filename": "8b0e650781c2efa9ed77bd522c136e87.je__SoundAddHG.wav",
+   "sha256": "415ea0628a2587538195fa74d2c95531fa1c911b719fa0d345c6d4ebd4f46362"
+  },
+  {
+   "clip_name": "Successful",
+   "export_filename": "8c13fbe5499d951b6a7439480320a2cf.je__Successful.wav",
+   "sha256": "fc323e321ad4c39aca807b74c62c220541b40b1276e46aef10dd146fc54c219c"
+  },
+  {
+   "clip_name": "SoundHeal",
+   "export_filename": "8c36bcf8cf4506d40d1aad7f7c60045b.je__SoundHeal.wav",
+   "sha256": "8837f24ce1ce496c2d5bdec1f789bb047a6936e700384abc0baafb8acccf03ec"
+  },
+  {
+   "clip_name": "SS16",
+   "export_filename": "90c039876d30bf809b5bea42e83c609b.je__SS16.wav",
+   "sha256": "4c7567971c3a78257f92b06d02a5dfdd3a5e6eee20485ecfa07709a0add8f7ec"
+  },
+  {
+   "clip_name": "Soundsigh_18",
+   "export_filename": "9179226524e345da907422d0766b919f.je__Soundsigh_18.wav",
+   "sha256": "8c94560568cc9206a36bc57cb908c4c9c801c1d01b1a67eed364e01e245906e6"
+  },
+  {
+   "clip_name": "Soundsigh_10",
+   "export_filename": "92a82e2fbc7b1ae1f224d72370efcd07.je__Soundsigh_10.wav",
+   "sha256": "91dff108be6beace1b66ee66d82fd9ccdef086bd17282c3924df549d6b6030e5"
+  },
+  {
+   "clip_name": "FxSpeedUpStart",
+   "export_filename": "9430031759bfa1037de6a530cd869b60.je__FxSpeedUpStart.wav",
+   "sha256": "947b4b84dd7a1a1251b952744a8a730861ec5c162898231335067c336ab88563"
+  },
+  {
+   "clip_name": "SpeedCD",
+   "export_filename": "96a753f3a25dd8b4e8b071a42f155200.je__SpeedCD.wav",
+   "sha256": "566d22bbd76d5542a879a1b99438ec21b27bbd0865798e3b5ebda695e0cbe169"
+  },
+  {
+   "clip_name": "SounBeatLuo",
+   "export_filename": "98189072981c4018f6f59d9e5b036dcf.je__SounBeatLuo.wav",
+   "sha256": "a8e8df2a4ae07ede8434bba45d67cb63041e6ebe2b8fc1fbdc713837d44109c5"
+  },
+  {
+   "clip_name": "TimeCount",
+   "export_filename": "9a955a5bacfef4679dabeabbc17ad6b2.je__TimeCount.wav",
+   "sha256": "5f3b3a8acb9e5f579e2d0a3ff1446e34ec4e728380c0a0597cf0e9ba4ebaf5bb"
+  },
+  {
+   "clip_name": "SS12",
+   "export_filename": "9c5783b8205e15f8d62eb5125bff7f43.je__SS12.wav",
+   "sha256": "e8b6118631f560af79f556fa507b2188d3cf23a82a001cc47079f88bd91f0e4e"
+  },
+  {
+   "clip_name": "BGMGame1",
+   "export_filename": "9d13ee081b07187ba076ea922db80243.je__BGMGame1.wav",
+   "sha256": "c0fc134ab69f6104f6c00e1bcf7b1a3881ebe582f0b9948d80eeaecaeb173485"
+  },
+  {
+   "clip_name": "B3",
+   "export_filename": "9d235f44ec4b53baf30945a026dc9805.je__B3.wav",
+   "sha256": "b609087738b12247377680797b9e10ff9f3fc86e57740ec99f60eb37a21d20ca"
+  },
+  {
+   "clip_name": "B4",
+   "export_filename": "9d235f44ec4b53baf30945a026dc9805.je__B4.wav",
+   "sha256": "de1642920230f656f9b81258ae26697503cdc854918c8b522015cea38b5b4e16"
+  },
+  {
+   "clip_name": "SoundWudi",
+   "export_filename": "9f8691e242bdf37672637ffdbe01c06c.je__SoundWudi.wav",
+   "sha256": "ce3532754affb9c60c9622f64005c47ea3f0ef27bfa98e54f7df7e521b89624c"
+  },
+  {
+   "clip_name": "SoundBaoLieFeiBiao",
+   "export_filename": "9fde933b38b2a7fd1d2f109c38214583.je__SoundBaoLieFeiBiao.wav",
+   "sha256": "0f332cc13ae8e7164458038fe2ecd9fd62953c71c823c988773a3cad3f5042b3"
+  },
+  {
+   "clip_name": "SoundCrossIce",
+   "export_filename": "9ffa2d0ff2dbd2dc02042c77deef69c0.je__SoundCrossIce.wav",
+   "sha256": "724046a3adde2a87647b516eadabbcb7d5ced67c27c4a330b8091ea211b9c0bd"
+  },
+  {
+   "clip_name": "Special",
+   "export_filename": "a0175060f170d698ca56818696a488e6.je__Special.wav",
+   "sha256": "25a3bce507fb5a1aa18231c5f1a14fea7345a8008d2da0f38b4e6f3b03b0961a"
+  },
+  {
+   "clip_name": "SmokeOut",
+   "export_filename": "a08061e6cb960ef8c4eaba39863ed031.je__SmokeOut.wav",
+   "sha256": "711c47969fa6b0f586d73090215beb621af165596b1db58fa8f5223526866c6d"
+  },
+  {
+   "clip_name": "Hurt1",
+   "export_filename": "a0e465c9097c81a780aea2b8012be9e4.je__Hurt1.wav",
+   "sha256": "bcb48c526c0981f7bd1ffedd907a6d0d1581b5bba0a9b62ab875b4f76066f1b3"
+  },
+  {
+   "clip_name": "over2",
+   "export_filename": "a103df6a79dc316dfcf2e018d8802067.je__over2.wav",
+   "sha256": "7ecbef0194579cedae6eacaaf5571f61454c543436626197d6ee78d01b4ee766"
+  },
+  {
+   "clip_name": "SoundYDAdd",
+   "export_filename": "a2b110b35c5eed1bd46128e225c4180f.je__SoundYDAdd.wav",
+   "sha256": "032e692c1e4e2eae7431c786809f03b813d68d22fa1dd56d7fac09cf092f3041"
+  },
+  {
+   "clip_name": "SoundHit",
+   "export_filename": "a3697bfd2bd78591dc2622eb1d288af5.je__SoundHit.wav",
+   "sha256": "b43dd84501c3ad44574583af3ff065965193b6598ecbc3c94a947b3ae623dc71"
+  },
+  {
+   "clip_name": "Soundsigh_14",
+   "export_filename": "a8cf29e435594b3da5eca7d93ac33155.je__Soundsigh_14.wav",
+   "sha256": "1a7bf37258fd17a1262f4054032f2e550ee3321a1500b00a21ddff1eedbcf302"
+  },
+  {
+   "clip_name": "Soundsigh_28",
+   "export_filename": "a97d8f53a0679e831ece2e8615d2aa18.je__Soundsigh_28.wav",
+   "sha256": "d7f435437970abc70b3fd00a3cef496b3d810db3e9788e670c442e54381a7202"
+  },
+  {
+   "clip_name": "Soundsigh_33",
+   "export_filename": "abbd48e7d8575a58574b5b0d7f36e6bd.je__Soundsigh_33.wav",
+   "sha256": "ae64b97642d70eca913e4217ee88309f9afcd7802941d92f929555485b477fb7"
+  },
+  {
+   "clip_name": "over",
+   "export_filename": "ac686061aa14194d4a556bfa6ccfb4dd.je__over.wav",
+   "sha256": "cc999770be2de198946a8327b38580b0054baef649e55fb456d5102bbe5dba2b"
+  },
+  {
+   "clip_name": "shouhui",
+   "export_filename": "ae3b876c1436f9c0144a95ab74ea64e4.je__shouhui.wav",
+   "sha256": "b178b9cbfd5ccbeb853a1d399e00044eae09fb221cb817a0dcdfffa3a2a3d44a"
+  },
+  {
+   "clip_name": "SS27",
+   "export_filename": "af80ae083d7a812cea2f1d27b4fe52ab.je__SS27.wav",
+   "sha256": "d2ebbe7e7552eb781adaa691364623b7af9c297e2e841453f2112cdc590f80f5"
+  },
+  {
+   "clip_name": "SDPotionJianYa",
+   "export_filename": "b050de9f5838ace80788d5a5c82e7eae.je__SDPotionJianYa.wav",
+   "sha256": "12877d279371579a42bf655326b47eae09bbf8a9174e455476bbe260fd54533e"
+  },
+  {
+   "clip_name": "Soundsigh_35",
+   "export_filename": "b09f01d51cb5dd1c2f88cd46a5044838.je__Soundsigh_35.wav",
+   "sha256": "6538c8255c5c60adbd6710f9b61f4a2ec960cfcbec1ba98750c6e401383db7bb"
+  },
+  {
+   "clip_name": "Hurt4",
+   "export_filename": "b0d922e419b1f5fe8acb53815a48c558.je__Hurt4.wav",
+   "sha256": "941c212b0feaeaa5f0deffbf49a9de7b84304af709b6bfacae98a8d46d923412"
+  },
+  {
+   "clip_name": "BGM",
+   "export_filename": "b19575ad04e88b20f873382362583298.je__BGM.wav",
+   "sha256": "1d949a9044d8564d7fc5a540e7ef4f8882ee36ae9d73c0fbdce2e0f3388fd0b6"
+  },
+  {
+   "clip_name": "Soundsigh_04",
+   "export_filename": "b2688e3464c52ed7b2bdeefa7a2af052.je__Soundsigh_04.wav",
+   "sha256": "f94adfac21db384af8437ba85b34d9ef0086f0efc1598e539db23dbabbd09d5e"
+  },
+  {
+   "clip_name": "Hurt2",
+   "export_filename": "b3dbc13b2aa4a83bcb1c05a6fe77fd6a.je__Hurt2.wav",
+   "sha256": "91c85a882612a1bef0830556122055be13dd456aecfd66fd98d2179711120766"
+  },
+  {
+   "clip_name": "TheEnd",
+   "export_filename": "b461b74f4a87021bcb9a890ec940d86a.je__TheEnd.wav",
+   "sha256": "ea351da8f205a518bc29676a1e048512e1842cf224868632a643c4ab844a62f0"
+  },
+  {
+   "clip_name": "Soundsigh_17",
+   "export_filename": "b48f25c4e8701990754a3315476db058.je__Soundsigh_17.wav",
+   "sha256": "b7652fee6dc0574bce70a2fbf87d63c5a482b990a8cdd449b10474ab20bd5d2e"
+  },
+  {
+   "clip_name": "Touch2",
+   "export_filename": "b52a1f726bc1fc6c94b88c41631d1806.je__Touch2.wav",
+   "sha256": "1aa1eed32772f67a31a5f9d581d9c9be337b6ca6ffebbae607fa7304e4bdaf6c"
+  },
+  {
+   "clip_name": "SoundFireBallHit",
+   "export_filename": "b52e5463932d5dca778ac173b499aea4.je__SoundFireBallHit.wav",
+   "sha256": "065836256347f1877a4669d989a971aa75a5e64f1c804f727cf5575a5600b754"
+  },
+  {
+   "clip_name": "SoundCrossFlashBall",
+   "export_filename": "b5866d38d07a98ffbcb54c5215809dd4.je__SoundCrossFlashBall.wav",
+   "sha256": "75c3ccb9a0409018539795b344ef73dc1f58360bff488c5ab584dd18c7967283"
+  },
+  {
+   "clip_name": "SoundWin",
+   "export_filename": "b5a1895719edc3518ecb9b79a7a161d6.je__SoundWin.wav",
+   "sha256": "d12193adbfc8cf1070ea2499eb72cf4e3c02bc6eddaeaab40ff8871fa5e6a8b2"
+  },
+  {
+   "clip_name": "SS32",
+   "export_filename": "b5e9b753463752f3773219794412031b.je__SS32.wav",
+   "sha256": "324e9b0f6524a5c7cd7c7a579e61bdf277843ece251b907c3a7555c125017e51"
+  },
+  {
+   "clip_name": "BGMGYM",
+   "export_filename": "b5ef64b59747d1a653810dc2bcf610a3.je__BGMGYM.wav",
+   "sha256": "6686e1970b89951fc5babb142b677923ea1e45142f9eb7d874592da352c75c6b"
+  },
+  {
+   "clip_name": "SoundRuJIao",
+   "export_filename": "b6c4eb4e03b6e0f1bf4fa7f3fa445e6f.je__SoundRuJIao.wav",
+   "sha256": "e6025aec09648f73813e7c32b8404a3ef0410f135de1cfcf10d318bdd8be0f7f"
+  },
+  {
+   "clip_name": "msg",
+   "export_filename": "b83ccf21ab12e4661b73993837e9c52d.je__msg.wav",
+   "sha256": "9a902bcc3f3de2bce0ee84d22f1c544e771dd0664e237160d8b3b797258bdf15"
+  },
+  {
+   "clip_name": "Soundsigh_38",
+   "export_filename": "b856a81b0789e446059e7edad4e9f773.je__Soundsigh_38.wav",
+   "sha256": "898b58ba39f7c0f2dda0d4c421012f2002acef7b4c2adb9a3f5ab327998c4620"
+  },
+  {
+   "clip_name": "TlAddShieldHP",
+   "export_filename": "b8a5910bddeddab3b69479faa9e837d4.je__TlAddShieldHP.wav",
+   "sha256": "6fde52e556f84fb5734fba31baee562d46c23c501da37340d4a1768caeaee016"
+  },
+  {
+   "clip_name": "SoundMSMSelectOut",
+   "export_filename": "b8db6fc59f5268f6441cbbd7ef259755.je__SoundMSMSelectOut.wav",
+   "sha256": "4e31ca64a24483c4d10df8bb764cd3c41cfef4b30807ceb1377f1e11f6d85614"
+  },
+  {
+   "clip_name": "SoundEJ1",
+   "export_filename": "b9a56e8fe6097dbf769d1ecff5bf6d16.je__SoundEJ1.wav",
+   "sha256": "b40e0612c1a6fca2fd9da19716e6a2b49dafa0a06c1162f9d9a37381766958f4"
+  },
+  {
+   "clip_name": "opendoor",
+   "export_filename": "b9d6ac78dc39cc489bc14c22006e4955.je__opendoor.wav",
+   "sha256": "c8b13d6b0ca9daa741314de9c7d670e6bc02d87d887b7804dfec884ae89446db"
+  },
+  {
+   "clip_name": "B1",
+   "export_filename": "bac64ee4711abc1bb5bcf137443c8d69.je__B1.wav",
+   "sha256": "f37371be0383e8cf944507ba0f3141a5e384fd84c4cb0ab520ece16f91336408"
+  },
+  {
+   "clip_name": "VictorySoundFX1",
+   "export_filename": "bada0a28396c582e80d0f2e8edda001e.je__VictorySoundFX1.wav",
+   "sha256": "04935f164903aaacbeaf1cd7007df6a13ea602f747247faa539dcc60aa83b903"
+  },
+  {
+   "clip_name": "Click",
+   "export_filename": "bba01f1ded982c8b09f5a67cb1d4f427.je__Click.wav",
+   "sha256": "cfbba8823fe49f8b7cd3fc84b964bdf4d488ea13ffeb0d7e26b2933a8d8e2aaf"
+  },
+  {
+   "clip_name": "SDObey",
+   "export_filename": "bbae02ff87e12c645f68bb51c945c72a.je__SDObey.wav",
+   "sha256": "a744190d3152af96d6d8ffb492c4a0624d0a29d3927482513f3306e8300089f8"
+  },
+  {
+   "clip_name": "Soundsigh_13",
+   "export_filename": "bc09dc92c31a6d5d1c58479493a2b41f.je__Soundsigh_13.wav",
+   "sha256": "dc3b676a4c6ad40d5ceba8dddf9ed9bf3e2ea3be1c1d071f52999db9464b79a5"
+  },
+  {
+   "clip_name": "TakePhoto",
+   "export_filename": "bcb9b815ea6fdb6eea98a75bae036099.je__TakePhoto.wav",
+   "sha256": "87e969a460406f23036436b2262d414b9a8efea33bb28c516e0f3e4cc10bf4d7"
+  },
+  {
+   "clip_name": "Type",
+   "export_filename": "bd6f457d64271ca8846e7c08924fed25.je__Type.wav",
+   "sha256": "333af7958047da64e26c9e0c0616a15f7f9d9d33afa717d3e07a78d48bdc0de6"
+  },
+  {
+   "clip_name": "SoundTouchBreast4",
+   "export_filename": "bd9ed941a4f49127dceca2692df928fc.je__SoundTouchBreast4.wav",
+   "sha256": "85d6a2643812c1105aa31da6d3d5a602cf7b9a3ee2f559883ff28a26c6024f06"
+  },
+  {
+   "clip_name": "Soundsigh_02",
+   "export_filename": "bf278913f947449dc06a9704b8efb2bb.je__Soundsigh_02.wav",
+   "sha256": "da727b16cf013167691291ab9e4fee8a46611b7bf35f35257a40f2aafd0cb54d"
+  },
+  {
+   "clip_name": "Pickup_Magic",
+   "export_filename": "bfd25fc856479842ab5b033df4d2a4d8.je__Pickup_Magic.wav",
+   "sha256": "73ac3cb5da74980d306150992c967101e4e383f9e855c8fcdf28cb3fc13b4c67"
+  },
+  {
+   "clip_name": "GameEnd",
+   "export_filename": "c03ee45e64e62f54b67219c720b7a740.je__GameEnd.wav",
+   "sha256": "9169632420c91a2b455e9a8917be0385083228067836a7f0affc47d285b8868f"
+  },
+  {
+   "clip_name": "BGMHome",
+   "export_filename": "c0b915883707756f948906f89273079e.je__BGMHome.wav",
+   "sha256": "18adadfde10dc481a63e71ef4e571e6cd10e25be0d988f190ae58c351a783ac6"
+  },
+  {
+   "clip_name": "Soundsigh_40",
+   "export_filename": "c285611de98f27b1b42fa228d21dbeef.je__Soundsigh_40.wav",
+   "sha256": "93b42993b6c8ca6103525b31db0f7ac54d8792c53af70d44499cff03f132148c"
+  },
+  {
+   "clip_name": "SS15",
+   "export_filename": "c35881e3b8010c5306a01ff56f0d9875.je__SS15.wav",
+   "sha256": "b13060b3535267170c6afb515fab5eaed4765798dda60de49b3ea8eff5ebdf42"
+  },
+  {
+   "clip_name": "SS21",
+   "export_filename": "c475c35414f6e2be662f262c67c35572.je__SS21.wav",
+   "sha256": "6979c570b065a8a9ec8ed8784f50e50f6bced0000cf3bcfa6d55672e81e9f415"
+  },
+  {
+   "clip_name": "SoundSaoDi",
+   "export_filename": "c671fe0553d3600240f96c38a13f1556.je__SoundSaoDi.wav",
+   "sha256": "9c01918506042d8c7696e621e4db603e425bc28845b97fe518092e9f243069cd"
+  },
+  {
+   "clip_name": "Touch1",
+   "export_filename": "c71461f8a73885f970f0e1964756abff.je__Touch1.wav",
+   "sha256": "c50fd198666a5fdc88c7b59f6fea4f92c0faa0f0aaf28885a859c5bc9ce977fb"
+  },
+  {
+   "clip_name": "Soundsigh_20",
+   "export_filename": "c99df65e720e940254fac7384aed762a.je__Soundsigh_20.wav",
+   "sha256": "9e6e051adfc8dd39aa24103f65f0fc07e2f4996c3ae0844644508d42329231d9"
+  },
+  {
+   "clip_name": "SS29",
+   "export_filename": "c9c07c02baa7a3e4327a77cb0c1c9d51.je__SS29.wav",
+   "sha256": "108d982699e8c873225b99adf0deecfff3e67019393abb9c3e112fd81f9d579f"
+  },
+  {
+   "clip_name": "SoundPhoneShake",
+   "export_filename": "cc279db28ffd22cb9ebac7c983ec583a.je__SoundPhoneShake.wav",
+   "sha256": "bac7cc3cd67b99a15dc15959abbf4aa7e92e313ead9059088996f3daa6b47e48"
+  },
+  {
+   "clip_name": "data_global_sfx_item_potionui",
+   "export_filename": "cf448cbb5c980633249b391daca64ec8.je__data_global_sfx_item_potionui.wav",
+   "sha256": "d34b66dfa12f95d72cf1ca540d4e0be4da732dab269af7da32c02347171b74b6"
+  },
+  {
+   "clip_name": "SS25",
+   "export_filename": "cffdd8bf1c6cba1eac4f52fa21dbe1bd.je__SS25.wav",
+   "sha256": "341cf889f50968408318fc41108cd550e37880d7fa7cc7b1ad85d123a17561df"
+  },
+  {
+   "clip_name": "BA2",
+   "export_filename": "d187e48f057c0654e7fd24f04db90322.je__BA2.wav",
+   "sha256": "2178b6be64ae83a65135d77df468009b085b15b383fa434979f5f5d86c9533b3"
+  },
+  {
+   "clip_name": "Soundsigh_19",
+   "export_filename": "d207950cca0104308d7567a5f412c0fd.je__Soundsigh_19.wav",
+   "sha256": "609c7998f3e222f8d00c0c38dd3814fe113d9b3a4a5bdc30cb7b621449efeeab"
+  },
+  {
+   "clip_name": "SoundExplo",
+   "export_filename": "d213f4f1935acb11f17aba9d916ee3d5.je__SoundExplo.wav",
+   "sha256": "cc752e5bcaa7775b6a236928651041fda97282445df1bd3017ecfed9ef04d42d"
+  },
+  {
+   "clip_name": "BGMMGS",
+   "export_filename": "d49c745dcf984babb2bd88f6db9518af.je__BGMMGS.wav",
+   "sha256": "e5210520225f36b39a3386ae87643fe2ed4e84bbed43e76d7678dd32dec01be6"
+  },
+  {
+   "clip_name": "SkillXixueAxe",
+   "export_filename": "d50e62283f92f90493e391779e0c21da.je__SkillXixueAxe.wav",
+   "sha256": "7ce8fee50e07be151a421c2a4934925235c20b5550b66e74ce14492cd666151f"
+  },
+  {
+   "clip_name": "Soundfall",
+   "export_filename": "d5bddc17ee1f5d6c9e7a40d8b2cfce6d.je__Soundfall.wav",
+   "sha256": "cf9f48f86bbebbbfa6c8a5abbc598259dc03f37b65704859f077ae4cbf9ce4b2"
+  },
+  {
+   "clip_name": "Soundsigh_31",
+   "export_filename": "d5ee62044eeff7c8e4777880e5a70707.je__Soundsigh_31.wav",
+   "sha256": "c3ef6e594a9c6ae46cd06b2bcb2d3f76f42709362b877ef9dbd1f60c2a85cd0e"
+  },
+  {
+   "clip_name": "Soundsigh_37",
+   "export_filename": "d682bd83dd0268d837824547e075df4c.je__Soundsigh_37.wav",
+   "sha256": "ecd959bcffec540eccade26ecf5be1d3e5bc48652a4584f0e50d0724f875c503"
+  },
+  {
+   "clip_name": "Atk1Hit",
+   "export_filename": "d69086411860c1880cbdca47a8c6f865.je__Atk1Hit.wav",
+   "sha256": "a46597578c742bf4ff6db874bf73779149bc659d6554584499a57db9e6f50951"
+  },
+  {
+   "clip_name": "SS23",
+   "export_filename": "d818f9b08ee71a8cba51e7a4dfe4971c.je__SS23.wav",
+   "sha256": "10b12b8d4442ad3e03868b921dd85175e0f9a0707699b5b215a6a4a820420d0a"
+  },
+  {
+   "clip_name": "SoundTouchBreast2",
+   "export_filename": "d84ccb1918daaa7b92d8176336cd26b1.je__SoundTouchBreast2.wav",
+   "sha256": "ac708a89106923e65e54ce3086afdea91fbaea525a83c56c966d51416a8517db"
+  },
+  {
+   "clip_name": "Soundsigh_16",
+   "export_filename": "d99b8bbfef3a0bd7ef295ab7bf7d8d0c.je__Soundsigh_16.wav",
+   "sha256": "0922cbd0da3a948804aee76fbe0ffcf6050825818fc427564d05064202f667a9"
+  },
+  {
+   "clip_name": "SoundFingerIn",
+   "export_filename": "da6298138ed7b9a2605a41e82514e4e1.je__SoundFingerIn.wav",
+   "sha256": "4802ee4e51cfa935a98327489225be6077a1b5fe9557d9a1c3a07e425cfec762"
+  },
+  {
+   "clip_name": "SoundNengLiangQiuOut",
+   "export_filename": "dc28f6d7e9e0f7c790b722148a8b2bd9.je__SoundNengLiangQiuOut.wav",
+   "sha256": "bd03469c9f85ea8ebcc60bc12c9ba3faf558f5be0733f12e7492f036b4938297"
+  },
+  {
+   "clip_name": "Soundsigh_32",
+   "export_filename": "dc56c393056800849810a6957695ff61.je__Soundsigh_32.wav",
+   "sha256": "7fe8912df1b2d319581d7cf7bd16a3b922e5770be60e01c40b5c7f13a7550141"
+  },
+  {
+   "clip_name": "Soundsigh_24",
+   "export_filename": "dcc4f811d5706ef6c4bf4476f5d2c9e5.je__Soundsigh_24.wav",
+   "sha256": "4b0e2d787f8d63aed4b075fb93acf159067d3d0462dbd29e3e2ac2b2e3608c94"
+  },
+  {
+   "clip_name": "Bell",
+   "export_filename": "dda6413e63660b38f6d3206e811ae9bf.je__Bell.wav",
+   "sha256": "20f10aa2d31e6ec7a9099b3e94b1dd2d26507abecb84b235758872a988ea3857"
+  },
+  {
+   "clip_name": "SS13",
+   "export_filename": "df3346ac0334140cf236273357570a3c.je__SS13.wav",
+   "sha256": "7cfe1fb1be4d55e737e4fd152c0b92e2b6ae231d3bcc31f60e0903e98f981884"
+  },
+  {
+   "clip_name": "SoundThingOK",
+   "export_filename": "e042077387aae9fb1bda094e3233bd43.je__SoundThingOK.wav",
+   "sha256": "be72535588497d028074a83c4c91dc4c3eaf5ec213fdba5426a614a8d2454c73"
+  },
+  {
+   "clip_name": "SoundTouchGirl2",
+   "export_filename": "e1ff5b2db5c775b876cb85a58b3b1e54.je__SoundTouchGirl2.wav",
+   "sha256": "609c7998f3e222f8d00c0c38dd3814fe113d9b3a4a5bdc30cb7b621449efeeab"
+  },
+  {
+   "clip_name": "Fail2",
+   "export_filename": "e29b56d4b35ba0ff1df9b4e26b800685.je__Fail2.wav",
+   "sha256": "e8a9eeb2dc472a31d641c358420ba6bf2475f87c59c821dde77b842c6d53881e"
+  },
+  {
+   "clip_name": "SoundDropCamera",
+   "export_filename": "e3fed642f958f5dcaaa770cbdbb3ed46.je__SoundDropCamera.wav",
+   "sha256": "818978d48fcbffda8c2fe45f903a159c71a14208b19f79b73be0db7879d713af"
+  },
+  {
+   "clip_name": "Soundsigh_34",
+   "export_filename": "e5ef32d16e35c699735c056bb17fa250.je__Soundsigh_34.wav",
+   "sha256": "e170300474d1737588e293fc6acf0a3c67f847ad42499d0cbe37cce02d153b61"
+  },
+  {
+   "clip_name": "Soundsigh_25",
+   "export_filename": "e69c3b497681d33a960dd860a31f0f99.je__Soundsigh_25.wav",
+   "sha256": "63a7a1f901c4390d105ad53d4092c7a085abfd811e18def0270398c0faeb8005"
+  },
+  {
+   "clip_name": "SS11",
+   "export_filename": "e7389340c717b10ff2e5c07db5a74dfe.je__SS11.wav",
+   "sha256": "04f8fa6625f7cddaf1ae8654fea256f306b6822bd88c241c893f49f7683a9872"
+  },
+  {
+   "clip_name": "SoundGaoChao3",
+   "export_filename": "e76c1145c9c3acc9f9f5574e04e18986.je__SoundGaoChao3.wav",
+   "sha256": "2b71727c8635e928ffe7cd89bad9432092c81c07fe246d7c963978361acb779c"
+  },
+  {
+   "clip_name": "SoundSlashGirl2",
+   "export_filename": "e778119bee5a3dfeb4b098269e2e703f.je__SoundSlashGirl2.wav",
+   "sha256": "acdfff1fb4f715cba9550045a693926be47bd98562743c859376e540befc7cf1"
+  },
+  {
+   "clip_name": "Buy",
+   "export_filename": "e7915c5036eae1c9fccc9ca8256604e8.je__Buy.wav",
+   "sha256": "9c656b86f36dfc6cb52fcefcd7405b50e1781750be336aabd201f4881aefcfc2"
+  },
+  {
+   "clip_name": "Soundsigh_03",
+   "export_filename": "e7d41de96b1ce3c33921efb3d4a60338.je__Soundsigh_03.wav",
+   "sha256": "664ae5958557e45fd3b7390cfbc75451109a8f7e33b54da04f2db757ad843bc9"
+  },
+  {
+   "clip_name": "Soundsigh_06",
+   "export_filename": "e99524282f1b548546eb836d5ff2206a.je__Soundsigh_06.wav",
+   "sha256": "644db81f886fa9cab59bf0f81f7a4780302f7ea54199e22dedeb3e53455937e3"
+  },
+  {
+   "clip_name": "etfx_shoot_fireball",
+   "export_filename": "e9a91cdaf1615de487e96340ea92fcad.je__etfx_shoot_fireball.wav",
+   "sha256": "3019628e499c4f1a73c4156886b0acfe10d864aeb3c44147817262fe200014ea"
+  },
+  {
+   "clip_name": "SoundKJEJ",
+   "export_filename": "eb08a4bdd654f1a1325e09789f074820.je__SoundKJEJ.wav",
+   "sha256": "26e8c4d5c9816ec50d3efba573ff211a6f937fed6ab0f9768636054d3be0ccd7"
+  },
+  {
+   "clip_name": "SoundOpenDoor",
+   "export_filename": "eb8ae9e69cb7262e6bf2ca97fc36c2f5.je__SoundOpenDoor.wav",
+   "sha256": "f8d871f56c34f15fe7bbd4ae1e45fd6d9f06d279e8a55dfcd0339e28a3618175"
+  },
+  {
+   "clip_name": "BGMSneak",
+   "export_filename": "ec3c98d394a2f3023bcff8cfea9dd1e9.je__BGMSneak.wav",
+   "sha256": "e0283d46374711438ff5fbf154a170cde6e2ab5ddb3395d431d79a05afbf186c"
+  },
+  {
+   "clip_name": "SoundTreeLight",
+   "export_filename": "ec941f0a8b81154542726cbcf0c99fff.je__SoundTreeLight.wav",
+   "sha256": "7e8fa35d2ddf03f03d8f4592183af868ba8b6664e013468a95665521699cb60e"
+  },
+  {
+   "clip_name": "SS8",
+   "export_filename": "ed0c2bbcb5578ceca7a6241aba8fa55e.je__SS8.wav",
+   "sha256": "894fae7a542d3d6d8acc0ff9e1736b2d77d45f6d642bc58139ccc95509e23b78"
+  },
+  {
+   "clip_name": "SoundDropbone",
+   "export_filename": "ee481d82ac83ea09e072bb92cbc61e10.je__SoundDropbone.wav",
+   "sha256": "82232dd44e51cd1e42ca4388d47097851c1622b0affd22252f735181309bd1fa"
+  },
+  {
+   "clip_name": "SoundSlashGirl1",
+   "export_filename": "ef7bacb8c23fb3c7bab5f340de214f24.je__SoundSlashGirl1.wav",
+   "sha256": "9c6f95e7952622d1e5761542c310c312a5718aa27ee2a30099ad2486e3776899"
+  },
+  {
+   "clip_name": "SoungKJ1",
+   "export_filename": "f22e6789cda1a65865bf67eca0ab9b70.je__SoungKJ1.wav",
+   "sha256": "49d01d06809f6f1e567707d2589612810b235c884df0d1ec3e69f2d5d799eedb"
+  },
+  {
+   "clip_name": "SoundClimeFloor",
+   "export_filename": "f49250199cf6edaa677889b05d52c352.je__SoundClimeFloor.wav",
+   "sha256": "23ac82ee61d0bfcb5ca369c9fa1025c566b7781e3593bc9cd8528720fec38570"
+  },
+  {
+   "clip_name": "Hurt5",
+   "export_filename": "f4ad20baf6224e5f3c31ca4a8998859d.je__Hurt5.wav",
+   "sha256": "34a25aa2db1d1318a5b6263858bb6e75814ef2d84309a67ef348024443556477"
+  },
+  {
+   "clip_name": "SS26",
+   "export_filename": "f579fa1af5da3ed877d894987bdd4a39.je__SS26.wav",
+   "sha256": "963c69144b2af83c862b45aeac1c9051e43bb78ddd8c3e0ad92a547ec411f458"
+  },
+  {
+   "clip_name": "ManSound2",
+   "export_filename": "f5875258db398e3af68d739af05a1d36.je__ManSound2.wav",
+   "sha256": "429b499fdcb4bd167e543f018b53011fdf7e2e5aa68f30cce4db275585fcb18f"
+  },
+  {
+   "clip_name": "Soundlick",
+   "export_filename": "f5e249f47ce64c88c1be727a76130176.je__Soundlick.wav",
+   "sha256": "89fa280e21b3ede8f5374f370fa89804809324cb97d1f0d218c1aca3075ec5ad"
+  },
+  {
+   "clip_name": "SoundClothBad",
+   "export_filename": "f6e24f717b349fb72bab12193cace590.je__SoundClothBad.wav",
+   "sha256": "1517f47ff055213a989fe1d97f40478685bcf1e7c1c7b64bd157bf1aef5ec9c0"
+  },
+  {
+   "clip_name": "Touch3",
+   "export_filename": "f9b3ff83b4c5ff20a2721953f7ab7a0b.je__Touch3.wav",
+   "sha256": "8bd65325b25b57aa5ebd2759646cb46371927775ab9eba5ea927aba0f5279727"
+  },
+  {
+   "clip_name": "SS14",
+   "export_filename": "f9d3cf57c0f87887d29156b78da082af.je__SS14.wav",
+   "sha256": "9c20cd9bb868ecef6dbf832cb0890b277bfccd287cc0a12d52f4846e1d581e2d"
+  },
+  {
+   "clip_name": "etfx_shoot_storm",
+   "export_filename": "fa22f6615fdba8189ceb9d0a4ed78a34.je__etfx_shoot_storm.wav",
+   "sha256": "9a753a66ce80283e8796aa3d0d90a4b9b4745c0e3b388c2ec3d6251db66553cc"
+  },
+  {
+   "clip_name": "SS9",
+   "export_filename": "fb513b2f571cee1d9ccd7cf70f95918c.je__SS9.wav",
+   "sha256": "f5a56bd86970ff78934fc89e8c5379abbf1a93f4eee36858ccb803a0ffb66fa8"
+  },
+  {
+   "clip_name": "TalenAddPerShiled",
+   "export_filename": "ffa3d546c0e34bf1c0abbc7c54379741.je__TalenAddPerShiled.wav",
+   "sha256": "5d5a75a013a0dde888e0bcc9f69dc99fba16fc1316ce7857a2b8623d74eb9ecb"
+  }
+ ],
+ "clips": [
+  {
+   "name": "Atk1",
+   "sha256": "70f2711937d55e9dc3c378e112ac64bfafb0d6a7cae6efbe1ea49f0f0390a105",
+   "duration_sec": 0.313469,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 27692
+  },
+  {
+   "name": "Atk1Hit",
+   "sha256": "a46597578c742bf4ff6db874bf73779149bc659d6554584499a57db9e6f50951",
+   "duration_sec": 0.365714,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 64556
+  },
+  {
+   "name": "B1",
+   "sha256": "f37371be0383e8cf944507ba0f3141a5e384fd84c4cb0ab520ece16f91336408",
+   "duration_sec": 1.933061,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 341036
+  },
+  {
+   "name": "B2",
+   "sha256": "08cfb1affe461e98ec100982e4fc4db74cdfc91476c83ab8e4ce6d0623acf572",
+   "duration_sec": 2.183958,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 419364
+  },
+  {
+   "name": "B3",
+   "sha256": "b609087738b12247377680797b9e10ff9f3fc86e57740ec99f60eb37a21d20ca",
+   "duration_sec": 1.413625,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 271460
+  },
+  {
+   "name": "B4",
+   "sha256": "de1642920230f656f9b81258ae26697503cdc854918c8b522015cea38b5b4e16",
+   "duration_sec": 2.017187,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 387344
+  },
+  {
+   "name": "BA1",
+   "sha256": "efd381b3dba058358695c75331d4fe139ddab32fe25f634a066f2ba917498b2a",
+   "duration_sec": 1.51542,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 267364
+  },
+  {
+   "name": "BA2",
+   "sha256": "2178b6be64ae83a65135d77df468009b085b15b383fa434979f5f5d86c9533b3",
+   "duration_sec": 2.309297,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 407404
+  },
+  {
+   "name": "BA3",
+   "sha256": "d5bf8e73bb479d4d621df245128458204403831f4a3b9ab29736cc6655e0e67c",
+   "duration_sec": 2.004785,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 353688
+  },
+  {
+   "name": "BA5",
+   "sha256": "e036ad879b9c751c155869f7ab81fbde50a993ec1641509548ea674a3bd1853f",
+   "duration_sec": 2.334671,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 411880
+  },
+  {
+   "name": "BC1",
+   "sha256": "28e01813ee8d30c14069aefdb584baf55abe85845ea73923e15c93a76e20d324",
+   "duration_sec": 0.826009,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 145752
+  },
+  {
+   "name": "BC2",
+   "sha256": "67a6580b9078dcd536299b590d7dde98d7cb545553e51b554c0a2305fe03c432",
+   "duration_sec": 1.022698,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 180448
+  },
+  {
+   "name": "BC3",
+   "sha256": "87827a2b27c566e9a94d081fa5f874c8286e9b55fc27b59dd9d735a6eebfc37a",
+   "duration_sec": 1.032517,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 182180
+  },
+  {
+   "name": "BC4",
+   "sha256": "79e43a768df0749a7f633c1b0b8cafbe0bebd8476fba722c4f5fd682c85982a0",
+   "duration_sec": 0.973537,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 171776
+  },
+  {
+   "name": "BC5",
+   "sha256": "f62003ff2b3ad1486e03d2beac777ecbcefa647637d87882c7e00c667dc0250e",
+   "duration_sec": 0.678526,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 119736
+  },
+  {
+   "name": "BD1",
+   "sha256": "9c5587034e25a672b6b9aa70ba10dba1d4cfd232c91c56633f64251801aac7ce",
+   "duration_sec": 1.063167,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 204172
+  },
+  {
+   "name": "BD2",
+   "sha256": "e2e34e63459bb63bfbe3808596b0697644901d0c4308f94f7b5e3e54f2e41848",
+   "duration_sec": 0.872917,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 167644
+  },
+  {
+   "name": "BD3",
+   "sha256": "514e9385c0349ae69ecfb4113793b268b3167650e8c9b03652065e22ca71f4f0",
+   "duration_sec": 0.705063,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 135416
+  },
+  {
+   "name": "BD4",
+   "sha256": "f90e3aa6127458c6d1f55eafff0d4d4f7e75b5d74c81668a26f56f8ac202d00c",
+   "duration_sec": 1.051979,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 202024
+  },
+  {
+   "name": "BD5",
+   "sha256": "c5bb1bd22c21596680319f6f84f5febc64ebe2c3fbfc22bc60e29797ddfea519",
+   "duration_sec": 1.219854,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 234256
+  },
+  {
+   "name": "BGM",
+   "sha256": "1d949a9044d8564d7fc5a540e7ef4f8882ee36ae9d73c0fbdce2e0f3388fd0b6",
+   "duration_sec": 127.007347,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 22404140
+  },
+  {
+   "name": "BGMGYM",
+   "sha256": "6686e1970b89951fc5babb142b677923ea1e45142f9eb7d874592da352c75c6b",
+   "duration_sec": 29.622857,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 5225516
+  },
+  {
+   "name": "BGMGame1",
+   "sha256": "c0fc134ab69f6104f6c00e1bcf7b1a3881ebe582f0b9948d80eeaecaeb173485",
+   "duration_sec": 51.996,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 9983276
+  },
+  {
+   "name": "BGMHome",
+   "sha256": "18adadfde10dc481a63e71ef4e571e6cd10e25be0d988f190ae58c351a783ac6",
+   "duration_sec": 42.762449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 7543340
+  },
+  {
+   "name": "BGMLV1",
+   "sha256": "4b0a1ec8a672b3e01e59bccdba9d42236e1026417e12eed258687856c65cb227",
+   "duration_sec": 188.290612,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 33214508
+  },
+  {
+   "name": "BGMLogo",
+   "sha256": "6027a54a4982426d93cc79a9b22bdcd78571f4e4beae337c3ed454025ed46349",
+   "duration_sec": 62.61551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 11045420
+  },
+  {
+   "name": "BGMMGS",
+   "sha256": "e5210520225f36b39a3386ae87643fe2ed4e84bbed43e76d7678dd32dec01be6",
+   "duration_sec": 19.296,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 3704876
+  },
+  {
+   "name": "BGMSEXY",
+   "sha256": "f28690e4ee1ed5eb60c840b27a542ed5e5d91266afd3251eeab20d88a54ee49a",
+   "duration_sec": 87.6,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 16819244
+  },
+  {
+   "name": "BGMSneak",
+   "sha256": "e0283d46374711438ff5fbf154a170cde6e2ab5ddb3395d431d79a05afbf186c",
+   "duration_sec": 56.592,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 10865708
+  },
+  {
+   "name": "BL1",
+   "sha256": "cd56b1f84aa2585e0024cdc415907e8c5f9cf84ca376c3eeb7eb5e47e0bc4e4c",
+   "duration_sec": 2.182404,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 385020
+  },
+  {
+   "name": "BL2",
+   "sha256": "c9083692944499bb80242d216b2e4f92825c5e473df726910fb0a978e5e45d98",
+   "duration_sec": 2.740703,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 483504
+  },
+  {
+   "name": "BL5",
+   "sha256": "3b2da71bffb0c98fa247a5861bf43c15343be397dd90bb81439946cadd4407c4",
+   "duration_sec": 2.829546,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 499176
+  },
+  {
+   "name": "Bell",
+   "sha256": "20f10aa2d31e6ec7a9099b3e94b1dd2d26507abecb84b235758872a988ea3857",
+   "duration_sec": 1.270181,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 224104
+  },
+  {
+   "name": "Buy",
+   "sha256": "9c656b86f36dfc6cb52fcefcd7405b50e1781750be336aabd201f4881aefcfc2",
+   "duration_sec": 0.640975,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 113112
+  },
+  {
+   "name": "Click",
+   "sha256": "cfbba8823fe49f8b7cd3fc84b964bdf4d488ea13ffeb0d7e26b2933a8d8e2aaf",
+   "duration_sec": 0.309252,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 54596
+  },
+  {
+   "name": "CombineUP",
+   "sha256": "b43f54987b6fb908dd3e6d2732289958a4d60de94d432ab86a3ec4b77ea5b8e1",
+   "duration_sec": 3.761633,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 165932
+  },
+  {
+   "name": "EJ1",
+   "sha256": "47a7562f760a88ed4b68e74cdaa633f2704fc4df90346bf17707fe7ded0587b3",
+   "duration_sec": 0.17,
+   "channels": 1,
+   "sample_rate": 48000,
+   "size_bytes": 16364
+  },
+  {
+   "name": "EJ2",
+   "sha256": "739fe9008a5069048ab0e598f3862debb690684ecc26e1388bbe7486c2744620",
+   "duration_sec": 0.26,
+   "channels": 1,
+   "sample_rate": 48000,
+   "size_bytes": 25004
+  },
+  {
+   "name": "Fail",
+   "sha256": "3d873a5ba55b0b8f7186f79c28e5b15f73e78f1edd3b301a6c4eeb0d39bea5b5",
+   "duration_sec": 1.227755,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 108332
+  },
+  {
+   "name": "Fail2",
+   "sha256": "e8a9eeb2dc472a31d641c358420ba6bf2475f87c59c821dde77b842c6d53881e",
+   "duration_sec": 0.601905,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 53132
+  },
+  {
+   "name": "FxCallAball",
+   "sha256": "5531cb0bcd5bec36e82ab9a17c4c9a6bbdb1f5f9fa8748c4511543d396e0f940",
+   "duration_sec": 1.619592,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "FxIAmStrong",
+   "sha256": "3a7cd051b040ce8e880ece4447bf4963ea69bdae3958421d48e82e8479c2cda6",
+   "duration_sec": 1.822766,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 80428
+  },
+  {
+   "name": "FxSpeedUpStart",
+   "sha256": "947b4b84dd7a1a1251b952744a8a730861ec5c162898231335067c336ab88563",
+   "duration_sec": 0.963628,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 42540
+  },
+  {
+   "name": "GameEnd",
+   "sha256": "9169632420c91a2b455e9a8917be0385083228067836a7f0affc47d285b8868f",
+   "duration_sec": 0.992653,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 87596
+  },
+  {
+   "name": "GetCoin",
+   "sha256": "ec34beed777eef6e64588c0ae9b163ec8f67844fa18903da60dd13d0d1521e5d",
+   "duration_sec": 0.937506,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 165420
+  },
+  {
+   "name": "Hurt1",
+   "sha256": "bcb48c526c0981f7bd1ffedd907a6d0d1581b5bba0a9b62ab875b4f76066f1b3",
+   "duration_sec": 0.914286,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 161324
+  },
+  {
+   "name": "Hurt2",
+   "sha256": "91c85a882612a1bef0830556122055be13dd456aecfd66fd98d2179711120766",
+   "duration_sec": 0.653061,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 115244
+  },
+  {
+   "name": "Hurt3",
+   "sha256": "354a994c8cd8de92ada3dabe693d2e589ac12a470de6565a773798730697b01d",
+   "duration_sec": 1.227755,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 216620
+  },
+  {
+   "name": "Hurt4",
+   "sha256": "941c212b0feaeaa5f0deffbf49a9de7b84304af709b6bfacae98a8d46d923412",
+   "duration_sec": 0.809796,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "Hurt5",
+   "sha256": "34a25aa2db1d1318a5b6263858bb6e75814ef2d84309a67ef348024443556477",
+   "duration_sec": 0.757551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 133676
+  },
+  {
+   "name": "JackSound",
+   "sha256": "9be3d6f5cb6b56d43ee4fa5dbcb4252a0718144393ec0ab5dc96072d181a9d2e",
+   "duration_sec": 0.914286,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 40364
+  },
+  {
+   "name": "ManSound2",
+   "sha256": "429b499fdcb4bd167e543f018b53011fdf7e2e5aa68f30cce4db275585fcb18f",
+   "duration_sec": 0.577234,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 25500
+  },
+  {
+   "name": "ManSound3",
+   "sha256": "26cf7ea670ba9da227bbc7fbf416d406e0bddf5c43b3d33398e634e14df0d146",
+   "duration_sec": 0.869161,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 38374
+  },
+  {
+   "name": "ManSound4",
+   "sha256": "40ae800b2f822bca1991854c621b497f040090b500be76efc21bf53f3e5d0eec",
+   "duration_sec": 0.717188,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 126556
+  },
+  {
+   "name": "Pickup_Magic",
+   "sha256": "73ac3cb5da74980d306150992c967101e4e383f9e855c8fcdf28cb3fc13b4c67",
+   "duration_sec": 5.273356,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 930264
+  },
+  {
+   "name": "SDObey",
+   "sha256": "a744190d3152af96d6d8ffb492c4a0624d0a29d3927482513f3306e8300089f8",
+   "duration_sec": 1.38449,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 122156
+  },
+  {
+   "name": "SDPosionSex",
+   "sha256": "562f183abaca6532e182bf39f160b2295a36dc5d38150adad47d5d4ea1a9f685",
+   "duration_sec": 1.386599,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 122342
+  },
+  {
+   "name": "SDPotionJianYa",
+   "sha256": "12877d279371579a42bf655326b47eae09bbf8a9174e455476bbe260fd54533e",
+   "duration_sec": 0.827778,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 146064
+  },
+  {
+   "name": "SS10",
+   "sha256": "c8b86beaf1d1f1bf7e4c58e4a863b58cbcbf3bdc9b463c43d3ff7300f52d2b2e",
+   "duration_sec": 0.679184,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 119852
+  },
+  {
+   "name": "SS11",
+   "sha256": "04f8fa6625f7cddaf1ae8654fea256f306b6822bd88c241c893f49f7683a9872",
+   "duration_sec": 1.149388,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 202796
+  },
+  {
+   "name": "SS12",
+   "sha256": "e8b6118631f560af79f556fa507b2188d3cf23a82a001cc47079f88bd91f0e4e",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "SS13",
+   "sha256": "7cfe1fb1be4d55e737e4fd152c0b92e2b6ae231d3bcc31f60e0903e98f981884",
+   "duration_sec": 1.619592,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 285740
+  },
+  {
+   "name": "SS14",
+   "sha256": "9c20cd9bb868ecef6dbf832cb0890b277bfccd287cc0a12d52f4846e1d581e2d",
+   "duration_sec": 0.809796,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "SS15",
+   "sha256": "b13060b3535267170c6afb515fab5eaed4765798dda60de49b3ea8eff5ebdf42",
+   "duration_sec": 1.28,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 225836
+  },
+  {
+   "name": "SS16",
+   "sha256": "4c7567971c3a78257f92b06d02a5dfdd3a5e6eee20485ecfa07709a0add8f7ec",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "SS17",
+   "sha256": "632a655d2747a3c08b9591e41a3625986615c3423fae9d60850e52041621e27e",
+   "duration_sec": 1.541224,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 271916
+  },
+  {
+   "name": "SS18",
+   "sha256": "9d140db8a26f835a072636c412e1af39114c60ed399eac3de00dc0ec19139fac",
+   "duration_sec": 0.835918,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 147500
+  },
+  {
+   "name": "SS19",
+   "sha256": "4da19bb97dbb2a085e1823f3dc252edb233d0b810de3ad351e82c144d089a6ce",
+   "duration_sec": 1.044898,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 184364
+  },
+  {
+   "name": "SS20",
+   "sha256": "c7366fcf972fddaad3cef5ecd3b2034e35c61138a56a0f8f665936bfd89791d6",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "SS21",
+   "sha256": "6979c570b065a8a9ec8ed8784f50e50f6bced0000cf3bcfa6d55672e81e9f415",
+   "duration_sec": 0.940408,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 165932
+  },
+  {
+   "name": "SS22",
+   "sha256": "df948f5ab894810318775765fadad8db1fc609f1e7c9119322217a258dffab7b",
+   "duration_sec": 0.888163,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 156716
+  },
+  {
+   "name": "SS23",
+   "sha256": "10b12b8d4442ad3e03868b921dd85175e0f9a0707699b5b215a6a4a820420d0a",
+   "duration_sec": 1.201633,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 212012
+  },
+  {
+   "name": "SS24",
+   "sha256": "c7613a80115bcd3a136cdc28ab0af5b5ed5f96db956fb3ec202c600f97f00310",
+   "duration_sec": 1.17551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 207404
+  },
+  {
+   "name": "SS25",
+   "sha256": "341cf889f50968408318fc41108cd550e37880d7fa7cc7b1ad85d123a17561df",
+   "duration_sec": 1.07102,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 188972
+  },
+  {
+   "name": "SS26",
+   "sha256": "963c69144b2af83c862b45aeac1c9051e43bb78ddd8c3e0ad92a547ec411f458",
+   "duration_sec": 0.940408,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 165932
+  },
+  {
+   "name": "SS27",
+   "sha256": "d2ebbe7e7552eb781adaa691364623b7af9c297e2e841453f2112cdc590f80f5",
+   "duration_sec": 1.828571,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 322604
+  },
+  {
+   "name": "SS28",
+   "sha256": "ea26a121d35befd60f6c67b0d75bfaee33501ac451f7f935fdf29270b90853c4",
+   "duration_sec": 1.123265,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 198188
+  },
+  {
+   "name": "SS29",
+   "sha256": "108d982699e8c873225b99adf0deecfff3e67019393abb9c3e112fd81f9d579f",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "SS30",
+   "sha256": "17f5f2acc2114b94e73f1c654d132522171103d1aec14393878019039c943d52",
+   "duration_sec": 1.123265,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 198188
+  },
+  {
+   "name": "SS31",
+   "sha256": "ad1757d81f7208190b56c26872a5cf6bcca964ef6bb66981a16d0c142f079e92",
+   "duration_sec": 0.992653,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 175148
+  },
+  {
+   "name": "SS32",
+   "sha256": "324e9b0f6524a5c7cd7c7a579e61bdf277843ece251b907c3a7555c125017e51",
+   "duration_sec": 0.339592,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 59948
+  },
+  {
+   "name": "SS33",
+   "sha256": "0132e6a11ed289f521680019f4e8ebff921b0d78a4352329094d5255b14e8794",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "SS34",
+   "sha256": "c3da73409335ab72db8597a2e33ecf12e85f52a0540a2841abc12150ba28bdad",
+   "duration_sec": 0.679184,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 119852
+  },
+  {
+   "name": "SS8",
+   "sha256": "894fae7a542d3d6d8acc0ff9e1736b2d77d45f6d642bc58139ccc95509e23b78",
+   "duration_sec": 0.705306,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 124460
+  },
+  {
+   "name": "SS9",
+   "sha256": "f5a56bd86970ff78934fc89e8c5379abbf1a93f4eee36858ccb803a0ffb66fa8",
+   "duration_sec": 0.548571,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 96812
+  },
+  {
+   "name": "STATE_STUN",
+   "sha256": "903ec1086d0af7521a8c14708bdb0ca3766c99c49949d182a352f1e90836e3c3",
+   "duration_sec": 1.358367,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 119852
+  },
+  {
+   "name": "SkillXixueAxe",
+   "sha256": "7ce8fee50e07be151a421c2a4934925235c20b5550b66e74ce14492cd666151f",
+   "duration_sec": 0.888163,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 156716
+  },
+  {
+   "name": "SmokeOut",
+   "sha256": "711c47969fa6b0f586d73090215beb621af165596b1db58fa8f5223526866c6d",
+   "duration_sec": 1.332245,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 117548
+  },
+  {
+   "name": "SounBeatLuo",
+   "sha256": "a8e8df2a4ae07ede8434bba45d67cb63041e6ebe2b8fc1fbdc713837d44109c5",
+   "duration_sec": 2.220408,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 97964
+  },
+  {
+   "name": "SoundAddHG",
+   "sha256": "415ea0628a2587538195fa74d2c95531fa1c911b719fa0d345c6d4ebd4f46362",
+   "duration_sec": 3.0,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 529244
+  },
+  {
+   "name": "SoundBaoFengZhen",
+   "sha256": "3ef99231d3100a4fc4c70bad34df231339e2c7b766c5efb2e58e76390a1b5338",
+   "duration_sec": 2.01575,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 387068
+  },
+  {
+   "name": "SoundBaoLieFeiBiao",
+   "sha256": "0f332cc13ae8e7164458038fe2ecd9fd62953c71c823c988773a3cad3f5042b3",
+   "duration_sec": 1.018776,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 89900
+  },
+  {
+   "name": "SoundBigSword",
+   "sha256": "d5b38c3592a857b4808cb0e76ae010a7d9518857b3b52b261dfe2cd84102084e",
+   "duration_sec": 1.512,
+   "channels": 2,
+   "sample_rate": 16000,
+   "size_bytes": 96812
+  },
+  {
+   "name": "SoundBugExplosin",
+   "sha256": "dd82971794f50de9cb9b906c52eb72a06b123a8d4f6a0f0e296d5edc490635bc",
+   "duration_sec": 1.201633,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 212012
+  },
+  {
+   "name": "SoundCM",
+   "sha256": "2b0d98ad722f4b0c966e3e1fccbed296e6fdc34d5ae476d821b61e548b8cc75b",
+   "duration_sec": 1.824,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 350252
+  },
+  {
+   "name": "SoundCharOut",
+   "sha256": "5f347fff9ce6d2dfad5c659ebcf284876863f4e35b89bbf7ebd2895fdb2f8b4b",
+   "duration_sec": 1.131179,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 199584
+  },
+  {
+   "name": "SoundCleanWC",
+   "sha256": "9387dcfbdb9c42d1b3cdcecbe69ef0059608f2bf3e7b453c07d110fb99c5e8fb",
+   "duration_sec": 2.64,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 506924
+  },
+  {
+   "name": "SoundClimb",
+   "sha256": "5fd505992e4061b6d73d800caa2e22f3fb532683275fcc314fce173375e73654",
+   "duration_sec": 1.888322,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 166594
+  },
+  {
+   "name": "SoundClimeFloor",
+   "sha256": "23ac82ee61d0bfcb5ca369c9fa1025c566b7781e3593bc9cd8528720fec38570",
+   "duration_sec": 1.98,
+   "channels": 1,
+   "sample_rate": 16000,
+   "size_bytes": 63404
+  },
+  {
+   "name": "SoundClothBad",
+   "sha256": "1517f47ff055213a989fe1d97f40478685bcf1e7c1c7b64bd157bf1aef5ec9c0",
+   "duration_sec": 0.557596,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 98404
+  },
+  {
+   "name": "SoundClothOFF",
+   "sha256": "15de18f47be2bcdfcf8fa107489cdd0c8a4ff0b4511a7fd7cc111b1757286a1f",
+   "duration_sec": 0.727347,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 64196
+  },
+  {
+   "name": "SoundCrossFlashBall",
+   "sha256": "75c3ccb9a0409018539795b344ef73dc1f58360bff488c5ab584dd18c7967283",
+   "duration_sec": 1.403855,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 247684
+  },
+  {
+   "name": "SoundCrossIce",
+   "sha256": "724046a3adde2a87647b516eadabbcb7d5ced67c27c4a330b8091ea211b9c0bd",
+   "duration_sec": 1.541224,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 135980
+  },
+  {
+   "name": "SoundDiCi",
+   "sha256": "a4a5e71f3951c1255ebe784bfa7a6761c485821119f74d76c64128818048f2cf",
+   "duration_sec": 1.599969,
+   "channels": 2,
+   "sample_rate": 32000,
+   "size_bytes": 204840
+  },
+  {
+   "name": "SoundDropCamera",
+   "sha256": "818978d48fcbffda8c2fe45f903a159c71a14208b19f79b73be0db7879d713af",
+   "duration_sec": 0.287347,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 25388
+  },
+  {
+   "name": "SoundDropbone",
+   "sha256": "82232dd44e51cd1e42ca4388d47097851c1622b0affd22252f735181309bd1fa",
+   "duration_sec": 0.496327,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 87596
+  },
+  {
+   "name": "SoundEJ1",
+   "sha256": "b40e0612c1a6fca2fd9da19716e6a2b49dafa0a06c1162f9d9a37381766958f4",
+   "duration_sec": 0.756,
+   "channels": 1,
+   "sample_rate": 16000,
+   "size_bytes": 24236
+  },
+  {
+   "name": "SoundElectryHit",
+   "sha256": "13919af27c0d3d35e754cd719ccf23aee354b40c9a2a5b926fda7e0d6672c8b4",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "SoundExplo",
+   "sha256": "cc752e5bcaa7775b6a236928651041fda97282445df1bd3017ecfed9ef04d42d",
+   "duration_sec": 0.955057,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 84280
+  },
+  {
+   "name": "SoundFingerIn",
+   "sha256": "4802ee4e51cfa935a98327489225be6077a1b5fe9557d9a1c3a07e425cfec762",
+   "duration_sec": 0.408,
+   "channels": 1,
+   "sample_rate": 48000,
+   "size_bytes": 39212
+  },
+  {
+   "name": "SoundFireBallHit",
+   "sha256": "065836256347f1877a4669d989a971aa75a5e64f1c804f727cf5575a5600b754",
+   "duration_sec": 0.470204,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 41516
+  },
+  {
+   "name": "SoundFlap",
+   "sha256": "db8afd4959d0b12ed8d8711b5a02b21a205699a6534ac72aeaccb0cbb0eee6e3",
+   "duration_sec": 0.10449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 18476
+  },
+  {
+   "name": "SoundFlap1",
+   "sha256": "0bea1b22dbbc96a978548c16322fb12728091a42d9aaa60db8665a032aba0b75",
+   "duration_sec": 0.502698,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 88720
+  },
+  {
+   "name": "SoundGaoChao1",
+   "sha256": "0fc424a312452123d2c9cb2b8426f2cee777650ef659914ebff98245dfb6b445",
+   "duration_sec": 4.104,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 788012
+  },
+  {
+   "name": "SoundGaoChao2",
+   "sha256": "d7e36f6bec08ee4a12406e426ff364b3c2792dab69b4feb73e7c9142225d3061",
+   "duration_sec": 4.014014,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 708116
+  },
+  {
+   "name": "SoundGaoChao3",
+   "sha256": "2b71727c8635e928ffe7cd89bad9432092c81c07fe246d7c963978361acb779c",
+   "duration_sec": 3.56322,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 628596
+  },
+  {
+   "name": "SoundGetNewChar",
+   "sha256": "f26f723b97dd33617ac477e7245def793ddde68cb5e708c0d14184f5d8df0b6f",
+   "duration_sec": 1.201633,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 53036
+  },
+  {
+   "name": "SoundGetnewTalent",
+   "sha256": "abeec6eb39456548aedb64ac2f63b385aa8d0c7137c4a35f56b727db3efbe3f9",
+   "duration_sec": 2.0,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 384044
+  },
+  {
+   "name": "SoundHeal",
+   "sha256": "8837f24ce1ce496c2d5bdec1f789bb047a6936e700384abc0baafb8acccf03ec",
+   "duration_sec": 0.827778,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 146064
+  },
+  {
+   "name": "SoundHit",
+   "sha256": "b43dd84501c3ad44574583af3ff065965193b6598ecbc3c94a947b3ae623dc71",
+   "duration_sec": 0.365714,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 32300
+  },
+  {
+   "name": "SoundHitAxe",
+   "sha256": "d4a4dc970779f9cbe4f33691eee216b74d3b915dcbce0f1b8def163c5269c6d9",
+   "duration_sec": 0.928435,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 81932
+  },
+  {
+   "name": "SoundHitBut",
+   "sha256": "db8afd4959d0b12ed8d8711b5a02b21a205699a6534ac72aeaccb0cbb0eee6e3",
+   "duration_sec": 0.10449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 18476
+  },
+  {
+   "name": "SoundHuXuanBiao",
+   "sha256": "677ff9b489eb6cf23285a60b0eaaaaef3de111b301286485ab692480dbb4249b",
+   "duration_sec": 2.232,
+   "channels": 2,
+   "sample_rate": 16000,
+   "size_bytes": 142892
+  },
+  {
+   "name": "SoundInser2",
+   "sha256": "19739c9128f38c28c20caa2c38782c40a064c688bcfac6293622c16fc10d1d0d",
+   "duration_sec": 0.914286,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 80684
+  },
+  {
+   "name": "SoundInsert001",
+   "sha256": "8aea7a6738ace58de7bfc27ad849fb30010940dd294797b715d82504c07520aa",
+   "duration_sec": 0.391837,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 34604
+  },
+  {
+   "name": "SoundInsert3",
+   "sha256": "7cb1e0ebb6ff11dca24fcf12657ca3471512f8270d88400e54a0cbbd62490de2",
+   "duration_sec": 0.339592,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 29996
+  },
+  {
+   "name": "SoundJiNai",
+   "sha256": "7633bb9c072ac2348fef13c11f486193386303cdde49b6db5c523d2f6b446112",
+   "duration_sec": 1.750204,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 308780
+  },
+  {
+   "name": "SoundKJEJ",
+   "sha256": "26e8c4d5c9816ec50d3efba573ff211a6f937fed6ab0f9768636054d3be0ccd7",
+   "duration_sec": 2.82907,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 499092
+  },
+  {
+   "name": "SoundLearNewSkill",
+   "sha256": "b6577c24ef47ac0f3f120afdba89dc5887ae64be9c71141f5fe96f11577419f6",
+   "duration_sec": 1.974626,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 348368
+  },
+  {
+   "name": "SoundLongSHot",
+   "sha256": "a5c12ad5846d8a30de8faa9ebccb5d37979141820c68da48760697b6c9fe9e35",
+   "duration_sec": 1.899388,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 335096
+  },
+  {
+   "name": "SoundLose",
+   "sha256": "a0d6ea1552b1ab124d622d1a2c4cd45eab77fb794e8c879218e22894c2df0583",
+   "duration_sec": 5.041633,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 889388
+  },
+  {
+   "name": "SoundLvUP",
+   "sha256": "6c9fae237d6eb1a95d580dee5c830367cc9fedf296cbeec46394b3efe642377f",
+   "duration_sec": 0.648,
+   "channels": 1,
+   "sample_rate": 24000,
+   "size_bytes": 31148
+  },
+  {
+   "name": "SoundMSMSelectOut",
+   "sha256": "4e31ca64a24483c4d10df8bb764cd3c41cfef4b30807ceb1377f1e11f6d85614",
+   "duration_sec": 2.731587,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 481896
+  },
+  {
+   "name": "SoundManHit",
+   "sha256": "bf498715f11aa36b8f710eefffdc5c5dd37efb4f7ccba21bf139278b0429eb9c",
+   "duration_sec": 0.417959,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 36908
+  },
+  {
+   "name": "SoundNengLiangQiuOut",
+   "sha256": "bd03469c9f85ea8ebcc60bc12c9ba3faf558f5be0733f12e7492f036b4938297",
+   "duration_sec": 1.227755,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 216620
+  },
+  {
+   "name": "SoundOpenDoor",
+   "sha256": "f8d871f56c34f15fe7bbd4ae1e45fd6d9f06d279e8a55dfcd0339e28a3618175",
+   "duration_sec": 1.001361,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 44204
+  },
+  {
+   "name": "SoundPhoneShake",
+   "sha256": "bac7cc3cd67b99a15dc15959abbf4aa7e92e313ead9059088996f3daa6b47e48",
+   "duration_sec": 2.142041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 377900
+  },
+  {
+   "name": "SoundPistonKJ",
+   "sha256": "366479ae497777d508ecca14d746dcac5b633a6155d414d73bfea79a6f130238",
+   "duration_sec": 3.433107,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 605644
+  },
+  {
+   "name": "SoundQiaoMen",
+   "sha256": "7fd623a3b75c3a54730e9389dc8cef8782de9a6566c54c153049ce3c655e734d",
+   "duration_sec": 3.336,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 640556
+  },
+  {
+   "name": "SoundRefresh",
+   "sha256": "5bef766ad031ee98fbb9fc6c4a2e4f52db75177fae7a49f139b9a3305e105a4d",
+   "duration_sec": 3.186939,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 562220
+  },
+  {
+   "name": "SoundRuJIao",
+   "sha256": "e6025aec09648f73813e7c32b8404a3ef0410f135de1cfcf10d318bdd8be0f7f",
+   "duration_sec": 0.89542,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 79020
+  },
+  {
+   "name": "SoundSaoDi",
+   "sha256": "9c01918506042d8c7696e621e4db603e425bc28845b97fe518092e9f243069cd",
+   "duration_sec": 5.136,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 986156
+  },
+  {
+   "name": "SoundShengGuang",
+   "sha256": "fd4ebe4d4170050e0671ea0de7e39211a0f762d5ece8c6eb1adaca8ef678ec3f",
+   "duration_sec": 1.518005,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 267820
+  },
+  {
+   "name": "SoundShieldRe",
+   "sha256": "42f6e3010ea619cd6a16bef05f586e2c25316ac7f21cb30d4f47033e590cbde1",
+   "duration_sec": 2.246531,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 198188
+  },
+  {
+   "name": "SoundSlap",
+   "sha256": "e82e079b21f82d3eadbe0635fff6334f955d9c2bc128c052a63480a62678db1d",
+   "duration_sec": 0.319274,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 14124
+  },
+  {
+   "name": "SoundSlash",
+   "sha256": "2f46d00e0d1902119fc23d34bc55073b943edc800691d5931a407207a3fa9835",
+   "duration_sec": 1.462857,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 258092
+  },
+  {
+   "name": "SoundSlashGirl1",
+   "sha256": "9c6f95e7952622d1e5761542c310c312a5718aa27ee2a30099ad2486e3776899",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "SoundSlashGirl2",
+   "sha256": "acdfff1fb4f715cba9550045a693926be47bd98562743c859376e540befc7cf1",
+   "duration_sec": 0.320884,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 56648
+  },
+  {
+   "name": "SoundStepSkull",
+   "sha256": "c70dc5b3136e1d7d59551eead9e9cc668d6fbeadb218400fdca7e28715071590",
+   "duration_sec": 0.313469,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 27692
+  },
+  {
+   "name": "SoundThingOK",
+   "sha256": "be72535588497d028074a83c4c91dc4c3eaf5ec213fdba5426a614a8d2454c73",
+   "duration_sec": 2.874512,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 507108
+  },
+  {
+   "name": "SoundTips1",
+   "sha256": "92fed8513dc09e323c885226a17142dc8b8d11f777290d18eaca8150b7c7161e",
+   "duration_sec": 1.152,
+   "channels": 1,
+   "sample_rate": 16000,
+   "size_bytes": 36908
+  },
+  {
+   "name": "SoundTouch",
+   "sha256": "719d5749641dad341647ca8c84d3dad4dca0d0dac5b73306232fd058d0616827",
+   "duration_sec": 0.371519,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 32812
+  },
+  {
+   "name": "SoundTouch001",
+   "sha256": "85030a953ea4fd304d4971351644962ac63c8e09ba668be1b8df7abb8f416099",
+   "duration_sec": 0.510839,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 45100
+  },
+  {
+   "name": "SoundTouchBreast2",
+   "sha256": "ac708a89106923e65e54ce3086afdea91fbaea525a83c56c966d51416a8517db",
+   "duration_sec": 0.496327,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 87596
+  },
+  {
+   "name": "SoundTouchBreast3",
+   "sha256": "63a7a1f901c4390d105ad53d4092c7a085abfd811e18def0270398c0faeb8005",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "SoundTouchBreast4",
+   "sha256": "85d6a2643812c1105aa31da6d3d5a602cf7b9a3ee2f559883ff28a26c6024f06",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "SoundTouchBreast5",
+   "sha256": "2c3d18fb26ae8caebfa4256291b43a4e4b0f65f29b80cece9ce6d563a335a693",
+   "duration_sec": 1.248413,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 220264
+  },
+  {
+   "name": "SoundTouchBreast6",
+   "sha256": "34a25aa2db1d1318a5b6263858bb6e75814ef2d84309a67ef348024443556477",
+   "duration_sec": 0.757551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 133676
+  },
+  {
+   "name": "SoundTouchFireWall",
+   "sha256": "c89c30858600dc28bc47cd559fda512978dbc4d5b06348bc7c178ccab9c155ec",
+   "duration_sec": 1.410612,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 124460
+  },
+  {
+   "name": "SoundTouchGirl1",
+   "sha256": "a809b72abaa0f6a7f3f19182832a151733a7a038b27671062f7229de7b41e6be",
+   "duration_sec": 0.937823,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 165476
+  },
+  {
+   "name": "SoundTouchGirl2",
+   "sha256": "609c7998f3e222f8d00c0c38dd3814fe113d9b3a4a5bdc30cb7b621449efeeab",
+   "duration_sec": 1.38449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 244268
+  },
+  {
+   "name": "SoundTreeLight",
+   "sha256": "7e8fa35d2ddf03f03d8f4592183af868ba8b6664e013468a95665521699cb60e",
+   "duration_sec": 0.541896,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 104088
+  },
+  {
+   "name": "SoundUIOut",
+   "sha256": "e59969dad602589d6805e8fae559b38058b0ef6bafcaaf1c6f0536464fdd74f2",
+   "duration_sec": 0.72932,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 128696
+  },
+  {
+   "name": "SoundWallOut",
+   "sha256": "2591c579d255a7a6837b2fb6d6edfb44f12adfe066a4ffe37971d7f8d4069bcb",
+   "duration_sec": 1.403855,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 247684
+  },
+  {
+   "name": "SoundWater",
+   "sha256": "8488a9e5b7a933fa9818a896e5d850257c0cd89a27776267039510236065283f",
+   "duration_sec": 5.784,
+   "channels": 1,
+   "sample_rate": 48000,
+   "size_bytes": 555308
+  },
+  {
+   "name": "SoundWin",
+   "sha256": "d12193adbfc8cf1070ea2499eb72cf4e3c02bc6eddaeaab40ff8871fa5e6a8b2",
+   "duration_sec": 6.530612,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 1152044
+  },
+  {
+   "name": "SoundWindHit",
+   "sha256": "a5e595de0ba61939cdb9cd22f0c7375cfd6215d727c6cb01405cc645a662907e",
+   "duration_sec": 2.001383,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 353088
+  },
+  {
+   "name": "SoundWork",
+   "sha256": "721437db9de4e19faf65fedc5838a4feb6eaa94b2882938bbee7510c0c3d11c3",
+   "duration_sec": 1.567347,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 276524
+  },
+  {
+   "name": "SoundWudi",
+   "sha256": "ce3532754affb9c60c9622f64005c47ea3f0ef27bfa98e54f7df7e521b89624c",
+   "duration_sec": 2.043356,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 90156
+  },
+  {
+   "name": "SoundXuanFengZhan",
+   "sha256": "2333aac1b1a5977cce5b5fa20d77c0138f1d0db35a120906b7efcb4840f85009",
+   "duration_sec": 1.896,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 364076
+  },
+  {
+   "name": "SoundYDAdd",
+   "sha256": "032e692c1e4e2eae7431c786809f03b813d68d22fa1dd56d7fac09cf092f3041",
+   "duration_sec": 4.593333,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 810308
+  },
+  {
+   "name": "SoundYunShi",
+   "sha256": "d5944d00c1c6e5a25a9f1cc0773710b9e7eac1de5e0f5c1a4fa3960bb83eb8be",
+   "duration_sec": 0.809796,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 71468
+  },
+  {
+   "name": "SoundYunShiImpact",
+   "sha256": "d34f57b29a9233421924497edbbf7630f9776f8bcdc7984c20bf6cb1a0ad600d",
+   "duration_sec": 1.380454,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 121800
+  },
+  {
+   "name": "Soundfall",
+   "sha256": "cf9f48f86bbebbbfa6c8a5abbc598259dc03f37b65704859f077ae4cbf9ce4b2",
+   "duration_sec": 0.981043,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 43308
+  },
+  {
+   "name": "Soundlick",
+   "sha256": "89fa280e21b3ede8f5374f370fa89804809324cb97d1f0d218c1aca3075ec5ad",
+   "duration_sec": 2.88,
+   "channels": 2,
+   "sample_rate": 24000,
+   "size_bytes": 276524
+  },
+  {
+   "name": "Soundlick1",
+   "sha256": "d9133216ef03cb1a1f3be2ea0670da950b8200b294ca4b44b5e519b1b7091734",
+   "duration_sec": 0.679184,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 119852
+  },
+  {
+   "name": "Soundsigh_01",
+   "sha256": "39da98547885a9db052a65805d1598b7eb266ee7331892b7d25b8a81942bcd55",
+   "duration_sec": 0.653061,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 115244
+  },
+  {
+   "name": "Soundsigh_02",
+   "sha256": "da727b16cf013167691291ab9e4fee8a46611b7bf35f35257a40f2aafd0cb54d",
+   "duration_sec": 1.097143,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 193580
+  },
+  {
+   "name": "Soundsigh_03",
+   "sha256": "664ae5958557e45fd3b7390cfbc75451109a8f7e33b54da04f2db757ad843bc9",
+   "duration_sec": 0.809796,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "Soundsigh_04",
+   "sha256": "f94adfac21db384af8437ba85b34d9ef0086f0efc1598e539db23dbabbd09d5e",
+   "duration_sec": 1.044898,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 184364
+  },
+  {
+   "name": "Soundsigh_05",
+   "sha256": "52d9fb46409f6ae7f8fcb956ba1aef12113b397cd037874b953fbe0597f5f69d",
+   "duration_sec": 0.835918,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 147500
+  },
+  {
+   "name": "Soundsigh_06",
+   "sha256": "644db81f886fa9cab59bf0f81f7a4780302f7ea54199e22dedeb3e53455937e3",
+   "duration_sec": 0.757551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 133676
+  },
+  {
+   "name": "Soundsigh_07",
+   "sha256": "e0609aebc614339334e2cd710e673ef8c855c14f8f1ac2e39855377b91bce5fb",
+   "duration_sec": 0.574694,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 101420
+  },
+  {
+   "name": "Soundsigh_08",
+   "sha256": "1a4c5782a4b1dfa8e7e0158f43f55ed6629c005c26e0d05dbe71f43166620f4f",
+   "duration_sec": 0.653061,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 115244
+  },
+  {
+   "name": "Soundsigh_09",
+   "sha256": "3b7fa02311a479579e86a4017fc00560e5283660f3e63e91de7a836c2e081f19",
+   "duration_sec": 1.149388,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 202796
+  },
+  {
+   "name": "Soundsigh_10",
+   "sha256": "91dff108be6beace1b66ee66d82fd9ccdef086bd17282c3924df549d6b6030e5",
+   "duration_sec": 0.783673,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 138284
+  },
+  {
+   "name": "Soundsigh_11",
+   "sha256": "57ee3bf1cd4e6b449493aab958b95fec1b6633d6dcd07658c78db29372280db5",
+   "duration_sec": 0.470204,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 82988
+  },
+  {
+   "name": "Soundsigh_12",
+   "sha256": "52c8e92c01bb1810c09a97efefadd8200149cc3451e09d64e7001c07649f8263",
+   "duration_sec": 1.802449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 317996
+  },
+  {
+   "name": "Soundsigh_13",
+   "sha256": "dc3b676a4c6ad40d5ceba8dddf9ed9bf3e2ea3be1c1d071f52999db9464b79a5",
+   "duration_sec": 1.201633,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 212012
+  },
+  {
+   "name": "Soundsigh_14",
+   "sha256": "1a7bf37258fd17a1262f4054032f2e550ee3321a1500b00a21ddff1eedbcf302",
+   "duration_sec": 1.097143,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 193580
+  },
+  {
+   "name": "Soundsigh_15",
+   "sha256": "d265d76b59955395a7bf7353410f6668b5e37776937801b14f1c44ab4fbde87e",
+   "duration_sec": 1.044898,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 184364
+  },
+  {
+   "name": "Soundsigh_16",
+   "sha256": "0922cbd0da3a948804aee76fbe0ffcf6050825818fc427564d05064202f667a9",
+   "duration_sec": 0.940408,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 165932
+  },
+  {
+   "name": "Soundsigh_17",
+   "sha256": "b7652fee6dc0574bce70a2fbf87d63c5a482b990a8cdd449b10474ab20bd5d2e",
+   "duration_sec": 0.888163,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 156716
+  },
+  {
+   "name": "Soundsigh_18",
+   "sha256": "8c94560568cc9206a36bc57cb908c4c9c801c1d01b1a67eed364e01e245906e6",
+   "duration_sec": 1.123265,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 198188
+  },
+  {
+   "name": "Soundsigh_19",
+   "sha256": "609c7998f3e222f8d00c0c38dd3814fe113d9b3a4a5bdc30cb7b621449efeeab",
+   "duration_sec": 1.38449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 244268
+  },
+  {
+   "name": "Soundsigh_20",
+   "sha256": "9e6e051adfc8dd39aa24103f65f0fc07e2f4996c3ae0844644508d42329231d9",
+   "duration_sec": 0.992653,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 175148
+  },
+  {
+   "name": "Soundsigh_21",
+   "sha256": "bc8ed406d7091c8ee4d2ce59548cb66e9bf6049670800c9e6ada71392ca1bb4b",
+   "duration_sec": 0.783673,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 138284
+  },
+  {
+   "name": "Soundsigh_22",
+   "sha256": "01efff22d95c6355f3d8270c6d850feb95571fdc9a091318250a7d817167e6c5",
+   "duration_sec": 1.044898,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 184364
+  },
+  {
+   "name": "Soundsigh_23",
+   "sha256": "b702dc55538eea9651b77a3865adb75b18db8d55b2154b2eae40487593843a6a",
+   "duration_sec": 1.17551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 207404
+  },
+  {
+   "name": "Soundsigh_24",
+   "sha256": "4b0e2d787f8d63aed4b075fb93acf159067d3d0462dbd29e3e2ac2b2e3608c94",
+   "duration_sec": 1.201633,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 212012
+  },
+  {
+   "name": "Soundsigh_25",
+   "sha256": "63a7a1f901c4390d105ad53d4092c7a085abfd811e18def0270398c0faeb8005",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "Soundsigh_26",
+   "sha256": "5d70759c919b0a7d5d05ad7d13379da8bfd4ceea0868c2ac12107deb5fbf553a",
+   "duration_sec": 0.757551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 133676
+  },
+  {
+   "name": "Soundsigh_27",
+   "sha256": "12cb085d675439ee57164070bdc1ca6466886016975ea16605b12a1b558b521d",
+   "duration_sec": 0.522449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 92204
+  },
+  {
+   "name": "Soundsigh_28",
+   "sha256": "d7f435437970abc70b3fd00a3cef496b3d810db3e9788e670c442e54381a7202",
+   "duration_sec": 1.17551,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 207404
+  },
+  {
+   "name": "Soundsigh_29",
+   "sha256": "50f7960fec470792bf8e352f194ef78f49a43e7b78254b637367407a9976b15e",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "Soundsigh_30",
+   "sha256": "3e6b293f89aef7765695732de89ff49db7f2ae5005ba860e6f28ab4e61f7181f",
+   "duration_sec": 0.391837,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 69164
+  },
+  {
+   "name": "Soundsigh_31",
+   "sha256": "c3ef6e594a9c6ae46cd06b2bcb2d3f76f42709362b877ef9dbd1f60c2a85cd0e",
+   "duration_sec": 0.862041,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 152108
+  },
+  {
+   "name": "Soundsigh_32",
+   "sha256": "7fe8912df1b2d319581d7cf7bd16a3b922e5770be60e01c40b5c7f13a7550141",
+   "duration_sec": 1.018776,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 179756
+  },
+  {
+   "name": "Soundsigh_33",
+   "sha256": "ae64b97642d70eca913e4217ee88309f9afcd7802941d92f929555485b477fb7",
+   "duration_sec": 1.123265,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 198188
+  },
+  {
+   "name": "Soundsigh_34",
+   "sha256": "e170300474d1737588e293fc6acf0a3c67f847ad42499d0cbe37cce02d153b61",
+   "duration_sec": 0.600816,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 106028
+  },
+  {
+   "name": "Soundsigh_35",
+   "sha256": "6538c8255c5c60adbd6710f9b61f4a2ec960cfcbec1ba98750c6e401383db7bb",
+   "duration_sec": 0.809796,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "Soundsigh_36",
+   "sha256": "efb296a362e877c34a5abbb1cc577f2cbcf888c9f33ef64482270b4c958ed37e",
+   "duration_sec": 0.417959,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 73772
+  },
+  {
+   "name": "Soundsigh_37",
+   "sha256": "ecd959bcffec540eccade26ecf5be1d3e5bc48652a4584f0e50d0724f875c503",
+   "duration_sec": 0.809796,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 142892
+  },
+  {
+   "name": "Soundsigh_38",
+   "sha256": "898b58ba39f7c0f2dda0d4c421012f2002acef7b4c2adb9a3f5ab327998c4620",
+   "duration_sec": 1.671837,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 294956
+  },
+  {
+   "name": "Soundsigh_39",
+   "sha256": "c0ecdeba81f859c6caed2412c81984a81ae66af94f6334f33b3fedd8d241beff",
+   "duration_sec": 0.783673,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 138284
+  },
+  {
+   "name": "Soundsigh_40",
+   "sha256": "93b42993b6c8ca6103525b31db0f7ac54d8792c53af70d44499cff03f132148c",
+   "duration_sec": 1.436735,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 253484
+  },
+  {
+   "name": "SoungKJ1",
+   "sha256": "49d01d06809f6f1e567707d2589612810b235c884df0d1ec3e69f2d5d799eedb",
+   "duration_sec": 0.914286,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 161324
+  },
+  {
+   "name": "Special",
+   "sha256": "25a3bce507fb5a1aa18231c5f1a14fea7345a8008d2da0f38b4e6f3b03b0961a",
+   "duration_sec": 0.491406,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 86728
+  },
+  {
+   "name": "SpeedCD",
+   "sha256": "566d22bbd76d5542a879a1b99438ec21b27bbd0865798e3b5ebda695e0cbe169",
+   "duration_sec": 1.212449,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 213920
+  },
+  {
+   "name": "Success",
+   "sha256": "2d33110dd5051a40dd0fedfb006aa886e225a109aa755e106ba13856f9d89532",
+   "duration_sec": 2.272653,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 400940
+  },
+  {
+   "name": "Successful",
+   "sha256": "fc323e321ad4c39aca807b74c62c220541b40b1276e46aef10dd146fc54c219c",
+   "duration_sec": 1.468299,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 259052
+  },
+  {
+   "name": "TLAddMSpeedPro",
+   "sha256": "ee0c4eb88fb0f98782a87b0dc06ffe623fbffeae44c837a4a4237e24e3dada72",
+   "duration_sec": 5.459592,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 481580
+  },
+  {
+   "name": "TakePhoto",
+   "sha256": "87e969a460406f23036436b2262d414b9a8efea33bb28c516e0f3e4cc10bf4d7",
+   "duration_sec": 0.522449,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 46124
+  },
+  {
+   "name": "TalenAddPerShiled",
+   "sha256": "5d5a75a013a0dde888e0bcc9f69dc99fba16fc1316ce7857a2b8623d74eb9ecb",
+   "duration_sec": 1.10229,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 194488
+  },
+  {
+   "name": "TheEnd",
+   "sha256": "ea351da8f205a518bc29676a1e048512e1842cf224868632a643c4ab844a62f0",
+   "duration_sec": 3.216,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 617516
+  },
+  {
+   "name": "Thread",
+   "sha256": "15639ac814b5d1fda7ffefdf888c8fc3ebfe67b2ec24d292b4b027812d68a6bd",
+   "duration_sec": 1.836,
+   "channels": 2,
+   "sample_rate": 16000,
+   "size_bytes": 117548
+  },
+  {
+   "name": "ThreeSkillUse",
+   "sha256": "f3170a6af1f550c04dd1f0dd33eec272e1807ebf1496d3421477ae780e622949",
+   "duration_sec": 2.403265,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 423980
+  },
+  {
+   "name": "TimeCount",
+   "sha256": "5f3b3a8acb9e5f579e2d0a3ff1446e34ec4e728380c0a0597cf0e9ba4ebaf5bb",
+   "duration_sec": 0.062902,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 5592
+  },
+  {
+   "name": "TimePass",
+   "sha256": "207673c0469574e7e10da8843b97560ad237d1a43be03b39ea4d0c0d6d6d9b22",
+   "duration_sec": 0.490522,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 43308
+  },
+  {
+   "name": "TlAddShieldHP",
+   "sha256": "6fde52e556f84fb5734fba31baee562d46c23c501da37340d4a1768caeaee016",
+   "duration_sec": 2.168163,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 382508
+  },
+  {
+   "name": "Touch1",
+   "sha256": "c50fd198666a5fdc88c7b59f6fea4f92c0faa0f0aaf28885a859c5bc9ce977fb",
+   "duration_sec": 0.180875,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 34772
+  },
+  {
+   "name": "Touch2",
+   "sha256": "1aa1eed32772f67a31a5f9d581d9c9be337b6ca6ffebbae607fa7304e4bdaf6c",
+   "duration_sec": 0.864,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 165932
+  },
+  {
+   "name": "Touch3",
+   "sha256": "8bd65325b25b57aa5ebd2759646cb46371927775ab9eba5ea927aba0f5279727",
+   "duration_sec": 0.160417,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 30844
+  },
+  {
+   "name": "Type",
+   "sha256": "333af7958047da64e26c9e0c0616a15f7f9d9d33afa717d3e07a78d48bdc0de6",
+   "duration_sec": 0.156735,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 13868
+  },
+  {
+   "name": "UIPanelUP",
+   "sha256": "66035f83c271abeba390e40a8dde8b6ed6b811ea0644c37ed55ee4dd7f67021d",
+   "duration_sec": 1.244354,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 219548
+  },
+  {
+   "name": "VictorySoundFX1",
+   "sha256": "04935f164903aaacbeaf1cd7007df6a13ea602f747247faa539dcc60aa83b903",
+   "duration_sec": 4.200317,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 740980
+  },
+  {
+   "name": "data_global_sfx_item_potionui",
+   "sha256": "d34b66dfa12f95d72cf1ca540d4e0be4da732dab269af7da32c02347171b74b6",
+   "duration_sec": 0.460771,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 20364
+  },
+  {
+   "name": "etfx_explosion_poof",
+   "sha256": "1dc5600f7e9748ae5160297a166ae53f0ea6fddbf31db772dfb95e72fb4bb62a",
+   "duration_sec": 0.804021,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 154416
+  },
+  {
+   "name": "etfx_explosion_storm",
+   "sha256": "b2b2d8d1a050d0bcd74d4e5505fb9147c4e8fa5a3a9ce05c1d796e040511d1cb",
+   "duration_sec": 0.6,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 115244
+  },
+  {
+   "name": "etfx_shoot_fireball",
+   "sha256": "3019628e499c4f1a73c4156886b0acfe10d864aeb3c44147817262fe200014ea",
+   "duration_sec": 0.39,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 74924
+  },
+  {
+   "name": "etfx_shoot_storm",
+   "sha256": "9a753a66ce80283e8796aa3d0d90a4b9b4745c0e3b388c2ec3d6251db66553cc",
+   "duration_sec": 0.5105,
+   "channels": 2,
+   "sample_rate": 48000,
+   "size_bytes": 98060
+  },
+  {
+   "name": "hit",
+   "sha256": "817d368ae261deea50aade6a745652c66f7c503f328de6af01dc2f8f65427033",
+   "duration_sec": 1.332245,
+   "channels": 1,
+   "sample_rate": 44100,
+   "size_bytes": 117548
+  },
+  {
+   "name": "magic_light",
+   "sha256": "32d988637aa6d99b9ed7d3db65c5c1aa887e9aa884bef7710b9a4981feb0fa9b",
+   "duration_sec": 1.462857,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 258092
+  },
+  {
+   "name": "msg",
+   "sha256": "9a902bcc3f3de2bce0ee84d22f1c544e771dd0664e237160d8b3b797258bdf15",
+   "duration_sec": 0.181451,
+   "channels": 2,
+   "sample_rate": 22050,
+   "size_bytes": 16048
+  },
+  {
+   "name": "opendoor",
+   "sha256": "c8b13d6b0ca9daa741314de9c7d670e6bc02d87d887b7804dfec884ae89446db",
+   "duration_sec": 1.097143,
+   "channels": 1,
+   "sample_rate": 22050,
+   "size_bytes": 48428
+  },
+  {
+   "name": "over",
+   "sha256": "cc999770be2de198946a8327b38580b0054baef649e55fb456d5102bbe5dba2b",
+   "duration_sec": 0.086531,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 15308
+  },
+  {
+   "name": "over2",
+   "sha256": "7ecbef0194579cedae6eacaaf5571f61454c543436626197d6ee78d01b4ee766",
+   "duration_sec": 0.192,
+   "channels": 1,
+   "sample_rate": 48000,
+   "size_bytes": 18476
+  },
+  {
+   "name": "shouhui",
+   "sha256": "b178b9cbfd5ccbeb853a1d399e00044eae09fb221cb817a0dcdfffa3a2a3d44a",
+   "duration_sec": 0.647302,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 114228
+  },
+  {
+   "name": "tap",
+   "sha256": "46a0d2750e66ffbe81757eeaa8abe90fdbf241ccd0e345bf310f1fce8b25db15",
+   "duration_sec": 0.55771,
+   "channels": 2,
+   "sample_rate": 44100,
+   "size_bytes": 98424
+  }
+ ],
+ "duplicate_sha256_groups": [
+  {
+   "sha256": "26cf7ea670ba9da227bbc7fbf416d406e0bddf5c43b3d33398e634e14df0d146",
+   "names": [
+    "ManSound3"
+   ],
+   "exports": [
+    "32ebae7a99c1c969dc326c0ccfdb7a74.je__ManSound3.wav",
+    "4dc786ae253a6e2767411f2788aa01b1.je__ManSound3.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "34a25aa2db1d1318a5b6263858bb6e75814ef2d84309a67ef348024443556477",
+   "names": [
+    "Hurt5",
+    "SoundTouchBreast6"
+   ],
+   "exports": [
+    "5afbc4088108c430c6d57f1eeb422bfe.je__SoundTouchBreast6.wav",
+    "f4ad20baf6224e5f3c31ca4a8998859d.je__Hurt5.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "429b499fdcb4bd167e543f018b53011fdf7e2e5aa68f30cce4db275585fcb18f",
+   "names": [
+    "ManSound2"
+   ],
+   "exports": [
+    "32ebae7a99c1c969dc326c0ccfdb7a74.je__ManSound2.wav",
+    "f5875258db398e3af68d739af05a1d36.je__ManSound2.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "609c7998f3e222f8d00c0c38dd3814fe113d9b3a4a5bdc30cb7b621449efeeab",
+   "names": [
+    "SoundTouchGirl2",
+    "Soundsigh_19"
+   ],
+   "exports": [
+    "d207950cca0104308d7567a5f412c0fd.je__Soundsigh_19.wav",
+    "e1ff5b2db5c775b876cb85a58b3b1e54.je__SoundTouchGirl2.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "63a7a1f901c4390d105ad53d4092c7a085abfd811e18def0270398c0faeb8005",
+   "names": [
+    "SoundTouchBreast3",
+    "Soundsigh_25"
+   ],
+   "exports": [
+    "630d85f2814d39008b7a5f12772f0a95.je__SoundTouchBreast3.wav",
+    "e69c3b497681d33a960dd860a31f0f99.je__Soundsigh_25.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "9be3d6f5cb6b56d43ee4fa5dbcb4252a0718144393ec0ab5dc96072d181a9d2e",
+   "names": [
+    "JackSound"
+   ],
+   "exports": [
+    "32ebae7a99c1c969dc326c0ccfdb7a74.je__JackSound.wav",
+    "4b10c3649c6faf77c6a517897d202295.je__JackSound.wav"
+   ],
+   "banked_copies": 1
+  },
+  {
+   "sha256": "db8afd4959d0b12ed8d8711b5a02b21a205699a6534ac72aeaccb0cbb0eee6e3",
+   "names": [
+    "SoundFlap",
+    "SoundHitBut"
+   ],
+   "exports": [
+    "1cce83107490c3773494096b3f7dd86b.je__SoundFlap.wav",
+    "75bac37b22144238f1ac96ac31228d5a.je__SoundHitBut.wav"
+   ],
+   "banked_copies": 1
+  }
+ ],
+ "sound_lists": {
+  "SXSound1": [
+   "SS1",
+   "SS2",
+   "SS3",
+   "SS4",
+   "SS5",
+   "SS6",
+   "SS7"
+  ],
+  "SXSound2": [
+   "SS7",
+   "SS8",
+   "SS9",
+   "SS10",
+   "SS11",
+   "SS12",
+   "SS13"
+  ],
+  "SXSound3": [
+   "SS14",
+   "SS15",
+   "SS16",
+   "SS17",
+   "SS18",
+   "SS19",
+   "SS20"
+  ],
+  "SXSound4": [
+   "SS21",
+   "SS22",
+   "SS23",
+   "SS24",
+   "SS25",
+   "SS26",
+   "SS27"
+  ],
+  "SXSound5": [
+   "SS28",
+   "SS29",
+   "SS30",
+   "SS31",
+   "SS32",
+   "SS33",
+   "SS34"
+  ],
+  "SoundSigh1": [
+   "Soundsigh_01",
+   "Soundsigh_02",
+   "Soundsigh_03",
+   "Soundsigh_04",
+   "Soundsigh_05"
+  ],
+  "SoundSigh2": [
+   "Soundsigh_06",
+   "Soundsigh_07",
+   "Soundsigh_08",
+   "Soundsigh_09",
+   "Soundsigh_10"
+  ],
+  "SoundSigh3": [
+   "Soundsigh_11",
+   "Soundsigh_12",
+   "Soundsigh_13",
+   "Soundsigh_14",
+   "Soundsigh_15"
+  ],
+  "SoundSigh4": [
+   "Soundsigh_11",
+   "Soundsigh_12",
+   "Soundsigh_13",
+   "Soundsigh_14",
+   "Soundsigh_15"
+  ],
+  "SoundSigh5": [
+   "Soundsigh_16",
+   "Soundsigh_17",
+   "Soundsigh_18",
+   "Soundsigh_19",
+   "Soundsigh_20"
+  ],
+  "SoundSigh6": [
+   "Soundsigh_21",
+   "Soundsigh_22",
+   "Soundsigh_23",
+   "Soundsigh_24",
+   "Soundsigh_25"
+  ],
+  "SoundSigh7": [
+   "Soundsigh_26",
+   "Soundsigh_27",
+   "Soundsigh_28",
+   "Soundsigh_29",
+   "Soundsigh_30"
+  ],
+  "SoundSigh8": [
+   "Soundsigh_31",
+   "Soundsigh_32",
+   "Soundsigh_33",
+   "Soundsigh_34",
+   "Soundsigh_35"
+  ]
+ },
+ "timeline_scenes": [
+  {
+   "scene_id": "SXKJNVFangDongHome",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1",
+   "DefaultTimeLineSound": "TLNvFangDongIdle"
+  },
+  {
+   "scene_id": "SXZWNVFangDongHome",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1",
+   "DefaultTimeLineSound": "TLNvFangDongIdle"
+  },
+  {
+   "scene_id": "SXNvFangDongAndBF",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1",
+   "DefaultTimeLineSound": "TLNvFangDongIdle"
+  },
+  {
+   "scene_id": "SXNvFangDongAndMe",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1",
+   "DefaultTimeLineSound": "TLNvFangDongIdle"
+  },
+  {
+   "scene_id": "SXNvFangDongWashInsert",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1",
+   "DefaultTimeLineSound": "TLNvFangDongIdle"
+  },
+  {
+   "scene_id": "SXNvFangDongNeed3",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXNvFangDongSleepOnBed",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXNvFangDongSXInParK",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXBossOfiiceBack",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXBossCangKu",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXBossOfficeDesk",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXBossCangKuEvent1",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXNvFangDongNeed1",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXNvFangDongNeed2",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXRenQi1",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXRenQi2",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  },
+  {
+   "scene_id": "SXRenQi3",
+   "SxSoundListID": "SXSound2",
+   "SoundPapa": "SoungKJ1",
+   "SoundEJ": "SoundEJ1",
+   "SoundSightID": "SoundSigh1"
+  }
+ ],
+ "sound_beds": {
+  "TLNvFangDongIdle": {
+   "kind": "timeline_sound_bed",
+   "source": "Q5 characterisation: TLNvFangDongIdle.prefab TimelineAsset TlNvFangDongKJ1, one AudioTrack",
+   "cues": [
+    {
+     "clip": "B1",
+     "start_sec": 0.0,
+     "duration_sec": 1.9331
+    },
+    {
+     "clip": "B2",
+     "start_sec": 2.1167,
+     "duration_sec": 2.184
+    },
+    {
+     "clip": "BA2",
+     "start_sec": 4.3006,
+     "duration_sec": 2.3093
+    }
+   ]
+  }
+ },
+ "dead_references": [
+  {
+   "name": "SS1",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS2",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS3",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS4",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS5",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS6",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "SS7",
+   "referenced_by": [
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound1",
+     "field": "SXSound",
+     "rows": 1
+    },
+    {
+     "table": "ConfSXSoundListID",
+     "entry_id": "SXSound2",
+     "field": "SXSound",
+     "rows": 1
+    }
+   ]
+  },
+  {
+   "name": "potionui",
+   "referenced_by": [
+    {
+     "table": "ConfItem",
+     "entry_id": null,
+     "field": "UseSound",
+     "rows": 33,
+     "entry_ids": [
+      "PotionObey",
+      "Book1",
+      "Book2",
+      "Book3",
+      "Stick",
+      "ItemBossDrop",
+      "ItemFreeSkill",
+      "ClothC10028",
+      "ClothC10017",
+      "ClothC10002",
+      "ClothC10004",
+      "ClothC10005",
+      "ClothC10011",
+      "ClothC10012",
+      "ClothC10013",
+      "ClothC10014",
+      "ClothC10015",
+      "ClothC10016",
+      "ClothC10019",
+      "ClothC10020",
+      "NY1001",
+      "NY1002",
+      "NY1003",
+      "NY1004",
+      "NY1005",
+      "NY1006",
+      "NY1007",
+      "NY1008",
+      "NY1009",
+      "NY1010",
+      "NY1011",
+      "NY1012",
+      "NY1013"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Soundshoot_fireball",
+   "referenced_by": [
+    {
+     "table": "ConfSkill",
+     "entry_id": null,
+     "field": "Fx2Sound",
+     "rows": 9,
+     "entry_ids": [
+      "ChongSheng",
+      "Daoqu",
+      "CrossFlashBall",
+      "SuperFireBall",
+      "CrossIce",
+      "HuiXuanBiao",
+      "JvJianShu",
+      "XuanFengZhan",
+      "JvDaZhanFu"
+     ]
+    },
+    {
+     "table": "ConfSkill",
+     "entry_id": null,
+     "field": "FxSound",
+     "rows": 5,
+     "entry_ids": [
+      "FireBall",
+      "FireBallLv2",
+      "FireBallLv3",
+      "FireBallLv4",
+      "SuperFireBall"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Soundmagic_light",
+   "referenced_by": [
+    {
+     "table": "ConfSkill",
+     "entry_id": null,
+     "field": "FxSound",
+     "rows": 1,
+     "entry_ids": [
+      "FallLighting"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SoundUseSkillXixueAxe",
+   "referenced_by": [
+    {
+     "table": "ConfSkill",
+     "entry_id": null,
+     "field": "FxSound",
+     "rows": 1,
+     "entry_ids": [
+      "XiXueKan"
+     ]
+    }
+   ]
+  }
+ ],
+ "near_name_findings": [
+  {
+   "missing": "Soundshoot_fireball",
+   "banked_near_name": "etfx_shoot_fireball",
+   "banked_sha256": "3019628e499c4f1a73c4156886b0acfe10d864aeb3c44147817262fe200014ea",
+   "disposition": "not substituted: no banked clip exists under the missing name, so no byte-identical match is possible; wiring left as the source wrote it",
+   "banked_size_bytes": 74924
+  },
+  {
+   "missing": "Soundmagic_light",
+   "banked_near_name": "magic_light",
+   "disposition": "not substituted (same rule as above)",
+   "banked_sha256": "32d988637aa6d99b9ed7d3db65c5c1aa887e9aa884bef7710b9a4981feb0fa9b",
+   "banked_size_bytes": 258092
+  },
+  {
+   "missing": "SoundUseSkillXixueAxe",
+   "banked_near_name": "SkillXixueAxe",
+   "disposition": "not substituted (same rule as above)",
+   "banked_sha256": "7ce8fee50e07be151a421c2a4934925235c20b5550b66e74ce14492cd666151f",
+   "banked_size_bytes": 156716
+  },
+  {
+   "missing": "potionui",
+   "banked_near_name": "data_global_sfx_item_potionui",
+   "disposition": "not substituted (same rule as above)",
+   "banked_sha256": "d34b66dfa12f95d72cf1ca540d4e0be4da732dab269af7da32c02347171b74b6",
+   "banked_size_bytes": 20364
+  }
+ ]
+}

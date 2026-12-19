@@ -1,0 +1,74 @@
+[
+  {
+    "ID": "WPSword1001",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPSword1002",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPSword1003",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPSword1004",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPSword1005",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPSword1006",
+    "WpType": "Sword"
+  },
+  {
+    "ID": "WPWand1001",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPWand1002",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPWand1003",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPWand1004",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPWand1005",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPWand1006",
+    "WpType": "Wands"
+  },
+  {
+    "ID": "WPHammer1001",
+    "WpType": "Hammer"
+  },
+  {
+    "ID": "WPHammer1002",
+    "WpType": "Hammer"
+  },
+  {
+    "ID": "WPHammer1003",
+    "WpType": "Hammer"
+  },
+  {
+    "ID": "WPHammer1004",
+    "WpType": "Hammer"
+  },
+  {
+    "ID": "WPHammer1005",
+    "WpType": "Hammer"
+  },
+  {
+    "ID": "WPHammer1006",
+    "WpType": "Hammer"
+  }
+]

@@ -1,0 +1,96 @@
+{
+  "edge_count": 10,
+  "edges": [
+    {
+      "from_room": "RoomGym",
+      "to_room": "MainCity",
+      "via_entrance": "RoomGymToMaiCity",
+      "via_graph": "NodeGymToMainCity",
+      "via_node": "NodeGymToMainCity:6767060899530885572"
+    },
+    {
+      "from_room": "RoomHomeFloor1",
+      "to_room": "MainCity",
+      "via_entrance": "HomeToMainCity",
+      "via_graph": "NodeHomeToMainCity",
+      "via_node": "NodeHomeToMainCity:-197137460018755572"
+    },
+    {
+      "from_room": "RoomHomeFloor1",
+      "to_room": "RoomHomeFloor1Room1",
+      "via_entrance": "HomeFloor1ToRoom1",
+      "via_graph": "NodeHomeFloor1Room1Door",
+      "via_node": "NodeHomeFloor1Room1Door:7647879965218746941"
+    },
+    {
+      "from_room": "RoomHomeFloor1",
+      "to_room": "RoomHomeFloor1Room2",
+      "via_entrance": "HomeFloor1ToRoom2",
+      "via_graph": "NodeHomeFloor1Room2Door",
+      "via_node": "NodeHomeFloor1Room2Door:-8995211815217917870"
+    },
+    {
+      "from_room": "RoomHomeFloor1",
+      "to_room": "RoomHomeFloor2",
+      "via_entrance": "HomeFloor1ToFloor2",
+      "via_graph": "NodeIntoHomeFloor2",
+      "via_node": "NodeIntoHomeFloor2:-3260815961646334851"
+    },
+    {
+      "from_room": "RoomHomeFloor1Room1",
+      "to_room": "RoomHomeFloor1",
+      "via_entrance": "HomeFloor1Room1Out",
+      "via_graph": "NodeHomeFloor1Room1Out",
+      "via_node": "NodeHomeFloor1Room1Out:1247242947382662898"
+    },
+    {
+      "from_room": "RoomHomeFloor1Room2",
+      "to_room": "RoomHomeFloor1",
+      "via_entrance": "HomeFloor1Room2Out",
+      "via_graph": "NodeHomeFloor1Room2Out",
+      "via_node": "NodeHomeFloor1Room2Out:-6518301554984928315"
+    },
+    {
+      "from_room": "RoomHomeFloor2",
+      "to_room": "RoomHomeFloor1",
+      "via_entrance": "HomeFloor2ToFloor1",
+      "via_graph": "NodeIntoHomeFloor1",
+      "via_node": "NodeIntoHomeFloor1:-4429932362993941039"
+    },
+    {
+      "from_room": "RoomHomeFloor2",
+      "to_room": "RoomHomeFloor3",
+      "via_entrance": "HomeFloor2ToFloor3",
+      "via_graph": "NodeIntoHomeFloor3",
+      "via_node": "NodeIntoHomeFloor3:-5222133647034582150"
+    },
+    {
+      "from_room": "RoomHomeFloor3",
+      "to_room": "RoomHomeFloor2",
+      "via_entrance": "HomeFloor3ToFloor2",
+      "via_graph": "NodeIntoHomeFloor2",
+      "via_node": "NodeIntoHomeFloor2:-3260815961646334851"
+    }
+  ],
+  "note": "Graph-carried edges only. MainCity has no outgoing graph edges: city exits run through the city-place UI (config-side, see the S3 world data adjacency). Three Out entrances name door graphs absent from the population (unresolved_entrances).",
+  "reachable_count": 1,
+  "reachable_from_home_floor1": [
+    "MainCity",
+    "RoomHomeFloor1",
+    "RoomHomeFloor1Room1",
+    "RoomHomeFloor1Room2",
+    "RoomHomeFloor2",
+    "RoomHomeFloor3"
+  ],
+  "reachable_from_main_city": [
+    "MainCity"
+  ],
+  "room_count": 22,
+  "schema": "hypnosis-master/s1-world-edges/1",
+  "source": "NodeRoom/NodeDoor graph EnterRoom effects + Jump targets in the frozen dialogue documents",
+  "unresolved_entrances": [
+    "HomeFloor2Room1Out: graph NodeHomeFloor2Room1Out not found",
+    "HomeFloor2Room2Out: graph NodeHomeFloor2Room2Out not found",
+    "HomeFloor3Room1Out: graph NodeHomeFloor3Room1Out not found"
+  ]
+}

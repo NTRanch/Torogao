@@ -1,0 +1,82 @@
+[
+  {
+    "ID": "SxBack",
+    "Price": 200,
+    "Icon": "SxBack",
+    "Fx": "FxBackEJ",
+    "Fx1Pos": "80,1.2,15",
+    "IsPos": true
+  },
+  {
+    "ID": "SxBj",
+    "Price": 200,
+    "Icon": "SxBj",
+    "Fx": "FxBJEJ",
+    "Fx1Pos": "80.054,1.228,15.151",
+    "IsPos": true
+  },
+  {
+    "ID": "SxTian",
+    "Price": 222,
+    "Icon": "SxTian",
+    "Fx": "FxSxTianEJ",
+    "Fx1Pos": "80,1.2,15",
+    "IsPos": true
+  },
+  {
+    "ID": "SxTT",
+    "Price": 200,
+    "Icon": "SxTT",
+    "Fx": "FxSxTTEJ",
+    "Fx1Pos": "79.803,1.116,15.218",
+    "IsPos": true
+  },
+  {
+    "ID": "TouchBrest1",
+    "Price": 200,
+    "Icon": "TouchBrest1",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  },
+  {
+    "ID": "TouchBrest2",
+    "Price": 200,
+    "Icon": "TouchBrest2",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  },
+  {
+    "ID": "TouchBrest3",
+    "Price": 200,
+    "Icon": "TouchBrest3",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  },
+  {
+    "ID": "TouchInsidePusy",
+    "Price": 200,
+    "Icon": "TouchInsidePusy",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  },
+  {
+    "ID": "ThreadGirl",
+    "Price": 200,
+    "Icon": "ThreadGirl",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  },
+  {
+    "ID": "LureGirl",
+    "Price": 200,
+    "Icon": "LureGirl",
+    "Fx": "None",
+    "Fx1Pos": "None",
+    "IsPos": false
+  }
+]

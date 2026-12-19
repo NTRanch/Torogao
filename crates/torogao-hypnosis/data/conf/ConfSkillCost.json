@@ -1,0 +1,156 @@
+[
+  {
+    "ID": "PosKJ",
+    "Price": 200,
+    "QiMiDu": 2,
+    "Icon": "PosKJ",
+    "ChatData": "1_1ChatNvFangDong询问是否要上门服务",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "SXKJNVFangDongHome"
+  },
+  {
+    "ID": "PosZiWei",
+    "Price": 400,
+    "QiMiDu": 6,
+    "Icon": "PosKJ",
+    "ChatData": "1_2ChatNvFangDong中午自慰",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "PosWashInsert",
+    "Price": 600,
+    "QiMiDu": 10,
+    "Icon": "PosKJ",
+    "ChatData": "1_3ChatNvFangDong洗衣机不反抗",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "FangDongSxNeed1",
+    "Price": 800,
+    "QiMiDu": 12,
+    "Icon": "PosKJ",
+    "ChatData": "1_4ChatNvFangDong女房东欲望3Start",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "SleepNoFangGang",
+    "Price": 1000,
+    "QiMiDu": 14,
+    "Icon": "PosKJ",
+    "ChatData": "1_5ChatNvFangDong躺在床上不反抗",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "NvFangDongSxInPark",
+    "Price": 1200,
+    "QiMiDu": 18,
+    "Icon": "PosKJ",
+    "ChatData": "1_6Chat女房东公园SX",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "AddBossYuWang1",
+    "Price": 200,
+    "QiMiDu": 2,
+    "Icon": "PosKJ",
+    "ChatData": "3_1ChatNvBoss欲望1",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "AddBossYuWang2",
+    "Price": 400,
+    "QiMiDu": 6,
+    "Icon": "PosKJ",
+    "ChatData": "3_2ChatNvBoss欲望2",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "AddBossYuWang3",
+    "Price": 600,
+    "QiMiDu": 10,
+    "Icon": "PosKJ",
+    "ChatData": "3_3ChatNvBoss欲望3",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "AddBossYuWang4_CangkuSx",
+    "Price": 800,
+    "QiMiDu": 14,
+    "Icon": "PosKJ",
+    "ChatData": "3_4ChatNvBoss仓库欲望4",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "AddBossYuWang5_ZhuDongSX",
+    "Price": 1000,
+    "QiMiDu": 18,
+    "Icon": "PosKJ",
+    "ChatData": "3_5ChatNvBoss主动欲望5",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "SXRenQi1",
+    "Price": 400,
+    "QiMiDu": 4,
+    "Icon": "PosKJ",
+    "ChatData": "2_1ChatWifeQJ1不反抗报警",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "SXRenQi2",
+    "Price": 600,
+    "QiMiDu": 8,
+    "Icon": "PosKJ",
+    "ChatData": "2_2ChatWifeQJ1欲望强烈不满足老公",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  },
+  {
+    "ID": "SXRenQi3",
+    "Price": 800,
+    "QiMiDu": 12,
+    "Icon": "PosKJ",
+    "ChatData": "2_3ChatWifeQJ1无法自拔爱上你",
+    "Fun": "FunAddBuyCMSkll",
+    "AddNextSkill": "None",
+    "CurrentExcutFuc": "None",
+    "ExcuteData": "None"
+  }
+]

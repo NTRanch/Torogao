@@ -1,0 +1,18 @@
+[
+  {
+    "ID": "MyBoy",
+    "BaseFaceShootInfo": "None",
+    "MsgCount": 2,
+    "FriendCount": 2,
+    "LiksCount": 2,
+    "FollowCount": 0
+  },
+  {
+    "ID": "HouseWife",
+    "BaseFaceShootInfo": "HouseWifeFaceBookChat1:HouseWifeFaceBookChat2:HouseWifeFaceBookChat3:HouseWifeFaceBookChat4:HouseWifeFaceBookChat5:HouseWifeFaceBookChat6",
+    "MsgCount": 600,
+    "FriendCount": 50,
+    "LiksCount": 656,
+    "FollowCount": 60
+  }
+]

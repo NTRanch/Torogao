@@ -1,0 +1,9 @@
+[package]
+name = "torogao-scene-spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao-general frozen scene format (torogao-scene-spec/1): participants, per-beat animation/face/sound cues, camera keys, success/fail timing windows, exit jump by graph ID, plus frozen-clip spec entries and per-character sexy state tables. Deterministic data only: a spec traverses to a byte-identical event log and checksum on every run (D-1397). No game content ships in this crate; titles freeze their scenes as data files in this format."
+
+[dependencies]

@@ -1,0 +1,98 @@
+[
+  {
+    "ID": "MobBaseAtk",
+    "MoveGoSpeed": 0,
+    "ShotGO": "None",
+    "FxHit": "SwordHit",
+    "ShotSound": "None",
+    "FxHitSound": "Atk1Hit"
+  },
+  {
+    "ID": "MobExplosion",
+    "MoveGoSpeed": 0,
+    "ShotGO": "None",
+    "FxHit": "None",
+    "ShotSound": "None",
+    "FxHitSound": "SoundBugExplosin"
+  },
+  {
+    "ID": "MobYunShiAtk",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxYunShi",
+    "FxHit": "FxYunShiHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundYunShiImpact"
+  },
+  {
+    "ID": "MobShotAtk",
+    "MoveGoSpeed": 4,
+    "ShotGO": "FxmobBullet",
+    "FxHit": "FxBulletHit",
+    "ShotSound": "None",
+    "FxHitSound": "Atk1Hit"
+  },
+  {
+    "ID": "MobShotAtkFast",
+    "MoveGoSpeed": 5,
+    "ShotGO": "FxmobBullet",
+    "FxHit": "FxBulletHit",
+    "ShotSound": "None",
+    "FxHitSound": "Atk1Hit"
+  },
+  {
+    "ID": "MulMobYunShiAtk",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxYunShi",
+    "FxHit": "FxYunShiHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundYunShiImpact"
+  },
+  {
+    "ID": "MobHugeYunShi",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxHuGYunShi",
+    "FxHit": "FxYunShiHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundYunShiImpact"
+  },
+  {
+    "ID": "MobBingFengShu",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxBossCrossIce",
+    "FxHit": "SwordHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundCrossIce"
+  },
+  {
+    "ID": "MobBigMutiYunShiShu",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxYunShi",
+    "FxHit": "FxYunShiHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundYunShiImpact"
+  },
+  {
+    "ID": "MobShoFireBall",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxmobFireBall",
+    "FxHit": "FxBulletHit",
+    "ShotSound": "None",
+    "FxHitSound": "Atk1Hit"
+  },
+  {
+    "ID": "MobJvJianShu",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxJvJian",
+    "FxHit": "FxSwordHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundBigSword"
+  },
+  {
+    "ID": "MobShanDianQiu",
+    "MoveGoSpeed": 0,
+    "ShotGO": "FxmobShanDianQiu",
+    "FxHit": "FxSwordHit",
+    "ShotSound": "None",
+    "FxHitSound": "SoundBigSword"
+  }
+]

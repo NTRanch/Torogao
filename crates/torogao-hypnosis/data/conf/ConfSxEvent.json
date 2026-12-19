@@ -1,0 +1,80 @@
+[
+  {
+    "ID": "EventSXSisters",
+    "ChangJingID": 4,
+    "SxIndex": 0,
+    "CharID": "LucyNake:KateNake",
+    "TranslateID": "EvtLucyAndKate",
+    "TImeLineID": "EvtSisters",
+    "TImeLineFolder": "Sisters",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:135.39:0",
+    "CameraPos": "-0.72:-2.24:2.86",
+    "CameraRot": "20.89:347.57:0.71"
+  },
+  {
+    "ID": "EventSXItemShopBoss",
+    "ChangJingID": 4,
+    "SxIndex": 1,
+    "CharID": "ShopItemGirl",
+    "TranslateID": "EvtItemGirl",
+    "TImeLineID": "EvtShopGirl",
+    "TImeLineFolder": "ItemShop",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:0:0",
+    "CameraPos": "0:0:0",
+    "CameraRot": "0:0:0"
+  },
+  {
+    "ID": "EventSXMisShopBoss",
+    "ChangJingID": 4,
+    "SxIndex": 3,
+    "CharID": "ShopPosGirl",
+    "TranslateID": "EvtPosGirl",
+    "TImeLineID": "EvtPosGirl",
+    "TImeLineFolder": "MisShop",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:0:0",
+    "CameraPos": "0:0:0",
+    "CameraRot": "0:0:0"
+  },
+  {
+    "ID": "EventSXPrincess",
+    "ChangJingID": 4,
+    "SxIndex": 4,
+    "CharID": "Princess",
+    "TranslateID": "EvtPrincess",
+    "TImeLineID": "EvtPrincess",
+    "TImeLineFolder": "Princess",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:0:0",
+    "CameraPos": "0:0:0",
+    "CameraRot": "0:0:0"
+  },
+  {
+    "ID": "EventSXThiefBoss",
+    "ChangJingID": 4,
+    "SxIndex": 5,
+    "CharID": "BossThief",
+    "TranslateID": "EvtBossThief",
+    "TImeLineID": "EvtBossThief",
+    "TImeLineFolder": "ThiefBoss",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:0:0",
+    "CameraPos": "0:0:0",
+    "CameraRot": "0:0:0"
+  },
+  {
+    "ID": "EventSXCaptain",
+    "ChangJingID": 4,
+    "SxIndex": 6,
+    "CharID": "Captain",
+    "TranslateID": "EvtCaptain",
+    "TImeLineID": "EvtCaptain",
+    "TImeLineFolder": "Captain",
+    "TimelinePos": "0:0:0",
+    "TimelineRot": "0:0:0",
+    "CameraPos": "0:0:0",
+    "CameraRot": "0:0:0"
+  }
+]

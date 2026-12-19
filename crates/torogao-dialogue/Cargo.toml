@@ -1,0 +1,11 @@
+[package]
+name = "torogao-dialogue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao-general dialogue-graph surface (G1): the frozen dialogue document format (stable node IDs, typed Say/Option/Gate/Effect/Jump/Flow kinds, explicit port edges, Localization text keys), the closed typed effect/gate vocabulary, and a deterministic interpreter that walks a frozen graph and emits an ordered trace. No title-specific content."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
