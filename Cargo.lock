@@ -10107,6 +10107,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-avatar-transfer"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "torogao-vrm",
+]
+
+[[package]]
 name = "torogao-canon-gap"
 version = "0.6.0"
 dependencies = [

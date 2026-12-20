@@ -5,6 +5,7 @@ members = [
     "crates/posed-envelope3",
     "crates/torogao-app",
     "crates/torogao-author",
+    "crates/torogao-avatar-transfer",
     "crates/torogao-canon-gap",
     "crates/torogao-cli",
     "crates/torogao-combat",

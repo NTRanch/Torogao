@@ -1,0 +1,12 @@
+[package]
+name = "torogao-avatar-transfer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Avatar-to-avatar transfer for Torogao, implemented in-tree (engine-separation doctrine): the transfer model and pipeline from the recovered specification, bound to torogao's avatar surface, GLB/glTF 2.0 (the format torogao-vrm reads and writes, VRM 1.0 included)."
+
+[dependencies]
+torogao-vrm = { path = "../torogao-vrm" }
+serde = { workspace = true }
+serde_json = { workspace = true }
