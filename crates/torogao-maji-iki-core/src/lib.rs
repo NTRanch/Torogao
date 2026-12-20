@@ -18,6 +18,8 @@ pub mod mesh_parts;
 pub mod part_rig;
 pub mod phase;
 pub mod presentation;
+#[cfg(feature = "prove")]
+pub mod prove;
 pub mod replay;
 pub mod rng;
 pub mod save;

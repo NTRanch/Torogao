@@ -10453,6 +10453,9 @@ dependencies = [
 [[package]]
 name = "torogao-maji-iki-core"
 version = "0.6.0"
+dependencies = [
+ "schisma",
+]
 
 [[package]]
 name = "torogao-meshfit"

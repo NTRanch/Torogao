@@ -6,8 +6,12 @@ license.workspace = true
 rust-version.workspace = true
 description = "Clean-room Maji_Iki title crate for torogao: a thin title shell over torogao-maji-iki-core, with the deterministic maji-iki-smoke binary as the S0 proof artefact. No studied-game assets, text, or code."
 
+[features]
+default = ["prove"]
+prove = ["torogao-maji-iki-core/prove"]
+
 [dependencies]
-torogao-maji-iki-core = { path = "../torogao-maji-iki-core" }
+torogao-maji-iki-core = { path = "../torogao-maji-iki-core", default-features = false }
 
 [[bin]]
 name = "maji-iki-smoke"
