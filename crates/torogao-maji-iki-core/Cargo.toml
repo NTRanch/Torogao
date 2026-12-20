@@ -6,4 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 description = "Framework-free core for the clean-room Maji_Iki build in torogao: skeleton modules for the phase flow, time-loop machine, hands battle, characters, part rig, stills, data tables, saves, and deterministic replay. No behaviour beyond the S0 shell. No studied-game assets, text, or code."
 
+[features]
+default = ["prove"]
+prove = ["dep:schisma"]
+
 [dependencies]
+schisma = { path = "../../../../Qompass/schisma/crate", optional = true }

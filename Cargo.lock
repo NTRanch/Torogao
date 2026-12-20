@@ -8395,6 +8395,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "schisma"
+version = "0.1.0"
+
+[[package]]
 name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10267,6 +10271,9 @@ dependencies = [
 [[package]]
 name = "torogao-maji-iki-core"
 version = "0.6.0"
+dependencies = [
+ "schisma",
+]
 
 [[package]]
 name = "torogao-meshfit"
