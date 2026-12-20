@@ -48,7 +48,10 @@ fn s1_dir() -> PathBuf {
 }
 
 /// The S1 twin-run file hashes (S1-RECORD.md, hatch): the
-/// copies in the seat must match them byte for byte.
+/// copies in the seat must match them byte for byte. The four
+/// pose pins are the part-binding amendment of 2026-12-19
+/// (superseding the twin-run values; part-binding RECORD);
+/// the other five pins remain the twin-run values.
 const S1_FILE_HASHES: [(&str, &str); 9] = [
     (
         "import-report.json",
@@ -56,19 +59,19 @@ const S1_FILE_HASHES: [(&str, &str); 9] = [
     ),
     (
         "pose-8602.json",
-        "fb99272050717d3243a2a6df51f591b63dc045a838374454c4d423d3418edb08",
+        "f9913d8e6732ab287c7cb0d4b241096cfd2aaba245a138c656643a8ba137464e",
     ),
     (
         "pose-8603.json",
-        "ef3634bfd28463f620c589648bb71dda55c7c8b2fde1e1998b1370c11705acfa",
+        "37b97da55347c5e3db7beba6fce6ac2190db9a550311f82b2e612fd5d8035d4e",
     ),
     (
         "pose-8604.json",
-        "f7eea6bed3164842457b85a23d865324ee9d943d97bf74c7e8cfd458ba03a0f5",
+        "da47f7fb22e63cc3d456bf7c9d6e6a262c8e34025211167c68f877ca8b0dbe75",
     ),
     (
         "pose-8605.json",
-        "7f1d5160ae43ee35e7d38e3abbdad2d3a0310bff179dbdca13338ea4623a27a5",
+        "f35bd80d75a14fcda4e3b79060ad6e70e64f0b40779047f18d96439076d578e1",
     ),
     (
         "reactions-8602.json",
