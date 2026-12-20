@@ -36,6 +36,7 @@ spec's `proportion_projection` block — no proportion information is
 silently lost. The output is a pure function of the two inputs
 (byte-identical across runs and across the lumen/torogao trees).
 """
+import copy
 import json
 import math
 import sys
@@ -528,6 +529,12 @@ def convert(template, delta):
         "weld_rings": dict(WELD_RINGS),
         "proportion_projection": proj,
     }
+    if "physics" in delta:
+        # Optional foundry-physics/1 section, carried verbatim from
+        # the delta (see spring_derivation.py). Absent by default:
+        # a delta without it converts exactly as the pre-physics
+        # converter did, byte for byte.
+        spec["physics"] = copy.deepcopy(delta["physics"])
     return spec
 
 

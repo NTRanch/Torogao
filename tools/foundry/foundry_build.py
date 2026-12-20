@@ -11,8 +11,17 @@ Build one character through the factory route, by hand:
     python3 foundry_build.py --spec reference/prima_spec.json \
         --out build/control
 
+    # derive a spec's physics records only (no Blender build):
+    python3 foundry_build.py --spec spec.json --derive-physics \
+        --out build/physics [--vertices vertices.json]
+
 Runs the converter (template mode), then the D-654 builder under
-Blender, and verifies the build record. Blender is found at
+Blender, and verifies the build record. With --derive-physics it
+instead runs spring_derivation over the spec's `physics` section
+(foundry-physics/1) and writes physics_records.json to the --out
+directory; --vertices supplies the vertex set (positions, weights,
+deform types) the section's helper-bone constructs repaint, when
+the spec does not carry it inline. Blender is found at
 $FOUNDRY_BLENDER, else /opt/Blender/bin/blender, else `blender` on
 PATH. Outputs land in the --out directory: the derived spec (template
 mode), <character>.blend / .glb and build_record.json.
@@ -72,6 +81,12 @@ def main(argv=None):
     ap.add_argument("--spec")
     ap.add_argument("--out", required=True)
     ap.add_argument("--blender")
+    ap.add_argument("--derive-physics", action="store_true",
+                    help="derive the spec's physics records "
+                         "(spring_derivation) instead of building")
+    ap.add_argument("--vertices",
+                    help="vertex-set JSON for helper-bone repaints "
+                         "(overrides the spec's inline vertices)")
     a = ap.parse_args(argv)
     spec_path = a.spec
     if a.template:
@@ -90,6 +105,28 @@ def main(argv=None):
         print("foundry_build: derived spec ->", spec_path)
     if not spec_path:
         ap.error("give --spec or --template/--delta")
+    if a.derive_physics:
+        spec = json.load(open(spec_path))
+        phys = spec.get("physics")
+        if not phys:
+            raise SystemExit("foundry_build: spec %s carries no "
+                             "physics section" % spec_path)
+        if a.vertices:
+            phys = dict(phys)
+            phys["vertices"] = json.load(open(a.vertices))
+        import spring_derivation
+        records = spring_derivation.derive_physics(phys)
+        os.makedirs(a.out, exist_ok=True)
+        out_path = os.path.join(a.out, "physics_records.json")
+        with open(out_path, "w") as f:
+            json.dump(records, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print("foundry_build: derived %d rigids, %d joints, "
+              "%d bones, %d patches -> %s"
+              % (len(records["rigids"]), len(records["joints"]),
+                 len(records["bones_added"]),
+                 len(records["weight_patches"]), out_path))
+        return 0
     build(spec_path, a.out, a.blender)
     return 0
 

@@ -17,7 +17,10 @@ Phase 1 census of record.
 | `template_to_spec.py` | The converter: proportion-template/1 + a `foundry-delta/1` character delta → a foundry spec for `build_character.py`. Pure function of its inputs (byte-identical output across runs and trees). |
 | `measure_factory.py` | The factory-route landmark instrument: reads a factory GLB (merged body + skeleton; parts recovered from skin weights) and emits the 27-landmark set in stature fractions. One instrument measures control and candidates alike. |
 | `gate.py` | The factory-route gate (below). |
-| `foundry_build.py` | The hand-runnable driver: convert + build one character. |
+| `spring_profiles.json` | `foundry-spring-profiles/1` — the Physics Atelier preset/profile vocabulary as data (below). |
+| `spring_derivation.py` | The spring derivation: a spec's `physics` section → PMX rigid-body + type-0 6DOF joint records, anchor pairing, collision planning, and helper-bone constructs. Pure function; also runnable standalone on a section file. |
+| `physics_gate.py` | The spring-derivation gate (below): hand-computed fixtures from the mechanism census; no Blender required. |
+| `foundry_build.py` | The hand-runnable driver: convert + build one character; `--derive-physics` derives a spec's physics records instead. |
 | `deltas/` | Reference deltas: `template-female-165.json` (♀ at 1.65 m), `template-male-178.json` (♂ at 1.78 m). |
 | `reference/prima_spec.json` | The canonical reference spec (Prima, batch-1 production character) — the gate's control input and the canonical frame's spec of record. |
 
@@ -94,6 +97,55 @@ the template, factory-fixed rows against the control. Cross-tree
 equivalence = both trees' gates PASS and the derived specs are
 byte-identical across trees (the converter is a pure function; the
 gate asserts determinism by converting twice).
+
+## Physics: spring profiles (Physics Atelier adoption)
+
+Torogao-side adoption of Physics Atelier v0.9 (Owner commission
+2026-12-19; assessment of record: hatch
+`~/workspace/physics-atelier-assessment-20261219/DETERMINATION.md`).
+The artefact — an MMD part-physics authoring tool with no licence
+text anywhere in it, treated under the estate's no-licence posture —
+was read statically and never executed. Adopted, as this tree's own
+copy of the vocabulary and derivation (lumen carries an equivalent
+in its tree; no shared file, no cross-tree dependency):
+
+- **The preset/profile vocabulary** (`spring_profiles.json`):
+  per-part presets (arm / thigh / belly / hip, with left/right hip
+  variants) — mass, both dampings, stiffness, per-axis movement and
+  rotation limits — crossed with four feel profiles (soft /
+  very_soft / standard / firm) applied as per-axis multiplier
+  matrices with mass/damping adjustments. This tuned parameter
+  vocabulary is the artefact's substance; the estate's chain
+  dynamics and runtime springs are a different layer and stay.
+- **The derivation** (`spring_derivation.py`): a spec's optional
+  `physics` section (`foundry-physics/1` — bones, parts naming a
+  preset + profile, helper-bone constructs, optional pre-existing
+  bodies) derives the PMX record set: a capsule body sized from
+  the bone span, its static anchor on the parent bone, a type-0
+  6DOF spring joint, and the collision-group plan. A delta may
+  carry the section through the converter (`physics` key, verbatim;
+  absent by default). By hand: `foundry_build.py --spec s.json
+  --derive-physics --out dir`; from code:
+  `spring_derivation.derive_physics(section)`. Deterministic —
+  same section, byte-identical records.
+- **The helper-bone pattern**: an auxiliary bone placed by centre
+  + radius, the parent bone's vertex weights repainted onto it
+  with radial falloff — SDEF/QDEF vertices, excluded vertices and
+  full four-slot vertices are never repainted, only the parent's
+  own weight is ever taken, and mirroring flips X around a
+  recorded seam and recomputes against the target side's own
+  vertices.
+
+Not adopted: the artefact's editor UI and its preview oscillator
+(weaker than the estate's owned runtime springs), and the
+per-vertex costume-cloth mode — REFERENCE only. Gate:
+`python3 physics_gate.py --out build/physics-gate` — every
+preset × profile combination and the geometry/collision/helper
+fixtures checked against values hand-computed from the mechanism
+census; the 27-landmark gate above is untouched by this adoption
+(the converter's physics passthrough is inert for deltas without
+a `physics` key). As of this adoption the two trees' kits diverge
+by design — each engine's physics landing is its own.
 
 ## Residual
 
