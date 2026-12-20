@@ -9,6 +9,13 @@
 use torogao_modapp::{Game, Menu, measured_dynamics};
 
 fn main() {
+    #[cfg(feature = "prove")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().map(String::as_str) == Some("prove") {
+            std::process::exit(torogao_modapp::prove::prove_verb());
+        }
+    }
     let code = run();
     std::process::exit(code);
 }

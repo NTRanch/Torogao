@@ -12,6 +12,13 @@
 use torogao_coin::run_measured_fixture;
 
 fn main() {
+    #[cfg(feature = "prove")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().map(String::as_str) == Some("prove") {
+            std::process::exit(torogao_coin::prove::prove_verb());
+        }
+    }
     let code = run();
     std::process::exit(code);
 }

@@ -6,8 +6,12 @@ license.workspace = true
 rust-version.workspace = true
 description = "Clean-room Hypnosis Master title crate for torogao: a thin title shell over torogao-hypnosis-core, with the deterministic hypnosis-smoke binary as the S0 proof artefact. No studied-game assets, text, or code."
 
+[features]
+default = ["prove"]
+prove = ["torogao-hypnosis-core/prove"]
+
 [dependencies]
-torogao-hypnosis-core = { path = "../torogao-hypnosis-core" }
+torogao-hypnosis-core = { path = "../torogao-hypnosis-core", default-features = false }
 torogao-dialogue = { path = "../torogao-dialogue" }
 serde = { workspace = true }
 serde_json = { workspace = true }

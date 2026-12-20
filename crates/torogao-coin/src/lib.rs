@@ -20,6 +20,8 @@
 #![forbid(unsafe_code)]
 
 pub mod dynamics;
+#[cfg(feature = "prove")]
+pub mod prove;
 pub mod session;
 pub mod swing;
 pub mod trajectory;

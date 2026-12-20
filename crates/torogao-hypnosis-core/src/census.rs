@@ -91,6 +91,21 @@ pub const ADAPT_SYSTEMS: [AdaptSystem; 13] = [
     },
 ];
 
+/// The declared asset population of the title's data tree:
+/// every file the shipped build carries, by path relative to
+/// the data root — one per line in `data-files.txt` (kept out
+/// of the Rust sources so the S3 dead-table name scan over
+/// `src/` stays clean). The census of record for the schisma
+/// `asset-census-agree` / `assets-complete` checks (title
+/// embedding, 2026-12-19): the on-disk enumeration must equal
+/// this list exactly — nothing missing, nothing extra.
+pub const DATA_FILES_TEXT: &str = include_str!("../data-files.txt");
+
+/// The declared data-tree population as relative paths.
+pub fn data_files() -> Vec<&'static str> {
+    DATA_FILES_TEXT.lines().filter(|l| !l.is_empty()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

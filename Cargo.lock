@@ -8462,6 +8462,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "schisma"
+version = "0.1.0"
+
+[[package]]
 name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10218,6 +10222,7 @@ name = "torogao-coin"
 version = "0.6.0"
 dependencies = [
  "ron",
+ "schisma",
  "serde",
 ]
 
@@ -10414,6 +10419,7 @@ dependencies = [
 name = "torogao-hypnosis-core"
 version = "0.6.0"
 dependencies = [
+ "schisma",
  "serde_json",
  "torogao-dialogue",
  "torogao-scene-spec",
@@ -10501,6 +10507,7 @@ name = "torogao-modapp"
 version = "0.6.0"
 dependencies = [
  "ron",
+ "schisma",
  "serde",
 ]
 

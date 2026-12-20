@@ -21,6 +21,8 @@ pub mod dialogue;
 pub mod economy;
 pub mod navigation;
 pub mod playthrough;
+#[cfg(feature = "prove")]
+pub mod prove;
 pub mod replay;
 pub mod rng;
 pub mod save;
