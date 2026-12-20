@@ -77,7 +77,19 @@ members = [
 # apart from the standalone [workspace] block in its own
 # manifest, carrying its own gate runs. Bundled-copy landing
 # pack: pax/t7-wave-landing-20261204 (T7 tranche 3 landing).
+# torogao-sprite-motion-core and torogao-sprite-motion are likewise
+# standalone-gated: torogao's own equivalent of the sprite-motion
+# capability (core + host adapter), landed under the engine
+# separation doctrine (Owner ruling 2026-12-19) so NSFW production
+# carries no dependency into the qompassai sprite-motion tree.
+# Bundled copies, byte-identical to the Qompass sprite-motion
+# workspace's crates of record (branch pax/leg4-build, 4486eab)
+# apart from their standalone manifests; each carries its own
+# [workspace] (with the source workspace's clippy lints) and its own
+# gate runs. Landing pack: pax/sprite-motion-separation-20261219.
 exclude = [
+    "crates/torogao-sprite-motion-core",
+    "crates/torogao-sprite-motion",
     "crates/torogao-accel",
     "crates/torogao-actor-machine",
     "crates/torogao-actor-mcp",
