@@ -28,6 +28,24 @@
 //! This module is a consumer, not a second freezer: freeze-hash
 //! verification is S1's gate (the documents' file SHA-256 values
 //! are verified against the S1 record by the S4 gate battery).
+//!
+//! 0.551 corrections (MAJI-RE §§1–5, EVALUATOR-SPEC §§2–6;
+//! G-35 build, 2026-12-20): boy parts with fewer than 3 keys fall
+//! back to the sinusoidal S/E sampler (§1.4 / §3.5); boy keyframe
+//! evaluation is channel-truncated (§1.5 / §3.6); face-swing
+//! damping blends T_POS / FBodyU / FHead2 toward t=0 (§1.6);
+//! boy rigs are per-rig namespaces (1001–1010 = rig 0,
+//! 2001–2010 = rig 1, `BoyBase(rig) = 1000 + 1000·rig`) with
+//! per-rig counters and master phase sync (§3.2); pose event
+//! tracks fan out per clock and per rig with interval-crossing
+//! firing and drop-on-discontinuity semantics, and Clip-type
+//! keys start reaction clips (§3.3); reaction clips are
+//! one-shot-clamped and re-starting a running clip resets it
+//! (§3.4); the female loop fallback is L=628, not 1000 (§3.1),
+//! and the boy default advance is 2.5/tick under the
+//! wait/freeze/insert-clamp gates (§3.2). Keeper-critical
+//! surfaces (DetChecksum, GameRng, replay/persistence byte
+//! formats) are NOT implemented here or anywhere in this build.
 
 use std::collections::BTreeMap;
 
@@ -419,6 +437,11 @@ pub struct Sheet {
 pub struct Pose {
     pub name: String,
     pub flip_y: bool,
+    /// Face-swing damping in milli-units (MAJI-RE §1.6):
+    /// 0 = no damping; 1000 = damped parts sit at their t=0 pose.
+    /// Absent in the frozen documents (authored per pose in the
+    /// source); defaults to 0.
+    pub face_motion_damp_milli: i64,
     pub freeze_sha256: String,
     pub sheet: Sheet,
     pub clips: Vec<Clip>,
@@ -631,6 +654,11 @@ impl Pose {
         Ok(Pose {
             name: req_str(&doc, "name")?,
             flip_y: doc.get("flip_y").and_then(Json::as_bool).unwrap_or(false),
+            face_motion_damp_milli: doc
+                .get("face_motion_damp_milli")
+                .and_then(Json::as_int)
+                .unwrap_or(0)
+                .clamp(0, 1000),
             freeze_sha256: req(req(&doc, "freeze")?, "sha256")?
                 .as_str()
                 .unwrap_or_default()
@@ -707,48 +735,48 @@ fn eval_trs(track: &Track, t: f64, one_shot: bool) -> ([f64; 3], [f64; 3], [f64;
     if keys.len() == 1 {
         return key_trs(&keys[0]);
     }
-    if one_shot {
-        if t <= phase(&keys[0]) {
-            return key_trs(&keys[0]);
-        }
-        if t >= phase(&keys[keys.len() - 1]) {
-            return key_trs(&keys[keys.len() - 1]);
-        }
-    }
-    let (from, from_phase, to, to_phase) = if one_shot {
-        let mut f = &keys[0];
-        let mut g = &keys[keys.len() - 1];
-        for pair in keys.windows(2) {
-            if phase(&pair[0]) <= t && t < phase(&pair[1]) {
-                f = &pair[0];
-                g = &pair[1];
-                break;
-            }
-        }
-        (f, phase(f), g, phase(g))
+    // One-shot (MAJI-RE §1.3, EVALUATOR-SPEC §2.2): clamp t to
+    // the key set's [min-phase, max-phase] range, then delegate
+    // to the looping selection below — the clip holds its
+    // first/last key outside its authored range.
+    let t = if one_shot {
+        let min = keys.iter().map(|k| phase(k)).fold(f64::INFINITY, f64::min);
+        let max = keys
+            .iter()
+            .map(|k| phase(k))
+            .fold(f64::NEG_INFINITY, f64::max);
+        t.clamp(min, max)
     } else {
-        // Loop: from = greatest phase <= t (else the last key,
-        // shifted -1); to = smallest phase > t (else the first
-        // key, shifted +1).
+        t
+    };
+    let (from, from_phase, to, to_phase) = {
+        // Segment selection, scanned unsorted (MAJI-RE §1.1):
+        // from = greatest phase <= t; to = smallest phase > t.
+        // Before the first key the greatest-phase key serves as
+        // FROM with phase -1; after the last key the
+        // smallest-phase key serves as TO with phase +1.
         let mut from: Option<&FrozenKey> = None;
         let mut to: Option<&FrozenKey> = None;
+        let mut greatest: &FrozenKey = &keys[0];
+        let mut smallest: &FrozenKey = &keys[0];
         for key in keys {
-            if phase(key) <= t {
+            if phase(key) > phase(greatest) {
+                greatest = key;
+            }
+            if phase(key) < phase(smallest) {
+                smallest = key;
+            }
+            if phase(key) <= t && from.is_none_or(|f| phase(key) > phase(f)) {
                 from = Some(key);
-            } else if to.is_none() {
+            }
+            if phase(key) > t && to.is_none_or(|g| phase(key) < phase(g)) {
                 to = Some(key);
             }
         }
         match (from, to) {
             (Some(f), Some(g)) => (f, phase(f), g, phase(g)),
-            (Some(f), None) => {
-                let g = &keys[0];
-                (f, phase(f), g, phase(g) + 1.0)
-            }
-            (None, Some(g)) => {
-                let f = &keys[keys.len() - 1];
-                (f, phase(f) - 1.0, g, phase(g))
-            }
+            (Some(f), None) => (f, phase(f), smallest, phase(smallest) + 1.0),
+            (None, Some(g)) => (greatest, phase(greatest) - 1.0, g, phase(g)),
             (None, None) => unreachable!("keys is non-empty"),
         }
     };
@@ -781,24 +809,41 @@ fn eval_trs(track: &Track, t: f64, one_shot: bool) -> ([f64; 3], [f64; 3], [f64;
 /// loops wrap cyclically, one-shots stop at the track start.
 fn eval_cell(track: &Track, t: f64, one_shot: bool) -> Option<(i64, i64)> {
     let keys = &track.keys;
-    let mut start = if one_shot { 0usize } else { keys.len() - 1 };
-    for (i, key) in keys.iter().enumerate() {
-        if key.phase_milli as f64 / 1000.0 <= t {
-            start = i;
-        } else {
-            break;
-        }
+    if keys.is_empty() {
+        return None;
     }
-    for step in 0..keys.len() {
-        let index = if one_shot {
-            if step > start {
+    // Work in phase order (the frozen key lists are scanned
+    // unsorted by the source; MAJI-RE §1.3).
+    let mut order: Vec<usize> = (0..keys.len()).collect();
+    order.sort_by_key(|&i| keys[i].phase_milli);
+    // Stepped selection (MAJI-RE §1.3): looping form takes the
+    // greatest phase <= t, falling back to the greatest-phase
+    // key; one-shot takes the greatest phase <= t, falling back
+    // to the smallest-phase key.
+    let start_pos = {
+        let mut found: Option<usize> = None;
+        for (pos, &i) in order.iter().enumerate() {
+            if keys[i].phase_milli as f64 / 1000.0 <= t {
+                found = Some(pos);
+            }
+        }
+        match found {
+            Some(pos) => pos,
+            None if one_shot => 0,
+            None => order.len() - 1,
+        }
+    };
+    // Carry "unchanged" (-1,-1) keys backwards from the start.
+    for step in 0..order.len() {
+        let pos = if one_shot {
+            if step > start_pos {
                 break;
             }
-            start - step
+            start_pos - step
         } else {
-            (start + keys.len() - step) % keys.len()
+            (start_pos + order.len() - step) % order.len()
         };
-        if let Some(cell) = keys[index].uv_cell {
+        if let Some(cell) = keys[order[pos]].uv_cell {
             return Some(cell);
         }
     }
@@ -824,6 +869,140 @@ fn quantise_trs(pos: [f64; 3], euler: [f64; 3], scale: [f64; 3]) -> ComposedPart
     part
 }
 
+/// The base part id of boy rig `rig` (MAJI-RE §3.2:
+/// `BoyBase(rig) = 1000 + 1000·rig`, rigs 0..3).
+#[must_use]
+pub fn boy_base(rig: i64) -> i64 {
+    1000 + 1000 * rig
+}
+
+/// The rig index a part id belongs to, for boy parts
+/// (`part_id >= 1000`): 1001–1010 → rig 0, 2001–2010 → rig 1,
+/// 3001–3010 → rig 2, 4001–4010 → rig 3 (MAJI-RE §3.2).
+#[must_use]
+pub fn boy_rig_index_of(part_id: i64) -> Option<i64> {
+    if part_id >= 1000 {
+        Some((part_id - 1000) / 1000)
+    } else {
+        None
+    }
+}
+
+/// The part index within its boy rig (1007 → 7, 2007 → 7).
+#[must_use]
+pub fn boy_part_index(part_id: i64) -> Option<i64> {
+    boy_rig_index_of(part_id).map(|_| part_id % 1000)
+}
+
+/// `NormalizeScaleY` (MAJI-RE §1.5): a y scale at or below
+/// 0.0001 becomes 1.
+#[must_use]
+pub fn normalize_scale_y(y: f64) -> f64 {
+    if y <= 0.0001 { 1.0 } else { y }
+}
+
+/// Resolve the S/E keys of a boy track (MAJI-RE §1.4,
+/// EVALUATOR-SPEC §3.5): the key nearest phase 0 (S) and the
+/// key nearest phase 0.5 (E). `None` on an empty track.
+#[must_use]
+pub fn try_resolve_se(keys: &[FrozenKey]) -> Option<(&FrozenKey, &FrozenKey)> {
+    let nearest = |target: i64| keys.iter().min_by_key(|k| (k.phase_milli - target).abs());
+    Some((nearest(0)?, nearest(500)?))
+}
+
+/// The sinusoidal S/E fallback sampler (MAJI-RE §1.4,
+/// EVALUATOR-SPEC §3.5): `cycle = Sin(2π·counter/1000)/2`,
+/// each channel `S·(cycle+0.5) + E·(0.5−cycle)`, where
+/// `counter_phase` is `anime_counter/1000` in cycles.
+#[must_use]
+pub fn eval_sin_se_trs(keys: &[FrozenKey], counter_phase: f64) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let (s_key, e_key) = try_resolve_se(keys).expect("a boy track has at least one key");
+    let cycle = (2.0 * std::f64::consts::PI * counter_phase).sin() / 2.0;
+    let (sp, se, ss) = key_trs(s_key);
+    let (ep, ee, es) = key_trs(e_key);
+    let mut pos = [0.0; 3];
+    let mut euler = [0.0; 3];
+    let mut scale = [0.0; 3];
+    for axis in 0..3 {
+        pos[axis] = sp[axis] * (cycle + 0.5) + ep[axis] * (0.5 - cycle);
+        scale[axis] = ss[axis] * (cycle + 0.5) + es[axis] * (0.5 - cycle);
+        euler[axis] = se[axis] + wrap_rad(ee[axis] - se[axis]) * (0.5 - cycle);
+    }
+    (pos, euler, scale)
+}
+
+/// Boy keyframe channel truncation (MAJI-RE §1.5,
+/// EVALUATOR-SPEC §3.6): rotation is Euler z only; position is
+/// (x, y) / `base_scale` with z forced 0; scale is x and
+/// `NormalizeScaleY(y)`, and is applied only for part index 7
+/// (any other part keeps the identity scale, i.e. unscaled).
+#[must_use]
+pub fn apply_boy_truncation(
+    part_id: i64,
+    pos: [f64; 3],
+    euler: [f64; 3],
+    scale: [f64; 3],
+    base_scale: f64,
+) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let base_scale = if base_scale.abs() <= f64::EPSILON {
+        1.0
+    } else {
+        base_scale
+    };
+    let truncated_scale = if boy_part_index(part_id) == Some(7) {
+        // Only x/y are applied for part 7; z keeps the base (1).
+        [scale[0], normalize_scale_y(scale[1]), 1.0]
+    } else {
+        [1.0, 1.0, 1.0]
+    };
+    (
+        [pos[0] / base_scale, pos[1] / base_scale, 0.0],
+        [0.0, 0.0, euler[2]],
+        truncated_scale,
+    )
+}
+
+/// Apply one boy clip offset at the clip's stored `lastU`
+/// (MAJI-RE §4, EVALUATOR-SPEC §5 stage 9): position `+=`,
+/// Euler `+=` for part indices 1..=10; scale only for part
+/// index 7, only x/y, only when the offset scale is not zero,
+/// z untouched. The part id is first remapped to the clip's
+/// owner rig when an owner rig is set and differs.
+pub fn apply_boy_clip_offset(
+    parts: &mut BTreeMap<i64, ComposedPart>,
+    part_id: i64,
+    offset: &ComposedPart,
+    owner_rig: Option<i64>,
+) {
+    let target_id = match owner_rig {
+        Some(rig) if boy_rig_index_of(part_id) != Some(rig) => boy_base(rig) + part_id % 1000,
+        _ => part_id,
+    };
+    let Some(index) = boy_part_index(target_id) else {
+        return;
+    };
+    if !(1..=10).contains(&index) {
+        return;
+    }
+    let part = parts.entry(target_id).or_insert_with(|| ComposedPart {
+        pos_milli: [0; 3],
+        euler_millirad: [0; 3],
+        scale_milli_pct: [100_000; 3],
+        uv_cell: None,
+    });
+    for axis in 0..3 {
+        part.pos_milli[axis] += offset.pos_milli[axis];
+        part.euler_millirad[axis] =
+            (wrap_rad((part.euler_millirad[axis] + offset.euler_millirad[axis]) as f64 / 1000.0)
+                * 1000.0)
+                .round() as i64;
+    }
+    if index == 7 && offset.scale_milli_pct != [0; 3] {
+        part.scale_milli_pct[0] += offset.scale_milli_pct[0];
+        part.scale_milli_pct[1] += offset.scale_milli_pct[1];
+    }
+}
+
 /// Evaluate one clip at phase `t` into per-part states (before
 /// composition): absolute clips produce base states; additive
 /// clips produce offsets.
@@ -839,7 +1018,27 @@ pub fn eval_clip(clip: &Clip, t: f64) -> BTreeMap<i64, ComposedPart> {
         });
         match track.channel {
             Channel::Trs => {
-                let (p, e, s) = eval_trs(track, t, one_shot);
+                // Boy profile (MAJI-RE §1.4/§1.5, EVALUATOR-SPEC
+                // §3.5/§3.6): a boy-loop track with fewer than 3
+                // keys takes the sinusoidal S/E fallback; the
+                // keyframe path (>= 3 keys) and the fallback both
+                // pass through channel truncation.
+                let (p, e, s) = if clip.clock.kind == ClockKind::BoyLoop
+                    && boy_rig_index_of(track.part_id).is_some()
+                {
+                    let raw = if track.keys.len() < 3 {
+                        // t is the boy phase (counter/L - 0.25
+                        // offset); recover counter/L from the
+                        // clock's frozen phase offset.
+                        let counter_phase = t - clip.clock.phase_offset_milli as f64 / 1000.0;
+                        eval_sin_se_trs(&track.keys, counter_phase)
+                    } else {
+                        eval_trs(track, t, one_shot)
+                    };
+                    apply_boy_truncation(track.part_id, raw.0, raw.1, raw.2, 1.0)
+                } else {
+                    eval_trs(track, t, one_shot)
+                };
                 let q = quantise_trs(p, e, s);
                 entry.pos_milli = q.pos_milli;
                 entry.euler_millirad = q.euler_millirad;
@@ -905,10 +1104,35 @@ pub struct FiredEvent {
     pub volume_milli: i64,
 }
 
+/// SexEventType kind carried by a pose event key that starts a
+/// reaction clip by name (MAJI-RE §3.3: KaikanReaction=0,
+/// Voice=1, Kakimoji=2, Splush=3, SE=4, Clip=5, Impact=6,
+/// KaikanGain=7 — the enum order of `SexPoseData.cs:71-79`).
+pub const EVENT_KIND_CLIP: i64 = 5;
+/// SexEventType kind KaikanReaction (suppressed inside clips,
+/// MAJI-RE §3.4).
+pub const EVENT_KIND_KAIKAN_REACTION: i64 = 0;
+/// SexEventType kind SE (author-gated inside clips, §3.4).
+pub const EVENT_KIND_SE: i64 = 4;
+/// SexEventType kind Impact (author-gated inside clips, §3.4).
+pub const EVENT_KIND_IMPACT: i64 = 6;
+/// SexEventType kind KaikanGain (author-gated inside clips).
+pub const EVENT_KIND_KAIKAN_GAIN: i64 = 7;
+
+/// Female loop fallback length (MAJI-RE §3.1: L=628 when the
+/// serialized value is <= 1; 1000 in the shipped data is data,
+/// not the code fallback).
+pub const FEMALE_LOOP_FALLBACK: i64 = 628;
+/// Boy loop fallback length (MAJI-RE §3.2: L=1000).
+pub const BOY_LOOP_FALLBACK: i64 = 1000;
+
 struct ActiveClip {
     name: String,
     frame: i64,
     fired_events: Vec<bool>,
+    /// The clip's owner rig for boy-part remapping (MAJI-RE §4),
+    /// when the clip was started for a specific rig.
+    owner_rig: Option<i64>,
 }
 
 /// The pose runtime: female loop clock, boy loop clock
@@ -924,12 +1148,59 @@ pub struct PoseRuntime {
     active: Vec<ActiveClip>,
     event_track_label: Option<String>,
     prev_event_phase_milli: i64,
+    // --- 0.551 state (MAJI-RE §§1.6, 3.1–3.4) ---
+    /// Per-rig boy counters in milli-units, keyed by rig index.
+    /// Rigs absent from the map share the legacy counter above
+    /// until first advanced, when they are seeded from it.
+    boy_counters_milli: BTreeMap<i64, i64>,
+    /// `anime_counter_wait` countdown (ticks), MAJI-RE §3.2.
+    boy_wait_ticks: i64,
+    /// `piston_freeze_reason`: any value freezes the boy
+    /// counter, MAJI-RE §3.2.
+    boy_freeze_reason: Option<String>,
+    /// Piston-mode insert-turn clamp state, MAJI-RE §3.2.
+    boy_piston_mode: bool,
+    boy_insert_turn_granted: bool,
+    /// Boy advance factors (MAJI-RE §3.2): defaults give
+    /// 10 · 1 · 0.5 · (0.5·100/100) · 1 · 1 = 2.5 per tick.
+    boy_piston_speedup: bool,
+    boy_piston_speed_milli: i64,
+    boy_piston_speed_add_milli: i64,
+    boy_piston_base_speed_milli: i64,
+    boy_limit_count: i64,
+    boy_limit_length: i64,
+    boy_piston_in: bool,
+    /// Female advance gate (MAJI-RE §3.1): the counter steps
+    /// only when `piston_anime > 0 || !count_reset`.
+    female_count_reset: bool,
+    piston_anime: i64,
+    /// Per-(track, rig) previous-phase registers for event
+    /// fan-out (MAJI-RE §3.3); rig -1 is the female clock.
+    event_registers: BTreeMap<(String, i64), i64>,
+    /// When set, every pose event track fires on its own clock
+    /// (fan-out); otherwise only the selected track fires.
+    event_fan_out: bool,
+    /// Set by `notify_frame_discontinuity`: the next tick
+    /// re-bases every event register and fires no pose-track
+    /// events (drop, never catch up; MAJI-RE §3.3).
+    event_drop_next: bool,
+    /// Per-rig piston-view flags; a rig out of view has its
+    /// event registers re-based and fires nothing (§3.3).
+    boy_rig_in_view: BTreeMap<i64, bool>,
+    /// `authorDrivenReactions` gate for clip-internal
+    /// Impact/SE/KaikanGain events (MAJI-RE §3.4). The frozen
+    /// poses are keyframe-mode author-driven poses, so this
+    /// defaults to true; the gate is exercised by setting it
+    /// false.
+    author_driven_reactions: bool,
+    face_motion_damp_milli: i64,
 }
 
 impl PoseRuntime {
     /// A runtime over `pose`: female counter 0, boy counter 0,
     /// boy base clip `base-boy`, no active reaction layers.
     pub fn new(pose: Pose) -> PoseRuntime {
+        let face_motion_damp_milli = pose.face_motion_damp_milli;
         PoseRuntime {
             pose,
             female_counter: 0,
@@ -939,6 +1210,26 @@ impl PoseRuntime {
             active: Vec::new(),
             event_track_label: None,
             prev_event_phase_milli: 0,
+            boy_counters_milli: BTreeMap::new(),
+            boy_wait_ticks: 0,
+            boy_freeze_reason: None,
+            boy_piston_mode: false,
+            boy_insert_turn_granted: false,
+            boy_piston_speedup: false,
+            boy_piston_speed_milli: 500,
+            boy_piston_speed_add_milli: 500,
+            boy_piston_base_speed_milli: 100_000,
+            boy_limit_count: 0,
+            boy_limit_length: 1,
+            boy_piston_in: true,
+            female_count_reset: false,
+            piston_anime: 1,
+            event_registers: BTreeMap::new(),
+            event_fan_out: false,
+            event_drop_next: false,
+            boy_rig_in_view: BTreeMap::new(),
+            author_driven_reactions: true,
+            face_motion_damp_milli,
         }
     }
 
@@ -964,10 +1255,216 @@ impl PoseRuntime {
         if self.pose.event_tracks.iter().any(|t| t.label == label) {
             self.event_track_label = Some(label.to_string());
             self.prev_event_phase_milli = self.boy_phase_milli();
+            // Seed the fan-out registers for this track at the
+            // current phases, so selection itself fires nothing.
+            let track = self
+                .pose
+                .event_tracks
+                .iter()
+                .find(|t| t.label == label)
+                .cloned();
+            if let Some(track) = track {
+                for rig in self.event_clock_rigs(&track) {
+                    let phase = self.event_clock_phase_milli(&track, rig);
+                    self.event_registers.insert((label.to_string(), rig), phase);
+                }
+            }
             Ok(())
         } else {
             Err(format!("no event track labelled `{label}`"))
         }
+    }
+
+    /// Enable/disable event fan-out (MAJI-RE §3.3): when on,
+    /// every pose event track fires from its own clock — female
+    /// tracks from the female phase, BoyVaginal tracks from
+    /// each rear rig (even rig indices; rig 0 in the shipped
+    /// data), BoyOral tracks from each front rig (odd indices;
+    /// rig 1 in the shipped data) — each with its own register.
+    pub fn set_event_fan_out(&mut self, on: bool) {
+        self.event_fan_out = on;
+        if on {
+            let tracks = self.pose.event_tracks.clone();
+            for track in &tracks {
+                for rig in self.event_clock_rigs(track) {
+                    let phase = self.event_clock_phase_milli(track, rig);
+                    self.event_registers
+                        .entry((track.label.clone(), rig))
+                        .or_insert(phase);
+                }
+            }
+        }
+    }
+
+    /// Mark the next tick discontinuous with the previous one
+    /// (a logic-frame gap): pose event registers are re-based
+    /// and no pose-track keys fire for the gap — events are
+    /// dropped, never caught up (MAJI-RE §3.3).
+    pub fn notify_frame_discontinuity(&mut self) {
+        self.event_drop_next = true;
+    }
+
+    /// Set whether a boy rig is in piston view; a rig out of
+    /// view fires no events and its registers re-base (§3.3).
+    pub fn set_boy_rig_in_view(&mut self, rig: i64, in_view: bool) {
+        self.boy_rig_in_view.insert(rig, in_view);
+    }
+
+    /// The `anime_counter_wait` countdown gate (MAJI-RE §3.2):
+    /// while it is positive the boy counters do not advance.
+    pub fn set_boy_wait_ticks(&mut self, ticks: i64) {
+        self.boy_wait_ticks = ticks.max(0);
+    }
+
+    /// The `piston_freeze_reason` gate (MAJI-RE §3.2): any
+    /// non-`None` reason freezes the boy counters.
+    pub fn set_boy_freeze_reason(&mut self, reason: Option<String>) {
+        self.boy_freeze_reason = reason;
+    }
+
+    /// Piston mode + insert-turn grant for the 750-mod-1000
+    /// clamp gate (MAJI-RE §3.2).
+    pub fn set_boy_piston_mode(&mut self, piston_mode: bool, insert_turn_granted: bool) {
+        self.boy_piston_mode = piston_mode;
+        self.boy_insert_turn_granted = insert_turn_granted;
+    }
+
+    /// The boy advance factors of MAJI-RE §3.2, in milli-units
+    /// (`piston_speed`, `piston_speed_add`, `piston_base_speed`
+    /// — the last in milli-units of its raw value, default
+    /// 100_000 = 100), plus the speedup flag, the limit-count
+    /// term and the piston-IN flag.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_boy_piston_factors(
+        &mut self,
+        speed_milli: i64,
+        speed_add_milli: i64,
+        base_speed_milli: i64,
+        speedup: bool,
+        limit_count: i64,
+        limit_length: i64,
+        piston_in: bool,
+    ) {
+        self.boy_piston_speed_milli = speed_milli;
+        self.boy_piston_speed_add_milli = speed_add_milli;
+        self.boy_piston_base_speed_milli = base_speed_milli;
+        self.boy_piston_speedup = speedup;
+        self.boy_limit_count = limit_count;
+        self.boy_limit_length = limit_length.max(1);
+        self.boy_piston_in = piston_in;
+    }
+
+    /// The female advance gate inputs (MAJI-RE §3.1).
+    pub fn set_female_gate(&mut self, count_reset: bool, piston_anime: i64) {
+        self.female_count_reset = count_reset;
+        self.piston_anime = piston_anime;
+    }
+
+    /// Set the face-swing damping (MAJI-RE §1.6), milli-units.
+    pub fn set_face_motion_damp_milli(&mut self, damp_milli: i64) {
+        self.face_motion_damp_milli = damp_milli.clamp(0, 1000);
+    }
+
+    /// Set the `authorDrivenReactions` gate (MAJI-RE §3.4).
+    pub fn set_author_driven_reactions(&mut self, on: bool) {
+        self.author_driven_reactions = on;
+    }
+
+    /// The counter (milli-units) of one boy rig.
+    #[must_use]
+    pub fn boy_counter_milli_for(&self, rig: i64) -> i64 {
+        self.boy_counters_milli
+            .get(&rig)
+            .copied()
+            .unwrap_or(self.boy_counter_milli)
+    }
+
+    /// Set one boy rig's counter (milli-units) directly.
+    pub fn set_boy_counter_milli_for(&mut self, rig: i64, counter_milli: i64) {
+        self.boy_counters_milli.insert(rig, counter_milli);
+    }
+
+    /// `SyncPistonPhase(master, phaseOffset)` (MAJI-RE §3.2):
+    /// copy the master rig's counter to `rig`, plus a phase
+    /// offset in counter milli-units.
+    pub fn sync_piston_phase(&mut self, master_rig: i64, rig: i64, offset_milli: i64) {
+        let master = self.boy_counter_milli_for(master_rig);
+        self.boy_counters_milli.insert(rig, master + offset_milli);
+    }
+
+    /// The rig indices present in the current boy clip.
+    #[must_use]
+    pub fn boy_rigs_present(&self) -> Vec<i64> {
+        let mut rigs: Vec<i64> = Vec::new();
+        if let Some(clip) = self.pose.clip(&self.boy_clip_name) {
+            for track in &clip.tracks {
+                if let Some(rig) = boy_rig_index_of(track.part_id)
+                    && !rigs.contains(&rig)
+                {
+                    rigs.push(rig);
+                }
+            }
+        }
+        rigs.sort_unstable();
+        rigs
+    }
+
+    fn event_clock_rigs(&self, track: &EventTrack) -> Vec<i64> {
+        match track.clock.as_str() {
+            "female" => vec![-1],
+            "boy-oral" => self
+                .boy_rigs_present()
+                .into_iter()
+                .filter(|r| r % 2 == 1)
+                .collect(),
+            // "boy-vaginal" and any legacy label ride the rear rigs.
+            _ => self
+                .boy_rigs_present()
+                .into_iter()
+                .filter(|r| r % 2 == 0)
+                .collect(),
+        }
+    }
+
+    fn event_clock_phase_milli(&self, track: &EventTrack, rig: i64) -> i64 {
+        if track.clock == "female" || rig < 0 {
+            (self.female_phase() * 1000.0).round() as i64
+        } else {
+            self.boy_phase_milli_for(rig)
+        }
+    }
+
+    fn boy_phase_milli_for(&self, rig: i64) -> i64 {
+        let clip = self.pose.clip(&self.boy_clip_name);
+        let (length, offset) = clip.map_or((BOY_LOOP_FALLBACK, -250), |c| {
+            (c.clock.tick_length, c.clock.phase_offset_milli)
+        });
+        let length = length.max(1);
+        let counter = (self.boy_counter_milli_for(rig) / 1000).rem_euclid(length);
+        (counter * 1000 / length + offset).rem_euclid(1000)
+    }
+
+    /// The boy advance for one tick, in counter milli-units,
+    /// under the MAJI-RE §3.2 formula at the current factors:
+    /// `step · (speedup ? 3 : 1) · speed_add · GetSpeed()
+    /// · (1 + ⌊4·limit_count/limit_length⌋) · (IN ? 1 : 0.6)`,
+    /// scaled by the legacy gameplay speed. At the source
+    /// defaults this is step·0.25 (2.5/tick for step 10).
+    fn boy_advance_milli(&self, counter_step: i64) -> i64 {
+        let speed = self.boy_piston_speed_milli as f64 / 1000.0;
+        let speed_add = self.boy_piston_speed_add_milli as f64 / 1000.0;
+        let base_speed = self.boy_piston_base_speed_milli as f64 / 1000.0;
+        let get_speed = speed * base_speed / 100.0;
+        let limit_term =
+            1.0 + (4.0 * self.boy_limit_count as f64 / self.boy_limit_length as f64).floor();
+        let advance = counter_step as f64
+            * if self.boy_piston_speedup { 3.0 } else { 1.0 }
+            * speed_add
+            * get_speed
+            * limit_term
+            * if self.boy_piston_in { 1.0 } else { 0.6 }
+            * (self.boy_speed_milli as f64 / 1000.0);
+        (advance * 1000.0).round() as i64
     }
 
     /// Gameplay modulation of the boy clock (Q2b): 1000 = base
@@ -978,14 +1475,35 @@ impl PoseRuntime {
     }
 
     /// Start a one-shot reaction clip by name (additive layer).
+    /// Re-starting a clip that is already running resets its
+    /// frame to 0 (MAJI-RE §3.4) instead of stacking a second
+    /// instance.
     pub fn start_clip(&mut self, name: &str) -> Result<(), String> {
+        self.start_clip_inner(name, None)
+    }
+
+    /// Start a one-shot reaction clip owned by a boy rig; its
+    /// boy-part offsets are remapped to that rig (MAJI-RE §4).
+    pub fn start_clip_for_rig(&mut self, name: &str, owner_rig: i64) -> Result<(), String> {
+        self.start_clip_inner(name, Some(owner_rig))
+    }
+
+    fn start_clip_inner(&mut self, name: &str, owner_rig: Option<i64>) -> Result<(), String> {
         match self.pose.clip(name) {
             Some(clip) if clip.clock.kind == ClockKind::OneShot => {
-                self.active.push(ActiveClip {
-                    name: name.to_string(),
-                    frame: 0,
-                    fired_events: vec![false; clip.events.len()],
-                });
+                let event_count = clip.events.len();
+                if let Some(layer) = self.active.iter_mut().find(|a| a.name == name) {
+                    layer.frame = 0;
+                    layer.fired_events = vec![false; event_count];
+                    layer.owner_rig = owner_rig;
+                } else {
+                    self.active.push(ActiveClip {
+                        name: name.to_string(),
+                        frame: 0,
+                        fired_events: vec![false; event_count],
+                        owner_rig,
+                    });
+                }
                 Ok(())
             }
             Some(_) => Err(format!("clip `{name}` is not a one-shot clip")),
@@ -1013,18 +1531,23 @@ impl PoseRuntime {
 
     fn female_phase(&self) -> f64 {
         let clip = self.pose.clip("base-female");
-        let length = clip.map_or(1000, |c| c.clock.tick_length).max(1);
+        // MAJI-RE §3.1: L = femaleLoopLength > 1 ? it : 628.
+        let length = clip
+            .map_or(FEMALE_LOOP_FALLBACK, |c| {
+                if c.clock.tick_length > 1 {
+                    c.clock.tick_length
+                } else {
+                    FEMALE_LOOP_FALLBACK
+                }
+            })
+            .max(1);
         (self.female_counter.rem_euclid(length)) as f64 / length as f64
     }
 
     fn boy_phase_milli(&self) -> i64 {
-        let clip = self.pose.clip(&self.boy_clip_name);
-        let (length, offset) = clip.map_or((1000, -250), |c| {
-            (c.clock.tick_length, c.clock.phase_offset_milli)
-        });
-        let length = length.max(1);
-        let counter = (self.boy_counter_milli / 1000).rem_euclid(length);
-        (counter * 1000 / length + offset).rem_euclid(1000)
+        // The primary rig: the smallest rig present, else rig 0.
+        let rig = self.boy_rigs_present().first().copied().unwrap_or(0);
+        self.boy_phase_milli_for(rig)
     }
 
     fn boy_phase(&self) -> f64 {
@@ -1037,18 +1560,77 @@ impl PoseRuntime {
     /// at u >= 1, Q2c). Returns the events fired this tick.
     pub fn tick(&mut self) -> Vec<FiredEvent> {
         let mut fired = Vec::new();
-        if let Some(clip) = self.pose.clip("base-female") {
+        // Female counter (MAJI-RE §3.1): +step per tick, gated
+        // on `piston_anime > 0 || !count_reset`.
+        if (self.piston_anime > 0 || !self.female_count_reset)
+            && let Some(clip) = self.pose.clip("base-female")
+        {
             self.female_counter += clip.clock.counter_step;
         }
-        if let Some(clip) = self.pose.clip(&self.boy_clip_name) {
-            self.boy_counter_milli += clip.clock.counter_step * self.boy_speed_milli;
+        // Boy counters (MAJI-RE §3.2): per rig, under the
+        // wait / freeze / insert-clamp gates.
+        let boy_frozen = if self.boy_wait_ticks > 0 {
+            self.boy_wait_ticks -= 1;
+            true
+        } else {
+            self.boy_freeze_reason.is_some()
+        };
+        if !boy_frozen && let Some(clip) = self.pose.clip(&self.boy_clip_name) {
+            let advance = self.boy_advance_milli(clip.clock.counter_step);
+            let length = clip.clock.tick_length.max(1);
+            let rigs = self.boy_rigs_present();
+            let rigs = if rigs.is_empty() { vec![0] } else { rigs };
+            for rig in rigs {
+                let current = self.boy_counter_milli_for(rig);
+                let mut next = current + advance;
+                if self.boy_piston_mode && !self.boy_insert_turn_granted {
+                    // Clamp at the next counter ≡ 750 (mod 1000)
+                    // boundary, scaled to the loop length.
+                    let boundary_step = 750 * length / 1000;
+                    if boundary_step > 0 {
+                        let unit = length * 1000;
+                        let cur_units = current.rem_euclid(unit);
+                        let boundary = (current - cur_units) + boundary_step * 1000;
+                        let boundary = if cur_units > boundary_step * 1000 {
+                            boundary + unit
+                        } else {
+                            boundary
+                        };
+                        if next > boundary {
+                            next = boundary;
+                        }
+                    }
+                }
+                self.boy_counters_milli.insert(rig, next);
+            }
+            // Keep the legacy counter mirrored at the primary rig.
+            let primary = self.boy_rigs_present().first().copied().unwrap_or(0);
+            self.boy_counter_milli = self.boy_counter_milli_for(primary);
         }
-        // Pose event track on the boy clock: fire keys whose
-        // phase was crossed since the previous tick.
-        if let Some(label) = self.event_track_label.clone() {
-            let now = self.boy_phase_milli();
-            let prev = self.prev_event_phase_milli;
-            if let Some(track) = self.pose.event_tracks.iter().find(|t| t.label == label) {
+        // Pose event tracks (MAJI-RE §3.3): per-track clock,
+        // per-rig registers, (prev, cur] interval crossing.
+        let drop = self.event_drop_next;
+        self.event_drop_next = false;
+        let mut tracks_to_fire: Vec<EventTrack> = Vec::new();
+        if self.event_fan_out {
+            tracks_to_fire = self.pose.event_tracks.clone();
+        } else if let Some(label) = &self.event_track_label
+            && let Some(track) = self.pose.event_tracks.iter().find(|t| &t.label == label)
+        {
+            tracks_to_fire = vec![track.clone()];
+        }
+        let mut clips_to_start: Vec<String> = Vec::new();
+        for track in &tracks_to_fire {
+            for rig in self.event_clock_rigs(track) {
+                let now = self.event_clock_phase_milli(track, rig);
+                let key_reg = (track.label.clone(), rig);
+                let prev = self.event_registers.get(&key_reg).copied().unwrap_or(now);
+                let in_view = rig < 0 || self.boy_rig_in_view.get(&rig).copied().unwrap_or(true);
+                if drop || !in_view {
+                    // Re-base silently; no keys fire (§3.3).
+                    self.event_registers.insert(key_reg, now);
+                    continue;
+                }
                 for key in &track.keys {
                     let crossed = if now >= prev {
                         key.phase_milli > prev && key.phase_milli <= now
@@ -1057,17 +1639,36 @@ impl PoseRuntime {
                     };
                     if crossed {
                         fired.push(FiredEvent {
-                            source: label.clone(),
+                            source: track.label.clone(),
                             kind: key.kind,
                             param: key.param.clone(),
                             volume_milli: key.volume_milli,
                         });
+                        if key.kind == EVENT_KIND_CLIP {
+                            clips_to_start.push(key.param.clone());
+                        }
                     }
                 }
+                self.event_registers.insert(key_reg, now);
             }
-            self.prev_event_phase_milli = now;
+        }
+        // Keep the legacy register in step for the selected track.
+        self.prev_event_phase_milli = self.boy_phase_milli();
+        // Clip-type pose event keys start reaction clips (§3.3).
+        for name in clips_to_start {
+            if self
+                .pose
+                .clip(&name)
+                .is_some_and(|c| c.clock.kind == ClockKind::OneShot)
+            {
+                let _ = self.start_clip(&name);
+            }
         }
         // One-shot layers: advance, fire clip events, retire.
+        // Clip-internal gating (MAJI-RE §3.4): Clip and
+        // KaikanReaction keys are suppressed inside clips;
+        // Impact/SE/KaikanGain fire only under
+        // authorDrivenReactions.
         let mut still_active = Vec::with_capacity(self.active.len());
         for mut layer in std::mem::take(&mut self.active) {
             let clip = self.pose.clip(&layer.name).expect("active clip exists");
@@ -1077,12 +1678,20 @@ impl PoseRuntime {
             for (i, event) in clip.events.iter().enumerate() {
                 if !layer.fired_events[i] && event.phase_milli <= u_milli {
                     layer.fired_events[i] = true;
-                    fired.push(FiredEvent {
-                        source: layer.name.clone(),
-                        kind: event.kind,
-                        param: event.param.clone(),
-                        volume_milli: event.volume_milli,
-                    });
+                    let suppressed = event.kind == EVENT_KIND_CLIP
+                        || event.kind == EVENT_KIND_KAIKAN_REACTION
+                        || (!self.author_driven_reactions
+                            && (event.kind == EVENT_KIND_IMPACT
+                                || event.kind == EVENT_KIND_SE
+                                || event.kind == EVENT_KIND_KAIKAN_GAIN));
+                    if !suppressed {
+                        fired.push(FiredEvent {
+                            source: layer.name.clone(),
+                            kind: event.kind,
+                            param: event.param.clone(),
+                            volume_milli: event.volume_milli,
+                        });
+                    }
                 }
             }
             if layer.frame < duration {
@@ -1101,21 +1710,106 @@ impl PoseRuntime {
         let mut base = BTreeMap::new();
         if let Some(clip) = self.pose.clip("base-female") {
             base.append(&mut eval_clip(clip, self.female_phase()));
+            // Face-swing damping (MAJI-RE §1.6): blend the
+            // T_POS / FBodyU / FHead2 parts toward the same
+            // track evaluated at t=0 by FaceSwingScale.
+            if self.face_motion_damp_milli > 0 {
+                let factor = 1.0 - (self.face_motion_damp_milli as f64 / 1000.0).clamp(0.0, 1.0);
+                let at_zero = eval_clip(clip, 0.0);
+                let mut targets: Vec<i64> = self
+                    .pose
+                    .sheet
+                    .parts
+                    .iter()
+                    .filter(|p| {
+                        p.name == "FBodyU" || p.name == "FHead2" || p.name.starts_with("T_POS")
+                    })
+                    .map(|p| p.part_id)
+                    .collect();
+                if targets.is_empty() && self.pose.sheet.parts.is_empty() {
+                    targets = vec![0, 19, 10];
+                }
+                for part_id in targets {
+                    if let (Some(cur), Some(zero)) = (base.get_mut(&part_id), at_zero.get(&part_id))
+                    {
+                        for axis in 0..3 {
+                            cur.pos_milli[axis] = (zero.pos_milli[axis] as f64
+                                + (cur.pos_milli[axis] - zero.pos_milli[axis]) as f64 * factor)
+                                .round() as i64;
+                            cur.scale_milli_pct[axis] = (zero.scale_milli_pct[axis] as f64
+                                + (cur.scale_milli_pct[axis] - zero.scale_milli_pct[axis]) as f64
+                                    * factor)
+                                .round()
+                                as i64;
+                            let delta = wrap_rad(
+                                (cur.euler_millirad[axis] - zero.euler_millirad[axis]) as f64
+                                    / 1000.0,
+                            );
+                            cur.euler_millirad[axis] = (wrap_rad(
+                                zero.euler_millirad[axis] as f64 / 1000.0 + delta * factor,
+                            ) * 1000.0)
+                                .round()
+                                as i64;
+                        }
+                    }
+                }
+            }
         }
+        // Boy base, per rig (MAJI-RE §3.2): each rig's tracks
+        // evaluate at that rig's own phase.
         if let Some(clip) = self.pose.clip(&self.boy_clip_name) {
-            base.append(&mut eval_clip(clip, self.boy_phase()));
+            let rigs = self.boy_rigs_present();
+            if rigs.is_empty() {
+                base.append(&mut eval_clip(clip, self.boy_phase()));
+            } else {
+                for rig in rigs {
+                    let mut rig_clip = clip.clone();
+                    rig_clip
+                        .tracks
+                        .retain(|t| boy_rig_index_of(t.part_id) == Some(rig));
+                    let t = self.boy_phase_milli_for(rig) as f64 / 1000.0;
+                    base.append(&mut eval_clip(&rig_clip, t));
+                }
+            }
         }
-        let layers: Vec<BTreeMap<i64, ComposedPart>> = self
-            .active
-            .iter()
-            .map(|layer| {
-                let clip = self.pose.clip(&layer.name).expect("active clip exists");
-                let duration = clip.clock.tick_length.max(1);
-                let u = layer.frame as f64 / duration as f64;
-                eval_clip(clip, u)
-            })
-            .collect();
-        compose_frame(&base, &layers)
+        // Reaction clips: female parts compose additively at
+        // the current u (Q5); boy parts apply as clip offsets
+        // at the previous pass's u (lastU), remapped to the
+        // clip's owner rig (MAJI-RE §4).
+        let mut parts = compose_frame(&base, &[]);
+        for layer in &self.active {
+            let clip = self.pose.clip(&layer.name).expect("active clip exists");
+            let duration = clip.clock.tick_length.max(1);
+            let u = layer.frame as f64 / duration as f64;
+            let evaluated = eval_clip(clip, u);
+            let female_layer: BTreeMap<i64, ComposedPart> = evaluated
+                .iter()
+                .filter(|(id, _)| boy_rig_index_of(**id).is_none())
+                .map(|(id, p)| (*id, *p))
+                .collect();
+            parts = compose_frame(&parts, &[female_layer]);
+            let last_u = if layer.frame == 0 {
+                0.0
+            } else {
+                (layer.frame - 1) as f64 / duration as f64
+            };
+            if last_u != u || layer.frame == 0 {
+                let boy_at_last = eval_clip(clip, last_u);
+                for (part_id, offset) in &boy_at_last {
+                    if boy_rig_index_of(*part_id).is_some() {
+                        apply_boy_clip_offset(&mut parts, *part_id, offset, layer.owner_rig);
+                    }
+                }
+            }
+        }
+        // flipY post-pass (MAJI-RE §2.2 step 5): after clips
+        // have composed, the root's localScale.y is negated.
+        if self.pose.flip_y
+            && let Some(root) = parts.get_mut(&0)
+        {
+            root.scale_milli_pct[1] = -root.scale_milli_pct[1];
+        }
+        parts
     }
 }
 
@@ -1171,6 +1865,7 @@ mod tests {
         Pose {
             name: "synthetic".to_string(),
             flip_y: false,
+            face_motion_damp_milli: 0,
             freeze_sha256: String::new(),
             sheet: Sheet {
                 name: "sheet".to_string(),
@@ -1270,5 +1965,375 @@ mod tests {
     fn boy_phase_carries_the_quarter_offset() {
         let rt = PoseRuntime::new(synthetic_pose());
         assert_eq!(rt.boy_phase_milli(), 750);
+    }
+
+    // --- 0.551 corrections (G-35) ---
+
+    #[test]
+    fn maji_re_3_1_female_fallback_is_628_not_1000() {
+        // MAJI-RE §3.1 / EVALUATOR-SPEC §4.2: fallback L=628.
+        assert_eq!(FEMALE_LOOP_FALLBACK, 628);
+        let mut pose = synthetic_pose();
+        pose.clips.retain(|c| c.name != "base-female");
+        let rt = PoseRuntime::new(pose);
+        // No base-female clip: phase uses the 628 fallback
+        // (counter 0 -> phase 0 regardless; the constant is the
+        // assertion of record here, plus boy fallback 1000).
+        assert_eq!(rt.female_phase(), 0.0);
+        assert_eq!(BOY_LOOP_FALLBACK, 1000);
+    }
+
+    #[test]
+    fn maji_re_3_2_boy_default_advance_is_2_5_per_tick() {
+        // MAJI-RE §3.2 / EVALUATOR-SPEC §4.2: default advance
+        // 2.5/tick, not 10 (step 10 x 0.5 speed_add x 0.5 speed).
+        let mut rt = PoseRuntime::new(synthetic_pose());
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 2_500);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 5_000);
+    }
+
+    #[test]
+    fn maji_re_3_2_boy_wait_and_freeze_gates_hold_the_counter() {
+        // MAJI-RE §3.2: wait countdown and freeze reason gates.
+        let mut rt = PoseRuntime::new(synthetic_pose());
+        rt.set_boy_wait_ticks(2);
+        rt.tick();
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 0);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 2_500);
+        rt.set_boy_freeze_reason(Some("cum".to_string()));
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 2_500);
+        rt.set_boy_freeze_reason(None);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 5_000);
+    }
+
+    #[test]
+    fn maji_re_3_2_boy_insert_clamp_at_750_mod_1000() {
+        // MAJI-RE §3.2: in piston mode the counter clamps at
+        // the next 750 (mod 1000) boundary without a turn grant.
+        let mut rt = PoseRuntime::new(synthetic_pose());
+        rt.set_boy_piston_mode(true, false);
+        rt.set_boy_counter_milli_for(0, 749_000);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 750_000);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 750_000);
+        rt.set_boy_piston_mode(true, true);
+        rt.tick();
+        assert_eq!(rt.boy_counter_milli_for(0), 752_500);
+    }
+
+    #[test]
+    fn maji_re_1_4_boy_sin_fallback_below_3_keys() {
+        // MAJI-RE §1.4 / EVALUATOR-SPEC §3.5: <3 keys -> S/E sin.
+        let mut pose = synthetic_pose();
+        // Boy track with 2 keys: S at phase 0 (y=0), E at 500 (y=100_000).
+        pose.clips[1].tracks[0].keys = vec![
+            FrozenKey {
+                phase_milli: 0,
+                ease_milli: 1000,
+                ease_back_milli: 0,
+                pos_milli: [0, 0, 0],
+                euler_millirad: [0, 0, 0],
+                scale_milli_pct: [100_000; 3],
+                uv_cell: None,
+            },
+            FrozenKey {
+                phase_milli: 500,
+                ease_milli: 1000,
+                ease_back_milli: 0,
+                pos_milli: [0, 100_000, 0],
+                euler_millirad: [0, 0, 0],
+                scale_milli_pct: [100_000; 3],
+                uv_cell: None,
+            },
+        ];
+        let clip = pose.clip("base-boy").unwrap().clone();
+        // At boy phase t: counter_phase = t+0.25. t=0.25 gives
+        // counter 0.5 cycles -> sin(pi)=0 -> midpoint y=50_000.
+        let frame = eval_clip(&clip, 0.25);
+        assert_eq!(frame[&1001].pos_milli[1], 50_000);
+        // t=0 gives counter 0.25 -> sin(pi/2)=1 -> cycle=+0.5 -> S key.
+        let frame = eval_clip(&clip, 0.0);
+        assert_eq!(frame[&1001].pos_milli[1], 0);
+    }
+
+    #[test]
+    fn maji_re_1_5_boy_channel_truncation() {
+        // MAJI-RE §1.5 / EVALUATOR-SPEC §3.6.
+        let (pos, euler, scale) = apply_boy_truncation(
+            1003,
+            [10.0, 20.0, 30.0],
+            [0.1, 0.2, 0.3],
+            [2.0, 3.0, 4.0],
+            1.0,
+        );
+        assert_eq!(pos, [10.0, 20.0, 0.0]);
+        assert_eq!(euler, [0.0, 0.0, 0.3]);
+        // Part index 3 is not 7: scale is not applied (identity).
+        assert_eq!(scale, [1.0, 1.0, 1.0]);
+        let (_, _, scale7) = apply_boy_truncation(1007, [0.0; 3], [0.0; 3], [2.0, 0.0, 9.0], 1.0);
+        // Part 7: x kept, y normalised (0 -> 1), z base.
+        assert_eq!(scale7, [2.0, 1.0, 1.0]);
+        assert_eq!(normalize_scale_y(0.0), 1.0);
+        assert_eq!(normalize_scale_y(0.5), 0.5);
+    }
+
+    #[test]
+    fn maji_re_3_2_multi_rig_namespaces_and_sync() {
+        // MAJI-RE §3.2: BoyBase(rig)=1000+1000*rig; namespaces
+        // 1001-1010 rig 0 in source terms — in the frozen
+        // documents 1001-1010 map to rig index 0 via
+        // boy_rig_index_of, 2001-2010 to rig 1.
+        assert_eq!(boy_base(0), 1000);
+        assert_eq!(boy_base(1), 2000);
+        assert_eq!(boy_rig_index_of(1001), Some(0));
+        assert_eq!(boy_rig_index_of(2007), Some(1));
+        assert_eq!(boy_rig_index_of(999), None);
+        assert_eq!(boy_part_index(2007), Some(7));
+        // Per-rig evaluation: rigs advance independently and
+        // SyncPistonPhase copies master + offset.
+        let mut rt = PoseRuntime::new(synthetic_pose());
+        rt.set_boy_counter_milli_for(0, 100_000);
+        rt.sync_piston_phase(0, 1, 50_000);
+        assert_eq!(rt.boy_counter_milli_for(1), 150_000);
+    }
+
+    #[test]
+    fn maji_re_1_6_face_damp_blends_toward_t_zero() {
+        // MAJI-RE §1.6 / EVALUATOR-SPEC §5 stage 3.
+        let mut pose = synthetic_pose();
+        pose.sheet.parts = vec![SheetPart {
+            part_id: 1,
+            name: "FBodyU".to_string(),
+            home_cell: (0, 0),
+            pivot_milli: (0, 0),
+            draw_order: 0,
+            flip_of: None,
+        }];
+        // Rename the female track's part to the damped id 1 (it
+        // already is part 1) and set full damping via runtime.
+        let mut rt = PoseRuntime::new(pose);
+        rt.set_face_motion_damp_milli(1000);
+        // Advance the female counter so the undamped pose moves.
+        for _ in 0..250 {
+            rt.tick();
+        }
+        let frame = rt.evaluate();
+        // At full damp the part sits at its t=0 pose (y=0).
+        assert_eq!(frame[&1].pos_milli[1], 0);
+    }
+
+    #[test]
+    fn maji_re_3_4_restart_resets_running_clip() {
+        // MAJI-RE §3.4: re-starting the same clip+rig resets
+        // its frame to 0 rather than stacking a duplicate.
+        let mut rt = PoseRuntime::new(synthetic_pose());
+        rt.start_clip("react").unwrap();
+        for _ in 0..50 {
+            rt.tick();
+        }
+        rt.start_clip("react").unwrap();
+        assert_eq!(rt.active_clips(), vec!["react"]);
+        // After reset it needs the full 200 ticks to retire.
+        for _ in 0..199 {
+            rt.tick();
+        }
+        assert_eq!(rt.active_clips(), vec!["react"]);
+        rt.tick();
+        assert!(rt.active_clips().is_empty());
+    }
+
+    #[test]
+    fn maji_re_3_4_clip_internal_event_gating() {
+        // MAJI-RE §3.4: Clip/KaikanReaction suppressed inside
+        // clips; SE fires only under authorDrivenReactions.
+        let mut pose = synthetic_pose();
+        pose.clips[2].events = vec![
+            EventKey {
+                phase_milli: 500,
+                kind: EVENT_KIND_CLIP,
+                param: "react".to_string(),
+                volume_milli: 1000,
+            },
+            EventKey {
+                phase_milli: 500,
+                kind: EVENT_KIND_SE,
+                param: "se".to_string(),
+                volume_milli: 1000,
+            },
+        ];
+        let mut rt = PoseRuntime::new(pose.clone());
+        rt.set_author_driven_reactions(false);
+        rt.start_clip("react").unwrap();
+        let mut fired = Vec::new();
+        for _ in 0..200 {
+            fired.extend(rt.tick());
+        }
+        assert!(
+            fired.is_empty(),
+            "both clip-internal events gated: {fired:?}"
+        );
+        let mut rt = PoseRuntime::new(pose);
+        rt.start_clip("react").unwrap();
+        let mut fired = Vec::new();
+        for _ in 0..200 {
+            fired.extend(rt.tick());
+        }
+        // SE fires under author-driven; the Clip kind never does.
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].param, "se");
+    }
+
+    #[test]
+    fn maji_re_3_3_event_fan_out_and_drop_semantics() {
+        // MAJI-RE §3.3 / EVALUATOR-SPEC §6: per-clock per-rig
+        // firing, (prev, cur] crossing, drop on discontinuity,
+        // Clip-type keys start clips.
+        let mut pose = synthetic_pose();
+        pose.event_tracks = vec![
+            EventTrack {
+                label: "rear".to_string(),
+                clock: "boy-vaginal".to_string(),
+                keys: vec![EventKey {
+                    phase_milli: 760,
+                    kind: 1,
+                    param: "voice".to_string(),
+                    volume_milli: 1000,
+                }],
+            },
+            EventTrack {
+                label: "clipper".to_string(),
+                clock: "boy-vaginal".to_string(),
+                keys: vec![EventKey {
+                    phase_milli: 760,
+                    kind: EVENT_KIND_CLIP,
+                    param: "react".to_string(),
+                    volume_milli: 1000,
+                }],
+            },
+        ];
+        // Boy phase starts at 750; one tick (advance 2.5 ->
+        // phase 752/753 by integer milli) does not reach 760.
+        let mut rt = PoseRuntime::new(pose.clone());
+        rt.set_event_fan_out(true);
+        let mut fired = Vec::new();
+        for _ in 0..10 {
+            fired.extend(rt.tick());
+        }
+        assert_eq!(fired.len(), 2, "both tracks fire once: {fired:?}");
+        assert_eq!(
+            rt.active_clips(),
+            vec!["react"],
+            "Clip key started the clip"
+        );
+        // Discontinuity: registers re-base, nothing fires.
+        let mut rt = PoseRuntime::new(pose);
+        rt.set_event_fan_out(true);
+        rt.notify_frame_discontinuity();
+        // Jump the counter past the key phase in one tick.
+        rt.set_boy_counter_milli_for(0, 20_000);
+        let fired = rt.tick();
+        assert!(fired.is_empty(), "dropped, not caught up: {fired:?}");
+    }
+
+    #[test]
+    fn maji_re_2_2_flip_y_post_pass_negates_root_scale_y() {
+        // MAJI-RE §2.2 step 5 / EVALUATOR-SPEC §5 stage 6.
+        let mut pose = synthetic_pose();
+        pose.flip_y = true;
+        // Give the female clip a root (part 0) track.
+        pose.clips[0].tracks.push(Track {
+            part_id: 0,
+            label: "root".to_string(),
+            channel: Channel::Trs,
+            kind: TrackKind::Absolute,
+            keys: vec![FrozenKey {
+                phase_milli: 0,
+                ease_milli: 1000,
+                ease_back_milli: 0,
+                pos_milli: [0; 3],
+                euler_millirad: [0; 3],
+                scale_milli_pct: [100_000; 3],
+                uv_cell: None,
+            }],
+        });
+        let rt = PoseRuntime::new(pose);
+        let frame = rt.evaluate();
+        assert_eq!(frame[&0].scale_milli_pct[1], -100_000);
+    }
+
+    #[test]
+    fn evaluator_spec_2_1_unsorted_segment_selection() {
+        // EVALUATOR-SPEC §2.1 / MAJI-RE §1.1: segment is
+        // greatest phase <= t -> smallest phase > t, scanned
+        // unsorted (keys deliberately out of order).
+        let track = Track {
+            part_id: 1,
+            label: "unsorted".to_string(),
+            channel: Channel::Trs,
+            kind: TrackKind::Absolute,
+            keys: vec![
+                FrozenKey {
+                    phase_milli: 500,
+                    ease_milli: 0,
+                    ease_back_milli: 0,
+                    pos_milli: [0, 100_000, 0],
+                    euler_millirad: [0; 3],
+                    scale_milli_pct: [100_000; 3],
+                    uv_cell: None,
+                },
+                FrozenKey {
+                    phase_milli: 0,
+                    ease_milli: 0,
+                    ease_back_milli: 0,
+                    pos_milli: [0, 0, 0],
+                    euler_millirad: [0; 3],
+                    scale_milli_pct: [100_000; 3],
+                    uv_cell: None,
+                },
+            ],
+        };
+        let (pos, _, _) = eval_trs(&track, 0.25, false);
+        assert_eq!(pos[1], 50.0);
+    }
+
+    #[test]
+    fn evaluator_spec_2_2_one_shot_clamps_to_key_range() {
+        // EVALUATOR-SPEC §2.2: one-shot holds end keys outside
+        // the authored [min, max] phase range (unsorted keys).
+        let track = Track {
+            part_id: 1,
+            label: "oneshot".to_string(),
+            channel: Channel::Trs,
+            kind: TrackKind::Absolute,
+            keys: vec![
+                FrozenKey {
+                    phase_milli: 800,
+                    ease_milli: 0,
+                    ease_back_milli: 0,
+                    pos_milli: [0, 80_000, 0],
+                    euler_millirad: [0; 3],
+                    scale_milli_pct: [100_000; 3],
+                    uv_cell: None,
+                },
+                FrozenKey {
+                    phase_milli: 200,
+                    ease_milli: 0,
+                    ease_back_milli: 0,
+                    pos_milli: [0, 20_000, 0],
+                    euler_millirad: [0; 3],
+                    scale_milli_pct: [100_000; 3],
+                    uv_cell: None,
+                },
+            ],
+        };
+        assert_eq!(eval_trs(&track, 0.0, true).0[1], 20.0);
+        assert_eq!(eval_trs(&track, 1.0, true).0[1], 80.0);
     }
 }
