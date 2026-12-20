@@ -51,13 +51,13 @@ BIREFNET_WEIGHTS_SHA256 = "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021
 BIREFNET_WEIGHTS_BYTES = 444473596
 
 HOME = os.path.expanduser("~")
-LANE_HOME = os.path.join(HOME, ".local", "share", "pax", "trellis2-native")
-DEFAULT_WEIGHTS_ROOT = os.path.join(LANE_HOME, "weights")
-DEFAULT_MANIFEST = os.path.join(LANE_HOME, "weights.toml")
-DEFAULT_TRELLIS2_SRC = os.path.join(LANE_HOME, "src", "trellis2")
-DEFAULT_BIREFNET_SRC = os.path.join(LANE_HOME, "src", "BiRefNet")
+MODEL_HOME = os.path.join(HOME, ".local", "share", "models", "trellis2-native")
+DEFAULT_WEIGHTS_ROOT = os.path.join(MODEL_HOME, "weights")
+DEFAULT_MANIFEST = os.path.join(MODEL_HOME, "weights.toml")
+DEFAULT_TRELLIS2_SRC = os.path.join(MODEL_HOME, "src", "trellis2")
+DEFAULT_BIREFNET_SRC = os.path.join(MODEL_HOME, "src", "BiRefNet")
 DEFAULT_BIREFNET_WEIGHTS = os.path.join(
-    HOME, "ComfyUI", "models", "background_removal", "birefnet.safetensors"
+    MODEL_HOME, "birefnet", "birefnet.safetensors"
 )
 
 # Estate sampler overrides over weights/trellis2-4b/pipeline.json params
