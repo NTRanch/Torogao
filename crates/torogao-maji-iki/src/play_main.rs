@@ -757,7 +757,15 @@ fn window_px(binding: &PartBinding, tex: &Texture) -> (f64, f64) {
 /// rect (the window minus HUD top and dialogue bottom).
 /// Parts with a zero or absurd composed scale do not vote
 /// (a hidden part must not shrink the stage; the Back part's
-/// outlier scale must not blow it up).
+/// outlier scale must not blow it up). Parts whose AABB
+/// centre sits far from the voters' median centre do not
+/// vote either: the unselected boy rigs park their anchor
+/// parts at the rigs' scene offsets (tens of world units
+/// out, against the figure's ~1 unit), and a parked anchor
+/// must not blow the stage up any more than an outlier scale
+/// must. The guard's reach is relative — eight times the
+/// median voter's span — so it follows the world the fit is
+/// in (mesh units or texture px) instead of naming a unit.
 fn fit_view(
     parts: &std::collections::BTreeMap<i64, ComposedPart>,
     bindings: &HashMap<i64, PartBinding>,
@@ -766,8 +774,8 @@ fn fit_view(
     _pose: &Pose,
 ) -> View {
     let bounds_mode = !bounds.is_empty();
-    let (mut minx, mut miny, mut maxx, mut maxy) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    let mut any = false;
+    // One voter's stage AABB: (minx, miny, maxx, maxy).
+    let mut votes: Vec<(f64, f64, f64, f64)> = Vec::new();
     for (part_id, composed) in parts {
         let Some(binding) = bindings.get(part_id) else {
             continue;
@@ -793,6 +801,7 @@ fn fit_view(
             };
             let theta = composed.euler_millirad[2] as f64 / 1000.0;
             let (cos, sin) = (theta.cos(), theta.sin());
+            let (mut vx0, mut vy0, mut vx1, mut vy1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
             for (lx, ly) in [
                 (b.min[0], b.min[1]),
                 (b.max[0], b.min[1]),
@@ -801,21 +810,23 @@ fn fit_view(
             ] {
                 let wx = px + (lx * scx) * cos - (ly * scy) * sin;
                 let wy = py + (lx * scx) * sin + (ly * scy) * cos;
-                minx = minx.min(wx);
-                maxx = maxx.max(wx);
-                miny = miny.min(wy);
-                maxy = maxy.max(wy);
+                vx0 = vx0.min(wx);
+                vx1 = vx1.max(wx);
+                vy0 = vy0.min(wy);
+                vy1 = vy1.max(wy);
             }
+            votes.push((vx0, vy0, vx1, vy1));
         } else {
             let (lw, lh) = window_px(binding, tex);
-            minx = minx.min(px - lw * scx.abs() / 2.0);
-            maxx = maxx.max(px + lw * scx.abs() / 2.0);
-            miny = miny.min(py - lh * scy.abs() / 2.0);
-            maxy = maxy.max(py + lh * scy.abs() / 2.0);
+            votes.push((
+                px - lw * scx.abs() / 2.0,
+                py - lh * scy.abs() / 2.0,
+                px + lw * scx.abs() / 2.0,
+                py + lh * scy.abs() / 2.0,
+            ));
         }
-        any = true;
     }
-    if !any {
+    if votes.is_empty() {
         return View {
             cx: 0.0,
             cy: 0.0,
@@ -823,6 +834,47 @@ fn fit_view(
             rect_cx: CANVAS_W as f64 / 2.0,
             rect_cy: (CANVAS_H - 200) as f64 / 2.0,
         };
+    }
+    // The parked-anchor guard: the median voter's centre is
+    // the figure's neighbourhood; a voter whose centre is
+    // more than eight median spans away is a parked anchor,
+    // not part of the figure. If the guard would exclude
+    // every voter (a degenerate spread), all votes stand.
+    let median = |mut xs: Vec<f64>| {
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        xs[xs.len() / 2]
+    };
+    let centres: Vec<(f64, f64)> = votes
+        .iter()
+        .map(|v| ((v.0 + v.2) / 2.0, (v.1 + v.3) / 2.0))
+        .collect();
+    let (mcx, mcy) = (
+        median(centres.iter().map(|c| c.0).collect()),
+        median(centres.iter().map(|c| c.1).collect()),
+    );
+    let mspan = median(votes.iter().map(|v| (v.2 - v.0).max(v.3 - v.1)).collect());
+    let reach = 8.0 * mspan;
+    let kept: Vec<&(f64, f64, f64, f64)> = if reach > 0.0 {
+        let near: Vec<&(f64, f64, f64, f64)> = votes
+            .iter()
+            .zip(centres.iter())
+            .filter(|(_, c)| (c.0 - mcx).abs() <= reach && (c.1 - mcy).abs() <= reach)
+            .map(|(v, _)| v)
+            .collect();
+        if near.is_empty() {
+            votes.iter().collect()
+        } else {
+            near
+        }
+    } else {
+        votes.iter().collect()
+    };
+    let (mut minx, mut miny, mut maxx, mut maxy) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for v in kept {
+        minx = minx.min(v.0);
+        miny = miny.min(v.1);
+        maxx = maxx.max(v.2);
+        maxy = maxy.max(v.3);
     }
     let rect_w = CANVAS_W as f64 - 60.0;
     let rect_h = CANVAS_H as f64 - 260.0;
