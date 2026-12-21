@@ -177,7 +177,7 @@ pub struct StatsRow {
     pub atk_move_speed: f32,
 }
 
-/// All distinct recovered STATS rows (38), most frequent first.
+/// All distinct recovered STATS rows (74), most frequent first.
 pub fn stats_rows() -> Vec<StatsRow> {
     STATS_ROWS
         .iter()
@@ -192,16 +192,28 @@ pub fn stats_rows() -> Vec<StatsRow> {
         .collect()
 }
 
-/// The most common recovered STATS row — the tuning the
-/// largest single population of recovered STATS FSMs carries
+/// The most common recovered STATS row among the rows usable
+/// for playable spawns — positive HP, and ATK below the
+/// recovered 9999 sentinel, the same criterion `game.rs`
+/// applies to every other class pick. The tuning the largest
+/// single population of playable recovered STATS FSMs carries
 /// (MAXHP 24 / ATK 4 / WalkSpeed 2.4 / ATKMoveSpeed 8.0 in the
 /// recovery of record). Used by the player as the common-enemy
 /// tuning, cited as recovered, not extrapolated.
+///
+/// The playable-rows restriction dates from the R1 population
+/// completion (2026-12-21, Pax ruling): completing the FSM
+/// population (333 -> 1,288 STATS rows) added partial sub-FSM
+/// rows — ATK-only rows with HP unset — whose modal row is
+/// not an enemy tuning. Over the completed population the
+/// unrestricted most-common row is one of those partial rows;
+/// over playable rows the pick is the row it always was.
 pub fn common_stats_row() -> StatsRow {
     stats_rows()
         .into_iter()
+        .filter(|r| r.max_hp > 0 && r.atk >= 0 && r.atk < 9999)
         .max_by_key(|r| r.count)
-        .expect("the recovery carries STATS rows")
+        .expect("the recovery carries playable STATS rows")
 }
 
 // ---------------------------------------------------------------------------

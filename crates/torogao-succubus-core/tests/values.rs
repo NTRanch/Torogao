@@ -100,12 +100,20 @@ fn dialog_wiring_matches_the_recovered_summary() {
 
 #[test]
 fn fsm_tuning_counts_and_common_row_are_recovered() {
-    assert_eq!(FSM_TUNING_COUNT, 1301);
-    assert_eq!(FSM_STATS_COUNT, 333);
+    // R1 population completion (2026-12-21): these counts are
+    // the completed population — 5,014 tuning entries over all
+    // 17,433 recovered FSM payloads, 1,288 STATS rows in 74
+    // distinct rows — superseding the partial layer's
+    // 1,301 / 333 / 38. The common-row assertions below stand
+    // unchanged: over playable rows, the completed population's
+    // most common row is the same recovered common-enemy
+    // tuning (see common_stats_row).
+    assert_eq!(FSM_TUNING_COUNT, 5014);
+    assert_eq!(FSM_STATS_COUNT, 1288);
     let rows = stats_rows();
-    assert_eq!(rows.len(), 38);
+    assert_eq!(rows.len(), 74);
     let total: u32 = rows.iter().map(|r| r.count).sum();
-    assert_eq!(total, 333);
+    assert_eq!(total, 1288);
     let common = common_stats_row();
     assert_eq!(common.max_hp, 24);
     assert_eq!(common.atk, 4);
