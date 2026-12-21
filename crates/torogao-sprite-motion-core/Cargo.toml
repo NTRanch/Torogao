@@ -1,0 +1,27 @@
+[package]
+name = "sprite-motion-core"
+version = "0.1.0"
+edition = "2024"
+description = "Framework-free core for 2D sprite motion: rigs, calibration, motion filtering, clips, frame editing, and deterministic sprite-sheet/atlas export. Clean-room estate implementation."
+license = "MIT"
+
+[lints]
+workspace = true
+
+# Bundled-copy landing (pax/sprite-motion-separation-20261219),
+# following the torogao-combat-data precedent in this tree: torogao's
+# own equivalent of the sprite-motion core, landed standalone-gated
+# under the engine separation doctrine (2026-12-19) -- SFW and NSFW
+# production stay separate, so torogao carries no dependency into any
+# qompassai tree. Every source, test, and fixture file is
+# byte-identical to the Qompass sprite-motion workspace's
+# sprite-motion-core at branch pax/leg4-build (4486eab); this manifest
+# (standalone workspace block, reproduced lints) is the only
+# difference. The lints below reproduce the source workspace's
+# [workspace.lints.clippy] verbatim, so `[lints] workspace = true`
+# above resolves exactly as it did there.
+[workspace]
+
+[workspace.lints.clippy]
+all = "deny"
+pedantic = "warn"

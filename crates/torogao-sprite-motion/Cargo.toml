@@ -1,0 +1,35 @@
+[package]
+name = "torogao-sprite-motion"
+version = "0.1.0"
+edition = "2024"
+description = "Torogao (NSFW) host adapter for sprite-motion: character/scene-side registration of sprite-motion assets over torogao's own sprite-motion-core. Thin wiring only; no motion logic lives here."
+license = "MIT"
+
+[dependencies]
+sprite-motion-core = { path = "../torogao-sprite-motion-core" }
+
+[[bin]]
+name = "torogao-sprite-motion-census"
+path = "src/bin/census.rs"
+
+[lints]
+workspace = true
+
+# Bundled-copy landing (pax/sprite-motion-separation-20261219),
+# following the torogao-combat-data precedent in this tree: torogao's
+# own host adapter, landed standalone-gated under the engine
+# separation doctrine (2026-12-19). Sources and tests are
+# byte-identical to the Qompass sprite-motion workspace's
+# torogao-sprite-motion at branch pax/leg4-build (4486eab), apart
+# from this manifest (standalone workspace block, core dependency
+# repointed at torogao's own core copy) and two torogao-side
+# additions: src/bin/census.rs (the census cross-check binary) and
+# the crate-doc paragraph in src/lib.rs recording the separation.
+# The lints below reproduce the source workspace's
+# [workspace.lints.clippy] verbatim, so `[lints] workspace = true`
+# above resolves exactly as it did there.
+[workspace]
+
+[workspace.lints.clippy]
+all = "deny"
+pedantic = "warn"
