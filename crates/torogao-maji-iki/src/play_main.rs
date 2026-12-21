@@ -24,18 +24,27 @@
 //! never silent):
 //! - Stills: the frame's still texture, cover-fit to the
 //!   window (the CameraCoverFit effect as a scaler).
-//! - Sex-room parts: each composed part is drawn as an affine
-//!   quad sampling its part_bindings UV window in the bound
-//!   body texture, shifted by the composed UV cell (whole
-//!   64-px cell intervals, per the S1 binding semantics:
-//!   `Tex.SetAdv2` offset = cell * 64 / 2048). The source
-//!   parts are 3D meshes; this 2D surface reduces them to
-//!   quads — Z rotation and scale are honoured, X/Y Euler
-//!   tilts are not (a named reduction of the surface, not a
-//!   claim about the source). Part positions are the frozen
-//!   milli values read as texture pixels (pos_milli / 1000),
-//!   the only reading under which the parts assemble (proof:
-//!   the lane's Python compose of pose-8602, 2026-12-20).
+//! - Sex-room parts: each composed part is drawn from its
+//!   own mesh geometry, folded into the pose document's
+//!   part_bindings (`sprite-part-mesh/1`, the mesh-geometry
+//!   amendment of 2026-12-21): the part's actual triangles,
+//!   each vertex carrying its own UV into the bound body
+//!   texture, shifted by the composed UV cell (whole 64-px
+//!   cell intervals, per the S1 binding semantics:
+//!   `Tex.SetAdv2` offset = cell * 64 / 2048). The folded
+//!   geometry is the mesh's XY plane — vertex z (at most
+//!   ~0.009 world units over the folded set) is projected
+//!   away — and Z rotation and scale are honoured while
+//!   X/Y Euler tilts are not (a named reduction of the
+//!   surface, not a claim about the source). A pose frozen
+//!   before the amendment carries no geometry: its parts
+//!   fall back to the mesh-bounds sidecar's AABB quads, and
+//!   a part with neither falls back to a window-sized quad;
+//!   the fallback in use is named at load. Part positions
+//!   are the frozen milli values read as texture pixels
+//!   (pos_milli / 1000), the only reading under which the
+//!   parts assemble (proof: the lane's Python compose of
+//!   pose-8602, 2026-12-20).
 //!   A composed scale of exactly 0 hides the part (the
 //!   source's own hide state); negative scale mirrors.
 //! - Text: IBM Plex Sans JP via ab_glyph (system font; the
@@ -67,7 +76,10 @@
 //! /mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551,
 //! scanned recursively for PNGs); MAJI_IKI_LANG = en|ja|zh
 //! (default en — the estate's shipped-text rule; the tables
-//! carry all three).
+//! carry all three); MAJI_IKI_BOUNDS_DIR (the mesh-bounds
+//! sidecar home, consulted only as the fallback for a pose
+//! frozen before the mesh-geometry amendment; default the
+//! `mesh-bounds` sibling of the S1 dir).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -314,14 +326,141 @@ fn parse_bindings(pose_text: &str) -> Result<HashMap<i64, PartBinding>, String> 
     Ok(out)
 }
 
-/// One part's mesh vertex bounds in local world units,
-/// from the optional `pose-<id>-mesh-bounds.json` sidecar:
-/// the fathom mesh extraction's per-mesh vertex AABB,
-/// matched to the part through its binding UV window. The
-/// frozen pose document carries UV windows but not vertex
+/// One part's folded mesh geometry (`sprite-part-mesh/1` in
+/// the binding's mesh block, the mesh-geometry amendment of
+/// 2026-12-21): the mesh's own vertices (XY plane, local
+/// world units), per-vertex UVs, and triangle indices —
+/// everything the renderer needs to draw the part as the
+/// mesh it is, instead of one quad stretched over its AABB.
+#[derive(Clone, Debug)]
+struct MeshGeometry {
+    vertices: Vec<[f64; 2]>,
+    uvs: Vec<[f64; 2]>,
+    triangles: Vec<[usize; 3]>,
+}
+
+/// The geometry block's own format tag: a block carrying any
+/// other tag is refused by name, never reinterpreted.
+const MESH_GEOMETRY_FORMAT: &str = "sprite-part-mesh/1";
+
+fn json_tri(value: &Json) -> Option<[usize; 3]> {
+    let arr = value.as_arr()?;
+    if arr.len() != 3 {
+        return None;
+    }
+    let mut out = [0usize; 3];
+    for (slot, item) in out.iter_mut().zip(arr.iter()) {
+        *slot = usize::try_from(item.as_int()?).ok()?;
+    }
+    Some(out)
+}
+
+fn json_pairs(value: &Json) -> Option<Vec<[f64; 2]>> {
+    value
+        .as_arr()?
+        .iter()
+        .map(json_pair_f64)
+        .collect::<Option<Vec<_>>>()
+}
+
+/// Parse the folded mesh geometry out of a frozen pose
+/// document's part_bindings. A part whose mesh block carries
+/// no geometry block is absent (a pre-amendment freeze; the
+/// sidecar fallback covers it). A geometry block with an
+/// unknown format tag, missing or mismatched arrays, or an
+/// out-of-range triangle index is an error — the freeze is
+/// hash-pinned, so a malformed block is corruption, not a
+/// degrade.
+fn parse_mesh_geometry(pose_text: &str) -> Result<HashMap<i64, MeshGeometry>, String> {
+    let doc = parse_json(pose_text)?;
+    let mut out = HashMap::new();
+    let Some(parts) = doc
+        .get("part_bindings")
+        .and_then(|b| b.get("parts"))
+        .and_then(|p| p.as_arr())
+    else {
+        return Ok(out);
+    };
+    for part in parts {
+        let Some(part_id) = part.get("part_id").and_then(|v| v.as_int()) else {
+            continue;
+        };
+        let Some(geo) = part.get("mesh").and_then(|m| m.get("geometry")) else {
+            continue;
+        };
+        let format = geo.get("format").and_then(|f| f.as_str()).unwrap_or("");
+        if format != MESH_GEOMETRY_FORMAT {
+            return Err(format!(
+                "part {part_id}: mesh geometry format `{format}` is not {MESH_GEOMETRY_FORMAT}"
+            ));
+        }
+        let vertices = geo
+            .get("vertices")
+            .and_then(json_pairs)
+            .ok_or_else(|| format!("part {part_id}: geometry vertices missing or malformed"))?;
+        let uvs = geo
+            .get("uvs")
+            .and_then(json_pairs)
+            .ok_or_else(|| format!("part {part_id}: geometry uvs missing or malformed"))?;
+        if vertices.len() != uvs.len() || vertices.is_empty() {
+            return Err(format!(
+                "part {part_id}: geometry carries {} vertices but {} uvs",
+                vertices.len(),
+                uvs.len()
+            ));
+        }
+        let raw_tris = geo
+            .get("triangles")
+            .and_then(|t| t.as_arr())
+            .ok_or_else(|| format!("part {part_id}: geometry triangles missing"))?;
+        let mut triangles = Vec::with_capacity(raw_tris.len());
+        for raw in raw_tris {
+            let tri =
+                json_tri(raw).ok_or_else(|| format!("part {part_id}: bad geometry triangle"))?;
+            if tri.iter().any(|&i| i >= vertices.len()) {
+                return Err(format!(
+                    "part {part_id}: geometry triangle {tri:?} indexes past {} vertices",
+                    vertices.len()
+                ));
+            }
+            triangles.push(tri);
+        }
+        out.insert(
+            part_id,
+            MeshGeometry {
+                vertices,
+                uvs,
+                triangles,
+            },
+        );
+    }
+    Ok(out)
+}
+
+/// A geometry's vertex AABB — the same bounds the sidecar
+/// carried, now derived from the freeze itself.
+fn geometry_bounds(geometry: &MeshGeometry) -> MeshBounds {
+    let mut min = [f64::MAX; 2];
+    let mut max = [f64::MIN; 2];
+    for v in &geometry.vertices {
+        for axis in 0..2 {
+            min[axis] = min[axis].min(v[axis]);
+            max[axis] = max[axis].max(v[axis]);
+        }
+    }
+    MeshBounds { min, max }
+}
+
+/// One part's mesh vertex bounds in local world units.
+/// Normally derived from the part's folded mesh geometry
+/// (see MeshGeometry); for a pose document frozen before
+/// the mesh-geometry amendment, they come from the optional
+/// `pose-<id>-mesh-bounds.json` sidecar instead: the fathom
+/// mesh extraction's per-mesh vertex AABB, matched to the
+/// part through its binding UV window. The frozen pose
+/// document originally carried UV windows but not vertex
 /// bounds, and the window alone does not say where on the
-/// stage a part's quad sits — the bounds do. The sidecar is
-/// the bridge until the freeze grows the field.
+/// stage a part's quad sits — the bounds do.
 #[derive(Clone, Copy, Debug)]
 struct MeshBounds {
     min: [f64; 2],
@@ -703,15 +842,19 @@ fn fit_view(
     }
 }
 
-/// Draw one composed part: an affine quad sampling its bound
-/// UV window, shifted by the composed UV cell in whole cell
-/// intervals (the S1 SetAdv2 semantics). Rotation is about
-/// the part centre plus its frozen pivot offset.
+/// Draw one composed part, shifted by the composed UV cell
+/// in whole cell intervals (the S1 SetAdv2 semantics). With
+/// folded mesh geometry the part is its own triangle mesh
+/// (draw_part_mesh); without it, an affine quad sampling its
+/// bound UV window — over its mesh bounds when they are
+/// known, else window-sized. Rotation is about the part
+/// centre plus its frozen pivot offset.
 /// Everything needed to draw one composed part.
 struct PartDraw<'a> {
     tex: &'a Texture,
     binding: &'a PartBinding,
     bounds: Option<&'a MeshBounds>,
+    geometry: Option<&'a MeshGeometry>,
     composed: &'a ComposedPart,
     flip: bool,
     cell_px: (f64, f64),
@@ -747,6 +890,24 @@ fn draw_part(fb: &mut Fb, part: &PartDraw<'_>, view: &View) {
     if let Some((cell_x, cell_y)) = composed.uv_cell {
         sx0 += cell_x as f64 * cell_px.0;
         sy0 -= cell_y as f64 * cell_px.1;
+    }
+    // Folded mesh geometry supersedes the AABB quad: the
+    // part's own triangles, each vertex sampling its own UV.
+    if let Some(geometry) = part.geometry {
+        draw_part_mesh(
+            fb,
+            &MeshDraw {
+                tex,
+                geometry,
+                binding,
+                composed,
+                flip_x,
+                flip_y,
+                cell_px,
+            },
+            view,
+        );
+        return;
     }
     // The part's local frame: with mesh bounds, the mesh's
     // vertex AABB in world units (its corners carry the
@@ -816,6 +977,111 @@ fn draw_part(fb: &mut Fb, part: &PartDraw<'_>, view: &View) {
     }
 }
 
+/// Everything needed to draw one composed part from its
+/// folded mesh geometry.
+struct MeshDraw<'a> {
+    tex: &'a Texture,
+    geometry: &'a MeshGeometry,
+    binding: &'a PartBinding,
+    composed: &'a ComposedPart,
+    flip_x: bool,
+    flip_y: bool,
+    cell_px: (f64, f64),
+}
+
+/// Draw one composed part from its folded mesh geometry:
+/// every triangle of the part's own mesh, carried by the
+/// composed TRS (position + Z rotation + scale — the
+/// surface's named reduction, as for the quad path) and
+/// rasterised with barycentric UV interpolation. Each
+/// vertex samples its own UV — shifted by the composed UV
+/// cell (SetAdv2) and mirrored about the binding window by
+/// the part's flips — so a subdivided part deforms as its
+/// mesh does instead of stretching one quad across its
+/// AABB, and its silhouette is the mesh's outline, not the
+/// AABB's rectangle.
+fn draw_part_mesh(fb: &mut Fb, part: &MeshDraw<'_>, view: &View) {
+    let tex = part.tex;
+    let geometry = part.geometry;
+    let binding = part.binding;
+    let composed = part.composed;
+    // Same clamp contract as the bounds path in draw_part.
+    let scx = (composed.scale_milli_pct[0] as f64 / 100_000.0)
+        .abs()
+        .min(4096.0);
+    let scy = (composed.scale_milli_pct[1] as f64 / 100_000.0)
+        .abs()
+        .min(4096.0);
+    let pos = (
+        composed.pos_milli[0] as f64 / 1000.0,
+        composed.pos_milli[1] as f64 / 1000.0,
+    );
+    let theta = composed.euler_millirad[2] as f64 / 1000.0;
+    let (cos, sin) = (theta.cos(), theta.sin());
+    // The composed UV cell as a UV-space shift (SetAdv2:
+    // cell * cell_size / texture_size, per axis).
+    let (du, dv) = match composed.uv_cell {
+        Some((cell_x, cell_y)) => (
+            cell_x as f64 * part.cell_px.0 / tex.w as f64,
+            cell_y as f64 * part.cell_px.1 / tex.h as f64,
+        ),
+        None => (0.0, 0.0),
+    };
+    // Per-vertex screen positions and sampling UVs (Unity
+    // space: v from the bottom; flips mirror about the
+    // binding window, as the quad path mirrors its fractions).
+    let n = geometry.vertices.len();
+    let mut screen: Vec<(f64, f64)> = Vec::with_capacity(n);
+    let mut uvs: Vec<(f64, f64)> = Vec::with_capacity(n);
+    for i in 0..n {
+        let [lx, ly] = geometry.vertices[i];
+        let wx = pos.0 + (lx * scx) * cos - (ly * scy) * sin;
+        let wy = pos.1 + (lx * scx) * sin + (ly * scy) * cos;
+        screen.push(view.to_screen(wx, wy));
+        let [mut u, mut v] = geometry.uvs[i];
+        if part.flip_x {
+            u = binding.u[0] + binding.u[1] - u;
+        }
+        if part.flip_y {
+            v = binding.v[0] + binding.v[1] - v;
+        }
+        uvs.push((u + du, v + dv));
+    }
+    for tri in &geometry.triangles {
+        let (a, b, c) = (tri[0], tri[1], tri[2]);
+        let (ax, ay) = screen[a];
+        let (bx, by) = screen[b];
+        let (cx, cy) = screen[c];
+        let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if area.abs() < 1e-9 {
+            continue; // degenerate on screen; nothing to fill
+        }
+        let x_start = ax.min(bx).min(cx).floor().max(0.0) as i32;
+        let x_end = ax.max(bx).max(cx).ceil().min(fb.w as f64) as i32;
+        let y_start = ay.min(by).min(cy).floor().max(0.0) as i32;
+        let y_end = ay.max(by).max(cy).ceil().min(fb.h as f64) as i32;
+        for y in y_start..y_end {
+            for x in x_start..x_end {
+                let px = x as f64 + 0.5;
+                let py = y as f64 + 0.5;
+                let w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+                let w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+                let w2 = 1.0 - w0 - w1;
+                if w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9 {
+                    continue;
+                }
+                let u = w0 * uvs[a].0 + w1 * uvs[b].0 + w2 * uvs[c].0;
+                let v = w0 * uvs[a].1 + w1 * uvs[b].1 + w2 * uvs[c].1;
+                let tx = u * tex.w as f64;
+                let ty = (1.0 - v) * tex.h as f64;
+                if let Some(pixel) = tex.sample(tx.floor() as i32, ty.floor() as i32) {
+                    fb.set(x, y, pixel);
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The player: engine + input mapping + phase entry hooks
 // ---------------------------------------------------------------------------
@@ -854,6 +1120,7 @@ struct PosePack {
     id: u32,
     pose: Pose,
     bindings: HashMap<i64, PartBinding>,
+    geometry: HashMap<i64, MeshGeometry>,
     bounds: HashMap<i64, MeshBounds>,
 }
 
@@ -1186,6 +1453,7 @@ fn render(player: &mut Player, store: &mut TextureStore, text: Option<&Text>, fb
                                 tex,
                                 binding,
                                 bounds: pack.bounds.get(&sheet_part.part_id),
+                                geometry: pack.geometry.get(&sheet_part.part_id),
                                 composed,
                                 flip: sheet_part.flip_of.is_some(),
                                 cell_px,
@@ -1511,26 +1779,43 @@ fn load_pose_pack(s1_dir: &Path, bounds_dir: &Path, id: u32) -> Result<PosePack,
         .map_err(|e| format!("read reactions {id}: {e}"))?;
     let pose = Pose::from_json(&pose_text, Some(&reactions_text))?;
     let bindings = parse_bindings(&pose_text)?;
-    // Optional sidecar: per-part mesh vertex bounds from the
-    // mesh extraction. Absent is fine (the renderer falls
-    // back to window-sized quads); present-but-unparseable
-    // is an error, never a silent degrade.
-    let bounds =
-        match std::fs::read_to_string(bounds_dir.join(format!("pose-{id}-mesh-bounds.json"))) {
-            Ok(text) => parse_mesh_bounds(&text)
-                .map_err(|e| format!("parse mesh bounds for pose {id}: {e}"))?,
-            Err(_) => HashMap::new(),
-        };
-    if !bounds.is_empty() {
+    let geometry = parse_mesh_geometry(&pose_text)?;
+    // Stage bounds come from the folded geometry when the
+    // freeze carries it. The mesh-bounds sidecar is consulted
+    // only for a pose whose freeze carries no geometry at all
+    // (a pre-amendment freeze), and its use is named in the
+    // log; a present-but-unparseable sidecar is an error,
+    // never a silent degrade.
+    let bounds = if geometry.is_empty() {
+        let sidecar =
+            match std::fs::read_to_string(bounds_dir.join(format!("pose-{id}-mesh-bounds.json"))) {
+                Ok(text) => parse_mesh_bounds(&text)
+                    .map_err(|e| format!("parse mesh bounds for pose {id}: {e}"))?,
+                Err(_) => HashMap::new(),
+            };
+        if !sidecar.is_empty() {
+            println!(
+                "maji-iki-play: pose {id}: no mesh geometry in the freeze; \
+                 mesh-bounds sidecar fallback in use ({} entries)",
+                sidecar.len()
+            );
+        }
+        sidecar
+    } else {
         println!(
-            "maji-iki-play: pose {id}: {} mesh-bounds entries",
-            bounds.len()
+            "maji-iki-play: pose {id}: {} mesh-geometry parts from the freeze",
+            geometry.len()
         );
-    }
+        geometry
+            .iter()
+            .map(|(part_id, g)| (*part_id, geometry_bounds(g)))
+            .collect()
+    };
     Ok(PosePack {
         id,
         pose,
         bindings,
+        geometry,
         bounds,
     })
 }
@@ -1564,6 +1849,9 @@ fn run() -> Result<(), String> {
     // The mesh-bounds sidecars live OUTSIDE the S1 dir:
     // the core's prove gate censuses that dir as a frozen
     // asset registry, so a new file in it fails the census.
+    // Since the mesh-geometry amendment the geometry ships
+    // inside the freeze itself; the sidecar remains only as
+    // the fallback for a pre-amendment freeze.
     // MAJI_IKI_BOUNDS_DIR names the sidecar home; the
     // default is the `mesh-bounds` sibling of the S1 dir.
     let bounds_dir = std::env::var("MAJI_IKI_BOUNDS_DIR")
@@ -1737,6 +2025,133 @@ mod tests {
         let face = bounds[&2];
         assert_eq!(face.min, [-0.09, -0.06]);
         assert_eq!(face.max, [0.09, 0.07]);
+    }
+
+    #[test]
+    fn mesh_geometry_parse_reads_the_folded_block() {
+        let doc = r#"{
+          "part_bindings": { "parts": [
+            { "part_id": 2, "name": "Face", "mesh": {
+                "uv_window": { "u": [0.25, 0.5], "v": [0.75, 1.0] },
+                "geometry": {
+                  "format": "sprite-part-mesh/1",
+                  "source": "obj1_69.obj",
+                  "vertices": [[-0.09, -0.06], [0.09, -0.06], [0.0, 0.07]],
+                  "uvs": [[0.25, 0.75], [0.5, 0.75], [0.375, 1.0]],
+                  "triangles": [[0, 1, 2]]
+                } },
+              "texture": { "name": "EroSurv07_1" } },
+            { "part_id": 0, "name": "offset-pseudo-part" }
+          ] }
+        }"#;
+        let geometry = parse_mesh_geometry(doc).unwrap();
+        assert_eq!(geometry.len(), 1);
+        let face = &geometry[&2];
+        assert_eq!(face.vertices.len(), 3);
+        assert_eq!(face.triangles, [[0, 1, 2]]);
+        let bounds = geometry_bounds(face);
+        assert_eq!(bounds.min, [-0.09, -0.06]);
+        assert_eq!(bounds.max, [0.09, 0.07]);
+    }
+
+    #[test]
+    fn mesh_geometry_parse_refuses_unknown_format_by_name() {
+        let doc = r#"{
+          "part_bindings": { "parts": [
+            { "part_id": 2, "mesh": { "geometry": {
+                "format": "sprite-part-mesh/99",
+                "vertices": [[0.0, 0.0]], "uvs": [[0.0, 0.0]], "triangles": []
+            } } }
+          ] }
+        }"#;
+        let err = parse_mesh_geometry(doc).unwrap_err();
+        assert!(
+            err.contains("sprite-part-mesh/99"),
+            "the refusal names the format it met: {err}"
+        );
+    }
+
+    #[test]
+    fn mesh_geometry_parse_refuses_malformed_blocks() {
+        // Vertex/UV count mismatch.
+        let doc = r#"{
+          "part_bindings": { "parts": [
+            { "part_id": 2, "mesh": { "geometry": {
+                "format": "sprite-part-mesh/1",
+                "vertices": [[0.0, 0.0], [1.0, 0.0]],
+                "uvs": [[0.0, 0.0]],
+                "triangles": []
+            } } }
+          ] }
+        }"#;
+        assert!(parse_mesh_geometry(doc).is_err());
+        // Triangle index past the vertex count.
+        let doc = r#"{
+          "part_bindings": { "parts": [
+            { "part_id": 2, "mesh": { "geometry": {
+                "format": "sprite-part-mesh/1",
+                "vertices": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+                "uvs": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+                "triangles": [[0, 1, 3]]
+            } } }
+          ] }
+        }"#;
+        assert!(parse_mesh_geometry(doc).is_err());
+    }
+
+    #[test]
+    fn mesh_geometry_rasterises_the_mesh_not_its_aabb() {
+        // One right triangle over the AABB [0,2]x[0,2]: the
+        // quad path would fill the whole AABB; the mesh path
+        // must leave the AABB's empty corner untouched.
+        let tex = Texture {
+            w: 4,
+            h: 4,
+            px: [200, 30, 30, 255].repeat(16),
+        };
+        let binding = PartBinding {
+            u: [0.0, 1.0],
+            v: [0.0, 1.0],
+            texture: String::new(),
+        };
+        let geometry = MeshGeometry {
+            vertices: vec![[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]],
+            uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let composed = ComposedPart {
+            pos_milli: [0, 0, 0],
+            euler_millirad: [0, 0, 0],
+            scale_milli_pct: [100_000, 100_000, 100_000],
+            uv_cell: None,
+        };
+        let view = View {
+            cx: 1.0,
+            cy: 1.0,
+            scale: 10.0,
+            rect_cx: 50.0,
+            rect_cy: 50.0,
+        };
+        let mut fb = Fb::new(100, 100);
+        draw_part(
+            &mut fb,
+            &PartDraw {
+                tex: &tex,
+                binding: &binding,
+                bounds: Some(&geometry_bounds(&geometry)),
+                geometry: Some(&geometry),
+                composed: &composed,
+                flip: false,
+                cell_px: (64.0, 64.0),
+            },
+            &view,
+        );
+        // World (0.5, 0.5) is inside the triangle -> screen
+        // (45, 55) carries the texture colour.
+        assert_eq!(fb.buf[55 * 100 + 45], pack(200, 30, 30));
+        // World (1.8, 1.8) is inside the AABB but outside
+        // every triangle -> screen (58, 42) stays background.
+        assert_eq!(fb.buf[42 * 100 + 58], 0);
     }
 
     #[test]

@@ -71,6 +71,9 @@ pub const REPLAY_CHECKSUM: &str = "20dff6dbfebf5e65";
 /// The S1 freeze pins: file name -> SHA-256 of record. Carried
 /// from the S4 gate battery (`tests/s4_gate.rs`), which cites
 /// S1-RECORD.md and the 2026-12-19 part-binding amendment.
+/// The four pose pins are since the mesh-geometry amendment
+/// of 2026-12-21 (mesh-fold RECORD): each part's mesh geometry
+/// (sprite-part-mesh/1) folded into the pose documents.
 pub const S1_FILE_HASHES: [(&str, &str); 9] = [
     (
         "import-report.json",
@@ -78,19 +81,19 @@ pub const S1_FILE_HASHES: [(&str, &str); 9] = [
     ),
     (
         "pose-8602.json",
-        "f9913d8e6732ab287c7cb0d4b241096cfd2aaba245a138c656643a8ba137464e",
+        "24e60578a040619aa406e60ada44dc036599e87ec9557820d5b38d721d75bc68",
     ),
     (
         "pose-8603.json",
-        "37b97da55347c5e3db7beba6fce6ac2190db9a550311f82b2e612fd5d8035d4e",
+        "9185a7253930ac69b255a72ae3bf07b1b5dbbfb8c3590677ddb8238c5ecbdd82",
     ),
     (
         "pose-8604.json",
-        "da47f7fb22e63cc3d456bf7c9d6e6a262c8e34025211167c68f877ca8b0dbe75",
+        "15eff8a761d3d871cba70937df337bd0f0810f75a21a14f5fc14e4a8ade22994",
     ),
     (
         "pose-8605.json",
-        "f35bd80d75a14fcda4e3b79060ad6e70e64f0b40779047f18d96439076d578e1",
+        "46f3b5b6708388354a4e9459fa60f498dfc2612eb3f6add41698b6342354710b",
     ),
     (
         "reactions-8602.json",
