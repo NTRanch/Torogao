@@ -12,6 +12,14 @@ prove = ["torogao-maji-iki-core/prove"]
 
 [dependencies]
 torogao-maji-iki-core = { path = "../torogao-maji-iki-core", default-features = false }
+# The player front-end (maji-iki-play): the workspace's window
+# layer + CPU surface (torogao-coin-android spike route), the
+# png-only image convention, and a glyph rasteriser for the
+# dialogue layer.
+winit = "0.30"
+softbuffer = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }
+ab_glyph = "0.2"
 
 [[bin]]
 name = "maji-iki-smoke"
@@ -24,3 +32,7 @@ path = "src/replay_main.rs"
 [[bin]]
 name = "maji-iki-playthrough"
 path = "src/playthrough_main.rs"
+
+[[bin]]
+name = "maji-iki-play"
+path = "src/play_main.rs"

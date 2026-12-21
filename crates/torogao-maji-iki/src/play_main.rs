@@ -1,0 +1,1755 @@
+//! maji-iki-play: the Maji_Iki player front-end (S4 item 1 of
+//! the play-prep record, hatch maji-iki-play-prep-20261220).
+//!
+//! What was missing, per that record §3: the title shipped
+//! harness binaries only (smoke / replay / playthrough); the
+//! core's PresentationEngine produces presentation *state*
+//! (lines, cues, composed part transforms), not pixels, and no
+//! renderer + input loop existed for this title. This binary is
+//! that front-end: it drives the same PresentationEngine the
+//! playthrough battery drives, renders its frames, and takes
+//! real keyboard/mouse input a person plays with.
+//!
+//! Renderer route: winit 0.30 (the workspace's window layer —
+//! torogao-app, torogao-companion, the coin-android spike) +
+//! softbuffer CPU framebuffer + the `image` crate's PNG reader
+//! (the workspace's png-only convention). No GPU: the workload
+//! is 2D cell/window compositing, stills, and text, and a CPU
+//! surface is the route that behaves identically on a desktop
+//! and under the isolated Xvfb display the staged play session
+//! captures (wgpu under Xvfb would be a second, unproven
+//! surface for zero visual gain at this fidelity).
+//!
+//! Rendering model, per surface (the reductions are named,
+//! never silent):
+//! - Stills: the frame's still texture, cover-fit to the
+//!   window (the CameraCoverFit effect as a scaler).
+//! - Sex-room parts: each composed part is drawn as an affine
+//!   quad sampling its part_bindings UV window in the bound
+//!   body texture, shifted by the composed UV cell (whole
+//!   64-px cell intervals, per the S1 binding semantics:
+//!   `Tex.SetAdv2` offset = cell * 64 / 2048). The source
+//!   parts are 3D meshes; this 2D surface reduces them to
+//!   quads — Z rotation and scale are honoured, X/Y Euler
+//!   tilts are not (a named reduction of the surface, not a
+//!   claim about the source). Part positions are the frozen
+//!   milli values read as texture pixels (pos_milli / 1000),
+//!   the only reading under which the parts assemble (proof:
+//!   the lane's Python compose of pose-8602, 2026-12-20).
+//!   A composed scale of exactly 0 hides the part (the
+//!   source's own hide state); negative scale mirrors.
+//! - Text: IBM Plex Sans JP via ab_glyph (system font; the
+//!   fallback chain is named at startup), dialogue in a
+//!   bottom balloon box (the Fukidashi layer).
+//! - Audio: the core's AudioEngine is a cue *resolver* by
+//!   design (S6: "Resolution is the S4 deliverable; a device
+//!   is not"). Cues are logged by name as they resolve; this
+//!   surface does not sound them.
+//!
+//! Input map (keyboard + mouse; Enter is what the staged
+//! session's scripted xdotool input sends):
+//! - Title: Enter/click starts (Title -> Home).
+//! - Home (the hub): Up/Down + Enter, or keys 1-5, choose the
+//!   destination phase; click confirms.
+//! - Field/Dungeon: Enter advances to ADV; Backspace returns
+//!   Home. (Entering the phase generates the floor.)
+//! - ADV / Classroom: Enter/click advances the line; at the
+//!   script's end, Enter moves on (ADV -> Classroom ->
+//!   SexRoom), as the battery's flow does.
+//! - SexRoom: B = next boy clip, E = next event track,
+//!   R = next reaction trigger, P = next pose (8602..8605,
+//!   restarting the session), Enter = return Home.
+//! - Esc / Q quits, from anywhere.
+//!
+//! Env: MAJI_IKI_CSV_DIR + MAJI_IKI_S1_DIR (required, the S5
+//! CSVs and S1 frozen docs of record); MAJI_IKI_TEX_DIR (the
+//! decoded texture set; default the estate holding
+//! /mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551,
+//! scanned recursively for PNGs); MAJI_IKI_LANG = en|ja|zh
+//! (default en — the estate's shipped-text rule; the tables
+//! carry all three).
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
+use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
+use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
+use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
+use torogao_maji_iki_core::phase::Phase;
+use torogao_maji_iki_core::presentation::{PresentationEngine, Step, adv_scene, sadv_scene};
+use torogao_maji_iki_core::stills::{StillFamily, parse_fadv_sequence};
+use winit::application::ApplicationHandler;
+use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::window::{Window, WindowAttributes, WindowId};
+
+const CANVAS_W: u32 = 1280;
+const CANVAS_H: u32 = 720;
+const TICK: Duration = Duration::from_micros(33_333); // 30 Hz logic (the pose clocks' nominal rate)
+const POSE_IDS: [u32; 4] = [8602, 8603, 8604, 8605];
+const DEFAULT_TEX_DIR: &str = "/mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551";
+
+// ---------------------------------------------------------------------------
+// Textures
+// ---------------------------------------------------------------------------
+
+/// One decoded RGBA texture.
+struct Texture {
+    w: u32,
+    h: u32,
+    px: Vec<u8>, // RGBA8, row-major, top-down (PNG order)
+}
+
+impl Texture {
+    fn sample(&self, x: i32, y: i32) -> Option<[u8; 4]> {
+        if x < 0 || y < 0 || x >= self.w as i32 || y >= self.h as i32 {
+            return None;
+        }
+        let i = ((y as u32 * self.w + x as u32) * 4) as usize;
+        Some([self.px[i], self.px[i + 1], self.px[i + 2], self.px[i + 3]])
+    }
+}
+
+/// One texture slot: indexed by path at startup, decoded on
+/// first use. (Eagerly decoding the whole set at startup —
+/// 395 PNGs, many 2048x2048 — stalled the first window by
+/// ~20 s in a debug build; the index is instant and each
+/// texture decodes exactly once, when a frame first names it.)
+/// The path is kept after decoding: name resolution needs it
+/// (the payload a file came from is the disambiguator — see
+/// `resolve_key`).
+struct TextureSlot {
+    path: PathBuf,
+    tex: Option<Texture>,
+}
+
+fn decode_texture(path: &Path) -> Option<Texture> {
+    let img = image::open(path).ok()?;
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    Some(Texture {
+        w,
+        h,
+        px: rgba.into_raw(),
+    })
+}
+
+/// The texture set, keyed by file stem
+/// (`EroSurv07_1_47.png` -> `EroSurv07_1_47`). Two files can
+/// share a stem across the resources/sharedassets0 payloads
+/// (the same texture extracted twice); the first one wins and
+/// the collision is counted, not hidden.
+struct TextureStore {
+    map: HashMap<String, TextureSlot>,
+    collisions: usize,
+}
+
+impl TextureStore {
+    fn load(root: &Path) -> TextureStore {
+        let mut store = TextureStore {
+            map: HashMap::new(),
+            collisions: 0,
+        };
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "png") {
+                    let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned())
+                    else {
+                        continue;
+                    };
+                    if store.map.contains_key(&stem) {
+                        store.collisions += 1;
+                        continue;
+                    }
+                    store.map.insert(stem, TextureSlot { path, tex: None });
+                }
+            }
+        }
+        store
+    }
+
+    /// Resolve a source texture name (`EroSurv_1_3`,
+    /// `EroSurv07_1`) to its file stem. Decoded files carry a
+    /// `_<path_id>` suffix the source name lacks, so an exact
+    /// hit wins, else a `<name>_<digits>` file does. The same
+    /// texture is often extracted from several payloads (the
+    /// resources payload repeats the sharedassets0 textures
+    /// under new path ids), so a bare suffix match can be
+    /// ambiguous across payloads: the sharedassets0 payload —
+    /// the one the S1 pose docs were frozen from — wins; a
+    /// unique candidate anywhere else is used; anything still
+    /// ambiguous refuses rather than guesses.
+    fn resolve_key(&self, name: &str) -> Option<String> {
+        if self.map.contains_key(name) {
+            return Some(name.to_string());
+        }
+        let prefix = format!("{name}_");
+        let mut shared: Option<String> = None;
+        let mut other: Option<String> = None;
+        let mut other_ambiguous = false;
+        for (stem, slot) in &self.map {
+            if !(stem.starts_with(&prefix)
+                && !stem[prefix.len()..].is_empty()
+                && stem[prefix.len()..].chars().all(|c| c.is_ascii_digit()))
+            {
+                continue;
+            }
+            if slot.path.to_string_lossy().contains("sharedassets0.assets") {
+                if shared.is_some() {
+                    return None; // ambiguous inside the payload of record
+                }
+                shared = Some(stem.clone());
+            } else if other.is_none() {
+                other = Some(stem.clone());
+            } else {
+                other_ambiguous = true;
+            }
+        }
+        if shared.is_some() {
+            return shared;
+        }
+        if other_ambiguous {
+            return None;
+        }
+        other
+    }
+
+    /// The texture for a source name, decoding it on first use.
+    /// A file that fails to decode becomes a 1x1 transparent
+    /// placeholder (the part still draws as absent rather than
+    /// stalling every frame on the same failure).
+    fn get(&mut self, name: &str) -> Option<&Texture> {
+        let key = self.resolve_key(name)?;
+        let slot = self.map.get_mut(&key)?;
+        if slot.tex.is_none() {
+            slot.tex = Some(decode_texture(&slot.path).unwrap_or(Texture {
+                w: 1,
+                h: 1,
+                px: vec![0, 0, 0, 0],
+            }));
+        }
+        slot.tex.as_ref()
+    }
+
+    fn len(&self) -> usize {
+        self.map.len()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Part bindings (the S1 part_bindings block: per-part UV windows)
+// ---------------------------------------------------------------------------
+
+/// One part's UV window in its bound texture (Unity UV space:
+/// v measured from the bottom), plus the texture's name.
+#[derive(Clone, Debug)]
+struct PartBinding {
+    u: [f64; 2],
+    v: [f64; 2],
+    texture: String,
+}
+
+fn json_f64(value: &Json) -> Option<f64> {
+    match value {
+        Json::Float(f) => Some(*f),
+        Json::Int(i) => Some(*i as f64),
+        _ => None,
+    }
+}
+
+fn json_pair_f64(value: &Json) -> Option<[f64; 2]> {
+    let arr = value.as_arr()?;
+    if arr.len() != 2 {
+        return None;
+    }
+    Some([json_f64(&arr[0])?, json_f64(&arr[1])?])
+}
+
+/// Parse the part_bindings block out of a frozen pose
+/// document. Parts without a mesh UV window (the additive
+/// offset pseudo-part) are absent from the result — they have
+/// no pixels of their own.
+fn parse_bindings(pose_text: &str) -> Result<HashMap<i64, PartBinding>, String> {
+    let doc = parse_json(pose_text)?;
+    let mut out = HashMap::new();
+    let Some(parts) = doc
+        .get("part_bindings")
+        .and_then(|b| b.get("parts"))
+        .and_then(|p| p.as_arr())
+    else {
+        return Ok(out);
+    };
+    for part in parts {
+        let Some(part_id) = part.get("part_id").and_then(|v| v.as_int()) else {
+            continue;
+        };
+        let Some(window) = part.get("mesh").and_then(|m| m.get("uv_window")) else {
+            continue;
+        };
+        let (Some(u), Some(v)) = (
+            window.get("u").and_then(json_pair_f64),
+            window.get("v").and_then(json_pair_f64),
+        ) else {
+            continue;
+        };
+        let texture = part
+            .get("texture")
+            .and_then(|t| t.get("name"))
+            .and_then(|n| n.as_str())
+            .unwrap_or("")
+            .to_string();
+        out.insert(part_id, PartBinding { u, v, texture });
+    }
+    Ok(out)
+}
+
+/// One part's mesh vertex bounds in local world units,
+/// from the optional `pose-<id>-mesh-bounds.json` sidecar:
+/// the fathom mesh extraction's per-mesh vertex AABB,
+/// matched to the part through its binding UV window. The
+/// frozen pose document carries UV windows but not vertex
+/// bounds, and the window alone does not say where on the
+/// stage a part's quad sits — the bounds do. The sidecar is
+/// the bridge until the freeze grows the field.
+#[derive(Clone, Copy, Debug)]
+struct MeshBounds {
+    min: [f64; 2],
+    max: [f64; 2],
+}
+
+fn parse_mesh_bounds(text: &str) -> Result<HashMap<i64, MeshBounds>, String> {
+    let doc = parse_json(text)?;
+    let mut out = HashMap::new();
+    let Some(Json::Obj(entries)) = doc.get("parts") else {
+        return Ok(out);
+    };
+    for (key, entry) in entries {
+        let Ok(part_id) = key.parse::<i64>() else {
+            continue;
+        };
+        let (Some(min), Some(max)) = (
+            entry.get("min").and_then(json_pair_f64),
+            entry.get("max").and_then(json_pair_f64),
+        ) else {
+            continue;
+        };
+        out.insert(part_id, MeshBounds { min, max });
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Framebuffer + blitter (softbuffer words are 0x00RRGGBB)
+// ---------------------------------------------------------------------------
+
+fn pack(r: u8, g: u8, b: u8) -> u32 {
+    ((r as u32) << 16) | ((g as u32) << 8) | b as u32
+}
+
+fn blend_over(dst: u32, src: [u8; 4]) -> u32 {
+    let a = src[3] as u32;
+    if a == 0 {
+        return dst;
+    }
+    if a == 255 {
+        return pack(src[0], src[1], src[2]);
+    }
+    let inv = 255 - a;
+    let r = ((src[0] as u32 * a + ((dst >> 16) & 0xff) * inv) / 255) as u8;
+    let g = ((src[1] as u32 * a + ((dst >> 8) & 0xff) * inv) / 255) as u8;
+    let b = ((src[2] as u32 * a + (dst & 0xff) * inv) / 255) as u8;
+    pack(r, g, b)
+}
+
+struct Fb {
+    w: u32,
+    h: u32,
+    buf: Vec<u32>,
+}
+
+impl Fb {
+    fn new(w: u32, h: u32) -> Fb {
+        Fb {
+            w,
+            h,
+            buf: vec![0; (w * h) as usize],
+        }
+    }
+
+    fn fill(&mut self, colour: u32) {
+        self.buf.fill(colour);
+    }
+
+    fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, colour: u32) {
+        let x0 = x.max(0);
+        let y0 = y.max(0);
+        let x1 = (x + w).min(self.w as i32);
+        let y1 = (y + h).min(self.h as i32);
+        for yy in y0..y1 {
+            let row = (yy as u32 * self.w) as usize;
+            for xx in x0..x1 {
+                self.buf[row + xx as usize] = colour;
+            }
+        }
+    }
+
+    /// Alpha-blended rect fill (for the dialogue box).
+    fn fill_rect_alpha(&mut self, x: i32, y: i32, w: i32, h: i32, rgb: [u8; 3], alpha: u8) {
+        let x0 = x.max(0);
+        let y0 = y.max(0);
+        let x1 = (x + w).min(self.w as i32);
+        let y1 = (y + h).min(self.h as i32);
+        let src = [rgb[0], rgb[1], rgb[2], alpha];
+        for yy in y0..y1 {
+            let row = (yy as u32 * self.w) as usize;
+            for xx in x0..x1 {
+                let i = row + xx as usize;
+                self.buf[i] = blend_over(self.buf[i], src);
+            }
+        }
+    }
+
+    fn set(&mut self, x: i32, y: i32, src: [u8; 4]) {
+        if x < 0 || y < 0 || x >= self.w as i32 || y >= self.h as i32 {
+            return;
+        }
+        let i = (y as u32 * self.w + x as u32) as usize;
+        self.buf[i] = blend_over(self.buf[i], src);
+    }
+
+    /// Blit a source rect of `tex` into a destination rect,
+    /// nearest-neighbour (the stills' cover-fit scaler and the
+    /// non-rotated part path).
+    fn blit(&mut self, tex: &Texture, src: (f64, f64, f64, f64), dst: (f64, f64, f64, f64)) {
+        let (sx0, sy0, sw, sh) = src;
+        let (dx0, dy0, dw, dh) = dst;
+        if dw <= 0.0 || dh <= 0.0 || sw <= 0.0 || sh <= 0.0 {
+            return;
+        }
+        let x_start = dx0.floor().max(0.0) as i32;
+        let y_start = dy0.floor().max(0.0) as i32;
+        let x_end = (dx0 + dw).ceil().min(self.w as f64) as i32;
+        let y_end = (dy0 + dh).ceil().min(self.h as f64) as i32;
+        for y in y_start..y_end {
+            let v = (y as f64 + 0.5 - dy0) / dh;
+            let ty = sy0 + v * sh;
+            for x in x_start..x_end {
+                let u = (x as f64 + 0.5 - dx0) / dw;
+                let tx = sx0 + u * sw;
+                if let Some(px) = tex.sample(tx.floor() as i32, ty.floor() as i32) {
+                    self.set(x, y, px);
+                }
+            }
+        }
+    }
+}
+
+/// The cover-fit source/dest pair: scale the texture to cover
+/// the window, cropping the overflow (CameraCoverFit).
+/// An (x, y, w, h) rectangle in pixels.
+type Rect = (f64, f64, f64, f64);
+
+fn cover_fit(tex_w: u32, tex_h: u32, win_w: u32, win_h: u32) -> (Rect, Rect) {
+    let scale = (win_w as f64 / tex_w as f64).max(win_h as f64 / tex_h as f64);
+    let sw = win_w as f64 / scale;
+    let sh = win_h as f64 / scale;
+    let sx = (tex_w as f64 - sw) / 2.0;
+    let sy = (tex_h as f64 - sh) / 2.0;
+    ((sx, sy, sw, sh), (0.0, 0.0, win_w as f64, win_h as f64))
+}
+
+// ---------------------------------------------------------------------------
+// Text (ab_glyph over a system font)
+// ---------------------------------------------------------------------------
+
+struct Text {
+    font: FontRef<'static>,
+}
+
+impl Text {
+    /// Load the first available font of the named chain:
+    /// IBM Plex Sans JP, Droid Sans Japanese, Droid Sans
+    /// Fallback, DejaVu Sans. Returns the path used so the
+    /// startup line can name it.
+    fn load() -> Option<(Text, &'static str)> {
+        const CANDIDATES: [&str; 4] = [
+            "/usr/share/fonts/TTF/IBMPlexSansJP-Regular.ttf",
+            "/usr/share/fonts/droid/DroidSansJapanese.ttf",
+            "/usr/share/fonts/droid/DroidSansFallbackFull.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        ];
+        for path in CANDIDATES {
+            if let Ok(bytes) = std::fs::read(path) {
+                let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+                if let Ok(font) = FontRef::try_from_slice(leaked) {
+                    return Some((Text { font }, path));
+                }
+            }
+        }
+        None
+    }
+
+    fn advance(&self, c: char, scale: PxScale) -> f32 {
+        use ab_glyph::ScaleFont;
+        let id = self.font.glyph_id(c);
+        self.font.as_scaled(scale).h_advance(id)
+    }
+
+    /// Draw one line of text at (x, baseline_y); returns the
+    /// advance width drawn.
+    fn draw_line(
+        &self,
+        fb: &mut Fb,
+        text: &str,
+        x: f32,
+        baseline_y: f32,
+        size: f32,
+        colour: [u8; 3],
+    ) -> f32 {
+        let scale = PxScale::from(size);
+        let mut cursor = x;
+        for c in text.chars() {
+            let id = self.font.glyph_id(c);
+            let glyph: Glyph = Glyph {
+                id,
+                scale,
+                position: point(cursor, baseline_y),
+            };
+            if let Some(outlined) = self.font.outline_glyph(glyph) {
+                let bounds = outlined.px_bounds();
+                outlined.draw(|gx, gy, coverage| {
+                    let px = bounds.min.x as i32 + gx as i32;
+                    let py = bounds.min.y as i32 + gy as i32;
+                    let a = (coverage.clamp(0.0, 1.0) * 255.0) as u8;
+                    fb.set(px, py, [colour[0], colour[1], colour[2], a]);
+                });
+            }
+            cursor += self.advance(c, scale);
+        }
+        cursor - x
+    }
+
+    /// Greedy char wrap to `max_width` px (Japanese text has
+    /// no spaces to break on; the source wraps per character
+    /// too). Bounded: at most `max_lines` lines, the last one
+    /// truncated with an ellipsis marker when text remains.
+    fn wrap(&self, text: &str, size: f32, max_width: f32, max_lines: usize) -> Vec<String> {
+        let scale = PxScale::from(size);
+        let mut lines: Vec<String> = Vec::new();
+        let mut current = String::new();
+        let mut width = 0.0f32;
+        for c in text.chars() {
+            let adv = self.advance(c, scale);
+            if width + adv > max_width && !current.is_empty() {
+                lines.push(std::mem::take(&mut current));
+                width = 0.0;
+                if lines.len() >= max_lines {
+                    break;
+                }
+            }
+            current.push(c);
+            width += adv;
+        }
+        if !current.is_empty() && lines.len() < max_lines {
+            lines.push(current);
+        }
+        if lines.len() == max_lines {
+            let consumed: usize = lines.iter().map(|l| l.chars().count()).sum();
+            if consumed < text.chars().count() {
+                if let Some(last) = lines.last_mut() {
+                    last.push('…');
+                }
+            }
+        }
+        lines
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sex-room view fitting + part drawing
+// ---------------------------------------------------------------------------
+
+/// The fitted view for the sex-room composition: world px
+/// (frozen pos quanta read as texture px, +y up) -> screen px.
+#[derive(Clone, Copy)]
+struct View {
+    cx: f64,
+    cy: f64,
+    scale: f64,
+    rect_cx: f64,
+    rect_cy: f64,
+}
+
+impl View {
+    fn to_screen(self, wx: f64, wy: f64) -> (f64, f64) {
+        (
+            self.rect_cx + (wx - self.cx) * self.scale,
+            self.rect_cy - (wy - self.cy) * self.scale,
+        )
+    }
+    fn to_world(self, sx: f64, sy: f64) -> (f64, f64) {
+        (
+            self.cx + (sx - self.rect_cx) / self.scale,
+            self.cy - (sy - self.rect_cy) / self.scale,
+        )
+    }
+}
+
+/// A part's window size in texture px, from its binding.
+fn window_px(binding: &PartBinding, tex: &Texture) -> (f64, f64) {
+    (
+        (binding.u[1] - binding.u[0]).abs() * tex.w as f64,
+        (binding.v[1] - binding.v[0]).abs() * tex.h as f64,
+    )
+}
+
+/// Fit a view over the composed parts' AABB into the stage
+/// rect (the window minus HUD top and dialogue bottom).
+/// Parts with a zero or absurd composed scale do not vote
+/// (a hidden part must not shrink the stage; the Back part's
+/// outlier scale must not blow it up).
+fn fit_view(
+    parts: &std::collections::BTreeMap<i64, ComposedPart>,
+    bindings: &HashMap<i64, PartBinding>,
+    bounds: &HashMap<i64, MeshBounds>,
+    store: &mut TextureStore,
+    _pose: &Pose,
+) -> View {
+    let bounds_mode = !bounds.is_empty();
+    let (mut minx, mut miny, mut maxx, mut maxy) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    let mut any = false;
+    for (part_id, composed) in parts {
+        let Some(binding) = bindings.get(part_id) else {
+            continue;
+        };
+        let Some(tex) = store.get(&binding.texture) else {
+            continue;
+        };
+        let scx = composed.scale_milli_pct[0] as f64 / 100_000.0;
+        let scy = composed.scale_milli_pct[1] as f64 / 100_000.0;
+        if scx.abs() < 0.01 || scy.abs() < 0.01 || scx.abs() > 8.0 || scy.abs() > 8.0 {
+            continue;
+        }
+        let px = composed.pos_milli[0] as f64 / 1000.0;
+        let py = composed.pos_milli[1] as f64 / 1000.0;
+        if bounds_mode {
+            // World space is the mesh's own: the part's
+            // stage footprint is its vertex AABB carried by
+            // the composed TRS (position + Z rotation +
+            // scale). Vote with the four transformed
+            // corners.
+            let Some(b) = bounds.get(part_id) else {
+                continue;
+            };
+            let theta = composed.euler_millirad[2] as f64 / 1000.0;
+            let (cos, sin) = (theta.cos(), theta.sin());
+            for (lx, ly) in [
+                (b.min[0], b.min[1]),
+                (b.max[0], b.min[1]),
+                (b.min[0], b.max[1]),
+                (b.max[0], b.max[1]),
+            ] {
+                let wx = px + (lx * scx) * cos - (ly * scy) * sin;
+                let wy = py + (lx * scx) * sin + (ly * scy) * cos;
+                minx = minx.min(wx);
+                maxx = maxx.max(wx);
+                miny = miny.min(wy);
+                maxy = maxy.max(wy);
+            }
+        } else {
+            let (lw, lh) = window_px(binding, tex);
+            minx = minx.min(px - lw * scx.abs() / 2.0);
+            maxx = maxx.max(px + lw * scx.abs() / 2.0);
+            miny = miny.min(py - lh * scy.abs() / 2.0);
+            maxy = maxy.max(py + lh * scy.abs() / 2.0);
+        }
+        any = true;
+    }
+    if !any {
+        return View {
+            cx: 0.0,
+            cy: 0.0,
+            scale: 1.0,
+            rect_cx: CANVAS_W as f64 / 2.0,
+            rect_cy: (CANVAS_H - 200) as f64 / 2.0,
+        };
+    }
+    let rect_w = CANVAS_W as f64 - 60.0;
+    let rect_h = CANVAS_H as f64 - 260.0;
+    // The legacy world is texture px (a few hundred across);
+    // the bounds world is mesh units (about one across), so
+    // the fitted scale differs by orders of magnitude.
+    let cap = if bounds_mode { 8192.0 } else { 4.0 };
+    let scale = (rect_w / (maxx - minx).max(1.0))
+        .min(rect_h / (maxy - miny).max(1.0))
+        .min(cap);
+    View {
+        cx: (minx + maxx) / 2.0,
+        cy: (miny + maxy) / 2.0,
+        scale,
+        rect_cx: CANVAS_W as f64 / 2.0,
+        rect_cy: 40.0 + rect_h / 2.0,
+    }
+}
+
+/// Draw one composed part: an affine quad sampling its bound
+/// UV window, shifted by the composed UV cell in whole cell
+/// intervals (the S1 SetAdv2 semantics). Rotation is about
+/// the part centre plus its frozen pivot offset.
+/// Everything needed to draw one composed part.
+struct PartDraw<'a> {
+    tex: &'a Texture,
+    binding: &'a PartBinding,
+    bounds: Option<&'a MeshBounds>,
+    composed: &'a ComposedPart,
+    flip: bool,
+    cell_px: (f64, f64),
+}
+
+fn draw_part(fb: &mut Fb, part: &PartDraw<'_>, view: &View) {
+    let tex = part.tex;
+    let binding = part.binding;
+    let bounds = part.bounds;
+    let composed = part.composed;
+    let flip = part.flip;
+    let cell_px = part.cell_px;
+    let scx_raw = composed.scale_milli_pct[0] as f64 / 100_000.0;
+    let scy_raw = composed.scale_milli_pct[1] as f64 / 100_000.0;
+    if scx_raw == 0.0 || scy_raw == 0.0 {
+        return; // scale 0 is the source's hide state
+    }
+    let flip_x = flip ^ (scx_raw < 0.0);
+    let flip_y = scy_raw < 0.0;
+    // With mesh bounds the part's own scale is meaningful
+    // at any magnitude (the Back backdrop is authored at
+    // 900x over a sliver mesh); without them the legacy
+    // clamp keeps an outlier scale from filling the stage.
+    let clamp = if bounds.is_some() { 4096.0 } else { 8.0 };
+    let scx = scx_raw.abs().min(clamp);
+    let scy = scy_raw.abs().min(clamp);
+
+    // Source window in texture px (PNG rows run top-down;
+    // Unity v runs bottom-up).
+    let (lw, lh) = window_px(binding, tex);
+    let mut sx0 = binding.u[0].min(binding.u[1]) * tex.w as f64;
+    let mut sy0 = (1.0 - binding.v[0].max(binding.v[1])) * tex.h as f64;
+    if let Some((cell_x, cell_y)) = composed.uv_cell {
+        sx0 += cell_x as f64 * cell_px.0;
+        sy0 -= cell_y as f64 * cell_px.1;
+    }
+    // The part's local frame: with mesh bounds, the mesh's
+    // vertex AABB in world units (its corners carry the
+    // window's UVs); without, a window-sized quad centred
+    // on the part origin in texture px.
+    let (lox, loy, hix, hiy) = match bounds {
+        Some(b) => (b.min[0], b.min[1], b.max[0], b.max[1]),
+        None => (-lw / 2.0, -lh / 2.0, lw / 2.0, lh / 2.0),
+    };
+    let pos = (
+        composed.pos_milli[0] as f64 / 1000.0,
+        composed.pos_milli[1] as f64 / 1000.0,
+    );
+    let theta = composed.euler_millirad[2] as f64 / 1000.0;
+    let (cos, sin) = (theta.cos(), theta.sin());
+
+    // Screen AABB of the rotated quad.
+    let (mut bx0, mut by0, mut bx1, mut by1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for (lx, ly) in [(lox, loy), (hix, loy), (lox, hiy), (hix, hiy)] {
+        let wx = pos.0 + (lx * scx) * cos - (ly * scy) * sin;
+        let wy = pos.1 + (lx * scx) * sin + (ly * scy) * cos;
+        let (sx, sy) = view.to_screen(wx, wy);
+        bx0 = bx0.min(sx);
+        bx1 = bx1.max(sx);
+        by0 = by0.min(sy);
+        by1 = by1.max(sy);
+    }
+    let x_start = bx0.floor().max(0.0) as i32;
+    let y_start = by0.floor().max(0.0) as i32;
+    let x_end = bx1.ceil().min(fb.w as f64) as i32;
+    let y_end = by1.ceil().min(fb.h as f64) as i32;
+    let span_x = hix - lox;
+    let span_y = hiy - loy;
+    if span_x <= 0.0 || span_y <= 0.0 {
+        return;
+    }
+    for y in y_start..y_end {
+        for x in x_start..x_end {
+            let (wx, wy) = view.to_world(x as f64 + 0.5, y as f64 + 0.5);
+            let dx = wx - pos.0;
+            let dy = wy - pos.1;
+            // Undo rotation, then scale: local coordinates
+            // in the part's own frame.
+            let lx = (dx * cos + dy * sin) / scx;
+            let ly = (-dx * sin + dy * cos) / scy;
+            if lx < lox || lx > hix || ly < loy || ly > hiy {
+                continue;
+            }
+            let mut u_frac = (lx - lox) / span_x;
+            let mut v_frac = (ly - loy) / span_y;
+            if flip_x {
+                u_frac = 1.0 - u_frac;
+            }
+            if flip_y {
+                v_frac = 1.0 - v_frac;
+            }
+            // In both frames the local fractions are the
+            // window's UV fractions: the legacy quad is the
+            // window itself, and the mesh's UVs span exactly
+            // its window across its vertex AABB.
+            let tx = sx0 + u_frac * lw;
+            let ty = sy0 + (1.0 - v_frac) * lh;
+            if let Some(px) = tex.sample(tx.floor() as i32, ty.floor() as i32) {
+                fb.set(x, y, px);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The player: engine + input mapping + phase entry hooks
+// ---------------------------------------------------------------------------
+
+const MENU: [Phase; 5] = [
+    Phase::Adv,
+    Phase::Classroom,
+    Phase::FieldDungeon,
+    Phase::SexRoom,
+    Phase::Title,
+];
+
+fn phase_name(phase: Phase) -> &'static str {
+    match phase {
+        Phase::Title => "TITLE",
+        Phase::Home => "HOME",
+        Phase::FieldDungeon => "FIELD / DUNGEON",
+        Phase::Adv => "ADV",
+        Phase::Classroom => "CLASSROOM",
+        Phase::SexRoom => "SEX ROOM",
+    }
+}
+
+fn phase_colour(phase: Phase) -> u32 {
+    match phase {
+        Phase::Title => pack(16, 14, 28),
+        Phase::Home => pack(18, 28, 38),
+        Phase::FieldDungeon => pack(26, 22, 14),
+        Phase::Adv => pack(14, 18, 24),
+        Phase::Classroom => pack(16, 30, 26),
+        Phase::SexRoom => pack(30, 14, 24),
+    }
+}
+
+struct PosePack {
+    id: u32,
+    pose: Pose,
+    bindings: HashMap<i64, PartBinding>,
+    bounds: HashMap<i64, MeshBounds>,
+}
+
+struct Player {
+    engine: PresentationEngine,
+    profiles: Vec<CharacterProfile>,
+    poses: Vec<PosePack>,
+    home_sel: usize,
+    pose_idx: usize,
+    sex_started: bool,
+    boy_idx: usize,
+    track_idx: usize,
+    reaction_idx: usize,
+    view: Option<View>,
+    adv_still_started: bool,
+    /// Whether the most recently rendered frame carried a
+    /// dialogue line (the script-finished signal for the
+    /// confirm action; kept here so input handling never has
+    /// to call `frame()` itself — that call drains cues).
+    line_present: bool,
+    last_phase: Phase,
+    /// Last still name handed to the renderer (diagnostic log).
+    last_still: Option<String>,
+    /// Last composed-part count handed to the renderer.
+    last_parts_len: usize,
+    /// Part count the fitted view was computed from.
+    view_parts_len: usize,
+    ticks: u64,
+    status: String,
+}
+
+impl Player {
+    fn act(&mut self, step: Step) {
+        if let Err(e) = self.engine.apply(step) {
+            self.status = e;
+        }
+    }
+
+    fn on_enter(&mut self, phase: Phase) {
+        match phase {
+            Phase::FieldDungeon => {
+                let seed = (self.ticks as u32).wrapping_mul(2_654_435_761) | 1;
+                self.act(Step::GenerateDungeon { seed });
+                self.status = format!("floor generated (seed {seed:#x})");
+            }
+            Phase::Adv => {
+                if !self.adv_still_started {
+                    self.adv_still_started = true;
+                    self.act(Step::PlayStill {
+                        family: StillFamily::Timed(2),
+                        sequence: parse_fadv_sequence("1|2|2|2|ONCE"),
+                    });
+                    self.act(Step::PlayVoiceSe(100));
+                }
+            }
+            Phase::SexRoom if !self.sex_started => {
+                self.start_sex_room();
+            }
+            _ => {}
+        }
+    }
+
+    fn start_sex_room(&mut self) {
+        let (pose, character, label) = {
+            let pack = &self.poses[self.pose_idx];
+            (
+                pack.pose.clone(),
+                self.profiles[1].clone(),
+                pack_id_label(pack),
+            )
+        };
+        self.act(Step::StartSexRoom {
+            pose: Box::new(pose),
+            character,
+        });
+        let (first_track, first_boy) = {
+            let pack = &self.poses[self.pose_idx];
+            (
+                pack.pose.event_tracks.first().map(|t| t.label.clone()),
+                pack.pose
+                    .clips
+                    .iter()
+                    .find(|c| c.clock.kind == torogao_maji_iki_core::part_rig::ClockKind::BoyLoop)
+                    .map(|c| c.name.clone()),
+            )
+        };
+        if let Some(label) = first_track {
+            self.track_idx = 0;
+            self.act(Step::SelectEventTrack(label));
+        }
+        if let Some(name) = first_boy {
+            self.boy_idx = 0;
+            self.act(Step::SelectBoyClip(name));
+        }
+        self.sex_started = true;
+        self.view = None;
+        self.view_parts_len = 0;
+        self.status = format!("sex-room session: pose {label}");
+    }
+
+    /// One logic tick (30 Hz) + phase-entry hooks.
+    fn tick(&mut self) {
+        self.ticks += 1;
+        self.act(Step::Tick(1));
+        let now = self.engine.current_phase();
+        if now != self.last_phase {
+            self.last_phase = now;
+            self.on_enter(now);
+        }
+    }
+
+    /// The confirm action (Enter / Space / click).
+    fn confirm(&mut self) {
+        match self.engine.current_phase() {
+            Phase::Title => self.act(Step::EnterPhase(Phase::Home)),
+            Phase::Home => {
+                let to = MENU[self.home_sel];
+                self.act(Step::EnterPhase(to));
+            }
+            Phase::FieldDungeon => self.act(Step::EnterPhase(Phase::Adv)),
+            Phase::Adv => {
+                if !self.line_present {
+                    self.act(Step::EnterPhase(Phase::Classroom));
+                } else {
+                    self.act(Step::AdvanceLine);
+                }
+            }
+            Phase::Classroom => {
+                if !self.line_present {
+                    self.act(Step::EnterPhase(Phase::SexRoom));
+                } else {
+                    self.act(Step::AdvanceLine);
+                }
+            }
+            Phase::SexRoom => self.act(Step::EnterPhase(Phase::Home)),
+        }
+    }
+
+    fn back(&mut self) {
+        let now = self.engine.current_phase();
+        if now != Phase::Title && now != Phase::Home {
+            self.act(Step::EnterPhase(Phase::Home));
+        }
+    }
+
+    fn sex_key(&mut self, key: KeyCode) {
+        if self.engine.current_phase() != Phase::SexRoom || !self.sex_started {
+            return;
+        }
+        // Snapshot the pose's selectable names first, so no
+        // borrow of the pose is alive across `act`.
+        let (boys, tracks, reactions) = {
+            let pack = &self.poses[self.pose_idx];
+            (
+                pack.pose
+                    .clips
+                    .iter()
+                    .filter(|c| c.clock.kind == torogao_maji_iki_core::part_rig::ClockKind::BoyLoop)
+                    .map(|c| c.name.clone())
+                    .collect::<Vec<String>>(),
+                pack.pose
+                    .event_tracks
+                    .iter()
+                    .map(|t| t.label.clone())
+                    .collect::<Vec<String>>(),
+                pack.pose
+                    .reactions
+                    .iter()
+                    .map(|(trigger, _)| trigger.clone())
+                    .collect::<Vec<String>>(),
+            )
+        };
+        match key {
+            KeyCode::KeyB => {
+                if !boys.is_empty() {
+                    self.boy_idx = (self.boy_idx + 1) % boys.len();
+                    let name = boys[self.boy_idx].clone();
+                    self.status = format!("boy clip: {name}");
+                    self.act(Step::SelectBoyClip(name));
+                }
+            }
+            KeyCode::KeyE => {
+                if !tracks.is_empty() {
+                    self.track_idx = (self.track_idx + 1) % tracks.len();
+                    let label = tracks[self.track_idx].clone();
+                    self.status = format!("event track: {label}");
+                    self.act(Step::SelectEventTrack(label));
+                }
+            }
+            KeyCode::KeyR => {
+                if !reactions.is_empty() {
+                    self.reaction_idx = (self.reaction_idx + 1) % reactions.len();
+                    let trigger = reactions[self.reaction_idx].clone();
+                    self.status = format!("reaction: {trigger}");
+                    self.act(Step::TriggerReaction(trigger));
+                }
+            }
+            KeyCode::KeyP => {
+                self.pose_idx = (self.pose_idx + 1) % self.poses.len();
+                self.sex_started = false;
+                self.start_sex_room();
+            }
+            _ => {}
+        }
+    }
+}
+
+fn pack_id_label(pack: &PosePack) -> String {
+    format!("{} ({})", pack.id, pack.pose.name)
+}
+
+// ---------------------------------------------------------------------------
+// Rendering (one frame() drain per redraw; cues logged)
+// ---------------------------------------------------------------------------
+
+fn measure(text: &Text, s: &str, size: f32) -> f32 {
+    let scale = PxScale::from(size);
+    s.chars().map(|c| text.advance(c, scale)).sum()
+}
+
+fn draw_centered(text: &Text, fb: &mut Fb, s: &str, y: f32, size: f32, colour: [u8; 3]) {
+    let w = measure(text, s, size);
+    text.draw_line(fb, s, (CANVAS_W as f32 - w) / 2.0, y, size, colour);
+}
+
+fn render(player: &mut Player, store: &mut TextureStore, text: Option<&Text>, fb: &mut Fb) {
+    let frame = player.engine.frame();
+    for cue in &frame.audio_cues {
+        println!("maji-iki-play: cue {cue:?}");
+    }
+    // Presentation diagnostics: name the still whenever it
+    // changes, and the composed-part count when it changes,
+    // so a session log shows what the renderer was handed.
+    // With MAJI_IKI_DEBUG_PARTS set, also dump the still's
+    // resolution result and every composed part's transform
+    // + binding, for composition debugging.
+    let debug = std::env::var_os("MAJI_IKI_DEBUG_PARTS").is_some();
+    if frame.still_texture != player.last_still {
+        println!("maji-iki-play: still {:?}", frame.still_texture);
+        if debug {
+            if let Some(name) = &frame.still_texture {
+                match store.get(name) {
+                    Some(tex) => println!("maji-iki-play:   -> resolved {}x{}", tex.w, tex.h),
+                    None => println!("maji-iki-play:   -> UNRESOLVED"),
+                }
+            }
+        }
+        player.last_still = frame.still_texture.clone();
+    }
+    let parts_len = frame.parts.as_ref().map_or(0, |p| p.len());
+    if parts_len != player.last_parts_len {
+        println!("maji-iki-play: composed parts {parts_len}");
+        player.last_parts_len = parts_len;
+        if debug {
+            if let Some(parts) = &frame.parts {
+                let pack = &player.poses[player.pose_idx];
+                for (part_id, composed) in parts {
+                    let binding = pack.bindings.get(part_id);
+                    let tex_desc = match binding {
+                        Some(b) => match store.get(&b.texture) {
+                            Some(t) => format!("{} {}x{}", b.texture, t.w, t.h),
+                            None => format!("{} UNRESOLVED", b.texture),
+                        },
+                        None => "NO-BINDING".to_string(),
+                    };
+                    println!(
+                        "maji-iki-play:   part {part_id} pos_milli={:?} scale_milli_pct={:?} cell={:?} tex={tex_desc}",
+                        composed.pos_milli, composed.scale_milli_pct, composed.uv_cell
+                    );
+                }
+            }
+        }
+    }
+    player.line_present = frame.line.is_some();
+    let phase = frame.phase;
+    fb.fill(phase_colour(phase));
+
+    // Stills backdrop (cover-fit).
+    if let Some(name) = &frame.still_texture {
+        if let Some(tex) = store.get(name) {
+            let (src, dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
+            fb.blit(tex, src, dst);
+        }
+    }
+
+    // Sex-room composed parts.
+    if phase == Phase::SexRoom {
+        if let Some(parts) = &frame.parts {
+            // The composed set grows as the session starts
+            // (the first frame carries a subset); refit the
+            // view whenever the part count changes so the fit
+            // is taken from the full figure, not the subset
+            // that happened to be composed first.
+            if parts.len() != player.view_parts_len {
+                player.view = None;
+                player.view_parts_len = parts.len();
+            }
+            if player.view.is_none() {
+                let fitted = {
+                    let pack = &player.poses[player.pose_idx];
+                    fit_view(parts, &pack.bindings, &pack.bounds, store, &pack.pose)
+                };
+                player.view = Some(fitted);
+            }
+            let pack = &player.poses[player.pose_idx];
+            let view = player.view.expect("view fitted above");
+            let mut ordered: Vec<&torogao_maji_iki_core::part_rig::SheetPart> =
+                pack.pose.sheet.parts.iter().collect();
+            ordered.sort_by_key(|p| p.draw_order);
+            for sheet_part in ordered {
+                let Some(composed) = parts.get(&sheet_part.part_id) else {
+                    continue;
+                };
+                if composed.scale_milli_pct[0] == 0 || composed.scale_milli_pct[1] == 0 {
+                    continue;
+                }
+                let binding = pack.bindings.get(&sheet_part.part_id);
+                let tex = binding.and_then(|b| store.get(&b.texture));
+                match (binding, tex) {
+                    (Some(binding), Some(tex)) => {
+                        let cell_px = (
+                            pack.pose.sheet.cell_size.0 as f64 * tex.w as f64
+                                / pack.pose.sheet.texture_size.0 as f64,
+                            pack.pose.sheet.cell_size.1 as f64 * tex.h as f64
+                                / pack.pose.sheet.texture_size.1 as f64,
+                        );
+                        draw_part(
+                            fb,
+                            &PartDraw {
+                                tex,
+                                binding,
+                                bounds: pack.bounds.get(&sheet_part.part_id),
+                                composed,
+                                flip: sheet_part.flip_of.is_some(),
+                                cell_px,
+                            },
+                            &view,
+                        );
+                    }
+                    _ => {
+                        // Placeholder mode: a named-colour box
+                        // at the part's stage position, so a
+                        // missing texture set never reads as a
+                        // missing part.
+                        let (sx, sy) = view.to_screen(
+                            composed.pos_milli[0] as f64 / 1000.0,
+                            composed.pos_milli[1] as f64 / 1000.0,
+                        );
+                        let s = (24.0 * view.scale).max(8.0) as i32;
+                        let hash = sheet_part.name.bytes().fold(0u8, |a, b| a ^ b);
+                        fb.fill_rect_alpha(
+                            sx as i32 - s / 2,
+                            sy as i32 - s / 2,
+                            s,
+                            s,
+                            [80 + hash % 120, 90, 140],
+                            150,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    let Some(text) = text else {
+        return;
+    };
+    let ink = [238, 236, 228];
+    let accent = [255, 212, 121];
+    let muted = [154, 163, 178];
+
+    // HUD.
+    text.draw_line(
+        fb,
+        &format!("MAJI_IKI — {}", phase_name(phase)),
+        24.0,
+        34.0,
+        20.0,
+        ink,
+    );
+    let done = player.engine.completed_phases().len();
+    let progress = format!("phases complete: {done}/6");
+    let pw = measure(text, &progress, 16.0);
+    text.draw_line(
+        fb,
+        &progress,
+        CANVAS_W as f32 - 24.0 - pw,
+        32.0,
+        16.0,
+        muted,
+    );
+
+    match phase {
+        Phase::Title => {
+            draw_centered(text, fb, "Maji_Iki", 300.0, 76.0, ink);
+            draw_centered(
+                text,
+                fb,
+                "clean-room build · native Linux player",
+                348.0,
+                22.0,
+                muted,
+            );
+        }
+        Phase::Home => {
+            text.draw_line(fb, "Where to?", 90.0, 130.0, 28.0, ink);
+            for (i, dest) in MENU.iter().enumerate() {
+                let y = 190.0 + i as f32 * 44.0;
+                let marker = if i == player.home_sel { ">" } else { " " };
+                let colour = if i == player.home_sel { accent } else { ink };
+                text.draw_line(
+                    fb,
+                    &format!("{marker} {}. {}", i + 1, phase_name(*dest)),
+                    110.0,
+                    y,
+                    26.0,
+                    colour,
+                );
+            }
+        }
+        Phase::FieldDungeon => {
+            draw_centered(text, fb, "A dungeon floor stretches out.", 300.0, 28.0, ink);
+        }
+        Phase::SexRoom => {
+            if let Some(session) = player.engine.sex_room() {
+                let pack = &player.poses[player.pose_idx];
+                let info = format!(
+                    "pose {} · reactions complete: {}",
+                    pack.pose.name,
+                    session.completed_reactions()
+                );
+                text.draw_line(fb, &info, 24.0, 62.0, 16.0, muted);
+            }
+        }
+        _ => {}
+    }
+
+    // Dialogue balloon (the Fukidashi layer).
+    if frame.line.is_some() || phase == Phase::Adv || phase == Phase::Classroom {
+        let box_y = CANVAS_H as i32 - 196;
+        fb.fill_rect_alpha(36, box_y, CANVAS_W as i32 - 72, 156, [6, 6, 12], 205);
+        fb.fill_rect(36, box_y, CANVAS_W as i32 - 72, 2, pack(107, 111, 138));
+        if let Some(line) = &frame.line {
+            let speaker = frame
+                .balloon_speaker
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&line.speaker);
+            if !speaker.is_empty() {
+                text.draw_line(fb, speaker, 60.0, box_y as f32 + 36.0, 20.0, accent);
+            }
+            let lines = text.wrap(&line.text, 24.0, CANVAS_W as f32 - 168.0, 3);
+            for (i, l) in lines.iter().enumerate() {
+                text.draw_line(
+                    fb,
+                    l,
+                    60.0,
+                    box_y as f32 + 76.0 + i as f32 * 36.0,
+                    24.0,
+                    ink,
+                );
+            }
+        } else {
+            text.draw_line(fb, "— end —", 60.0, box_y as f32 + 76.0, 22.0, muted);
+        }
+    }
+
+    // Status + hints.
+    if !player.status.is_empty() {
+        text.draw_line(
+            fb,
+            &player.status,
+            24.0,
+            CANVAS_H as f32 - 44.0,
+            16.0,
+            accent,
+        );
+    }
+    let hint = match phase {
+        Phase::Title => "Enter / click: start · Esc: quit",
+        Phase::Home => "Up/Down + Enter, or 1-5: choose · Esc: quit",
+        Phase::FieldDungeon => "Enter: to ADV · Backspace: home",
+        Phase::Adv | Phase::Classroom => "Enter / click: next line · Backspace: home",
+        Phase::SexRoom => "B: boy clip · E: event track · R: reaction · P: pose · Enter: home",
+    };
+    text.draw_line(fb, hint, 24.0, CANVAS_H as f32 - 16.0, 16.0, muted);
+}
+
+// ---------------------------------------------------------------------------
+// winit application
+// ---------------------------------------------------------------------------
+
+struct App {
+    player: Player,
+    store: TextureStore,
+    text: Option<Text>,
+    window: Option<Rc<Window>>,
+    context: Option<softbuffer::Context<Rc<Window>>>,
+    surface: Option<softbuffer::Surface<Rc<Window>, Rc<Window>>>,
+    fb: Fb,
+    last_tick: Instant,
+}
+
+impl App {
+    fn handle_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
+        match code {
+            KeyCode::Escape | KeyCode::KeyQ => event_loop.exit(),
+            KeyCode::Enter | KeyCode::Space => self.player.confirm(),
+            KeyCode::Backspace => self.player.back(),
+            KeyCode::ArrowUp | KeyCode::KeyW => {
+                self.player.home_sel = (self.player.home_sel + MENU.len() - 1) % MENU.len();
+            }
+            KeyCode::ArrowDown | KeyCode::KeyS => {
+                self.player.home_sel = (self.player.home_sel + 1) % MENU.len();
+            }
+            KeyCode::Digit1
+            | KeyCode::Digit2
+            | KeyCode::Digit3
+            | KeyCode::Digit4
+            | KeyCode::Digit5 => {
+                if self.player.engine.current_phase() == Phase::Home {
+                    let idx = match code {
+                        KeyCode::Digit1 => 0,
+                        KeyCode::Digit2 => 1,
+                        KeyCode::Digit3 => 2,
+                        KeyCode::Digit4 => 3,
+                        _ => 4,
+                    };
+                    self.player.home_sel = idx;
+                    self.player.confirm();
+                }
+            }
+            KeyCode::KeyB | KeyCode::KeyE | KeyCode::KeyR | KeyCode::KeyP => {
+                self.player.sex_key(code);
+            }
+            _ => {}
+        }
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        event_loop.set_control_flow(ControlFlow::Poll);
+        let attrs = WindowAttributes::default()
+            .with_title("Maji_Iki")
+            .with_inner_size(winit::dpi::LogicalSize::new(
+                CANVAS_W as f64,
+                CANVAS_H as f64,
+            ));
+        let window = Rc::new(
+            event_loop
+                .create_window(attrs)
+                .expect("maji-iki-play: window creates"),
+        );
+        let context = softbuffer::Context::new(window.clone()).expect("softbuffer context");
+        let surface =
+            softbuffer::Surface::new(&context, window.clone()).expect("softbuffer surface");
+        self.context = Some(context);
+        self.surface = Some(surface);
+        self.window = Some(window);
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::KeyboardInput {
+                event:
+                    winit::event::KeyEvent {
+                        physical_key: PhysicalKey::Code(code),
+                        state: ElementState::Pressed,
+                        ..
+                    },
+                ..
+            } => self.handle_key(event_loop, code),
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => {
+                self.player.confirm();
+                if let Some(window) = &self.window {
+                    window.request_redraw();
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                let (Some(window), Some(surface)) = (&self.window, &mut self.surface) else {
+                    return;
+                };
+                let size = window.inner_size();
+                let (Some(width), Some(height)) = (
+                    std::num::NonZeroU32::new(size.width.max(1)),
+                    std::num::NonZeroU32::new(size.height.max(1)),
+                ) else {
+                    return;
+                };
+                if surface.resize(width, height).is_err() {
+                    return;
+                }
+                render(
+                    &mut self.player,
+                    &mut self.store,
+                    self.text.as_ref(),
+                    &mut self.fb,
+                );
+                if let Ok(mut buffer) = surface.buffer_mut() {
+                    // Scale the fixed 1280x720 canvas onto the
+                    // window (nearest neighbour).
+                    let (dw, dh) = (width.get(), height.get());
+                    for y in 0..dh {
+                        let sy = (y as u64 * CANVAS_H as u64 / dh as u64) as u32;
+                        for x in 0..dw {
+                            let sx = (x as u64 * CANVAS_W as u64 / dw as u64) as u32;
+                            buffer[(y * dw + x) as usize] =
+                                self.fb.buf[(sy * CANVAS_W + sx) as usize];
+                        }
+                    }
+                    let _ = buffer.present();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if self.last_tick.elapsed() >= TICK {
+            self.last_tick = Instant::now();
+            self.player.tick();
+            if let Some(window) = &self.window {
+                window.request_redraw();
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Startup
+// ---------------------------------------------------------------------------
+
+fn env_dir(name: &str) -> Result<PathBuf, String> {
+    std::env::var(name)
+        .map(PathBuf::from)
+        .map_err(|_| format!("{name} is unset (the data dir of record is required)"))
+}
+
+fn load_pose_pack(s1_dir: &Path, bounds_dir: &Path, id: u32) -> Result<PosePack, String> {
+    let pose_text = std::fs::read_to_string(s1_dir.join(format!("pose-{id}.json")))
+        .map_err(|e| format!("read pose {id}: {e}"))?;
+    let reactions_text = std::fs::read_to_string(s1_dir.join(format!("reactions-{id}.json")))
+        .map_err(|e| format!("read reactions {id}: {e}"))?;
+    let pose = Pose::from_json(&pose_text, Some(&reactions_text))?;
+    let bindings = parse_bindings(&pose_text)?;
+    // Optional sidecar: per-part mesh vertex bounds from the
+    // mesh extraction. Absent is fine (the renderer falls
+    // back to window-sized quads); present-but-unparseable
+    // is an error, never a silent degrade.
+    let bounds =
+        match std::fs::read_to_string(bounds_dir.join(format!("pose-{id}-mesh-bounds.json"))) {
+            Ok(text) => parse_mesh_bounds(&text)
+                .map_err(|e| format!("parse mesh bounds for pose {id}: {e}"))?,
+            Err(_) => HashMap::new(),
+        };
+    if !bounds.is_empty() {
+        println!(
+            "maji-iki-play: pose {id}: {} mesh-bounds entries",
+            bounds.len()
+        );
+    }
+    Ok(PosePack {
+        id,
+        pose,
+        bindings,
+        bounds,
+    })
+}
+
+fn run() -> Result<(), String> {
+    let csv_dir = env_dir("MAJI_IKI_CSV_DIR")?;
+    let s1_dir = env_dir("MAJI_IKI_S1_DIR")?;
+    let tex_dir = std::env::var("MAJI_IKI_TEX_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(DEFAULT_TEX_DIR));
+    let lang = match std::env::var("MAJI_IKI_LANG").as_deref() {
+        Ok("ja") => Lang::Ja,
+        Ok("zh") => Lang::Zh,
+        Ok("en") | Err(_) => Lang::En,
+        Ok(other) => return Err(format!("MAJI_IKI_LANG={other}: expected en|ja|zh")),
+    };
+
+    let tables: Tables = load_tables(&csv_dir).map_err(|e| format!("load tables: {e:?}"))?;
+    if tables.adv.is_empty() || tables.sadv.is_empty() {
+        return Err("tables carry no ADV/SADV rows".to_string());
+    }
+    let adv_lines = adv_scene(&tables, lang, &tables.adv[0].id.clone());
+    let class_lines = sadv_scene(&tables, lang, &tables.sadv[0].id.clone());
+    if adv_lines.is_empty() || class_lines.is_empty() {
+        return Err("ADV/classroom scripts are empty in the chosen language".to_string());
+    }
+    let profiles = bind_characters(&tables).map_err(|e| format!("bind characters: {e}"))?;
+    if profiles.len() < 2 {
+        return Err("fewer than two character profiles bound".to_string());
+    }
+    // The mesh-bounds sidecars live OUTSIDE the S1 dir:
+    // the core's prove gate censuses that dir as a frozen
+    // asset registry, so a new file in it fails the census.
+    // MAJI_IKI_BOUNDS_DIR names the sidecar home; the
+    // default is the `mesh-bounds` sibling of the S1 dir.
+    let bounds_dir = std::env::var("MAJI_IKI_BOUNDS_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| s1_dir.join("..").join("mesh-bounds"));
+    let mut poses = Vec::new();
+    for id in POSE_IDS {
+        poses.push(load_pose_pack(&s1_dir, &bounds_dir, id)?);
+    }
+    let store = TextureStore::load(&tex_dir);
+    let (text, font_name) = match Text::load() {
+        Some((t, path)) => (Some(t), path),
+        None => (None, "none (text layer off)"),
+    };
+    println!(
+        "maji-iki-play: csv={} s1={} tex={} ({} textures, {} stem collisions) lang={lang:?} font={font_name}",
+        csv_dir.display(),
+        s1_dir.display(),
+        tex_dir.display(),
+        store.len(),
+        store.collisions,
+    );
+
+    let mut player = Player {
+        engine: PresentationEngine::new(adv_lines, class_lines),
+        profiles,
+        poses,
+        home_sel: 0,
+        pose_idx: 0,
+        sex_started: false,
+        boy_idx: 0,
+        track_idx: 0,
+        reaction_idx: 0,
+        view: None,
+        adv_still_started: false,
+        line_present: false,
+        last_phase: Phase::Title,
+        last_still: None,
+        last_parts_len: 0,
+        view_parts_len: 0,
+        ticks: 0,
+        status: String::new(),
+    };
+    player.act(Step::PlayBgm("00074".to_string()));
+
+    let event_loop = EventLoop::new().map_err(|e| format!("event loop: {e}"))?;
+    let mut app = App {
+        player,
+        store,
+        text,
+        window: None,
+        context: None,
+        surface: None,
+        fb: Fb::new(CANVAS_W, CANVAS_H),
+        last_tick: Instant::now(),
+    };
+    event_loop
+        .run_app(&mut app)
+        .map_err(|e| format!("event loop run: {e}"))?;
+    Ok(())
+}
+
+fn main() {
+    match run() {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("maji-iki-play: {e}");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cover_fit_covers_and_crops() {
+        // A square texture into a wide window crops top/bottom.
+        let (src, dst) = cover_fit(100, 100, 1280, 720);
+        assert_eq!(dst, (0.0, 0.0, 1280.0, 720.0));
+        assert!((src.2 - 100.0).abs() < 0.01, "full width used: {src:?}");
+        assert!(src.3 < 100.0, "height cropped: {src:?}");
+    }
+
+    #[test]
+    fn bindings_parse_windows_and_skip_the_meshless_part() {
+        let doc = r#"{
+          "format": "sprite-part/1", "kind": "pose",
+          "part_bindings": { "parts": [
+            { "part_id": 2, "name": "Face",
+              "mesh": { "uv_window": { "u": [0.25, 0.5], "v": [0.75, 1.0] } },
+              "texture": { "name": "EroSurv07_1" } },
+            { "part_id": 0, "name": "offset-pseudo-part" }
+          ] }
+        }"#;
+        let bindings = parse_bindings(doc).unwrap();
+        assert_eq!(bindings.len(), 1);
+        let face = &bindings[&2];
+        assert_eq!(face.u, [0.25, 0.5]);
+        assert_eq!(face.v, [0.75, 1.0]);
+        assert_eq!(face.texture, "EroSurv07_1");
+    }
+
+    #[test]
+    fn texture_resolution_prefers_exact_then_unique_suffixed() {
+        let mut store = TextureStore {
+            map: HashMap::new(),
+            collisions: 0,
+        };
+        let slot = |path: &str, px: [u8; 4]| TextureSlot {
+            path: PathBuf::from(path),
+            tex: Some(Texture {
+                w: 1,
+                h: 1,
+                px: px.to_vec(),
+            }),
+        };
+        store.map.insert(
+            "EroSurv07_1_47".to_string(),
+            slot(
+                "payloads/textures/sharedassets0.assets/x.png",
+                [0, 0, 0, 255],
+            ),
+        );
+        assert!(store.get("EroSurv07_1").is_some(), "unique suffix resolves");
+        assert!(store.get("EroSurv07_2").is_none(), "absent stays absent");
+        // The same texture extracted again in the resources
+        // payload: the sharedassets0 copy (path id 47) still
+        // wins over the resources copy (path id 573).
+        store.map.insert(
+            "EroSurv07_1_573".to_string(),
+            slot("payloads/textures/resources.assets/y.png", [7, 7, 7, 255]),
+        );
+        assert_eq!(
+            store.get("EroSurv07_1").unwrap().px[0],
+            0,
+            "sharedassets0 payload wins over resources"
+        );
+        let tex2 = Texture {
+            w: 1,
+            h: 1,
+            px: vec![9, 9, 9, 255],
+        };
+        store.map.insert(
+            "EroSurv07_1".to_string(),
+            TextureSlot {
+                path: PathBuf::from("exact.png"),
+                tex: Some(tex2),
+            },
+        );
+        assert_eq!(
+            store.get("EroSurv07_1").unwrap().px[0],
+            9,
+            "exact name wins over the suffixed file"
+        );
+    }
+
+    #[test]
+    fn mesh_bounds_parse_entries_and_skip_bad_ones() {
+        let doc = r#"{
+          "format": "maji-iki-mesh-bounds/1", "pose": 8602,
+          "parts": {
+            "2": { "min": [-0.09, -0.06], "max": [0.09, 0.07], "mesh": "obj1_69.obj" },
+            "x": { "min": [0.0, 0.0], "max": [1.0, 1.0] },
+            "7": { "min": [0.0, 0.0] }
+          }
+        }"#;
+        let bounds = parse_mesh_bounds(doc).unwrap();
+        assert_eq!(bounds.len(), 1);
+        let face = bounds[&2];
+        assert_eq!(face.min, [-0.09, -0.06]);
+        assert_eq!(face.max, [0.09, 0.07]);
+    }
+
+    #[test]
+    fn blend_over_respects_alpha() {
+        assert_eq!(
+            blend_over(pack(10, 20, 30), [200, 100, 50, 0]),
+            pack(10, 20, 30)
+        );
+        assert_eq!(
+            blend_over(pack(10, 20, 30), [200, 100, 50, 255]),
+            pack(200, 100, 50)
+        );
+        let mid = blend_over(pack(0, 0, 0), [255, 255, 255, 128]);
+        assert_eq!(mid, pack(128, 128, 128));
+    }
+}

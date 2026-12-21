@@ -10451,7 +10451,11 @@ version = "0.6.0"
 name = "torogao-maji-iki"
 version = "0.6.0"
 dependencies = [
+ "ab_glyph",
+ "image",
+ "softbuffer",
  "torogao-maji-iki-core",
+ "winit",
 ]
 
 [[package]]
