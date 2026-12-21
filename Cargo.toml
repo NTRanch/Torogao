@@ -123,9 +123,15 @@ members = [
 # apart from their standalone manifests; each carries its own
 # [workspace] (with the source workspace's clippy lints) and its own
 # gate runs. Landing pack: pax/sprite-motion-separation-20261219.
+# torogao-sprite-motion-cli is likewise standalone-gated: the
+# command-line surface over the core (the twin-export surface of
+# record), landed 2026-12-21 with the registry client driving
+# ardor instead of meister. Landing pack:
+# pax/torogao-sprite-motion-cli-20261221.
 exclude = [
     "crates/torogao-sprite-motion-core",
     "crates/torogao-sprite-motion",
+    "crates/torogao-sprite-motion-cli",
     "crates/torogao-accel",
     "crates/torogao-actor-machine",
     "crates/torogao-actor-mcp",

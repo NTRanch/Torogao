@@ -1,0 +1,39 @@
+[package]
+name = "torogao-sprite-motion-cli"
+version = "0.1.0"
+edition = "2024"
+description = "Command-line surface over torogao's sprite-motion-core: inspect rigs and clips, freeze motion data, register sprite-motion manifests into ardor (DESIGN S7), and export sprite sheets with a JSON atlas."
+license = "MIT"
+
+[[bin]]
+name = "torogao-sprite-motion"
+path = "src/main.rs"
+
+[dependencies]
+sprite-motion-core = { path = "../torogao-sprite-motion-core" }
+
+[lints]
+workspace = true
+
+# Bundled-copy landing (pax/torogao-sprite-motion-cli-20261221),
+# following the torogao-sprite-motion-core precedent in this tree:
+# torogao's own equivalent of the sprite-motion CLI, landed
+# standalone-gated under the engine separation doctrine
+# (2026-12-19) -- SFW and NSFW production stay separate, so
+# torogao carries no dependency into any qompassai tree. The
+# verb surface, the export path, and the tests are the Qompass
+# sprite-motion workspace's sprite-motion-cli (255d6e2) carried
+# across byte-faithfully except the registry client: where the
+# source CLI drives meister (the SFW maker's S7 registry), this
+# copy drives ardor (the NSFW maker's), through the new
+# ardor_client module and the register verb's --ardor-bin /
+# --ardor-home options. This manifest (standalone workspace
+# block, reproduced lints) follows the core copy's pattern. The
+# lints below reproduce the source workspace's
+# [workspace.lints.clippy] verbatim, so `[lints] workspace =
+# true` above resolves exactly as it did there.
+[workspace]
+
+[workspace.lints.clippy]
+all = "deny"
+pedantic = "warn"
