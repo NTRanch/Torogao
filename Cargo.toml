@@ -24,6 +24,7 @@ members = [
     "crates/torogao-env-factory",
     "crates/torogao-expression",
     "crates/torogao-format",
+    "crates/torogao-frameparts",
     "crates/torogao-garment",
     "crates/torogao-garment-build",
     "crates/torogao-gen",
