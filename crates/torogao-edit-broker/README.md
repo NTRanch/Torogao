@@ -91,7 +91,7 @@ frame when compositing ran, else the raw edit.
 
 ```
 torogao-edit-broker [--port 8193] \
-  [--driver ~/.local/share/pax/primo-local-edit-route-20261127/edit-local.py] \
+  [--driver ~/.local/share/primo-local-edit-route/edit-local.py] \
   [--work-dir ~/.local/share/torogao-edit-broker] \
   [--output-dir <route output dir, default: beside the driver>] \
   [--comfy-url http://127.0.0.1:8189] [--python python3]

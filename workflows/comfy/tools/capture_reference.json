@@ -2,7 +2,7 @@
  "sources": {
   "edit-local.py": {
    "sha256": "c478ca6e5bf60f8134957fa0cb640be26d9436de9f468d9afb7cd5e6dfc7f6bc",
-   "note": "primo ~/.local/share/pax/primo-local-edit-route-20261127/edit-local.py; workspace copy byte-identical (M0 item 1)"
+   "note": "primo ~/.local/share/primo-local-edit-route/edit-local.py; workspace copy byte-identical (M0 item 1)"
   },
   "generate_panels.py": {
    "sha256": "3a1636a0d671e53d9dc7c18a9c3fad0a5c51f72c6df281398c50a842eb240d8a",
