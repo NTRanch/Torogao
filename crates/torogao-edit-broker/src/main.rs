@@ -179,7 +179,7 @@ fn main() {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let port: u16 = arg("--port").and_then(|p| p.parse().ok()).unwrap_or(8193);
     let driver = arg("--driver").map(PathBuf::from).unwrap_or_else(|| {
-        home.join(".local/share/pax/primo-local-edit-route-20261127/edit-local.py")
+        home.join(".local/share/primo-local-edit-route/edit-local.py")
     });
     let output_dir = arg("--output-dir").map(PathBuf::from).unwrap_or_else(|| {
         driver

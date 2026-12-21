@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 /// The primo-local edit route's driver, of record.
 pub const DEFAULT_DRIVER_PATH: &str =
-    "/home/phaedrus/.local/share/pax/primo-local-edit-route-20261127/edit-local.py";
+    "/home/phaedrus/.local/share/primo-local-edit-route/edit-local.py";
 /// Route slug recorded on every candidate this adapter produces.
 pub const ROUTE_SLUG: &str = "qwen-edit-local";
 /// Human name of the route, recorded on candidates.

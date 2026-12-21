@@ -771,7 +771,7 @@ fn item17_discovery_authorises_nothing() {
 fn the_real_registry_loads_and_lints_clean() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflows/comfy");
     let registry = Registry::load(&root).expect("the M1 registry must lint clean");
-    assert_eq!(registry.graph_hashes().len(), 22);
+    assert_eq!(registry.graph_hashes().len(), 23);
     let qwen = registry
         .lookup("75a650b4fa648eb4efbb77bb607c9a62009b1227fb0d198361289b823283ead5")
         .expect("qwen-edit registered");

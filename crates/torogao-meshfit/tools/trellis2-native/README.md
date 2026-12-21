@@ -42,3 +42,17 @@ commit, weights verification, device, conditioning mode, merged sampler
 params per stage, seeds, stage timings, token counts, matte/crop
 statistics, and the output census (vertices, faces, bytes, sha256).
 Exit codes: 0 pass, 2 named refusal, 1 error.
+
+## Paths
+
+All runner defaults (weights root, `weights.toml`, TRELLIS.2 src,
+BiRefNet src, BiRefNet box weights) resolve under
+`~/.local/share/models/trellis2-native` (the runner's `MODEL_HOME`).
+Repointed 2026-12-20 from the former
+`~/.local/share/pax/trellis2-native` symlink under the estate
+no-symlink ruling; the models tree is the governed home of record.
+The BiRefNet box-weights default formerly pointed into `~/ComfyUI`
+(removed under ruling 2026-12-20); it now resolves to
+`birefnet/birefnet.safetensors` under `MODEL_HOME`, re-downloaded
+from the estate HF repo `NTRanch/BiRefNet` and verified against the
+registry pin of record. `--birefnet-weights` still overrides it.
