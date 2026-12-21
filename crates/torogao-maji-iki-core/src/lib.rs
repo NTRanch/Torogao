@@ -15,6 +15,7 @@ pub mod battle;
 pub mod characters;
 pub mod data;
 pub mod delta0551;
+pub mod formats0551;
 pub mod mesh_parts;
 pub mod part_rig;
 pub mod phase;

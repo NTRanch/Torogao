@@ -197,3 +197,77 @@ silently excluded and not improvised from the quarantined material.
 
 Counts: 173 entries — 154 adapted (146 VERIFIED + 7 VERIFIED-WITH-CORRECTION + 1 MALFORMED-recovered),
 19 NOT ADAPTED named for the Owner's exclusion ruling (all EXCLUDED-KEEPER-CRITICAL).
+
+---
+
+## Format-recovery addendum (2026-12-20, Owner ruling 21:01 PT)
+
+The Owner deferred the exclusion ruling and commissioned a
+format-recovery leg for the 19 NOT ADAPTED entries above. The leg
+read the decompiled bodies firsthand in the recovered 0.551 tree
+(primo `~/.local/share/pax/coder14b-title-work-20261220/maji/recovered-0551/`,
+files `ReplayStartState.cs`, `InputRecorder.cs`, `PlayLog.cs`,
+`RunTrace.cs`, plus `ReplayFiles.cs`, `Save.cs`, `Pla.cs`) and
+censused the estate for real artefacts: **none exist** — no
+`.detreplay` file, `input_rec.txt`, `play_log_csv` value, or
+`run_trace.txt` survives in any holding (the 0.551 distribution zip
+contains game data only; these artefacts are runtime products of a
+played profile). Every verdict below is therefore code-evidenced,
+backed by constructed known-answer tests (independent SHA-256 /
+gzip / FNV transcriptions computed before the Rust code was
+written), never artefact-evidenced. Recovered formats are
+implemented in `crates/torogao-maji-iki-core/src/formats0551.rs`,
+gated by `crates/torogao-maji-iki-core/tests/formats0551_gate.rs`.
+
+| # | Entry | Recovery verdict |
+|---|---|---|
+| 29 | ReplayStartState.Serialize@264 | **PARTIALLY RECOVERED** — see below |
+| 30 | ReplayStartState.Deserialize@271 | **PARTIALLY RECOVERED** — see below |
+| 31 | ReplayStartState.ToText@277 | **RECOVERED** — one GZip member (RFC 1952) of the raw bytes, rendered Base64 (RFC 4648, padded, no line breaks). Any conforming member decodes; the original compressor's exact DEFLATE choices are not part of the format. Implemented + round-trip/KAT gated. |
+| 32 | ReplayStartState.FromText@287 | **RECOVERED** — the inverse; any defect refuses the whole text, as the original's catch-all does. Implemented + gated. |
+| 122 | InputRecorder.HeaderSafe@271 | **RECOVERED** — strip all control characters. Implemented. |
+| 127 | InputRecorder.BuildReplayText@392 | **RECOVERED** — the full v2 header grammar in code order (see formats0551 docs), `#id=` = `ReplayFiles.BodyId` (first 8 bytes of SHA-256 over the body lines, each `'\n'`-terminated, as 16 lowercase hex). Implemented + golden-tested. |
+| 131 | InputRecorder.RecordRoll@494 | **RECOVERED** — flush the open F run, emit `R {roll}`. Implemented. |
+| 134 | InputRecorder.Capture@535 | **RECOVERED** — mask bits: 1 done, 2 cancel, 4 sub1, 8 sub2, 16 sp1, 32 l, 64 walker. Implemented. |
+| 135 | InputRecorder.CommitFrame@547 | **RECOVERED** — the line-emission machine: F-run RLE, D-line consumes its frame, M/C/G side-band flush order, pause entry flushing the open run, K-line snapshot cadence every 600 TA frames. Game-state inputs (menu targets, score bookkeeping) are host-supplied, as with the delta module. Implemented + scenario-tested. |
+| 139 | InputRecorder.PushCurrentRun@792 | **RECOVERED** — emit the open run when mask ≥ 0 and count > 0. Implemented. |
+| 140 | InputRecorder.FormatRun@800 | **RECOVERED** — `F {x:R} {y:R} {mask} {count}` with .NET `"R"` float rendering. Implemented + KAT/round-trip-swept. |
+| 141 | InputRecorder.WriteFile@805 | **RECOVERED** — the v1 raw text (`input_rec.txt`): magic first line, run-mode header block, `#frames=`, body lines, then the still-open run appended unflushed. UTF-8, no BOM. Implemented + golden-tested. |
+| 157 | PlayLog.Load@262 | **RECOVERED** — fresh row for the version; first stored row starting `v={ver};` (or exactly `v={ver}`) parsed in. Implemented. |
+| 158 | PlayLog.Rows@284 | **RECOVERED** — split the container on `'\n'`, drop empties, no trimming. Implemented. |
+| 159 | PlayLog.Parse@303 | **RECOVERED** — `;`-separated `key=value`, first `=` splits, `TryParse`-or-0 assignment (a malformed value zeroes its field), `kN` slash quads, `in` slash quad; `t` is written but never parsed. Implemented + leniency-tested. |
+| 160 | PlayLog.Serialize@359 | **RECOVERED** — `v=;t={RoundToInt seconds};boot=` + non-zero `kN` quads + `in` quad when any input non-zero + `last` when non-empty. Implemented + golden-tested. |
+| 161 | PlayLog.Flush@397 | **RECOVERED** — replace the version's row or append; drop from the front beyond 4 rows; join `'\n'`, no trailing newline. Implemented. |
+| 171 | RunTrace.Emit@281 | **RECOVERED, one named boundary** — the set-data checksum (doubled FNV-1a: per `i32`, xor value, ×16777619, xor arithmetic `>>16`, ×16777619; rendered `{len}#{hash:x8}`), the active-index value, the pool-line assembly, and all change-detection rules are implemented + KAT-tested. The boundary: scalar field values are rendered by `AnchorStateDump.Format`, a different type, so hosts supply those rendered values (`TraceDiffer::emit_field`); the `big[{count}]` collection cap (>200) likewise applies at that host rendering step. |
+| 172 | RunTrace.WriteLine@428 | **RECOVERED** — `{rel}\t{key}\t{value, tabs→spaces}\n`, UTF-8 no BOM. Implemented. |
+
+**PARTIALLY RECOVERED — Serialize/Deserialize (entries 29–30).**
+Recovered: the pipeline composition (`Capture` = ToText ∘
+Serialize ∘ BuildBlob; `Apply`/`StripForShare`/`PeekClaboId` the
+inverse), the wire format's identity (BinaryFormatter / NRBF,
+[MS-NRBF]), and the complete member census of the graph root:
+`ReplayStartState+Blob` carries, in declaration order,
+`data_version: int`, `pla: Pla`, and ten `ArrayList`s (`skill`,
+`gacya`, `dungeon`, `story`, `memories`, `pass`, `sexroom`,
+`fadv`, `yokukaiwa`, `kinstock`). The ten lists' element runtime
+types are proven from `Save.cs` producers: Int32 for skill,
+dungeon, story, memories, pass, sexroom, fadv, yokukaiwa; Boolean
+for gacya; String for kinstock. `Pla` carries 249 serializable
+fields (202 int, 26 string, 13 int[], 3 string[], 2 float, 2 bool,
+1 `Dictionary<string, object>`), the tail heavily
+`[OptionalField]`. **Not determined, and not improvised:** the
+byte-level NRBF emission for the `Pla` graph — decisively, the
+runtime value types stored in `Pla.extraData`
+(`Dictionary<string, object>`), which no field declaration or
+producer census in the recovered tree pins down — and there is no
+real blob anywhere in the estate to known-answer-test an NRBF
+writer/reader against. What would change the verdict: one real
+`Capture()` output (a `#start_state=` payload from a played
+0.551 profile), or an isolated run of the original capturing one.
+Until then these two entries stand PARTIALLY RECOVERED for the
+Owner's exclusion ruling; no NRBF code was written.
+
+Counts after this leg: 173 entries — **171 adapted** (154 from the
+adaptation leg + 17 recovered here), **2 PARTIALLY RECOVERED**
+(Serialize/Deserialize), 0 silently excluded. The code-delta
+class's open sub-item narrows to those two entries.

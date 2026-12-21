@@ -13,6 +13,17 @@
 //! keeper-critical exclusions in the adaptation ledger
 //! (`docs/maji-0551-adaptation-ledger.md`), pending the Owner's
 //! ruling. This module adapts the *mechanics* around those formats
+//!
+//! Correction (2026-12-20, format-recovery leg): the Owner
+//! deferred the exclusion ruling and commissioned recovery of
+//! the 19 entries. 17 are now RECOVERED and implemented in
+//! [`crate::formats0551`]; ReplayStartState Serialize/Deserialize
+//! stand PARTIALLY RECOVERED (the NRBF byte emission for the Pla
+//! graph, above all `extraData`'s runtime value types, is not
+//! determined by the recovered code and no real blob exists to
+//! test against - see the ledger's format-recovery addendum).
+//! The paragraph above stands as the record of the adaptation
+//! leg's state at its landing.
 //! over estate-owned structured values.
 //!
 //! The 0.551 part-rig semantics (boy truncation, Sin fallback,
