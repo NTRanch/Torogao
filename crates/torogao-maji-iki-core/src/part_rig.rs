@@ -740,11 +740,8 @@ fn eval_trs(track: &Track, t: f64, one_shot: bool) -> ([f64; 3], [f64; 3], [f64;
     // to the looping selection below — the clip holds its
     // first/last key outside its authored range.
     let t = if one_shot {
-        let min = keys.iter().map(|k| phase(k)).fold(f64::INFINITY, f64::min);
-        let max = keys
-            .iter()
-            .map(|k| phase(k))
-            .fold(f64::NEG_INFINITY, f64::max);
+        let min = keys.iter().map(phase).fold(f64::INFINITY, f64::min);
+        let max = keys.iter().map(phase).fold(f64::NEG_INFINITY, f64::max);
         t.clamp(min, max)
     } else {
         t

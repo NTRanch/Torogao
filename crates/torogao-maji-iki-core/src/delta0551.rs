@@ -3634,7 +3634,7 @@ impl ReplayTransport {
         {
             return out;
         }
-        let pending: Vec<String> = self.pending_snapshots.drain(..).collect();
+        let pending: Vec<String> = std::mem::take(&mut self.pending_snapshots);
         for recorded in pending {
             let now = check_snapshot(facts);
             out.push((recorded.clone(), recorded == now));
