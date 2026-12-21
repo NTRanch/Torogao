@@ -47,7 +47,7 @@ REF = json.loads((HERE / "capture_reference.json").read_text(encoding="utf-8"))
 
 DEFAULTS = {
     "edit_local": str(
-        Path.home() / "workspace/primo-local-edit-route-20261127/edit-local.py"
+        Path.home() / ".local/share/primo-local-edit-route/edit-local.py"
     ),
     "generate_panels": str(
         Path.home()
