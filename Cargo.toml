@@ -65,6 +65,8 @@ members = [
     "crates/torogao-secondary",
     "crates/torogao-secondary-springs",
     "crates/torogao-session",
+    "crates/torogao-succubus-core",
+    "crates/torogao-succubus",
     "crates/torogao-springs",
     "crates/torogao-spine-pose",
     "crates/torogao-spine-compositor",

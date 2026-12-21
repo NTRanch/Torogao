@@ -10723,6 +10723,21 @@ name = "torogao-struct"
 version = "0.6.0"
 
 [[package]]
+name = "torogao-succubus"
+version = "0.6.0"
+dependencies = [
+ "ab_glyph",
+ "serde_json",
+ "softbuffer",
+ "torogao-succubus-core",
+ "winit",
+]
+
+[[package]]
+name = "torogao-succubus-core"
+version = "0.6.0"
+
+[[package]]
 name = "torogao-terrain"
 version = "0.6.0"
 

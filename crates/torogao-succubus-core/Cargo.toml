@@ -1,0 +1,13 @@
+[package]
+name = "torogao-succubus-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room core for the Succubus Successor build in torogao: the ported mechanism layer of record (extract thresholds, 34 achievements, 9 weapon skins + DLC registry, R18 filter, dialogue/expression tables, exclusive voice channel, guarded save slots) plus the Leg A recovered-value layer (real AchievementSetting / DialogDataSetting wiring / R18FilterSetting buckets / WeaponSkinSetting rows / FSM tuning census). Std-only. No studied-game assets, verbatim text, or code."
+
+[dependencies]
+
+[[bin]]
+name = "succubus-successor-demo"
+path = "src/main.rs"
