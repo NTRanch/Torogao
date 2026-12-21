@@ -16,6 +16,7 @@ members = [
     "crates/torogao-edit-broker",
     "crates/torogao-engine",
     "crates/torogao-format",
+    "crates/torogao-frameparts",
     "crates/torogao-garment",
     "crates/torogao-garment-build",
     "crates/torogao-gen",

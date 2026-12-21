@@ -1,0 +1,13 @@
+[package]
+name = "torogao-frameparts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Frame-part sprite mod system (SiNiSistar 2 RE landing, 2026-12-20): a character is a dictionary of named parts; a skin is a directory tree Mod/Player/<skin>/Animation/<State>/<part>.png with dress states Normal/Broken/Broken2/Weapon; loading a skin builds the part-replacement dictionary, dress state is selected from HP fraction and attack state, and a census reports missing parts per state instead of failing silently."
+
+[dependencies]
+
+[lib]
+name = "torogao_frameparts"
+path = "src/lib.rs"
