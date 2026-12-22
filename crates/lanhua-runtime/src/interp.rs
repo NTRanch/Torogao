@@ -209,6 +209,24 @@ enum Flow {
 
 /// The interpreter. Owns the game data, the mutable state, the
 /// program cache, and the coverage counters.
+/// One choice (code 102) as presented to the player: the resolved
+/// option labels and the index that was taken. Recorded by the
+/// interpreter so the presentation layer can render the choice UI
+/// from the runtime's own record (leg 3).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ChoiceRecord {
+    /// The frame label (event name) the choice occurred in.
+    pub context: String,
+    /// Resolved option labels, in order.
+    pub options: Vec<String>,
+    /// Index into `options` that was taken.
+    pub chosen: usize,
+}
+
+/// The presentation layer choice source: given the resolved
+/// option labels, returns the index to take.
+pub type ChoiceHook = Box<dyn FnMut(&[String]) -> usize>;
+
 pub struct Machine {
     pub data: Rc<GameData>,
     pub dict: Dictionary,
@@ -223,6 +241,17 @@ pub struct Machine {
     pub per_event_steps: u64,
     /// Maximum common-event call depth.
     pub max_call_depth: usize,
+    /// Resolved texts of every code-101 (show text) executed, in
+    /// order, capped at 4,096 entries. Leg 2 counted these and
+    /// discarded the text; the presentation layer (leg 3) renders
+    /// from this log. Coverage counts are unaffected.
+    pub shown_texts: Vec<String>,
+    /// Every choice (code 102) taken, with its resolved options.
+    pub choice_log: Vec<ChoiceRecord>,
+    /// Optional choice source for the presentation layer: given
+    /// the resolved option labels, returns the index to take.
+    /// `None` preserves the leg-2 headless policy (first option).
+    pub choice_hook: Option<ChoiceHook>,
 }
 
 impl Machine {
@@ -245,7 +274,22 @@ impl Machine {
             ce_by_name,
             per_event_steps: 250_000,
             max_call_depth: 48,
+            shown_texts: Vec::new(),
+            choice_log: Vec::new(),
+            choice_hook: None,
         })
+    }
+
+    /// The state transition a code-140 transfer performs, exposed
+    /// for the shell's debug warp: the corpus's own door path writes
+    /// the destination triple (system variables 80/81/82) through
+    /// code 250, whose direction is still unresolved, so no in-game
+    /// page can reach a 140 today. The warp performs exactly the
+    /// assignments 140 performs — nothing more.
+    pub fn transfer(&mut self, map: i64, x: i64, y: i64) {
+        self.state.current_map = Some(map);
+        self.state.player_x = x;
+        self.state.player_y = y;
     }
 
     /// Whether a list failed structural compilation (the grammar
@@ -598,8 +642,11 @@ impl Machine {
             101 => {
                 let view = self.view(frame);
                 let template = cmd.strings.first().cloned().unwrap_or_default();
-                let _resolved = text::resolve(&template, &self.data, &view);
+                let resolved = text::resolve(&template, &self.data, &view);
                 self.coverage.texts_shown += 1;
+                if self.shown_texts.len() < 4096 {
+                    self.shown_texts.push(resolved);
+                }
                 frame.pc += 1;
                 Flow::Advance
             }
@@ -746,14 +793,37 @@ impl Machine {
                 }
             }
             140 => {
-                if cmd.args.len() >= 7 {
-                    let map = self.read_operand(frame, cmd.args[2]);
-                    let x = self.read_operand(frame, cmd.args[4]);
-                    let y = self.read_operand(frame, cmd.args[5]);
+                // Two evidenced readings (leg 3 amendment, census in
+                // the leg-3 record):
+                // * Explicit form: args[4]/args[5] carry x/y
+                //   operands (leg 2's reading) — unchanged.
+                // * Single-operand form: only args[2] carries an
+                //   operand and args[4..] are absent or all zero —
+                //   the dominant corpus form (6,065 instances, and
+                //   CE#1's argc-4 form, which has no other slot the
+                //   coordinates could come from). Map, x and y are
+                //   the three consecutive cells starting at
+                //   args[2]'s address (the system-variable
+                //   80/81/82 triple the door events write).
+                let single_operand = is_address(cmd.args[2])
+                    && cmd.args[2] + 2 <= 9_999_999
+                    && (cmd.args.len() < 6 || (cmd.args[4] == 0 && cmd.args[5] == 0))
+                    && (cmd.args.len() < 4 || cmd.args[3] == 0 || cmd.args.len() >= 7);
+                if cmd.args.len() >= 7 || (cmd.args.len() >= 3 && single_operand) {
+                    let (map_op, x_op, y_op) = if single_operand {
+                        (cmd.args[2], cmd.args[2] + 1, cmd.args[2] + 2)
+                    } else {
+                        (cmd.args[2], cmd.args[4], cmd.args[5])
+                    };
+                    let map = self.read_operand(frame, map_op);
+                    let x = self.read_operand(frame, x_op);
+                    let y = self.read_operand(frame, y_op);
                     self.state.current_map = Some(map);
                     self.state.player_x = x;
                     self.state.player_y = y;
-                    self.state.facing = s32(cmd.args[6]);
+                    if cmd.args.len() >= 7 {
+                        self.state.facing = s32(cmd.args[6]);
+                    }
                     frame.pc += 1;
                     Flow::Advance
                 } else {
@@ -932,7 +1002,7 @@ impl Machine {
         }
     }
 
-    fn exec_choice(&mut self, frame: &mut Frame, _cmd: &Command) -> Flow {
+    fn exec_choice(&mut self, frame: &mut Frame, cmd: &Command) -> Flow {
         let pc = frame.pc;
         let Some(&(_, end)) = frame.prog.blocks.get(&pc) else {
             return self.state_error(
@@ -943,14 +1013,33 @@ impl Machine {
             );
         };
         let segments = frame.prog.segments.get(&pc).cloned().unwrap_or_default();
-        // Headless policy: the first option (case 1 when present).
-        // The choice is counted; a human at the present layer is
-        // the real source of this input.
+        // The option labels are the command's strings, resolved
+        // through the text-code engine. The presentation layer's
+        // hook, when installed, picks the index; without one the
+        // leg-2 headless policy stands (first option, case 1 when
+        // present). Either way the choice is recorded in
+        // `choice_log` for the UI to render.
+        let options: Vec<String> = {
+            let view = self.view(frame);
+            cmd.strings
+                .iter()
+                .map(|s| text::resolve(s, &self.data, &view))
+                .collect()
+        };
+        let chosen_idx = match &mut self.choice_hook {
+            Some(hook) => hook(&options),
+            None => 0,
+        };
         let chosen = segments
             .iter()
-            .find(|s| s.case == Some(1))
+            .find(|s| s.case == Some(chosen_idx as i64 + 1))
             .or_else(|| segments.first());
         self.coverage.choices_taken += 1;
+        self.choice_log.push(ChoiceRecord {
+            context: frame.label.clone(),
+            options,
+            chosen: chosen_idx,
+        });
         match chosen {
             Some(seg) => {
                 frame.ctrl.push(Ctrl {
