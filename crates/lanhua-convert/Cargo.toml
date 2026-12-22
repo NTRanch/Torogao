@@ -1,0 +1,13 @@
+[package]
+name = "lanhua-convert"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Offline converter for the lanhua-xuanlan clean-room build: wolfparse JSON + cured Text corpus + extracted assets -> the packed lanhua bundle, deterministically, with a full reconciliation manifest."
+
+[dependencies]
+lanhua-data = { path = "../lanhua-data" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
