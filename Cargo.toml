@@ -6,6 +6,7 @@ members = [
     "crates/lane-gate",
     "crates/lanhua-convert",
     "crates/lanhua-data",
+    "crates/lanhua-runtime",
     "crates/motion-scene-core",
     "crates/posed-envelope3",
     "crates/torogao-alsp-oracle",

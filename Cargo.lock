@@ -5412,6 +5412,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanhua-runtime"
+version = "0.6.0"
+dependencies = [
+ "lanhua-data",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

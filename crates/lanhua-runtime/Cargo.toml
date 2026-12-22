@@ -1,0 +1,13 @@
+[package]
+name = "lanhua-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room runtime for the lanhua-xuanlan reimplementation: the deterministic WOLF event interpreter, game state, native save format, and the headless corpus-walk conformance driver."
+
+[dependencies]
+lanhua-data = { path = "../lanhua-data" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
