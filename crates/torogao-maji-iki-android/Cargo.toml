@@ -1,0 +1,31 @@
+[package]
+name = "torogao-maji-iki-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Android shell for the clean-room Maji_Iki player (closure-census S1.14 verification build): hosts the torogao-maji-iki play_main front-end under android.app.NativeActivity via the workspace's proven torogao-coin-android route (winit android-native-activity + softbuffer, Gradle-free packaging). Lane artefact of the S1.14 discharge; not a product crate."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+log = "0.4"
+ab_glyph = "0.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+softbuffer = "0.4"
+torogao-maji-iki-core = { path = "../torogao-maji-iki-core", default-features = false }
+# Desktop (host) winit keeps its full default set — the
+# coin-android posture: platform features are only narrowed
+# where the platform stack cannot provide them.
+winit = "0.30"
+
+# The coin-android (Hands-On) configuration: the Android
+# declaration selects the android-native-activity backend,
+# matching the manifest's android.app.NativeActivity with no
+# GameActivity AAR in the Gradle-free pipeline.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.15"
+ndk = "0.9"
+winit = { version = "0.30", features = ["android-native-activity"] }

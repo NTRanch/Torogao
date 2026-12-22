@@ -10459,6 +10459,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-maji-iki-android"
+version = "0.6.0"
+dependencies = [
+ "ab_glyph",
+ "android-activity 0.6.1",
+ "android_logger",
+ "image",
+ "log",
+ "ndk 0.9.0",
+ "softbuffer",
+ "torogao-maji-iki-core",
+ "winit",
+]
+
+[[package]]
 name = "torogao-maji-iki-core"
 version = "0.6.0"
 dependencies = [

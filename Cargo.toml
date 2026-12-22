@@ -37,6 +37,7 @@ members = [
     "crates/torogao-loops",
     "crates/torogao-maji-iki-core",
     "crates/torogao-maji-iki",
+    "crates/torogao-maji-iki-android",
     "crates/torogao-hypnosis-core",
     "crates/torogao-hypnosis",
     "crates/torogao-dialogue",
