@@ -5,6 +5,8 @@ members = [
     "crates/curse-depth-core",
     "crates/deform-approx",
     "crates/lane-gate",
+    "crates/lanhua-convert",
+    "crates/lanhua-data",
     "crates/motion-scene-core",
     "crates/posed-envelope3",
     "crates/torogao-alsp-oracle",
