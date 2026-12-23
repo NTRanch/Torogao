@@ -333,11 +333,11 @@ fn scenario_machine() -> Machine {
         None,
         vec![
             cmd(121, 0, &[2_000_060, 1, 0, 0], &[]),
-            // value operand is an address -> direction unresolved stub
+            // direction phase 2 is outside the proven range -> stub
             cmd(
                 250,
                 0,
-                &[0, 0, 0, 0, 2_000_000],
+                &[0, 0, 0, 8192, 2_000_000],
                 &["", "TestType", "", "hp"],
             ),
             cmd(121, 0, &[2_000_060, 2, 0, 0], &[]),
@@ -408,7 +408,7 @@ fn stub_halts_the_event_and_is_named() {
     assert_eq!(m.coverage.stub_total, 1);
     let entry = &m.coverage.stub_log[0];
     assert_eq!(entry.code, 250);
-    assert!(entry.reason.contains("direction unresolved"), "{entry:?}");
+    assert!(entry.reason.contains("direction phase"), "{entry:?}");
     assert_eq!(entry.name_en, "database cell read/write");
 }
 
@@ -500,4 +500,224 @@ fn walk_is_deterministic_on_the_scenario_corpus() {
         outcome.report.final_state_hash
     };
     assert_eq!(run(), run());
+}
+
+// -- code 250 direction (code-250 lane) --------------------------
+//
+// arg3 packing for the fixture's DataBase-resident TestType:
+// kind nibble 2 (DataBase), phase 0 write / phase 1 read,
+// operator in bits 4..8. TestType fields: hp (int ordinal 0),
+// label (string ordinal 0); rows: row0 hp=10 label="abc",
+// row1 hp=20 label="def".
+
+fn db_event(id: i64, commands: Vec<Command>) -> CeEvent {
+    ce(id, "db", None, commands)
+}
+
+#[test]
+fn db250_write_forms() {
+    let ev = db_event(
+        0,
+        vec![
+            // var2000000 = 5
+            cmd(121, 0, &[2_000_000, 5, 0, 0], &[]),
+            // write assign, literal: row1.hp = 42 (arg3: kind2, op0, ph0)
+            cmd(250, 0, &[0, 1, 0, 512, 42], &["", "TestType", "", "hp"]),
+            // write add, banked: row0.hp = 10 + var(5) = 15 (op1)
+            cmd(
+                250,
+                0,
+                &[0, 0, 0, 528, 2_000_000],
+                &["", "TestType", "", "hp"],
+            ),
+            // write subtract: row0.hp = 15 - 3 = 12 (op2, literal)
+            cmd(250, 0, &[0, 0, 0, 544, 3], &["", "TestType", "", "hp"]),
+            // write divide by literal zero: divisor acts as 1,
+            // row0.hp stays 12 (op4)
+            cmd(250, 0, &[0, 0, 0, 576, 0], &["", "TestType", "", "hp"]),
+            // write max: row0.hp = max(12, 30) = 30 (op6)
+            cmd(250, 0, &[0, 0, 0, 608, 30], &["", "TestType", "", "hp"]),
+            // field by stored name (arg2 = -3): row0.hp = 77
+            cmd(
+                250,
+                0,
+                &[0, 0, 4_294_967_293, 512, 77],
+                &["", "TestType", "", "hp"],
+            ),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    let d = &m.state.databases[0].types[0];
+    assert_eq!(d.records[1].ints[0], 42);
+    assert_eq!(d.records[0].ints[0], 77);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn db250_read_forms() {
+    let ev = db_event(
+        0,
+        vec![
+            // var2000010 = 100
+            cmd(121, 0, &[2_000_010, 100, 0, 0], &[]),
+            // read assign: var2000011 = row0.hp (10) (ph1, op0)
+            cmd(
+                250,
+                0,
+                &[0, 0, 0, 4608, 2_000_011],
+                &["", "TestType", "", "hp"],
+            ),
+            // read add: var2000010 = 100 + row1.hp (20) = 120 (op1)
+            cmd(
+                250,
+                0,
+                &[0, 1, 0, 4624, 2_000_010],
+                &["", "TestType", "", "hp"],
+            ),
+            // read subtract: var2000010 = 120 - row0.hp (10) = 110
+            // (op2; operand order is variable - cell)
+            cmd(
+                250,
+                0,
+                &[0, 0, 0, 4640, 2_000_010],
+                &["", "TestType", "", "hp"],
+            ),
+            // record by stored name (arg1 = -3): var2000012 = row1.hp
+            cmd(
+                250,
+                0,
+                &[0, 4_294_967_293, 0, 4608, 2_000_012],
+                &["", "TestType", "row1", "hp"],
+            ),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(2_000_011), 10);
+    assert_eq!(m.state.get_int(2_000_010), 110);
+    assert_eq!(m.state.get_int(2_000_012), 20);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn db250_string_cells() {
+    let ev = db_event(
+        0,
+        vec![
+            // string read assign: s3000000 = row0.label ("abc")
+            cmd(
+                250,
+                0,
+                &[0, 0, 1, 4608, 3_000_000],
+                &["", "TestType", "", "label"],
+            ),
+            // s3000001 = "X"
+            cmd(122, 0, &[3_000_001, 0], &["X"]),
+            // string read append (op1): s3000001 = "X" + row1.label
+            cmd(
+                250,
+                0,
+                &[0, 1, 1, 4624, 3_000_001],
+                &["", "TestType", "", "label"],
+            ),
+            // s3000002 = "zz"
+            cmd(122, 0, &[3_000_002, 0], &["zz"]),
+            // string write assign: row0.label = s3000002
+            cmd(
+                250,
+                0,
+                &[0, 0, 1, 512, 3_000_002],
+                &["", "TestType", "", "label"],
+            ),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_string(3_000_000), "abc");
+    assert_eq!(m.state.get_string(3_000_001), "Xdef");
+    assert_eq!(m.state.databases[0].types[0].records[0].strings[0], "zz");
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn db250_kind_zero_hits_cdatabase() {
+    let ev = db_event(
+        0,
+        vec![
+            // kind nibble 0 = CDataBase (slot 1): row1.hp = 33
+            cmd(250, 0, &[0, 1, 0, 0, 33], &["", "TestType", "", "hp"]),
+            // read it back into var2000020
+            cmd(
+                250,
+                0,
+                &[0, 1, 0, 4096, 2_000_020],
+                &["", "TestType", "", "hp"],
+            ),
+        ],
+    );
+    let mut g = game(vec![ev]);
+    g.projects[0] = empty_project();
+    g.databases[0] = database(false);
+    g.projects[1] = project("TestType");
+    g.databases[1] = database(true);
+    let mut m = Machine::new(g).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.databases[1].types[0].records[1].ints[0], 33);
+    assert_eq!(m.state.get_int(2_000_020), 33);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn db252_phase2_sets_cell_and_grows() {
+    let ev = db_event(
+        0,
+        vec![
+            // 252 phase 2 (arg3 0x2000), kind 0 = CDataBase slot 1:
+            // set row1.hp = 55 on the existing record
+            cmd(252, 0, &[0, 1, 0, 8192, 55], &["", "TestType", "", "hp"]),
+            // set record 5 (past the end): grows with defaults,
+            // hp = 123; record 2 keeps the default 0
+            cmd(252, 0, &[0, 5, 0, 8192, 123], &["", "TestType", "", "hp"]),
+        ],
+    );
+    let mut g = game(vec![ev]);
+    g.projects[0] = empty_project();
+    g.databases[0] = database(false);
+    g.projects[1] = project("TestType");
+    g.databases[1] = database(true);
+    let mut m = Machine::new(g).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    let d = &m.state.databases[1].types[0];
+    assert_eq!(d.records.len(), 6);
+    assert_eq!(d.records[1].ints[0], 55);
+    assert_eq!(d.records[5].ints[0], 123);
+    assert_eq!(d.records[2].ints[0], 0);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn db252_phase3_stays_a_named_stub() {
+    let ev = db_event(
+        0,
+        vec![
+            cmd(121, 0, &[2_000_030, 1, 0, 0], &[]),
+            // 252 phase 3 (arg3 0x3000): unresolved, named stub
+            cmd(252, 0, &[0, 0, 0, 12288, 1], &["", "TestType", "", "hp"]),
+            cmd(121, 0, &[2_000_030, 2, 0, 0], &[]),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Stub);
+    assert_eq!(m.state.get_int(2_000_030), 1);
+    assert_eq!(m.coverage.stub_total, 1);
+    let entry = &m.coverage.stub_log[0];
+    assert_eq!(entry.code, 252);
+    assert!(entry.reason.contains("phase-3"), "{entry:?}");
 }
