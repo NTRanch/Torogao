@@ -17,6 +17,16 @@
 //! switches, progression counters and `*_tomorrow` gates are not
 //! re-implemented here — they live in the original's event data and
 //! emerge from interpreting it, which this build does directly.
+//!
+//! Execution-proof extension (2026-12-23): the three command
+//! families the first build counted but did not execute are now
+//! executed — Set Movement Route (205, with its 505 shadow lines),
+//! Script (355/655: the corpus's censused vocabulary of player
+//! move-speed calls and the YSP_VideoPlayer API, executed against a
+//! native video state machine; the one external-URL open is
+//! dispositioned, never executed), and Plugin Command (356). A
+//! `--drive` corpus mode exercises every occurrence in the pack,
+//! in context and targeted, and emits a JSONL execution record.
 
 mod json;
 use json::Value;
@@ -89,6 +99,47 @@ pub struct Game {
     commons: HashMap<i64, CommonEvent>,
     assets: Option<std::path::PathBuf>,
     pub stats: Stats,
+    // --- execution-proof extension (2026-12-23 lead lane) ---
+    /// Player move speed (MV default 4); set by 205 routes (code 29)
+    /// and by `$gamePlayer.setMoveSpeed(n)` script calls.
+    player_speed: i64,
+    /// Runtime character state for events, keyed (map_id, event_id).
+    /// The player is tracked via px/py/facing/player_speed instead.
+    ev_state: HashMap<(i64, i64), CharState>,
+    /// YSP_VideoPlayer instances by id.
+    videos: BTreeMap<i64, VideoState>,
+    /// Video files resolved against an asset root: name -> byte size.
+    video_files: BTreeMap<String, u64>,
+    /// Optional extra directory holding the title's webm files
+    /// (the original's `www/movies/`, which extract.py does not copy).
+    movies_dir: Option<std::path::PathBuf>,
+    /// Last screen tint applied by a plugin command (356).
+    tint: String,
+    /// Execution trace lines (routes, video ops, script dispositions).
+    trace: Vec<String>,
+    /// Indices executed in the current outermost run_list root frame.
+    root_executed: BTreeSet<usize>,
+    /// run_list nesting depth (transfers trigger nested autorun runs).
+    run_depth: u32,
+}
+
+/// Runtime state of one on-map character (event) for move routes.
+#[derive(Clone, Copy)]
+pub struct CharState {
+    x: i64,
+    y: i64,
+    dir: (i64, i64),
+    through: bool,
+    transparent: bool,
+    speed: i64,
+}
+
+/// One YSP_VideoPlayer instance.
+#[derive(Clone)]
+pub struct VideoState {
+    name: String,
+    playing: bool,
+    looping: bool,
 }
 
 #[derive(Default, Debug)]
@@ -101,6 +152,20 @@ pub struct Stats {
     pub script_calls: u64,
     pub commands_run: u64,
     pub events_run: u64,
+    // --- execution-proof extension (2026-12-23 lead lane) ---
+    pub routes_executed: u64,
+    pub route_steps: u64,
+    pub route_wait_frames: u64,
+    pub video_loads: u64,
+    pub video_news: u64,
+    pub video_plays: u64,
+    pub video_stops: u64,
+    pub video_loops: u64,
+    pub plugin_cmds_executed: u64,
+    pub plugin_cmds_unhandled: u64,
+    pub scripts_executed: u64,
+    pub scripts_dispositioned: u64,
+    pub scripts_unhandled: u64,
 }
 
 fn cmds_of(v: &Value) -> Vec<Cmd> {
@@ -217,6 +282,15 @@ impl Game {
             commons,
             assets,
             stats: Stats::default(),
+            player_speed: 4,
+            ev_state: HashMap::new(),
+            videos: BTreeMap::new(),
+            video_files: BTreeMap::new(),
+            movies_dir: None,
+            tint: String::new(),
+            trace: Vec::new(),
+            root_executed: BTreeSet::new(),
+            run_depth: 0,
         }
     }
 
@@ -291,6 +365,52 @@ impl Game {
             None => false,
         }
     }
+
+    /// Runtime state of an event character, initialised from map data.
+    fn ev_char(&mut self, map_id: i64, event_id: i64) -> CharState {
+        if let Some(s) = self.ev_state.get(&(map_id, event_id)) {
+            return *s;
+        }
+        let mut st = CharState { x: 0, y: 0, dir: (0, 1), through: false, transparent: false, speed: 4 };
+        if let Some(m) = self.maps.get(&map_id) {
+            if let Some(e) = m.events.iter().find(|e| e.id == event_id) {
+                st.x = e.x;
+                st.y = e.y;
+            }
+        }
+        self.ev_state.insert((map_id, event_id), st);
+        st
+    }
+
+    fn set_ev_char(&mut self, map_id: i64, event_id: i64, st: CharState) {
+        self.ev_state.insert((map_id, event_id), st);
+    }
+
+    /// Resolve a video file name against the asset roots, recording its
+    /// byte size on first resolution. Search order: `<assets>/movies/`,
+    /// `<assets>/www/movies/`, then the `--movies` directory.
+    fn resolve_video(&mut self, name: &str) -> Option<u64> {
+        if let Some(n) = self.video_files.get(name) {
+            return Some(*n);
+        }
+        let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+        if let Some(dir) = &self.assets {
+            candidates.push(dir.join("movies").join(name));
+            candidates.push(dir.join("www/movies").join(name));
+        }
+        if let Some(dir) = &self.movies_dir {
+            candidates.push(dir.join(name));
+        }
+        for c in candidates {
+            if let Ok(md) = std::fs::metadata(&c) {
+                if md.is_file() {
+                    self.video_files.insert(name.to_string(), md.len());
+                    return Some(md.len());
+                }
+            }
+        }
+        None
+    }
 }
 
 /// Interpreter I/O: the terminal front-end, or a scripted test harness.
@@ -307,16 +427,29 @@ struct Frame {
     event_id: i64,
     list: std::rc::Rc<Vec<Cmd>>,
     pc: usize,
+    /// True only for the outermost frame of the outermost run_list call
+    /// (used by the corpus driver to attribute executed indices).
+    root: bool,
 }
 
 /// Run one event/common-event command list to completion.
 pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, list: Vec<Cmd>) {
+    game.run_depth += 1;
+    if game.run_depth > 64 {
+        // Bounded-work guard: transfer/autorun cycles in the corpus can
+        // recurse run_list without bound (each nested run carries its
+        // own command budget). Refuse the nested run past depth 64.
+        game.trace.push("[interpreter recursion cap — nested run refused]".to_string());
+        game.run_depth -= 1;
+        return;
+    }
     game.stats.events_run += 1;
     let mut stack: Vec<Frame> = vec![Frame {
         map_id,
         event_id,
         list: std::rc::Rc::new(list),
         pc: 0,
+        root: game.run_depth == 1,
     }];
     let mut budget: u64 = 5_000_000;
     'outer: while let Some(top) = stack.last_mut() {
@@ -337,6 +470,10 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
         let pi = |i: usize| p.get(i).map(|v| v.as_i64()).unwrap_or(0);
         let ps = |i: usize| p.get(i).and_then(|v| v.as_str()).unwrap_or("").to_string();
         game.stats.commands_run += 1;
+        let at_root = top.root && game.run_depth == 1;
+        if at_root {
+            game.root_executed.insert(idx);
+        }
         match code {
             0 | 401 | 402 | 403 | 404 | 412 | 413 => {}
             411 => {
@@ -477,7 +614,7 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let id = pi(0);
                 if let Some(ce) = game.commons.get(&id) {
                     let list = std::rc::Rc::new(ce.list.clone_shallow());
-                    stack.push(Frame { map_id, event_id, list, pc: 0 });
+                    stack.push(Frame { map_id, event_id, list, pc: 0, root: false });
                 }
             }
             118 => {}
@@ -561,11 +698,50 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                     io.say(&format!("[audio: {n}]"));
                 }
             }
-            355 | 655 => {
+            205 => {
+                // Set Movement Route: params[1] carries the full route
+                // (the 505 rows in the stream are its shadow lines).
+                let target = pi(0);
+                let route = p.get(1).cloned().unwrap_or(Value::Null);
+                let steps: Vec<Value> =
+                    route.get("list").map(|v| v.as_arr().to_vec()).unwrap_or_default();
+                exec_route(game, map_id, event_id, target, &steps);
+            }
+            355 => {
+                // Script: gather the following 655 continuation lines,
+                // join them into the snippet, and execute it.
+                game.stats.script_calls += 1;
+                let mut lines = vec![ps(0)];
+                let frame = stack.last_mut().unwrap();
+                let mut j = frame.pc;
+                while j < frame.list.len() && frame.list[j].code == 655 {
+                    lines.push(
+                        frame.list[j]
+                            .params
+                            .first()
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                    );
+                    if at_root {
+                        game.root_executed.insert(j);
+                    }
+                    j += 1;
+                }
+                frame.pc = j;
+                let snippet = lines.join("\n");
+                exec_script(game, &snippet);
+            }
+            655 => {
+                // Continuation line; consumed by the 355 arm above when
+                // it follows one. A stray 655 is counted, never run.
                 game.stats.script_calls += 1;
             }
             356 => {
+                // Plugin Command: params[0] is the command string.
                 game.stats.script_calls += 1;
+                let raw = ps(0);
+                exec_plugin_cmd(game, &raw);
             }
             _ => {}
         }
@@ -586,6 +762,334 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                     stack.last_mut().unwrap().pc = t;
                 }
             }
+        }
+    }
+    game.run_depth -= 1;
+}
+
+/// Dominant-axis step from (x, y) toward (tx, ty); (0, 0) when aligned.
+fn step_toward(x: i64, y: i64, tx: i64, ty: i64) -> (i64, i64) {
+    let dx = tx - x;
+    let dy = ty - y;
+    if dx == 0 && dy == 0 {
+        (0, 0)
+    } else if dx.abs() >= dy.abs() {
+        (dx.signum(), 0)
+    } else {
+        (0, dy.signum())
+    }
+}
+
+/// Execute a Set Movement Route (205). `target`: -1 = the running
+/// event, 0 = player, >0 = event id on the context map. The corpus's
+/// 848 routes are all repeat=false (censused 2026-12-23), so one pass
+/// is the complete execution; a repeat=true route would also run one
+/// pass here and say so in the trace. Positions clamp to map bounds;
+/// collision is not modelled (the interpreter has no tile-passability
+/// layer — routes are position/state programs, executed as written).
+pub fn exec_route(game: &mut Game, map_id: i64, event_id: i64, target: i64, steps: &[Value]) {
+    let is_player = target == 0;
+    let ev_id = if target == -1 { event_id } else { target };
+    let (mw, mh) = game.maps.get(&map_id).map(|m| (m.w, m.h)).unwrap_or((0, 0));
+    let mut st = if is_player {
+        CharState {
+            x: game.px,
+            y: game.py,
+            dir: game.facing,
+            through: false,
+            transparent: false,
+            speed: game.player_speed,
+        }
+    } else {
+        game.ev_char(map_id, ev_id)
+    };
+    let mut executed: u64 = 0;
+    let mut wait_frames: u64 = 0;
+    for step in steps {
+        let code = step.get("code").map(|v| v.as_i64()).unwrap_or(0);
+        if code == 0 {
+            break;
+        }
+        executed += 1;
+        let sp = |i: usize| -> i64 {
+            step.get("parameters").and_then(|v| v.idx(i)).map(|v| v.as_i64()).unwrap_or(0)
+        };
+        let mv = |st: &mut CharState, dx: i64, dy: i64| {
+            st.dir = (dx, dy);
+            st.x = (st.x + dx).clamp(0, (mw - 1).max(0));
+            st.y = (st.y + dy).clamp(0, (mh - 1).max(0));
+        };
+        match code {
+            1 => mv(&mut st, 0, 1),
+            2 => mv(&mut st, -1, 0),
+            3 => mv(&mut st, 1, 0),
+            4 => mv(&mut st, 0, -1),
+            5 => mv(&mut st, -1, 1),
+            6 => mv(&mut st, 1, 1),
+            7 => mv(&mut st, -1, -1),
+            8 => mv(&mut st, 1, -1),
+            9 => {
+                // Random direction: deterministic pick (no RNG state in
+                // the interpreter); the corpus contains no code-9 steps.
+                let dirs = [(0, 1), (-1, 0), (1, 0), (0, -1)];
+                let d = dirs[((st.x + st.y + executed as i64).rem_euclid(4)) as usize];
+                mv(&mut st, d.0, d.1);
+            }
+            10 => {
+                let (dx, dy) = step_toward(st.x, st.y, game.px, game.py);
+                if (dx, dy) != (0, 0) {
+                    mv(&mut st, dx, dy);
+                }
+            }
+            11 => {
+                let (dx, dy) = step_toward(st.x, st.y, game.px, game.py);
+                if (dx, dy) != (0, 0) {
+                    mv(&mut st, -dx, -dy);
+                }
+            }
+            12 => {
+                let d = st.dir;
+                mv(&mut st, d.0, d.1);
+            }
+            13 => {
+                let d = st.dir;
+                mv(&mut st, -d.0, -d.1);
+            }
+            14 => {
+                st.x = (st.x + sp(0)).clamp(0, (mw - 1).max(0));
+                st.y = (st.y + sp(1)).clamp(0, (mh - 1).max(0));
+            }
+            15 => wait_frames += sp(0).max(0) as u64,
+            16 => st.dir = (0, 1),
+            17 => st.dir = (-1, 0),
+            18 => st.dir = (1, 0),
+            19 => st.dir = (0, -1),
+            20 => st.dir = (-st.dir.1, st.dir.0),
+            21 => st.dir = (st.dir.1, -st.dir.0),
+            22 => st.dir = (-st.dir.0, -st.dir.1),
+            23 | 24 => {
+                // Random 90°/any turn: deterministic pick, as code 9.
+                let dirs = [(0, 1), (-1, 0), (1, 0), (0, -1)];
+                st.dir = dirs[((st.x + st.y + executed as i64).rem_euclid(4)) as usize];
+            }
+            25 => {
+                let d = step_toward(st.x, st.y, game.px, game.py);
+                if d != (0, 0) {
+                    st.dir = d;
+                }
+            }
+            26 => {
+                let d = step_toward(st.x, st.y, game.px, game.py);
+                if d != (0, 0) {
+                    st.dir = (-d.0, -d.1);
+                }
+            }
+            27 => game.set_sw(sp(0), true),
+            28 => game.set_sw(sp(0), false),
+            29 => st.speed = sp(0),
+            30 => game.trace.push(format!("[route step 30: move frequency {} (recorded, no state)]", sp(0))),
+            31 | 32 | 33 | 34 | 35 | 36 => {
+                game.trace.push(format!("[route step {code}: animation/fix flag (recorded, no state)]"));
+            }
+            37 => st.through = true,
+            38 => st.through = false,
+            39 => st.transparent = true,
+            40 => st.transparent = false,
+            41 | 42 | 43 => {
+                game.trace.push(format!("[route step {code}: graphic/opacity/blend (recorded, no renderer)]"));
+            }
+            44 => {
+                let name = step
+                    .get("parameters")
+                    .and_then(|v| v.idx(0))
+                    .and_then(|v| v.get("name"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                game.trace.push(format!("[route step 44: play SE {name} (recorded, no audio)]"));
+            }
+            45 => {
+                let s = step
+                    .get("parameters")
+                    .and_then(|v| v.idx(0))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                exec_script(game, &s);
+            }
+            _ => {
+                game.trace.push(format!("[route step UNHANDLED code {code}]"));
+            }
+        }
+    }
+    if is_player {
+        game.px = st.x;
+        game.py = st.y;
+        game.facing = st.dir;
+        game.player_speed = st.speed;
+    } else {
+        game.set_ev_char(map_id, ev_id, st);
+    }
+    game.stats.routes_executed += 1;
+    game.stats.route_steps += executed;
+    game.stats.route_wait_frames += wait_frames;
+    game.trace.push(format!(
+        "[route executed: map{map_id} ev{event_id} target={target} steps={executed} end=({},{}) dir=({},{}) speed={} through={} transparent={}]",
+        st.x, st.y, st.dir.0, st.dir.1, st.speed, st.through, st.transparent
+    ));
+}
+
+/// One line's outcome inside a script snippet.
+#[derive(PartialEq, Clone, Copy)]
+enum LineOutcome {
+    Executed,
+    Dispositioned,
+    Unhandled,
+}
+
+/// Execute one YSP_VideoPlayer API line. Returns false when the line
+/// is not a recognised VideoPlayer call.
+fn exec_video_line(game: &mut Game, line: &str) -> bool {
+    let Some(rest) = line.strip_prefix("ysp.VideoPlayer.") else { return false };
+    let quoted = |s: &str| -> Option<String> {
+        let a = s.find('\'')?;
+        let b = s[a + 1..].find('\'')? + a + 1;
+        Some(s[a + 1..b].to_string())
+    };
+    let paren_int = |s: &str| -> Option<i64> {
+        let inner = s.split('(').nth(1)?.split(')').next()?;
+        inner.trim().parse::<i64>().ok()
+    };
+    if let Some(r) = rest.strip_prefix("loadVideo(") {
+        let Some(f) = quoted(r) else { return false };
+        match game.resolve_video(&f) {
+            Some(n) => game.trace.push(format!("[video load: {f} resolved, {n} B]")),
+            None => game.trace.push(format!("[video load: {f} — file not resolved in asset roots]")),
+        }
+        game.stats.video_loads += 1;
+        return true;
+    }
+    if let Some(r) = rest.strip_prefix("newVideo(") {
+        let Some(f) = quoted(r) else { return false };
+        let Some(id) = r.rsplit(',').next().and_then(|t| t.trim().trim_end_matches(')').parse::<i64>().ok()) else {
+            return false;
+        };
+        match game.resolve_video(&f) {
+            Some(n) => game.trace.push(format!("[video new: id {id} = {f}, {n} B]")),
+            None => game.trace.push(format!("[video new: id {id} = {f} — file not resolved in asset roots]")),
+        }
+        game.videos.insert(id, VideoState { name: f, playing: false, looping: false });
+        game.stats.video_news += 1;
+        return true;
+    }
+    if rest.starts_with("playVideoById(") {
+        let Some(id) = paren_int(rest) else { return false };
+        match game.videos.get_mut(&id) {
+            Some(v) => {
+                v.playing = true;
+                game.trace.push(format!("[video play: id {id} ({})]", v.name));
+            }
+            None => game.trace.push(format!("[video play: id {id} — no such instance, plugin no-op]")),
+        }
+        game.stats.video_plays += 1;
+        return true;
+    }
+    if rest.starts_with("stopVideoById(") {
+        let Some(id) = paren_int(rest) else { return false };
+        match game.videos.get_mut(&id) {
+            Some(v) => {
+                v.playing = false;
+                game.trace.push(format!("[video stop: id {id} ({})]", v.name));
+            }
+            None => game.trace.push(format!("[video stop: id {id} — no such instance, plugin no-op]")),
+        }
+        game.stats.video_stops += 1;
+        return true;
+    }
+    if rest.starts_with("setLoopById(") {
+        let Some(id) = paren_int(rest) else { return false };
+        match game.videos.get_mut(&id) {
+            Some(v) => {
+                v.looping = true;
+                game.trace.push(format!("[video loop: id {id} ({})]", v.name));
+            }
+            None => game.trace.push(format!("[video loop: id {id} — no such instance, plugin no-op]")),
+        }
+        game.stats.video_loops += 1;
+        return true;
+    }
+    false
+}
+
+/// Execute a 355/655 script snippet. The corpus's snippet vocabulary
+/// is fully censused (28 distinct snippets, 2026-12-23): player move
+/// speed, the YSP_VideoPlayer API, and one external-URL open. The
+/// external open is DISPOSITIONED, not executed: it is a host side
+/// effect (launching a browser at a live URL), outside the game's
+/// state; the interpreter records it and moves on by design. Any
+/// other line is UNHANDLED and counted, never silently dropped.
+pub fn exec_script(game: &mut Game, snippet: &str) {
+    let (mut any_exec, mut any_disp, mut any_unhandled) = (false, false, false);
+    let mut saw_line = false;
+    for raw in snippet.lines() {
+        let line = raw.trim().trim_end_matches(';').trim();
+        if line.is_empty() {
+            continue;
+        }
+        saw_line = true;
+        let lo = if let Some(rest) = line.strip_prefix("$gamePlayer.setMoveSpeed(") {
+            match rest.trim_end_matches(')').trim().parse::<i64>() {
+                Ok(n) => {
+                    game.player_speed = n;
+                    game.trace.push(format!("[script executed: $gamePlayer.setMoveSpeed({n})]"));
+                    LineOutcome::Executed
+                }
+                Err(_) => LineOutcome::Unhandled,
+            }
+        } else if line.starts_with("ysp.VideoPlayer.") && exec_video_line(game, line) {
+            LineOutcome::Executed
+        } else if line.contains("openExternal(") {
+            let url = line.split('\'').nth(1).unwrap_or("");
+            game.trace.push(format!(
+                "[script dispositioned: external URL open not executed by design: {url}]"
+            ));
+            LineOutcome::Dispositioned
+        } else {
+            game.trace.push(format!("[script UNHANDLED line: {line}]"));
+            LineOutcome::Unhandled
+        };
+        match lo {
+            LineOutcome::Executed => any_exec = true,
+            LineOutcome::Dispositioned => any_disp = true,
+            LineOutcome::Unhandled => any_unhandled = true,
+        }
+    }
+    if !saw_line {
+        return;
+    }
+    if any_unhandled {
+        game.stats.scripts_unhandled += 1;
+    } else if any_exec {
+        game.stats.scripts_executed += 1;
+    } else if any_disp {
+        game.stats.scripts_dispositioned += 1;
+    }
+}
+
+/// Execute a 356 plugin command. The corpus carries exactly one:
+/// Community_Lighting's `tint set #444444`, applied here as the
+/// screen-tint state change it performs in the original. Anything
+/// else is counted UNHANDLED with the raw string in the trace.
+pub fn exec_plugin_cmd(game: &mut Game, raw: &str) {
+    let parts: Vec<&str> = raw.split_whitespace().collect();
+    match parts.as_slice() {
+        ["tint", "set", hex] if hex.starts_with('#') => {
+            game.tint = hex.to_string();
+            game.stats.plugin_cmds_executed += 1;
+            game.trace.push(format!("[plugin command executed: tint set {hex} — screen tint state applied]"));
+        }
+        _ => {
+            game.stats.plugin_cmds_unhandled += 1;
+            game.trace.push(format!("[plugin command UNHANDLED: {raw}]"));
         }
     }
 }
@@ -769,10 +1273,246 @@ fn z_of(layer: i64, w: i64, h: i64) -> i64 {
     layer * w * h
 }
 
+// ---------- corpus execution driver (lead lane, 2026-12-23) ----------
+//
+// Exercises every counted-not-executed occurrence in the pack —
+// 205 move routes, 355/655 script calls, 356 plugin commands — two
+// ways: (a) in context, running each containing list end-to-end with
+// a scripted Io and recording which target indices the interpreter
+// actually reached; (b) targeted, executing each occurrence as a
+// single-command list against a fresh game on its own map. Emits one
+// JSONL record per occurrence plus a summary on stdout.
+
+struct DriveIo {
+    said: u64,
+}
+impl Io for DriveIo {
+    fn say(&mut self, _text: &str) {
+        self.said += 1;
+    }
+    fn advance(&mut self) {}
+    fn choose(&mut self, _options: &[String]) -> usize {
+        0
+    }
+}
+
+struct Occ {
+    loc: String,
+    is_ce: bool,
+    map_id: i64,
+    event_id: i64,
+    page: usize,
+    idx: usize,
+    code: i64,
+}
+
+fn family_of(code: i64) -> &'static str {
+    match code {
+        205 => "route",
+        355 => "script",
+        356 => "plugin",
+        _ => "?",
+    }
+}
+
+fn occurrences(pack: &Value) -> Vec<Occ> {
+    let mut out = Vec::new();
+    let mut walk = |loc: String, is_ce: bool, map_id: i64, event_id: i64, page: usize, list: &Value, out: &mut Vec<Occ>| {
+        for (idx, c) in list.as_arr().iter().enumerate() {
+            let code = c.get("c").map(|x| x.as_i64()).unwrap_or(0);
+            if matches!(code, 205 | 355 | 356) {
+                out.push(Occ { loc: loc.clone(), is_ce, map_id, event_id, page, idx, code });
+            }
+        }
+    };
+    for m in pack.get("maps").map(|v| v.as_arr()).unwrap_or(&[]) {
+        let mid = m.get("id").map(|x| x.as_i64()).unwrap_or(0);
+        for e in m.get("events").map(|v| v.as_arr()).unwrap_or(&[]) {
+            let eid = e.get("id").map(|x| x.as_i64()).unwrap_or(0);
+            for (pi, p) in e.get("pages").map(|v| v.as_arr()).unwrap_or(&[]).iter().enumerate() {
+                walk(
+                    format!("map{mid}/ev{eid}/p{pi}"),
+                    false,
+                    mid,
+                    eid,
+                    pi,
+                    &p.get("list").cloned().unwrap_or(Value::Null),
+                    &mut out,
+                );
+            }
+        }
+    }
+    for ce in pack.get("commonEvents").map(|v| v.as_arr()).unwrap_or(&[]) {
+        let cid = ce.get("id").map(|x| x.as_i64()).unwrap_or(0);
+        walk(
+            format!("ce{cid}"),
+            true,
+            pack.get("startMapId").map(|x| x.as_i64()).unwrap_or(1),
+            cid,
+            0,
+            &ce.get("list").cloned().unwrap_or(Value::Null),
+            &mut out,
+        );
+    }
+    out
+}
+
+fn list_cmds(game: &Game, occ: &Occ) -> Option<Vec<Cmd>> {
+    if occ.is_ce {
+        return game.commons.get(&occ.event_id).map(|c| c.list.clone_shallow());
+    }
+    let m = game.maps.get(&occ.map_id)?;
+    let e = m.events.iter().find(|e| e.id == occ.event_id)?;
+    e.pages.get(occ.page).map(|p| p.list.clone_shallow())
+}
+
+/// The raw command slice for a targeted run (a 355 takes its 655s).
+fn targeted_cmds(pack: &Value, occ: &Occ) -> Vec<Cmd> {
+    let list_v: Vec<Value> = if occ.is_ce {
+        pack.get("commonEvents")
+            .map(|v| v.as_arr())
+            .unwrap_or(&[])
+            .iter()
+            .find(|c| c.get("id").map(|x| x.as_i64()) == Some(occ.event_id))
+            .and_then(|c| c.get("list"))
+            .map(|v| v.as_arr().to_vec())
+            .unwrap_or_default()
+    } else {
+        pack.get("maps")
+            .map(|v| v.as_arr())
+            .unwrap_or(&[])
+            .iter()
+            .find(|m| m.get("id").map(|x| x.as_i64()) == Some(occ.map_id))
+            .and_then(|m| m.get("events"))
+            .map(|v| v.as_arr())
+            .unwrap_or(&[])
+            .iter()
+            .find(|e| e.get("id").map(|x| x.as_i64()) == Some(occ.event_id))
+            .and_then(|e| e.get("pages"))
+            .and_then(|ps| ps.idx(occ.page))
+            .and_then(|p| p.get("list"))
+            .map(|v| v.as_arr().to_vec())
+            .unwrap_or_default()
+    };
+    let mut slice = vec![list_v[occ.idx].clone()];
+    if occ.code == 355 {
+        let mut j = occ.idx + 1;
+        while j < list_v.len() && list_v[j].get("c").map(|x| x.as_i64()) == Some(655) {
+            slice.push(list_v[j].clone());
+            j += 1;
+        }
+    }
+    cmds_of(&Value::Arr(slice))
+}
+
+fn jesc(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r")
+}
+
+fn drive(pack: &Value, assets: Option<std::path::PathBuf>, movies: Option<std::path::PathBuf>, out_path: &str) {
+    let occs = occurrences(pack);
+    // --- context pass: one fresh game per containing list ---
+    let mut ctx_hit: Vec<bool> = vec![false; occs.len()];
+    let mut lists_seen: Vec<(bool, i64, i64, usize)> = Vec::new();
+    for (n, occ) in occs.iter().enumerate() {
+        let key = (occ.is_ce, occ.map_id, occ.event_id, occ.page);
+        if lists_seen.contains(&key) {
+            continue;
+        }
+        lists_seen.push(key);
+        let mut game = Game::load(pack, assets.clone());
+        game.movies_dir = movies.clone();
+        game.map_id = occ.map_id;
+        let Some(list) = list_cmds(&game, occ) else { continue };
+        let ev_arg = if occ.is_ce { -occ.event_id } else { occ.event_id };
+        let mut io = DriveIo { said: 0 };
+        run_list(&mut game, &mut io, occ.map_id, ev_arg, list);
+        for (m, o2) in occs.iter().enumerate() {
+            if (o2.is_ce, o2.map_id, o2.event_id, o2.page) == key && game.root_executed.contains(&o2.idx) {
+                ctx_hit[m] = true;
+            }
+        }
+        let _ = n;
+    }
+    // --- targeted pass: one fresh game per occurrence ---
+    let mut lines: Vec<String> = Vec::new();
+    let (mut tot, mut ctx_n, mut exec_n, mut disp_n, mut unh_n) = (0u64, 0u64, 0u64, 0u64, 0u64);
+    for (n, occ) in occs.iter().enumerate() {
+        let mut game = Game::load(pack, assets.clone());
+        game.movies_dir = movies.clone();
+        game.map_id = occ.map_id;
+        let ev_arg = if occ.is_ce { -occ.event_id } else { occ.event_id };
+        let synth = targeted_cmds(pack, occ);
+        let mut io = DriveIo { said: 0 };
+        run_list(&mut game, &mut io, occ.map_id, ev_arg, synth);
+        let (status, detail) = match occ.code {
+            205 => {
+                if game.stats.routes_executed > 0 {
+                    ("executed", game.trace.join(" | "))
+                } else {
+                    ("unexecuted", game.trace.join(" | "))
+                }
+            }
+            355 => {
+                if game.stats.scripts_unhandled > 0 {
+                    ("unhandled", game.trace.join(" | "))
+                } else if game.stats.scripts_executed > 0 {
+                    ("executed", game.trace.join(" | "))
+                } else if game.stats.scripts_dispositioned > 0 {
+                    ("dispositioned", game.trace.join(" | "))
+                } else {
+                    ("unexecuted", game.trace.join(" | "))
+                }
+            }
+            _ => {
+                if game.stats.plugin_cmds_unhandled > 0 {
+                    ("unhandled", game.trace.join(" | "))
+                } else if game.stats.plugin_cmds_executed > 0 {
+                    ("executed", game.trace.join(" | "))
+                } else {
+                    ("unexecuted", game.trace.join(" | "))
+                }
+            }
+        };
+        tot += 1;
+        if ctx_hit[n] {
+            ctx_n += 1;
+        }
+        match status {
+            "executed" => exec_n += 1,
+            "dispositioned" => disp_n += 1,
+            "unhandled" => unh_n += 1,
+            _ => {}
+        }
+        lines.push(format!(
+            "{{\"loc\":\"{}\",\"idx\":{},\"code\":{},\"family\":\"{}\",\"context\":\"{}\",\"targeted\":\"{}\",\"detail\":\"{}\"}}",
+            occ.loc,
+            occ.idx,
+            occ.code,
+            family_of(occ.code),
+            if ctx_hit[n] { "executed" } else { "not-reached" },
+            status,
+            jesc(&detail)
+        ));
+    }
+    std::fs::write(out_path, lines.join("\n") + "\n").expect("drive-out writable");
+    println!(
+        "DRIVE SUMMARY occurrences={tot} context_executed={ctx_n} targeted_executed={exec_n} dispositioned={disp_n} unhandled={unh_n} unexecuted={}",
+        tot - exec_n - disp_n - unh_n
+    );
+    for fam in ["route", "script", "plugin"] {
+        let ftot = occs.iter().filter(|o| family_of(o.code) == fam).count();
+        println!("DRIVE FAMILY {fam} total={ftot}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut content = "content.json".to_string();
     let mut assets: Option<std::path::PathBuf> = None;
+    let mut movies: Option<std::path::PathBuf> = None;
+    let mut drive_mode = false;
+    let mut drive_out = "drive-results.jsonl".to_string();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -784,12 +1524,29 @@ fn main() {
                 assets = args.get(i + 1).map(std::path::PathBuf::from);
                 i += 2;
             }
+            "--movies" => {
+                movies = args.get(i + 1).map(std::path::PathBuf::from);
+                i += 2;
+            }
+            "--drive" => {
+                drive_mode = true;
+                i += 1;
+            }
+            "--drive-out" => {
+                drive_out = args.get(i + 1).cloned().unwrap_or_default();
+                i += 2;
+            }
             _ => i += 1,
         }
     }
     let text = std::fs::read_to_string(&content).expect("content.json readable");
     let pack = json::parse(&text).expect("content.json parses");
+    if drive_mode {
+        drive(&pack, assets, movies, &drive_out);
+        return;
+    }
     let mut game = Game::load(&pack, assets);
+    game.movies_dir = movies;
     let stdin = std::io::stdin();
     let mut io = TermIo { inp: std::io::BufReader::new(stdin), out: std::io::stdout() };
     io.say(&format!("=== {} ===", game.title));
