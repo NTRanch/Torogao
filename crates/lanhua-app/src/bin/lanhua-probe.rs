@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use lanhua_data::GameData;
 use lanhua_present::pages::{active_page, trigger};
 use lanhua_present::tiles::{decode_tile, tile_passable};
-use lanhua_runtime::Machine;
+use lanhua_runtime::{Invocation, Machine};
 
 fn fresh(data: &GameData) -> Machine {
     let mut m = Machine::new(data.clone()).expect("machine");
@@ -47,6 +47,52 @@ fn main() {
     }
     let bytes = std::fs::read(&bundle).expect("read bundle");
     let data = GameData::from_bundle(&bytes).expect("decode bundle");
+
+    // Leg-4 door scenario: --door MAP EV PAGE X Y runs the start
+    // page on a fresh machine, places the player at (X, Y) on MAP,
+    // runs the given page, and reports the resulting position/map
+    // plus every stub and state error the run produced.
+    if let Some(dpos) = raw.iter().position(|s| s == "--door") {
+        let n: Vec<i64> = raw[dpos + 1..]
+            .iter()
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        let (map_id, ev_idx, page_idx, px, py) = (n[0], n[1] as usize, n[2] as usize, n[3], n[4]);
+        let mut m = fresh(&data);
+        let init = m.run_map_page(0, 0, 0);
+        println!(
+            "DOOR-INIT start page: outcome={} steps={}",
+            init.reason.name(),
+            init.steps
+        );
+        m.state.current_map = Some(map_id);
+        m.state.player_x = px;
+        m.state.player_y = py;
+        // The door prober models a player-invoked page run (the
+        // invocation the door-call gate arms on; leg 4).
+        m.invocation = Invocation::PlayerTouch;
+        let before = stubs(&m);
+        let out = m.run_map_page(map_id as usize, ev_idx, page_idx);
+        println!(
+            "DOOR Map{map_id:03} ev{ev_idx} p{page_idx} @({px},{py}): outcome={} steps={} stubs_delta={} {} sys80={} sys81={} sys82={} c2100000={} texts={}",
+            out.reason.name(),
+            out.steps,
+            stubs(&m) - before,
+            pos(&m),
+            m.state.get_int(1_600_080),
+            m.state.get_int(1_600_081),
+            m.state.get_int(1_600_082),
+            m.state.get_int(2_100_000),
+            m.coverage.texts_shown,
+        );
+        for s in &m.coverage.stub_log {
+            println!("DOOR STUB: {} code={:?} {}", s.context, s.code, s.reason);
+        }
+        for e in &m.coverage.state_errors {
+            println!("DOOR ERR: {e:?}");
+        }
+        return;
+    }
 
     // 1. The init page (Map000 event 0, page 0 — the start page;
     // its type-97 condition slot is documented in lanhua-present).

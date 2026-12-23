@@ -163,6 +163,24 @@ fn find_close(chars: &[char], open: usize) -> Option<usize> {
 /// storage k), the same mapping the data layer validates.
 fn db_lookup(data: &GameData, inner: &str) -> Option<String> {
     let parts: Vec<&str> = inner.split(':').collect();
+    if parts.len() == 2 {
+        // The two-part form `\udb[T:R]` resolves to the record's
+        // own data name (leg 4): DataBase type 98
+        // (日本語文字列引数用単語) carries no fields at all — its
+        // records are identified by name (rec11 = ドア, rec14 =
+        // 門, ...), and the corpus's door/SE switches compare
+        // against exactly those names.
+        let type_id: usize = parts[0].trim().parse().ok()?;
+        let record_id: usize = parts[1].trim().parse().ok()?;
+        let db_index = DB_ORDER.iter().position(|n| *n == "DataBase")?;
+        let project = data.projects.get(db_index)?;
+        return project
+            .types
+            .get(type_id)?
+            .data_names
+            .get(record_id)
+            .cloned();
+    }
     if parts.len() != 3 {
         return None;
     }

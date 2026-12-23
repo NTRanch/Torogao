@@ -305,7 +305,8 @@ fn main_event() -> CeEvent {
             cmd(121, 1, &[2_000_040, 1, 0, 0], &[]),
             cmd(499, 0, &[], &[]),
             // call callee(7); return lands in self[3]; v50 = self[3]
-            cmd(300, 0, &[0, 7], &["callee"]),
+            // (count-word form: args[1] = 1 int argument follows)
+            cmd(300, 0, &[0, 1, 7], &["callee"]),
             cmd(121, 0, &[2_000_050, 1_100_003, 0, 0], &[]),
             // DB write with a literal: TestType row1.hp = 42
             cmd(250, 0, &[0, 1, 0, 0, 42], &["", "TestType", "", "hp"]),
@@ -412,6 +413,25 @@ fn stub_halts_the_event_and_is_named() {
     assert_eq!(entry.name_en, "database cell read/write");
 }
 
+#[test]
+fn range_form_121_applies_to_consecutive_cells() {
+    // Op bit 16 = range form (FUN_00a19250 loop bound = args[4]):
+    // assign 7 to cells 2000005..=2000007, leaving 2000008 alone.
+    let ev = ce(
+        90,
+        "range",
+        None,
+        vec![cmd(121, 0, &[2_000_005, 7, 0, 65536, 2], &[])],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(2_000_005), 7);
+    assert_eq!(m.state.get_int(2_000_006), 7);
+    assert_eq!(m.state.get_int(2_000_007), 7);
+    assert_eq!(m.state.get_int(2_000_008), 0);
+    assert_eq!(m.coverage.stub_total, 0);
+}
 #[test]
 fn label_jump_and_division_by_zero() {
     let mut m = scenario_machine();
@@ -720,4 +740,211 @@ fn db252_phase3_stays_a_named_stub() {
     let entry = &m.coverage.stub_log[0];
     assert_eq!(entry.code, 252);
     assert!(entry.reason.contains("phase-3"), "{entry:?}");
+}
+
+#[test]
+fn code99_is_stepped_over_not_a_stub() {
+    // Code 99 has no case in GamePro.exe's dispatcher switch
+    // (FUN_00a13cf0): the original advances past it. The command
+    // after it must run and nothing may stub.
+    let ev = ce(
+        91,
+        "stepover",
+        None,
+        vec![
+            cmd(99, 0, &[0], &[]),
+            cmd(121, 0, &[2_000_090, 5, 0, 0], &[]),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(2_000_090), 5);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+// ---------------------------------------------------------------------
+// Leg 4: call binding, door transfers, 112 resolution, code 140 forms.
+// ---------------------------------------------------------------------
+
+#[test]
+fn call_binds_count_word_arguments() {
+    // The 300 count word (FUN_00a28310): low nibble = int-arg
+    // count, bits 4..7 = string-arg count. The callee must see
+    // args[2..] as its self variables 0.., NOT the count word
+    // itself (the pre-leg-4 binding shifted everything by one).
+    let callee = ce(
+        1,
+        "Echo",
+        None,
+        vec![
+            cmd(121, 0, &[1_600_101, 1_100_000, 0, 0], &[]),
+            cmd(121, 0, &[1_600_102, 1_100_001, 0, 0], &[]),
+            cmd(122, 0, &[3_000_010, 0], &["\\cself[0]"]),
+            cmd(112, 0, &[1, 3_000_010], &["hello"]),
+            cmd(401, 0, &[1], &[]),
+            cmd(121, 1, &[1_600_103, 1, 0, 0], &[]),
+            cmd(499, 0, &[], &[]),
+        ],
+    );
+    let caller = ce(
+        0,
+        "caller",
+        None,
+        vec![cmd(300, 0, &[0, 0x12, 7, 8], &["Echo", "hello"])],
+    );
+    let mut m = Machine::new(game(vec![caller, callee])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(1_600_101), 7);
+    assert_eq!(m.state.get_int(1_600_102), 8);
+    assert_eq!(m.state.get_int(1_600_103), 1);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn call_return_value_lands_in_named_variable() {
+    // Count word bit 24: the word after the int arguments names
+    // the caller variable that receives the callee's result.
+    let callee = ce(
+        1,
+        "Ret",
+        Some(0),
+        vec![cmd(121, 0, &[1_100_000, 99, 0, 0], &[])],
+    );
+    let caller = ce(
+        0,
+        "caller",
+        None,
+        vec![cmd(300, 0, &[0, 0x100_0001, 5, 1_600_020], &["Ret"])],
+    );
+    let mut m = Machine::new(game(vec![caller, callee])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(1_600_020), 99);
+}
+
+#[test]
+fn door_call_transfers_after_callee() {
+    // The ■場所移動コモン convention: (map, x, y) are the call's
+    // first three int arguments; the transfer lands when the
+    // callee ends, with the facing from the 向N string argument.
+    let callee = ce(1, "■場所移動コモン", None, vec![cmd(0, 0, &[], &[])]);
+    let caller = ce(
+        0,
+        "doorpage",
+        None,
+        vec![cmd(
+            300,
+            0,
+            &[0, 61508, 5, 24, 22, 2_800_002, 0, 0, 0, 0],
+            &["■場所移動コモン", "", "", "", "向6"],
+        )],
+    );
+    let mut m = Machine::new(game(vec![caller, callee])).unwrap();
+    m.invocation = lanhua_runtime::Invocation::PlayerTouch;
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.current_map, Some(5));
+    assert_eq!(m.state.player_x, 24);
+    assert_eq!(m.state.player_y, 22);
+    assert_eq!(m.state.facing, 6);
+    assert_eq!(m.coverage.door_transfers, 1);
+}
+
+#[test]
+fn string_switch_resolves_stored_template() {
+    // 112 resolves BOTH sides: the stored string is a `\udb[0:1]`
+    // template (the two-part form resolves to the record's data
+    // name, "row1" in this fixture), and so is the case template.
+    let ev = ce(
+        0,
+        "bothsides",
+        None,
+        vec![
+            cmd(122, 0, &[1_600_008, 0], &["\\udb[0:1]"]),
+            cmd(112, 0, &[1, 1_600_008], &["\\udb[0:1]"]),
+            cmd(401, 0, &[1], &[]),
+            cmd(121, 1, &[2_000_021, 1, 0, 0], &[]),
+            cmd(499, 0, &[], &[]),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.get_int(2_000_021), 1);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn code140_immediate_form_transfers() {
+    // args[0] bits 24..27 == 0: map = (args[0] >> 8) & 0xffff.
+    // Worker mode 2 takes the position from resolve(args[1]) /
+    // resolve(args[3]); worker mode 0 stores the map only and
+    // the position is kept.
+    let ev = ce(
+        0,
+        "t140",
+        None,
+        vec![
+            cmd(140, 0, &[(7 << 8) | (2 << 4), 10, 0, 12], &[]),
+            cmd(140, 0, &[9 << 8, 0, 0, 0], &[]),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.current_map, Some(9));
+    assert_eq!(m.state.player_x, 10);
+    assert_eq!(m.state.player_y, 12);
+}
+
+#[test]
+fn code140_se_form_does_not_transfer() {
+    // The SE-filename form: the destination cell's int was never
+    // written and its string cell holds an SE filename (loaded
+    // by the preceding 122 here; a 250 in the real corpus). The
+    // command is understood and stepped over — no transfer.
+    let ev = ce(
+        0,
+        "se140",
+        None,
+        vec![
+            cmd(122, 0, &[1_600_080, 0], &["SE/door.mp3"]),
+            cmd(140, 0, &[16_777_248, 0, 1_600_080, 0], &[]),
+        ],
+    );
+    let mut m = Machine::new(game(vec![ev])).unwrap();
+    let out = m.run_common_event(0);
+    eprintln!("SEFORM stubs: {:?}", m.coverage.stub_log);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.current_map, None);
+    assert_eq!(m.coverage.code140_se_forms, 1);
+    assert_eq!(m.coverage.stub_total, 0);
+}
+
+#[test]
+fn door_call_is_inert_under_ambient_invocation() {
+    // The Map263 lesson (leg 4): an ambient run (map-entry sweep,
+    // coverage walk) executes the door callee's housekeeping but
+    // the bound transfer does not fire. Same fixture as
+    // `door_call_transfers_after_callee`, no invocation set.
+    let callee = ce(1, "■場所移動コモン", None, vec![cmd(0, 0, &[], &[])]);
+    let caller = ce(
+        0,
+        "doorpage",
+        None,
+        vec![cmd(
+            300,
+            0,
+            &[0, 61508, 5, 24, 22, 2_800_002, 0, 0, 0, 0],
+            &["■場所移動コモン", "", "", "", "向6"],
+        )],
+    );
+    let mut m = Machine::new(game(vec![caller, callee])).unwrap();
+    let out = m.run_common_event(0);
+    assert_eq!(out.reason, HaltReason::Complete);
+    assert_eq!(m.state.current_map, None, "no transfer fired");
+    assert_eq!(m.coverage.door_transfers, 0);
+    assert_eq!(m.coverage.door_calls_inert, 1);
 }

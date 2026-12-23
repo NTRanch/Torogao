@@ -13,7 +13,7 @@
 //! logs the code, its arguments, its dictionary entry, and the
 //! event context, and halts that event. Sub-forms the corpus
 //! could not prove (code 121's two-operand
-//! and random forms, code 111's rare operators, …) stub with the
+//! form and its operators 6/7, code 111's rare operators, …) stub with the
 //! specific reason, so coverage reports name exactly what is
 //! missing and how much of the corpus it carries.
 
@@ -196,6 +196,17 @@ pub struct Coverage {
     pub calls: u64,
     pub choices_taken: u64,
     pub returns_delivered: u64,
+    /// Door transfers performed for the ■場所移動コモン call
+    /// convention (leg 4).
+    pub door_transfers: u64,
+    /// ■場所移動コモン calls whose bound transfer did NOT fire
+    /// because the invocation was ambient and the player was not
+    /// on the calling event's tile (leg 4 invocation gate).
+    pub door_calls_inert: u64,
+    /// Code-140 SE-filename forms stepped over (leg 4): the
+    /// destination cell's int was never written and its string
+    /// cell holds an SE filename — no transfer is observable.
+    pub code140_se_forms: u64,
 }
 
 const LOG_CAP: usize = 100;
@@ -220,6 +231,17 @@ pub struct Frame {
     pub self_strs: BTreeMap<i64, String>,
     ret_index: Option<i64>,
     pub steps: u64,
+    /// Set when this frame is a ■場所移動コモン door call: the
+    /// transfer the engine performs for that call convention,
+    /// applied by `run_stack` when the callee ends (leg 4).
+    door_transfer: Option<(i64, i64, i64, Option<i64>)>,
+    /// The caller variable that receives this call's return value
+    /// (the 300 count word's bit-24 form; leg 4).
+    call_return: Option<i64>,
+    /// (map, x, y) of the map event whose page rooted this frame;
+    /// `None` for common-event frames. The door-call gate reads
+    /// the *caller* frame's origin (leg 4).
+    origin: Option<(usize, i64, i64)>,
 }
 
 enum Flow {
@@ -248,11 +270,42 @@ pub struct ChoiceRecord {
 /// option labels, returns the index to take.
 pub type ChoiceHook = Box<dyn FnMut(&[String]) -> usize>;
 
+/// How the current top-level run was invoked (leg 4). The
+/// ■場所移動コモン door-call transfer is an engine-side
+/// convention bound to the call; the corpus evidence says it
+/// fires for player-invoked pages, not for ambient ones:
+///
+/// - every one of the 1,382 door calls sits in a map event page
+///   (none in a common event), most of them trigger-4 (parallel)
+///   pages with no guard commands at all — under an
+///   always-armed reading, entering Map263 (whose parallel
+///   pages ev25/ev26 call door CEs unguarded) ping-pongs
+///   263 <-> 264 <-> 265 forever, which the shipped game does
+///   not do (leg-4 session-1 route log, reproduced);
+/// - the calls' constant fourth argument, address 2800002, is
+///   not a contact flag: its only write in the corpus is
+///   CE#713 (system init) setting it to 8.
+///
+/// So the transfer arms iff the run was player-invoked
+/// (action / player-touch) or the player stands on the calling
+/// event's tile; ambient runs (map-entry sweeps, the coverage
+/// walk, probes) execute the callee's housekeeping with the
+/// transfer inert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Invocation {
+    Ambient,
+    PlayerAction,
+    PlayerTouch,
+}
+
 pub struct Machine {
     pub data: Rc<GameData>,
     pub dict: Dictionary,
     pub state: State,
     pub coverage: Coverage,
+    /// Invocation kind of the current top-level run (leg 4);
+    /// hosts set it before each run, `Ambient` by default.
+    pub invocation: Invocation,
     programs: HashMap<u64, Rc<Program>>,
     compile_failures: HashMap<u64, Vec<String>>,
     ce_by_name: HashMap<String, usize>,
@@ -290,6 +343,7 @@ impl Machine {
             dict,
             state,
             coverage: Coverage::default(),
+            invocation: Invocation::Ambient,
             programs: HashMap::new(),
             compile_failures: HashMap::new(),
             ce_by_name,
@@ -301,13 +355,15 @@ impl Machine {
         })
     }
 
-    /// The state transition a code-140 transfer performs, exposed
-    /// for the shell's debug warp: the corpus's own door path writes
-    /// the destination triple (system variables 80/81/82) through
-    /// code 250, whose direction the code-250 lane resolved (see
-    /// `exec_db250`); the warp remains as a debugging convenience.
-    /// It performs exactly the assignments 140 performs — nothing
-    /// more.
+    /// The state transition a transfer performs, exposed for the
+    /// shell's debug warp. (Leg-4 correction of the leg-3 note that
+    /// stood here: the corpus's door path does NOT write a
+    /// destination triple through code 250 — doors are calls to
+    /// ■場所移動コモン carrying the destination as call arguments;
+    /// see `exec_call`. The "consecutive triple at args[2]" shape
+    /// occurs zero times in the corpus. The warp remains as a
+    /// debugging convenience and performs exactly these
+    /// assignments — nothing more.)
     pub fn transfer(&mut self, map: i64, x: i64, y: i64) {
         self.state.current_map = Some(map);
         self.state.player_x = x;
@@ -365,6 +421,9 @@ impl Machine {
                     self_strs: BTreeMap::new(),
                     ret_index: ret,
                     steps: 0,
+                    door_transfer: None,
+                    call_return: None,
+                    origin: None,
                 };
                 self.run_stack(frame)
             }
@@ -387,6 +446,7 @@ impl Machine {
         let list_key =
             100_000_000u64 + (map as u64) * 1_000_000 + (event as u64) * 1_000 + page as u64;
         let commands = pg.commands.clone();
+        let (ev_x, ev_y) = (ev.x, ev.y);
         match self.program_for(list_key, commands) {
             Some(prog) => {
                 let frame = Frame {
@@ -399,6 +459,9 @@ impl Machine {
                     self_strs: BTreeMap::new(),
                     ret_index: None,
                     steps: 0,
+                    door_transfer: None,
+                    call_return: None,
+                    origin: Some((map, ev_x, ev_y)),
                 };
                 self.run_stack(frame)
             }
@@ -429,6 +492,23 @@ impl Machine {
                 Flow::Halt(reason) => {
                     let done = stack.pop().expect("halt implies a frame");
                     total_steps = total_steps.saturating_add(1);
+                    // Door-call transfer (leg 4): the engine
+                    // performs the transfer bound to a
+                    // ■場所移動コモン call when the callee ends.
+                    // An Abort is the game's own refusal (CE#1's
+                    // guards) and suppresses it; a Stub halt is
+                    // this interpreter's incompleteness inside
+                    // housekeeping the engine runs through, and
+                    // does not suppress it.
+                    if let Some((map, x, y, facing)) = done.door_transfer {
+                        if matches!(reason, HaltReason::Complete | HaltReason::Stub) {
+                            self.transfer(map, x, y);
+                            if let Some(f) = facing {
+                                self.state.facing = f;
+                            }
+                            self.coverage.door_transfers += 1;
+                        }
+                    }
                     if matches!(
                         reason,
                         HaltReason::Complete | HaltReason::Abort | HaltReason::BreakOutsideBlock
@@ -437,6 +517,21 @@ impl Machine {
                             let value = done.self_ints.get(&idx).copied().unwrap_or(0);
                             caller.self_ints.insert(idx, value);
                             self.coverage.returns_delivered += 1;
+                        }
+                        // Call-site return value (300 count word
+                        // bit 24): the callee's result lands in
+                        // the caller variable the call named.
+                        if reason == HaltReason::Complete {
+                            if let (Some(addr), Some(caller)) = (done.call_return, stack.last_mut())
+                            {
+                                let value = done
+                                    .ret_index
+                                    .and_then(|idx| done.self_ints.get(&idx).copied())
+                                    .or_else(|| done.self_ints.get(&0).copied())
+                                    .unwrap_or(0);
+                                self.write_int_addr(caller, addr, value);
+                                self.coverage.returns_delivered += 1;
+                            }
                         }
                     }
                     if stack.is_empty() {
@@ -633,8 +728,14 @@ impl Machine {
 
         match cmd.code {
             // Blank, annotations, label definitions, choice header:
-            // structural no-ops.
-            0 | 103 | 106 | 213 | 402 => {
+            // structural no-ops. Code 99 joins this arm on handler
+            // evidence (leg 4): in GamePro.exe's dispatcher
+            // FUN_00a13cf0, code 0x63 has no case in any range
+            // switch, and the default case does nothing but
+            // increment the executed-command counter (DAT_01540168)
+            // before advancing — the original interpreter steps
+            // over it. (103 is in the same position: no 0x67 case.)
+            0 | 99 | 103 | 106 | 213 | 402 => {
                 frame.pc += 1;
                 Flow::Advance
             }
@@ -815,41 +916,83 @@ impl Machine {
                 }
             }
             140 => {
-                // Two evidenced readings (leg 3 amendment, census in
-                // the leg-3 record):
-                // * Explicit form: args[4]/args[5] carry x/y
-                //   operands (leg 2's reading) — unchanged.
-                // * Single-operand form: only args[2] carries an
-                //   operand and args[4..] are absent or all zero —
-                //   the dominant corpus form (6,065 instances, and
-                //   CE#1's argc-4 form, which has no other slot the
-                //   coordinates could come from). Map, x and y are
-                //   the three consecutive cells starting at
-                //   args[2]'s address (the system-variable
-                //   80/81/82 triple the door events write).
-                let single_operand = is_address(cmd.args[2])
-                    && cmd.args[2] + 2 <= 9_999_999
-                    && (cmd.args.len() < 6 || (cmd.args[4] == 0 && cmd.args[5] == 0))
-                    && (cmd.args.len() < 4 || cmd.args[3] == 0 || cmd.args.len() >= 7);
-                if cmd.args.len() >= 7 || (cmd.args.len() >= 3 && single_operand) {
-                    let (map_op, x_op, y_op) = if single_operand {
-                        (cmd.args[2], cmd.args[2] + 1, cmd.args[2] + 2)
+                // Handler arithmetic (FUN_00a23c30, leg-4 record):
+                // args[0] bits 24..27 select the map source — 0:
+                // the map id is (args[0] >> 8) & 0xffff; 1: the
+                // map is resolve(args[2]); 2: a fade-style branch
+                // through FUN_009729d0 (not modelled). The worker
+                // (FUN_0096eb10) is called only when args[0]'s low
+                // nibble is 0, with mode (args[0] >> 4) & 0xf and
+                // position parameters resolve(args[1]) /
+                // resolve(args[3]). Mode 0 is the transfer form.
+                //
+                // Superseded (leg-3 reading): "map/x/y are the
+                // three consecutive cells at args[2]" — that shape
+                // occurs zero times in the corpus (leg-4 census),
+                // and the door path is the ■場所移動コモン call
+                // convention, not this command.
+                //
+                // One form is stepped over, not transferred: the
+                // SE-filename form — args[2] addresses a cell
+                // whose int was never written while its string
+                // cell holds an SE filename loaded by the
+                // preceding code 250 (CE#1's door-SE pattern;
+                // 6,000+ corpus instances). The engine's worker
+                // resolves the map operand to 0 there and no
+                // transfer is observable in play.
+                let a0 = s32(cmd.args.first().copied().unwrap_or(0)) as u32;
+                let form = (a0 >> 24) & 0xFF;
+                let mode = (a0 >> 4) & 0xF;
+                if cmd.args.len() < 4 || (a0 & 0xF) != 0 {
+                    self.stub(
+                        frame,
+                        &cmd,
+                        "140 form unmodelled (argc < 4 or low nibble != 0)",
+                    )
+                } else if form == 2 {
+                    self.stub(
+                        frame,
+                        &cmd,
+                        "140 fade-form (FUN_009729d0 branch) unmodelled",
+                    )
+                } else if form != 0 && form != 1 {
+                    self.stub(
+                        frame,
+                        &cmd,
+                        "140 form bits 24..27 not in {0, 1} (map from interpreter context)",
+                    )
+                } else if form == 1
+                    && is_address(cmd.args[2])
+                    && !self.state.ints.contains_key(&cmd.args[2])
+                    && !self.read_string_addr(frame, cmd.args[2]).is_empty()
+                {
+                    self.coverage.code140_se_forms += 1;
+                    frame.pc += 1;
+                    Flow::Advance
+                } else if mode == 0 || mode == 2 {
+                    let map = if form == 0 {
+                        i64::from((a0 >> 8) & 0xFFFF)
                     } else {
-                        (cmd.args[2], cmd.args[4], cmd.args[5])
+                        self.read_operand(frame, cmd.args[2])
                     };
-                    let map = self.read_operand(frame, map_op);
-                    let x = self.read_operand(frame, x_op);
-                    let y = self.read_operand(frame, y_op);
-                    self.state.current_map = Some(map);
-                    self.state.player_x = x;
-                    self.state.player_y = y;
-                    if cmd.args.len() >= 7 {
-                        self.state.facing = s32(cmd.args[6]);
-                    }
+                    // Worker mode 0 stores the destination map
+                    // only — the position is kept. Mode 2 is the
+                    // worker's full branch (the corpus's dominant
+                    // form, args[0] = 0x1000020) and takes the
+                    // position from the resolved operands.
+                    let (x, y) = if mode == 0 {
+                        (self.state.player_x, self.state.player_y)
+                    } else {
+                        (
+                            self.read_operand(frame, cmd.args[1]),
+                            self.read_operand(frame, cmd.args[3]),
+                        )
+                    };
+                    self.transfer(map, x, y);
                     frame.pc += 1;
                     Flow::Advance
                 } else {
-                    self.stub(frame, &cmd, "140 short form (argc < 7): layout unresolved")
+                    self.stub(frame, &cmd, "140 worker mode not in {0, 2} (unmodelled)")
                 }
             }
             150 => {
@@ -981,10 +1124,17 @@ impl Machine {
             if !is_address(addr) {
                 return self.stub(frame, cmd, "112 operand is not a banked address");
             }
-            let left = self.read_string_addr(frame, addr);
+            let stored = self.read_string_addr(frame, addr);
             let view = self.view(frame);
             let template = cmd.strings.get(k).cloned().unwrap_or_default();
             let right = text::resolve(&template, &self.data, &view);
+            // The stored string is itself a template in this
+            // corpus: framework code parks `\udb[...]` words in
+            // the bank-16 scratch string and later compares it
+            // (CE#1's door-SE switch is the proven case).
+            // Resolution happens at the point of use, on BOTH
+            // sides — the text engine's documented contract.
+            let left = text::resolve(&stored, &self.data, &view);
             if left == right {
                 matched = Some((k + 1) as i64);
                 break;
@@ -1141,15 +1291,15 @@ impl Machine {
         let a_field = (op_word >> 8) & 0xF;
         let b_field = (op_word >> 12) & 0xF;
         let low = op_word & 0xFF;
-        let random_form = op_word & 0x1_0000 != 0;
+        // Op bit 16 is the RANGE form, not a random form (the leg-2
+        // name was a premise error): GamePro.exe's 121 handler
+        // FUN_00a19250 reads the count word at record offset +0x14
+        // (raw args[4], clamped >= 0) into its loop bound and applies
+        // the operation to target+0 ..= target+count, re-resolving the
+        // operand each iteration; with the bit clear the bound is 0
+        // and the operation applies once.
+        let range_form = op_word & 0x1_0000 != 0;
         let unmodelled_bits = op_word & !0x1_FFFF != 0;
-        if random_form {
-            return self.stub(
-                frame,
-                cmd,
-                "121 random form (op bit 16, 5-arg): semantics unresolved",
-            );
-        }
         if unmodelled_bits || low != 0 {
             return self.stub(
                 frame,
@@ -1171,8 +1321,16 @@ impl Machine {
                 "121 operator field outside the proven set {assign,add,sub,mul,div,mod}",
             );
         }
-        if cmd.args.len() != 4 {
-            return self.stub(frame, cmd, "121 argc != 4 without the random flag");
+        if range_form {
+            if cmd.args.len() != 5 {
+                return self.stub(
+                    frame,
+                    cmd,
+                    "121 range form (op bit 16) without a count word (argc != 5)",
+                );
+            }
+        } else if cmd.args.len() != 4 {
+            return self.stub(frame, cmd, "121 argc != 4 without the range flag");
         }
         let target = cmd.args[0];
         if !is_address(target) {
@@ -1183,38 +1341,50 @@ impl Machine {
                 Some(121),
             );
         }
-        let operand = self.read_operand(frame, cmd.args[1]);
-        let cur = self.read_int_addr(frame, target);
-        let (cur32, op32) = (cur as i32, operand as i32);
-        let result = match a_field {
-            0 => op32,
-            1 => cur32.wrapping_add(op32),
-            2 => cur32.wrapping_sub(op32),
-            3 => cur32.wrapping_mul(op32),
-            4 => {
-                if op32 == 0 {
-                    return self.state_error(
-                        frame,
-                        "division_by_zero",
-                        "121 division with a zero operand".to_string(),
-                        Some(121),
-                    );
-                }
-                cur32.wrapping_div(op32)
-            }
-            _ => {
-                if op32 == 0 {
-                    return self.state_error(
-                        frame,
-                        "division_by_zero",
-                        "121 remainder with a zero operand".to_string(),
-                        Some(121),
-                    );
-                }
-                cur32.wrapping_rem(op32)
-            }
+        // Range bound from the handler: args[4] as s32, clamped >= 0;
+        // the plain form applies exactly once (bound 0). The corpus
+        // maximum count word is 214 (leg-4 census of all 1,701 range
+        // instances), so the loop is small and bounded by the data.
+        let range: i64 = if range_form {
+            i64::from(cmd.args[4] as i32).max(0)
+        } else {
+            0
         };
-        self.write_int_addr(frame, target, i64::from(result));
+        for offset in 0..=range {
+            let cell = target + offset;
+            let operand = self.read_operand(frame, cmd.args[1]);
+            let cur = self.read_int_addr(frame, cell);
+            let (cur32, op32) = (cur as i32, operand as i32);
+            let result = match a_field {
+                0 => op32,
+                1 => cur32.wrapping_add(op32),
+                2 => cur32.wrapping_sub(op32),
+                3 => cur32.wrapping_mul(op32),
+                4 => {
+                    if op32 == 0 {
+                        return self.state_error(
+                            frame,
+                            "division_by_zero",
+                            "121 division with a zero operand".to_string(),
+                            Some(121),
+                        );
+                    }
+                    cur32.wrapping_div(op32)
+                }
+                _ => {
+                    if op32 == 0 {
+                        return self.state_error(
+                            frame,
+                            "division_by_zero",
+                            "121 remainder with a zero operand".to_string(),
+                            Some(121),
+                        );
+                    }
+                    cur32.wrapping_rem(op32)
+                }
+            };
+            self.write_int_addr(frame, cell, i64::from(result));
+        }
         frame.pc += 1;
         Flow::Advance
     }
@@ -1648,9 +1818,23 @@ impl Machine {
             );
         };
         // Bind call arguments into the callee's self variables
-        // (bank 11, indices 0..): literals pass as values, banked
-        // addresses dereference, and a 0x1000000-flagged word
-        // dereferences the address it wraps.
+        // (bank 11, indices 0..). The binding follows the
+        // engine's call handler (FUN_00a28310, leg-4 record):
+        // args[1] is an argument-count word — its low nibble is
+        // the number of int arguments, bits 4..7 the number of
+        // string arguments, and bit 24 the return-value flag.
+        // Int arguments are args[2 .. 2+n_ints], each resolved
+        // (literals pass as values, banked addresses dereference,
+        // a 0x1000000-flagged word dereferences the address it
+        // wraps); string arguments are strings[1 .. 1+n_strs].
+        // When bit 24 is set, the word after the int arguments
+        // names the caller variable that receives the result.
+        // (The pre-leg-4 binding bound args[1..] raw, count word
+        // included — every callee read its arguments shifted.)
+        let count_word = cmd.args.get(1).copied().unwrap_or(0) as u32;
+        let n_ints = (count_word & 0xF) as usize;
+        let n_strs = ((count_word >> 4) & 0xF) as usize;
+        let want_return = count_word & 0x100_0000 != 0;
         let mut callee = Frame {
             list_key: ce_index as u64,
             label,
@@ -1661,10 +1845,69 @@ impl Machine {
             self_strs: BTreeMap::new(),
             ret_index: ret,
             steps: 0,
+            door_transfer: None,
+            call_return: None,
+            origin: None,
         };
-        for (i, raw) in cmd.args.iter().skip(1).enumerate() {
+        let mut bound_ints: Vec<i64> = Vec::new();
+        for i in 0..n_ints {
+            let Some(raw) = cmd.args.get(2 + i) else {
+                break;
+            };
             let value = self.read_call_arg(frame, *raw);
             callee.self_ints.insert(i as i64, value);
+            bound_ints.push(value);
+        }
+        for i in 0..n_strs {
+            let Some(text) = cmd.strings.get(1 + i) else {
+                break;
+            };
+            callee.self_strs.insert(i as i64, text.clone());
+        }
+        if want_return {
+            if let Some(addr) = cmd.args.get(2 + n_ints) {
+                callee.call_return = Some(*addr);
+            }
+        }
+        // The door convention (leg 4): a call to ■場所移動コモン
+        // (the transfer common) carries the destination as its
+        // first three int arguments — (map, x, y) — corroborated
+        // by 1,382 corpus calls and by reciprocal door pairs
+        // (Map004 (52,26) -> Map005 (24,22); Map005 (22,22) ->
+        // Map004 (51,27)). CE#1 itself reads no bank-11 argument
+        // (proven by census): the destination's consumption is
+        // the engine's, bound to the call. The callee still runs
+        // (its housekeeping is real); the transfer lands when it
+        // ends (see `run_stack`). The fourth string argument, in
+        // the 向N form, is the facing to assume (numpad
+        // direction; diagonals take their vertical component in
+        // this four-direction model).
+        if name == "■場所移動コモン" && bound_ints.len() >= 3 {
+            let facing = callee
+                .self_strs
+                .get(&3)
+                .and_then(|t| t.strip_prefix('向'))
+                .and_then(|d| d.trim().parse::<i64>().ok())
+                .map(|d| match d {
+                    1 | 2 | 3 => 2,
+                    4 => 4,
+                    6 => 6,
+                    7 | 8 | 9 => 8,
+                    other => other,
+                });
+            // Invocation gate (leg 4): the transfer arms only
+            // for a player-invoked run or when the player stands
+            // on the calling event's tile — see `Invocation`.
+            let on_caller_tile = frame.origin.is_some_and(|(m, x, y)| {
+                self.state.current_map == Some(m as i64)
+                    && self.state.player_x == x
+                    && self.state.player_y == y
+            });
+            if self.invocation != Invocation::Ambient || on_caller_tile {
+                callee.door_transfer = Some((bound_ints[0], bound_ints[1], bound_ints[2], facing));
+            } else {
+                self.coverage.door_calls_inert += 1;
+            }
         }
         self.coverage.calls += 1;
         frame.pc += 1;

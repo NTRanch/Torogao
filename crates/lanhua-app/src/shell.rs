@@ -6,13 +6,21 @@
 //!
 //! Page selection and passage follow the named approximations in
 //! `lanhua_present` (last unconditional page; chip low-bit
-//! passage). The debug warp exists because the corpus's own door
-//! path writes the transfer triple (system variables 80/81/82)
-//! through code 250, whose direction is unresolved: no in-game
-//! page can reach a transfer yet. The warp sets the triple exactly
-//! as a door page would and performs the same state transition
-//! code 140 performs (`Machine::transfer`) — it is logged as a
-//! warp, never disguised as gameplay.
+//! passage).
+//!
+//! Doors (leg 4): the corpus's door pages call the common event
+//! ■場所移動コモン with the destination as call arguments, and
+//! the runtime performs the bound transfer when the callee ends
+//! — gated on the invocation (player action / player touch, or
+//! the player standing on the calling event's tile), because the
+//! corpus's unguarded parallel door pages would otherwise fire
+//! on every map entry (see `lanhua_runtime::Invocation`). The
+//! leg-3 reading that doors write a transfer triple (system
+//! variables 80/81/82) through code 250 was falsified by the
+//! leg-4 census (that shape occurs zero times) and is struck.
+//! The debug warp remains as a debug tool only: it sets the
+//! position directly through `Machine::transfer` and is logged
+//! as a warp, never disguised as gameplay.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -290,7 +298,13 @@ impl Shell {
         let texts_before = self.machine.shown_texts.len();
         let choices_before = self.machine.choice_log.len();
         let stubs_before = self.stub_total();
+        self.machine.invocation = match why {
+            "action" => lanhua_runtime::Invocation::PlayerAction,
+            "player_touch" => lanhua_runtime::Invocation::PlayerTouch,
+            _ => lanhua_runtime::Invocation::Ambient,
+        };
         let outcome = self.machine.run_map_page(map_idx, ev_idx, page_idx);
+        self.machine.invocation = lanhua_runtime::Invocation::Ambient;
         let stubs_delta = self.stub_total() - stubs_before;
         let (ev_id, ev_name) = self
             .machine
@@ -398,9 +412,19 @@ impl Shell {
         self.machine.state.player_x = tx;
         self.machine.state.player_y = ty;
         self.log("move", json!({"from": [fx, fy], "to": [tx, ty]}));
+        let map_before = self.machine.state.current_map;
         if let Some((ev_idx, page_idx)) = self.page_at(tx, ty, TRIGGER_PLAYER_TOUCH) {
             let map_idx = self.machine.state.current_map.unwrap_or(0) as usize;
             self.run_map_page(map_idx, ev_idx, page_idx, "player_touch", 0);
+        }
+        if self.machine.state.current_map == map_before {
+            // Stepping onto a parallel page (the corpus's door
+            // idiom: unguarded trigger-4 pages whose only job is
+            // a ■場所移動コモン call) fires it as a touch.
+            if let Some((ev_idx, page_idx)) = self.page_at(tx, ty, TRIGGER_PARALLEL) {
+                let map_idx = self.machine.state.current_map.unwrap_or(0) as usize;
+                self.run_map_page(map_idx, ev_idx, page_idx, "player_touch", 0);
+            }
         }
     }
 
