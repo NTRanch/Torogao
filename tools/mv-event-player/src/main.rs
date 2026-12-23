@@ -57,7 +57,6 @@ pub struct Cond {
 
 pub struct Event {
     id: i64,
-    name: String,
     x: i64,
     y: i64,
     pages: Vec<Page>,
@@ -74,7 +73,6 @@ pub struct MapData {
 
 pub struct CommonEvent {
     id: i64,
-    name: String,
     trigger: i64,
     switch_id: i64,
     list: Vec<Cmd>,
@@ -220,7 +218,6 @@ impl Game {
                 }
                 events.push(Event {
                     id: e.get("id").unwrap().as_i64(),
-                    name: e.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
                     x: e.get("x").map(|x| x.as_i64()).unwrap_or(0),
                     y: e.get("y").map(|x| x.as_i64()).unwrap_or(0),
                     pages,
@@ -230,7 +227,11 @@ impl Game {
                 id,
                 MapData {
                     id,
-                    name: m.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                    name: m
+                        .get("name")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string(),
                     w: m.get("w").map(|x| x.as_i64()).unwrap_or(0),
                     h: m.get("h").map(|x| x.as_i64()).unwrap_or(0),
                     tiles: m
@@ -248,7 +249,6 @@ impl Game {
                 id,
                 CommonEvent {
                     id,
-                    name: c.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
                     trigger: c.get("trigger").map(|x| x.as_i64()).unwrap_or(0),
                     switch_id: c.get("switchId").map(|x| x.as_i64()).unwrap_or(1),
                     list: cmds_of(&c.get("list").cloned().unwrap_or(Value::Null)),
@@ -257,11 +257,20 @@ impl Game {
         }
         let names = |k: &str| -> Vec<String> {
             pack.get(k)
-                .map(|v| v.as_arr().iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+                .map(|v| {
+                    v.as_arr()
+                        .iter()
+                        .map(|x| x.as_str().unwrap_or("").to_string())
+                        .collect()
+                })
                 .unwrap_or_default()
         };
         Game {
-            title: pack.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            title: pack
+                .get("title")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
             switches: vec![false; 5001],
             switch_names: names("switches"),
             variables: vec![0; 10001],
@@ -313,35 +322,39 @@ impl Game {
 
     fn page_ok(&self, map_id: i64, ev: &Event, page: &Page) -> bool {
         let c = &page.cond;
-        if let Some((id, want)) = c.sw1 {
-            if self.sw(id) != want {
-                return false;
-            }
+        if let Some((id, want)) = c.sw1
+            && self.sw(id) != want
+        {
+            return false;
         }
-        if let Some((id, want)) = c.sw2 {
-            if self.sw(id) != want {
-                return false;
-            }
+        if let Some((id, want)) = c.sw2
+            && self.sw(id) != want
+        {
+            return false;
         }
-        if let Some((id, min)) = c.var {
-            if self.var(id) < min {
-                return false;
-            }
+        if let Some((id, min)) = c.var
+            && self.var(id) < min
+        {
+            return false;
         }
-        if let Some(ch) = c.self_sw {
-            if !self.self_switches.get(&(map_id, ev.id, ch)).copied().unwrap_or(false) {
-                return false;
-            }
+        if let Some(ch) = c.self_sw
+            && !self
+                .self_switches
+                .get(&(map_id, ev.id, ch))
+                .copied()
+                .unwrap_or(false)
+        {
+            return false;
         }
-        if let Some(id) = c.item {
-            if !self.items.contains(&id) {
-                return false;
-            }
+        if let Some(id) = c.item
+            && !self.items.contains(&id)
+        {
+            return false;
         }
-        if let Some(id) = c.actor {
-            if !self.party.contains(&id) {
-                return false;
-            }
+        if let Some(id) = c.actor
+            && !self.party.contains(&id)
+        {
+            return false;
         }
         true
     }
@@ -361,7 +374,10 @@ impl Game {
 
     fn picture_exists(&self, name: &str) -> bool {
         match &self.assets {
-            Some(dir) => dir.join("img/pictures").join(format!("{name}.png")).exists(),
+            Some(dir) => dir
+                .join("img/pictures")
+                .join(format!("{name}.png"))
+                .exists(),
             None => false,
         }
     }
@@ -371,12 +387,19 @@ impl Game {
         if let Some(s) = self.ev_state.get(&(map_id, event_id)) {
             return *s;
         }
-        let mut st = CharState { x: 0, y: 0, dir: (0, 1), through: false, transparent: false, speed: 4 };
-        if let Some(m) = self.maps.get(&map_id) {
-            if let Some(e) = m.events.iter().find(|e| e.id == event_id) {
-                st.x = e.x;
-                st.y = e.y;
-            }
+        let mut st = CharState {
+            x: 0,
+            y: 0,
+            dir: (0, 1),
+            through: false,
+            transparent: false,
+            speed: 4,
+        };
+        if let Some(m) = self.maps.get(&map_id)
+            && let Some(e) = m.events.iter().find(|e| e.id == event_id)
+        {
+            st.x = e.x;
+            st.y = e.y;
         }
         self.ev_state.insert((map_id, event_id), st);
         st
@@ -402,11 +425,11 @@ impl Game {
             candidates.push(dir.join(name));
         }
         for c in candidates {
-            if let Ok(md) = std::fs::metadata(&c) {
-                if md.is_file() {
-                    self.video_files.insert(name.to_string(), md.len());
-                    return Some(md.len());
-                }
+            if let Ok(md) = std::fs::metadata(&c)
+                && md.is_file()
+            {
+                self.video_files.insert(name.to_string(), md.len());
+                return Some(md.len());
             }
         }
         None
@@ -439,7 +462,8 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
         // Bounded-work guard: transfer/autorun cycles in the corpus can
         // recurse run_list without bound (each nested run carries its
         // own command budget). Refuse the nested run past depth 64.
-        game.trace.push("[interpreter recursion cap — nested run refused]".to_string());
+        game.trace
+            .push("[interpreter recursion cap — nested run refused]".to_string());
         game.run_depth -= 1;
         return;
     }
@@ -502,7 +526,14 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let frame = stack.last_mut().unwrap();
                 let mut j = frame.pc;
                 while j < frame.list.len() && frame.list[j].code == 401 {
-                    lines.push(frame.list[j].params.first().and_then(|v| v.as_str()).unwrap_or("").to_string());
+                    lines.push(
+                        frame.list[j]
+                            .params
+                            .first()
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                    );
                     j += 1;
                 }
                 frame.pc = j;
@@ -518,7 +549,14 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let frame = stack.last_mut().unwrap();
                 let mut j = frame.pc;
                 while j < frame.list.len() && frame.list[j].code == 405 {
-                    lines.push(frame.list[j].params.first().and_then(|v| v.as_str()).unwrap_or("").to_string());
+                    lines.push(
+                        frame.list[j]
+                            .params
+                            .first()
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                    );
                     j += 1;
                 }
                 frame.pc = j;
@@ -531,7 +569,12 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
             102 => {
                 let options: Vec<String> = p
                     .first()
-                    .map(|v| v.as_arr().iter().map(|x| x.as_str().unwrap_or("").to_string()).collect())
+                    .map(|v| {
+                        v.as_arr()
+                            .iter()
+                            .map(|x| x.as_str().unwrap_or("").to_string())
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let cancel_type = pi(2);
                 let pick = io.choose(&options);
@@ -547,12 +590,14 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let mut found = false;
                 while j < frame.list.len() {
                     let c = &frame.list[j];
-                    if c.indent == indent && (c.code == 402 || c.code == 403) {
-                        if c.code == want.0 && c.params.first().map(|v| v.as_i64()).unwrap_or(-1) == want.1 {
-                            frame.pc = j + 1;
-                            found = true;
-                            break;
-                        }
+                    if c.indent == indent
+                        && (c.code == 402 || c.code == 403)
+                        && c.code == want.0
+                        && c.params.first().map(|v| v.as_i64()).unwrap_or(-1) == want.1
+                    {
+                        frame.pc = j + 1;
+                        found = true;
+                        break;
                     }
                     if c.indent == indent && c.code == 404 {
                         break;
@@ -582,7 +627,9 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                     while j < frame.list.len() {
                         let c = &frame.list[j];
                         if c.indent == indent && (c.code == 411 || c.code == 412) {
-                            frame.pc = if c.code == 411 { j + 1 } else { j + 1 };
+                            // 411 enters the else block, 412 skips past
+                            // the end: both resume at j + 1.
+                            frame.pc = j + 1;
                             break;
                         }
                         if c.indent < indent {
@@ -614,7 +661,13 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let id = pi(0);
                 if let Some(ce) = game.commons.get(&id) {
                     let list = std::rc::Rc::new(ce.list.clone_shallow());
-                    stack.push(Frame { map_id, event_id, list, pc: 0, root: false });
+                    stack.push(Frame {
+                        map_id,
+                        event_id,
+                        list,
+                        pc: 0,
+                        root: false,
+                    });
                 }
             }
             118 => {}
@@ -622,7 +675,9 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let label = ps(0);
                 let frame = stack.last_mut().unwrap();
                 for (j, c) in frame.list.iter().enumerate() {
-                    if c.code == 118 && c.params.first().and_then(|v| v.as_str()) == Some(label.as_str()) {
+                    if c.code == 118
+                        && c.params.first().and_then(|v| v.as_str()) == Some(label.as_str())
+                    {
                         frame.pc = j + 1;
                         break;
                     }
@@ -647,7 +702,7 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let d = if pi(0) == 0 { pi(1) } else { game.var(pi(1)) };
                 game.gold += if pi(2) == 0 { d } else { -d };
             }
-            126 | 127 | 128 => {
+            126..=128 => {
                 let id = pi(0);
                 let d = if pi(1) == 0 { pi(2) } else { game.var(pi(2)) };
                 let delta = if pi(3) == 0 { d } else { -d };
@@ -671,7 +726,10 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                     game.py = y;
                     game.pictures.clear();
                     game.stats.transfers += 1;
-                    io.say(&format!("[transfer → map {mid} ({}) at {x},{y}]", game.maps[&mid].name));
+                    io.say(&format!(
+                        "[transfer → map {mid} ({}) at {x},{y}]",
+                        game.maps[&mid].name
+                    ));
                     run_autorun(game, io);
                 }
             }
@@ -694,7 +752,11 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 game.pictures.remove(&pi(0));
             }
             241 | 245 | 246 | 249 | 250 | 251 => {
-                if let Some(n) = p.first().and_then(|v| v.get("name")).and_then(|v| v.as_str()) {
+                if let Some(n) = p
+                    .first()
+                    .and_then(|v| v.get("name"))
+                    .and_then(|v| v.as_str())
+                {
                     io.say(&format!("[audio: {n}]"));
                 }
             }
@@ -703,8 +765,10 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 // (the 505 rows in the stream are its shadow lines).
                 let target = pi(0);
                 let route = p.get(1).cloned().unwrap_or(Value::Null);
-                let steps: Vec<Value> =
-                    route.get("list").map(|v| v.as_arr().to_vec()).unwrap_or_default();
+                let steps: Vec<Value> = route
+                    .get("list")
+                    .map(|v| v.as_arr().to_vec())
+                    .unwrap_or_default();
                 exec_route(game, map_id, event_id, target, &steps);
             }
             355 => {
@@ -746,21 +810,22 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
             _ => {}
         }
         // loop-back: a 413 at current position jumps to its 112
-        if let Some(top) = stack.last() {
-            if top.pc < top.list.len() && top.list[top.pc].code == 413 {
-                let ind = top.list[top.pc].indent;
-                let mut j = top.pc;
-                let mut target = None;
-                while j > 0 {
-                    j -= 1;
-                    if top.list[j].code == 112 && top.list[j].indent == ind {
-                        target = Some(j + 1);
-                        break;
-                    }
+        if let Some(top) = stack.last()
+            && top.pc < top.list.len()
+            && top.list[top.pc].code == 413
+        {
+            let ind = top.list[top.pc].indent;
+            let mut j = top.pc;
+            let mut target = None;
+            while j > 0 {
+                j -= 1;
+                if top.list[j].code == 112 && top.list[j].indent == ind {
+                    target = Some(j + 1);
+                    break;
                 }
-                if let Some(t) = target {
-                    stack.last_mut().unwrap().pc = t;
-                }
+            }
+            if let Some(t) = target {
+                stack.last_mut().unwrap().pc = t;
             }
         }
     }
@@ -812,7 +877,10 @@ pub fn exec_route(game: &mut Game, map_id: i64, event_id: i64, target: i64, step
         }
         executed += 1;
         let sp = |i: usize| -> i64 {
-            step.get("parameters").and_then(|v| v.idx(i)).map(|v| v.as_i64()).unwrap_or(0)
+            step.get("parameters")
+                .and_then(|v| v.idx(i))
+                .map(|v| v.as_i64())
+                .unwrap_or(0)
         };
         let mv = |st: &mut CharState, dx: i64, dy: i64| {
             st.dir = (dx, dy);
@@ -887,16 +955,23 @@ pub fn exec_route(game: &mut Game, map_id: i64, event_id: i64, target: i64, step
             27 => game.set_sw(sp(0), true),
             28 => game.set_sw(sp(0), false),
             29 => st.speed = sp(0),
-            30 => game.trace.push(format!("[route step 30: move frequency {} (recorded, no state)]", sp(0))),
-            31 | 32 | 33 | 34 | 35 | 36 => {
-                game.trace.push(format!("[route step {code}: animation/fix flag (recorded, no state)]"));
+            30 => game.trace.push(format!(
+                "[route step 30: move frequency {} (recorded, no state)]",
+                sp(0)
+            )),
+            31..=36 => {
+                game.trace.push(format!(
+                    "[route step {code}: animation/fix flag (recorded, no state)]"
+                ));
             }
             37 => st.through = true,
             38 => st.through = false,
             39 => st.transparent = true,
             40 => st.transparent = false,
-            41 | 42 | 43 => {
-                game.trace.push(format!("[route step {code}: graphic/opacity/blend (recorded, no renderer)]"));
+            41..=43 => {
+                game.trace.push(format!(
+                    "[route step {code}: graphic/opacity/blend (recorded, no renderer)]"
+                ));
             }
             44 => {
                 let name = step
@@ -905,7 +980,9 @@ pub fn exec_route(game: &mut Game, map_id: i64, event_id: i64, target: i64, step
                     .and_then(|v| v.get("name"))
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
-                game.trace.push(format!("[route step 44: play SE {name} (recorded, no audio)]"));
+                game.trace.push(format!(
+                    "[route step 44: play SE {name} (recorded, no audio)]"
+                ));
             }
             45 => {
                 let s = step
@@ -917,7 +994,8 @@ pub fn exec_route(game: &mut Game, map_id: i64, event_id: i64, target: i64, step
                 exec_script(game, &s);
             }
             _ => {
-                game.trace.push(format!("[route step UNHANDLED code {code}]"));
+                game.trace
+                    .push(format!("[route step UNHANDLED code {code}]"));
             }
         }
     }
@@ -949,7 +1027,9 @@ enum LineOutcome {
 /// Execute one YSP_VideoPlayer API line. Returns false when the line
 /// is not a recognised VideoPlayer call.
 fn exec_video_line(game: &mut Game, line: &str) -> bool {
-    let Some(rest) = line.strip_prefix("ysp.VideoPlayer.") else { return false };
+    let Some(rest) = line.strip_prefix("ysp.VideoPlayer.") else {
+        return false;
+    };
     let quoted = |s: &str| -> Option<String> {
         let a = s.find('\'')?;
         let b = s[a + 1..].find('\'')? + a + 1;
@@ -962,57 +1042,91 @@ fn exec_video_line(game: &mut Game, line: &str) -> bool {
     if let Some(r) = rest.strip_prefix("loadVideo(") {
         let Some(f) = quoted(r) else { return false };
         match game.resolve_video(&f) {
-            Some(n) => game.trace.push(format!("[video load: {f} resolved, {n} B]")),
-            None => game.trace.push(format!("[video load: {f} — file not resolved in asset roots]")),
+            Some(n) => game
+                .trace
+                .push(format!("[video load: {f} resolved, {n} B]")),
+            None => game.trace.push(format!(
+                "[video load: {f} — file not resolved in asset roots]"
+            )),
         }
         game.stats.video_loads += 1;
         return true;
     }
     if let Some(r) = rest.strip_prefix("newVideo(") {
         let Some(f) = quoted(r) else { return false };
-        let Some(id) = r.rsplit(',').next().and_then(|t| t.trim().trim_end_matches(')').parse::<i64>().ok()) else {
+        let Some(id) = r
+            .rsplit(',')
+            .next()
+            .and_then(|t| t.trim().trim_end_matches(')').parse::<i64>().ok())
+        else {
             return false;
         };
         match game.resolve_video(&f) {
-            Some(n) => game.trace.push(format!("[video new: id {id} = {f}, {n} B]")),
-            None => game.trace.push(format!("[video new: id {id} = {f} — file not resolved in asset roots]")),
+            Some(n) => game
+                .trace
+                .push(format!("[video new: id {id} = {f}, {n} B]")),
+            None => game.trace.push(format!(
+                "[video new: id {id} = {f} — file not resolved in asset roots]"
+            )),
         }
-        game.videos.insert(id, VideoState { name: f, playing: false, looping: false });
+        game.videos.insert(
+            id,
+            VideoState {
+                name: f,
+                playing: false,
+                looping: false,
+            },
+        );
         game.stats.video_news += 1;
         return true;
     }
     if rest.starts_with("playVideoById(") {
-        let Some(id) = paren_int(rest) else { return false };
+        let Some(id) = paren_int(rest) else {
+            return false;
+        };
         match game.videos.get_mut(&id) {
             Some(v) => {
                 v.playing = true;
-                game.trace.push(format!("[video play: id {id} ({})]", v.name));
+                game.trace
+                    .push(format!("[video play: id {id} ({})]", v.name));
             }
-            None => game.trace.push(format!("[video play: id {id} — no such instance, plugin no-op]")),
+            None => game.trace.push(format!(
+                "[video play: id {id} — no such instance, plugin no-op]"
+            )),
         }
         game.stats.video_plays += 1;
         return true;
     }
     if rest.starts_with("stopVideoById(") {
-        let Some(id) = paren_int(rest) else { return false };
+        let Some(id) = paren_int(rest) else {
+            return false;
+        };
         match game.videos.get_mut(&id) {
             Some(v) => {
                 v.playing = false;
-                game.trace.push(format!("[video stop: id {id} ({})]", v.name));
+                game.trace
+                    .push(format!("[video stop: id {id} ({})]", v.name));
             }
-            None => game.trace.push(format!("[video stop: id {id} — no such instance, plugin no-op]")),
+            None => game.trace.push(format!(
+                "[video stop: id {id} — no such instance, plugin no-op]"
+            )),
         }
         game.stats.video_stops += 1;
         return true;
     }
     if rest.starts_with("setLoopById(") {
-        let Some(id) = paren_int(rest) else { return false };
+        let Some(id) = paren_int(rest) else {
+            return false;
+        };
         match game.videos.get_mut(&id) {
             Some(v) => {
                 v.looping = true;
-                game.trace.push(format!("[video loop: id {id} ({})]", v.name));
+                game.trace
+                    .push(format!("[video loop: id {id} ({})]", v.name));
             }
-            None => game.trace.push(format!("[video loop: id {id} — no such instance, plugin no-op]")),
+            None => game.trace.push(format!(
+                "[video loop: id {id} — no such instance, plugin no-op]"
+            )),
         }
         game.stats.video_loops += 1;
         return true;
@@ -1040,7 +1154,8 @@ pub fn exec_script(game: &mut Game, snippet: &str) {
             match rest.trim_end_matches(')').trim().parse::<i64>() {
                 Ok(n) => {
                     game.player_speed = n;
-                    game.trace.push(format!("[script executed: $gamePlayer.setMoveSpeed({n})]"));
+                    game.trace
+                        .push(format!("[script executed: $gamePlayer.setMoveSpeed({n})]"));
                     LineOutcome::Executed
                 }
                 Err(_) => LineOutcome::Unhandled,
@@ -1085,11 +1200,14 @@ pub fn exec_plugin_cmd(game: &mut Game, raw: &str) {
         ["tint", "set", hex] if hex.starts_with('#') => {
             game.tint = hex.to_string();
             game.stats.plugin_cmds_executed += 1;
-            game.trace.push(format!("[plugin command executed: tint set {hex} — screen tint state applied]"));
+            game.trace.push(format!(
+                "[plugin command executed: tint set {hex} — screen tint state applied]"
+            ));
         }
         _ => {
             game.stats.plugin_cmds_unhandled += 1;
-            game.trace.push(format!("[plugin command UNHANDLED: {raw}]"));
+            game.trace
+                .push(format!("[plugin command UNHANDLED: {raw}]"));
         }
     }
 }
@@ -1114,7 +1232,13 @@ fn eval_cond(game: &Game, p: &[Value]) -> bool {
             }
         }
         2 => {
-            let ch = p.get(1).and_then(|v| v.as_str()).unwrap_or("A").chars().next().unwrap_or('A');
+            let ch = p
+                .get(1)
+                .and_then(|v| v.as_str())
+                .unwrap_or("A")
+                .chars()
+                .next()
+                .unwrap_or('A');
             let _ = ch;
             true // self-switch conditions inside events are rare in this corpus; page conditions carry them
         }
@@ -1179,10 +1303,10 @@ pub fn run_autorun(game: &mut Game, io: &mut dyn Io) {
     let mut jobs: Vec<(i64, Vec<Cmd>)> = Vec::new();
     if let Some(m) = game.maps.get(&map_id) {
         for ev in &m.events {
-            if let Some((_, page)) = game.active_page(map_id, ev) {
-                if page.trigger == 3 {
-                    jobs.push((ev.id, page.list.clone_shallow()));
-                }
+            if let Some((_, page)) = game.active_page(map_id, ev)
+                && page.trigger == 3
+            {
+                jobs.push((ev.id, page.list.clone_shallow()));
             }
         }
     }
@@ -1210,7 +1334,11 @@ trait CloneShallow {
 impl CloneShallow for Vec<Cmd> {
     fn clone_shallow(&self) -> Vec<Cmd> {
         self.iter()
-            .map(|c| Cmd { code: c.code, indent: c.indent, params: c.params.clone() })
+            .map(|c| Cmd {
+                code: c.code,
+                indent: c.indent,
+                params: c.params.clone(),
+            })
             .collect()
     }
 }
@@ -1241,13 +1369,20 @@ impl Io for TermIo {
         if self.inp.read_line(&mut line).unwrap_or(0) == 0 {
             return 0;
         }
-        line.trim().parse::<usize>().map(|n| n.saturating_sub(1)).unwrap_or(0)
+        line.trim()
+            .parse::<usize>()
+            .map(|n| n.saturating_sub(1))
+            .unwrap_or(0)
     }
 }
 
 fn render_map(game: &Game, out: &mut dyn Write) {
     let m = game.map();
-    let _ = writeln!(out, "— {} (map {}) — player at {},{}", m.name, m.id, game.px, game.py);
+    let _ = writeln!(
+        out,
+        "— {} (map {}) — player at {},{}",
+        m.name, m.id, game.px, game.py
+    );
     let (w, h) = (m.w, m.h);
     let r = 8;
     for y in (game.py - r).max(0)..=(game.py + r).min(h - 1) {
@@ -1317,11 +1452,25 @@ fn family_of(code: i64) -> &'static str {
 
 fn occurrences(pack: &Value) -> Vec<Occ> {
     let mut out = Vec::new();
-    let mut walk = |loc: String, is_ce: bool, map_id: i64, event_id: i64, page: usize, list: &Value, out: &mut Vec<Occ>| {
+    let walk = |loc: String,
+                is_ce: bool,
+                map_id: i64,
+                event_id: i64,
+                page: usize,
+                list: &Value,
+                out: &mut Vec<Occ>| {
         for (idx, c) in list.as_arr().iter().enumerate() {
             let code = c.get("c").map(|x| x.as_i64()).unwrap_or(0);
             if matches!(code, 205 | 355 | 356) {
-                out.push(Occ { loc: loc.clone(), is_ce, map_id, event_id, page, idx, code });
+                out.push(Occ {
+                    loc: loc.clone(),
+                    is_ce,
+                    map_id,
+                    event_id,
+                    page,
+                    idx,
+                    code,
+                });
             }
         }
     };
@@ -1329,7 +1478,13 @@ fn occurrences(pack: &Value) -> Vec<Occ> {
         let mid = m.get("id").map(|x| x.as_i64()).unwrap_or(0);
         for e in m.get("events").map(|v| v.as_arr()).unwrap_or(&[]) {
             let eid = e.get("id").map(|x| x.as_i64()).unwrap_or(0);
-            for (pi, p) in e.get("pages").map(|v| v.as_arr()).unwrap_or(&[]).iter().enumerate() {
+            for (pi, p) in e
+                .get("pages")
+                .map(|v| v.as_arr())
+                .unwrap_or(&[])
+                .iter()
+                .enumerate()
+            {
                 walk(
                     format!("map{mid}/ev{eid}/p{pi}"),
                     false,
@@ -1359,7 +1514,10 @@ fn occurrences(pack: &Value) -> Vec<Occ> {
 
 fn list_cmds(game: &Game, occ: &Occ) -> Option<Vec<Cmd>> {
     if occ.is_ce {
-        return game.commons.get(&occ.event_id).map(|c| c.list.clone_shallow());
+        return game
+            .commons
+            .get(&occ.event_id)
+            .map(|c| c.list.clone_shallow());
     }
     let m = game.maps.get(&occ.map_id)?;
     let e = m.events.iter().find(|e| e.id == occ.event_id)?;
@@ -1406,10 +1564,18 @@ fn targeted_cmds(pack: &Value, occ: &Occ) -> Vec<Cmd> {
 }
 
 fn jesc(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r")
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
 }
 
-fn drive(pack: &Value, assets: Option<std::path::PathBuf>, movies: Option<std::path::PathBuf>, out_path: &str) {
+fn drive(
+    pack: &Value,
+    assets: Option<std::path::PathBuf>,
+    movies: Option<std::path::PathBuf>,
+    out_path: &str,
+) {
     let occs = occurrences(pack);
     // --- context pass: one fresh game per containing list ---
     let mut ctx_hit: Vec<bool> = vec![false; occs.len()];
@@ -1423,12 +1589,20 @@ fn drive(pack: &Value, assets: Option<std::path::PathBuf>, movies: Option<std::p
         let mut game = Game::load(pack, assets.clone());
         game.movies_dir = movies.clone();
         game.map_id = occ.map_id;
-        let Some(list) = list_cmds(&game, occ) else { continue };
-        let ev_arg = if occ.is_ce { -occ.event_id } else { occ.event_id };
+        let Some(list) = list_cmds(&game, occ) else {
+            continue;
+        };
+        let ev_arg = if occ.is_ce {
+            -occ.event_id
+        } else {
+            occ.event_id
+        };
         let mut io = DriveIo { said: 0 };
         run_list(&mut game, &mut io, occ.map_id, ev_arg, list);
         for (m, o2) in occs.iter().enumerate() {
-            if (o2.is_ce, o2.map_id, o2.event_id, o2.page) == key && game.root_executed.contains(&o2.idx) {
+            if (o2.is_ce, o2.map_id, o2.event_id, o2.page) == key
+                && game.root_executed.contains(&o2.idx)
+            {
                 ctx_hit[m] = true;
             }
         }
@@ -1441,7 +1615,11 @@ fn drive(pack: &Value, assets: Option<std::path::PathBuf>, movies: Option<std::p
         let mut game = Game::load(pack, assets.clone());
         game.movies_dir = movies.clone();
         game.map_id = occ.map_id;
-        let ev_arg = if occ.is_ce { -occ.event_id } else { occ.event_id };
+        let ev_arg = if occ.is_ce {
+            -occ.event_id
+        } else {
+            occ.event_id
+        };
         let synth = targeted_cmds(pack, occ);
         let mut io = DriveIo { said: 0 };
         run_list(&mut game, &mut io, occ.map_id, ev_arg, synth);
@@ -1548,9 +1726,14 @@ fn main() {
     let mut game = Game::load(&pack, assets);
     game.movies_dir = movies;
     let stdin = std::io::stdin();
-    let mut io = TermIo { inp: std::io::BufReader::new(stdin), out: std::io::stdout() };
+    let mut io = TermIo {
+        inp: std::io::BufReader::new(stdin),
+        out: std::io::stdout(),
+    };
     io.say(&format!("=== {} ===", game.title));
-    io.say("Clean-room rebuild. Commands: w/a/s/d move, e interact, state, quit. Enter advances text.");
+    io.say(
+        "Clean-room rebuild. Commands: w/a/s/d move, e interact, state, quit. Enter advances text.",
+    );
     run_autorun(&mut game, &mut io);
     loop {
         render_map(&game, &mut io.out);
@@ -1578,12 +1761,12 @@ fn main() {
             let mut jobs = Vec::new();
             if let Some(m) = game.maps.get(&mid) {
                 for ev in &m.events {
-                    if ev.x == game.px && ev.y == game.py {
-                        if let Some((_, page)) = game.active_page(mid, ev) {
-                            if page.trigger == 1 || page.trigger == 2 {
-                                jobs.push((ev.id, page.list.clone_shallow()));
-                            }
-                        }
+                    if ev.x == game.px
+                        && ev.y == game.py
+                        && let Some((_, page)) = game.active_page(mid, ev)
+                        && (page.trigger == 1 || page.trigger == 2)
+                    {
+                        jobs.push((ev.id, page.list.clone_shallow()));
                     }
                 }
             }
@@ -1599,12 +1782,11 @@ fn main() {
             let mut jobs = Vec::new();
             if let Some(m) = game.maps.get(&mid) {
                 for ev in &m.events {
-                    if (ev.x == fx && ev.y == fy) || (ev.x == game.px && ev.y == game.py) {
-                        if let Some((_, page)) = game.active_page(mid, ev) {
-                            if page.trigger == 0 {
-                                jobs.push((ev.id, page.list.clone_shallow()));
-                            }
-                        }
+                    if ((ev.x == fx && ev.y == fy) || (ev.x == game.px && ev.y == game.py))
+                        && let Some((_, page)) = game.active_page(mid, ev)
+                        && page.trigger == 0
+                    {
+                        jobs.push((ev.id, page.list.clone_shallow()));
                     }
                 }
             }

@@ -77,7 +77,10 @@ impl<'a> Parser<'a> {
         }
     }
     fn peek(&self) -> Result<u8, String> {
-        self.b.get(self.pos).copied().ok_or_else(|| "unexpected eof".to_string())
+        self.b
+            .get(self.pos)
+            .copied()
+            .ok_or_else(|| "unexpected eof".to_string())
     }
     fn value(&mut self) -> Result<Value, String> {
         match self.peek()? {
@@ -218,7 +221,10 @@ impl<'a> Parser<'a> {
     fn number(&mut self) -> Result<Value, String> {
         let start = self.pos;
         while self.pos < self.b.len()
-            && matches!(self.b[self.pos], b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')
+            && matches!(
+                self.b[self.pos],
+                b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'
+            )
         {
             self.pos += 1;
         }

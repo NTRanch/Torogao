@@ -15,7 +15,11 @@ impl Io for ScriptIo {
 }
 
 fn cmd(code: i64, indent: i64, params: Vec<Value>) -> Cmd {
-    Cmd { code, indent, params }
+    Cmd {
+        code,
+        indent,
+        params,
+    }
 }
 fn n(v: i64) -> Value {
     Value::Num(v as f64)
@@ -38,7 +42,10 @@ fn empty_game() -> Game {
 #[test]
 fn var_ops_and_conditional() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     // v1 = 5; if v1 == 5 { v2 = 1 } else { v2 = 2 }
     let list = vec![
         cmd(122, 0, vec![n(1), n(1), n(0), n(0), n(5)]),
@@ -56,7 +63,10 @@ fn var_ops_and_conditional() {
 #[test]
 fn conditional_false_takes_else() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![
         cmd(122, 0, vec![n(1), n(1), n(0), n(0), n(3)]),
         cmd(111, 0, vec![n(1), n(1), n(0), n(5), n(0)]),
@@ -72,11 +82,18 @@ fn conditional_false_takes_else() {
 #[test]
 fn text_and_choice_branch() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![1] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![1],
+    };
     let list = vec![
         cmd(101, 0, vec![s(""), n(0), n(0), n(2)]),
         cmd(401, 0, vec![s("hello")]),
-        cmd(102, 0, vec![Value::Arr(vec![s("a"), s("b")]), n(0), n(0), n(0), n(0)]),
+        cmd(
+            102,
+            0,
+            vec![Value::Arr(vec![s("a"), s("b")]), n(0), n(0), n(0), n(0)],
+        ),
         cmd(402, 0, vec![n(0), s("a")]),
         cmd(122, 1, vec![n(1), n(1), n(0), n(0), n(10)]),
         cmd(402, 0, vec![n(1), s("b")]),
@@ -93,7 +110,10 @@ fn text_and_choice_branch() {
 #[test]
 fn switch_and_transfer() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![
         cmd(121, 0, vec![n(1), n(1), n(0)]),
         cmd(201, 0, vec![n(0), n(2), n(1), n(1), n(0), n(0)]),
@@ -107,8 +127,27 @@ fn switch_and_transfer() {
 #[test]
 fn picture_show_records_and_counts_missing_asset() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
-    let list = vec![cmd(231, 0, vec![n(1), s("scene1"), n(0), n(0), n(0), n(0), n(100), n(100), n(255), n(0), n(0)])];
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
+    let list = vec![cmd(
+        231,
+        0,
+        vec![
+            n(1),
+            s("scene1"),
+            n(0),
+            n(0),
+            n(0),
+            n(0),
+            n(100),
+            n(100),
+            n(255),
+            n(0),
+            n(0),
+        ],
+    )];
     run_list(&mut g, &mut io, 1, 1, list);
     assert_eq!(g.pictures.get(&1).map(|x| x.as_str()), Some("scene1"));
     assert_eq!(g.stats.pictures_missing, 1); // no --assets dir in test
@@ -118,7 +157,9 @@ fn picture_show_records_and_counts_missing_asset() {
 /// EI_CONTENT is set (gate script sets it); skipped otherwise.
 #[test]
 fn content_pack_integrity() {
-    let Ok(path) = std::env::var("EI_CONTENT") else { return };
+    let Ok(path) = std::env::var("EI_CONTENT") else {
+        return;
+    };
     let text = std::fs::read_to_string(&path).unwrap();
     let pack = json::parse(&text).unwrap();
     let g = Game::load(&pack, None);
@@ -156,7 +197,10 @@ fn route_cmd(target: i64, route_json: &str) -> Cmd {
 #[test]
 fn route_executes_on_this_event() {
     let mut g = game_with_event();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![route_cmd(
         -1,
         r#"{"list":[{"code":1},{"code":1},{"code":3},{"code":19},{"code":37},{"code":29,"parameters":[5]},{"code":15,"parameters":[30]},{"code":0}],"repeat":false,"skippable":false,"wait":true}"#,
@@ -175,7 +219,10 @@ fn route_executes_on_this_event() {
 #[test]
 fn route_executes_on_player() {
     let mut g = game_with_event();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![route_cmd(
         0,
         r#"{"list":[{"code":3},{"code":3},{"code":16},{"code":0}],"repeat":false,"skippable":false,"wait":true}"#,
@@ -188,7 +235,10 @@ fn route_executes_on_player() {
 #[test]
 fn route_switch_steps_flip_switches() {
     let mut g = game_with_event();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![route_cmd(
         -1,
         r#"{"list":[{"code":27,"parameters":[1]},{"code":0}],"repeat":false,"skippable":false,"wait":false}"#,
@@ -204,7 +254,10 @@ fn video_state_machine_executes() {
     std::fs::write(dir.join("vid1.webm"), b"0123456789").unwrap();
     let mut g = empty_game();
     g.movies_dir = Some(dir.clone());
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     let list = vec![
         cmd(355, 0, vec![s("ysp.VideoPlayer.newVideo('vid1.webm', 1)")]),
         cmd(655, 0, vec![s("ysp.VideoPlayer.playVideoById(1)")]),
@@ -218,8 +271,17 @@ fn video_state_machine_executes() {
     assert_eq!(g.video_files.get("vid1.webm"), Some(&10));
     let v = &g.videos[&1];
     assert!(v.playing && v.looping);
-    let mut io2 = ScriptIo { log: vec![], picks: vec![] };
-    run_list(&mut g, &mut io2, 1, 1, vec![cmd(355, 0, vec![s("ysp.VideoPlayer.stopVideoById(1)")])]);
+    let mut io2 = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
+    run_list(
+        &mut g,
+        &mut io2,
+        1,
+        1,
+        vec![cmd(355, 0, vec![s("ysp.VideoPlayer.stopVideoById(1)")])],
+    );
     assert!(!g.videos[&1].playing);
     assert_eq!(g.stats.video_stops, 1);
     let _ = std::fs::remove_dir_all(&dir);
@@ -228,10 +290,25 @@ fn video_state_machine_executes() {
 #[test]
 fn script_move_speed_variants_execute() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
-    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(3);")])]);
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(3);")])],
+    );
     assert_eq!(g.player_speed, 3);
-    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(4)")])]);
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(4)")])],
+    );
     assert_eq!(g.player_speed, 4);
     assert_eq!(g.stats.scripts_executed, 2);
     assert_eq!(g.stats.scripts_unhandled, 0);
@@ -240,13 +317,22 @@ fn script_move_speed_variants_execute() {
 #[test]
 fn script_external_open_is_dispositioned_not_executed() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
     run_list(
         &mut g,
         &mut io,
         1,
         1,
-        vec![cmd(355, 0, vec![s("require('nw.gui').Shell.openExternal('https://example.invalid/x');")])],
+        vec![cmd(
+            355,
+            0,
+            vec![s(
+                "require('nw.gui').Shell.openExternal('https://example.invalid/x');",
+            )],
+        )],
     );
     assert_eq!(g.stats.scripts_dispositioned, 1);
     assert_eq!(g.stats.scripts_executed, 0);
@@ -256,8 +342,17 @@ fn script_external_open_is_dispositioned_not_executed() {
 #[test]
 fn script_unknown_is_unhandled_not_dropped() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
-    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gameParty.gainGold(1)")])]);
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(355, 0, vec![s("$gameParty.gainGold(1)")])],
+    );
     assert_eq!(g.stats.scripts_unhandled, 1);
     assert_eq!(g.stats.scripts_executed, 0);
 }
@@ -265,10 +360,25 @@ fn script_unknown_is_unhandled_not_dropped() {
 #[test]
 fn plugin_command_tint_executes() {
     let mut g = empty_game();
-    let mut io = ScriptIo { log: vec![], picks: vec![] };
-    run_list(&mut g, &mut io, 1, 1, vec![cmd(356, 0, vec![s("tint set #444444")])]);
+    let mut io = ScriptIo {
+        log: vec![],
+        picks: vec![],
+    };
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(356, 0, vec![s("tint set #444444")])],
+    );
     assert_eq!(g.tint, "#444444");
     assert_eq!(g.stats.plugin_cmds_executed, 1);
-    run_list(&mut g, &mut io, 1, 1, vec![cmd(356, 0, vec![s("dance party now")])]);
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(356, 0, vec![s("dance party now")])],
+    );
     assert_eq!(g.stats.plugin_cmds_unhandled, 1);
 }
