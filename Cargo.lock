@@ -5515,6 +5515,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanhua-android"
+version = "0.6.0"
+dependencies = [
+ "android-activity 0.6.1",
+ "android_logger",
+ "image",
+ "lanhua-app",
+ "lanhua-present",
+ "log",
+ "serde_json",
+ "softbuffer",
+ "winit",
+]
+
+[[package]]
 name = "lanhua-app"
 version = "0.6.0"
 dependencies = [

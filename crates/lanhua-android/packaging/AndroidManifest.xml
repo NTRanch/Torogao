@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lanhua leg-4 verification build manifest (Gradle-free
+     packaging; see build-apk.sh). Package id
+     ai.ntranch.lanhua.verify — a verification id for the
+     leg-4 Android play gate, deliberately not a product id.
+     NativeActivity hosts the winit shell; the Rust library
+     name is liblanhua_android.so (crate lanhua-android).
+     debuggable=true so the run script can stage the game
+     data into the app files dir and pull the route log out
+     via run-as (verification build only). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="ai.ntranch.lanhua.verify"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="34" />
+
+    <application
+        android:label="Lanhua (verification build)"
+        android:theme="@android:style/Theme.DeviceDefault"
+        android:extractNativeLibs="true"
+        android:debuggable="true"
+        android:hasCode="false">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|screenSize">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="lanhua_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

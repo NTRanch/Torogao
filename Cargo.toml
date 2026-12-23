@@ -5,6 +5,7 @@ members = [
     "crates/curse-depth-core",
     "crates/deform-approx",
     "crates/lane-gate",
+    "crates/lanhua-android",
     "crates/lanhua-app",
     "crates/lanhua-convert",
     "crates/lanhua-data",
