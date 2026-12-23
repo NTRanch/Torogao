@@ -1,0 +1,13 @@
+[package]
+name = "curse-depth-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Clean-room curse-depth mechanism core, folded into torogao from the Hypnosis Night Princess clean-room build (pixel-art RE programme, 2026-12-23): the measured tiered curse-depth + non-consumable dispel-ladder + zone-gauge mechanism family (mechanism of record SK-0683) as a fleet library, with its validation/adversarial test halves carried from the build. Std-only. MECHANISM ONLY - no studied-game assets, text, names, or data."
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"

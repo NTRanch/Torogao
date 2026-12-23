@@ -2,6 +2,7 @@
 members = [
     "crates/clothcontact",
     "crates/clothstep",
+    "crates/curse-depth-core",
     "crates/deform-approx",
     "crates/lane-gate",
     "crates/motion-scene-core",
