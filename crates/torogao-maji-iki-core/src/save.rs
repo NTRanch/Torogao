@@ -392,11 +392,14 @@ impl<'a> Reader<'a> {
 }
 
 /// Serialise one named payload with its checksum tag appended.
-fn encode_file(name: &str, version: u32, data: &CategoryData) -> Vec<u8> {
+/// `save_ver` is the save-data version stamped into the file:
+/// the writing state's own `SaveDataVer` (24 for a baseline
+/// state, 42 after the 0.551 migration in `save0551`).
+fn encode_file(name: &str, save_ver: u32, version: u32, data: &CategoryData) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     put_str(&mut out, name);
-    put_u32(&mut out, SAVE_DATA_VER);
+    put_u32(&mut out, save_ver);
     put_u32(&mut out, version);
     put_data(&mut out, data);
     let tag = sha256_hex(&out);
@@ -436,6 +439,26 @@ fn decode_file(bytes: &[u8], expect_name: &str) -> SaveResult<(u32, CategoryData
     Ok((version, data))
 }
 
+/// Encode one category payload without the file framing
+/// (the estate `MJSAVE1` payload encoding). Used by
+/// `save0551` for the replay start-state blob sections.
+pub(crate) fn encode_category_data(data: &CategoryData) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_data(&mut out, data);
+    out
+}
+
+/// Decode one category payload produced by
+/// [`encode_category_data`]; trailing bytes are an error.
+pub(crate) fn decode_category_data(bytes: &[u8]) -> SaveResult<CategoryData> {
+    let mut r = Reader { bytes, pos: 0 };
+    let data = r.data()?;
+    if r.pos != bytes.len() {
+        return Err(SaveError::new("trailing bytes in category data"));
+    }
+    Ok(data)
+}
+
 // ----------------------------------------------------------------
 // File naming, mirroring the census shapes:
 //   Sys index:            Sys.dat
@@ -453,6 +476,18 @@ fn category_version(state: &GameState, cat: Category) -> u32 {
     1
 }
 
+/// The save-data version a state writes under: its Sys
+/// `SaveDataVer` field, falling back to the baseline
+/// [`SAVE_DATA_VER`] when the field is absent or malformed.
+fn state_save_data_ver(state: &GameState) -> u32 {
+    if let Some(CategoryData::Record(sys)) = state.categories.get(&Category::Sys) {
+        if let Some(Value::Int(v)) = sys.get("SaveDataVer") {
+            return u32::try_from(*v).unwrap_or(SAVE_DATA_VER);
+        }
+    }
+    SAVE_DATA_VER
+}
+
 fn category_file_name(state: &GameState, cat: Category) -> String {
     if cat == Category::Sys {
         return "Sys.dat".to_string();
@@ -460,7 +495,7 @@ fn category_file_name(state: &GameState, cat: Category) -> String {
     format!(
         "{}{}_{}.dat",
         cat.name(),
-        SAVE_DATA_VER,
+        state_save_data_ver(state),
         category_version(state, cat)
     )
 }
@@ -524,11 +559,12 @@ fn write_category_file(dir: &Path, file_name: &str, bytes: &[u8]) -> SaveResult<
 /// exactly the state written.
 pub fn write_save(dir: &Path, state: &GameState) -> SaveResult<()> {
     fs::create_dir_all(dir).map_err(|e| io_err("create slot dir", &e))?;
+    let save_ver = state_save_data_ver(state);
     for cat in Category::ALL {
         let data = state.categories.get(&cat).ok_or_else(|| {
             SaveError::new(format!("state is missing category {}", cat.name()))
         })?;
-        let bytes = encode_file(cat.name(), category_version(state, cat), data);
+        let bytes = encode_file(cat.name(), save_ver, category_version(state, cat), data);
         write_category_file(dir, &category_file_name(state, cat), &bytes)?;
         // Per-file verify-after-write by reload + decode + equality.
         let outcome = read_category(dir, cat, &category_file_name(state, cat))?;
@@ -542,7 +578,7 @@ pub fn write_save(dir: &Path, state: &GameState) -> SaveResult<()> {
     match &state.run {
         Some(run) => {
             let data = CategoryData::Record(run.clone());
-            let bytes = encode_file("Run", RUN_DATA_VERSION, &data);
+            let bytes = encode_file("Run", save_ver, RUN_DATA_VERSION, &data);
             write_category_file(dir, RUN_FILE, &bytes)?;
         }
         None => {
@@ -1347,7 +1383,7 @@ mod tests {
             Value::List(vec![Value::Int(1), Value::Text("x".into())]),
         );
         let data = CategoryData::Record(rec);
-        let bytes = encode_file("Pla", 1, &data);
+        let bytes = encode_file("Pla", SAVE_DATA_VER, 1, &data);
         let (ver, back) = decode_file(&bytes, "Pla").unwrap();
         assert_eq!(ver, 1);
         assert_eq!(back, data);
