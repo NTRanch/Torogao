@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Playable clean-room Succubus Successor build for torogao: a native 2D side-scrolling action player over torogao-succubus-core (title/stage/combat/charm-extract/dialogue/save), winit + softbuffer CPU rendering, deterministic scripted playthrough. No studied-game assets, verbatim text, or code; audio modelled, not sounded (residual R3)."
+description = "Playable clean-room Succubus Successor build for torogao: a native 2D side-scrolling action player over torogao-succubus-core (title/stage/combat/charm-extract/dialogue/save), winit + softbuffer CPU rendering, deterministic scripted playthrough. No studied-game assets, verbatim text, or code; audio sounded from the decoded FMOD banks when SUCCUBUS_AUDIO_DIR is set (residual R3 recovered 2026-12-21)."
 
 [dependencies]
 torogao-succubus-core = { path = "../torogao-succubus-core" }
@@ -12,6 +12,8 @@ serde_json = { workspace = true }
 winit = "0.30"
 softbuffer = "0.4"
 ab_glyph = "0.2"
+cpal = { version = "0.18", features = ["pipewire"] }
+sha2 = "0.10"
 
 [[bin]]
 name = "succubus-playthrough"
@@ -20,3 +22,7 @@ path = "src/playthrough_main.rs"
 [[bin]]
 name = "succubus-play"
 path = "src/play_main.rs"
+
+[[bin]]
+name = "succubus-audio-proof"
+path = "src/audio_proof_main.rs"

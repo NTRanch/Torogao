@@ -14,9 +14,14 @@
 //! R18 filter applying the recovered per-locale buckets at
 //! display time.
 //!
-//! Named reductions (never silent): audio is modelled, not
-//! sounded (residual R3 — FMOD banks undecodable in the estate
-//! today); character animation is estate pixel art driven by
+//! Named reductions (never silent): audio is sounded from
+//! the decoded banks when the front-end is given
+//! SUCCUBUS_AUDIO_DIR, and modelled-only otherwise (residual
+//! R3 recovered 2026-12-21 — all 1,168 subsounds decoded by
+//! fathom's native decode_fsb5; the FMOD event-GUID-exact
+//! voice pick remains unrecovered, so voice cues are estate
+//! picks inside the speaker's recovered CV family); character
+//! animation is estate pixel art driven by
 //! the game state, not Spine playback (residual R2); the stage
 //! layout is an estate layout spanning the named areas, built
 //! over the Tilemap census, not a tile-for-tile copy (the tile

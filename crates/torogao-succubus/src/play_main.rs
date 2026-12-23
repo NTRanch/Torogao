@@ -8,8 +8,11 @@
 //! Art is estate-authored pixel drawing driven by the game
 //! state (the extracted Sprite/AnimationClip data is census-
 //! level in the seat; frames are not copied into the build —
-//! the reference→freeze law of record). Audio is modelled,
-//! never sounded (residual R3).
+//! the reference→freeze law of record). Audio is sounded
+//! (residual R3, recovered 2026-12-21): the sim emits named
+//! cues and the engine below plays the decoded FMOD banks'
+//! WAVs from SUCCUBUS_AUDIO_DIR; without that env the cues
+//! are logged, not sounded (named on the title screen).
 //!
 //! Input: ←/→ or A/D move · ↑/W/Space jump · Shift dash ·
 //! J attack · K cycle weapon family · E extract / interact ·
@@ -21,7 +24,10 @@
 //! SUCCUBUS_SETTINGS_JSON (the seat's recovered
 //! setting-values.json; when set, dialogue shows the recovered
 //! text from the seat at runtime — no verbatim text is carried
-//! in the build), SUCCUBUS_SAVE_DIR, SUCCUBUS_LOCALE,
+//! in the build), SUCCUBUS_SAVE_DIR, SUCCUBUS_AUDIO_DIR
+//! (root of the decoded bank set: <root>/PlayerBaseSound and
+//! <root>/StageBGM holding the decoded WAVs),
+//! SUCCUBUS_LOCALE,
 //! SUCCUBUS_R18=1, SUCCUBUS_DLC_KEY (verified against the DLC
 //! registry; unlocks the Deluxe pack skins).
 
@@ -33,7 +39,8 @@ use std::time::{Duration, Instant};
 use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
 use torogao_succubus::autoplay::{Autoplay, Beat};
 use torogao_succubus::fallback_texts;
-use torogao_succubus::game::{Game, Input, Screen};
+use torogao_succubus::game::{Cue, Game, Input, Screen};
+use torogao_succubus_core::audio as core_audio;
 use torogao_succubus_core::values::{recovered_r18_filter, skin_conditions_met};
 use torogao_succubus_core::{DlcRegistry, WEAPON_SKINS};
 use winit::application::ApplicationHandler;
@@ -204,6 +211,346 @@ fn wrap(text: &Text, s: &str, size: f32, max_w: i32, max_lines: usize) -> Vec<St
 }
 
 // ---------------------------------------------------------------------------
+// Audio engine (R3): sounds the sim's cues from the decoded banks
+// ---------------------------------------------------------------------------
+
+/// One decoded subsound held as interleaved f32 samples.
+struct SampleBuf {
+    channels: u16,
+    rate: u32,
+    samples: Vec<f32>,
+}
+
+/// Playback commands handed to the output callback. The sim's
+/// thread owns cue policy; the callback owns only mixing, on
+/// the estate's frame-count discipline (D-1221): the schedule
+/// arrives as data, the callback never decides tempo.
+enum AudioCmd {
+    Bgm(Option<std::sync::Arc<SampleBuf>>),
+    Se(std::sync::Arc<SampleBuf>),
+    Voice(std::sync::Arc<SampleBuf>),
+}
+
+struct Mixer {
+    bgm: Option<(std::sync::Arc<SampleBuf>, f64)>,
+    voice: Option<(std::sync::Arc<SampleBuf>, f64)>,
+    ses: Vec<(std::sync::Arc<SampleBuf>, f64)>,
+}
+
+impl Mixer {
+    /// Pull one source frame at its phase, advancing by the
+    /// source/device rate ratio. Mono duplicates to both
+    /// ears. Returns false when the source is exhausted.
+    fn pull(src: &SampleBuf, phase: &mut f64, ratio: f64, out: &mut [f32; 2]) -> bool {
+        let frames = src.samples.len() / src.channels as usize;
+        let idx = *phase as usize;
+        if idx >= frames {
+            return false;
+        }
+        if src.channels == 1 {
+            let v = src.samples[idx];
+            out[0] += v;
+            out[1] += v;
+        } else {
+            out[0] += src.samples[idx * 2];
+            out[1] += src.samples[idx * 2 + 1];
+        }
+        *phase += ratio;
+        true
+    }
+
+    fn render(&mut self, cmds: &mut Vec<AudioCmd>, out: &mut [f32], channels: u16, rate: u32) {
+        for cmd in cmds.drain(..) {
+            match cmd {
+                AudioCmd::Bgm(src) => {
+                    self.bgm = src.map(|s| (s, 0.0));
+                }
+                AudioCmd::Se(src) => {
+                    if self.ses.len() < 16 {
+                        self.ses.push((src, 0.0));
+                    }
+                }
+                AudioCmd::Voice(src) => {
+                    // Exclusive voice channel: a new line
+                    // replaces the one sounding.
+                    self.voice = Some((src, 0.0));
+                }
+            }
+        }
+        let frames = out.len() / channels as usize;
+        for i in 0..frames {
+            let mut mix = [0.0f32; 2];
+            if let Some((src, phase)) = &mut self.bgm {
+                let ratio = src.rate as f64 / rate as f64;
+                if !Self::pull(src, phase, ratio, &mut mix) {
+                    *phase = 0.0;
+                    Self::pull(src, phase, ratio, &mut mix);
+                }
+            }
+            let mut voice_done = false;
+            if let Some((src, phase)) = &mut self.voice {
+                let ratio = src.rate as f64 / rate as f64;
+                if !Self::pull(src, phase, ratio, &mut mix) {
+                    voice_done = true;
+                }
+            }
+            if voice_done {
+                self.voice = None;
+            }
+            self.ses.retain_mut(|(src, phase)| {
+                let ratio = src.rate as f64 / rate as f64;
+                Self::pull(src, phase, ratio, &mut mix)
+            });
+            for c in 0..channels as usize {
+                let v = if channels == 1 {
+                    (mix[0] + mix[1]) * 0.5
+                } else {
+                    mix[c.min(1)]
+                };
+                out[i * channels as usize + c] = v.clamp(-1.0, 1.0);
+            }
+        }
+    }
+}
+
+/// Sounds the game's cue outbox from the decoded FMOD banks,
+/// over the estate's landed playback substrate: cpal with the
+/// native PipeWire host, the pin `torogao-audio` proved
+/// (D-1203 / D-1221; FEATURE-GAPS §2.1). BGM loops (the bank
+/// headers carry no loop points; looping is playback
+/// behaviour), SE one-shots mix freely, and voice lines ride
+/// one exclusive channel. Named reductions, never silent: no
+/// SUCCUBUS_AUDIO_DIR means modelled-only (cues logged, not
+/// sounded); no output device in the session means the same,
+/// with the reason printed at startup; a missing or
+/// undecodable file is logged once per message and play
+/// continues. Verification stays silent per the standing
+/// audio silence rule: the proof is the rendered file, and
+/// primo's sink in these sessions is the null sink.
+struct AudioEngine {
+    root: Option<PathBuf>,
+    cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>>,
+    _stream: Option<cpal::Stream>,
+    device_ok: bool,
+    bgm_name: Option<&'static str>,
+    warned: std::collections::HashSet<String>,
+}
+
+impl AudioEngine {
+    fn new(root: Option<PathBuf>) -> AudioEngine {
+        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+        let cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>> =
+            std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream: Option<cpal::Stream> = None;
+        let mut device_ok = false;
+        match cpal::default_host().default_output_device() {
+            Some(device) => match device.default_output_config() {
+                Ok(config) => {
+                    let channels = config.channels();
+                    let rate = config.sample_rate();
+                    let format = config.sample_format();
+                    let stream_config: cpal::StreamConfig = config.into();
+                    let new_mixer = || {
+                        std::sync::Arc::new(std::sync::Mutex::new(Mixer {
+                            bgm: None,
+                            voice: None,
+                            ses: Vec::new(),
+                        }))
+                    };
+                    let built = match format {
+                        cpal::SampleFormat::F32 => {
+                            let mixer = new_mixer();
+                            let cmds_cb = cmds.clone();
+                            device.build_output_stream(
+                                stream_config,
+                                move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                                    let mut pending = cmds_cb.lock().unwrap();
+                                    let mut m = mixer.lock().unwrap();
+                                    m.render(&mut pending, out, channels, rate);
+                                },
+                                |e| eprintln!("AUDIO stream error: {e}"),
+                                None,
+                            )
+                        }
+                        cpal::SampleFormat::I16 => {
+                            let mixer = new_mixer();
+                            let cmds_cb = cmds.clone();
+                            let mut scratch: Vec<f32> = Vec::new();
+                            device.build_output_stream(
+                                stream_config,
+                                move |out: &mut [i16], _: &cpal::OutputCallbackInfo| {
+                                    scratch.clear();
+                                    scratch.resize(out.len(), 0.0);
+                                    let mut pending = cmds_cb.lock().unwrap();
+                                    let mut m = mixer.lock().unwrap();
+                                    m.render(&mut pending, &mut scratch, channels, rate);
+                                    for (o, v) in out.iter_mut().zip(scratch.iter()) {
+                                        *o = (v.clamp(-1.0, 1.0) * 32_767.0) as i16;
+                                    }
+                                },
+                                |e| eprintln!("AUDIO stream error: {e}"),
+                                None,
+                            )
+                        }
+                        other => {
+                            eprintln!(
+                                "AUDIO unsupported device sample format {other:?}; cues logged, not sounded"
+                            );
+                            Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig))
+                        }
+                    };
+                    match built {
+                        Ok(s) => match s.play() {
+                            Ok(()) => {
+                                device_ok = true;
+                                stream = Some(s);
+                            }
+                            Err(e) => {
+                                eprintln!(
+                                    "AUDIO stream start failed ({e}); cues logged, not sounded"
+                                );
+                            }
+                        },
+                        Err(e) => {
+                            if format == cpal::SampleFormat::F32
+                                || format == cpal::SampleFormat::I16
+                            {
+                                eprintln!(
+                                    "AUDIO output stream unavailable ({e}); cues logged, not sounded"
+                                );
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    eprintln!("AUDIO no output config ({e}); cues logged, not sounded");
+                }
+            },
+            None => {
+                eprintln!("AUDIO no output device in this session; cues logged, not sounded");
+            }
+        }
+        if root.is_none() {
+            eprintln!("AUDIO modelled only: SUCCUBUS_AUDIO_DIR unset; cues logged, not sounded");
+        }
+        AudioEngine {
+            root,
+            cmds,
+            _stream: stream,
+            device_ok,
+            bgm_name: None,
+            warned: std::collections::HashSet::new(),
+        }
+    }
+
+    fn hint(&self) -> &'static str {
+        match (&self.root, self.device_ok) {
+            (Some(_), true) => "ENTER: start   ·   audio: decoded FMOD banks (R3 recovered)",
+            (Some(_), false) => "ENTER: start   ·   audio cued; no output device in this session",
+            (None, _) => "ENTER: start   ·   audio modelled only (SUCCUBUS_AUDIO_DIR unset)",
+        }
+    }
+
+    fn warn_once(&mut self, msg: String) {
+        if self.warned.insert(msg.clone()) {
+            eprintln!("{msg}");
+        }
+    }
+
+    fn load(&mut self, name: &str) -> Option<std::sync::Arc<SampleBuf>> {
+        let root = self.root.as_ref()?;
+        let entry = core_audio::audio_entry(name)?;
+        let path = root.join(entry.wav_rel_path());
+        match read_wav(&path) {
+            Ok((channels, rate, samples)) => Some(std::sync::Arc::new(SampleBuf {
+                channels,
+                rate,
+                samples,
+            })),
+            Err(e) => {
+                self.warn_once(format!("AUDIO load failed: {e}"));
+                None
+            }
+        }
+    }
+
+    fn push(&self, cmd: AudioCmd) {
+        self.cmds.lock().unwrap().push(cmd);
+    }
+
+    /// Drain the sim's cue outbox: log every cue (the play
+    /// gate's session evidence) and sound it.
+    fn drain(&mut self, cues: &mut Vec<Cue>) {
+        for cue in cues.drain(..) {
+            match cue {
+                Cue::Bgm(name) => {
+                    println!("AUDIO bgm {}", name.unwrap_or("<stop>"));
+                    if name != self.bgm_name {
+                        self.bgm_name = name;
+                        let src = name.and_then(|n| self.load(n));
+                        self.push(AudioCmd::Bgm(src));
+                    }
+                }
+                Cue::Se(name) => {
+                    println!("AUDIO se {name}");
+                    if let Some(src) = self.load(name) {
+                        self.push(AudioCmd::Se(src));
+                    }
+                }
+                Cue::Voice(name) => {
+                    println!("AUDIO voice {name}");
+                    if let Some(src) = self.load(name) {
+                        self.push(AudioCmd::Voice(src));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Minimal WAV reader for the decode's own files: RIFF PCM,
+/// 16-bit, mono or stereo. Returns (channels, rate, samples
+/// interleaved as f32 in [-1, 1)).
+fn read_wav(path: &std::path::Path) -> Result<(u16, u32, Vec<f32>), String> {
+    let data = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    if data.len() < 44 || &data[0..4] != b"RIFF" || &data[8..12] != b"WAVE" {
+        return Err(format!("{}: not a RIFF/WAVE file", path.display()));
+    }
+    let mut fmt: Option<(u16, u16, u32, u16)> = None;
+    let mut pcm: Option<&[u8]> = None;
+    let mut off = 12usize;
+    while off + 8 <= data.len() {
+        let id = &data[off..off + 4];
+        let size = u32::from_le_bytes(data[off + 4..off + 8].try_into().unwrap()) as usize;
+        let body = &data[off + 8..(off + 8 + size).min(data.len())];
+        match id {
+            b"fmt " => {
+                let format = u16::from_le_bytes(body[0..2].try_into().unwrap());
+                let channels = u16::from_le_bytes(body[2..4].try_into().unwrap());
+                let rate = u32::from_le_bytes(body[4..8].try_into().unwrap());
+                let bits = u16::from_le_bytes(body[14..16].try_into().unwrap());
+                fmt = Some((format, channels, rate, bits));
+            }
+            b"data" => pcm = Some(body),
+            _ => {}
+        }
+        off += 8 + size + (size % 2);
+    }
+    let (format, channels, rate, bits) = fmt.ok_or("no fmt chunk")?;
+    if format != 1 || bits != 16 || !(1..=2).contains(&channels) {
+        return Err(format!(
+            "unsupported WAV shape: format {format}, {bits} bits, {channels} channels"
+        ));
+    }
+    let pcm = pcm.ok_or("no data chunk")?;
+    let samples = pcm
+        .chunks_exact(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32_768.0)
+        .collect();
+    Ok((channels, rate, samples))
+}
+
+// ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
 
@@ -215,6 +562,7 @@ struct App {
     game: Game,
     keys: Input,
     autoplay: Option<Autoplay>,
+    audio: AudioEngine,
     seat: Option<SeatTexts>,
     r18_on: bool,
     locale: String,
@@ -275,7 +623,7 @@ impl App {
                 let sub = "Delilah's Juicy Journey — clean-room build (Leg C)";
                 let sw = text.width(28.0, sub);
                 text.draw(fb, (W as i32 - sw) / 2, 320, 28.0, rgb(220, 200, 255), sub);
-                let hint = "ENTER: start   ·   silent build (audio residual R3)";
+                let hint = self.audio.hint();
                 let hw = text.width(24.0, hint);
                 text.draw(fb, (W as i32 - hw) / 2, 430, 24.0, rgb(170, 160, 200), hint);
             }
@@ -578,6 +926,7 @@ impl ApplicationHandler for App {
                 let input = self.keys;
                 self.game.step(input);
             }
+            self.audio.drain(&mut self.game.cues);
             if let Some(w) = &self.window {
                 w.request_redraw();
             }
@@ -622,6 +971,7 @@ fn main() {
     } else {
         None
     };
+    let audio = AudioEngine::new(std::env::var("SUCCUBUS_AUDIO_DIR").ok().map(PathBuf::from));
     let app = App {
         window: None,
         surface: None,
@@ -630,6 +980,7 @@ fn main() {
         game,
         keys: Input::default(),
         autoplay,
+        audio,
         seat,
         r18_on: std::env::var("SUCCUBUS_R18").is_ok(),
         locale,

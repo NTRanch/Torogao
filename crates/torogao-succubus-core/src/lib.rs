@@ -39,8 +39,12 @@
 //! - Audio routing: FMOD-style event ids (SE range from 1, CV voice
 //!   range 6000..), 3 mixer snapshots (Base / GameSex / UI), and one
 //!   exclusive voice channel: a new voice line stops the previous.
-//!   Audio itself is residual R3 (FMOD banks undecodable in the
-//!   estate today); this layer models routing only, never sound.
+//!   This layer models routing only, never sound; the decoded
+//!   banks' asset index and name-side cue resolution live in
+//!   `audio` (R3 recovered 2026-12-21: all 1,168 subsounds
+//!   decoded by fathom's native decode_fsb5). Unrecovered,
+//!   named: the FMOD event-GUID-exact per-line pick (the
+//!   strings bank's compressed path table).
 //! - Presentation: fixed 60 FPS target (GameData.FPS = 60).
 //!
 //! The shipped-text layer (`text`) carries the estate-authored
@@ -50,6 +54,7 @@
 //! verbatim text stays in the RE seat under the record fence;
 //! only the estate's own translation ships.
 
+pub mod audio;
 pub mod text;
 pub mod values;
 
