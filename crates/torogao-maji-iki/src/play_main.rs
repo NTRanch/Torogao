@@ -622,6 +622,20 @@ impl Text {
     /// Fallback, DejaVu Sans. Returns the path used so the
     /// startup line can name it.
     fn load() -> Option<(Text, &'static str)> {
+        // ANDROID PORT HOOK (seat-only porting change for the
+        // torogao-maji-iki-android shell crate): when
+        // MAJI_IKI_FONT names a readable font file it wins over
+        // the chain below. The variable is never set on
+        // desktop, where the chain runs exactly as before.
+        if let Ok(font_path) = std::env::var("MAJI_IKI_FONT") {
+            if let Ok(bytes) = std::fs::read(&font_path) {
+                let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+                if let Ok(font) = FontRef::try_from_slice(leaked) {
+                    let name: &'static str = Box::leak(font_path.into_boxed_str());
+                    return Some((Text { font }, name));
+                }
+            }
+        }
         const CANDIDATES: [&str; 4] = [
             "/usr/share/fonts/TTF/IBMPlexSansJP-Regular.ttf",
             "/usr/share/fonts/droid/DroidSansJapanese.ttf",
@@ -1949,7 +1963,7 @@ fn run() -> Result<(), String> {
     };
     player.act(Step::PlayBgm("00074".to_string()));
 
-    let event_loop = EventLoop::new().map_err(|e| format!("event loop: {e}"))?;
+    let event_loop = build_event_loop()?;
     let mut app = App {
         player,
         store,
@@ -1964,6 +1978,46 @@ fn run() -> Result<(), String> {
         .run_app(&mut app)
         .map_err(|e| format!("event loop run: {e}"))?;
     Ok(())
+}
+
+/// Event-loop construction. Desktop is exactly the stock
+/// `EventLoop::new()`. Android (the torogao-maji-iki-android
+/// shell crate's port) must hand winit the `AndroidApp` the
+/// android-activity runtime gave `android_main`; the shell
+/// stashes it in `MAJI_ANDROID_APP` and enters through
+/// `android_run`. Both Android items are cfg-gated out of
+/// every desktop build.
+#[cfg(not(target_os = "android"))]
+fn build_event_loop() -> Result<EventLoop<()>, String> {
+    EventLoop::new().map_err(|e| format!("event loop: {e}"))
+}
+
+#[cfg(target_os = "android")]
+fn build_event_loop() -> Result<EventLoop<()>, String> {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    let app = MAJI_ANDROID_APP
+        .lock()
+        .map_err(|_| "android app slot poisoned".to_string())?
+        .take()
+        .ok_or("android_main did not stash an AndroidApp")?;
+    EventLoop::builder()
+        .with_android_app(app)
+        .build()
+        .map_err(|e| format!("event loop: {e}"))
+}
+
+/// The AndroidApp slot the hosting shell crate fills before
+/// calling `android_run` (see build_event_loop).
+#[cfg(target_os = "android")]
+pub static MAJI_ANDROID_APP: std::sync::Mutex<
+    Option<winit::platform::android::activity::AndroidApp>,
+> = std::sync::Mutex::new(None);
+
+/// Entry for the Android shell crate: identical to `main`
+/// minus the process exit (the activity owns the process).
+#[cfg(target_os = "android")]
+pub fn android_run() -> Result<(), String> {
+    run()
 }
 
 fn main() {

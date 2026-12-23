@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Maji_Iki S1.14 verification build manifest (Gradle-free
+     packaging; see build-apk.sh). Package id
+     ai.ntranch.majiiki.verify — a verification id for the
+     closure-census play gate, deliberately not a product id.
+     NativeActivity hosts the winit shell; the Rust library
+     name is libtorogao_maji_iki_android.so (crate
+     torogao-maji-iki-android). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="ai.ntranch.majiiki.verify"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="34" />
+
+    <application
+        android:label="Maji_Iki (verification build)"
+        android:theme="@android:style/Theme.DeviceDefault"
+        android:extractNativeLibs="true"
+        android:hasCode="false">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|screenSize">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="torogao_maji_iki_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
