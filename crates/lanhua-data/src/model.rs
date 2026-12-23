@@ -546,6 +546,13 @@ pub struct StringEntry {
     /// Evidence bitmask (see `crate::lang`): which scripts and
     /// signals were actually observed in `text`.
     pub evidence: u8,
+    /// The QA-clean English translation of `text` from the
+    /// consolidated B4 table, when one exists. Attached by
+    /// `lanhua-convert --translations` at convert time; `None`
+    /// in bundles converted without the table, and for texts the
+    /// table rule-disposed as pass-through (asset identifiers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub en: Option<String>,
 }
 
 impl BundleCodec for StringEntry {
@@ -555,6 +562,10 @@ impl BundleCodec for StringEntry {
         self.text.encode(w);
         w.u8(self.lang.tag());
         w.u8(self.evidence);
+        w.u8(u8::from(self.en.is_some()));
+        if let Some(en) = &self.en {
+            en.encode(w);
+        }
     }
     fn decode(r: &mut Reader<'_>) -> DataResult<Self> {
         Ok(Self {
@@ -563,6 +574,16 @@ impl BundleCodec for StringEntry {
             text: String::decode(r)?,
             lang: LangClass::from_tag(r.u8()?, "string entry lang")?,
             evidence: r.u8()?,
+            en: match r.u8()? {
+                0 => None,
+                1 => Some(String::decode(r)?),
+                other => {
+                    return Err(crate::error::DataError::InvalidTag {
+                        what: "string entry en flag",
+                        value: u64::from(other),
+                    });
+                }
+            },
         })
     }
 }

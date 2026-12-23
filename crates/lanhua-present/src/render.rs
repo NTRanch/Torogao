@@ -20,7 +20,6 @@
 //!   facing tick.
 
 use lanhua_data::GameData;
-use lanhua_data::lang::LangClass;
 use lanhua_data::model::MapData;
 use lanhua_runtime::State;
 
@@ -28,7 +27,7 @@ use crate::assets::{ImageCache, data_path};
 use crate::fb::{Framebuffer, Rect, Rgb};
 use crate::font::TextDraw;
 use crate::pages::active_page;
-use crate::strings::{StringTable, lang_label};
+use crate::strings::StringTable;
 use crate::tiles::{TILE_PX, TileKind, chip_cell, decode_tile};
 
 pub const INK: Rgb = (232, 230, 240);
@@ -41,7 +40,10 @@ pub const PANEL: Rgb = (12, 12, 26);
 /// free of shell policy.
 pub struct OverlayInfo<'a> {
     pub lines: &'a [String],
-    pub message_lang: Option<LangClass>,
+    /// Debug tag naming the language of the text on screen:
+    /// "en" when an English translation is displayed, otherwise
+    /// the source-language label (`lang_label`).
+    pub message_tag: Option<String>,
 }
 
 pub struct Scene<'a> {
@@ -293,8 +295,8 @@ fn render_message_ui(fb: &mut Framebuffer, scene: &Scene) {
         fb.stroke_rect(x, y, w, h, DIM);
         font.draw_wrapped(fb, x + 14, y + 10, 20.0, 26, (w - 28) as f32, INK, text, 3);
         if scene.debug {
-            if let Some(lang) = scene.overlay.message_lang {
-                let tag = format!("[{}]", lang_label(lang));
+            if let Some(tag) = &scene.overlay.message_tag {
+                let tag = format!("[{tag}]");
                 let tw = font.measure(&tag, 14.0) as i32;
                 font.draw(fb, x + w - tw - 10, y + 6, 14.0, DIM, &tag);
             }
