@@ -135,3 +135,140 @@ fn content_pack_integrity() {
         + g.commons.values().map(|c| c.list.len()).sum::<usize>();
     assert!(cmds > 80_000, "command corpus present: {cmds}");
 }
+
+// ---- execution-proof extension tests (2026-12-23 lead lane) ----
+
+fn game_with_event() -> Game {
+    let tiles = vec!["0"; 400].join(",");
+    let text = format!(
+        r#"{{"title":"t","startMapId":1,"startX":0,"startY":0,"switches":["","sw1"],"variables":["","v1"],"partyMembers":[1],
+        "maps":[{{"id":1,"name":"m1","w":20,"h":20,"tiles":[{tiles}],"events":[{{"id":5,"name":"ev","x":1,"y":1,"pages":[]}}]}}],
+        "commonEvents":[]}}"#
+    );
+    let pack = json::parse(&text).unwrap();
+    Game::load(&pack, None)
+}
+
+fn route_cmd(target: i64, route_json: &str) -> Cmd {
+    cmd(205, 0, vec![n(target), json::parse(route_json).unwrap()])
+}
+
+#[test]
+fn route_executes_on_this_event() {
+    let mut g = game_with_event();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let list = vec![route_cmd(
+        -1,
+        r#"{"list":[{"code":1},{"code":1},{"code":3},{"code":19},{"code":37},{"code":29,"parameters":[5]},{"code":15,"parameters":[30]},{"code":0}],"repeat":false,"skippable":false,"wait":true}"#,
+    )];
+    run_list(&mut g, &mut io, 1, 5, list);
+    let st = g.ev_state[&(1, 5)];
+    assert_eq!((st.x, st.y), (2, 3), "two downs + one right from (1,1)");
+    assert_eq!(st.dir, (0, -1), "turn up");
+    assert!(st.through);
+    assert_eq!(st.speed, 5);
+    assert_eq!(g.stats.routes_executed, 1);
+    assert_eq!(g.stats.route_steps, 7);
+    assert_eq!(g.stats.route_wait_frames, 30);
+}
+
+#[test]
+fn route_executes_on_player() {
+    let mut g = game_with_event();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let list = vec![route_cmd(
+        0,
+        r#"{"list":[{"code":3},{"code":3},{"code":16},{"code":0}],"repeat":false,"skippable":false,"wait":true}"#,
+    )];
+    run_list(&mut g, &mut io, 1, 5, list);
+    assert_eq!((g.px, g.py), (2, 0));
+    assert_eq!(g.facing, (0, 1), "turn down");
+}
+
+#[test]
+fn route_switch_steps_flip_switches() {
+    let mut g = game_with_event();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let list = vec![route_cmd(
+        -1,
+        r#"{"list":[{"code":27,"parameters":[1]},{"code":0}],"repeat":false,"skippable":false,"wait":false}"#,
+    )];
+    run_list(&mut g, &mut io, 1, 5, list);
+    assert!(g.sw(1));
+}
+
+#[test]
+fn video_state_machine_executes() {
+    let dir = std::env::temp_dir().join(format!("ei-vid-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("vid1.webm"), b"0123456789").unwrap();
+    let mut g = empty_game();
+    g.movies_dir = Some(dir.clone());
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    let list = vec![
+        cmd(355, 0, vec![s("ysp.VideoPlayer.newVideo('vid1.webm', 1)")]),
+        cmd(655, 0, vec![s("ysp.VideoPlayer.playVideoById(1)")]),
+        cmd(655, 0, vec![s("ysp.VideoPlayer.setLoopById(1)")]),
+    ];
+    run_list(&mut g, &mut io, 1, 1, list);
+    assert_eq!(g.stats.scripts_executed, 1);
+    assert_eq!(g.stats.video_news, 1);
+    assert_eq!(g.stats.video_plays, 1);
+    assert_eq!(g.stats.video_loops, 1);
+    assert_eq!(g.video_files.get("vid1.webm"), Some(&10));
+    let v = &g.videos[&1];
+    assert!(v.playing && v.looping);
+    let mut io2 = ScriptIo { log: vec![], picks: vec![] };
+    run_list(&mut g, &mut io2, 1, 1, vec![cmd(355, 0, vec![s("ysp.VideoPlayer.stopVideoById(1)")])]);
+    assert!(!g.videos[&1].playing);
+    assert_eq!(g.stats.video_stops, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn script_move_speed_variants_execute() {
+    let mut g = empty_game();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(3);")])]);
+    assert_eq!(g.player_speed, 3);
+    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gamePlayer.setMoveSpeed(4)")])]);
+    assert_eq!(g.player_speed, 4);
+    assert_eq!(g.stats.scripts_executed, 2);
+    assert_eq!(g.stats.scripts_unhandled, 0);
+}
+
+#[test]
+fn script_external_open_is_dispositioned_not_executed() {
+    let mut g = empty_game();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    run_list(
+        &mut g,
+        &mut io,
+        1,
+        1,
+        vec![cmd(355, 0, vec![s("require('nw.gui').Shell.openExternal('https://example.invalid/x');")])],
+    );
+    assert_eq!(g.stats.scripts_dispositioned, 1);
+    assert_eq!(g.stats.scripts_executed, 0);
+    assert!(g.trace.iter().any(|t| t.contains("dispositioned")));
+}
+
+#[test]
+fn script_unknown_is_unhandled_not_dropped() {
+    let mut g = empty_game();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    run_list(&mut g, &mut io, 1, 1, vec![cmd(355, 0, vec![s("$gameParty.gainGold(1)")])]);
+    assert_eq!(g.stats.scripts_unhandled, 1);
+    assert_eq!(g.stats.scripts_executed, 0);
+}
+
+#[test]
+fn plugin_command_tint_executes() {
+    let mut g = empty_game();
+    let mut io = ScriptIo { log: vec![], picks: vec![] };
+    run_list(&mut g, &mut io, 1, 1, vec![cmd(356, 0, vec![s("tint set #444444")])]);
+    assert_eq!(g.tint, "#444444");
+    assert_eq!(g.stats.plugin_cmds_executed, 1);
+    run_list(&mut g, &mut io, 1, 1, vec![cmd(356, 0, vec![s("dance party now")])]);
+    assert_eq!(g.stats.plugin_cmds_unhandled, 1);
+}
