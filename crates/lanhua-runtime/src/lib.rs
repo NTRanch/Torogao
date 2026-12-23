@@ -35,6 +35,6 @@ pub mod text;
 pub mod walk;
 
 pub use error::{RuntimeError, RuntimeResult};
-pub use interp::{Coverage, Machine, RunOutcome};
+pub use interp::{ChoiceRecord, Coverage, Machine, RunOutcome};
 pub use state::State;
 pub use walk::{WalkConfig, WalkOutcome, WalkReport, walk};
