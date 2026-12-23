@@ -42,7 +42,15 @@
 //!   Audio itself is residual R3 (FMOD banks undecodable in the
 //!   estate today); this layer models routing only, never sound.
 //! - Presentation: fixed 60 FPS target (GameData.FPS = 60).
+//!
+//! The shipped-text layer (`text`) carries the estate-authored
+//! idiomatic-English set for the full recovered segment
+//! inventory (1,087 segments across the DialogData, UI_Content
+//! and Achievement tables; R5, 2026-12-21). The original's
+//! verbatim text stays in the RE seat under the record fence;
+//! only the estate's own translation ships.
 
+pub mod text;
 pub mod values;
 
 use std::collections::BTreeMap;
