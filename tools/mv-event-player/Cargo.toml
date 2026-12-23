@@ -1,0 +1,15 @@
+[package]
+name = "exploited-innocence"
+version = "0.1.0"
+edition = "2024"
+
+[profile.release]
+opt-level = 2
+
+# Fold landing (pax/mv-event-player-fold-20261223): standalone
+# workspace, following the torogao-combat-data / torogao-accel
+# precedent in this tree. This block (and only this block) differs
+# from the seat crate of record (primo
+# ~/.local/share/pax/pixelart-exploited-innocence-20261220/build/);
+# every source file is byte-identical.
+[workspace]
