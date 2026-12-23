@@ -12,7 +12,7 @@
 //! proven commands execute; everything else is a named stub that
 //! logs the code, its arguments, its dictionary entry, and the
 //! event context, and halts that event. Sub-forms the corpus
-//! could not prove (code 250's direction, code 121's two-operand
+//! could not prove (code 121's two-operand
 //! and random forms, code 111's rare operators, …) stub with the
 //! specific reason, so coverage reports name exactly what is
 //! missing and how much of the corpus it carries.
@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use lanhua_data::GameData;
-use lanhua_data::model::Command;
+use lanhua_data::model::{Command, DbRecord};
 use serde::Serialize;
 
 use crate::dict::Dictionary;
@@ -40,6 +40,27 @@ pub fn s32(v: i64) -> i64 {
 /// (bank * 100000 + index, banks 10..=99).
 pub fn is_address(v: i64) -> bool {
     (1_000_000..=9_999_999).contains(&(v as u32))
+}
+
+/// The code-250 operator field (arg3 bits 4..8) applied as
+/// `lhs OP rhs` in 32-bit wrapping arithmetic; divide and modulo
+/// treat a zero divisor as 1, as the handler does. Operator 0
+/// (assign) is handled by the call sites, whose result differs
+/// by direction.
+fn db_op(lhs: i64, rhs: i64, op: u32) -> i64 {
+    let l = lhs as i32;
+    let r = rhs as i32;
+    let out = match op {
+        1 => l.wrapping_add(r),
+        2 => l.wrapping_sub(r),
+        3 => l.wrapping_mul(r),
+        4 => l.wrapping_div(if r == 0 { 1 } else { r }),
+        5 => l.wrapping_rem(if r == 0 { 1 } else { r }),
+        6 => l.max(r),
+        7 => l.min(r),
+        _ => r,
+    };
+    i64::from(out)
 }
 
 fn bank_of(addr: i64) -> i64 {
@@ -283,9 +304,10 @@ impl Machine {
     /// The state transition a code-140 transfer performs, exposed
     /// for the shell's debug warp: the corpus's own door path writes
     /// the destination triple (system variables 80/81/82) through
-    /// code 250, whose direction is still unresolved, so no in-game
-    /// page can reach a 140 today. The warp performs exactly the
-    /// assignments 140 performs — nothing more.
+    /// code 250, whose direction the code-250 lane resolved (see
+    /// `exec_db250`); the warp remains as a debugging convenience.
+    /// It performs exactly the assignments 140 performs — nothing
+    /// more.
     pub fn transfer(&mut self, map: i64, x: i64, y: i64) {
         self.state.current_map = Some(map);
         self.state.player_x = x;
@@ -1247,31 +1269,56 @@ impl Machine {
     }
 
     fn exec_db(&mut self, frame: &mut Frame, cmd: &Command) -> Flow {
-        if cmd.code != 250 {
-            return self.stub(
+        match cmd.code {
+            250 => self.exec_db250(frame, cmd),
+            252 => self.exec_db252(frame, cmd),
+            _ => self.stub(
                 frame,
                 cmd,
-                "250-family variant (252/255/257): family layout only, semantics unresolved",
-            );
+                "250-family variant (255/257): family layout only, semantics unresolved",
+            ),
         }
+    }
+
+    /// Code 250 — database cell transfer. Direction and the arg3
+    /// packing are resolved by the code-250 lane from the
+    /// GamePro.exe handler FUN_00a2b9d0 (record:
+    /// hatch `~/workspace/lanhua-code250-20261222/RECORD.md`):
+    /// arg3 bits 4..8 are the operator (0 assign, 1 add,
+    /// 2 subtract, 3 multiply, 4 divide, 5 modulo, 6 max, 7 min;
+    /// a zero divisor acts as 1), bits 8..12 the database kind
+    /// (0 CDataBase, 1 SysDatabase, 2 DataBase), bits 12..16 the
+    /// direction phase — 0 writes the value operand into the cell
+    /// (`cell = cell OP value`), 1 reads the cell into the value
+    /// operand's address (`variable = variable OP cell`) — and
+    /// bits 16..19 flag the by-name selector forms behind the -3
+    /// sentinels in arg1/arg2. Int cells move through the int
+    /// variable banks, string cells through the string-variable
+    /// space; operator 1 on a string read appends the cell text.
+    fn exec_db250(&mut self, frame: &mut Frame, cmd: &Command) -> Flow {
         if cmd.args.len() != 5 {
             return self.stub(frame, cmd, "250 argc != 5 (form unmodelled)");
         }
         if cmd.strings.len() < 4 {
             return self.stub(frame, cmd, "250 without its editor name strings");
         }
-        // The one direction the corpus *proves*: when the value
-        // operand is a literal, the transfer can only be a write
-        // (a read has nowhere to land). Every other instance is
-        // the family's named residual.
-        if is_address(cmd.args[4]) {
-            return self.stub(
-                frame,
-                cmd,
-                "250 direction unresolved (value operand is an address)",
-            );
+        let arg3 = cmd.args[3] as u32;
+        let op = (arg3 >> 4) & 0xF;
+        if op > 7 {
+            return self.stub(frame, cmd, "250 operator nibble out of proven range");
         }
-        let Some((db_i, type_i, record_i, ordinal, is_string)) = self.resolve_cell(frame, cmd)
+        let phase = (arg3 >> 12) & 0xF;
+        if phase > 1 {
+            return self.stub(frame, cmd, "250 direction phase out of proven range");
+        }
+        let kind_db = match (arg3 >> 8) & 0xF {
+            0 => 1, // CDataBase
+            1 => 2, // SysDatabase
+            2 => 0, // DataBase
+            _ => return self.stub(frame, cmd, "250 DB kind out of proven range"),
+        };
+        let Some((db_i, type_i, record_i, ordinal, is_string, record_exists)) =
+            self.resolve_cell(frame, cmd, kind_db)
         else {
             return self.stub(
                 frame,
@@ -1279,66 +1326,269 @@ impl Machine {
                 "250 cell does not resolve against the project tables",
             );
         };
-        if is_string {
+        if phase == 0 {
+            // Write: cell = cell OP value(arg4).
+            if is_string {
+                if op != 0 {
+                    return self.stub(frame, cmd, "250 string-cell operator form unresolved");
+                }
+                if !is_address(cmd.args[4]) {
+                    return self.stub(
+                        frame,
+                        cmd,
+                        "250 string-cell write has no literal string source",
+                    );
+                }
+                let value = self.read_string_addr(frame, cmd.args[4]);
+                self.grow_db_records(db_i, type_i, record_i);
+                self.state.databases[db_i].types[type_i].records[record_i].strings[ordinal] = value;
+            } else {
+                let value = self.read_operand(frame, cmd.args[4]);
+                self.grow_db_records(db_i, type_i, record_i);
+                let record = &mut self.state.databases[db_i].types[type_i].records[record_i];
+                let cur = record.ints[ordinal];
+                record.ints[ordinal] = if op == 0 {
+                    value
+                } else {
+                    db_op(cur, value, op)
+                };
+            }
+        } else {
+            // Read: variable(arg4) = variable(arg4) OP cell.
+            if !record_exists {
+                return self.stub(frame, cmd, "250 read of a record that does not exist");
+            }
+            if !is_address(cmd.args[4]) {
+                return self.stub(frame, cmd, "250 read into a non-address operand");
+            }
+            let target = cmd.args[4];
+            if is_string {
+                let cell = self.state.databases[db_i].types[type_i].records[record_i].strings
+                    [ordinal]
+                    .clone();
+                match op {
+                    0 => self.write_string_addr(frame, target, cell),
+                    1 => {
+                        let mut existing = self.read_string_addr(frame, target);
+                        existing.push_str(&cell);
+                        self.write_string_addr(frame, target, existing);
+                    }
+                    _ => {
+                        return self.stub(frame, cmd, "250 string-cell operator form unresolved");
+                    }
+                }
+            } else {
+                let cell = self.state.databases[db_i].types[type_i].records[record_i].ints[ordinal];
+                let new = if op == 0 {
+                    cell
+                } else {
+                    db_op(self.read_int_addr(frame, target), cell, op)
+                };
+                self.write_int_addr(frame, target, new);
+            }
+        }
+        frame.pc += 1;
+        Flow::Advance
+    }
+
+    /// Code 252 — variable-database record operation (handler
+    /// FUN_00a31bf0). Bits 12..16 of arg3 select the operation and
+    /// the kind nibble must be 0. Only the phase-2 form is both
+    /// corpus-attested (16 instances) and handler-proven: set one
+    /// int cell of the CDataBase, growing the record vector with
+    /// type-default records when the record index is past the end
+    /// (FUN_00947e40). Phase 3's reading stays split between a
+    /// record-range operation and a named-field set, and phases
+    /// 0/1 (append/insert records) have no corpus instances and an
+    /// unverified count operand — all three stay named stubs.
+    fn exec_db252(&mut self, frame: &mut Frame, cmd: &Command) -> Flow {
+        if cmd.args.len() != 5 {
+            return self.stub(frame, cmd, "252 argc != 5 (form unmodelled)");
+        }
+        if cmd.strings.len() < 4 {
+            return self.stub(frame, cmd, "252 without its editor name strings");
+        }
+        let arg3 = cmd.args[3] as u32;
+        if (arg3 >> 8) & 0xF != 0 {
             return self.stub(
                 frame,
                 cmd,
-                "250 string-cell write has no literal string source",
+                "252 DB kind nonzero (handler admits kind 0 only)",
             );
         }
-        let value = s32(cmd.args[4]);
+        match (arg3 >> 12) & 0xF {
+            2 => {}
+            3 => {
+                return self.stub(
+                    frame,
+                    cmd,
+                    "252 phase-3 form unresolved (record-range op vs named-field set)",
+                );
+            }
+            0 | 1 => {
+                return self.stub(
+                    frame,
+                    cmd,
+                    "252 record append/insert form unverified (no corpus instances)",
+                );
+            }
+            _ => return self.stub(frame, cmd, "252 phase nibble out of proven range"),
+        }
+        let Some((db_i, type_i, record_i, ordinal, is_string, _)) =
+            self.resolve_cell(frame, cmd, 1)
+        else {
+            return self.stub(
+                frame,
+                cmd,
+                "252 cell does not resolve against the project tables",
+            );
+        };
+        if is_string {
+            return self.stub(frame, cmd, "252 string-cell form unresolved");
+        }
+        let value = self.read_operand(frame, cmd.args[4]);
+        self.grow_db_records(db_i, type_i, record_i);
         self.state.databases[db_i].types[type_i].records[record_i].ints[ordinal] = value;
         frame.pc += 1;
         Flow::Advance
     }
 
-    /// Resolve a 250 command's cell against the project tables:
-    /// (database, type, record, storage ordinal, is-string).
-    /// The type is identified by the editor's stored type name,
-    /// preferring the candidate whose type id equals arg0.
+    /// Grow a database type's record vector to include
+    /// `record_i`, filling appended records with the project
+    /// type's per-field defaults — the engine's record-ensure
+    /// behaviour (FUN_00947e40 appends default-valued records).
+    fn grow_db_records(&mut self, db_i: usize, type_i: usize, record_i: usize) {
+        if self.state.databases[db_i].types[type_i].records.len() > record_i {
+            return;
+        }
+        let mut ints: Vec<i64> = Vec::new();
+        let mut n_strings = 0usize;
+        for (f, info) in self.state.databases[db_i].types[type_i]
+            .field_info
+            .iter()
+            .enumerate()
+        {
+            if (1000..2000).contains(info) {
+                let ord = (info - 1000) as usize;
+                if ints.len() <= ord {
+                    ints.resize(ord + 1, 0);
+                }
+                ints[ord] = self
+                    .data
+                    .projects
+                    .get(db_i)
+                    .and_then(|p| p.types.get(type_i))
+                    .and_then(|t| t.defaults.get(f))
+                    .map(|d| s32(*d))
+                    .unwrap_or(0);
+            } else if (2000..3000).contains(info) {
+                n_strings = n_strings.max((info - 2000) as usize + 1);
+            }
+        }
+        let dtype = &mut self.state.databases[db_i].types[type_i];
+        while dtype.records.len() <= record_i {
+            dtype.records.push(DbRecord {
+                ints: ints.clone(),
+                strings: vec![String::new(); n_strings],
+            });
+        }
+    }
+
+    /// Resolve a 250-family command's cell against the project
+    /// tables: (database, type, record, storage ordinal,
+    /// is-string, record-exists). The database is the kind
+    /// nibble's (`preferred_db`, a `DB_ORDER` index); when the
+    /// type at arg0 in that database does not carry the editor's
+    /// stored type name, fall back to a name search across all
+    /// databases, preferring the candidate whose type id equals
+    /// arg0. Selectors resolve as the handler resolves them:
+    /// literal, banked address, or the -3 sentinel — the record
+    /// by its stored data name, the field by its stored field
+    /// name when one is stored, else the field index packed in
+    /// arg3's low byte.
     fn resolve_cell(
         &self,
         frame: &Frame,
         cmd: &Command,
-    ) -> Option<(usize, usize, usize, usize, bool)> {
-        let type_name = cmd.strings.get(1)?;
-        let mut candidates: Vec<(usize, usize)> = Vec::new();
-        for (db_i, project) in self.data.projects.iter().enumerate() {
-            for (type_i, t) in project.types.iter().enumerate() {
-                if &t.name == type_name {
-                    candidates.push((db_i, type_i));
+        preferred_db: usize,
+    ) -> Option<(usize, usize, usize, usize, bool, bool)> {
+        let type_name = cmd.strings.get(1).map(String::as_str).unwrap_or("");
+        let type_raw = cmd.args[0];
+        let type_id = if is_address(type_raw) {
+            self.read_int_addr(frame, type_raw)
+        } else {
+            s32(type_raw)
+        };
+        let in_kind = if type_id >= 0 {
+            match self.data.projects.get(preferred_db) {
+                Some(project) => match project.types.get(type_id as usize) {
+                    Some(t) if type_name.is_empty() || t.name == type_name => {
+                        Some((preferred_db, type_id as usize))
+                    }
+                    _ => None,
+                },
+                None => None,
+            }
+        } else {
+            None
+        };
+        let (db_i, type_i) = match in_kind {
+            Some(pair) => pair,
+            None => {
+                if type_name.is_empty() {
+                    return None;
+                }
+                let mut candidates: Vec<(usize, usize)> = Vec::new();
+                for (db_i, project) in self.data.projects.iter().enumerate() {
+                    for (type_i, t) in project.types.iter().enumerate() {
+                        if t.name == type_name {
+                            candidates.push((db_i, type_i));
+                        }
+                    }
+                }
+                match candidates.len() {
+                    0 => return None,
+                    1 => candidates[0],
+                    _ => candidates
+                        .iter()
+                        .copied()
+                        .find(|&(_, t)| t as i64 == type_id)?,
                 }
             }
-        }
-        let (db_i, type_i) = match candidates.len() {
-            0 => return None,
-            1 => candidates[0],
-            _ => candidates
-                .iter()
-                .copied()
-                .find(|&(_, t)| t as i64 == cmd.args[0])?,
         };
         let dtype = self.state.databases.get(db_i)?.types.get(type_i)?;
-        // Record selector: literal, address, or the -3 sentinel
-        // (indirect — unmodelled, named in the adaptation record).
+        let project_type = self.data.projects.get(db_i)?.types.get(type_i)?;
+        // Record selector: literal, address, or -3 = by stored name.
         let rec_raw = cmd.args[1];
-        if s32(rec_raw) == -3 {
-            return None;
-        }
-        let record_i = if is_address(rec_raw) {
+        let record_i = if s32(rec_raw) == -3 {
+            let name = cmd.strings.get(2)?;
+            project_type
+                .data_names
+                .iter()
+                .position(|n| n.as_str() == name.as_str())? as i64
+        } else if is_address(rec_raw) {
             self.read_int_addr(frame, rec_raw)
         } else {
             s32(rec_raw)
         };
-        if record_i < 0 || record_i as usize >= dtype.records.len() {
+        if record_i < 0 {
             return None;
         }
         let record_i = record_i as usize;
-        // Field selector: literal, address, or -3 = the packed
-        // aux's low byte (1,792 corpus confirmations).
+        let record_exists = record_i < dtype.records.len();
+        // Field selector: literal, address, or -3 = by stored name
+        // when one is stored, else arg3's low byte.
         let fld_raw = cmd.args[2];
         let field_i = if s32(fld_raw) == -3 {
-            cmd.args[3] & 0xFF
+            let name = cmd.strings.get(3).map(String::as_str).unwrap_or("");
+            if !name.is_empty() {
+                project_type
+                    .field_names
+                    .iter()
+                    .position(|n| n.as_str() == name)? as i64
+            } else {
+                cmd.args[3] & 0xFF
+            }
         } else if is_address(fld_raw) {
             self.read_int_addr(frame, fld_raw)
         } else {
@@ -1348,19 +1598,18 @@ impl Machine {
             return None;
         }
         let info = dtype.field_info[field_i as usize];
-        let record = &dtype.records[record_i];
         if (1000..2000).contains(&info) {
             let ordinal = (info - 1000) as usize;
-            if ordinal >= record.ints.len() {
+            if record_exists && ordinal >= dtype.records[record_i].ints.len() {
                 return None;
             }
-            Some((db_i, type_i, record_i, ordinal, false))
+            Some((db_i, type_i, record_i, ordinal, false, record_exists))
         } else if (2000..3000).contains(&info) {
             let ordinal = (info - 2000) as usize;
-            if ordinal >= record.strings.len() {
+            if record_exists && ordinal >= dtype.records[record_i].strings.len() {
                 return None;
             }
-            Some((db_i, type_i, record_i, ordinal, true))
+            Some((db_i, type_i, record_i, ordinal, true, record_exists))
         } else {
             None
         }
