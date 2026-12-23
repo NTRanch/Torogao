@@ -8,6 +8,8 @@ description = "Playable clean-room Succubus Successor build for torogao: a nativ
 
 [dependencies]
 torogao-succubus-core = { path = "../torogao-succubus-core" }
+torogao-spine-pose = { path = "../torogao-spine-pose" }
+torogao-spine-compositor = { path = "../torogao-spine-compositor" }
 serde_json = { workspace = true }
 winit = "0.30"
 softbuffer = "0.4"
@@ -26,3 +28,7 @@ path = "src/play_main.rs"
 [[bin]]
 name = "succubus-audio-proof"
 path = "src/audio_proof_main.rs"
+
+[[bin]]
+name = "spine-proof"
+path = "src/spine_proof_main.rs"

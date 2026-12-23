@@ -10997,6 +10997,8 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "softbuffer",
+ "torogao-spine-compositor",
+ "torogao-spine-pose",
  "torogao-succubus-core",
  "winit",
 ]

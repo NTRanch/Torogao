@@ -13,7 +13,8 @@
 //!
 //! What this consumer does: parse a Spine JSON export into the
 //! estate model (`SkeletonData`) with [`read_json::read_json`],
-//! then evaluate an animation at a time with
+//! or a Spine 4.2 binary (`.skel`) export with
+//! [`read_binary::read_binary`], then evaluate an animation at a time with
 //! [`pose::Evaluator::evaluate`], producing per-bone world
 //! transforms. Known limits, inherited from the mechanism's own
 //! loss ledger: physics is carried in the model but NOT applied
@@ -27,8 +28,10 @@
 
 pub mod model;
 pub mod pose;
+pub mod read_binary;
 pub mod read_json;
 
 pub use model::SkeletonData;
 pub use pose::{Evaluator, PoseFrame};
+pub use read_binary::{read_binary, read_binary_counted, BinaryCarriage};
 pub use read_json::read_json;

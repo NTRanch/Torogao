@@ -1,0 +1,480 @@
+CG02.png
+size:4096,4096
+filter:Linear,Linear
+Chest_L
+bounds:2947,2951,237,266
+Chest_L_shadow
+bounds:1425,1689,143,174
+offsets:4,0,147,174
+Chest_R
+bounds:1094,1505,245,221
+offsets:0,0,247,221
+Chest_R_shadow
+bounds:3402,3249,150,117
+De_Chest
+bounds:2,2045,468,370
+offsets:0,11,468,381
+De_Upper body
+bounds:2,3041,695,1053
+De_belt_1
+bounds:2664,1492,147,161
+De_belt_1_shadow
+bounds:3725,2614,96,107
+De_belt_2
+bounds:1237,1303,418,261
+rotate:180
+De_belt_2_shadow
+bounds:3577,1316,366,205
+offsets:0,0,366,210
+De_belt_R
+bounds:699,4030,82,64
+De_left hand
+bounds:2,1802,252,482
+rotate:90
+De_left leg
+bounds:2803,2037,323,836
+rotate:90
+De_necklace
+bounds:1718,1390,154,163
+De_pelvis
+bounds:1235,2633,492,506
+rotate:90
+De_right finger
+bounds:2060,3931,50,79
+De_right hand
+bounds:2736,1870,494,310
+rotate:180
+De_right leg
+bounds:1643,2375,348,880
+rotate:90
+De_wing_L_1
+bounds:2754,1347,432,969
+rotate:270
+De_wing_L_2
+bounds:1133,2093,558,564
+offsets:0,0,574,564
+rotate:270
+De_wing_R_1
+bounds:2469,2328,343,1190
+rotate:90
+De_wing_R_2
+bounds:2,2378,608,672
+offsets:0,21,640,693
+rotate:90
+GP_semen
+bounds:4005,3811,80,77
+G_Mouth_01
+bounds:1220,4073,45,21
+G_Mouth_02
+bounds:2,4006,32,50
+G_Mouthline_02
+bounds:2286,3357,97,70
+offsets:0,2,98,72
+G_Mouthline_03
+bounds:214,3859,93,69
+offsets:0,0,104,69
+G_Mouthred_02
+bounds:312,3891,58,48
+G_Mouthred_03
+bounds:2554,4045,61,49
+G_body
+bounds:1910,3293,662,801
+offsets:0,0,662,871
+G_double eyelids_L_01-1
+bounds:1908,3662,87,56
+offsets:6,0,93,67
+G_double eyelids_L_01-2
+bounds:2179,4069,46,25
+G_double eyelids_L_02
+bounds:530,3575,97,83
+offsets:0,0,105,84
+G_double eyelids_R_01-1
+bounds:2740,3230,92,55
+offsets:1,0,100,57
+G_double eyelids_R_01-2
+bounds:1058,4075,69,19
+G_double eyelids_R_02
+bounds:1149,3465,100,78
+offsets:1,0,101,83
+G_eyebrow_L_01
+bounds:3900,3548,69,40
+G_eyebrow_L_02
+bounds:3919,3368,71,30
+G_eyebrow_R_01
+bounds:156,4069,103,25
+G_eyebrow_R_02
+bounds:2335,3588,83,44
+G_face_001_01
+bounds:1807,3788,255,306
+offsets:0,0,276,342
+G_lower arm_L
+bounds:2665,2533,440,132
+G_lower arm_R
+bounds:253,1434,418,108
+G_lower eyelashes_L_01
+bounds:3558,3289,88,76
+G_lower eyelashes_R_01
+bounds:3417,3498,101,63
+offsets:1,0,123,65
+G_pig ear_L
+bounds:3335,2179,136,150
+G_pig ear_R
+bounds:245,2755,157,160
+G_pupil_L_01
+bounds:2140,4056,38,38
+G_pupil_R_01
+bounds:1639,4054,40,40
+G_semen_01
+bounds:3949,2997,145,104
+offsets:0,1,145,105
+G_semen_02-1
+bounds:1772,3930,40,68
+offsets:0,9,41,77
+G_semen_03
+bounds:961,2139,247,252
+G_sweat_01
+bounds:687,3959,33,70
+G_sweat_02
+bounds:1802,3988,17,49
+G_sweat_03
+bounds:3109,4019,36,75
+G_sweat_04
+bounds:3937,3986,26,52
+G_sweat_05
+bounds:782,4064,22,30
+G_sweat_06
+bounds:499,4070,31,24
+G_sweat_07
+bounds:3547,4063,12,31
+G_sweat_08
+bounds:3346,4060,15,34
+G_sweat_09
+bounds:400,4069,9,25
+G_sweat_10
+bounds:2,3801,23,54
+G_sweat_11
+bounds:3987,4061,11,33
+G_sweat_12
+bounds:81,4033,12,29
+G_sweat_13
+bounds:363,4078,8,16
+G_sweat_14
+bounds:1681,4059,12,35
+G_thigh_L
+bounds:3261,2981,833,383
+G_thigh_R
+bounds:2835,2606,330,747
+rotate:270
+G_upper arm_L
+bounds:3966,3371,128,430
+G_upper arm_R
+bounds:3413,3367,125,413
+rotate:90
+G_upper eyelashes_L_01
+bounds:878,3229,83,49
+G_upper eyelashes_L_02
+bounds:4010,3337,79,41
+offsets:0,0,79,43
+G_upper eyelashes_R_01
+bounds:113,3822,96,39
+offsets:0,0,97,39
+G_upper eyelashes_R_02
+bounds:2445,3346,92,42
+G_water
+bounds:632,3109,256,254
+G_white_L_01
+bounds:14,4085,9,9
+G_white_R_01
+bounds:2,4085,10,9
+G_whites of eyes_L_01
+bounds:1380,4048,70,46
+offsets:1,1,71,51
+G_whites of eyes_R_01
+bounds:652,3366,75,50
+offsets:0,4,77,58
+LP_boby
+bounds:628,3278,683,816
+LP_calf_L
+bounds:3480,2193,554,528
+rotate:180
+LP_calf_R
+bounds:1506,2083,613,363
+LP_chest muscles_L
+bounds:1966,1737,358,316
+LP_chest muscles_R
+bounds:2822,3153,211,185
+LP_egg
+bounds:3833,3392,131,138
+LP_eyes_L
+bounds:409,4049,88,45
+LP_eyes_R
+bounds:1986,4050,38,44
+LP_finger_R
+bounds:4011,1981,83,169
+LP_head
+bounds:578,2096,384,400
+LP_jaw
+bounds:475,2625,177,110
+LP_lower arm_L
+bounds:1430,1829,460,333
+LP_lower arm_R
+bounds:862,1860,489,256
+LP_noise
+bounds:3259,2799,213,180
+LP_palm_L
+bounds:3135,1493,239,236
+LP_palm_L_shadow
+bounds:3673,1523,244,201
+LP_pelvis
+bounds:413,1861,464,450
+offsets:0,0,464,469
+LP_penis_01
+bounds:22,2899,255,225
+LP_penis_shadow
+bounds:3105,2503,269,105
+LP_pig ear_L_01
+bounds:3965,3889,124,205
+LP_pig ear_L_02
+bounds:2045,3171,176,152
+LP_pig ear_R_01
+bounds:3402,3951,111,143
+LP_pig ear_R_02
+bounds:1240,3987,146,107
+LP_pubic hair
+bounds:3024,4006,86,88
+offsets:0,0,89,88
+LP_semen
+bounds:40,3917,39,140
+LP_soles of feet_L
+bounds:10,1467,185,339
+LP_soles of feet_R
+bounds:3919,1405,170,296
+LP_sweat_01
+bounds:4071,4020,20,74
+LP_sweat_02
+bounds:4073,3956,16,62
+LP_sweat_03
+bounds:261,4076,18,100
+rotate:90
+LP_sweat_04
+bounds:3506,4019,39,75
+LP_sweat_05
+bounds:3011,3584,24,89
+LP_thigh_L
+bounds:2238,2881,466,713
+rotate:90
+LP_thigh_R
+bounds:885,2930,698,650
+offsets:0,0,698,663
+rotate:180
+LP_upper arm_L
+bounds:3515,2688,329,579
+rotate:90
+LP_upper arm_R
+bounds:2249,1859,331,501
+rotate:90
+RP_RP_chest muscles_R
+bounds:1926,1410,287,270
+RP_abdomen
+bounds:3416,3471,587,623
+RP_balls
+bounds:1513,2496,124,144
+RP_calf_L
+bounds:1979,2583,854,284
+offsets:44,0,898,304
+RP_calf_R
+bounds:3764,1972,330,566
+rotate:180
+RP_chest
+bounds:1313,3307,601,787
+RP_chest muscles_L
+bounds:3725,1703,281,369
+rotate:90
+RP_eyes
+bounds:3400,3891,59,59
+RP_finger_L_1
+bounds:192,1642,252,211
+RP_finger_L_2
+bounds:808,1365,284,256
+RP_finger_L_3
+bounds:2,2656,133,193
+RP_finger_L_shadow
+bounds:2,3734,106,132
+RP_finger_R_1
+bounds:2281,2511,186,155
+RP_finger_R_shadow
+bounds:745,3030,140,96
+RP_head
+bounds:841,2370,495,409
+RP_head_shadow
+bounds:2315,3382,213,263
+offsets:2241,903,3458,2498
+RP_jaw
+bounds:2274,1665,331,209
+RP_lower arm_L
+bounds:3310,1719,452,338
+rotate:180
+RP_lower arm_L_shadow
+bounds:178,1537,528,389
+offsets:1451,322,3458,2498
+RP_lower arm_R
+bounds:1806,1887,550,487
+RP_neck
+bounds:2663,1575,331,257
+offsets:0,0,331,278
+RP_penis_01
+bounds:665,1414,264,326
+RP_penis_shadow
+bounds:583,2472,216,227
+RP_pig ear_L
+bounds:1089,2785,169,199
+RP_pig ear_R-1
+bounds:1925,3702,118,110
+RP_pig ear_R-2
+bounds:1927,2755,111,130
+RP_pubic hair
+bounds:1617,1706,112,144
+RP_sweat_01
+bounds:427,4009,41,40
+RP_sweat_02
+bounds:2817,4056,28,38
+RP_sweat_03
+bounds:1298,3695,38,50
+RP_sweat_04
+bounds:3396,3845,23,44
+RP_sweat_05
+bounds:2433,4060,24,34
+RP_sweat_06
+bounds:2884,3868,48,75
+offsets:0,0,52,75
+RP_thigh_L
+bounds:3020,3173,921,400
+rotate:90
+RP_thigh_R
+bounds:1638,2822,513,638
+offsets:0,42,513,680
+rotate:270
+RP_upper arm_L
+bounds:308,2701,726,444
+rotate:180
+RP_upper arm_R
+bounds:2358,2138,443,337
+Tail
+bounds:2079,1304,651,771
+rotate:90
+boob_HK_L
+bounds:1162,4060,58,34
+boob_HK_R
+bounds:591,3727,39,24
+calf_L
+bounds:916,1641,294,292
+calf_R
+bounds:548,1593,332,290
+hair_01
+bounds:3440,1635,200,279
+rotate:90
+hair_02
+bounds:1363,1906,141,275
+hair_03
+bounds:3616,2065,172,147
+hair_04
+bounds:252,1305,136,411
+rotate:90
+hair_04_shadow
+bounds:3149,2947,116,125
+hair_05-1
+bounds:2590,1292,275,283
+offsets:0,10,275,293
+rotate:180
+hair_05-1B
+bounds:2,3083,50,94
+hair_06
+bounds:1716,1319,382,627
+hair_07
+bounds:2925,1390,403,653
+hair_08
+bounds:2917,3674,128,420
+hair_08_shadow
+bounds:2997,1679,123,189
+hair_09
+bounds:1197,1549,258,641
+rotate:90
+hair_10
+bounds:1967,1526,167,654
+rotate:90
+hair_11
+bounds:2515,3281,525,813
+rotate:180
+hair_shadow
+bounds:2849,1539,186,138
+headBack
+bounds:3396,1339,275,210
+neck
+bounds:1873,1706,117,191
+offsets:0,2,117,193
+nipple_LA
+bounds:2462,4007,91,87
+offsets:0,0,91,88
+nipple_LB
+bounds:3868,4056,38,38
+offsets:0,1,38,39
+nipplw_R
+bounds:1696,3990,104,104
+offsets:0,0,104,112
+noise
+bounds:3038,3780,29,91
+private parts_1
+bounds:1503,3102,177,214
+private parts_2-1
+bounds:1743,2729,183,203
+offsets:0,1,186,204
+private parts_2-2
+bounds:1210,3531,149,156
+offsets:0,0,149,157
+red_R
+bounds:2278,2834,215,87
+offsets:0,0,215,88
+red_line
+bounds:2,4058,152,36
+sole of foot_L
+bounds:71,3859,359,213
+sole of foot_R
+bounds:1294,1367,177,310
+toes_L_1
+bounds:2,3857,66,58
+toes_L_2
+bounds:1802,4039,63,55
+toes_L_3
+bounds:2526,3982,56,59
+toes_L_4
+bounds:3374,4035,74,59
+toes_L_5
+bounds:3048,3947,64,60
+toes_L_6
+bounds:1889,3738,65,53
+toes_L_7
+bounds:2875,3945,65,63
+toes_L_8
+bounds:3910,4038,75,56
+toes_L_9
+bounds:2027,4012,123,82
+toes_R_1
+bounds:1303,3930,40,55
+toes_R_10
+bounds:575,3661,51,57
+toes_R_2
+bounds:2479,3624,34,59
+toes_R_3
+bounds:1682,3252,42,53
+toes_R_4
+bounds:3036,3873,39,72
+toes_R_5
+bounds:2003,3265,42,56
+toes_R_6
+bounds:1170,3540,39,69
+toes_R_7
+bounds:1872,3320,44,58
+toes_R_8
+bounds:2,3937,40,65
+toes_R_9
+bounds:2847,4012,65,82

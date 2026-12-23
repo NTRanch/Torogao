@@ -17,12 +17,15 @@
 //! Named reductions (never silent): audio is sounded from
 //! the decoded banks when the front-end is given
 //! SUCCUBUS_AUDIO_DIR, and modelled-only otherwise (residual
-//! R3 recovered 2026-12-21 — all 1,168 subsounds decoded by
+//! R3 recovered 2026-12-21 - all 1,168 subsounds decoded by
 //! fathom's native decode_fsb5; the FMOD event-GUID-exact
 //! voice pick remains unrecovered, so voice cues are estate
-//! picks inside the speaker's recovered CV family); character
-//! animation is estate pixel art driven by
-//! the game state, not Spine playback (residual R2); the stage
+//! picks inside the speaker's recovered CV family); the
+//! recovered Spine skeletons are parsed into playable
+//! animation data (`spine_stage`, residual R2 discharged
+//! 2026-12-21) and proven by the `spine-proof` capture,
+//! while the stage renderer still draws estate pixel art
+//! by choice; the stage
 //! layout is an estate layout spanning the named areas, built
 //! over the Tilemap census, not a tile-for-tile copy (the tile
 //! payload values are in the R1 tail); enemy tuning for the
@@ -31,6 +34,7 @@
 
 pub mod autoplay;
 pub mod game;
+pub mod spine_stage;
 
 use torogao_succubus_core::CHARACTER_ACTIONS;
 use torogao_succubus_core::values::DIALOG_WIRING;
