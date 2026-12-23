@@ -1,0 +1,6 @@
+# Build products of build-apk.sh — never committed: the output
+# tree and the DEBUG keystore (a signing key, even a debug one,
+# does not travel in git). Modelled on
+# torogao-maji-iki-android's packaging/.gitignore.
+out/
+debug.keystore

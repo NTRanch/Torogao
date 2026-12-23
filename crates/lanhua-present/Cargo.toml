@@ -1,0 +1,13 @@
+[package]
+name = "lanhua-present"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room presentation layer for the lanhua-xuanlan reimplementation: CPU framebuffer rendering of tile maps, event sprites, pictures, and message/choice UI from lanhua-runtime state."
+
+[dependencies]
+lanhua-data = { path = "../lanhua-data" }
+lanhua-runtime = { path = "../lanhua-runtime" }
+image = { version = "0.25", default-features = false, features = ["png"] }
+ab_glyph = "0.2"

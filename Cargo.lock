@@ -5515,6 +5515,74 @@ dependencies = [
 ]
 
 [[package]]
+name = "lanhua-android"
+version = "0.6.0"
+dependencies = [
+ "android-activity 0.6.1",
+ "android_logger",
+ "image",
+ "lanhua-app",
+ "lanhua-present",
+ "log",
+ "serde_json",
+ "softbuffer",
+ "winit",
+]
+
+[[package]]
+name = "lanhua-app"
+version = "0.6.0"
+dependencies = [
+ "image",
+ "lanhua-data",
+ "lanhua-present",
+ "lanhua-runtime",
+ "serde_json",
+ "sha2 0.10.9",
+ "softbuffer",
+ "winit",
+]
+
+[[package]]
+name = "lanhua-convert"
+version = "0.6.0"
+dependencies = [
+ "lanhua-data",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "lanhua-data"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "lanhua-present"
+version = "0.6.0"
+dependencies = [
+ "ab_glyph",
+ "image",
+ "lanhua-data",
+ "lanhua-runtime",
+]
+
+[[package]]
+name = "lanhua-runtime"
+version = "0.6.0"
+dependencies = [
+ "lanhua-data",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

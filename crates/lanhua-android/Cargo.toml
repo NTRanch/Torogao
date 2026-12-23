@@ -1,0 +1,24 @@
+[package]
+name = "lanhua-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Android shell for the clean-room lanhua-xuanlan player (leg-4 play-gate verification build): hosts the lanhua-app Shell under android.app.NativeActivity via the workspace's proven torogao-coin-android route (winit android-native-activity + softbuffer, Gradle-free packaging), driving the same deterministic scripted session as the Linux play gate. Lane artefact of the leg-4 discharge; not a product crate."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+log = "0.4"
+lanhua-app = { path = "../lanhua-app" }
+lanhua-present = { path = "../lanhua-present" }
+serde_json = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png"] }
+softbuffer = "0.4"
+winit = "0.30"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.15"
+winit = { version = "0.30", features = ["android-native-activity"] }

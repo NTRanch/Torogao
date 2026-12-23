@@ -1,0 +1,21 @@
+[package]
+name = "lanhua-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room playable shell for the lanhua-xuanlan reimplementation: winit + softbuffer window, map movement and event triggering through lanhua-runtime, LHSV native save/load, and a deterministic scripted mode for headless proof sessions."
+
+[dependencies]
+lanhua-data = { path = "../lanhua-data" }
+lanhua-present = { path = "../lanhua-present" }
+lanhua-runtime = { path = "../lanhua-runtime" }
+serde_json = { workspace = true }
+sha2 = "0.10"
+winit = "0.30"
+softbuffer = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[[bin]]
+name = "lanhua-play"
+path = "src/main.rs"
