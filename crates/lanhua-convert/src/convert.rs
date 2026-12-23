@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::assets;
 use crate::extract;
 use crate::ingest;
+use crate::translations;
 
 fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -74,6 +75,7 @@ pub struct ConvertArgs {
     pub dict_dir: PathBuf,
     pub out: PathBuf,
     pub expect: Option<PathBuf>,
+    pub translations: Option<PathBuf>,
 }
 
 pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
@@ -111,7 +113,7 @@ pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
     }
 
     // 4. B4 string table.
-    let strings = extract::extract(
+    let mut strings = extract::extract(
         &ing.projects,
         &ing.databases,
         &ing.common_events,
@@ -119,6 +121,14 @@ pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
         &ing.tilesets,
         &ing.game_config,
     );
+
+    // 4b. B4 consolidated translations (when supplied): fold the
+    // English table into the string entries. Strict — a table
+    // that disagrees with the extracted corpus fails the convert.
+    let fold = match &args.translations {
+        Some(path) => Some(translations::attach(&mut strings, path)?),
+        None => None,
+    };
 
     // 5. Assets: census, manifest verification, pack.
     std::fs::create_dir_all(&args.out)
@@ -217,6 +227,14 @@ pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
             "by_disposition": by_disposition,
         },
         "string_census": string_census,
+        "translations": fold.as_ref().map(|f| json!({
+            "file": f.file_name,
+            "sha256": f.file_sha256,
+            "rows": f.rows,
+            "translated_rows": f.translated_rows,
+            "passthrough_rows": f.passthrough_rows,
+            "entries_attached": f.entries_attached,
+        })),
         "assets": asset_outcome.rows.iter().map(|r| json!({
             "path": r.path,
             "size": r.size,
@@ -236,22 +254,23 @@ pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
     let table_path = args.out.join("string-table.jsonl");
     let mut table = String::new();
     for e in &game.strings {
-        table.push_str(
-            &serde_json::to_string(&json!({
-                "id": e.id,
-                "source": e.source,
-                "lang": lang_name(e.lang),
-                "evidence": e.evidence,
-                "text": e.text,
-            }))
-            .map_err(|e2| e2.to_string())?,
-        );
+        let mut row = json!({
+            "id": e.id,
+            "source": e.source,
+            "lang": lang_name(e.lang),
+            "evidence": e.evidence,
+            "text": e.text,
+        });
+        if let Some(en) = &e.en {
+            row["en"] = json!(en);
+        }
+        table.push_str(&serde_json::to_string(&row).map_err(|e2| e2.to_string())?);
         table.push('\n');
     }
     std::fs::write(&table_path, table)
         .map_err(|e| format!("cannot write {}: {e}", table_path.display()))?;
 
-    Ok(format!(
+    let mut summary = format!(
         "converted: bundle {} bytes sha256 {} | assets {} bytes ({} files) | \
          commands {} ({} distinct codes, {} route ids) | strings {} entries",
         bundle_bytes.len(),
@@ -262,7 +281,14 @@ pub fn run_convert(args: &ConvertArgs) -> Result<String, String> {
         report.distinct_codes,
         report.distinct_route_ids,
         game.strings.len(),
-    ))
+    );
+    if let Some(f) = &fold {
+        summary.push_str(&format!(
+            " | translations {} rows ({} translated, {} passthrough) -> {} entries attached",
+            f.rows, f.translated_rows, f.passthrough_rows, f.entries_attached
+        ));
+    }
+    Ok(summary)
 }
 
 fn string_census(strings: &[StringEntry]) -> Value {

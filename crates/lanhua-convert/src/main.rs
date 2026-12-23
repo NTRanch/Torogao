@@ -3,10 +3,13 @@
 //!
 //! Subcommands:
 //!
-//! - `convert --seat DIR --dict-dir DIR --out DIR [--expect FILE]`
+//! - `convert --seat DIR --dict-dir DIR --out DIR [--expect FILE]
+//!   [--translations FILE]`
 //!   Ingest wolfparse's JSON, the cured Text corpus, and the
 //!   extracted asset tree; emit `lanhua.bundle`, `lanhua.assets`,
 //!   `manifest.json`, and `string-table.jsonl` into `--out`.
+//!   `--translations` folds the consolidated B4 English table
+//!   into the bundle's string entries (see `translations`).
 //!   Deterministic: the same seat always produces byte-identical
 //!   outputs.
 //! - `verify --bundle FILE --assets FILE`
@@ -23,12 +26,13 @@ mod assets;
 mod convert;
 mod extract;
 mod ingest;
+mod translations;
 
 use std::path::PathBuf;
 
 const USAGE: &str = "\
 usage:
-  lanhua-convert convert --seat DIR --dict-dir DIR --out DIR [--expect FILE]
+  lanhua-convert convert --seat DIR --dict-dir DIR --out DIR [--expect FILE] [--translations FILE]
   lanhua-convert verify --bundle FILE --assets FILE";
 
 fn flag(args: &[String], name: &str) -> Result<PathBuf, String> {
@@ -55,6 +59,7 @@ fn main() {
                 dict_dir: flag(&args, "--dict-dir")?,
                 out: flag(&args, "--out")?,
                 expect: opt_flag(&args, "--expect"),
+                translations: opt_flag(&args, "--translations"),
             })
         })(),
         Some("verify") => {

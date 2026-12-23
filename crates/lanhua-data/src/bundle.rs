@@ -26,7 +26,9 @@ use crate::model::*;
 use crate::text::TextFile;
 
 /// The bundle format version this build writes and reads.
-pub const FORMAT_VERSION: u32 = 1;
+/// v2: string entries carry an optional English translation
+/// (`StringEntry::en`); v1 bundles are rejected, not misread.
+pub const FORMAT_VERSION: u32 = 2;
 
 const MAGIC: &[u8; 4] = b"LHUA";
 const HEADER_LEN: usize = 4 + 4 + 4;

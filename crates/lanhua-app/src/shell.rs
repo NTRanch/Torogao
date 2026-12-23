@@ -34,7 +34,7 @@ use lanhua_present::pages::{
 use lanhua_present::tiles::tile_passable;
 use lanhua_present::{
     AssetPack, Framebuffer, ImageCache, OverlayInfo, Scene, StringTable, TextDraw, data_path,
-    render_map, render_title,
+    lang_label, render_map, render_title,
 };
 use lanhua_runtime::{Machine, State};
 use serde_json::{Value, json};
@@ -577,23 +577,46 @@ impl Shell {
         match self.mode {
             Mode::Title => {
                 let cfg = &self.machine.data.game.config;
+                let title = self.strings.display_text(&cfg.title).to_owned();
+                let title_msg = self.strings.display_text(&cfg.title_msg).to_owned();
                 render_title(
                     fb,
                     &self.font,
-                    &cfg.title,
-                    &cfg.title_msg,
+                    &title,
+                    &title_msg,
                     &["New Game", "Continue", "Quit"],
                     self.menu_sel,
                 );
             }
             Mode::Game => {
-                let message = self.messages.front().cloned();
-                let message_lang = message
+                // Display prefers the B4 English translation
+                // where the bundle carries one (source text
+                // otherwise); the debug tag names the language
+                // actually on screen.
+                let raw_message = self.messages.front().cloned();
+                let message = raw_message
                     .as_deref()
-                    .and_then(|t| self.strings.lang_of_text(t));
-                let choice = self
-                    .choice_notes
-                    .front()
+                    .map(|t| self.strings.display_text(t).to_owned());
+                let message_tag = raw_message.as_deref().map(|t| {
+                    if self.strings.is_translated(t) {
+                        "en".to_string()
+                    } else {
+                        self.strings
+                            .lang_of_text(t)
+                            .map(|l| lang_label(l).to_string())
+                            .unwrap_or_else(|| "??".to_string())
+                    }
+                });
+                let choice_display = self.choice_notes.front().map(|(opts, chosen)| {
+                    (
+                        opts.iter()
+                            .map(|o| self.strings.display_text(o).to_owned())
+                            .collect::<Vec<_>>(),
+                        *chosen,
+                    )
+                });
+                let choice = choice_display
+                    .as_ref()
                     .map(|(opts, chosen)| (opts.as_slice(), *chosen));
                 let lines = if self.debug {
                     vec![
@@ -624,7 +647,7 @@ impl Shell {
                     choice_note: choice,
                     overlay: OverlayInfo {
                         lines: &lines,
-                        message_lang,
+                        message_tag,
                     },
                 };
                 render_map(fb, &mut scene);

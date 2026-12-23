@@ -33,6 +33,7 @@ pub fn extract(
             text: text.to_string(),
             lang: class,
             evidence: ev,
+            en: None,
         });
     };
 
