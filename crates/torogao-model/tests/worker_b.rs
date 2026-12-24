@@ -76,6 +76,7 @@ fn cylinder_z(r: f64, h: f64, segs: u32) -> Mesh {
         verts,
         faces,
         materials: Vec::new(),
+        uvs: None,
     }
 }
 
