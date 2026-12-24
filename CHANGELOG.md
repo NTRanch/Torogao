@@ -1,5 +1,25 @@
 # Changelog
 
+## torogao-model 0.2.0 — 2026-12-24
+
+- **Mesh-capability build (UV editing, deformation, GLB textures,
+  skins, animation)**: torogao-model grows the five capabilities
+  its live specification named as remainder. UVs: TEXCOORD_0 +
+  TEXCOORD_1 carried as parallel sets with (position, uv) weld
+  seams, uv_project/uv_transform stages with a `set=` selector.
+  GLB textures: embedded images (opaque validated PNG/JPEG
+  bytes), samplers, and all five PBR texture slots round-trip.
+  Deformation: morph targets (sparse import, names via
+  extras.targetNames, weights) plus bend/twist/taper stages.
+  Skins: skeleton table, JOINTS_0/WEIGHTS_0, inverse bind
+  matrices, weight painting. Animation: channels/samplers for
+  part TRS, joint TRS and morph weights. All five ship through
+  the one DSL/CLI/REPL/MCP session surface with spec text in
+  both binaries; the spec remainder topic is now empty of these
+  items. Gates: 115 tests passed / 0 failed, clippy/fmt clean;
+  the Solenne character GLB imports as-is and round-trips
+  census-equal with a byte-identical second export.
+
 ## 0.7.0 — 2026-12-24
 
 - **torogao-render3d: cel capability** — the measured
