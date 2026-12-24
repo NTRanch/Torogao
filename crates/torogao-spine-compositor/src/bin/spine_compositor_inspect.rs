@@ -17,15 +17,11 @@
 
 use std::process::ExitCode;
 
-use torogao_spine_compositor::{
-    bind_rig, bind_skeleton, png, Compositor,
-};
+use torogao_spine_compositor::{bind_rig, bind_skeleton, png, Compositor};
 use torogao_spine_pose::read_json::read_json;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
-    args.windows(2)
-        .find(|w| w[0] == name)
-        .map(|w| w[1].clone())
+    args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())
 }
 
 fn main() -> ExitCode {
@@ -41,26 +37,26 @@ fn main() -> ExitCode {
             eprintln!("baked route needs --clip, --sidecar and --frame");
             return ExitCode::from(2);
         };
-        let rig: serde_json::Value =
-            match std::fs::read_to_string(&rig_path).map_err(|e| e.to_string()).and_then(|t| {
-                serde_json::from_str(&t).map_err(|e| e.to_string())
-            }) {
-                Ok(v) => v,
-                Err(e) => {
-                    eprintln!("rig read: {e}");
-                    return ExitCode::from(2);
-                }
-            };
-        let clip_v: serde_json::Value =
-            match std::fs::read_to_string(&clip_path).map_err(|e| e.to_string()).and_then(|t| {
-                serde_json::from_str(&t).map_err(|e| e.to_string())
-            }) {
-                Ok(v) => v,
-                Err(e) => {
-                    eprintln!("clip read: {e}");
-                    return ExitCode::from(2);
-                }
-            };
+        let rig: serde_json::Value = match std::fs::read_to_string(&rig_path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+        {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("rig read: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let clip_v: serde_json::Value = match std::fs::read_to_string(&clip_path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+        {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("clip read: {e}");
+                return ExitCode::from(2);
+            }
+        };
         let sidecar_v: serde_json::Value = match std::fs::read_to_string(&sidecar_path)
             .map_err(|e| e.to_string())
             .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
@@ -87,7 +83,9 @@ fn main() -> ExitCode {
         (comp.frame_clip(&bound, &skin, frame_idx), bounds)
     } else {
         let Some(path) = args.first().filter(|a| !a.starts_with("--")) else {
-            eprintln!("usage: spine-compositor-inspect <skeleton.json> --anim <name> --t <seconds>");
+            eprintln!(
+                "usage: spine-compositor-inspect <skeleton.json> --anim <name> --t <seconds>"
+            );
             return ExitCode::from(2);
         };
         let text = match std::fs::read_to_string(path) {
@@ -105,14 +103,25 @@ fn main() -> ExitCode {
             }
         };
         let anim_name = arg(&args, "--anim").unwrap_or_default();
-        let Some(anim) = skel.animations.iter().find(|a| a.name == anim_name).cloned() else {
+        let Some(anim) = skel
+            .animations
+            .iter()
+            .find(|a| a.name == anim_name)
+            .cloned()
+        else {
             eprintln!(
                 "animation '{anim_name}' not found; have: {}",
-                skel.animations.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")
+                skel.animations
+                    .iter()
+                    .map(|a| a.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
             return ExitCode::from(2);
         };
-        let t: f32 = arg(&args, "--t").and_then(|v| v.parse().ok()).unwrap_or(0.0);
+        let t: f32 = arg(&args, "--t")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0);
         let bounds = (skel.x, skel.y, skel.width, skel.height);
         let comp = Compositor::new(bind_skeleton(skel));
         (comp.frame(&anim, &skin, t), bounds)
@@ -133,7 +142,12 @@ fn main() -> ExitCode {
             serde_json::to_string_pretty(&frame).unwrap_or_else(|_| "{}".to_string())
         );
     } else {
-        println!("{} draw items, {} clips, {} events", frame.items.len(), frame.clips.len(), frame.events.len());
+        println!(
+            "{} draw items, {} clips, {} events",
+            frame.items.len(),
+            frame.clips.len(),
+            frame.events.len()
+        );
         for it in &frame.items {
             println!(
                 "  {:<10} {:<10} verts={} light={:?} dark={:?} clip={}",
@@ -146,7 +160,10 @@ fn main() -> ExitCode {
             );
         }
         for e in &frame.events {
-            println!("  event {} int={} float={} string={:?}", e.name, e.int, e.float, e.string);
+            println!(
+                "  event {} int={} float={} string={:?}",
+                e.name, e.int, e.float, e.string
+            );
         }
     }
     ExitCode::SUCCESS

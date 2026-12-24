@@ -37,6 +37,10 @@ pub struct SwapGroup {
     pub options: Vec<String>,
 }
 
+/// Sequence frame-name digit widths: (slot index, placeholder)
+/// -> zero-pad width for sequence frame names.
+pub type SequenceDigits = BTreeMap<(usize, String), usize>;
+
 /// A skeleton bound for composition: the pose model plus the
 /// derived consumption surfaces (swap groups, sequence digits).
 #[derive(Debug, Clone)]
@@ -46,7 +50,7 @@ pub struct BoundSkeleton {
     /// (slot index, placeholder) -> zero-pad width for sequence
     /// frame names, when the source format carries one (the rig
     /// route; the pose model's reader drops digits).
-    pub sequence_digits: BTreeMap<(usize, String), usize>,
+    pub sequence_digits: SequenceDigits,
 }
 
 fn swap_groups(skel: &SkeletonData) -> Vec<SwapGroup> {
@@ -61,7 +65,11 @@ fn swap_groups(skel: &SkeletonData) -> Vec<SwapGroup> {
             }
         }
         if options.len() > 1 {
-            groups.push(SwapGroup { slot: slot.name.clone(), slot_index: si, options });
+            groups.push(SwapGroup {
+                slot: slot.name.clone(),
+                slot_index: si,
+                options,
+            });
         }
     }
     groups
@@ -70,13 +78,20 @@ fn swap_groups(skel: &SkeletonData) -> Vec<SwapGroup> {
 /// Bind a pose-model skeleton (live-evaluation route).
 pub fn bind_skeleton(skel: SkeletonData) -> BoundSkeleton {
     let groups = swap_groups(&skel);
-    BoundSkeleton { skel, swap_groups: groups, sequence_digits: BTreeMap::new() }
+    BoundSkeleton {
+        skel,
+        swap_groups: groups,
+        sequence_digits: BTreeMap::new(),
+    }
 }
 
 // ---------- rig route ----------
 
 fn f(v: &Value, key: &str, d: f32) -> f32 {
-    v.get(key).and_then(|x| x.as_f64()).map(|x| x as f32).unwrap_or(d)
+    v.get(key)
+        .and_then(|x| x.as_f64())
+        .map(|x| x as f32)
+        .unwrap_or(d)
 }
 fn s<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(|x| x.as_str())
@@ -182,7 +197,10 @@ fn attachment_of(aj: &Value) -> Option<Attachment> {
         }),
         "path" => Some(Attachment::Path {
             closed: aj.get("closed").and_then(|x| x.as_bool()).unwrap_or(false),
-            constant_speed: aj.get("constantSpeed").and_then(|x| x.as_bool()).unwrap_or(false),
+            constant_speed: aj
+                .get("constantSpeed")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
             vertex_count: aj.get("vertexCount").and_then(|x| x.as_u64()).unwrap_or(0) as usize,
             vertices: vertices_of(&aj["vertices"]),
             lengths: floats(&aj["lengths"]),
@@ -290,7 +308,7 @@ pub struct BoundClip {
 }
 
 /// Reconstruct a skeleton from a `torogao-spine-rig/1` document.
-pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, BTreeMap<(usize, String), usize>), String> {
+pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, SequenceDigits), String> {
     if s(rig, "format") != Some("torogao-spine-rig/1") {
         return Err(format!(
             "SPN-BIND: expected torogao-spine-rig/1, got {:?}",
@@ -321,7 +339,10 @@ pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, BTreeMap<(usize, 
             shear_x: f(setup, "shearX", 0.0),
             shear_y: f(setup, "shearY", 0.0),
             transform_mode: transform_mode(s(b, "transformMode").unwrap_or("normal")),
-            skin_required: b.get("skinRequired").and_then(|x| x.as_bool()).unwrap_or(false),
+            skin_required: b
+                .get("skinRequired")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
         });
     }
     let mut slots = Vec::new();
@@ -331,10 +352,15 @@ pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, BTreeMap<(usize, 
                 name: s(sl, "name").unwrap_or("").to_string(),
                 bone: s(sl, "bone")
                     .and_then(|bn| bone_idx.get(bn).copied())
-                    .ok_or_else(|| format!("SPN-BIND: slot {:?} names unknown bone", s(sl, "name")))?,
+                    .ok_or_else(|| {
+                        format!("SPN-BIND: slot {:?} names unknown bone", s(sl, "name"))
+                    })?,
                 color: col4(sl, "color").unwrap_or([1.0, 1.0, 1.0, 1.0]),
                 dark: col4(sl, "dark"),
-                attachment: sl.get("setupAttachment").and_then(|x| x.as_str()).map(|x| x.to_string()),
+                attachment: sl
+                    .get("setupAttachment")
+                    .and_then(|x| x.as_str())
+                    .map(|x| x.to_string()),
                 blend: blend_mode(s(sl, "blend").unwrap_or("normal")),
             });
         }
@@ -345,7 +371,7 @@ pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, BTreeMap<(usize, 
         .map(|(i, sl)| (sl.name.clone(), i))
         .collect();
     let mut skins = Vec::new();
-    let mut digits: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    let mut digits: SequenceDigits = BTreeMap::new();
     if let Some(sks) = arr(rig, "skins") {
         for sk in sks {
             let mut skin = Skin {
@@ -366,7 +392,9 @@ pub fn skeleton_from_rig(rig: &Value) -> Result<(SkeletonData, BTreeMap<(usize, 
             if let Some(atts) = arr(sk, "attachments") {
                 for entry in atts {
                     let slot_name = s(entry, "slot").unwrap_or("");
-                    let Some(&si) = slot_idx.get(slot_name) else { continue };
+                    let Some(&si) = slot_idx.get(slot_name) else {
+                        continue;
+                    };
                     let placeholder = s(entry, "placeholder").unwrap_or("").to_string();
                     let actual = s(entry, "name").unwrap_or(&placeholder).to_string();
                     let aj = &entry["attachment"];
@@ -442,7 +470,11 @@ pub fn sidecar_from_json(sc: &Value) -> Result<SidecarData, String> {
                 slot.clone(),
                 names
                     .as_array()
-                    .map(|a| a.iter().filter_map(|x| x.as_str().map(|y| y.to_string())).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str().map(|y| y.to_string()))
+                            .collect()
+                    })
                     .unwrap_or_default(),
             );
         }
@@ -454,7 +486,12 @@ pub fn sidecar_from_json(sc: &Value) -> Result<SidecarData, String> {
                     fs.iter()
                         .map(|fr| {
                             let a = floats(fr);
-                            [a.first().copied().unwrap_or(1.0), a.get(1).copied().unwrap_or(1.0), a.get(2).copied().unwrap_or(1.0), a.get(3).copied().unwrap_or(1.0)]
+                            [
+                                a.first().copied().unwrap_or(1.0),
+                                a.get(1).copied().unwrap_or(1.0),
+                                a.get(2).copied().unwrap_or(1.0),
+                                a.get(3).copied().unwrap_or(1.0),
+                            ]
                         })
                         .collect()
                 })
@@ -464,7 +501,12 @@ pub fn sidecar_from_json(sc: &Value) -> Result<SidecarData, String> {
                     fs.iter()
                         .map(|fr| {
                             let a = floats(fr);
-                            [a.first().copied().unwrap_or(0.0), a.get(1).copied().unwrap_or(0.0), a.get(2).copied().unwrap_or(0.0), a.get(3).copied().unwrap_or(1.0)]
+                            [
+                                a.first().copied().unwrap_or(0.0),
+                                a.get(1).copied().unwrap_or(0.0),
+                                a.get(2).copied().unwrap_or(0.0),
+                                a.get(3).copied().unwrap_or(1.0),
+                            ]
                         })
                         .collect()
                 })
@@ -481,7 +523,11 @@ pub fn sidecar_from_json(sc: &Value) -> Result<SidecarData, String> {
             out.draw_order.push((
                 d.get("frame").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                 arr(d, "order")
-                    .map(|o| o.iter().filter_map(|x| x.as_str().map(|y| y.to_string())).collect())
+                    .map(|o| {
+                        o.iter()
+                            .filter_map(|x| x.as_str().map(|y| y.to_string()))
+                            .collect()
+                    })
                     .unwrap_or_default(),
             ));
         }
@@ -553,7 +599,11 @@ pub fn bind_rig(rig: &Value, clip: &Value, sidecar: &Value) -> Result<BoundClip,
         ));
     }
     let groups = swap_groups(&skel);
-    let bound = BoundSkeleton { skel, swap_groups: groups, sequence_digits: digits };
+    let bound = BoundSkeleton {
+        skel,
+        swap_groups: groups,
+        sequence_digits: digits,
+    };
     let mut channels = Vec::new();
     if let Some(chs) = arr(clip, "channels") {
         for ch in chs {

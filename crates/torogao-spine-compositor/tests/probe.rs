@@ -309,12 +309,24 @@ const FIXTURE: &str = r##"{
 
 fn comp() -> (Compositor, torogao_spine_pose::model::Animation) {
     let skel = read_json(FIXTURE).expect("fixture parses");
-    let anim = skel.animations.iter().find(|a| a.name == "show").unwrap().clone();
+    let anim = skel
+        .animations
+        .iter()
+        .find(|a| a.name == "show")
+        .unwrap()
+        .clone();
     (Compositor::new(bind_skeleton(skel)), anim)
 }
 
-fn item<'a>(frame: &'a torogao_spine_compositor::FrameGeometry, slot: &str) -> &'a torogao_spine_compositor::DrawItem {
-    frame.items.iter().find(|i| i.slot == slot).unwrap_or_else(|| panic!("slot {slot} drawn"))
+fn item<'a>(
+    frame: &'a torogao_spine_compositor::FrameGeometry,
+    slot: &str,
+) -> &'a torogao_spine_compositor::DrawItem {
+    frame
+        .items
+        .iter()
+        .find(|i| i.slot == slot)
+        .unwrap_or_else(|| panic!("slot {slot} drawn"))
 }
 
 #[test]
@@ -323,7 +335,10 @@ fn draw_order_timeline_flips_order() {
     let f0 = c.frame(&anim, "default", 0.0);
     let f1 = c.frame(&anim, "default", 1.0);
     assert_eq!(f0.items[0].slot, "shadow");
-    assert_eq!(f1.items[0].slot, "glow", "draw-order offset moves glow first");
+    assert_eq!(
+        f1.items[0].slot, "glow",
+        "draw-order offset moves glow first"
+    );
 }
 
 #[test]
@@ -355,7 +370,10 @@ fn deform_moves_mesh_vertices() {
     let f1 = c.frame(&anim, "default", 1.0);
     let v0 = item(&f0, "body").vertices[2];
     let v1 = item(&f1, "body").vertices[2];
-    assert!((v1[0] - v0[0] - 10.0).abs() < 1e-4, "deform key moves vertex +10 in x: {v0:?} -> {v1:?}");
+    assert!(
+        (v1[0] - v0[0] - 10.0).abs() < 1e-4,
+        "deform key moves vertex +10 in x: {v0:?} -> {v1:?}"
+    );
 }
 
 #[test]
@@ -376,14 +394,26 @@ fn skin_switching_swaps_attachments() {
     let body = item(&f, "body");
     assert_eq!(body.attachment, "dress");
     // dress is wider than suit: max |x| grows 20 -> 25
-    let max_x = body.vertices.iter().map(|v| v[0].abs()).fold(0.0f32, f32::max);
-    assert!((max_x - 25.0).abs() < 1e-4, "dress geometry, max|x| {max_x}");
+    let max_x = body
+        .vertices
+        .iter()
+        .map(|v| v[0].abs())
+        .fold(0.0f32, f32::max);
+    assert!(
+        (max_x - 25.0).abs() < 1e-4,
+        "dress geometry, max|x| {max_x}"
+    );
 }
 
 #[test]
 fn swap_groups_surface_part_set_options() {
     let (c, _) = comp();
-    let g = c.bound().swap_groups.iter().find(|g| g.slot == "prop").expect("prop swap group");
+    let g = c
+        .bound()
+        .swap_groups
+        .iter()
+        .find(|g| g.slot == "prop")
+        .expect("prop swap group");
     let mut options = g.options.clone();
     options.sort();
     assert_eq!(options, vec!["orb".to_string(), "wand".to_string()]);
@@ -392,5 +422,8 @@ fn swap_groups_surface_part_set_options() {
 #[test]
 fn frame_is_deterministic() {
     let (c, anim) = comp();
-    assert_eq!(c.frame(&anim, "default", 0.63), c.frame(&anim, "default", 0.63));
+    assert_eq!(
+        c.frame(&anim, "default", 0.63),
+        c.frame(&anim, "default", 0.63)
+    );
 }

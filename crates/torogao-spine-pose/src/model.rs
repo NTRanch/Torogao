@@ -43,6 +43,12 @@ pub struct Key<T> {
 pub type Key1 = Key<f32>;
 pub type Key2 = Key<(f32, f32)>;
 pub type Key4 = Key<[f32; 4]>;
+/// Path-constraint timeline key: (time, a, b, curve); a/b carry
+/// position/spacing or mix components per the constraint kind.
+pub type PathKey = (f32, f32, f32, Curve);
+/// Physics-constraint timeline key: (time, property name, value);
+/// values are not modelled in detail.
+pub type PhysicsKey = (f32, String, f32);
 
 #[derive(Debug, Clone)]
 pub struct BoneData {
@@ -164,10 +170,22 @@ pub struct PhysicsData {
 impl PhysicsData {
     pub fn basic(name: String, order: u32, bone: usize) -> Self {
         PhysicsData {
-            name, order, bone,
-            x: None, y: None, rotate: None, scale_x: None, shear_x: None,
-            limit: None, inertia: None, strength: None, damping: None,
-            mass: None, gravity: None, wind_global: None, fps: None,
+            name,
+            order,
+            bone,
+            x: None,
+            y: None,
+            rotate: None,
+            scale_x: None,
+            shear_x: None,
+            limit: None,
+            inertia: None,
+            strength: None,
+            damping: None,
+            mass: None,
+            gravity: None,
+            wind_global: None,
+            fps: None,
         }
     }
 }
@@ -398,10 +416,23 @@ pub struct TransformKey {
 }
 
 impl TransformKey {
-    pub fn new(time: f32, rotate_mix: f32, translate_mix: f32, scale_mix: f32, shear_mix: f32, curve: Curve) -> Self {
+    pub fn new(
+        time: f32,
+        rotate_mix: f32,
+        translate_mix: f32,
+        scale_mix: f32,
+        shear_mix: f32,
+        curve: Curve,
+    ) -> Self {
         TransformKey {
-            time, rotate_mix, translate_mix, scale_mix, shear_mix, curve,
-            translate_mix_y: translate_mix, scale_mix_y: scale_mix,
+            time,
+            rotate_mix,
+            translate_mix,
+            scale_mix,
+            shear_mix,
+            curve,
+            translate_mix_y: translate_mix,
+            scale_mix_y: scale_mix,
         }
     }
 }
@@ -422,9 +453,9 @@ pub struct Animation {
     pub ik: Vec<(usize, Vec<IkKey>)>,
     pub transform: Vec<(usize, Vec<TransformKey>)>,
     /// (constraint index, kind 0=position 1=spacing 2=mix, keys as (time, a, b, curve))
-    pub path: Vec<(usize, u8, Vec<(f32, f32, f32, Curve)>)>,
+    pub path: Vec<(usize, u8, Vec<PathKey>)>,
     /// physics constraint timelines exist (values not modelled in detail)
-    pub physics: Vec<(usize, Vec<(f32, String, f32)>)>,
+    pub physics: Vec<(usize, Vec<PhysicsKey>)>,
     /// 4.3 slider timelines: (constraint index, keys)
     pub slider: Vec<(usize, Vec<SliderKey>)>,
     /// 4.3 sequence timelines: (skin index, slot index, placeholder, keys)

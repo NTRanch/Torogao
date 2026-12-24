@@ -11,7 +11,12 @@ const MUTATED: &str = r##"{"animations": {"spin": {"attachments": {"default": {"
 
 fn name_at(src: &str, t: f32) -> String {
     let skel = read_json(src).expect("fixture parses");
-    let anim = skel.animations.iter().find(|a| a.name == "spin").unwrap().clone();
+    let anim = skel
+        .animations
+        .iter()
+        .find(|a| a.name == "spin")
+        .unwrap()
+        .clone();
     let c = Compositor::new(bind_skeleton(skel));
     let f = c.frame(&anim, "default", t);
     f.items[0].attachment.clone()

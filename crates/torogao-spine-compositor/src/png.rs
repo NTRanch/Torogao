@@ -14,10 +14,15 @@ use crate::compositor::FrameGeometry;
 /// Rasterize a frame into an RGBA buffer of `w` x `h` pixels.
 /// `bounds` is (x, y, width, height) in skeleton space; the y axis
 /// is flipped (skeleton y-up, image y-down).
-pub fn rasterize(frame: &FrameGeometry, bounds: (f32, f32, f32, f32), w: usize, h: usize) -> Vec<u8> {
+pub fn rasterize(
+    frame: &FrameGeometry,
+    bounds: (f32, f32, f32, f32),
+    w: usize,
+    h: usize,
+) -> Vec<u8> {
     let mut buf = vec![0u8; w * h * 4];
     // background: opaque dark grey
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px.copy_from_slice(&[32, 32, 36, 255]);
     }
     let (bx, by, bw, bh) = bounds;
@@ -45,13 +50,13 @@ pub fn rasterize(frame: &FrameGeometry, bounds: (f32, f32, f32, f32), w: usize, 
             (item.light[3].clamp(0.0, 1.0) * 255.0) as u8,
         ];
         let pts: Vec<(f32, f32)> = item.vertices.iter().map(|v| to_px(v[0], v[1])).collect();
-        for tri in item.indices.chunks_exact(3) {
+        for tri in item.indices.as_chunks::<3>().0 {
             let (a, b, c) = (
                 pts[tri[0] as usize],
                 pts[tri[1] as usize],
                 pts[tri[2] as usize],
             );
-            fill_triangle(&mut buf, w, h, a, b, c, col, clip_poly.as_deref());
+            fill_triangle(&mut buf, w, h, [a, b, c], col, clip_poly.as_deref());
         }
     }
     buf
@@ -79,12 +84,11 @@ fn fill_triangle(
     buf: &mut [u8],
     w: usize,
     h: usize,
-    a: (f32, f32),
-    b: (f32, f32),
-    c: (f32, f32),
+    tri: [(f32, f32); 3],
     col: [u8; 4],
     clip: Option<&[(f32, f32)]>,
 ) {
+    let (a, b, c) = (tri[0], tri[1], tri[2]);
     let min_x = a.0.min(b.0).min(c.0).floor().max(0.0) as usize;
     let max_x = a.0.max(b.0).max(c.0).ceil().min(w as f32 - 1.0) as usize;
     let min_y = a.1.min(b.1).min(c.1).floor().max(0.0) as usize;
@@ -123,7 +127,11 @@ fn crc32(data: &[u8]) -> u32 {
     for (i, e) in table.iter_mut().enumerate() {
         let mut c = i as u32;
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB88320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB88320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
         *e = c;
     }

@@ -90,7 +90,7 @@ pub fn sequence_name(base: &str, start: usize, digits: Option<usize>, frame: usi
 
 /// Pick the active sequence key at time `t` (last key at or before
 /// `t`; keys are stored in time order).
-pub fn active_key<'a>(keys: &'a [SequenceKey], t: f32) -> Option<&'a SequenceKey> {
+pub fn active_key(keys: &[SequenceKey], t: f32) -> Option<&SequenceKey> {
     let mut active = None;
     for k in keys {
         if k.time <= t {

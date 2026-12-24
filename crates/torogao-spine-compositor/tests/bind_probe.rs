@@ -61,10 +61,17 @@ fn rig_route_binds_and_samples() {
     let comp = Compositor::new(bound.bound.clone());
     let f0 = comp.frame_clip(&bound, "default", 0);
     assert_eq!(f0.items.len(), 1);
-    assert_eq!(f0.items[0].light, [1.0, 0.0, 0.0, 1.0], "sidecar colour at frame 0");
+    assert_eq!(
+        f0.items[0].light,
+        [1.0, 0.0, 0.0, 1.0],
+        "sidecar colour at frame 0"
+    );
     let f30 = comp.frame_clip(&bound, "default", 30);
     let cx: f32 = f30.items[0].vertices.iter().map(|v| v[0]).sum::<f32>() / 4.0;
-    assert!((cx - 30.0).abs() < 1e-3, "clip translation moves the quad to x=30, centre {cx}");
+    assert!(
+        (cx - 30.0).abs() < 1e-3,
+        "clip translation moves the quad to x=30, centre {cx}"
+    );
 }
 
 #[test]

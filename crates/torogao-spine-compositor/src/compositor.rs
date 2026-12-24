@@ -185,12 +185,8 @@ impl Compositor {
                                         .sequence_digits
                                         .get(&(si, name.clone()))
                                         .copied();
-                                    display = Some(sequence_name(
-                                        name,
-                                        start as usize,
-                                        digits,
-                                        frame_no,
-                                    ));
+                                    display =
+                                        Some(sequence_name(name, start as usize, digits, frame_no));
                                 }
                             }
                         }
@@ -212,7 +208,13 @@ impl Compositor {
                         }
                     })
             });
-            slots.push(SlotFrame { attachment: att_name, display, light, dark, deform });
+            slots.push(SlotFrame {
+                attachment: att_name,
+                display,
+                light,
+                dark,
+                deform,
+            });
         }
 
         // Events in (t - step, t], step = one frame at the
@@ -254,7 +256,9 @@ impl Compositor {
             if ch.kind != "joint" {
                 continue;
             }
-            let Some(bi) = skel.bone_index(&ch.name) else { continue };
+            let Some(bi) = skel.bone_index(&ch.name) else {
+                continue;
+            };
             match ch.property.as_str() {
                 "translation" => {
                     let v = sample_vec_channel(ch, frame_idx, 3);
@@ -275,7 +279,11 @@ impl Compositor {
             }
         }
         let world = Evaluator::compose_plain(skel, &locals);
-        let pose = PoseFrame { local: locals, world, shear_residual: vec![0.0; skel.bones.len()] };
+        let pose = PoseFrame {
+            local: locals,
+            world,
+            shear_residual: vec![0.0; skel.bones.len()],
+        };
 
         // Draw order from the sidecar (last entry at or before the
         // frame), else setup order.
@@ -335,7 +343,7 @@ impl Compositor {
             // Sequence resolution from the sidecar's timelines.
             let mut display: Option<String> = None;
             if let Some(name) = &att_name {
-                        if let Some(att) = find_att(skel, skin_idx, si, name) {
+                if let Some(att) = find_att(skel, skin_idx, si, name) {
                     let seq = match att {
                         Attachment::Region { sequence, .. } => *sequence,
                         Attachment::Mesh { sequence, .. } => *sequence,
@@ -351,12 +359,8 @@ impl Compositor {
                                         .sequence_digits
                                         .get(&(si, name.clone()))
                                         .copied();
-                                    display = Some(sequence_name(
-                                        name,
-                                        start as usize,
-                                        digits,
-                                        frame_no,
-                                    ));
+                                    display =
+                                        Some(sequence_name(name, start as usize, digits, frame_no));
                                 }
                             }
                         }
@@ -382,7 +386,13 @@ impl Compositor {
                         best.cloned()
                     })
             });
-            slots.push(SlotFrame { attachment: att_name, display, light, dark, deform });
+            slots.push(SlotFrame {
+                attachment: att_name,
+                display,
+                light,
+                dark,
+                deform,
+            });
         }
 
         let mut events = Vec::new();
@@ -400,7 +410,6 @@ impl Compositor {
         build_geometry(skel, &pose, skin_idx, &order, &slots, events)
     }
 }
-
 
 /// Attachment lookup with Spine's default-skin fallback: the
 /// active skin first, then the default skin (index 0) for
@@ -441,7 +450,11 @@ fn sample2_rgb(keys: &[Key<[f32; 3]>], t: f32, setup: [f32; 4]) -> (f32, f32, f3
     for (i, target) in [&mut out.0, &mut out.1, &mut out.2].into_iter().enumerate() {
         let ks: Vec<Key1> = keys
             .iter()
-            .map(|k| Key { time: k.time, value: k.value[i], curve: k.curve.clone() })
+            .map(|k| Key {
+                time: k.time,
+                value: k.value[i],
+                curve: k.curve.clone(),
+            })
             .collect();
         *target = torogao_spine_pose::pose::sample1(&ks, t, [setup[0], setup[1], setup[2]][i]);
     }
@@ -509,7 +522,11 @@ fn sample_vec_channel(ch: &crate::bind::Channel, frame: u32, n: usize) -> Vec<f3
                 let f = (frame - cur.0) as f32 / span;
                 let a = get(&cur.2);
                 let b = get(&nx.2);
-                return a.iter().zip(b.iter()).map(|(x, y)| x + (y - x) * f).collect();
+                return a
+                    .iter()
+                    .zip(b.iter())
+                    .map(|(x, y)| x + (y - x) * f)
+                    .collect();
             }
         }
     }
@@ -549,14 +566,17 @@ fn build_geometry(
             active_clip = None;
         }
         let sf = &slots[si];
-        let Some(placeholder) = &sf.attachment else { continue };
+        let Some(placeholder) = &sf.attachment else {
+            continue;
+        };
         // Resolve the attachment object: sequence display names
         // fall back to the base attachment's geometry.
         let entry = find_entry(skel, skin_idx, si, placeholder);
-        let display = sf
-            .display
-            .clone()
-            .unwrap_or_else(|| entry.map(|e| e.2.clone()).unwrap_or_else(|| placeholder.clone()));
+        let display = sf.display.clone().unwrap_or_else(|| {
+            entry
+                .map(|e| e.2.clone())
+                .unwrap_or_else(|| placeholder.clone())
+        });
         let att = find_att(skel, skin_idx, si, &display)
             .or_else(|| find_att(skel, skin_idx, si, placeholder));
         let Some(att) = att else { continue };
@@ -572,24 +592,38 @@ fn build_geometry(
                 let poly: Vec<[f32; 2]> = verts.iter().map(|(x, y)| [*x, *y]).collect();
                 clips.push((display.clone(), poly));
                 active_clip = Some(display.clone());
-                clip_end_pos = order.iter().position(|s| s == end_slot).unwrap_or(order.len() - 1);
+                clip_end_pos = order
+                    .iter()
+                    .position(|s| s == end_slot)
+                    .unwrap_or(order.len() - 1);
             }
-            Attachment::Region { color, x, y, rotation, scale_x, scale_y, width, height, .. } => {
-                let verts = region_vertices(skel, pose, si, *x, *y, *rotation, *scale_x, *scale_y, *width, *height);
+            Attachment::Region {
+                color,
+                x,
+                y,
+                rotation,
+                scale_x,
+                scale_y,
+                width,
+                height,
+                ..
+            } => {
+                let verts = region_vertices(
+                    skel, pose, si, *x, *y, *rotation, *scale_x, *scale_y, *width, *height,
+                );
                 items.push(DrawItem {
-                        slot: skel.slots[si].name.clone(),
-                        slot_index: si,
-                        attachment: display.clone(),
-                        vertices: verts.iter().map(|(x, y)| [*x, *y]).collect(),
-                        uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                        indices: vec![0, 1, 2, 0, 2, 3],
-                        light: mul4(sf.light, *color),
-                        dark: sf.dark,
-                        clip: active_clip.clone(),
-                    });
+                    slot: skel.slots[si].name.clone(),
+                    slot_index: si,
+                    attachment: display.clone(),
+                    vertices: verts.iter().map(|(x, y)| [*x, *y]).collect(),
+                    uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                    indices: vec![0, 1, 2, 0, 2, 3],
+                    light: mul4(sf.light, *color),
+                    dark: sf.dark,
+                    clip: active_clip.clone(),
+                });
             }
-            Attachment::Mesh { color, .. }
-            | Attachment::LinkedMesh { color, .. } => {
+            Attachment::Mesh { color, .. } | Attachment::LinkedMesh { color, .. } => {
                 let resolved = if matches!(att, Attachment::LinkedMesh { .. }) {
                     torogao_spine_pose::pose::resolve_mesh(skel, skin_idx, si, placeholder)
                 } else {
@@ -607,8 +641,12 @@ fn build_geometry(
                     Attachment::Mesh { uvs, triangles, .. } => (uvs.clone(), triangles.clone()),
                     _ => (Vec::new(), Vec::new()),
                 };
-                let uv_pairs: Vec<[f32; 2]> =
-                    muvs.chunks_exact(2).map(|c| [c[0], c[1]]).collect();
+                let uv_pairs: Vec<[f32; 2]> = muvs
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| [c[0], c[1]])
+                    .collect();
                 items.push(DrawItem {
                     slot: skel.slots[si].name.clone(),
                     slot_index: si,
@@ -625,7 +663,11 @@ fn build_geometry(
             _ => {}
         }
     }
-    FrameGeometry { items, clips, events }
+    FrameGeometry {
+        items,
+        clips,
+        events,
+    }
 }
 
 fn mul4(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {

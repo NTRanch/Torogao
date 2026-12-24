@@ -14,7 +14,11 @@ const MUTATED: &str = r##"{"animations": {"crawl": {"path": {"follow": {"positio
 
 fn worlds(src: &str, t: f32) -> Vec<(f32, f32)> {
     let skel = read_json(src).expect("fixture parses");
-    let anim = skel.animations.iter().find(|a| a.name == "crawl").expect("crawl anim");
+    let anim = skel
+        .animations
+        .iter()
+        .find(|a| a.name == "crawl")
+        .expect("crawl anim");
     let ev = Evaluator::new(&skel);
     let frame = ev.evaluate(anim, t);
     frame.world.iter().map(|m| (m.tx, m.ty)).collect()
@@ -23,8 +27,16 @@ fn worlds(src: &str, t: f32) -> Vec<(f32, f32)> {
 #[test]
 fn path_constraint_places_bones_on_the_curve() {
     let w = worlds(FIXTURE, 1.0);
-    assert!(w[1].0 > 50.0 && w[1].1 > 10.0, "b1 on arc at t=1, got {:?}", w[1]);
-    assert!(w[2].0 > w[1].0, "b2 beyond b1 along the path, got {:?}", w[2]);
+    assert!(
+        w[1].0 > 50.0 && w[1].1 > 10.0,
+        "b1 on arc at t=1, got {:?}",
+        w[1]
+    );
+    assert!(
+        w[2].0 > w[1].0,
+        "b2 beyond b1 along the path, got {:?}",
+        w[2]
+    );
 }
 
 #[test]
