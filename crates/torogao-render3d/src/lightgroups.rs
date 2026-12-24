@@ -631,6 +631,7 @@ mod tests {
             view_proj: [0.0; 16],
             view: [0.0; 16],
             toon: None,
+            cel: None,
             skin: crate::skin::SkinSettings::default(),
             ao: crate::contactao::AoSettings::default(),
             skin_thickness_map: None,

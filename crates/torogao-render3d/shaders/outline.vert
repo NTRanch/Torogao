@@ -89,6 +89,25 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 ao0;   // x: enabled (0/1), y: strength,
                 // z: radius (m), w: bias (m)
     vec4 bake0; // x: bake-set gate (1 = bake-set bound)
+    // The remaining fields of the full block
+    // (character.frag's order), declared so cel0/cel3
+    // land at their true offsets; this stage reads
+    // only the cel rows of them.
+    vec4 local_pos[16];
+    vec4 local_col[16];
+    vec4 local_dir[16];
+    vec4 local_misc[16];
+    vec4 local_meta;
+    // Cel extension (SK-0702 law, 2026-12-24); layout
+    // table in cel.rs (CelSpec::uniforms).
+    vec4 cel0; // x: enabled, y: gain, z: steps,
+               // w: spec threshold
+    vec4 cel1; // xyz: thresholds t1..t3, w: outline
+               // ink factor
+    vec4 cel2; // xyz: ratios mid/shadow/deep,
+               // w: shadow hue shift (degrees)
+    vec4 cel3; // xyz: outline ink colour (linear),
+               // w: reserved
 } u;
 
 layout(std430, set = 0, binding = 1) readonly buffer JointMatrices {
@@ -168,6 +187,10 @@ void main() {
         u.bake0.x
     );
     vec3 displaced = pos + onrm * (od.w * u.toon0.z * bake_scale);
-    v_color = in_color0[v].rgb * 0.22;
+    // Cel mode takes the spec's ONE flat ink colour
+    // (cel3), so the figure's outline is a single
+    // value in the census; non-cel scenes keep the
+    // A4 darkened paint (x 0.22).
+    v_color = u.cel0.x > 0.5 ? u.cel3.rgb : in_color0[v].rgb * 0.22;
     gl_Position = u.view_proj * vec4(displaced, 1.0);
 }

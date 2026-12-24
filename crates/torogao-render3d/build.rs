@@ -62,6 +62,7 @@ fn main() {
         "shade.glsl",
         "skinfx.glsl",
         "toon.glsl",
+        "cel.glsl",
         "bakeset.glsl",
         "fluid.glsl",
     ] {

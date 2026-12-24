@@ -190,6 +190,13 @@ pub struct PackedScene {
     /// half-Lambert + GGX path bit-identical. `pack_scene`
     /// leaves this `None`; a toon-aware caller fills it.
     pub toon: Option<ToonData>,
+    /// Cel shading mode (SK-0702 law, `crate::cel`):
+    /// the frozen cel spec for the toon path.
+    /// `pack_scene` leaves this `None`; a cel-aware
+    /// caller fills it. `None` (or a disabled spec)
+    /// uploads zero cel rows, so the frame is the
+    /// pre-cel frame bit-for-bit.
+    pub cel: Option<crate::cel::CelSpec>,
     /// Skin material extension (Vulkan shader assets
     /// V1): the dynamic skin parameter block for the
     /// toon path (`crate::skin`). `pack_scene` leaves
@@ -525,6 +532,7 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         view_proj,
         view: scene.view.to_f32_cols(),
         toon: None,
+        cel: None,
         // Skin extension (V1): pack_scene authors no
         // skin block; the neutral default (disabled)
         // is the pre-extension behaviour.
