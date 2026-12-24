@@ -1280,8 +1280,20 @@ fn observe_line(name: &str, mesh: &Mesh) -> String {
             tex.push_str(&format!(" TEX[{}:{}]", mat.name, slots.join("+")));
         }
     }
+    // Morph census: `MORPH[name=w,...]` with the default
+    // weights (0 when the weights vector is empty).
+    let mut morph = String::new();
+    if !mesh.targets.is_empty() {
+        let parts: Vec<String> = mesh
+            .targets
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("{}={}", t.name, mesh.weights.get(i).copied().unwrap_or(0.0)))
+            .collect();
+        morph = format!(" MORPH[{}]", parts.join(","));
+    }
     format!(
-        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}{uv}{tex}",
+        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}{uv}{tex}{morph}",
         mesh.verts.len(),
         mesh.faces.len(),
         mesh.signed_volume(),
@@ -1858,9 +1870,12 @@ fn eval_call(ctx: &mut Ctx, expr: &Expr, piped: Option<Value>) -> Result<Value, 
             // the selector name (`bevel(all, 0.004)`,
             // `extrude(top, 0.2)`, `mirror(x)`), equivalent to
             // the same string.
-            ("bevel" | "extrude" | "inset" | "mirror" | "uv_project", 0, Expr::Ident(id)) => {
-                Value::Str(id.clone())
-            }
+            (
+                "bevel" | "extrude" | "inset" | "mirror" | "uv_project" | "bend" | "twist"
+                | "taper",
+                0,
+                Expr::Ident(id),
+            ) => Value::Str(id.clone()),
             _ => eval_expr(ctx, e)?,
         };
         args.pos.push(value);
@@ -2180,7 +2195,8 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
         "move" | "rot" | "scale" | "mirror" | "align" | "align_z0" | "on" | "add" | "cut"
         | "intersect" | "bevel" | "shell" | "subsurf" | "extrude" | "inset" | "mat" | "color"
         | "array" | "pattern_linear" | "radial" | "pattern_radial" | "tag" | "uv_project"
-        | "uv_transform" => Err(ctx.err(format!(
+        | "uv_transform" | "add_target" | "set_weight" | "drop_target" | "bend" | "twist"
+        | "taper" => Err(ctx.err(format!(
             "{name}() is a pipe stage; it needs a mesh on the left of '|'"
         ))),
         _ => Err(ctx.err(format!("unknown function '{name}'"))),
@@ -2511,6 +2527,9 @@ fn load_source(ctx: &mut Ctx, path: &str) -> Result<Mesh, EvalError> {
         load_stl(&bytes).map_err(|e| ctx.op_err(e))
     } else if lower.ends_with(".glb") {
         let scene = load_glb(&bytes).map_err(|e| ctx.op_err(e))?;
+        for note in &scene.notes {
+            ctx.extra_observations.push(note.clone());
+        }
         if scene.parts.is_empty() {
             return Err(ctx.err(format!("load(): '{path}' contains no meshes")));
         }
@@ -3265,6 +3284,100 @@ fn apply_stage(
             )
             .map_err(|e| ctx.op_err(e))?
         }
+        "add_target" => {
+            args.check_kw(ctx, name, &["from"])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("add_target() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "add_target() argument 'name'")?.to_string();
+            let from_v = args
+                .kw
+                .get("from")
+                .ok_or_else(|| ctx.err("add_target() is missing argument 'from'".to_string()))?;
+            let posed = as_mesh(ctx, from_v, "add_target() argument 'from'")?;
+            ops::add_target(&mesh, &posed, &tname).map_err(|e| ctx.op_err(e))?
+        }
+        "set_weight" => {
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("set_weight() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "set_weight() argument 'name'")?.to_string();
+            let w = args.pos_num(ctx, name, 1, "w")?;
+            ops::set_weight(&mesh, &tname, w).map_err(|e| ctx.op_err(e))?
+        }
+        "drop_target" => {
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("drop_target() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "drop_target() argument 'name'")?.to_string();
+            ops::drop_target(&mesh, &tname).map_err(|e| ctx.op_err(e))?
+        }
+        "bend" => {
+            args.check_kw(ctx, name, &["axis", "angle", "center"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .or_else(|| args.kw.get("axis"))
+                .ok_or_else(|| ctx.err("bend() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "bend() argument 'axis'")?;
+            let angle = match args.opt_pos_num(ctx, name, 1, "angle")? {
+                Some(v) => v,
+                None => args
+                    .opt_kw_num(ctx, name, "angle")?
+                    .ok_or_else(|| ctx.err("bend() is missing argument 'angle'".to_string()))?,
+            };
+            let center = match args.kw.get("center") {
+                Some(v) => Some(as_num(ctx, v, "bend() argument 'center'")?),
+                None => args.opt_pos_num(ctx, name, 2, "center")?,
+            };
+            ops::bend(&mesh, axis, angle, center).map_err(|e| ctx.op_err(e))?
+        }
+        "twist" => {
+            args.check_kw(ctx, name, &["axis", "angle", "from", "to"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .or_else(|| args.kw.get("axis"))
+                .ok_or_else(|| ctx.err("twist() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "twist() argument 'axis'")?;
+            let angle = match args.opt_pos_num(ctx, name, 1, "angle")? {
+                Some(v) => v,
+                None => args
+                    .opt_kw_num(ctx, name, "angle")?
+                    .ok_or_else(|| ctx.err("twist() is missing argument 'angle'".to_string()))?,
+            };
+            let from = match args.kw.get("from") {
+                Some(v) => Some(as_num(ctx, v, "twist() argument 'from'")?),
+                None => None,
+            };
+            let to = match args.kw.get("to") {
+                Some(v) => Some(as_num(ctx, v, "twist() argument 'to'")?),
+                None => None,
+            };
+            ops::twist(&mesh, axis, angle, from, to).map_err(|e| ctx.op_err(e))?
+        }
+        "taper" => {
+            args.check_kw(ctx, name, &["axis", "from", "to"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("taper() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "taper() argument 'axis'")?;
+            let from_scale = args.pos_num(ctx, name, 1, "from_scale")?;
+            let to_scale = args.pos_num(ctx, name, 2, "to_scale")?;
+            let from = match args.kw.get("from") {
+                Some(v) => Some(as_num(ctx, v, "taper() argument 'from'")?),
+                None => None,
+            };
+            let to = match args.kw.get("to") {
+                Some(v) => Some(as_num(ctx, v, "taper() argument 'to'")?),
+                None => None,
+            };
+            ops::taper(&mesh, axis, from_scale, to_scale, from, to).map_err(|e| ctx.op_err(e))?
+        }
         _ => {
             return Err(ctx.err(format!("unknown pipe stage '{name}'")));
         }
@@ -3275,6 +3388,19 @@ fn apply_stage(
     if had_uvs && out.uvs.is_none() {
         ctx.extra_observations.push(format!(
             "uv-cleared: stage '{name}' dropped the UV set (this operation does not preserve UVs)"
+        ));
+    }
+    // The same never-silent discipline for morph targets: a
+    // topology stage that clears them reports the clear.
+    // (add_target / set_weight / drop_target manage targets
+    // explicitly and are exempt.)
+    let had_targets = !mesh.targets.is_empty();
+    if had_targets
+        && out.targets.is_empty()
+        && !matches!(name, "add_target" | "set_weight" | "drop_target")
+    {
+        ctx.extra_observations.push(format!(
+            "morph-cleared: stage '{name}' dropped the morph targets (this operation does not preserve morphs)"
         ));
     }
     Ok(Value::Mesh(Arc::new(out)))

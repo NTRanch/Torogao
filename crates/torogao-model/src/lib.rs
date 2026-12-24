@@ -58,7 +58,7 @@ pub use dsl::{EvalError, EvalReport};
 pub use export::UnitScale;
 pub use import::ImportedScene;
 pub use material::Material;
-pub use mesh::{Face, Mesh, check_invariants};
+pub use mesh::{Face, Mesh, MorphTarget, check_invariants};
 pub use ops::UvProjection;
 pub use selector::Selector;
 pub use texture::{GlbImage, GlbSampler, TextureRef};
