@@ -80,7 +80,7 @@ fn tiny_png() -> Vec<u8> {
 
 fn projected_box() -> Mesh {
     let mesh = Mesh::box_at([2.0, 2.0, 2.0], [0.0, 0.0, 0.0]);
-    ops::uv_project(&mesh, UvProjection::Planar(prims_axis_z()), None).expect("planar project")
+    ops::uv_project(&mesh, UvProjection::Planar(prims_axis_z()), None, 0).expect("planar project")
 }
 
 // prims::Axis lives in the crate; a tiny local shim keeps the
@@ -124,7 +124,15 @@ fn synthetic_dsl_round_trip_uvs_images_slots() {
     let orig_uvs = part.uvs.clone().expect("uvs authored");
     assert_eq!(orig_uvs.len(), 8);
     let unit = unit_from("m").unwrap();
-    let bytes1 = write_glb(&[("p", &part)], &unit, doc.images(), doc.samplers());
+    let bytes1 = write_glb(
+        &[("p", &part)],
+        &unit,
+        doc.images(),
+        doc.samplers(),
+        doc.skeletons(),
+        doc.animations(),
+    )
+    .expect("export");
     let scene = load_glb(&bytes1).expect("first import");
     assert_eq!(scene.images.len(), 1);
     assert_eq!(scene.images[0].bytes, png, "image bytes survive");
@@ -156,7 +164,15 @@ fn synthetic_dsl_round_trip_uvs_images_slots() {
     assert_eq!(back.materials[0].metallic_roughness_map, want);
     // Second export byte-identical to the first (F-C).
     let refs: Vec<(&str, &Mesh)> = scene.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let bytes2 = write_glb(&refs, &unit, &scene.images, &scene.samplers);
+    let bytes2 = write_glb(
+        &refs,
+        &unit,
+        &scene.images,
+        &scene.samplers,
+        &scene.skeletons,
+        &scene.animations,
+    )
+    .expect("export");
     assert_eq!(bytes1, bytes2, "second export is byte-identical");
     let _ = std::fs::remove_file(&path);
 }
@@ -168,7 +184,7 @@ fn uv_transform_refuses_on_uvless_mesh() {
         .eval_script("q = box(1, 1, 1) | uv_transform(scale=2)")
         .expect_err("uv_transform on a UV-less mesh must refuse");
     assert!(
-        err.to_string().contains("no UVs"),
+        err.to_string().contains("no UV set 0"),
         "refusal names the cause: {err}"
     );
     assert!(session.document().part("q").is_none(), "nothing committed");
@@ -231,7 +247,7 @@ fn uv_carry_clear_table() {
     // box (coplanar face-on-face unions are degenerate CSG
     // input and refuse at the invariant gate, on main too).
     let tool = Mesh::box_at([1.2, 1.1, 0.9], [0.6, 0.3, 0.2]);
-    let tool = ops::uv_project(&tool, UvProjection::Box, None).unwrap();
+    let tool = ops::uv_project(&tool, UvProjection::Box, None, 0).unwrap();
     assert!(
         torogao_model::boolean(&mesh, &tool, torogao_model::BoolOp::Union)
             .unwrap()
@@ -349,13 +365,24 @@ fn textured_glb() -> Vec<u8> {
     let doc = session.document();
     let part = doc.part("p").unwrap();
     let unit = unit_from("m").unwrap();
-    let bytes = write_glb(&[("p", &part)], &unit, doc.images(), doc.samplers());
+    let bytes = write_glb(
+        &[("p", &part)],
+        &unit,
+        doc.images(),
+        doc.samplers(),
+        doc.skeletons(),
+        doc.animations(),
+    )
+    .expect("export");
     let _ = std::fs::remove_file(&path);
     bytes
 }
 
 #[test]
 fn planted_texcoord_set_1_refuses() {
+    // The synthetic mesh carries no TEXCOORD_1, so a slot
+    // naming texCoord set 1 refuses by name (Chapter 3: the
+    // set is lawful exactly when the mesh carries it).
     let bytes = glb_with_json(&textured_glb(), |j| {
         j.replacen("\"texCoord\":0", "\"texCoord\":1", 1)
     });
@@ -423,15 +450,13 @@ fn planted_corrupt_accessor_still_refuses() {
 #[test]
 fn real_fixture_round_trip() {
     // The consumer-of-record's character GLB (brief fixture):
-    // TEXCOORD_0 on 8 primitives, 1 embedded PNG, 1 skin,
-    // morph targets on 5 primitives. Its two occlusion slots
-    // use texCoord set 1, which this chapter refuses by name
-    // (fail-closed, brief section 3) — so the file as-is must
-    // refuse BY NAME, and the UV/texture census equality runs
-    // on an in-test copy with only those two texCoord values
-    // set to 0 (the fixture on disk is never modified; skin,
-    // morph and COLOR data are Chapter 2/3 scope and are not
-    // carried by this chapter's import).
+    // TEXCOORD_0 and TEXCOORD_1 on 8 primitives, 1 embedded
+    // PNG, 1 skin, morph targets on 5 primitives. Its two
+    // occlusion slots use texCoord set 1. Since Chapter 3
+    // the file imports AS-IS (the fixture on disk is never
+    // modified); the UV/texture census equality runs on the
+    // file itself. Skin and morph census depth live in the
+    // Chapter 2/3 fixture gates.
     let path = std::env::var("TOROGAO_CH1_REAL_GLB").unwrap_or_else(|_| {
         format!(
             "{}/.local/share/pax/solenne-20261222/ao-adoption-20261202/solenne_flip_successor.glb",
@@ -440,18 +465,8 @@ fn real_fixture_round_trip() {
     });
     let bytes = std::fs::read(&path)
         .unwrap_or_else(|e| panic!("real fixture {path} must be readable: {e}"));
-    let err = load_glb(&bytes).expect_err("fixture as-is refuses on texCoord set 1");
-    assert!(
-        err.to_string().contains("texCoord set 1"),
-        "refusal names the cause: {err}"
-    );
-    let adapted = glb_with_json(&bytes, |j| {
-        j.replace("\"texCoord\":1", "\"texCoord\":0")
-            .replace("\"texCoord\": 1", "\"texCoord\": 0")
-    });
-    assert_ne!(adapted, bytes, "the adaptation changed the copy");
     let unit = unit_from("m").unwrap();
-    let s1 = load_glb(&adapted).expect("adapted fixture imports");
+    let s1 = load_glb(&bytes).expect("fixture imports as-is");
     assert_eq!(s1.images.len(), 1, "fixture carries one embedded image");
     assert_eq!(s1.images[0].mime, "image/png");
     assert_eq!(s1.parts.len(), 8, "eight mesh nodes become parts");
@@ -459,8 +474,27 @@ fn real_fixture_round_trip() {
         s1.parts.iter().all(|(_, m)| m.uvs.is_some()),
         "fixture parts carry UVs"
     );
+    assert!(
+        s1.parts.iter().all(|(_, m)| m.uvs1.is_some()),
+        "fixture parts carry TEXCOORD_1"
+    );
+    assert!(
+        s1.parts.iter().any(|(_, m)| m
+            .materials
+            .iter()
+            .any(|mat| mat.occlusion_map.is_some_and(|t| t.tex_coord == 1))),
+        "the texCoord set 1 occlusion slots survive as-is"
+    );
     let refs: Vec<(&str, &Mesh)> = s1.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let out1 = write_glb(&refs, &unit, &s1.images, &s1.samplers);
+    let out1 = write_glb(
+        &refs,
+        &unit,
+        &s1.images,
+        &s1.samplers,
+        &s1.skeletons,
+        &s1.animations,
+    )
+    .expect("export");
     let s2 = load_glb(&out1).expect("re-export imports");
     assert_eq!(s1.images, s2.images, "image tables equal");
     assert_eq!(s1.samplers, s2.samplers, "sampler tables equal");
@@ -470,9 +504,18 @@ fn real_fixture_round_trip() {
         assert_eq!(m1.verts.len(), m2.verts.len(), "{n1} verts");
         assert_eq!(m1.faces.len(), m2.faces.len(), "{n1} faces");
         assert_eq!(m1.uvs, m2.uvs, "{n1} uvs equal");
+        assert_eq!(m1.uvs1, m2.uvs1, "{n1} uv1s equal");
         assert_eq!(m1.materials, m2.materials, "{n1} materials equal");
     }
     let refs2: Vec<(&str, &Mesh)> = s2.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let out2 = write_glb(&refs2, &unit, &s2.images, &s2.samplers);
+    let out2 = write_glb(
+        &refs2,
+        &unit,
+        &s2.images,
+        &s2.samplers,
+        &s2.skeletons,
+        &s2.animations,
+    )
+    .expect("export");
     assert_eq!(out1, out2, "second export byte-identical");
 }

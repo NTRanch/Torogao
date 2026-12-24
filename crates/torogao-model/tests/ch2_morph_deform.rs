@@ -66,7 +66,7 @@ fn synthetic_dsl_morph_round_trip() {
     assert!(check_invariants(&part).ok());
 
     let unit = unit_from("m").unwrap();
-    let bytes1 = write_glb(&[("p", &part)], &unit, &[], &[]);
+    let bytes1 = write_glb(&[("p", &part)], &unit, &[], &[], &[], &[]).expect("export");
     let scene = load_glb(&bytes1).expect("first import");
     assert_eq!(scene.parts.len(), 1);
     let back = &scene.parts[0].1;
@@ -114,7 +114,15 @@ fn synthetic_dsl_morph_round_trip() {
         );
     }
     let refs: Vec<(&str, &Mesh)> = scene.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let bytes2 = write_glb(&refs, &unit, &scene.images, &scene.samplers);
+    let bytes2 = write_glb(
+        &refs,
+        &unit,
+        &scene.images,
+        &scene.samplers,
+        &scene.skeletons,
+        &scene.animations,
+    )
+    .expect("export");
     assert_eq!(bytes1, bytes2, "second export is byte-identical (F-C)");
 }
 
@@ -322,7 +330,7 @@ fn control_deform_on_target_carrying_mesh_refuses() {
 fn control_corrupt_target_accessor_refuses() {
     let mesh = targeted_box();
     let unit = unit_from("m").unwrap();
-    let bytes = write_glb(&[("p", &mesh)], &unit, &[], &[]);
+    let bytes = write_glb(&[("p", &mesh)], &unit, &[], &[], &[], &[]).expect("export");
     let jlen = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
     let json = String::from_utf8(bytes[20..20 + jlen].to_vec()).unwrap();
     let marker = "\"targets\":[{\"POSITION\":";
@@ -372,30 +380,6 @@ fn control_invariant_gate_names_bad_targets() {
 // Real fixture morph gate: the Solenne GLB.
 // ----------------------------------------------------------------
 
-/// Split a GLB into (json text, bin), mutate the JSON, and
-/// rebuild a well-formed container (the Chapter 1 helper).
-fn glb_with_json(bytes: &[u8], f: impl Fn(String) -> String) -> Vec<u8> {
-    let jlen = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
-    let json = String::from_utf8(bytes[20..20 + jlen].to_vec()).unwrap();
-    let bin = bytes[20 + jlen + 8..].to_vec();
-    let mut json = f(json).into_bytes();
-    while json.len() % 4 != 0 {
-        json.push(b' ');
-    }
-    let total = 12 + 8 + json.len() + 8 + bin.len();
-    let mut out = Vec::with_capacity(total);
-    out.extend_from_slice(b"glTF");
-    out.extend_from_slice(&2u32.to_le_bytes());
-    out.extend_from_slice(&(total as u32).to_le_bytes());
-    out.extend_from_slice(&(json.len() as u32).to_le_bytes());
-    out.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
-    out.extend_from_slice(&json);
-    out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
-    out.extend_from_slice(&0x004E_4942u32.to_le_bytes());
-    out.extend_from_slice(&bin);
-    out
-}
-
 fn effective_weights(m: &Mesh) -> Vec<f32> {
     if m.weights.is_empty() {
         vec![0.0; m.targets.len()]
@@ -430,18 +414,10 @@ fn solenne_morph_gate() {
     });
     let bytes = std::fs::read(&path)
         .unwrap_or_else(|e| panic!("real fixture {path} must be readable: {e}"));
-    // The file as-is still refuses on texCoord set 1 (the
-    // Chapter 1 finding; the TEXCOORD_1 cure is Chapter 3's).
-    let err = load_glb(&bytes).expect_err("fixture as-is refuses on texCoord set 1");
-    assert!(err.to_string().contains("texCoord set 1"), "{err}");
-    // The morph gate runs on the same adapted copy discipline
-    // as Chapter 1: only the two occlusion texCoord values
-    // are set to 0 in the in-test copy.
-    let adapted = glb_with_json(&bytes, |j| {
-        j.replace("\"texCoord\":1", "\"texCoord\":0")
-            .replace("\"texCoord\": 1", "\"texCoord\": 0")
-    });
-    let s1 = load_glb(&adapted).expect("adapted fixture imports");
+    // Since Chapter 3 the file imports AS-IS (TEXCOORD_1 is
+    // carried, so the texCoord set 1 occlusion slots are
+    // lawful); the morph gate runs on the file itself.
+    let s1 = load_glb(&bytes).expect("fixture imports as-is");
     let body = &s1
         .parts
         .iter()
@@ -485,7 +461,15 @@ fn solenne_morph_gate() {
     // second export.
     let unit = unit_from("m").unwrap();
     let refs: Vec<(&str, &Mesh)> = s1.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let out1 = write_glb(&refs, &unit, &s1.images, &s1.samplers);
+    let out1 = write_glb(
+        &refs,
+        &unit,
+        &s1.images,
+        &s1.samplers,
+        &s1.skeletons,
+        &s1.animations,
+    )
+    .expect("export");
     let s2 = load_glb(&out1).expect("re-export imports");
     assert_eq!(s1.parts.len(), s2.parts.len());
     for ((n1, m1), (n2, m2)) in s1.parts.iter().zip(s2.parts.iter()) {
@@ -512,6 +496,14 @@ fn solenne_morph_gate() {
         }
     }
     let refs2: Vec<(&str, &Mesh)> = s2.parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
-    let out2 = write_glb(&refs2, &unit, &s2.images, &s2.samplers);
+    let out2 = write_glb(
+        &refs2,
+        &unit,
+        &s2.images,
+        &s2.samplers,
+        &s2.skeletons,
+        &s2.animations,
+    )
+    .expect("export");
     assert_eq!(out1, out2, "second export byte-identical");
 }

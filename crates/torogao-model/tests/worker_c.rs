@@ -93,7 +93,7 @@ fn obj_round_trip_preserves_geometry() {
 fn glb_round_trip_preserves_bbox_and_material() {
     let mesh = with_material(boxed());
     let unit = unit_from("m").unwrap();
-    let bytes = write_glb(&[("widget", &mesh)], &unit, &[], &[]);
+    let bytes = write_glb(&[("widget", &mesh)], &unit, &[], &[], &[], &[]).expect("export");
     assert_eq!(&bytes[0..4], b"glTF");
     let parts = load_glb(&bytes).expect("GLB round trip loads").parts;
     assert_eq!(parts.len(), 1);
@@ -129,7 +129,7 @@ fn glb_round_trip_at_millimeters_scales_to_metres() {
     // measures 1 unit — the caller's unit rescale restores it.
     let mesh = Mesh::box_at([1000.0, 1000.0, 1000.0], [0.0, 0.0, 0.0]);
     let unit = unit_from("mm").unwrap();
-    let bytes = write_glb(&[("cube", &mesh)], &unit, &[], &[]);
+    let bytes = write_glb(&[("cube", &mesh)], &unit, &[], &[], &[], &[]).expect("export");
     let parts = load_glb(&bytes).expect("GLB loads").parts;
     let (min, max) = bbox(&parts[0].1);
     for i in 0..3 {
