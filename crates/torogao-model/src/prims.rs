@@ -150,6 +150,7 @@ impl Builder {
             verts: self.verts,
             faces: self.faces,
             materials: Vec::new(),
+            uvs: None,
         }
     }
 }

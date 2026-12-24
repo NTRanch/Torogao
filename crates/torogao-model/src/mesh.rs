@@ -54,9 +54,18 @@ pub struct Mesh {
     pub faces: Vec<Face>,
     /// The material table faces index into via `Face::mat`.
     pub materials: Vec<Material>,
+    /// Per-vertex UVs (glTF TEXCOORD_0), parallel to `verts`
+    /// when present. `None` is a mesh with no UV set at all —
+    /// never an empty or short vector (the invariant gate
+    /// refuses a present-but-mismatched set by name).
+    pub uvs: Option<Vec<[f32; 2]>>,
 }
 
 type Vec3 = [f64; 3];
+
+/// Weld key for a UV-carrying mesh: position bits plus the
+/// UV bits when a UV set is present.
+pub(crate) type UvWeldKey = ([u64; 3], Option<(u32, u32)>);
 
 /// Undirected edge key: the two vertex indices, ordered.
 pub type EdgeKey = (u32, u32);
@@ -104,6 +113,7 @@ impl Mesh {
             verts: Vec::new(),
             faces: Vec::new(),
             materials: Vec::new(),
+            uvs: None,
         }
     }
 
@@ -144,6 +154,7 @@ impl Mesh {
             verts,
             faces: tris.iter().map(|t| Face::new(*t)).collect(),
             materials: Vec::new(),
+            uvs: None,
         }
     }
 
@@ -228,15 +239,27 @@ impl Mesh {
     /// merged (first occurrence wins) and faces that collapse
     /// below three distinct vertices are dropped. Tags,
     /// material indices, and the material table carry over.
+    /// When the mesh carries UVs the weld key is
+    /// (position, uv), so a UV seam at a shared position
+    /// survives as split vertices; without UVs the key is the
+    /// position alone, exactly as before.
     pub fn welded(&self) -> Mesh {
-        let mut index: BTreeMap<[u64; 3], u32> = BTreeMap::new();
+        let mut index: BTreeMap<UvWeldKey, u32> = BTreeMap::new();
         let mut verts: Vec<Vec3> = Vec::new();
+        let mut uvs: Option<Vec<[f32; 2]>> = self.uvs.as_ref().map(|_| Vec::new());
         let mut remap: Vec<u32> = Vec::with_capacity(self.verts.len());
-        for v in &self.verts {
-            let key = [v[0].to_bits(), v[1].to_bits(), v[2].to_bits()];
+        for (vi, v) in self.verts.iter().enumerate() {
+            let uv = self.uvs.as_ref().map(|u| u[vi]);
+            let key = (
+                [v[0].to_bits(), v[1].to_bits(), v[2].to_bits()],
+                uv.map(|t| (t[0].to_bits(), t[1].to_bits())),
+            );
             let id = *index.entry(key).or_insert_with(|| {
                 let id = verts.len() as u32;
                 verts.push(*v);
+                if let (Some(out), Some(t)) = (&mut uvs, uv) {
+                    out.push(t);
+                }
                 id
             });
             remap.push(id);
@@ -261,6 +284,7 @@ impl Mesh {
             verts,
             faces,
             materials: self.materials.clone(),
+            uvs,
         }
     }
 
@@ -301,6 +325,7 @@ impl Mesh {
                 .collect(),
             faces: self.faces.clone(),
             materials: self.materials.clone(),
+            uvs: self.uvs.clone(),
         }
     }
 
@@ -313,6 +338,7 @@ impl Mesh {
                 .collect(),
             faces: self.faces.clone(),
             materials: self.materials.clone(),
+            uvs: self.uvs.clone(),
         }
     }
 }
@@ -344,6 +370,20 @@ pub fn check_invariants(mesh: &Mesh) -> InvariantReport {
     for (i, v) in mesh.verts.iter().enumerate() {
         if !v.iter().all(|c| c.is_finite()) {
             failures.push(format!("vertex {i} has a non-finite coordinate"));
+        }
+    }
+    if let Some(uvs) = &mesh.uvs {
+        if uvs.len() != mesh.verts.len() {
+            failures.push(format!(
+                "uv set has {} entries for {} vertices (uvs must parallel verts)",
+                uvs.len(),
+                mesh.verts.len()
+            ));
+        }
+        for (i, t) in uvs.iter().enumerate() {
+            if !t.iter().all(|c| c.is_finite()) {
+                failures.push(format!("uv {i} has a non-finite coordinate"));
+            }
         }
     }
     let nverts = mesh.verts.len() as u32;

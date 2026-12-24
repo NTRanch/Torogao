@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use crate::document::{Document, VarValue};
 use crate::mesh::Mesh;
+use crate::texture::{GlbImage, GlbSampler};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -54,6 +55,16 @@ pub enum Command {
     },
     /// Remove a typed script variable.
     RemoveVar { key: String, before: VarValue },
+    /// Replace the document's texture tables (image table +
+    /// sampler table) wholesale — the before/after-image act
+    /// for `image()` binds and GLB imports landing in a
+    /// script, so a texture bind undoes exactly.
+    SetTextureTables {
+        before_images: Vec<GlbImage>,
+        before_samplers: Vec<GlbSampler>,
+        after_images: Vec<GlbImage>,
+        after_samplers: Vec<GlbSampler>,
+    },
     /// One user-level act made of several commands: a single
     /// stack entry, a single undo step.
     Composite {
@@ -83,6 +94,7 @@ impl Command {
             Command::SetScalar { key, .. } => format!("set-scalar:{key}"),
             Command::SetVar { key, .. } => format!("set-var:{key}"),
             Command::RemoveVar { key, .. } => format!("remove-var:{key}"),
+            Command::SetTextureTables { .. } => "set-texture-tables".to_string(),
             Command::Composite { label, .. } => format!("composite:{label}"),
             Command::RestoreCheckpoint { tag, .. } => format!("restore-checkpoint:{tag}"),
         }
@@ -100,6 +112,11 @@ impl Command {
             Command::RemoveVar { key, .. } => {
                 doc.remove_var(key);
             }
+            Command::SetTextureTables {
+                after_images,
+                after_samplers,
+                ..
+            } => doc.replace_texture_tables(after_images.clone(), after_samplers.clone()),
             Command::Composite { children, .. } => {
                 for child in children {
                     child.execute(doc);
@@ -138,6 +155,11 @@ impl Command {
                 }
             },
             Command::RemoveVar { key, before } => doc.set_var(key, before.clone()),
+            Command::SetTextureTables {
+                before_images,
+                before_samplers,
+                ..
+            } => doc.replace_texture_tables(before_images.clone(), before_samplers.clone()),
             Command::Composite { children, .. } => {
                 for child in children.iter().rev() {
                     child.undo(doc);

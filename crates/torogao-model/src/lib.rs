@@ -48,6 +48,7 @@ pub mod ops;
 pub mod prims;
 pub mod render;
 pub mod selector;
+pub mod texture;
 pub mod tx;
 
 pub use command::{Command, Stack};
@@ -55,7 +56,10 @@ pub use csg::{BoolOp, boolean};
 pub use document::{Document, OpError, VarValue};
 pub use dsl::{EvalError, EvalReport};
 pub use export::UnitScale;
+pub use import::ImportedScene;
 pub use material::Material;
 pub use mesh::{Face, Mesh, check_invariants};
+pub use ops::UvProjection;
 pub use selector::Selector;
+pub use texture::{GlbImage, GlbSampler, TextureRef};
 pub use tx::{Pipe, Session, Source, Stage, TxError};

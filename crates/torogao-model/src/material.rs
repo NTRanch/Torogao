@@ -9,8 +9,13 @@
 //! convert sRGB to linear at the boundary — everything stored
 //! here is linear, and exporters write the factors verbatim.
 
+use crate::texture::TextureRef;
+
 /// One PBR material. Factors follow the glTF metallic-roughness
 /// model, which 3MF and STEP approximations also map onto.
+/// The five texture slots are indices into the DOCUMENT image
+/// table (see [`crate::texture`]); a mesh never owns image
+/// bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Material {
     pub name: String,
@@ -22,11 +27,28 @@ pub struct Material {
     pub emissive: [f32; 3],
     pub emissive_strength: f32,
     pub double_sided: bool,
+    /// glTF `baseColorTexture`.
+    pub base_color_map: Option<TextureRef>,
+    /// glTF `metallicRoughnessTexture`.
+    pub metallic_roughness_map: Option<TextureRef>,
+    /// glTF `normalTexture`.
+    pub normal_map: Option<TextureRef>,
+    /// glTF `emissiveTexture`.
+    pub emissive_map: Option<TextureRef>,
+    /// glTF `occlusionTexture`.
+    pub occlusion_map: Option<TextureRef>,
+}
+
+impl Default for Material {
+    fn default() -> Material {
+        Material::new("")
+    }
 }
 
 impl Material {
     /// A material with the estate defaults: light grey,
-    /// dielectric, mid-roughness, no emission, single-sided.
+    /// dielectric, mid-roughness, no emission, single-sided,
+    /// no texture slots.
     pub fn new(name: &str) -> Material {
         Material {
             name: name.to_string(),
@@ -36,7 +58,25 @@ impl Material {
             emissive: [0.0, 0.0, 0.0],
             emissive_strength: 1.0,
             double_sided: false,
+            base_color_map: None,
+            metallic_roughness_map: None,
+            normal_map: None,
+            emissive_map: None,
+            occlusion_map: None,
         }
+    }
+
+    /// Every texture slot that is set, in glTF slot order
+    /// (base colour, metallic-roughness, normal, emissive,
+    /// occlusion) — the census/export iteration order.
+    pub fn texture_slots(&self) -> [Option<TextureRef>; 5] {
+        [
+            self.base_color_map,
+            self.metallic_roughness_map,
+            self.normal_map,
+            self.emissive_map,
+            self.occlusion_map,
+        ]
     }
 
     pub fn with_base_color(mut self, base_color: [f32; 4]) -> Material {
