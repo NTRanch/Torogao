@@ -5,26 +5,37 @@
 //! Maji_Iki player): winit 0.30 + softbuffer CPU framebuffer +
 //! ab_glyph text. No GPU: identical behaviour on a desktop and
 //! under the isolated Xvfb display the play gate captures.
-//! Art is estate-authored pixel drawing driven by the game
-//! state (the extracted Sprite/AnimationClip data is census-
-//! level in the seat; frames are not copied into the build —
-//! the reference→freeze law of record). Audio is sounded
-//! (residual R3, recovered 2026-12-21): the sim emits named
-//! cues and the engine below plays the decoded FMOD banks'
-//! WAVs from SUCCUBUS_AUDIO_DIR; without that env the cues
-//! are logged, not sounded (named on the title screen).
+//! Characters are the recovered Spine skeletons, presented
+//! through the landed compositor (parity cure C7): the
+//! player (Delilah_Main), dialogue standing characters with
+//! their recovered expression poses, CG scenes, and the
+//! extract scene; enemy-class figures remain estate drawings
+//! (their recovered form is AnimationClip/Sprite census data,
+//! frames not copied into the build — the reference→freeze
+//! law of record). Audio is sounded (residual R3, recovered
+//! 2026-12-21): the sim emits named cues and the engine below
+//! plays the decoded FMOD banks' WAVs from
+//! SUCCUBUS_AUDIO_DIR; without that env the cues are logged,
+//! not sounded (named on the title screen).
 //!
-//! Input: ←/→ or A/D move · ↑/W/Space jump · Shift dash ·
-//! J attack · K cycle weapon family · E extract / interact ·
-//! Enter start / advance dialogue · F cycle unlocked skin ·
-//! R toggle the R18 filter · S save · L load · Esc quit.
+//! Input: ←/→ or A/D move · ↑/W/Space jump (S/↓ crouch,
+//! drop-through with jump) · Shift dash · J attack · K cycle
+//! weapon family · H pod heal · L OverSkill · E extract /
+//! interact / rest / shop · Enter start / advance dialogue /
+//! buy in shop · F cycle unlocked skin · R toggle the R18
+//! filter · T cycle locale · O settings · F5 save · F9 load ·
+//! Esc close overlay / quit.
 //!
 //! Env: SUCCUBUS_AUTOPLAY=1 (scripted playthrough driver),
 //! SUCCUBUS_BEAT_FILE (current beat written here on change),
 //! SUCCUBUS_SETTINGS_JSON (the seat's recovered
 //! setting-values.json; when set, dialogue shows the recovered
 //! text from the seat at runtime — no verbatim text is carried
-//! in the build), SUCCUBUS_SAVE_DIR, SUCCUBUS_AUDIO_DIR
+//! in the build), SUCCUBUS_TEXT_DIR (the seat's text dir; its
+//! r5/keyed-tables.json carries every dialogue line and UI
+//! string in all 13 recovered locales for in-game switching),
+//! SUCCUBUS_SAVE_DIR (also holds the settings file),
+//! SUCCUBUS_AUDIO_DIR
 //! (root of the decoded bank set: <root>/PlayerBaseSound and
 //! <root>/StageBGM holding the decoded WAVs),
 //! SUCCUBUS_LOCALE,
@@ -40,6 +51,9 @@ use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
 use torogao_succubus::autoplay::{Autoplay, Beat};
 use torogao_succubus::fallback_texts;
 use torogao_succubus::game::{Cue, Game, Input, Screen};
+use torogao_succubus::spine_render::{DrawCall, SpineCache};
+use torogao_succubus::world_data;
+use torogao_succubus_core::Settings;
 use torogao_succubus_core::audio as core_audio;
 use torogao_succubus_core::values::{recovered_r18_filter, skin_conditions_met};
 use torogao_succubus_core::{DlcRegistry, WEAPON_SKINS};
@@ -96,6 +110,120 @@ fn load_seat_texts(path: &str) -> Option<SeatTexts> {
 }
 
 // ---------------------------------------------------------------------------
+// Keyed locale texts (C10): the seat's r5 keyed tables carry
+// every dialogue line, name and UI string in all 13 recovered
+// locales. Loaded at runtime from SUCCUBUS_TEXT_DIR (never
+// embedded — the same fence as the seat texts). Dialogue
+// lines join to keys by their recovered zh-TW text; a line
+// with no key falls back to the seat text.
+// ---------------------------------------------------------------------------
+
+struct KeyedTexts {
+    /// All locale ids the tables carry, sorted.
+    locales: Vec<String>,
+    /// zh-TW line text -> (locale -> text).
+    lines: std::collections::HashMap<String, std::collections::HashMap<String, String>>,
+    /// zh-TW character name -> (locale -> text).
+    names: std::collections::HashMap<String, std::collections::HashMap<String, String>>,
+    /// zh-TW character name -> its keyed-table key prefix
+    /// (the "Delilah" of "Delilah_Name"), for the standing
+    /// presentation's skeleton pick.
+    name_prefix: std::collections::HashMap<String, String>,
+}
+
+fn load_keyed_texts(dir: &str) -> Option<KeyedTexts> {
+    let raw = std::fs::read_to_string(format!("{dir}/r5/keyed-tables.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let dd = v.get("DialogData")?.as_object()?;
+    let mut locales = std::collections::BTreeSet::new();
+    let mut lines = std::collections::HashMap::new();
+    let mut names = std::collections::HashMap::new();
+    let mut name_prefix = std::collections::HashMap::new();
+    for entry in dd.values() {
+        let key = entry.get("key")?.as_str()?;
+        let Some(loc) = entry.get("locales").and_then(|l| l.as_object()) else {
+            continue;
+        };
+        let mut by_locale = std::collections::HashMap::new();
+        for (l, t) in loc {
+            locales.insert(l.clone());
+            if let Some(t) = t.as_str() {
+                by_locale.insert(l.clone(), t.to_string());
+            }
+        }
+        // The seat's recovered text is the traditional-Chinese
+        // original; its join key in the tables is zh-tw (with
+        // zh as the simplified sibling).
+        let original = by_locale
+            .get("zh-tw")
+            .or_else(|| by_locale.get("zh"))
+            .cloned()?;
+        if let Some(prefix) = key.strip_suffix("_Name") {
+            name_prefix.insert(original.clone(), prefix.to_string());
+            names.insert(original, by_locale);
+        } else {
+            lines.insert(original, by_locale);
+        }
+    }
+    Some(KeyedTexts {
+        locales: locales.into_iter().collect(),
+        lines,
+        names,
+        name_prefix,
+    })
+}
+
+impl KeyedTexts {
+    fn line(&self, original: &str, locale: &str) -> String {
+        self.lines
+            .get(original)
+            .and_then(|m| m.get(locale))
+            .cloned()
+            .unwrap_or_else(|| original.to_string())
+    }
+    fn name(&self, original: &str, locale: &str) -> String {
+        self.names
+            .get(original)
+            .and_then(|m| m.get(locale))
+            .cloned()
+            .unwrap_or_else(|| original.to_string())
+    }
+}
+
+/// Keyed-table name prefix -> recovered Spine skeleton for
+/// the standing presentation (C7). The prefixes are the
+/// keyed tables' own (`Delilah_Name`, `Salome_Name`, …,
+/// read from the seat's r5 tables at load); a speaker whose
+/// prefix has no skeleton presents text-only, as before.
+fn speaker_skeleton(prefix: &str) -> Option<&'static str> {
+    match prefix {
+        "Delilah" => Some("Delilah"),
+        "Salome" => Some("Salome"),
+        "John" => Some("John"),
+        "Manelle" => Some("Manelle"),
+        "Shalumi" => Some("Shalumi"),
+        "Eliza" => Some("Eliza"),
+        "OberonVII" => Some("OberonVII"),
+        "Belladonna" => Some("Belladonna"),
+        _ => None,
+    }
+}
+
+/// CG type -> recovered CG skeleton (C5).
+fn cg_skeleton(cg_type: i32) -> Option<&'static str> {
+    match cg_type {
+        1 => Some("CG01"),
+        2 => Some("CG02"),
+        3 => Some("CG03"),
+        4 => Some("CG_04"),
+        5 => Some("CG_05"),
+        6 => Some("CG_06"),
+        7 => Some("CG_07"),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Framebuffer drawing
 // ---------------------------------------------------------------------------
 
@@ -123,6 +251,31 @@ impl Fb {
                 self.px(xx, yy, c);
             }
         }
+    }
+    /// BlitTarget read (C7 renderer): out-of-range reads
+    /// return black; writes clip in write_px.
+    fn read_px(&self, x: i32, y: i32) -> (u8, u8, u8) {
+        if x < 0 || y < 0 || x >= W as i32 || y >= H as i32 {
+            return (0, 0, 0);
+        }
+        let v = self.buf[y as usize * W as usize + x as usize];
+        (
+            ((v >> 16) & 0xff) as u8,
+            ((v >> 8) & 0xff) as u8,
+            (v & 0xff) as u8,
+        )
+    }
+    fn write_px(&mut self, x: i32, y: i32, r: u8, g: u8, b: u8) {
+        self.px(x, y, ((r as u32) << 16) | ((g as u32) << 8) | b as u32);
+    }
+}
+
+impl torogao_succubus::spine_render::BlitTarget for Fb {
+    fn read_px(&self, x: i32, y: i32) -> (u8, u8, u8) {
+        Fb::read_px(self, x, y)
+    }
+    fn write_px(&mut self, x: i32, y: i32, r: u8, g: u8, b: u8) {
+        Fb::write_px(self, x, y, r, g, b)
     }
 }
 
@@ -229,12 +382,19 @@ enum AudioCmd {
     Bgm(Option<std::sync::Arc<SampleBuf>>),
     Se(std::sync::Arc<SampleBuf>),
     Voice(std::sync::Arc<SampleBuf>),
+    /// Mixer snapshot (C6): "GameSex" ducks the BGM under the
+    /// extract scene; "Base" restores it.
+    Snapshot(&'static str),
+    /// Bus gains [bgm, se, voice] from the settings volumes.
+    Gains([f32; 3]),
 }
 
 struct Mixer {
     bgm: Option<(std::sync::Arc<SampleBuf>, f64)>,
     voice: Option<(std::sync::Arc<SampleBuf>, f64)>,
     ses: Vec<(std::sync::Arc<SampleBuf>, f64)>,
+    bgm_duck: f32,
+    gains: [f32; 3],
 }
 
 impl Mixer {
@@ -275,6 +435,12 @@ impl Mixer {
                     // replaces the one sounding.
                     self.voice = Some((src, 0.0));
                 }
+                AudioCmd::Snapshot(name) => {
+                    self.bgm_duck = if name == "GameSex" { 0.25 } else { 1.0 };
+                }
+                AudioCmd::Gains(g) => {
+                    self.gains = g;
+                }
             }
         }
         let frames = out.len() / channels as usize;
@@ -282,24 +448,37 @@ impl Mixer {
             let mut mix = [0.0f32; 2];
             if let Some((src, phase)) = &mut self.bgm {
                 let ratio = src.rate as f64 / rate as f64;
-                if !Self::pull(src, phase, ratio, &mut mix) {
+                let mut b = [0.0f32; 2];
+                if !Self::pull(src, phase, ratio, &mut b) {
                     *phase = 0.0;
-                    Self::pull(src, phase, ratio, &mut mix);
+                    Self::pull(src, phase, ratio, &mut b);
                 }
+                let g = self.gains[0] * self.bgm_duck;
+                mix[0] += b[0] * g;
+                mix[1] += b[1] * g;
             }
             let mut voice_done = false;
             if let Some((src, phase)) = &mut self.voice {
                 let ratio = src.rate as f64 / rate as f64;
-                if !Self::pull(src, phase, ratio, &mut mix) {
+                let mut v = [0.0f32; 2];
+                if !Self::pull(src, phase, ratio, &mut v) {
                     voice_done = true;
+                } else {
+                    mix[0] += v[0] * self.gains[2];
+                    mix[1] += v[1] * self.gains[2];
                 }
             }
             if voice_done {
                 self.voice = None;
             }
+            let se_gain = self.gains[1];
             self.ses.retain_mut(|(src, phase)| {
                 let ratio = src.rate as f64 / rate as f64;
-                Self::pull(src, phase, ratio, &mut mix)
+                let mut v = [0.0f32; 2];
+                let alive = Self::pull(src, phase, ratio, &mut v);
+                mix[0] += v[0] * se_gain;
+                mix[1] += v[1] * se_gain;
+                alive
             });
             for c in 0..channels as usize {
                 let v = if channels == 1 {
@@ -355,6 +534,8 @@ impl AudioEngine {
                             bgm: None,
                             voice: None,
                             ses: Vec::new(),
+                            bgm_duck: 1.0,
+                            gains: [1.0, 1.0, 1.0],
                         }))
                     };
                     let built = match format {
@@ -479,8 +660,16 @@ impl AudioEngine {
     }
 
     /// Drain the sim's cue outbox: log every cue (the play
-    /// gate's session evidence) and sound it.
-    fn drain(&mut self, cues: &mut Vec<Cue>) {
+    /// gate's session evidence) and sound it. Settings ride
+    /// along: bus volumes become mixer gains, the dialogue
+    /// voice mute suppresses Voice cues (the recovered
+    /// DialogVoiceMute preference), snapshots steer the duck.
+    fn drain(&mut self, cues: &mut Vec<Cue>, settings: &Settings) {
+        self.push(AudioCmd::Gains([
+            settings.volumes[0] as f32 / 100.0,
+            settings.volumes[1] as f32 / 100.0,
+            settings.volumes[2] as f32 / 100.0,
+        ]));
         for cue in cues.drain(..) {
             match cue {
                 Cue::Bgm(name) => {
@@ -499,9 +688,15 @@ impl AudioEngine {
                 }
                 Cue::Voice(name) => {
                     println!("AUDIO voice {name}");
-                    if let Some(src) = self.load(name) {
-                        self.push(AudioCmd::Voice(src));
+                    if !settings.dialog_voice_mute {
+                        if let Some(src) = self.load(name) {
+                            self.push(AudioCmd::Voice(src));
+                        }
                     }
+                }
+                Cue::Snapshot(name) => {
+                    println!("AUDIO snapshot {name}");
+                    self.push(AudioCmd::Snapshot(name));
                 }
             }
         }
@@ -564,6 +759,8 @@ struct App {
     autoplay: Option<Autoplay>,
     audio: AudioEngine,
     seat: Option<SeatTexts>,
+    keyed: Option<KeyedTexts>,
+    spine: SpineCache,
     r18_on: bool,
     locale: String,
     beat_file: Option<PathBuf>,
@@ -572,6 +769,42 @@ struct App {
     last_tick: Instant,
     frame: u64,
     dlc_unlocked: Vec<String>,
+    anim_t: f32,
+    settings_open: bool,
+    settings_sel: usize,
+    shop_sel: usize,
+    prev_attack: bool,
+    settings_path: Option<PathBuf>,
+    settings_dirty: bool,
+}
+
+impl App {
+    /// Dialogue display texts for a group: seat texts when
+    /// loaded (translated into the current locale through the
+    /// keyed tables when those are loaded), estate fallback
+    /// otherwise.
+    fn texts_for(&self, g: usize) -> Vec<String> {
+        let base = match self.seat.as_ref().and_then(|s| s.groups.get(g).cloned()) {
+            Some(t) => t,
+            None => fallback_texts(g),
+        };
+        match &self.keyed {
+            Some(k) => base.iter().map(|l| k.line(l, &self.locale)).collect(),
+            None => base,
+        }
+    }
+
+    /// Persist the settings (estate text analogue) into the
+    /// save dir, on change.
+    fn persist_settings(&mut self) {
+        if let Some(path) = &self.settings_path {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, self.game.settings.canonical());
+        }
+        self.settings_dirty = false;
+    }
 }
 
 impl App {
@@ -626,15 +859,14 @@ impl App {
                 let hint = self.audio.hint();
                 let hw = text.width(24.0, hint);
                 text.draw(fb, (W as i32 - hw) / 2, 430, 24.0, rgb(170, 160, 200), hint);
-                // Act 2: the presented build states its own
-                // goal and controls — a player (or a Seahawk
-                // operator) can read how the prologue is
-                // cleared from the title screen alone.
-                let goal = "Extract every enemy to clear the prologue — the Elite threshold opens its dialogue";
+                // The presented build states its own goal and
+                // controls — a player (or a Seahawk operator)
+                // can read how the campaign is cleared from
+                // the title screen alone.
+                let goal = "Walk the story markers through all five chapters — charm or down enemies, E extracts them";
                 let gw = text.width(24.0, goal);
                 text.draw(fb, (W as i32 - gw) / 2, 470, 24.0, rgb(170, 160, 200), goal);
-                let keys =
-                    "Arrows/WASD move · Space jump · J attack · E extract · Enter start/advance";
+                let keys = "Arrows/WASD move · Space jump · J attack · H heal · L skill · E interact · O settings · Enter start";
                 let kw = text.width(24.0, keys);
                 text.draw(fb, (W as i32 - kw) / 2, 505, 24.0, rgb(170, 160, 200), keys);
             }
@@ -647,14 +879,25 @@ impl App {
                 // ending it is; the autoplay route — Done by
                 // fiat after its save/reload beat, prologue
                 // flag unset — keeps its exact prior wording.
-                let t = if g.state.prologue_cleared {
+                let t = if g.state.chapter_cleared >= 4 {
+                    "STORY CLEAR"
+                } else if g.state.prologue_cleared {
                     "PROLOGUE CLEAR"
                 } else {
                     "PLAYTHROUGH COMPLETE"
                 };
                 let tw = text.width(52.0, t);
                 text.draw(fb, (W as i32 - tw) / 2, 240, 52.0, rgb(190, 255, 210), t);
-                let s = if g.state.prologue_cleared {
+                let s = if g.state.chapter_cleared >= 4 {
+                    format!(
+                        "extracts {} · achievements {} · chapters {} · soul marks {}+{}",
+                        g.state.total_extracts,
+                        g.state.achievements.len(),
+                        g.state.chapter_cleared,
+                        g.state.soul_marks,
+                        g.state.soul_marks_side_b
+                    )
+                } else if g.state.prologue_cleared {
                     format!(
                         "extracts {} · achievements {} · prologue cleared",
                         g.state.total_extracts,
@@ -678,20 +921,155 @@ impl App {
         if screen == Screen::Dialogue {
             self.render_dialogue();
         }
+        if self.game.shop_open {
+            self.render_shop();
+        }
+        if self.settings_open {
+            self.render_settings();
+        }
+    }
+
+    fn render_shop(&mut self) {
+        let text = &self.text;
+        let fb = &mut self.fb;
+        fb.rect(340, 120, 600, 430, rgb(16, 12, 26));
+        fb.rect(340, 120, 600, 3, rgb(200, 160, 220));
+        text.draw(
+            fb,
+            370,
+            165,
+            30.0,
+            rgb(255, 210, 240),
+            "THE WITCH'S EXCHANGE",
+        );
+        text.draw(
+            fb,
+            370,
+            200,
+            20.0,
+            rgb(190, 180, 210),
+            &format!(
+                "EXP {} \u{b7} \u{2191}/\u{2193} select \u{b7} ENTER buy \u{b7} ESC close",
+                self.game.state.exp
+            ),
+        );
+        let tracks = [
+            torogao_succubus_core::UpgradeTrack::Heart,
+            torogao_succubus_core::UpgradeTrack::Power,
+            torogao_succubus_core::UpgradeTrack::Healing,
+            torogao_succubus_core::UpgradeTrack::Boost,
+        ];
+        let names = [
+            "Heart Crystal (+20 MaxHP)",
+            "Power Crystal (+1 ATK)",
+            "Heal Crystal (+1 Heal MP)",
+            "Amplify Crystal (sigil aspect)",
+        ];
+        for (i, (track, name)) in tracks.iter().zip(names.iter()).enumerate() {
+            let y = 250 + i as i32 * 52;
+            let count = self.game.state.upgrade_count(*track);
+            let max = track.max_count();
+            let price = torogao_succubus::game::shop_price(*track);
+            let sel = self.shop_sel == i;
+            if sel {
+                fb.rect(360, y - 26, 560, 40, rgb(46, 34, 66));
+            }
+            let line = format!("{name}  {count}/{max}  \u{b7}  {price} EXP");
+            text.draw(
+                fb,
+                380,
+                y,
+                24.0,
+                if sel {
+                    rgb(255, 240, 200)
+                } else {
+                    rgb(220, 215, 235)
+                },
+                &line,
+            );
+        }
+        let y = 250 + 4 * 52;
+        let sel = self.shop_sel == 4;
+        if sel {
+            fb.rect(360, y - 26, 560, 40, rgb(46, 34, 66));
+        }
+        let line = format!(
+            "Process Amplify \u{2192} Side-B soul mark  \u{b7}  {} EXP + 1 crystal \u{b7}  Side-B {}",
+            torogao_succubus::game::AMPLIFY_PROCESS_EXP,
+            self.game.state.soul_marks_side_b
+        );
+        text.draw(
+            fb,
+            380,
+            y,
+            24.0,
+            if sel {
+                rgb(255, 240, 200)
+            } else {
+                rgb(220, 215, 235)
+            },
+            &line,
+        );
+    }
+
+    fn render_settings(&mut self) {
+        let rows = settings_rows(&self.game.settings);
+        let text = &self.text;
+        let fb = &mut self.fb;
+        fb.rect(340, 60, 600, 600, rgb(14, 12, 24));
+        fb.rect(340, 60, 600, 3, rgb(200, 160, 220));
+        text.draw(fb, 370, 105, 30.0, rgb(255, 210, 240), "SETTINGS");
+        text.draw(
+            fb,
+            370,
+            138,
+            19.0,
+            rgb(190, 180, 210),
+            "\u{2191}/\u{2193} select \u{b7} \u{2190}/\u{2192} adjust \u{b7} ESC close",
+        );
+        for (i, (label, value)) in rows.iter().enumerate() {
+            let y = 180 + i as i32 * 27;
+            let sel = self.settings_sel == i;
+            if sel {
+                fb.rect(360, y - 20, 560, 25, rgb(46, 34, 66));
+            }
+            text.draw(
+                fb,
+                380,
+                y,
+                21.0,
+                if sel {
+                    rgb(255, 240, 200)
+                } else {
+                    rgb(220, 215, 235)
+                },
+                label,
+            );
+            let vw = text.width(21.0, value);
+            text.draw(
+                fb,
+                920 - vw,
+                y,
+                21.0,
+                if sel {
+                    rgb(255, 240, 200)
+                } else {
+                    rgb(200, 195, 220)
+                },
+                value,
+            );
+        }
     }
 
     fn render_stage(&mut self) {
         let g = &self.game;
-        // Take an owned snapshot of the few fields the HUD
-        // needs so the text draws can borrow self freely.
-        let (area_name, area_idx, total, nach, weapon, skin_id, hp) = (
+        let (area_name, area_idx, total, nach, weapon, skin_id) = (
             g.area_name(),
             g.area_index(),
             g.state.total_extracts,
             g.state.achievements.len(),
             g.weapon,
             g.skin_id,
-            g.hp,
         );
         let cam = (g.player_x - 400.0).clamp(0.0, Game::world_width() - W as f32);
         let text = &self.text;
@@ -714,10 +1092,95 @@ impl App {
             fb.rect(x, 600, 2, 120, rgb(52, 46, 66));
         }
         fb.rect(0, 598, W as i32, 3, rgb(120, 104, 150));
-        // Enemies.
+        // Platforms (C3 world data).
+        for p in &g.platforms {
+            let sx = (p.x - cam) as i32;
+            if sx + (p.w as i32) < 0 || sx > W as i32 {
+                continue;
+            }
+            fb.rect(sx, p.y as i32, p.w as i32, 12, rgb(84, 70, 104));
+            fb.rect(sx, p.y as i32, p.w as i32, 3, rgb(150, 130, 180));
+        }
+        // Photo Spot (save point) + Witch point markers.
+        let spot = world_data::photo_spot_x(area_idx);
+        let ssx = (spot - cam) as i32;
+        if ssx > -40 && ssx < W as i32 + 40 {
+            fb.rect(ssx - 14, 540, 28, 40, rgb(200, 190, 120));
+            fb.rect(ssx - 8, 548, 16, 12, rgb(60, 60, 80));
+            text.draw(fb, ssx - 22, 610, 16.0, rgb(230, 220, 160), "PHOTO");
+        }
+        if area_idx == 5 {
+            let wx = (world_data::witch_x() - cam) as i32;
+            if wx > -40 && wx < W as i32 + 40 {
+                fb.rect(wx - 14, 536, 28, 44, rgb(120, 60, 160));
+                text.draw(fb, wx - 20, 610, 16.0, rgb(230, 190, 255), "WITCH");
+            }
+        }
+        // Rainbow Gate + burnable thicket.
+        for gate in &g.gates {
+            let sx = (gate.x - cam) as i32;
+            if sx < -20 || sx > W as i32 + 20 {
+                continue;
+            }
+            let stripes = [
+                rgb(230, 80, 80),
+                rgb(240, 160, 60),
+                rgb(240, 230, 90),
+                rgb(90, 200, 90),
+                rgb(80, 140, 240),
+                rgb(160, 90, 220),
+            ];
+            for (i, c) in stripes.iter().enumerate() {
+                fb.rect(sx - 9 + i as i32 * 3, 380, 3, 220, *c);
+            }
+        }
+        for b in &g.burnables {
+            if b.hp <= 0 {
+                continue;
+            }
+            let sx = (b.x - cam) as i32;
+            if sx < -40 || sx > W as i32 + 40 {
+                continue;
+            }
+            fb.rect(sx - 16, 500, 32, 100, rgb(70, 90, 40));
+            fb.rect(sx - 10, 470, 20, 40, rgb(90, 120, 55));
+        }
+        // Item pickups.
+        for pk in &g.pickups {
+            if pk.taken {
+                continue;
+            }
+            let sx = (pk.x - cam) as i32;
+            if sx < -30 || sx > W as i32 + 30 {
+                continue;
+            }
+            let bob = ((self.frame / 20) % 2) as i32 * 3;
+            fb.rect(sx - 9, 556 + bob, 18, 18, rgb(250, 220, 120));
+            fb.rect(sx - 9, 556 + bob, 18, 3, rgb(255, 250, 210));
+            let initial = pk.item.chars().next().unwrap_or('?').to_string();
+            text.draw(fb, sx - 5, 571 + bob, 15.0, rgb(90, 60, 10), &initial);
+        }
+        // Side dialogue points.
+        for sp in &g.side_points {
+            if sp.next >= sp.titles.len() {
+                continue;
+            }
+            let sx = (sp.x - cam) as i32;
+            if sx < -30 || sx > W as i32 + 30 {
+                continue;
+            }
+            fb.rect(sx - 10, 548, 20, 32, rgb(150, 140, 170));
+            text.draw(fb, sx - 6, 540, 20.0, rgb(255, 240, 200), "!");
+        }
+        // Enemies (estate class figures: the recovered enemy
+        // form is AnimationClip/Sprite census data, not Spine —
+        // C7's named boundary).
         for e in &g.enemies {
             let sx = (e.x - cam) as i32;
             if sx < -60 || sx > W as i32 + 60 {
+                continue;
+            }
+            if e.state == torogao_succubus::game::EnemyState::Extracted {
                 continue;
             }
             let col = match e.class {
@@ -728,9 +1191,6 @@ impl App {
                 torogao_succubus_core::EnemyClass::Elite => rgb(220, 170, 60),
                 torogao_succubus_core::EnemyClass::Demon => rgb(200, 70, 90),
             };
-            if e.state == torogao_succubus::game::EnemyState::Extracted {
-                continue;
-            }
             draw_figure(
                 fb,
                 sx,
@@ -738,84 +1198,321 @@ impl App {
                 col,
                 e.state != torogao_succubus::game::EnemyState::Active,
             );
-            if e.state == torogao_succubus::game::EnemyState::Charmed {
-                text.draw(fb, sx - 6, 492, 26.0, rgb(255, 120, 180), "♥");
+            if e.is_boss {
+                text.draw(fb, sx - 8, 470, 24.0, rgb(255, 90, 90), "BOSS");
             }
-            // HP bar.
-            let wpx = ((e.hp.max(0) as f32 / 24.0) * 44.0).min(44.0) as i32;
+            if e.state == torogao_succubus::game::EnemyState::Charmed {
+                text.draw(fb, sx - 6, 492, 26.0, rgb(255, 120, 180), "\u{2665}");
+            }
+            // HP bar (fraction of spawn HP).
+            let frac = (e.hp.max(0) as f32 / e.spawn_hp.max(1) as f32).clamp(0.0, 1.0);
             fb.rect(sx - 22, 516, 44, 5, rgb(60, 20, 20));
-            fb.rect(sx - 22, 516, wpx, 5, rgb(230, 80, 80));
+            fb.rect(sx - 22, 516, (44.0 * frac) as i32, 5, rgb(230, 80, 80));
         }
         // Projectiles.
         for p in &g.projectiles {
             let sx = (p.0 - cam) as i32;
-            fb.rect(sx - 4, p.1 as i32 - 4, 8, 8, rgb(255, 230, 140));
+            let big = p.4 > 0;
+            let sz = if big { 14 } else { 8 };
+            fb.rect(sx - sz / 2, p.1 as i32 - sz / 2, sz, sz, rgb(255, 230, 140));
         }
-        // Player (estate pixel figure: violet dress, horns,
-        // walk-cycle leg offset).
+        // Player: the recovered Delilah_Main Spine figure
+        // (C7). Its recovered animation set is idle-class
+        // (Idle / wing states) — locomotion is positional, as
+        // the sim drives it. Fallback: the estate figure.
         let px = (g.player_x - cam) as i32;
         let py = g.player_y as i32;
-        let leg = if g.vx != 0.0 {
-            ((self.frame / 8) % 2) as i32 * 4 - 2
+        let anim = if g.dash_ticks > 0 {
+            "Wings_Show"
+        } else if g.state.has_item("WindSpiritAmulet") {
+            "Idel_Wings"
         } else {
-            0
+            "Idle"
         };
-        draw_player(fb, px, py, leg);
+        let blink = g.iframes > 0 && (self.frame / 3) % 2 == 0;
+        let mut drawn = false;
+        if !blink {
+            drawn = self.spine.draw(
+                fb,
+                &DrawCall {
+                    skeleton: "Delilah_Main",
+                    anim,
+                    t: self.anim_t,
+                    center_x: px,
+                    feet_y: py,
+                    height_px: 118,
+                    flip: g.facing < 0.0,
+                },
+            );
+        }
+        if !drawn && !blink {
+            let leg = if g.vx != 0.0 {
+                ((self.frame / 8) % 2) as i32 * 4 - 2
+            } else {
+                0
+            };
+            draw_player(fb, px, py, leg);
+        }
+        // Damage floaters (the recovered DamageNumbers
+        // preference gates them).
+        if g.settings.damage_numbers {
+            for f in &g.floaters {
+                let sx = (f.x - cam) as i32;
+                let rise = 40 - f.ticks as i32;
+                text.draw(
+                    fb,
+                    sx - 10,
+                    f.y as i32 - rise,
+                    22.0,
+                    rgb(255, 240, 180),
+                    &f.text,
+                );
+            }
+        }
+        // Extract scene overlay (C6): the recovered
+        // John_Hentai figure centre stage while the scene runs.
+        if g.extract_scene.is_some() {
+            fb.rect(0, 54, W as i32, H as i32 - 54, rgb(10, 6, 16));
+            self.spine.draw(
+                fb,
+                &DrawCall {
+                    skeleton: "John_Hentai",
+                    anim: "Idle",
+                    t: self.anim_t,
+                    center_x: W as i32 / 2,
+                    feet_y: 560,
+                    height_px: 380,
+                    flip: false,
+                },
+            );
+            text.draw(fb, 40, 110, 26.0, rgb(255, 180, 220), "EXTRACT");
+        }
         // HUD.
         fb.rect(0, 0, W as i32, 54, rgb(12, 10, 20));
+        let chapter = torogao_succubus::game::CHAPTERS[g.chapter].name;
         let hud = format!(
-            "{} · HP {} · {} · skin {} · extracts {} · achievements {} · R18 {}",
+            "{} · {} · {} · skin {} · extracts {} · ach {} · EXP {} · marks {}/{} · R18 {}",
             area_name,
-            hp,
+            chapter,
             weapon.name(),
             WEAPON_SKINS[skin_id as usize].replace("Player_AttackPod_", ""),
             total,
             nach,
+            g.state.exp,
+            g.state.soul_marks,
+            g.state.soul_marks_side_b,
             if self.r18_on { "ON" } else { "off" }
         );
-        text.draw(fb, 18, 38, 26.0, rgb(240, 235, 255), &hud);
+        text.draw(fb, 18, 36, 24.0, rgb(240, 235, 255), &hud);
+        // Bars: HP / SP / CP + MP pips.
+        let max_hp = g.max_hp().max(1) as f32;
+        fb.rect(18, 60, 220, 12, rgb(50, 16, 16));
+        fb.rect(
+            18,
+            60,
+            (220.0 * g.hp as f32 / max_hp) as i32,
+            12,
+            rgb(230, 70, 90),
+        );
+        text.draw(
+            fb,
+            244,
+            72,
+            18.0,
+            rgb(255, 220, 220),
+            &format!("HP {}/{}", g.hp, g.max_hp()),
+        );
+        fb.rect(18, 78, 160, 9, rgb(16, 30, 50));
+        fb.rect(
+            18,
+            78,
+            (160.0 * g.sp as f32 / 100.0) as i32,
+            9,
+            rgb(90, 160, 250),
+        );
+        text.draw(
+            fb,
+            184,
+            88,
+            16.0,
+            rgb(200, 225, 255),
+            &format!("SP {}", g.sp),
+        );
+        fb.rect(18, 92, 160, 9, rgb(40, 30, 10));
+        fb.rect(18, 92, (160.0 * g.cp) as i32, 9, rgb(250, 200, 80));
+        text.draw(fb, 184, 102, 16.0, rgb(255, 235, 190), "CP");
+        for i in 0..g.max_mp() {
+            let filled = i < g.mp;
+            fb.rect(
+                300 + i as i32 * 16,
+                60,
+                12,
+                12,
+                if filled {
+                    rgb(120, 230, 160)
+                } else {
+                    rgb(40, 60, 45)
+                },
+            );
+        }
+        text.draw(fb, 300, 88, 16.0, rgb(200, 255, 215), "MP (H: heal)");
+        // Boss bar.
+        if let Some(b) = g.boss_enemy() {
+            let frac = (b.hp.max(0) as f32 / b.spawn_hp.max(1) as f32).clamp(0.0, 1.0);
+            fb.rect(W as i32 - 418, 60, 400, 14, rgb(50, 10, 10));
+            fb.rect(
+                W as i32 - 418,
+                60,
+                (400.0 * frac) as i32,
+                14,
+                rgb(240, 60, 60),
+            );
+            text.draw(fb, W as i32 - 418, 92, 18.0, rgb(255, 200, 200), "BOSS");
+        }
         let _ = area_name;
     }
 
     fn render_dialogue(&mut self) {
-        let seat_names = self.seat.as_ref().map(|s| &s.names);
-        let r18_on = self.r18_on;
-        let locale = self.locale.clone();
-        let text = &self.text;
-        let Some(d) = &self.game.dialogue else {
-            return;
-        };
-        let wire = d.wire();
-        let (speaker_label, emote_label) = match wire {
-            Some(w) => {
+        // Extract owned display values first: the Spine work
+        // below needs &mut self while the dialogue borrows
+        // the game.
+        let (
+            speaker_label,
+            emote_label,
+            emote_name,
+            cg_type,
+            cg_action,
+            cg_next,
+            raw,
+            speaker_prefix,
+        ) = {
+            let Some(d) = &self.game.dialogue else {
+                return;
+            };
+            let wire = d.wire();
+            let (mut label, mut emote) = (String::new(), "Null");
+            let mut prefix = None;
+            if let Some(w) = wire {
                 let sp = w.speakers[0];
-                let name = seat_names
-                    .and_then(|n| n.get(&sp).cloned())
+                let raw_name = self
+                    .seat
+                    .as_ref()
+                    .and_then(|st| st.names.get(&sp).cloned())
                     .unwrap_or_else(|| format!("CHAR#{sp}"));
-                let emote = torogao_succubus_core::CHARACTER_ACTIONS
+                label = match &self.keyed {
+                    Some(k) => {
+                        prefix = k.name_prefix.get(&raw_name).cloned();
+                        k.name(&raw_name, &self.locale)
+                    }
+                    None => raw_name,
+                };
+                emote = torogao_succubus_core::CHARACTER_ACTIONS
                     .get(w.emote0 as usize)
                     .copied()
                     .unwrap_or("Null");
-                (name, emote.to_string())
             }
-            None => ("".to_string(), "".to_string()),
+            (
+                label,
+                emote.to_string(),
+                emote,
+                d.cg_type(),
+                wire.map(|w| w.cg_action).unwrap_or(0),
+                wire.map(|w| w.cg_next_action).unwrap_or(0),
+                d.text().to_string(),
+                prefix,
+            )
         };
-        let raw = d.text().to_string();
-        let shown = if r18_on {
-            recovered_r18_filter(true).apply(&raw, &locale)
+        let text = &self.text;
+        if cg_type != 0 {
+            // CG presentation (C5): the group's recovered CG
+            // skeleton fills the stage, playing the line's
+            // Action animation (CGDialogController semantics:
+            // the action plays, then the queued next loops).
+            if let Some(skel) = cg_skeleton(cg_type) {
+                if self.game.settings.mask {
+                    // The recovered Mask preference: the CG
+                    // stage renders behind the mask block (the
+                    // build's analogue of the mosaic mask).
+                    self.fb.rect(240, 60, W as i32 - 480, 500, rgb(24, 20, 30));
+                    text.draw(&mut self.fb, 560, 320, 28.0, rgb(160, 150, 180), "MASK");
+                } else {
+                    let anim = format!("Action_{cg_action:02}");
+                    let t = self.anim_t;
+                    let drawn = self.spine.draw(
+                        &mut self.fb,
+                        &DrawCall {
+                            skeleton: skel,
+                            anim: &anim,
+                            t,
+                            center_x: W as i32 / 2,
+                            feet_y: 620,
+                            height_px: 640,
+                            flip: false,
+                        },
+                    );
+                    if !drawn && cg_next != cg_action {
+                        self.spine.draw(
+                            &mut self.fb,
+                            &DrawCall {
+                                skeleton: skel,
+                                anim: &format!("Action_{cg_next:02}"),
+                                t,
+                                center_x: W as i32 / 2,
+                                feet_y: 620,
+                                height_px: 640,
+                                flip: false,
+                            },
+                        );
+                    }
+                }
+            }
+        } else if let Some(skel) = speaker_prefix.as_deref().and_then(speaker_skeleton) {
+            // Standing character (C7): the current speaker's
+            // recovered skeleton in the line's expression pose
+            // (the CHARACTER_ACTION_TYPE animations are the
+            // skeletons' own pose clips).
+            let anim = if self.spine.has_anim(skel, emote_name) {
+                emote_name
+            } else if self.spine.has_anim(skel, "Normal") {
+                "Normal"
+            } else {
+                "Idle"
+            };
+            self.spine.draw(
+                &mut self.fb,
+                &DrawCall {
+                    skeleton: skel,
+                    anim,
+                    t: self.anim_t,
+                    center_x: W as i32 - 190,
+                    feet_y: 500,
+                    height_px: 470,
+                    flip: false,
+                },
+            );
+        }
+        let shown = if self.r18_on {
+            recovered_r18_filter(true).apply(&raw, &self.locale)
         } else {
             raw
         };
         let fb = &mut self.fb;
         fb.rect(40, 500, W as i32 - 80, 180, rgb(14, 12, 24));
         fb.rect(40, 500, W as i32 - 80, 3, rgb(200, 160, 220));
-        let head = format!("{speaker_label} · {emote_label}");
+        let head = format!("{speaker_label} \u{b7} {emote_label}");
         text.draw(fb, 64, 540, 26.0, rgb(255, 200, 230), &head);
         let lines = wrap(text, &shown, 30.0, W as i32 - 140, 3);
         for (i, line) in lines.iter().enumerate() {
             text.draw(fb, 64, 586 + i as i32 * 38, 30.0, rgb(245, 242, 255), line);
         }
-        text.draw(fb, W as i32 - 220, 664, 20.0, rgb(160, 150, 190), "ENTER ▸");
+        text.draw(
+            fb,
+            W as i32 - 220,
+            664,
+            20.0,
+            rgb(160, 150, 190),
+            "ENTER \u{25b8}",
+        );
     }
 }
 
@@ -836,6 +1533,70 @@ fn draw_player(fb: &mut Fb, x: i32, ground: i32, leg: i32) {
     fb.rect(x - 16, ground - 96, 28, 8, rgb(60, 30, 80)); // hair
     fb.rect(x - 10 + leg, ground - 22, 7, 22, rgb(70, 40, 90)); // leg A
     fb.rect(x + 3 - leg, ground - 22, 7, 22, rgb(70, 40, 90)); // leg B
+}
+
+/// The settings screen's rows (C10): label + current value,
+/// in the order `adjust_setting` addresses them.
+fn settings_rows(st: &Settings) -> Vec<(&'static str, String)> {
+    let on = |b: bool| if b { "ON" } else { "off" }.to_string();
+    let diff = ["Simple", "Normal", "Challenge"][st.difficulty.min(2) as usize];
+    vec![
+        ("Difficulty", diff.to_string()),
+        ("FPS target", st.fps_target.to_string()),
+        ("Volume: BGM", format!("{}%", st.volumes[0])),
+        ("Volume: SE", format!("{}%", st.volumes[1])),
+        ("Volume: Voice", format!("{}%", st.volumes[2])),
+        ("Volume: UI", format!("{}%", st.volumes[3])),
+        ("Anti-aliasing", on(st.anti_aliasing)),
+        ("Fullscreen", on(st.fullscreen)),
+        ("Borderless", on(st.borderless)),
+        ("VSync", on(st.vsync)),
+        ("Mask (CG)", on(st.mask)),
+        ("Auto-shoot", on(st.auto_shoot)),
+        ("Damage numbers", on(st.damage_numbers)),
+        ("Background effects", on(st.background_effects)),
+        ("Joystick vibration", on(st.joystick_vibration)),
+        ("R18 filter default", on(st.r18)),
+        ("Dialogue voice mute", on(st.dialog_voice_mute)),
+    ]
+}
+
+/// Adjust one settings row by `dir` (-1 / +1).
+fn adjust_setting(st: &mut Settings, row: usize, dir: i32) {
+    let cyc = |v: u32, n: u32, dir: i32| -> u32 {
+        if dir > 0 {
+            (v + 1) % n
+        } else {
+            (v + n - 1) % n
+        }
+    };
+    let vol = |v: &mut u32, dir: i32| {
+        *v = (*v as i32 + dir * 10).clamp(0, 100) as u32;
+    };
+    match row {
+        0 => st.difficulty = cyc(st.difficulty, 3, dir),
+        1 => {
+            let opts = [30, 60, 120];
+            let i = opts.iter().position(|o| *o == st.fps_target).unwrap_or(1);
+            st.fps_target = opts[cyc(i as u32, 3, dir) as usize];
+        }
+        2 => vol(&mut st.volumes[0], dir),
+        3 => vol(&mut st.volumes[1], dir),
+        4 => vol(&mut st.volumes[2], dir),
+        5 => vol(&mut st.volumes[3], dir),
+        6 => st.anti_aliasing = !st.anti_aliasing,
+        7 => st.fullscreen = !st.fullscreen,
+        8 => st.borderless = !st.borderless,
+        9 => st.vsync = !st.vsync,
+        10 => st.mask = !st.mask,
+        11 => st.auto_shoot = !st.auto_shoot,
+        12 => st.damage_numbers = !st.damage_numbers,
+        13 => st.background_effects = !st.background_effects,
+        14 => st.joystick_vibration = !st.joystick_vibration,
+        15 => st.r18 = !st.r18,
+        16 => st.dialog_voice_mute = !st.dialog_voice_mute,
+        _ => {}
+    }
 }
 
 impl ApplicationHandler for App {
@@ -864,15 +1625,80 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } => {
                 let pressed = event.state == ElementState::Pressed;
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    // Overlay routing first: settings, then shop.
+                    if self.settings_open {
+                        if pressed {
+                            match code {
+                                KeyCode::Escape | KeyCode::KeyO => {
+                                    self.settings_open = false;
+                                    if self.settings_dirty {
+                                        self.persist_settings();
+                                    }
+                                }
+                                KeyCode::ArrowUp => {
+                                    self.settings_sel = self.settings_sel.saturating_sub(1);
+                                }
+                                KeyCode::ArrowDown => {
+                                    self.settings_sel = (self.settings_sel + 1)
+                                        .min(settings_rows(&self.game.settings).len() - 1);
+                                }
+                                KeyCode::ArrowLeft => {
+                                    adjust_setting(&mut self.game.settings, self.settings_sel, -1);
+                                    self.settings_dirty = true;
+                                    self.r18_on = self.game.settings.r18;
+                                }
+                                KeyCode::ArrowRight => {
+                                    adjust_setting(&mut self.game.settings, self.settings_sel, 1);
+                                    self.settings_dirty = true;
+                                    self.r18_on = self.game.settings.r18;
+                                }
+                                _ => {}
+                            }
+                        }
+                        return;
+                    }
+                    if self.game.shop_open {
+                        if pressed {
+                            match code {
+                                KeyCode::Escape | KeyCode::KeyE => {
+                                    self.game.shop_open = false;
+                                }
+                                KeyCode::ArrowUp => {
+                                    self.shop_sel = self.shop_sel.saturating_sub(1);
+                                }
+                                KeyCode::ArrowDown => {
+                                    self.shop_sel = (self.shop_sel + 1).min(4);
+                                }
+                                KeyCode::Enter => {
+                                    let tracks = [
+                                        torogao_succubus_core::UpgradeTrack::Heart,
+                                        torogao_succubus_core::UpgradeTrack::Power,
+                                        torogao_succubus_core::UpgradeTrack::Healing,
+                                        torogao_succubus_core::UpgradeTrack::Boost,
+                                    ];
+                                    if self.shop_sel < 4 {
+                                        self.game.buy_upgrade(tracks[self.shop_sel]);
+                                    } else {
+                                        self.game.process_amplify();
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        return;
+                    }
                     match code {
                         KeyCode::ArrowLeft | KeyCode::KeyA => self.keys.left = pressed,
                         KeyCode::ArrowRight | KeyCode::KeyD => self.keys.right = pressed,
+                        KeyCode::ArrowDown | KeyCode::KeyS => self.keys.down = pressed,
                         KeyCode::ArrowUp | KeyCode::KeyW | KeyCode::Space => {
                             self.keys.jump = pressed
                         }
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => self.keys.dash = pressed,
                         KeyCode::KeyJ => self.keys.attack = pressed,
                         KeyCode::KeyE => self.keys.extract = pressed,
+                        KeyCode::KeyH => self.keys.heal = pressed,
+                        KeyCode::KeyL => self.keys.skill = pressed,
                         KeyCode::Escape if pressed => {
                             event_loop.exit();
                         }
@@ -889,17 +1715,40 @@ impl ApplicationHandler for App {
                         }
                         KeyCode::KeyK if pressed => {
                             self.game.weapon = self.game.weapon.next();
+                            self.game.cues.push(Cue::Se("SE_AttackPod_Change"));
                         }
                         KeyCode::KeyF if pressed => {
                             self.cycle_skin();
+                            self.game.cues.push(Cue::Se("SE_AttackPod_Bring"));
                         }
                         KeyCode::KeyR if pressed => {
                             self.r18_on = !self.r18_on;
+                            self.game.settings.r18 = self.r18_on;
+                            self.settings_dirty = true;
                         }
-                        KeyCode::KeyS if pressed => {
+                        KeyCode::KeyT if pressed => {
+                            // Cycle the recovered locales (C10):
+                            // dialogue text, names, and the R18
+                            // filter bucket follow the locale.
+                            if let Some(k) = &self.keyed {
+                                if !k.locales.is_empty() {
+                                    let cur = k
+                                        .locales
+                                        .iter()
+                                        .position(|l| *l == self.locale)
+                                        .unwrap_or(0);
+                                    self.locale = k.locales[(cur + 1) % k.locales.len()].clone();
+                                    println!("LOCALE {}", self.locale);
+                                }
+                            }
+                        }
+                        KeyCode::KeyO if pressed => {
+                            self.settings_open = true;
+                        }
+                        KeyCode::F5 if pressed => {
                             let _ = self.game.save(0);
                         }
-                        KeyCode::KeyL if pressed => {
+                        KeyCode::F9 if pressed => {
                             let _ = self.game.load(0);
                         }
                         _ => {}
@@ -926,6 +1775,7 @@ impl ApplicationHandler for App {
         if self.last_tick.elapsed() >= TICK {
             self.last_tick = Instant::now();
             self.frame += 1;
+            self.anim_t += torogao_succubus::game::DT;
             if let Some(mut auto) = self.autoplay.take() {
                 let seat_groups = self.seat.as_ref().map(|s| s.groups.clone());
                 let texts = move |g: usize| -> Vec<String> {
@@ -951,29 +1801,55 @@ impl ApplicationHandler for App {
                     }
                 }
                 self.autoplay = Some(auto);
-            } else {
-                // Act 2 (2026-12-24): service the sim's
-                // dialogue request exactly as autoplay does —
-                // the prologue dialogue now opens in interactive
-                // play (seat texts when loaded, estate fallback
-                // texts otherwise, the same closure autoplay is
-                // handed). Before this act nothing in the
-                // interactive path ever opened a dialogue.
+            } else if !self.settings_open {
+                // Service the sim's dialogue request exactly
+                // as autoplay does (seat texts when loaded,
+                // translated into the current locale through
+                // the keyed tables, estate fallback otherwise).
                 if let Some(g) = self.game.dialogue_request.take() {
-                    let texts = match self.seat.as_ref().and_then(|s| s.groups.get(g).cloned()) {
-                        Some(t) => t,
-                        None => fallback_texts(g),
-                    };
+                    let texts = self.texts_for(g);
                     self.game.open_dialogue(g, texts);
                 }
                 if self.game.screen == Screen::Stage {
-                    let input = self.keys;
+                    let mut input = self.keys;
+                    // Auto-shoot off: attack fires on the
+                    // press edge only (recovered preference).
+                    if !self.game.settings.auto_shoot && self.prev_attack {
+                        input.attack = false;
+                    }
+                    self.prev_attack = self.keys.attack;
                     self.game.step(input);
                 }
             }
-            self.audio.drain(&mut self.game.cues);
-            if let Some(w) = &self.window {
-                w.request_redraw();
+            // Locale fix-up: a dialogue autoplay opened with
+            // seat texts gets the locale translation applied.
+            if self.keyed.is_some() && self.game.screen == Screen::Dialogue {
+                let g = self.game.dialogue.as_ref().map(|d| d.group_index);
+                if let Some(g) = g {
+                    let translated = self.texts_for(g);
+                    if let Some(d) = &mut self.game.dialogue {
+                        if d.texts != translated {
+                            d.texts = translated;
+                        }
+                    }
+                }
+            }
+            let settings = self.game.settings.clone();
+            self.audio.drain(&mut self.game.cues, &settings);
+            if self.settings_dirty && !self.settings_open {
+                self.persist_settings();
+            }
+            // FPS target pacing: the sim is fixed-step 60 Hz;
+            // a 30 FPS target presents every other tick
+            // (higher targets present at the sim's rate).
+            let present = match settings.fps_target {
+                0..=30 => self.frame % 2 == 0,
+                _ => true,
+            };
+            if present {
+                if let Some(w) = &self.window {
+                    w.request_redraw();
+                }
             }
         }
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + TICK));
@@ -984,17 +1860,41 @@ fn main() {
     let seat = std::env::var("SUCCUBUS_SETTINGS_JSON")
         .ok()
         .and_then(|p| load_seat_texts(&p));
-    let locale = std::env::var("SUCCUBUS_LOCALE").unwrap_or_else(|_| {
-        if seat.is_some() {
-            "zh-TW".to_string()
-        } else {
-            "en".to_string()
-        }
-    });
+    let locale = std::env::var("SUCCUBUS_LOCALE")
+        .map(|l| {
+            // The keyed tables' ids are lowercase BCP-47-ish.
+            let l = l.to_lowercase();
+            if l == "zh-tw" || l == "zh-hant" {
+                "zh-tw".to_string()
+            } else {
+                l
+            }
+        })
+        .unwrap_or_else(|_| {
+            if seat.is_some() {
+                "zh-tw".to_string()
+            } else {
+                "en".to_string()
+            }
+        });
     let mut game = Game::new();
+    let mut settings_path = None;
     if let Ok(dir) = std::env::var("SUCCUBUS_SAVE_DIR") {
-        game.save_dir = Some(PathBuf::from(dir));
+        let dir = PathBuf::from(dir);
+        // Settings (C10): the estate text analogue persists
+        // beside the saves and loads at startup.
+        let sp = dir.join("settings.txt");
+        if let Ok(raw) = std::fs::read_to_string(&sp) {
+            if let Ok(st) = Settings::parse(&raw) {
+                game.settings = st;
+            }
+        }
+        settings_path = Some(sp);
+        game.save_dir = Some(dir);
     }
+    let keyed = std::env::var("SUCCUBUS_TEXT_DIR")
+        .ok()
+        .and_then(|d| load_keyed_texts(&d));
     // DLC registry: the estate demo registration. The shipped
     // key value stays in the seat (RECORD #250); the demo key
     // here is the form's shape with the holding's year digits,
@@ -1017,6 +1917,7 @@ fn main() {
         None
     };
     let audio = AudioEngine::new(std::env::var("SUCCUBUS_AUDIO_DIR").ok().map(PathBuf::from));
+    let r18_on = std::env::var("SUCCUBUS_R18").is_ok() || game.settings.r18;
     let app = App {
         window: None,
         surface: None,
@@ -1027,7 +1928,9 @@ fn main() {
         autoplay,
         audio,
         seat,
-        r18_on: std::env::var("SUCCUBUS_R18").is_ok(),
+        keyed,
+        spine: SpineCache::new(),
+        r18_on,
         locale,
         beat_file: std::env::var("SUCCUBUS_BEAT_FILE").ok().map(PathBuf::from),
         last_beat: Beat::Title,
@@ -1035,6 +1938,13 @@ fn main() {
         last_tick: Instant::now(),
         frame: 0,
         dlc_unlocked,
+        anim_t: 0.0,
+        settings_open: false,
+        settings_sel: 0,
+        shop_sel: 0,
+        prev_attack: false,
+        settings_path,
+        settings_dirty: false,
     };
     let event_loop = EventLoop::new().expect("event loop");
     let mut app = app;
