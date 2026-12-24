@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-16",
-            "generator": "gunsmith 0.11.0",
-            "sourceCommit": "dc8f4550"
+            "date": "2026-12-24",
+            "generator": "gunsmith 0.16.0",
+            "sourceCommit": "3d7d4ff7"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -62,5 +62,5 @@
       "url": "/opt/torogao/bin/torogao-model-mcp"
     }
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
