@@ -18,6 +18,11 @@ use serde_json::Value;
 use crate::document::OpError;
 use crate::material::Material;
 use crate::mesh::{Face, Mesh, MorphTarget};
+use crate::skin::{
+    AnimPath, AnimTarget, AnimValues, Animation, Channel, Interpolation, Joint, Skeleton,
+    check_channel_shape, mat_from_col_major, mat_gltf_to_crate, mat_inverse, mat_to_col_major,
+    trs_gltf_to_crate,
+};
 use crate::texture::{GlbImage, GlbSampler, TextureRef};
 
 pub const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
@@ -230,8 +235,12 @@ pub fn load_obj(text: &str) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: if saw_uv { Some(uvs) } else { None },
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     })
 }
 
@@ -291,8 +300,12 @@ fn load_stl_binary(bytes: &[u8], count: usize) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     })
 }
 
@@ -341,8 +354,12 @@ fn load_stl_ascii(text: &str) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     })
 }
 
@@ -514,6 +531,7 @@ impl GlbData<'_> {
             "VEC2" => 2,
             "VEC3" => 3,
             "VEC4" => 4,
+            "MAT4" => 16,
             other => {
                 return Err(refused(format!(
                     "GLB import refused: unsupported accessor type {other:?}"
@@ -658,15 +676,16 @@ impl GlbData<'_> {
         Ok(())
     }
 
-    /// Read a `TEXCOORD_0` accessor: `f32` VEC2 pairs, or
+    /// Read a `TEXCOORD_n` accessor: `f32` VEC2 pairs, or
     /// normalised `u8`/`u16` VEC2 pairs (glTF permits integer
-    /// texcoords only in normalised form).
-    fn texcoords(&self, idx: usize) -> Result<Vec<[f32; 2]>, OpError> {
+    /// texcoords only in normalised form). `set` names the
+    /// attribute in refusals (`TEXCOORD_0`, `TEXCOORD_1`).
+    fn texcoords(&self, idx: usize, set: &str) -> Result<Vec<[f32; 2]>, OpError> {
         let acc = self.accessor(idx)?;
         if acc.get("type").and_then(Value::as_str) != Some("VEC2") {
-            return Err(refused(
-                "GLB import refused: TEXCOORD_0 accessor is not VEC2",
-            ));
+            return Err(refused(format!(
+                "GLB import refused: {set} accessor is not VEC2"
+            )));
         }
         let comp = acc
             .get("componentType")
@@ -675,7 +694,7 @@ impl GlbData<'_> {
         let normalized = acc.get("normalized").and_then(Value::as_bool) == Some(true);
         if comp != 5126 && !normalized {
             return Err(refused(format!(
-                "GLB import refused: TEXCOORD_0 componentType {comp} is neither float nor normalised integer"
+                "GLB import refused: {set} componentType {comp} is neither float nor normalised integer"
             )));
         }
         let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -694,21 +713,214 @@ impl GlbData<'_> {
                 ],
                 _ => {
                     return Err(refused(format!(
-                        "GLB import refused: TEXCOORD_0 componentType {comp} unsupported"
+                        "GLB import refused: {set} componentType {comp} unsupported"
                     )));
                 }
             };
             if !pair.iter().all(|c| c.is_finite()) {
-                return Err(refused("GLB import refused: non-finite TEXCOORD_0 value"));
+                return Err(refused(format!(
+                    "GLB import refused: non-finite {set} value"
+                )));
             }
             out.push(pair);
         }
         Ok(out)
     }
 
+    /// Read an inverse-bind-matrix accessor: `f32` MAT4
+    /// elements, returned as column-major `f64` arrays in the
+    /// file's own (glTF) space — the caller conjugates them
+    /// into crate space.
+    fn mat4s(&self, idx: usize) -> Result<Vec<[f64; 16]>, OpError> {
+        let acc = self.accessor(idx)?;
+        if acc.get("componentType").and_then(Value::as_u64) != Some(5126)
+            || acc.get("type").and_then(Value::as_str) != Some("MAT4")
+        {
+            return Err(refused(
+                "GLB import refused: inverseBindMatrices accessor is not float MAT4",
+            ));
+        }
+        if acc.get("sparse").is_some() {
+            return Err(refused(
+                "GLB import refused: sparse inverseBindMatrices are not supported",
+            ));
+        }
+        let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let e = self.element(acc, i)?;
+            let mut m = [0.0f64; 16];
+            for (k, slot) in m.iter_mut().enumerate() {
+                *slot = f64::from(f32::from_le_bytes([
+                    e[k * 4],
+                    e[k * 4 + 1],
+                    e[k * 4 + 2],
+                    e[k * 4 + 3],
+                ]));
+            }
+            out.push(m);
+        }
+        Ok(out)
+    }
+
+    /// Read a `JOINTS_0` accessor: `u8` or `u16` VEC4 rows,
+    /// widened to `u16`.
+    fn joints_attr(&self, idx: usize) -> Result<Vec<[u16; 4]>, OpError> {
+        let acc = self.accessor(idx)?;
+        if acc.get("type").and_then(Value::as_str) != Some("VEC4") {
+            return Err(refused(
+                "GLB import refused: JOINTS_0 accessor is not VEC4",
+            ));
+        }
+        let comp = acc
+            .get("componentType")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        if comp != 5121 && comp != 5123 {
+            return Err(refused(format!(
+                "GLB import refused: JOINTS_0 componentType {comp} is not unsigned byte/short"
+            )));
+        }
+        let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let e = self.element(acc, i)?;
+            let row: [u16; 4] = match comp {
+                5121 => [
+                    u16::from(e[0]),
+                    u16::from(e[1]),
+                    u16::from(e[2]),
+                    u16::from(e[3]),
+                ],
+                _ => [
+                    u16::from_le_bytes([e[0], e[1]]),
+                    u16::from_le_bytes([e[2], e[3]]),
+                    u16::from_le_bytes([e[4], e[5]]),
+                    u16::from_le_bytes([e[6], e[7]]),
+                ],
+            };
+            out.push(row);
+        }
+        Ok(out)
+    }
+
+    /// Read a `WEIGHTS_0` accessor: `f32` VEC4 rows, or
+    /// normalised integer VEC4 rows decoded per the glTF
+    /// normalisation rules (unsigned: v / max; signed:
+    /// max(v / max, -1)).
+    fn weights_attr(&self, idx: usize) -> Result<Vec<[f32; 4]>, OpError> {
+        let acc = self.accessor(idx)?;
+        if acc.get("type").and_then(Value::as_str) != Some("VEC4") {
+            return Err(refused(
+                "GLB import refused: WEIGHTS_0 accessor is not VEC4",
+            ));
+        }
+        let comp = acc
+            .get("componentType")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let normalized = acc.get("normalized").and_then(Value::as_bool) == Some(true);
+        if comp != 5126 && !normalized {
+            return Err(refused(format!(
+                "GLB import refused: WEIGHTS_0 componentType {comp} is neither float nor normalised integer"
+            )));
+        }
+        let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let e = self.element(acc, i)?;
+            let row: [f32; 4] = match comp {
+                5126 => [
+                    f32::from_le_bytes([e[0], e[1], e[2], e[3]]),
+                    f32::from_le_bytes([e[4], e[5], e[6], e[7]]),
+                    f32::from_le_bytes([e[8], e[9], e[10], e[11]]),
+                    f32::from_le_bytes([e[12], e[13], e[14], e[15]]),
+                ],
+                5121 => [
+                    f32::from(e[0]) / 255.0,
+                    f32::from(e[1]) / 255.0,
+                    f32::from(e[2]) / 255.0,
+                    f32::from(e[3]) / 255.0,
+                ],
+                5123 => [
+                    f32::from(u16::from_le_bytes([e[0], e[1]])) / 65535.0,
+                    f32::from(u16::from_le_bytes([e[2], e[3]])) / 65535.0,
+                    f32::from(u16::from_le_bytes([e[4], e[5]])) / 65535.0,
+                    f32::from(u16::from_le_bytes([e[6], e[7]])) / 65535.0,
+                ],
+                5120 => [
+                    (f32::from(e[0] as i8) / 127.0).max(-1.0),
+                    (f32::from(e[1] as i8) / 127.0).max(-1.0),
+                    (f32::from(e[2] as i8) / 127.0).max(-1.0),
+                    (f32::from(e[3] as i8) / 127.0).max(-1.0),
+                ],
+                5122 => {
+                    let s = |b: &[u8]| (f32::from(i16::from_le_bytes([b[0], b[1]])) / 32767.0).max(-1.0);
+                    [
+                        s(&e[0..2]),
+                        s(&e[2..4]),
+                        s(&e[4..6]),
+                        s(&e[6..8]),
+                    ]
+                }
+                _ => {
+                    return Err(refused(format!(
+                        "GLB import refused: WEIGHTS_0 componentType {comp} unsupported"
+                    )));
+                }
+            };
+            if !row.iter().all(|c| c.is_finite()) {
+                return Err(refused("GLB import refused: non-finite WEIGHTS_0 value"));
+            }
+            out.push(row);
+        }
+        Ok(out)
+    }
+
+    /// Read a float accessor as flat values plus its
+    /// component count (animation samplers): SCALAR, VEC3 or
+    /// VEC4 of `f32`. Any other shape refuses by name —
+    /// animation data is float by spec.
+    fn floats(&self, idx: usize, what: &str) -> Result<(Vec<f32>, usize), OpError> {
+        let acc = self.accessor(idx)?;
+        if acc.get("componentType").and_then(Value::as_u64) != Some(5126) {
+            return Err(refused(format!(
+                "GLB import refused: {what} accessor is not float"
+            )));
+        }
+        let ncomp = match acc.get("type").and_then(Value::as_str).unwrap_or("") {
+            "SCALAR" => 1usize,
+            "VEC3" => 3,
+            "VEC4" => 4,
+            other => {
+                return Err(refused(format!(
+                    "GLB import refused: {what} accessor type {other:?} is not SCALAR/VEC3/VEC4"
+                )));
+            }
+        };
+        if acc.get("sparse").is_some() {
+            return Err(refused(format!(
+                "GLB import refused: sparse {what} accessors are not supported"
+            )));
+        }
+        let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let mut out = Vec::with_capacity(count * ncomp);
+        for i in 0..count {
+            let e = self.element(acc, i)?;
+            for k in 0..ncomp {
+                out.push(f32::from_le_bytes([
+                    e[k * 4],
+                    e[k * 4 + 1],
+                    e[k * 4 + 2],
+                    e[k * 4 + 3],
+                ]));
+            }
+        }
+        Ok((out, ncomp))
+    }
+
     /// The raw bytes a bufferView covers (buffer 0 only).
-    fn buffer_view_bytes(&self, view_idx: usize) -> Result<&[u8], OpError> {
-        let view = self
+    fn buffer_view_bytes(&self, view_idx: usize) -> Result<&[u8], OpError> {        let view = self
             .root
             .get("bufferViews")
             .and_then(Value::as_array)
@@ -814,10 +1026,416 @@ fn glb_texture_tables(data: &GlbData<'_>) -> Result<TextureTables, OpError> {
     Ok(TextureTables { images, samplers })
 }
 
+/// The document-level skin data of one GLB file: the
+/// skeleton table plus, for animation targeting, the map
+/// from a joint's node index to (skin index, joint index).
+struct SkinTables {
+    skeletons: Vec<Skeleton>,
+    joint_of_node: BTreeMap<usize, (usize, usize)>,
+}
+
+/// A node's local TRS as stored (glTF space), refusing a
+/// `matrix` node by name: a matrix cannot be decomposed
+/// back into TRS reliably, and joint data must round-trip
+/// as TRS.
+fn node_trs(node: &Value, what: &str) -> Result<([f64; 3], [f64; 4], [f64; 3]), OpError> {
+    if node.get("matrix").is_some() {
+        return Err(refused(format!(
+            "GLB import refused: {what} uses a matrix transform (joint nodes must carry translation/rotation/scale)"
+        )));
+    }
+    let get = |key: &str, default: &[f64]| -> [f64; 4] {
+        let mut out = [0.0; 4];
+        for (i, slot) in out.iter_mut().enumerate() {
+            *slot = node
+                .get(key)
+                .and_then(Value::as_array)
+                .and_then(|a| a.get(i))
+                .and_then(Value::as_f64)
+                .unwrap_or(default[i]);
+        }
+        out
+    };
+    let t4 = get("translation", &[0.0, 0.0, 0.0, 0.0]);
+    let r = get("rotation", &[0.0, 0.0, 0.0, 1.0]);
+    let s4 = get("scale", &[1.0, 1.0, 1.0, 0.0]);
+    Ok(([t4[0], t4[1], t4[2]], r, [s4[0], s4[1], s4[2]]))
+}
+
+/// Parse the file's `skins` array into the skeleton table.
+/// Joint local TRS comes from the joint nodes (converted
+/// into crate space); inverse bind matrices are read and
+/// carried (converted likewise), or computed from the joint
+/// nodes' bind-pose world matrices when the file omits
+/// them. A joint's parent is its node parent when that
+/// parent is itself a joint of the same skin, else `None`.
+fn glb_skins(data: &GlbData<'_>, nodes: &[Value]) -> Result<SkinTables, OpError> {
+    // Node parent map from the children arrays.
+    let mut parent_of: BTreeMap<usize, usize> = BTreeMap::new();
+    for (i, node) in nodes.iter().enumerate() {
+        if let Some(children) = node.get("children").and_then(Value::as_array) {
+            for c in children.iter().filter_map(Value::as_u64) {
+                parent_of.insert(c as usize, i);
+            }
+        }
+    }
+    let mut skeletons: Vec<Skeleton> = Vec::new();
+    let mut joint_of_node: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
+    let Some(skins) = data.root.get("skins").and_then(Value::as_array) else {
+        return Ok(SkinTables {
+            skeletons,
+            joint_of_node,
+        });
+    };
+    for (si, skin) in skins.iter().enumerate() {
+        let Some(joint_nodes) = skin.get("joints").and_then(Value::as_array) else {
+            return Err(refused(format!(
+                "GLB import refused: skin {si} has no joints array"
+            )));
+        };
+        if joint_nodes.is_empty() {
+            return Err(refused(format!(
+                "GLB import refused: skin {si} has an empty joints array"
+            )));
+        }
+        let joint_nodes: Vec<usize> = joint_nodes
+            .iter()
+            .map(|v| {
+                v.as_u64().map(|n| n as usize).ok_or_else(|| {
+                    refused(format!("GLB import refused: skin {si} has a non-index joint"))
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        for &jn in &joint_nodes {
+            if jn >= nodes.len() {
+                return Err(refused(format!(
+                    "GLB import refused: skin {si} references missing joint node {jn}"
+                )));
+            }
+        }
+        // Inverse bind matrices: carried when present
+        // (count must match the joint count), else computed
+        // from bind-pose world matrices.
+        let ibms: Vec<[f64; 16]> = match skin.get("inverseBindMatrices").and_then(Value::as_u64) {
+            Some(acc) => {
+                let raw = data.mat4s(acc as usize)?;
+                if raw.len() != joint_nodes.len() {
+                    return Err(refused(format!(
+                        "GLB import refused: skin {si} has {} inverse bind matrices for {} joints",
+                        raw.len(),
+                        joint_nodes.len()
+                    )));
+                }
+                raw.iter()
+                    .map(|m| mat_to_col_major(&mat_gltf_to_crate(&mat_from_col_major(m))))
+                    .collect()
+            }
+            None => {
+                let mut out = Vec::with_capacity(joint_nodes.len());
+                for &jn in &joint_nodes {
+                    // World matrix in glTF space, composed
+                    // up the node's ancestor chain.
+                    let mut chain: Vec<usize> = Vec::new();
+                    let mut cur = Some(jn);
+                    while let Some(n) = cur {
+                        if chain.contains(&n) {
+                            return Err(refused(format!(
+                                "GLB import refused: node hierarchy has a cycle at node {n}"
+                            )));
+                        }
+                        chain.push(n);
+                        cur = parent_of.get(&n).copied();
+                    }
+                    let mut world = IDENTITY;
+                    for &n in chain.iter().rev() {
+                        world = mat_mul(&world, &node_local_matrix(&nodes[n]));
+                    }
+                    let Some(inv) = mat_inverse(&world) else {
+                        return Err(refused(format!(
+                            "GLB import refused: joint node {jn} has a singular bind-pose world matrix (cannot compute its inverse bind matrix)"
+                        )));
+                    };
+                    out.push(mat_to_col_major(&mat_gltf_to_crate(&inv)));
+                }
+                out
+            }
+        };
+        let mut joints: Vec<Joint> = Vec::with_capacity(joint_nodes.len());
+        for (ji, &jn) in joint_nodes.iter().enumerate() {
+            let node = &nodes[jn];
+            let label = node
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("unnamed");
+            let (t, r, s) = node_trs(node, &format!("joint node {jn} ('{label}')"))?;
+            let (t, r, s) = trs_gltf_to_crate(t, r, s);
+            let parent = parent_of
+                .get(&jn)
+                .and_then(|p| joint_nodes.iter().position(|n| n == p))
+                .map(|p| p as u32);
+            joints.push(Joint {
+                name: if label == "unnamed" && node.get("name").is_none() {
+                    format!("joint_{jn}")
+                } else {
+                    label.to_string()
+                },
+                parent,
+                translation: t,
+                rotation: r,
+                scale: s,
+                inverse_bind: Some(ibms[ji]),
+            });
+            joint_of_node.entry(jn).or_insert((si, ji));
+        }
+        skeletons.push(Skeleton {
+            name: skin
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("skeleton_{si}")),
+            joints,
+        });
+    }
+    Ok(SkinTables {
+        skeletons,
+        joint_of_node,
+    })
+}
+
+/// Parse the file's `animations` array. Channel targets
+/// resolve through the walk's results: a joint node becomes
+/// a joint target, a node that produced a part becomes a
+/// part target (or a morph-weights target for the weights
+/// path). A channel targeting a node that maps to neither
+/// refuses by name — fail-closed, never a silent drop.
+/// Sampled values convert into crate space: translations
+/// by the axis point map, rotations by quaternion
+/// conjugation, scales by the axis swap; weights pass
+/// through unchanged.
+fn glb_animations(
+    data: &GlbData<'_>,
+    skins: &SkinTables,
+    skeletons: &[Skeleton],
+    node_parts: &BTreeMap<usize, String>,
+    parts: &[(String, Mesh)],
+) -> Result<Vec<Animation>, OpError> {
+    let Some(anims) = data.root.get("animations").and_then(Value::as_array) else {
+        return Ok(Vec::new());
+    };
+    let part_by_name: BTreeMap<&str, &Mesh> =
+        parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
+    let mut out: Vec<Animation> = Vec::with_capacity(anims.len());
+    for (ai, anim) in anims.iter().enumerate() {
+        let name = anim
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("anim_{ai}"));
+        let samplers = anim
+            .get("samplers")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut channels: Vec<Channel> = Vec::new();
+        let chan_arr = anim
+            .get("channels")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for (ci, chan) in chan_arr.iter().enumerate() {
+            let sampler_idx = chan
+                .get("sampler")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| {
+                    refused(format!(
+                        "GLB import refused: animation '{name}' channel {ci} has no sampler"
+                    ))
+                })? as usize;
+            let sampler = samplers.get(sampler_idx).ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} references missing sampler {sampler_idx}"
+                ))
+            })?;
+            let target_obj = chan.get("target").ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} has no target"
+                ))
+            })?;
+            let node_idx = target_obj
+                .get("node")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| {
+                    refused(format!(
+                        "GLB import refused: animation '{name}' channel {ci} target has no node"
+                    ))
+                })? as usize;
+            let path_str = target_obj
+                .get("path")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let path = AnimPath::from_str(path_str).ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} has unknown path {path_str:?}"
+                ))
+            })?;
+            // Resolve the target node.
+            let target = if let Some(&(skin_i, joint_i)) = skins.joint_of_node.get(&node_idx) {
+                if path == AnimPath::Weights {
+                    return Err(refused(format!(
+                        "GLB import refused: animation '{name}' channel {ci} targets the weights path on joint node {node_idx} (weights belong on a mesh part)"
+                    )));
+                }
+                let skel = &skeletons[skin_i];
+                AnimTarget::Joint(
+                    skel.name.clone(),
+                    skel.joints[joint_i].name.clone(),
+                )
+            } else if let Some(part_name) = node_parts.get(&node_idx) {
+                if path == AnimPath::Weights {
+                    AnimTarget::MorphWeights(part_name.clone())
+                } else {
+                    AnimTarget::Part(part_name.clone())
+                }
+            } else {
+                return Err(refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} targets node {node_idx}, which is neither a joint nor a mesh part (refusing rather than dropping the channel)"
+                )));
+            };
+            let input = sampler
+                .get("input")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| {
+                    refused(format!(
+                        "GLB import refused: animation '{name}' sampler {sampler_idx} has no input"
+                    ))
+                })? as usize;
+            let output = sampler
+                .get("output")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| {
+                    refused(format!(
+                        "GLB import refused: animation '{name}' sampler {sampler_idx} has no output"
+                    ))
+                })? as usize;
+            let (times, tcomp) = data.floats(input, "animation time")?;
+            if tcomp != 1 {
+                return Err(refused(format!(
+                    "GLB import refused: animation '{name}' sampler {sampler_idx} input is not SCALAR"
+                )));
+            }
+            let interpolation = match sampler
+                .get("interpolation")
+                .and_then(Value::as_str)
+                .unwrap_or("LINEAR")
+            {
+                s => Interpolation::from_str(s).ok_or_else(|| {
+                    refused(format!(
+                        "GLB import refused: animation '{name}' sampler {sampler_idx} has unknown interpolation {s:?}"
+                    ))
+                })?,
+            };
+            let (flat, vcomp) = data.floats(output, "animation value")?;
+            let factor = interpolation.factor();
+            let keys = times.len();
+            // Convert values into crate space by kind.
+            let (values, weight_count) = match path {
+                AnimPath::Translation | AnimPath::Scale => {
+                    if vcomp != 3 {
+                        return Err(refused(format!(
+                            "GLB import refused: animation '{name}' channel {ci} path {} needs VEC3 values",
+                            path.as_str()
+                        )));
+                    }
+                    let mut vs: Vec<[f32; 3]> = Vec::with_capacity(flat.len() / 3);
+                    for c in flat.as_chunks::<3>().0 {
+                        let g = [f64::from(c[0]), f64::from(c[1]), f64::from(c[2])];
+                        let converted = if path == AnimPath::Translation {
+                            [g[0], -g[2], g[1]]
+                        } else {
+                            [g[0], g[2], g[1]]
+                        };
+                        vs.push([
+                            converted[0] as f32,
+                            converted[1] as f32,
+                            converted[2] as f32,
+                        ]);
+                    }
+                    (AnimValues::Vec3s(vs), 0)
+                }
+                AnimPath::Rotation => {
+                    if vcomp != 4 {
+                        return Err(refused(format!(
+                            "GLB import refused: animation '{name}' channel {ci} path rotation needs VEC4 values"
+                        )));
+                    }
+                    let mut vs: Vec<[f32; 4]> = Vec::with_capacity(flat.len() / 4);
+                    for c in flat.as_chunks::<4>().0 {
+                        let q = [
+                            f64::from(c[0]),
+                            f64::from(c[1]),
+                            f64::from(c[2]),
+                            f64::from(c[3]),
+                        ];
+                        // Conjugation only (no translation
+                        // or scale to convert): reuse the
+                        // TRS converter with identity terms.
+                        let (_, rq, _) = trs_gltf_to_crate([0.0; 3], q, [1.0; 3]);
+                        vs.push([rq[0] as f32, rq[1] as f32, rq[2] as f32, rq[3] as f32]);
+                    }
+                    (AnimValues::Quats(vs), 0)
+                }
+                AnimPath::Weights => {
+                    if vcomp != 1 {
+                        return Err(refused(format!(
+                            "GLB import refused: animation '{name}' channel {ci} path weights needs SCALAR values"
+                        )));
+                    }
+                    let denom = keys * factor;
+                    if denom == 0 || flat.len() % denom != 0 {
+                        return Err(refused(format!(
+                            "GLB import refused: animation '{name}' channel {ci} has {} weight values, not a multiple of its {keys} keys",
+                            flat.len()
+                        )));
+                    }
+                    let per_key = flat.len() / denom;
+                    (AnimValues::Scalars(flat), per_key)
+                }
+            };
+            let channel = Channel {
+                target,
+                path,
+                times,
+                values,
+                weight_count,
+                interpolation,
+            };
+            check_channel_shape(&channel)?;
+            // A weights channel's count must match the part's
+            // morph targets.
+            if let AnimTarget::MorphWeights(part_name) = &channel.target
+                && let Some(mesh) = part_by_name.get(part_name.as_str())
+                && mesh.targets.len() != channel.weight_count
+            {
+                return Err(refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} carries {} weights per key for part '{part_name}', which has {} morph target(s)",
+                    channel.weight_count,
+                    mesh.targets.len()
+                )));
+            }
+            channels.push(channel);
+        }
+        out.push(Animation { name, channels });
+    }
+    Ok(out)
+}
+
 /// Resolve one glTF textureInfo object to a [`TextureRef`].
-/// Fail-closed (the meshfit idiom): a `texCoord` set other
-/// than 0 and any `KHR_texture_transform` extension refuse
-/// by name rather than being silently dropped.
+/// Fail-closed (the meshfit idiom): a `texCoord` set above 1
+/// and any `KHR_texture_transform` extension refuse by name
+/// rather than being silently dropped. Set 1 is accepted
+/// here and validated against the referencing mesh after the
+/// build (a slot naming set 1 is lawful exactly when the
+/// mesh carries TEXCOORD_1; see `load_glb`).
 fn glb_texture_info(
     data: &GlbData<'_>,
     tables: &TextureTables,
@@ -834,9 +1452,9 @@ fn glb_texture_info(
         )));
     }
     let tex_coord = info.get("texCoord").and_then(Value::as_u64).unwrap_or(0);
-    if tex_coord != 0 {
+    if tex_coord > 1 {
         return Err(refused(format!(
-            "GLB import refused: {slot} uses texCoord set {tex_coord} (only set 0 is supported)"
+            "GLB import refused: {slot} uses texCoord set {tex_coord} (only sets 0 and 1 are supported)"
         )));
     }
     let tex_idx = info.get("index").and_then(Value::as_u64).ok_or_else(|| {
@@ -874,7 +1492,7 @@ fn glb_texture_info(
     };
     Ok(TextureRef {
         image: source as u32,
-        tex_coord: 0,
+        tex_coord: tex_coord as u32,
         sampler,
     })
 }
@@ -956,23 +1574,35 @@ fn glb_material(
     Ok(mat)
 }
 
-/// A welder on (position, uv, morph deltas): when a
+/// A welder on (position, uv, uv1, morph deltas): when a
 /// primitive carries TEXCOORD_0 the key includes the UV
 /// bits, so a UV seam at a shared position survives as split
 /// vertices; without TEXCOORD_0 the key is the position
-/// alone, exactly the pre-UV behaviour. When the mesh
-/// carries morph targets the key additionally includes the
-/// corner's per-target delta bits, so two corners that share
-/// a position and UV but differ in any delta stay split —
+/// alone, exactly the pre-UV behaviour. TEXCOORD_1 joins the
+/// key the same way when present. When the mesh carries
+/// morph targets the key additionally includes the corner's
+/// per-target delta bits, so two corners that share a
+/// position and UV but differ in any delta stay split —
 /// deltas are never silently merged away.
 /// Weld key: position bits, UV bits when TEXCOORD_0 is
-/// present, and the flattened delta bits when the mesh
-/// carries morph targets.
-type UvKey = (WeldKey, Option<(u32, u32)>, Vec<u32>);
+/// present, UV1 bits when TEXCOORD_1 is present, the
+/// flattened delta bits when the mesh carries morph
+/// targets, and the skin row (joint indices + weight bits)
+/// when the mesh is skinned.
+type UvKey = (
+    WeldKey,
+    Option<(u32, u32)>,
+    Option<(u32, u32)>,
+    Vec<u32>,
+    Option<([u16; 4], [u32; 4])>,
+);
 
 struct UvWelder {
     verts: Vec<[f64; 3]>,
     uvs: Vec<[f32; 2]>,
+    uvs1: Vec<[f32; 2]>,
+    joints: Vec<[u16; 4]>,
+    skin_weights: Vec<[f32; 4]>,
     /// Per-target welded deltas: `tgt[t][v]` is target `t`'s
     /// delta at welded vertex `v`.
     tgt: Vec<Vec<[f32; 3]>>,
@@ -984,15 +1614,26 @@ impl UvWelder {
         UvWelder {
             verts: Vec::new(),
             uvs: Vec::new(),
+            uvs1: Vec::new(),
+            joints: Vec::new(),
+            skin_weights: Vec::new(),
             tgt: vec![Vec::new(); n_targets],
             index: BTreeMap::new(),
         }
     }
 
-    fn push(&mut self, p: [f64; 3], uv: Option<[f32; 2]>, deltas: Option<&[[f32; 3]]>) -> u32 {
+    fn push(
+        &mut self,
+        p: [f64; 3],
+        uv: Option<[f32; 2]>,
+        uv1: Option<[f32; 2]>,
+        deltas: Option<&[[f32; 3]]>,
+        skin_row: Option<([u16; 4], [f32; 4])>,
+    ) -> u32 {
         let key = (
             weld_key(p),
             uv.map(|t| (t[0].to_bits(), t[1].to_bits())),
+            uv1.map(|t| (t[0].to_bits(), t[1].to_bits())),
             match deltas {
                 Some(ds) => ds
                     .iter()
@@ -1000,6 +1641,17 @@ impl UvWelder {
                     .collect(),
                 None => Vec::new(),
             },
+            skin_row.map(|(j, w)| {
+                (
+                    j,
+                    [
+                        w[0].to_bits(),
+                        w[1].to_bits(),
+                        w[2].to_bits(),
+                        w[3].to_bits(),
+                    ],
+                )
+            }),
         );
         if let Some(&i) = self.index.get(&key) {
             return i;
@@ -1007,6 +1659,11 @@ impl UvWelder {
         let i = self.verts.len() as u32;
         self.verts.push(p);
         self.uvs.push(uv.unwrap_or([0.0, 0.0]));
+        self.uvs1.push(uv1.unwrap_or([0.0, 0.0]));
+        if let Some((j, w)) = skin_row {
+            self.joints.push(j);
+            self.skin_weights.push(w);
+        }
         if let Some(ds) = deltas {
             for (t, d) in ds.iter().enumerate() {
                 self.tgt[t].push(*d);
@@ -1036,11 +1693,22 @@ impl UvWelder {
 /// such target is appended to `notes` (only POSITION deltas
 /// are carried in v1) — never a silent drop, never a refusal
 /// of the whole import for data the mesh can carry without.
+///
+/// Skins: when the mesh's node carries a skin, `skin` is
+/// `Some((skin index, joint count))` and every included
+/// primitive must carry JOINTS_0 + WEIGHTS_0 (a missing pair
+/// refuses by name); the rows are validated (joint indices
+/// in range, weights non-negative and normalised-or-zero)
+/// and welded with the corners. When the node carries no
+/// skin but a primitive carries JOINTS_0/WEIGHTS_0 anyway,
+/// the arrays are dropped BY NAME in a note.
+#[allow(clippy::too_many_arguments)]
 fn glb_mesh(
     data: &GlbData<'_>,
     tables: &TextureTables,
     mesh: &Value,
     world: &Mat4,
+    skin: Option<(u32, usize)>,
     total_faces: &mut usize,
     notes: &mut Vec<String>,
 ) -> Result<Mesh, OpError> {
@@ -1201,6 +1869,8 @@ fn glb_mesh(
 
     let mut welder = UvWelder::new(target_count);
     let mut any_uv = false;
+    let mut any_uv1 = false;
+    let mut skin_note_done = false;
     let mut faces: Vec<Face> = Vec::new();
     let mut materials: Vec<Material> = Vec::new();
     let mut local_mat: BTreeMap<usize, u32> = BTreeMap::new();
@@ -1219,9 +1889,93 @@ fn glb_mesh(
         {
             Some(t) => {
                 any_uv = true;
-                Some(data.texcoords(t as usize)?)
+                Some(data.texcoords(t as usize, "TEXCOORD_0")?)
             }
             None => None,
+        };
+        let texcoords1 = match prim
+            .get("attributes")
+            .and_then(|a| a.get("TEXCOORD_1"))
+            .and_then(Value::as_u64)
+        {
+            Some(t) => {
+                any_uv1 = true;
+                Some(data.texcoords(t as usize, "TEXCOORD_1")?)
+            }
+            None => None,
+        };
+        // Skin attributes for this primitive: required as a
+        // pair when the mesh's node is skinned, validated
+        // against the skeleton's joint count and the weight
+        // discipline; dropped by name (one note per mesh)
+        // when the node carries no skin.
+        let skin_attrs: Option<(Vec<[u16; 4]>, Vec<[f32; 4]>)> = match skin {
+            Some((_, joint_count)) => {
+                let j_idx = prim
+                    .get("attributes")
+                    .and_then(|a| a.get("JOINTS_0"))
+                    .and_then(Value::as_u64);
+                let w_idx = prim
+                    .get("attributes")
+                    .and_then(|a| a.get("WEIGHTS_0"))
+                    .and_then(Value::as_u64);
+                let (Some(j), Some(w)) = (j_idx, w_idx) else {
+                    return Err(refused(format!(
+                        "GLB import refused: skinned mesh '{mesh_label}' has a primitive without JOINTS_0/WEIGHTS_0 (a skinned mesh's primitives must all carry skin attributes)"
+                    )));
+                };
+                let js = data.joints_attr(j as usize)?;
+                let ws = data.weights_attr(w as usize)?;
+                if js.len() != positions.len() || ws.len() != positions.len() {
+                    return Err(refused(format!(
+                        "GLB import refused: skin attributes of mesh '{mesh_label}' have {}/{} rows for {} positions",
+                        js.len(),
+                        ws.len(),
+                        positions.len()
+                    )));
+                }
+                for (vi, row) in js.iter().enumerate() {
+                    for &j in row {
+                        if (j as usize) >= joint_count {
+                            return Err(refused(format!(
+                                "GLB import refused: JOINTS_0 row {vi} of mesh '{mesh_label}' references joint {j}, but its skin has {joint_count} joints"
+                            )));
+                        }
+                    }
+                }
+                for (vi, row) in ws.iter().enumerate() {
+                    if row.iter().any(|c| *c < 0.0) {
+                        return Err(refused(format!(
+                            "GLB import refused: WEIGHTS_0 row {vi} of mesh '{mesh_label}' has a negative weight"
+                        )));
+                    }
+                    let sum: f32 = row.iter().sum();
+                    if sum != 0.0 && (sum - 1.0).abs() > 1e-3 {
+                        return Err(refused(format!(
+                            "GLB import refused: WEIGHTS_0 row {vi} of mesh '{mesh_label}' sums to {sum}, not 1 (rows must be normalised, or all zero for an unbound vertex)"
+                        )));
+                    }
+                }
+                Some((js, ws))
+            }
+            None => {
+                if !skin_note_done
+                    && (prim
+                        .get("attributes")
+                        .and_then(|a| a.get("JOINTS_0"))
+                        .is_some()
+                        || prim
+                            .get("attributes")
+                            .and_then(|a| a.get("WEIGHTS_0"))
+                            .is_some())
+                {
+                    notes.push(format!(
+                        "GLB import note: mesh '{mesh_label}' carries JOINTS_0/WEIGHTS_0 but its node has no skin; the skin attributes are dropped"
+                    ));
+                    skin_note_done = true;
+                }
+                None
+            }
         };
         let idx_acc = prim
             .get("indices")
@@ -1282,6 +2036,15 @@ fn glb_mesh(
                     })?),
                     None => None,
                 };
+                let uv1 = match &texcoords1 {
+                    Some(tc) => Some(*tc.get(ix).ok_or_else(|| {
+                        refused(format!(
+                            "GLB import refused: index {ix} out of range ({} texcoords_1)",
+                            tc.len()
+                        ))
+                    })?),
+                    None => None,
+                };
                 // This corner's per-target deltas: the
                 // primitive's own, or zeros when the mesh has
                 // targets but this primitive carries none.
@@ -1293,7 +2056,11 @@ fn glb_mesh(
                         None => vec![[0.0; 3]; target_count],
                     })
                 };
-                verts[k] = welder.push(zup, uv, corner_deltas.as_deref());
+                let skin_row = match &skin_attrs {
+                    Some((js, ws)) => Some((js[ix], ws[ix])),
+                    None => None,
+                };
+                verts[k] = welder.push(zup, uv, uv1, corner_deltas.as_deref(), skin_row);
             }
             let mut face = Face::new(verts);
             face.mat = face_mat;
@@ -1312,19 +2079,40 @@ fn glb_mesh(
         faces,
         materials,
         uvs: if any_uv { Some(welder.uvs) } else { None },
+        uvs1: if any_uv1 { Some(welder.uvs1) } else { None },
         targets,
         weights,
+        skin: skin.map(|(idx, _)| idx),
+        joints: if skin.is_some() {
+            Some(welder.joints)
+        } else {
+            None
+        },
+        skin_weights: if skin.is_some() {
+            Some(welder.skin_weights)
+        } else {
+            None
+        },
     })
 }
 
 struct GlbWalk<'a> {
     data: GlbData<'a>,
     tables: &'a TextureTables,
+    skins: &'a SkinTables,
     nodes: &'a [Value],
     parts: Vec<(String, Mesh)>,
     notes: Vec<String>,
     visits: usize,
     total_faces: usize,
+    /// Mesh index -> the skin its nodes bind it to (`None`
+    /// for an unskinned use). A mesh used with two different
+    /// skins refuses by name: one part value cannot carry
+    /// two bindings.
+    mesh_skin_use: BTreeMap<usize, Option<u32>>,
+    /// Node index -> the part name it produced, for
+    /// animation channel targeting.
+    node_parts: BTreeMap<usize, String>,
 }
 
 impl GlbWalk<'_> {
@@ -1340,25 +2128,75 @@ impl GlbWalk<'_> {
                 "GLB import refused: node index {node_idx} out of range"
             )));
         };
-        let world = mat_mul(parent, &node_local_matrix(node));
+        let node = node.clone();
+        let world = mat_mul(parent, &node_local_matrix(&node));
         if let Some(mesh_idx) = node.get("mesh").and_then(Value::as_u64) {
+            let mesh_idx = mesh_idx as usize;
             let mesh = self
                 .data
                 .root
                 .get("meshes")
                 .and_then(Value::as_array)
-                .and_then(|a| a.get(mesh_idx as usize))
+                .and_then(|a| a.get(mesh_idx))
                 .cloned()
                 .ok_or_else(|| {
                     refused(format!(
                         "GLB import refused: node references missing mesh {mesh_idx}"
                     ))
                 })?;
+            // The node's skin, validated against the table.
+            let skin_idx: Option<u32> = match node.get("skin").and_then(Value::as_u64) {
+                Some(s) => {
+                    let s = s as usize;
+                    if s >= self.skins.skeletons.len() {
+                        return Err(refused(format!(
+                            "GLB import refused: node {node_idx} references missing skin {s}"
+                        )));
+                    }
+                    Some(s as u32)
+                }
+                None => None,
+            };
+            match self.mesh_skin_use.get(&mesh_idx) {
+                Some(&prev) if prev != skin_idx => {
+                    return Err(refused(format!(
+                        "GLB import refused: mesh {mesh_idx} is used by nodes with different skins ({prev:?} and {skin_idx:?}); one part cannot carry two skin bindings"
+                    )));
+                }
+                _ => {
+                    self.mesh_skin_use.insert(mesh_idx, skin_idx);
+                }
+            }
+            // A skinned mesh's geometry is carried in bind
+            // space (the glTF skinning model: joint matrices
+            // place it; the mesh node's own transform does
+            // not bake into it). A non-identity node world is
+            // named in a note, never silently baked or
+            // silently dropped.
+            let (geom_world, skin_arg) = match skin_idx {
+                Some(s) => {
+                    if world != IDENTITY {
+                        let label = node
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unnamed");
+                        self.notes.push(format!(
+                            "GLB import note: skinned node '{label}' has a non-identity world transform; its geometry is carried in bind space (the node transform is not baked into skinned geometry)"
+                        ));
+                    }
+                    (
+                        IDENTITY,
+                        Some((s, self.skins.skeletons[s as usize].joints.len())),
+                    )
+                }
+                None => (world, None),
+            };
             let built = glb_mesh(
                 &self.data,
                 self.tables,
                 &mesh,
-                &world,
+                &geom_world,
+                skin_arg,
                 &mut self.total_faces,
                 &mut self.notes,
             )?;
@@ -1369,6 +2207,7 @@ impl GlbWalk<'_> {
                     .map(str::to_string)
                     .or_else(|| mesh.get("name").and_then(Value::as_str).map(str::to_string))
                     .unwrap_or_else(|| format!("part_{}", self.parts.len()));
+                self.node_parts.insert(node_idx, name.clone());
                 self.parts.push((name, built));
             }
         }
@@ -1397,6 +2236,12 @@ pub struct ImportedScene {
     pub parts: Vec<(String, Mesh)>,
     pub images: Vec<GlbImage>,
     pub samplers: Vec<GlbSampler>,
+    /// The file's skeleton table. A part's `Mesh::skin`
+    /// indexes into it directly.
+    pub skeletons: Vec<Skeleton>,
+    /// The file's animations, with channel targets resolved
+    /// to part names / (skeleton, joint) names.
+    pub animations: Vec<Animation>,
     /// Named import notes: data the importer dropped by
     /// name rather than carrying (for example a morph
     /// target's NORMAL deltas — only POSITION deltas are
@@ -1412,11 +2257,13 @@ pub struct ImportedScene {
 /// node with a mesh becomes one part (its triangle primitives
 /// merged, materials carried per face). Positions convert
 /// Y-up -> Z-up as `(x, -z, y)` and vertices are welded by
-/// exact bits — or by (position, uv) bits when a primitive
-/// carries TEXCOORD_0, so UV seams survive. Images, textures
-/// and samplers are read into the scene's tables; external
-/// `uri` images, non-zero texCoord sets and
-/// KHR_texture_transform refuse by name rather than dropping.
+/// exact bits — or by (position, uv, uv1) bits when a
+/// primitive carries TEXCOORD_0 / TEXCOORD_1, so UV seams
+/// survive. Images, textures and samplers are read into the
+/// scene's tables; external `uri` images, texCoord sets
+/// above 1, a texCoord set 1 slot on a mesh without
+/// TEXCOORD_1, and KHR_texture_transform refuse by name
+/// rather than dropping.
 ///
 /// Units: GLB positions are metres by definition. They are
 /// returned *as* scene units — applying a scene unit scale on
@@ -1468,6 +2315,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
         .unwrap_or(&empty);
     let data = GlbData { root: &root, bin };
     let tables = glb_texture_tables(&data)?;
+    let skins = glb_skins(&data, nodes)?;
 
     let mut roots: Vec<usize> = Vec::new();
     if let Some(scenes) = root.get("scenes").and_then(Value::as_array) {
@@ -1484,11 +2332,14 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
     let mut walk = GlbWalk {
         data,
         tables: &tables,
+        skins: &skins,
         nodes,
         parts: Vec::new(),
         notes: Vec::new(),
         visits: 0,
         total_faces: 0,
+        mesh_skin_use: BTreeMap::new(),
+        node_parts: BTreeMap::new(),
     };
     if !roots.is_empty() && !nodes.is_empty() {
         for r in roots {
@@ -1506,6 +2357,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
                     &tables,
                     mesh,
                     &IDENTITY,
+                    None,
                     &mut total_faces,
                     &mut walk.notes,
                 )?;
@@ -1520,14 +2372,39 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
             }
         }
     }
+    // A material slot naming texCoord set 1 is lawful
+    // exactly when the referencing mesh carries TEXCOORD_1;
+    // the slot parse accepted set 1 on that understanding, so
+    // a part without the set refuses by name here (never a
+    // silent drop of the slot's meaning).
+    for (part_name, part) in &walk.parts {
+        if part.uvs1.is_some() {
+            continue;
+        }
+        for mat in &part.materials {
+            for slot in mat.texture_slots().into_iter().flatten() {
+                if slot.tex_coord == 1 {
+                    return Err(refused(format!(
+                        "GLB import refused: part '{part_name}' material '{}' uses texCoord set 1, but the mesh carries no TEXCOORD_1",
+                        mat.name
+                    )));
+                }
+            }
+        }
+    }
     if walk.parts.is_empty() {
         return Err(refused("GLB import refused: no triangle geometry found"));
     }
+    // Animations resolve against the walk's results (which
+    // nodes became parts, which are joints).
+    let animations = glb_animations(&walk.data, &skins, &skins.skeletons, &walk.node_parts, &walk.parts)?;
     let GlbWalk { parts, notes, .. } = walk;
     Ok(ImportedScene {
         parts,
         images: tables.images,
         samplers: tables.samplers,
+        skeletons: skins.skeletons,
+        animations,
         notes,
     })
 }
