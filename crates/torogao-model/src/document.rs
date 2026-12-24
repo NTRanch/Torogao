@@ -265,11 +265,16 @@ pub fn extrude_faces(
         faces.push(Face::new([*a, *b, b2]).with_tag("wall"));
         faces.push(Face::new([*a, b2, a2]).with_tag("wall"));
     }
+    // Morph behaviour: extrude CLEARS morph targets — the
+    // displaced copies and walls have no delta provenance.
+    // The DSL stage layer reports the clear.
     Ok(Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
         uvs,
+        targets: Vec::new(),
+        weights: Vec::new(),
     })
 }
 

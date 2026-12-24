@@ -59,6 +59,25 @@ pub struct Mesh {
     /// never an empty or short vector (the invariant gate
     /// refuses a present-but-mismatched set by name).
     pub uvs: Option<Vec<[f32; 2]>>,
+    /// Morph targets (glTF morph targets), in target order.
+    /// Each target's position deltas parallel `verts`. Only
+    /// POSITION deltas are carried in v1 — normal/tangent
+    /// deltas are out of scope (see the spec text).
+    pub targets: Vec<MorphTarget>,
+    /// Default morph weights (glTF `mesh.weights`), parallel
+    /// to `targets`. An empty vector means every weight is
+    /// zero; a non-empty vector must have exactly
+    /// `targets.len()` entries (the invariant gate refuses
+    /// a mismatch by name).
+    pub weights: Vec<f32>,
+}
+
+/// One morph target: dense per-vertex position deltas,
+/// parallel to the owning mesh's `verts`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MorphTarget {
+    pub name: String,
+    pub pos_deltas: Vec<[f32; 3]>,
 }
 
 type Vec3 = [f64; 3];
@@ -114,6 +133,8 @@ impl Mesh {
             faces: Vec::new(),
             materials: Vec::new(),
             uvs: None,
+            targets: Vec::new(),
+            weights: Vec::new(),
         }
     }
 
@@ -155,6 +176,8 @@ impl Mesh {
             faces: tris.iter().map(|t| Face::new(*t)).collect(),
             materials: Vec::new(),
             uvs: None,
+            targets: Vec::new(),
+            weights: Vec::new(),
         }
     }
 
@@ -247,6 +270,17 @@ impl Mesh {
         let mut index: BTreeMap<UvWeldKey, u32> = BTreeMap::new();
         let mut verts: Vec<Vec3> = Vec::new();
         let mut uvs: Option<Vec<[f32; 2]>> = self.uvs.as_ref().map(|_| Vec::new());
+        // Morph deltas weld first-occurrence-wins, like the
+        // position itself: a welded vertex keeps the deltas
+        // of the first vertex that produced it.
+        let mut targets: Vec<MorphTarget> = self
+            .targets
+            .iter()
+            .map(|t| MorphTarget {
+                name: t.name.clone(),
+                pos_deltas: Vec::new(),
+            })
+            .collect();
         let mut remap: Vec<u32> = Vec::with_capacity(self.verts.len());
         for (vi, v) in self.verts.iter().enumerate() {
             let uv = self.uvs.as_ref().map(|u| u[vi]);
@@ -259,6 +293,9 @@ impl Mesh {
                 verts.push(*v);
                 if let (Some(out), Some(t)) = (&mut uvs, uv) {
                     out.push(t);
+                }
+                for (ti, t) in self.targets.iter().enumerate() {
+                    targets[ti].pos_deltas.push(t.pos_deltas[vi]);
                 }
                 id
             });
@@ -285,6 +322,8 @@ impl Mesh {
             faces,
             materials: self.materials.clone(),
             uvs,
+            targets,
+            weights: self.weights.clone(),
         }
     }
 
@@ -317,6 +356,8 @@ impl Mesh {
     }
 
     pub fn translated(&self, delta: Vec3) -> Mesh {
+        // Translation moves positions only: morph deltas are
+        // directions and carry unchanged.
         Mesh {
             verts: self
                 .verts
@@ -326,10 +367,14 @@ impl Mesh {
             faces: self.faces.clone(),
             materials: self.materials.clone(),
             uvs: self.uvs.clone(),
+            targets: self.targets.clone(),
+            weights: self.weights.clone(),
         }
     }
 
     pub fn scaled(&self, factor: Vec3) -> Mesh {
+        // Morph deltas are vectors: they scale per axis with
+        // the positions.
         Mesh {
             verts: self
                 .verts
@@ -339,6 +384,25 @@ impl Mesh {
             faces: self.faces.clone(),
             materials: self.materials.clone(),
             uvs: self.uvs.clone(),
+            targets: self
+                .targets
+                .iter()
+                .map(|t| MorphTarget {
+                    name: t.name.clone(),
+                    pos_deltas: t
+                        .pos_deltas
+                        .iter()
+                        .map(|d| {
+                            [
+                                d[0] * factor[0] as f32,
+                                d[1] * factor[1] as f32,
+                                d[2] * factor[2] as f32,
+                            ]
+                        })
+                        .collect(),
+                })
+                .collect(),
+            weights: self.weights.clone(),
         }
     }
 }
@@ -383,6 +447,42 @@ pub fn check_invariants(mesh: &Mesh) -> InvariantReport {
         for (i, t) in uvs.iter().enumerate() {
             if !t.iter().all(|c| c.is_finite()) {
                 failures.push(format!("uv {i} has a non-finite coordinate"));
+            }
+        }
+    }
+    if !mesh.weights.is_empty() && mesh.weights.len() != mesh.targets.len() {
+        failures.push(format!(
+            "morph weights has {} entries for {} targets (weights must parallel targets, or be empty for all-zero)",
+            mesh.weights.len(),
+            mesh.targets.len()
+        ));
+    }
+    for (i, w) in mesh.weights.iter().enumerate() {
+        if !w.is_finite() {
+            failures.push(format!("morph weight {i} is not finite"));
+        }
+    }
+    {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        for t in &mesh.targets {
+            if !seen.insert(t.name.as_str()) {
+                failures.push(format!("duplicate morph target name '{}'", t.name));
+            }
+            if t.pos_deltas.len() != mesh.verts.len() {
+                failures.push(format!(
+                    "morph target '{}' has {} position deltas for {} vertices (deltas must parallel verts)",
+                    t.name,
+                    t.pos_deltas.len(),
+                    mesh.verts.len()
+                ));
+            }
+            for (i, d) in t.pos_deltas.iter().enumerate() {
+                if !d.iter().all(|c| c.is_finite()) {
+                    failures.push(format!(
+                        "morph target '{}' delta {i} has a non-finite coordinate",
+                        t.name
+                    ));
+                }
             }
         }
     }

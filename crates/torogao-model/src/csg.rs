@@ -903,11 +903,16 @@ fn assemble(polys: Vec<Polygon>, materials: Vec<Material>, op_name: &str) -> Res
     // UV behaviour: booleans CLEAR the UV set — split
     // fragments carry no UV provenance. The DSL stage layer
     // reports the clear in its observation lines.
+    // Morph behaviour: booleans CLEAR morph targets — split
+    // fragments carry no delta provenance. The DSL stage
+    // layer reports the clear in its observation lines.
     let mesh = Mesh {
         verts,
         faces,
         materials,
         uvs: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
     };
     let report = check_invariants(&mesh);
     if !report.ok() {

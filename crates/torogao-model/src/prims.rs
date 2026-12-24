@@ -151,6 +151,8 @@ impl Builder {
             faces: self.faces,
             materials: Vec::new(),
             uvs: None,
+            targets: Vec::new(),
+            weights: Vec::new(),
         }
     }
 }
