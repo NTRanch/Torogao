@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.0 — 2026-12-24
+
+- **torogao-render3d: cel capability** — the measured
+  cel law (SK-0702, via SK-0703) lands in the Vulkan
+  renderer: `shaders/cel.glsl` (step-only quantise,
+  band colours at the law ratios with optional shadow
+  hue rotation, flat rim band, banded specular), the
+  appended `cel0..cel3` uniform rows (disabled = the
+  pre-cel toon path, byte for byte), the frozen
+  `CelSpec` (serde data + `validate()`; gain pinned
+  to the measured raw-term maximum by the law
+  G = 0.85 / raw_max), and the `render3d-cel-still`
+  bin — the spec file is the hand surface, the API
+  the code surface. Proof: the 3-subject x 3-material
+  fixture censuses exactly 10 subject values, all
+  bands in every material, top-8 share 0.9532, zero
+  intermediates, hull trap passed (hulls never enter
+  the shadow pass in this renderer; lit share 0.5146
+  on vs 0.5285 off), twin-render byte-identical.
+  Record: cel-capability-torogao-ardor-20261223,
+  CHAPTER-TOROGAO.
+
 ## Unreleased — 2026-12-11
 
 - Fleet shape cure (2026-12-11): root LICENSE replaced with the canonical Apache-2.0 (holder: Nice Thoughts Ranch; was BSD 2-Clause); agent-card invocation now names the /opt install path of record.

@@ -118,6 +118,19 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 local_dir[16];
     vec4 local_misc[16];
     vec4 local_meta;
+    // Cel extension (SK-0702 law, 2026-12-24), appended
+    // after the local-light fields, identically in
+    // vulkan.rs; layout table in cel.rs
+    // (CelSpec::uniforms). Prefix-declaring shaders
+    // stay legal, as with every extension above.
+    vec4 cel0; // x: enabled, y: gain, z: steps,
+               // w: spec threshold
+    vec4 cel1; // xyz: thresholds t1..t3, w: outline
+               // ink factor
+    vec4 cel2; // xyz: ratios mid/shadow/deep,
+               // w: shadow hue shift (degrees)
+    vec4 cel3; // xyz: outline ink colour (linear),
+               // w: reserved
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:
@@ -173,6 +186,7 @@ layout(push_constant) uniform Push {
 
 #include "shade.glsl"
 #include "toon.glsl"
+#include "cel.glsl"
 #include "skinfx.glsl"
 #include "bakeset.glsl"
 #include "locallights.glsl"
@@ -264,6 +278,57 @@ vec3 surf_strand_direction(vec3 n_geom) {
     return normalize(t);
 }
 
+// The cel model (SK-0702 law; cel.glsl carries the
+// pure functions, cel.rs the spec contract). Entered
+// only when cel0.x gates it on; with the gate off this
+// function is never called and the frame is the
+// pre-cel frame bit-for-bit. SSS is excluded by
+// construction: the branch returns before the toon
+// path's SSS zone, skin transmission, and wet-sheen
+// terms, and the spec carries no SSS term at all. The
+// face-SDF branch is likewise bypassed: every class
+// reads the one normalised diffuse term.
+vec3 shade_cel(vec3 albedo, vec3 n, vec3 v, float shadow,
+               ToonSample ts, ToonParams prm) {
+    // The raw diffuse factor: the law's un-normalised
+    // term (the Blender rig's Shader-to-RGB diffuse),
+    // with the packed AO as its authored multiplier.
+    float raw = max(dot(n, u.sun.xyz), 0.0) * ts.ao;
+    // Hard shadow: the PCF factor hardens at 0.5, so a
+    // shadowed pixel takes the deep band, never an
+    // intermediate scale.
+    float shadow_hard = step(0.5, shadow);
+    float u_norm = clamp(raw * u.cel0.y, 0.0, 1.0) * shadow_hard;
+    float band = cel_quantise(u_norm, u.cel0.z, u.cel1.xyz);
+    vec3 band_col = cel_band_colour(albedo, band, u.cel0.z,
+                                    u.cel2.xyz, u.cel2.w);
+    // One light scale for every band: the sun energy
+    // plus the world floor (ambient is a floor only,
+    // never a second light). A single uniform scale
+    // keeps the band colours the only values the
+    // subject can take.
+    float floor_avg = (u.world.r + u.world.g + u.world.b) / 3.0;
+    float light_scale = u.sun.w + floor_avg;
+    vec3 col = band_col * light_scale;
+    // Banded specular: the Blinn lobe hardened at the
+    // spec threshold, gated by the packed spec mask
+    // (mask 0 = specular absent, the law's other
+    // lawful state).
+    vec3 h = normalize(u.sun.xyz + v);
+    float lobe = pow(max(dot(n, h), 0.0), prm.spec_exponent);
+    float spec = cel_spec_band(lobe, u.cel0.w) * ts.spec;
+    vec3 spec_tint = mix(vec3(1.0), albedo,
+                         clamp(ts.metal + prm.spec_tint * (1.0 - ts.metal),
+                               0.0, 1.0));
+    col += spec_tint * (spec * u.sun.w * shadow_hard);
+    // Rim: one flat band of the per-ID rim colour at
+    // the master strength (toon0.w, the toon model's
+    // existing rim channel).
+    float rim = cel_rim_band(dot(n, v), prm.rim_size);
+    col += prm.rim_color * (rim * u.toon0.w * u.sun.w * shadow_hard);
+    return col;
+}
+
 // The toon model (toon.glsl carries the shared math).
 // The face SDF governs the SUN term and, per the Phase 1
 // render contract (2026-11-30), the face FILL term too:
@@ -306,6 +371,15 @@ vec3 shade_toon(vec3 albedo, vec3 n_geom, vec3 n, vec3 v, float shadow,
         // their albedo; every ramp/spec/rim term below
         // then applies over it (GAP-5).
         albedo = prm.back_color;
+    }
+    if (u.cel0.x > 0.5) {
+        // Cel mode (SK-0702 law): the quantised-band
+        // branch. It returns here, before the bake,
+        // skin, SSS, ramp, and local-light terms
+        // below, so a cel scene shades by the law
+        // alone; with cel0.x = 0 this branch never
+        // runs and the path below is untouched.
+        return shade_cel(albedo, n, v, shadow, ts, prm);
     }
     // Skin material extension (V1): the dynamic block
     // applies to the skin classes only (0 body skin,

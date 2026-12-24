@@ -32,6 +32,11 @@ pub mod backend;
 pub mod bakeset;
 #[forbid(unsafe_code)]
 pub mod cast;
+/// The cel shading mode (SK-0702 law): the frozen
+/// `CelSpec` data contract, its gain discipline, and
+/// the CPU mirrors of the cel.glsl pure functions.
+#[forbid(unsafe_code)]
+pub mod cel;
 #[forbid(unsafe_code)]
 pub mod compare;
 /// The dot-filter render mode (pixel-art 3D trial):

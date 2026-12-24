@@ -213,6 +213,19 @@ struct Uniforms {
     local_misc: [[f32; 4]; 16],
     /// x: live local-light count, yzw: reserved.
     local_meta: [f32; 4],
+    // Cel extension (SK-0702 law, 2026-12-24), appended
+    // after the local-light fields, identically in
+    // character.frag and outline.vert; the layout
+    // table lives in crate::cel (CelSpec::uniforms),
+    // from which these are filled.
+    /// x: enabled, y: gain, z: steps, w: spec threshold.
+    cel0: [f32; 4],
+    /// xyz: thresholds t1..t3, w: outline ink factor.
+    cel1: [f32; 4],
+    /// xyz: ratios mid/shadow/deep, w: hue shift (deg).
+    cel2: [f32; 4],
+    /// xyz: outline ink colour (linear), w: reserved.
+    cel3: [f32; 4],
 }
 
 #[repr(C)]
@@ -1550,6 +1563,15 @@ impl RenderBackend for VulkanBackend {
             local_arrays.2[i] = [l.direction[0], l.direction[1], l.direction[2], l.outer_cos];
             local_arrays.3[i] = [l.inner_cos, l.kind as f32, f32::from(l.group), 0.0];
         }
+        // Cel extension (SK-0702 law): the packet's
+        // frozen spec, filled from the one layout table
+        // in crate::cel. No spec (or a disabled spec)
+        // uploads all-zero rows: the pre-cel block tail.
+        let [cel0, cel1, cel2, cel3] = scene
+            .cel
+            .as_ref()
+            .map(crate::cel::CelSpec::uniforms)
+            .unwrap_or([[0.0; 4]; 4]);
         let uniforms = Uniforms {
             view_proj: scene.view_proj,
             light_view_proj: light_view_proj(sun_dir).to_f32_cols(),
@@ -1587,6 +1609,10 @@ impl RenderBackend for VulkanBackend {
             local_dir: local_arrays.2,
             local_misc: local_arrays.3,
             local_meta: [scene.local_lights.len().min(16) as f32, 0.0, 0.0, 0.0],
+            cel0,
+            cel1,
+            cel2,
+            cel3,
             // The C-3 bake gate: on exactly when the scene
             // carries a resolved bake-set.
             bake0: [
