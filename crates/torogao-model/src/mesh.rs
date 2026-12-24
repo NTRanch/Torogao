@@ -59,6 +59,11 @@ pub struct Mesh {
     /// never an empty or short vector (the invariant gate
     /// refuses a present-but-mismatched set by name).
     pub uvs: Option<Vec<[f32; 2]>>,
+    /// The second UV set (glTF TEXCOORD_1), parallel to
+    /// `verts` when present, with the same discipline as
+    /// `uvs`. Material texture slots with `tex_coord == 1`
+    /// are lawful exactly when this set is present.
+    pub uvs1: Option<Vec<[f32; 2]>>,
     /// Morph targets (glTF morph targets), in target order.
     /// Each target's position deltas parallel `verts`. Only
     /// POSITION deltas are carried in v1 — normal/tangent
@@ -70,6 +75,20 @@ pub struct Mesh {
     /// `targets.len()` entries (the invariant gate refuses
     /// a mismatch by name).
     pub weights: Vec<f32>,
+    /// Skin binding: an index into the DOCUMENT skeleton
+    /// table (see [`crate::skin`]). `None` is an unskinned
+    /// mesh. The index is only meaningful where the document
+    /// is visible; the document-level check lives in
+    /// [`crate::skin::check_skin_binding`].
+    pub skin: Option<u32>,
+    /// Per-vertex joint indices (glTF JOINTS_0), parallel to
+    /// `verts` when present. Present exactly when
+    /// `skin_weights` is present.
+    pub joints: Option<Vec<[u16; 4]>>,
+    /// Per-vertex skin weights (glTF WEIGHTS_0), parallel to
+    /// `verts` when present. Each row sums to 1 (within 1e-3)
+    /// or is all zero — an unbound vertex is lawful glTF.
+    pub skin_weights: Option<Vec<[f32; 4]>>,
 }
 
 /// One morph target: dense per-vertex position deltas,
@@ -133,8 +152,12 @@ impl Mesh {
             faces: Vec::new(),
             materials: Vec::new(),
             uvs: None,
+            uvs1: None,
             targets: Vec::new(),
             weights: Vec::new(),
+            skin: None,
+            joints: None,
+            skin_weights: None,
         }
     }
 
@@ -176,8 +199,12 @@ impl Mesh {
             faces: tris.iter().map(|t| Face::new(*t)).collect(),
             materials: Vec::new(),
             uvs: None,
+            uvs1: None,
             targets: Vec::new(),
             weights: Vec::new(),
+            skin: None,
+            joints: None,
+            skin_weights: None,
         }
     }
 
@@ -265,11 +292,28 @@ impl Mesh {
     /// When the mesh carries UVs the weld key is
     /// (position, uv), so a UV seam at a shared position
     /// survives as split vertices; without UVs the key is the
-    /// position alone, exactly as before.
+    /// position alone, exactly as before. The second UV set
+    /// joins the key the same way when present, and a skinned
+    /// mesh's key additionally carries the vertex's joint /
+    /// weight row, so two corners that differ only in skin
+    /// influence stay split — skin data is never silently
+    /// merged away. Carried rows are first-occurrence, like
+    /// the morph deltas.
     pub fn welded(&self) -> Mesh {
-        let mut index: BTreeMap<UvWeldKey, u32> = BTreeMap::new();
+        // (position bits, uv0 bits, uv1 bits, skin row bits).
+        type WeldKey = (
+            [u64; 3],
+            Option<(u32, u32)>,
+            Option<(u32, u32)>,
+            Option<([u16; 4], [u32; 4])>,
+        );
+        let mut index: BTreeMap<WeldKey, u32> = BTreeMap::new();
         let mut verts: Vec<Vec3> = Vec::new();
         let mut uvs: Option<Vec<[f32; 2]>> = self.uvs.as_ref().map(|_| Vec::new());
+        let mut uvs1: Option<Vec<[f32; 2]>> = self.uvs1.as_ref().map(|_| Vec::new());
+        let mut joints: Option<Vec<[u16; 4]>> = self.joints.as_ref().map(|_| Vec::new());
+        let mut skin_weights: Option<Vec<[f32; 4]>> =
+            self.skin_weights.as_ref().map(|_| Vec::new());
         // Morph deltas weld first-occurrence-wins, like the
         // position itself: a welded vertex keeps the deltas
         // of the first vertex that produced it.
@@ -284,15 +328,42 @@ impl Mesh {
         let mut remap: Vec<u32> = Vec::with_capacity(self.verts.len());
         for (vi, v) in self.verts.iter().enumerate() {
             let uv = self.uvs.as_ref().map(|u| u[vi]);
+            let uv1 = self.uvs1.as_ref().map(|u| u[vi]);
+            let skin_row = match (&self.joints, &self.skin_weights) {
+                (Some(j), Some(w)) => {
+                    let wrow = w[vi];
+                    Some((
+                        j[vi],
+                        [
+                            wrow[0].to_bits(),
+                            wrow[1].to_bits(),
+                            wrow[2].to_bits(),
+                            wrow[3].to_bits(),
+                        ],
+                    ))
+                }
+                _ => None,
+            };
             let key = (
                 [v[0].to_bits(), v[1].to_bits(), v[2].to_bits()],
                 uv.map(|t| (t[0].to_bits(), t[1].to_bits())),
+                uv1.map(|t| (t[0].to_bits(), t[1].to_bits())),
+                skin_row,
             );
             let id = *index.entry(key).or_insert_with(|| {
                 let id = verts.len() as u32;
                 verts.push(*v);
                 if let (Some(out), Some(t)) = (&mut uvs, uv) {
                     out.push(t);
+                }
+                if let (Some(out), Some(t)) = (&mut uvs1, uv1) {
+                    out.push(t);
+                }
+                if let (Some(out), Some(src)) = (&mut joints, &self.joints) {
+                    out.push(src[vi]);
+                }
+                if let (Some(out), Some(src)) = (&mut skin_weights, &self.skin_weights) {
+                    out.push(src[vi]);
                 }
                 for (ti, t) in self.targets.iter().enumerate() {
                     targets[ti].pos_deltas.push(t.pos_deltas[vi]);
@@ -322,8 +393,12 @@ impl Mesh {
             faces,
             materials: self.materials.clone(),
             uvs,
+            uvs1,
             targets,
             weights: self.weights.clone(),
+            skin: self.skin,
+            joints,
+            skin_weights,
         }
     }
 
@@ -357,7 +432,8 @@ impl Mesh {
 
     pub fn translated(&self, delta: Vec3) -> Mesh {
         // Translation moves positions only: morph deltas are
-        // directions and carry unchanged.
+        // directions and carry unchanged. Skin data is
+        // bind-space independent and carries unchanged.
         Mesh {
             verts: self
                 .verts
@@ -367,8 +443,12 @@ impl Mesh {
             faces: self.faces.clone(),
             materials: self.materials.clone(),
             uvs: self.uvs.clone(),
+            uvs1: self.uvs1.clone(),
             targets: self.targets.clone(),
             weights: self.weights.clone(),
+            skin: self.skin,
+            joints: self.joints.clone(),
+            skin_weights: self.skin_weights.clone(),
         }
     }
 
@@ -384,6 +464,7 @@ impl Mesh {
             faces: self.faces.clone(),
             materials: self.materials.clone(),
             uvs: self.uvs.clone(),
+            uvs1: self.uvs1.clone(),
             targets: self
                 .targets
                 .iter()
@@ -403,6 +484,9 @@ impl Mesh {
                 })
                 .collect(),
             weights: self.weights.clone(),
+            skin: self.skin,
+            joints: self.joints.clone(),
+            skin_weights: self.skin_weights.clone(),
         }
     }
 }
@@ -449,6 +533,69 @@ pub fn check_invariants(mesh: &Mesh) -> InvariantReport {
                 failures.push(format!("uv {i} has a non-finite coordinate"));
             }
         }
+    }
+    if let Some(uvs1) = &mesh.uvs1 {
+        if uvs1.len() != mesh.verts.len() {
+            failures.push(format!(
+                "uv set 1 has {} entries for {} vertices (uvs1 must parallel verts)",
+                uvs1.len(),
+                mesh.verts.len()
+            ));
+        }
+        for (i, t) in uvs1.iter().enumerate() {
+            if !t.iter().all(|c| c.is_finite()) {
+                failures.push(format!("uv1 {i} has a non-finite coordinate"));
+            }
+        }
+    }
+    // Skin arrays: joints and weights are present together
+    // or not at all, parallel to verts; every weight is
+    // finite and non-negative, and each row sums to 1
+    /// (within 1e-3) or is all zero (an unbound vertex).
+    match (&mesh.joints, &mesh.skin_weights) {
+        (Some(_), None) => failures.push(
+            "skin joints are present without skin weights (the two arrays are carried together)"
+                .to_string(),
+        ),
+        (None, Some(_)) => failures.push(
+            "skin weights are present without skin joints (the two arrays are carried together)"
+                .to_string(),
+        ),
+        (Some(joints), Some(skin_weights)) => {
+            if joints.len() != mesh.verts.len() {
+                failures.push(format!(
+                    "skin joints has {} entries for {} vertices (joints must parallel verts)",
+                    joints.len(),
+                    mesh.verts.len()
+                ));
+            }
+            if skin_weights.len() != mesh.verts.len() {
+                failures.push(format!(
+                    "skin weights has {} entries for {} vertices (weights must parallel verts)",
+                    skin_weights.len(),
+                    mesh.verts.len()
+                ));
+            }
+            for (i, row) in skin_weights.iter().enumerate() {
+                if !row.iter().all(|c| c.is_finite()) {
+                    failures.push(format!("skin weight row {i} has a non-finite weight"));
+                    continue;
+                }
+                if row.iter().any(|c| *c < 0.0) {
+                    failures.push(format!(
+                        "skin weight row {i} has a negative weight (skin weights are never negative)"
+                    ));
+                    continue;
+                }
+                let sum: f32 = row.iter().sum();
+                if sum != 0.0 && (sum - 1.0).abs() > 1e-3 {
+                    failures.push(format!(
+                        "skin weight row {i} sums to {sum}, not 1 (rows must be normalised, or all zero for an unbound vertex)"
+                    ));
+                }
+            }
+        }
+        (None, None) => {}
     }
     if !mesh.weights.is_empty() && mesh.weights.len() != mesh.targets.len() {
         failures.push(format!(

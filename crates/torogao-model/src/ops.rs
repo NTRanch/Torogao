@@ -98,6 +98,7 @@ fn axis_index(axis: Axis) -> usize {
 }
 
 /// Translate a mesh, preserving faces, materials and UVs.
+/// Skin data is bind-space independent and carries unchanged.
 fn translated(mesh: &Mesh, delta: V3) -> Mesh {
     Mesh {
         verts: mesh
@@ -108,8 +109,12 @@ fn translated(mesh: &Mesh, delta: V3) -> Mesh {
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
         uvs: mesh.uvs.clone(),
+        uvs1: mesh.uvs1.clone(),
         targets: mesh.targets.clone(),
         weights: mesh.weights.clone(),
+        skin: mesh.skin,
+        joints: mesh.joints.clone(),
+        skin_weights: mesh.skin_weights.clone(),
     }
 }
 
@@ -131,8 +136,21 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
     // input does (concatenated in input order). A mixed merge
     // clears the set — a parallel array cannot be half-present
     // — and the DSL stage layer reports that clear in its
-    // observation lines.
+    // observation lines. The second UV set follows the same
+    // rule independently.
     let carry_uvs = meshes.iter().all(|m| m.uvs.is_some());
+    let carry_uvs1 = meshes.iter().all(|m| m.uvs1.is_some());
+    // Skin rule: the merged mesh keeps a skin binding exactly
+    // when EVERY input binds the SAME skeleton index and
+    // every input carries its joint/weight arrays (which
+    // concatenate in input order, parallel to the verts).
+    // Anything else clears the binding and the arrays — the
+    // DSL stage layer reports the clear.
+    let skin0 = meshes[0].skin;
+    let carry_skin = skin0.is_some()
+        && meshes.iter().all(|m| {
+            m.skin == skin0 && m.joints.is_some() && m.skin_weights.is_some()
+        });
     // Morph rule: the merged mesh carries targets exactly
     // when EVERY input carries the same target name sequence
     // (deltas concatenate per input, parallel to the
@@ -162,6 +180,10 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         .collect();
     let mut verts: Vec<V3> = Vec::new();
     let mut uvs: Option<Vec<[f32; 2]>> = if carry_uvs { Some(Vec::new()) } else { None };
+    let mut uvs1: Option<Vec<[f32; 2]>> = if carry_uvs1 { Some(Vec::new()) } else { None };
+    let mut joints: Option<Vec<[u16; 4]>> = if carry_skin { Some(Vec::new()) } else { None };
+    let mut skin_weights: Option<Vec<[f32; 4]>> =
+        if carry_skin { Some(Vec::new()) } else { None };
     let mut faces: Vec<Face> = Vec::new();
     let mut materials: Vec<crate::material::Material> = Vec::new();
     for m in meshes {
@@ -183,6 +205,15 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         if let (Some(out), Some(src)) = (&mut uvs, &m.uvs) {
             out.extend_from_slice(src);
         }
+        if let (Some(out), Some(src)) = (&mut uvs1, &m.uvs1) {
+            out.extend_from_slice(src);
+        }
+        if let (Some(out), Some(src)) = (&mut joints, &m.joints) {
+            out.extend_from_slice(src);
+        }
+        if let (Some(out), Some(src)) = (&mut skin_weights, &m.skin_weights) {
+            out.extend_from_slice(src);
+        }
         for f in &m.faces {
             let mut nf = f.clone();
             nf.verts = [f.verts[0] + base, f.verts[1] + base, f.verts[2] + base];
@@ -197,8 +228,12 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         faces,
         materials,
         uvs,
+        uvs1,
         targets,
         weights: meshes[0].weights.clone(),
+        skin: if carry_skin { skin0 } else { None },
+        joints,
+        skin_weights,
     })
 }
 
@@ -228,6 +263,7 @@ pub fn rotate(mesh: &Mesh, rx: f64, ry: f64, rz: f64) -> Result<Mesh, OpError> {
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
         uvs: mesh.uvs.clone(),
+        uvs1: mesh.uvs1.clone(),
         targets: mesh
             .targets
             .iter()
@@ -244,6 +280,9 @@ pub fn rotate(mesh: &Mesh, rx: f64, ry: f64, rz: f64) -> Result<Mesh, OpError> {
             })
             .collect(),
         weights: mesh.weights.clone(),
+        skin: mesh.skin,
+        joints: mesh.joints.clone(),
+        skin_weights: mesh.skin_weights.clone(),
     })
 }
 
@@ -429,7 +468,9 @@ pub fn inset_faces(
     // moved along the normal — both keep the corner's UV, so
     // the strips/walls interpolate between equal endpoint UVs
     // per corner pair and the cap keeps the face's mapping.
+    // Both UV sets follow this provenance.
     let mut uvs: Option<Vec<[f32; 2]>> = mesh.uvs.clone();
+    let mut uvs1: Option<Vec<[f32; 2]>> = mesh.uvs1.clone();
     let mut faces: Vec<Face> = Vec::new();
     for (fi, f) in mesh.faces.iter().enumerate() {
         if !selected.contains(&fi) {
@@ -496,6 +537,9 @@ pub fn inset_faces(
             if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
                 out.push(src[f.verts[k] as usize]);
             }
+            if let (Some(out), Some(src)) = (&mut uvs1, &mesh.uvs1) {
+                out.push(src[f.verts[k] as usize]);
+            }
         }
         let sp: [V3; 3] = [
             verts[shrunk[0] as usize],
@@ -533,6 +577,9 @@ pub fn inset_faces(
                 if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
                     out.push(src[f.verts[k] as usize]);
                 }
+                if let (Some(out), Some(src)) = (&mut uvs1, &mesh.uvs1) {
+                    out.push(src[f.verts[k] as usize]);
+                }
             }
             for k in 0..3 {
                 let k2 = (k + 1) % 3;
@@ -559,13 +606,20 @@ pub fn inset_faces(
     // Morph behaviour: inset CLEARS morph targets — split
     // corners have no delta provenance. The DSL stage layer
     // reports the clear.
+    // Skin behaviour: inset CLEARS the skin binding and
+    // arrays, for the same reason. The DSL stage layer
+    // reports the clear.
     Ok(Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
         uvs,
+        uvs1,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     })
 }
 
@@ -1019,13 +1073,19 @@ pub fn bevel(
     // UV set — corner welding is by position alone, so a
     // delta at a bevelled vertex has no well-defined image.
     // The DSL stage layer reports the clear.
+    // Skin behaviour: bevel CLEARS the skin binding and
+    // arrays, for the same reason; the stage layer reports it.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1317,8 +1377,12 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
         faces: mesh.faces.clone(),
         materials: Vec::new(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     if inner_mesh.signed_volume() <= 0.0 {
         return Err(refused(format!(
@@ -1372,13 +1436,19 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
     // Morph behaviour: shell CLEARS morph targets, like the
     // UV set — the inner offset surface has no delta
     // provenance. The DSL stage layer reports the clear.
+    // Skin behaviour: shell CLEARS the skin binding and
+    // arrays, for the same reason; the stage layer reports it.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1424,10 +1494,17 @@ pub fn subsurf(mesh: &Mesh, levels: u32) -> Result<Mesh, OpError> {
     // reports the clear. (levels = 0 still clears: the op's
     // contract is uniform.)
     cur.uvs = None;
+    cur.uvs1 = None;
     // Morph behaviour: subsurf CLEARS morph targets, like
     // the UV set. The DSL stage layer reports the clear.
     cur.targets = Vec::new();
     cur.weights = Vec::new();
+    // Skin behaviour: subsurf CLEARS the skin binding and
+    // arrays, like the UV set. The DSL stage layer reports
+    // the clear.
+    cur.skin = None;
+    cur.joints = None;
+    cur.skin_weights = None;
     Ok(cur)
 }
 
@@ -1552,8 +1629,12 @@ fn subsurf_once(mesh: &Mesh) -> Mesh {
         faces,
         materials: mesh.materials.clone(),
         uvs: None,
+        uvs1: None,
         targets: Vec::new(),
         weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     }
 }
 

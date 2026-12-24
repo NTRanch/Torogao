@@ -48,6 +48,7 @@ pub mod ops;
 pub mod prims;
 pub mod render;
 pub mod selector;
+pub mod skin;
 pub mod texture;
 pub mod tx;
 
@@ -61,5 +62,6 @@ pub use material::Material;
 pub use mesh::{Face, Mesh, MorphTarget, check_invariants};
 pub use ops::UvProjection;
 pub use selector::Selector;
+pub use skin::{AnimPath, AnimTarget, AnimValues, Animation, Channel, Interpolation, Joint, Skeleton};
 pub use texture::{GlbImage, GlbSampler, TextureRef};
 pub use tx::{Pipe, Session, Source, Stage, TxError};

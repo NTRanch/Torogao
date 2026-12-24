@@ -22,9 +22,11 @@ fn refused(msg: impl Into<String>) -> OpError {
 }
 
 /// A reference from a material slot to one document image.
-/// `tex_coord` is the glTF TEXCOORD set index; only set 0
-/// exists in this crate (import refuses any other set by
-/// name, and `KHR_texture_transform` likewise).
+/// `tex_coord` is the glTF TEXCOORD set index: set 0 always
+/// exists as a concept; set 1 is lawful exactly when the
+/// referencing mesh carries a second UV set (`Mesh::uvs1`) —
+/// import and export both refuse a slot naming a set the
+/// mesh does not carry, and any set above 1 refuses by name.
 /// `sampler` indexes the document sampler table; `None` is
 /// the glTF default sampler.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
