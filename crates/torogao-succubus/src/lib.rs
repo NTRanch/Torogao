@@ -17,24 +17,28 @@
 //! Named reductions (never silent): audio is sounded from
 //! the decoded banks when the front-end is given
 //! SUCCUBUS_AUDIO_DIR, and modelled-only otherwise (residual
-//! R3 recovered 2026-12-21 - all 1,168 subsounds decoded by
-//! fathom's native decode_fsb5; the FMOD event-GUID-exact
-//! voice pick remains unrecovered, so voice cues are estate
-//! picks inside the speaker's recovered CV family); the
-//! recovered Spine skeletons are parsed into playable
-//! animation data (`spine_stage`, residual R2 discharged
-//! 2026-12-21) and proven by the `spine-proof` capture,
-//! while the stage renderer still draws estate pixel art
-//! by choice; the stage
-//! layout is an estate layout spanning the named areas, built
-//! over the Tilemap census, not a tile-for-tile copy (the tile
-//! payload values are in the R1 tail); enemy tuning for the
-//! covered classes is the recovered STATS layer, and numbers
-//! the recovery did not reach are `ESTATE_*` design values.
+//! R3 recovered 2026-12-21 — all 1,168 subsounds decoded by
+//! fathom's native decode_fsb5; since the Act 1 re-point,
+//! 2026-12-24, the voice pick is GUID-exact over the
+//! strings-bank-resolved table, and only the nine
+//! LINE_VOICE_UNSHIPPED events sound nothing, as the shipped
+//! original itself cannot sound them); the stage renderer
+//! presents the recovered Spine skeletons through the landed
+//! compositor (parity cure C7, 2026-12-24 — the earlier
+//! estate-pixel-art renderer is superseded); the world
+//! population is the estate fallback in `world_data` until
+//! the C3 tile extraction supersedes it (the original's
+//! 13,879-tile Tilemap values were never extracted by the
+//! earlier acts; the C3 census is the cure in flight);
+//! the player sheet is recovered (C1 mining over the full
+//! 17,433-payload FSM layer), and numbers the recovery did
+//! not reach are `ESTATE_*` design values, named where used.
 
 pub mod autoplay;
 pub mod game;
+pub mod spine_render;
 pub mod spine_stage;
+pub mod world_data;
 
 use torogao_succubus_core::CHARACTER_ACTIONS;
 use torogao_succubus_core::values::DIALOG_WIRING;

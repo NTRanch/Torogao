@@ -178,6 +178,11 @@ fn run() -> i32 {
         }
         let start = tick_sample(*t);
         match cue {
+            Cue::Snapshot(name) => {
+                // Snapshot cues steer the mixer, not a segment:
+                // logged, not rendered (parity cure C6).
+                println!("AUDIO-PROOF cue tick={t} kind=snapshot name={name}");
+            }
             Cue::Bgm(name) => {
                 n_bgm += 1;
                 if let Some(prev) = bgm_segs.last_mut() {

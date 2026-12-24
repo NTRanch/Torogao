@@ -1,8 +1,8 @@
 //! succubus-playthrough: the headless scripted playthrough.
-//! Runs the autoplay driver (title → combat → extract at the
-//! measured ELITE threshold → dialogue → save/reload) against
-//! the deterministic sim and prints the beat log. Twin runs
-//! must be byte-identical (the estate determinism gate).
+//! Runs the autoplay campaign driver (title → the full
+//! five-chapter campaign → save/reload) against the
+//! deterministic sim and prints the beat log. Twin runs must
+//! be byte-identical (the estate determinism gate).
 
 use torogao_succubus::autoplay::{Autoplay, Beat};
 use torogao_succubus::fallback_texts;

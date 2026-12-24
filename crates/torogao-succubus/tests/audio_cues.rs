@@ -50,6 +50,7 @@ fn playthrough_cue_timeline_is_resolved_and_deterministic() {
                 assert!(audio::audio_entry(n).is_some(), "unresolved cue {n}");
             }
             Cue::Bgm(None) => {}
+            Cue::Snapshot(_) => {}
         }
     }
     // The whole timeline is a deterministic function of play.
