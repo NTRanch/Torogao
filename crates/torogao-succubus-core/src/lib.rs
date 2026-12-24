@@ -12,8 +12,12 @@
 //! DialogDataSetting wiring (60 groups / 575 lines),
 //! R18FilterSetting (6 locale buckets, full keyword lists,
 //! mask U+25CF), WeaponSkinSetting (9 rows), and the recovered
-//! PlayMaker FSM tuning census (1,301 of 17,433 FSMs; the
-//! 12,841-FSM tail is residual R1 and is NOT represented here).
+//! PlayMaker FSM tuning census. (Header note, parity lane
+//! 2026-12-24: R1 closed 2026-12-21 with the complete FSM
+//! value layer — 17,433/17,433 payloads; the "tail
+//! unrecovered" framing that stood here was superseded by
+//! that closure and by the decompiled-manager constants the
+//! parity cures pin in this crate.)
 //! Numbers the recovery did not reach are estate design values
 //! and are named `ESTATE_*` wherever they appear — an estate
 //! value never masquerades as the original's.
@@ -99,10 +103,91 @@ impl EnemyClass {
 
 /// Measured total-count milestones: SEX_EXTRACT_COUNT_20 / _50 / _100.
 pub const EXTRACT_TOTAL_MILESTONES: [u32; 3] = [20, 50, 100];
-/// Measured stat achievement threshold: STAT_HP_600.
+/// Measure stat achievement threshold: STAT_HP_600.
 pub const HP_ACHIEVEMENT_THRESHOLD: u32 = 600;
-/// Measured soul-mark achievement count: SOUL_MARK_12.
+/// Measure soul-mark achievement count: SOUL_MARK_12.
 pub const SOUL_MARK_ACHIEVEMENT: u32 = 12;
+/// Recovered soul-mark total: SOUL_MARK_ALL grants at 24 on
+/// both faces (decompiled `AchievementManager.RecordSoulMark` /
+/// `RecordSoulMarkSideB`: 12 grants the first mark achievement,
+/// 24 the ALL achievement — the manager's own constants, read
+/// firsthand in the cleanroom archive 2026-12-24, parity lane).
+pub const SOUL_MARK_TOTAL: u32 = 24;
+
+// ---------- Upgrades / items (parity cure C8) ----------
+/// The four purchasable crystal upgrade tracks. The original's
+/// save (`PlayerDataSave`) carries exactly four counters —
+/// heart / power / healing / boost — and the decompiled
+/// `AchievementManager.RecordUpgrade` pins their maxima:
+/// HEART 20, POWER 13, HEALING 3, BOOST 9. UPGRADE_ALL_MANA is
+/// not a fifth track: the manager grants it when all four
+/// tracks are maxed (the "Mana Crystal" mastery).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum UpgradeTrack {
+    Heart,
+    Power,
+    Healing,
+    Boost,
+}
+
+impl UpgradeTrack {
+    pub fn all() -> [UpgradeTrack; 4] {
+        [
+            UpgradeTrack::Heart,
+            UpgradeTrack::Power,
+            UpgradeTrack::Healing,
+            UpgradeTrack::Boost,
+        ]
+    }
+    /// Recovered maximum count (AchievementManager.RecordUpgrade).
+    pub fn max_count(self) -> u32 {
+        match self {
+            UpgradeTrack::Heart => 20,
+            UpgradeTrack::Power => 13,
+            UpgradeTrack::Healing => 3,
+            UpgradeTrack::Boost => 9,
+        }
+    }
+    fn maxed_achievement(self) -> Achievement {
+        match self {
+            UpgradeTrack::Heart => Achievement::UpgradeAllHeart,
+            UpgradeTrack::Power => Achievement::UpgradeAllPower,
+            UpgradeTrack::Healing => Achievement::UpgradeAllHealing,
+            UpgradeTrack::Boost => Achievement::UpgradeAllBoost,
+        }
+    }
+}
+
+/// The recovered item set (UI_Item_N_00..=08 of the shipped
+/// text layer): four crystals (the upgrade tracks' collectable
+/// form), the Hand Fan, three equipment pieces, and the
+/// Rainbow Gem key item. COLLECT_ALL_ITEMS grants when all
+/// nine are held.
+pub const ITEMS: [&str; 9] = [
+    "HeartCrystal",
+    "PowerCrystal",
+    "HealCrystal",
+    "AmplifyCrystal",
+    "HandFan",
+    "HardLeatherBoots",
+    "WindSpiritAmulet",
+    "RainbowGem",
+    "NecklaceOfCourage",
+];
+
+/// The equipment-grant achievement an item carries, if any
+/// (the achievement texts read "Obtain the …": the grant
+/// lands on obtaining, as the manager's equipment family is
+/// keyed on the item events).
+fn item_achievement(item: &str) -> Option<Achievement> {
+    match item {
+        "WindSpiritAmulet" => Some(Achievement::EquipWindAmulet),
+        "HandFan" => Some(Achievement::EquipFoldingFan),
+        "HardLeatherBoots" => Some(Achievement::EquipLeatherBoots),
+        "NecklaceOfCourage" => Some(Achievement::EquipCourageNecklace),
+        _ => None,
+    }
+}
 
 // ---------- Achievements ----------
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -454,6 +539,18 @@ pub struct GameState {
     pub chapter_cleared: u32,
     pub prologue_started: bool,
     pub prologue_cleared: bool,
+    /// Crystal upgrade counts in `UpgradeTrack::all()` order
+    /// (parity cure C8; the original's PlayerDataSave fields).
+    pub upgrades: [u32; 4],
+    /// Collected item ids (subset of `ITEMS`).
+    pub items: Vec<String>,
+    /// Unlocked CG gallery types (CG_TYPE ordinals 1..=7).
+    pub gallery: Vec<i32>,
+    /// EXP currency (the recovered loop's defeat/extract gain;
+    /// the Witch's processing is paid in EXP + Amplify Crystals).
+    pub exp: u32,
+    /// World areas entered at least once (map-explore tracking).
+    pub areas_visited: Vec<String>,
 }
 impl Default for GameState {
     fn default() -> Self {
@@ -473,6 +570,11 @@ impl GameState {
             chapter_cleared: 0,
             prologue_started: false,
             prologue_cleared: false,
+            upgrades: [0; 4],
+            items: Vec::new(),
+            gallery: Vec::new(),
+            exp: 0,
+            areas_visited: Vec::new(),
         }
     }
     fn grant(&mut self, a: Achievement) {
@@ -539,12 +641,21 @@ impl GameState {
         self.check_master();
     }
     pub fn add_soul_marks(&mut self, n: u32, total_available: u32, side_b: bool) {
+        // The ALL threshold is the recovered total (24, from
+        // the decompiled manager) unless a caller passes an
+        // explicit smaller availability; the parity build
+        // passes SOUL_MARK_TOTAL.
+        let total = if total_available > 0 {
+            total_available
+        } else {
+            SOUL_MARK_TOTAL
+        };
         if side_b {
             self.soul_marks_side_b += n;
             if self.soul_marks_side_b >= SOUL_MARK_ACHIEVEMENT {
                 self.grant(Achievement::SoulMarkSideB12);
             }
-            if total_available > 0 && self.soul_marks_side_b >= total_available {
+            if self.soul_marks_side_b >= total {
                 self.grant(Achievement::SoulMarkSideBAll);
             }
         } else {
@@ -552,9 +663,166 @@ impl GameState {
             if self.soul_marks >= SOUL_MARK_ACHIEVEMENT {
                 self.grant(Achievement::SoulMark12);
             }
-            if total_available > 0 && self.soul_marks >= total_available {
+            if self.soul_marks >= total {
                 self.grant(Achievement::SoulMarkAll);
             }
+        }
+        self.check_master();
+    }
+    /// One crystal upgrade purchase on a track (parity cure
+    /// C8). Refuses past the recovered maximum (returns
+    /// false); grants the track's maxed achievement at the
+    /// maximum, and UPGRADE_ALL_MANA when all four tracks are
+    /// maxed — the decompiled manager's exact rule.
+    pub fn record_upgrade(&mut self, track: UpgradeTrack) -> bool {
+        let idx = UpgradeTrack::all()
+            .iter()
+            .position(|t| *t == track)
+            .expect("track is in the table of record");
+        if self.upgrades[idx] >= track.max_count() {
+            return false;
+        }
+        self.upgrades[idx] += 1;
+        if self.upgrades[idx] >= track.max_count() {
+            self.grant(track.maxed_achievement());
+        }
+        if UpgradeTrack::all()
+            .iter()
+            .enumerate()
+            .all(|(i, t)| self.upgrades[i] >= t.max_count())
+        {
+            self.grant(Achievement::UpgradeAllMana);
+        }
+        self.check_master();
+        true
+    }
+    pub fn upgrade_count(&self, track: UpgradeTrack) -> u32 {
+        let idx = UpgradeTrack::all()
+            .iter()
+            .position(|t| *t == track)
+            .expect("track is in the table of record");
+        self.upgrades[idx]
+    }
+    /// Collect an item of the recovered set. Returns false for
+    /// an id outside the set or a duplicate. Grants the
+    /// equipment achievement the item carries, and
+    /// COLLECT_ALL_ITEMS when all nine are held.
+    pub fn collect_item(&mut self, item: &str) -> bool {
+        if !ITEMS.contains(&item) || self.items.iter().any(|i| i == item) {
+            return false;
+        }
+        self.items.push(item.to_string());
+        if let Some(a) = item_achievement(item) {
+            self.grant(a);
+        }
+        if self.items.len() >= ITEMS.len() {
+            self.grant(Achievement::CollectAllItems);
+        }
+        self.check_master();
+        true
+    }
+    pub fn has_item(&self, item: &str) -> bool {
+        self.items.iter().any(|i| i == item)
+    }
+    /// Unlock a CG gallery entry (CG_TYPE ordinal 1..=7).
+    /// GALLERY_ALL grants when all seven are unlocked.
+    pub fn unlock_gallery(&mut self, cg_type: i32) -> bool {
+        if !(1..=7).contains(&cg_type) || self.gallery.contains(&cg_type) {
+            return false;
+        }
+        self.gallery.push(cg_type);
+        if self.gallery.len() >= 7 {
+            self.grant(Achievement::GalleryAllUnlock);
+        }
+        self.check_master();
+        true
+    }
+    /// Mark an area visited; MAP_EXPLORE_100 grants when all
+    /// seven named areas of record have been entered.
+    pub fn visit_area(&mut self, area: &str, all_areas: &[&str]) {
+        if !self.areas_visited.iter().any(|a| a == area) {
+            self.areas_visited.push(area.to_string());
+        }
+        if all_areas
+            .iter()
+            .all(|a| self.areas_visited.iter().any(|v| v == a))
+        {
+            self.grant(Achievement::MapExplore100);
+        }
+        self.check_master();
+    }
+    /// Gain EXP (the recovered STATS rows' EXP column, paid on
+    /// defeats and extracts in the original's loop).
+    pub fn add_exp(&mut self, n: u32) {
+        self.exp = self.exp.saturating_add(n);
+    }
+    /// Spend one crystal from a track (the Witch's Amplify
+    /// processing consumes the crystal it processes, parity
+    /// cure C8). Returns false at zero.
+    pub fn spend_upgrade(&mut self, track: UpgradeTrack) -> bool {
+        let idx = UpgradeTrack::all()
+            .iter()
+            .position(|t| *t == track)
+            .expect("track is in the table of record");
+        if self.upgrades[idx] == 0 {
+            return false;
+        }
+        self.upgrades[idx] -= 1;
+        true
+    }
+    /// The derived MaxHP (parity cure C1): the recovered
+    /// `Healthy` FSM formula — base 60, plus Heart Crystals
+    /// × 20, Soul[8] × 20 (clamped 0–20), Soul[16] × 120,
+    /// and EXPLevel × 30, EXPLevel = EXP / 1200. The build tracks
+    /// soul marks as counts, not per-sigil levels: Soul[8]
+    /// reads the mark count clamped to 20 and Soul[16] reads
+    /// 1 once 16 marks are held — an estate mapping of the
+    /// per-sigil levels onto the count, named here.
+    pub fn player_max_hp(&self) -> u32 {
+        let hearts = self.upgrade_count(UpgradeTrack::Heart);
+        let exp_level = self.exp / values::EXP_PER_LEVEL;
+        let soul8 = self.soul_marks.min(20);
+        let soul16 = if self.soul_marks >= 16 { 1 } else { 0 };
+        values::PLAYER_BASE_MAX_HP
+            + hearts * values::HEART_CRYSTAL_HP
+            + soul8 * 20
+            + soul16 * 120
+            + exp_level * values::EXP_LEVEL_HP
+    }
+    /// The derived StatsATK (parity cure C1): the recovered
+    /// `Attack` FSM chain — 2 + Power Crystals + Soul[9]
+    /// (clamped 0–2) + (Soul[21] − 1 clamped 0–1) × 3. Soul
+    /// terms read the mark count under the same estate
+    /// mapping as `player_max_hp` (Soul[21] level 2 at 21+
+    /// marks). The chain's EXPLevel add rides a state whose
+    /// magnitude the mining could not pin; it is not modelled.
+    pub fn player_stats_atk(&self) -> u32 {
+        let power = self.upgrade_count(UpgradeTrack::Power);
+        let soul9 = self.soul_marks.min(2);
+        let soul21 = if self.soul_marks >= 21 { 3 } else { 0 };
+        values::PLAYER_BASE_ATK + power + soul9 + soul21
+    }
+    /// MaxMP (parity cure C9): base 1 + one per Heal Crystal
+    /// held — the recovered item text ("Increases the MP
+    /// limit that can be used for Heal by 1") over the
+    /// recovered base.
+    pub fn player_max_mp(&self) -> u32 {
+        values::PLAYER_BASE_MAX_MP + self.upgrade_count(UpgradeTrack::Healing)
+    }
+    /// Chapter completion (parity cure C4): chapters 1–3 grant
+    /// their story achievements; chapter 4 is the final —
+    /// STORY_FINAL_CLEAR. `chapter_cleared` tracks the highest
+    /// completed chapter.
+    pub fn complete_chapter(&mut self, chapter: u32) {
+        match chapter {
+            1 => self.grant(Achievement::StoryChapter1Clear),
+            2 => self.grant(Achievement::StoryChapter2Clear),
+            3 => self.grant(Achievement::StoryChapter3Clear),
+            4 => self.grant(Achievement::StoryFinalClear),
+            _ => return,
+        }
+        if chapter > self.chapter_cleared {
+            self.chapter_cleared = chapter;
         }
         self.check_master();
     }
@@ -590,7 +858,179 @@ impl GameState {
             "prologue={}/{}\n",
             self.prologue_started as u8, self.prologue_cleared as u8
         ));
+        // Parity-cure fields (C4/C8). Saves written before the
+        // cure lack these lines and parse with defaults; the
+        // parser accepts their absence.
+        s.push_str(&format!(
+            "upgrades={},{},{},{}\n",
+            self.upgrades[0], self.upgrades[1], self.upgrades[2], self.upgrades[3]
+        ));
+        let mut items = self.items.clone();
+        items.sort();
+        s.push_str(&format!("items={}\n", items.join(",")));
+        let mut gallery = self.gallery.clone();
+        gallery.sort();
+        let gallery: Vec<String> = gallery.iter().map(|g| g.to_string()).collect();
+        s.push_str(&format!("gallery={}\n", gallery.join(",")));
+        s.push_str(&format!("exp={}\n", self.exp));
+        let mut areas = self.areas_visited.clone();
+        areas.sort();
+        s.push_str(&format!("areas={}\n", areas.join(",")));
         s
+    }
+}
+
+// ---------- Settings (parity cure C10) ----------
+/// The preference set: field-for-field the recovered
+/// `GameData` serializable set (resolution-adjacent display
+/// flags, MaxFPS, R18, DialogVoiceMute, JoystickVibration,
+/// VSync) plus the `PlayMakerRecordSetting` preference keys
+/// the FSM layer carries (Mask, AutoShoot, DamageNumbers,
+/// BackgroundEffects, volumes) and the recovered difficulty
+/// (UI_Options: Simple / Normal / Challenge). Defaults are
+/// GameData's field initializers where it has them; the rest
+/// are estate defaults, named in the field docs. Persistence
+/// is an estate text analogue (the original's is a binary
+/// player-data blob); the analogue is line-based like the
+/// save format and parses tolerantly.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Estate display-resolution table index (the original
+    /// stores a Resolution struct; the build's window is the
+    /// front-end's — the index is carried for parity).
+    pub resolution: u32,
+    pub anti_aliasing: bool,
+    pub fullscreen: bool,
+    pub borderless: bool,
+    /// GameData MaxFPS (default 60).
+    pub fps_target: u32,
+    pub mask: bool,
+    pub auto_shoot: bool,
+    pub damage_numbers: bool,
+    pub background_effects: bool,
+    /// GameData JoystickVibration (default true).
+    pub joystick_vibration: bool,
+    /// GameData R18 (default false).
+    pub r18: bool,
+    /// GameData DialogVoiceMute (default false).
+    pub dialog_voice_mute: bool,
+    /// GameData VSync (default false).
+    pub vsync: bool,
+    /// Volume percentages 0..=100 for the four buses the
+    /// recovered setvolume family names (BGM, SE, Voice, and
+    /// the estate's UI bus).
+    pub volumes: [u32; 4],
+    /// 0 = Simple, 1 = Normal, 2 = Challenge (UI_Options
+    /// order). Changed at Photo Spots in the original.
+    pub difficulty: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            resolution: 0,
+            anti_aliasing: true,
+            fullscreen: false,
+            borderless: false,
+            fps_target: 60,
+            mask: false,
+            auto_shoot: true,
+            damage_numbers: true,
+            background_effects: true,
+            joystick_vibration: true,
+            r18: false,
+            dialog_voice_mute: false,
+            vsync: false,
+            volumes: [100, 100, 100, 100],
+            difficulty: 1,
+        }
+    }
+}
+
+impl Settings {
+    /// Enemy attack scale for the difficulty (HitPlayer's
+    /// Enemy_DifficultyAttackScale). Normal is the recovered
+    /// base 1.0; Simple/Challenge scales are estate values.
+    pub fn difficulty_attack_scale(&self) -> f32 {
+        match self.difficulty {
+            0 => 0.7,
+            2 => 1.4,
+            _ => 1.0,
+        }
+    }
+    /// Enemy HP scale for the difficulty (HPControl's
+    /// DifficultyHPScale). Normal is the recovered base 1.0;
+    /// Simple/Challenge scales are estate values.
+    pub fn difficulty_hp_scale(&self) -> f32 {
+        match self.difficulty {
+            0 => 0.8,
+            2 => 1.25,
+            _ => 1.0,
+        }
+    }
+    pub fn canonical(&self) -> String {
+        let mut s = String::from("SSSET1\n");
+        s.push_str(&format!("resolution={}\n", self.resolution));
+        s.push_str(&format!("aa={}\n", self.anti_aliasing as u8));
+        s.push_str(&format!("fullscreen={}\n", self.fullscreen as u8));
+        s.push_str(&format!("borderless={}\n", self.borderless as u8));
+        s.push_str(&format!("fps={}\n", self.fps_target));
+        s.push_str(&format!("mask={}\n", self.mask as u8));
+        s.push_str(&format!("auto_shoot={}\n", self.auto_shoot as u8));
+        s.push_str(&format!("damage_numbers={}\n", self.damage_numbers as u8));
+        s.push_str(&format!(
+            "background_effects={}\n",
+            self.background_effects as u8
+        ));
+        s.push_str(&format!("vibration={}\n", self.joystick_vibration as u8));
+        s.push_str(&format!("r18={}\n", self.r18 as u8));
+        s.push_str(&format!("voice_mute={}\n", self.dialog_voice_mute as u8));
+        s.push_str(&format!("vsync={}\n", self.vsync as u8));
+        s.push_str(&format!(
+            "volumes={},{},{},{}\n",
+            self.volumes[0], self.volumes[1], self.volumes[2], self.volumes[3]
+        ));
+        s.push_str(&format!("difficulty={}\n", self.difficulty));
+        s
+    }
+    pub fn parse(text: &str) -> Result<Settings, CoreError> {
+        let mut st = Settings::default();
+        let mut lines = text.lines();
+        if lines.next() != Some("SSSET1") {
+            return Err(CoreError::MalformedSave);
+        }
+        for line in lines {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let b = |v: &str| v == "1";
+            match k {
+                "resolution" => st.resolution = v.parse().unwrap_or(0),
+                "aa" => st.anti_aliasing = b(v),
+                "fullscreen" => st.fullscreen = b(v),
+                "borderless" => st.borderless = b(v),
+                "fps" => st.fps_target = v.parse().unwrap_or(60),
+                "mask" => st.mask = b(v),
+                "auto_shoot" => st.auto_shoot = b(v),
+                "damage_numbers" => st.damage_numbers = b(v),
+                "background_effects" => st.background_effects = b(v),
+                "vibration" => st.joystick_vibration = b(v),
+                "r18" => st.r18 = b(v),
+                "voice_mute" => st.dialog_voice_mute = b(v),
+                "vsync" => st.vsync = b(v),
+                "volumes" => {
+                    let parts: Vec<&str> = v.split(',').collect();
+                    if parts.len() == 4 {
+                        for (i, p) in parts.iter().enumerate() {
+                            st.volumes[i] = p.parse().unwrap_or(100).min(100);
+                        }
+                    }
+                }
+                "difficulty" => st.difficulty = v.parse().unwrap_or(1).min(2),
+                _ => {}
+            }
+        }
+        Ok(st)
     }
 }
 
@@ -611,6 +1051,7 @@ pub struct SaveStore {
     key: String,
     loaded: bool,
     slots: BTreeMap<u32, String>,
+    autosave: Option<String>,
 }
 impl SaveStore {
     pub fn new(key: &str) -> Self {
@@ -618,6 +1059,7 @@ impl SaveStore {
             key: key.to_string(),
             loaded: false,
             slots: BTreeMap::new(),
+            autosave: None,
         }
     }
     pub fn mark_loaded(&mut self) {
@@ -652,6 +1094,27 @@ impl SaveStore {
             .clone();
         self.load_raw(&raw)
     }
+    /// Autosave (parity cure C10): the original keeps a
+    /// separate `autosave.es3` beside the numbered slots,
+    /// written at its trigger points (chapter/boss progress).
+    /// The estate analogue keeps the same separation and the
+    /// same guards: save-before-load refused, checksum on read.
+    pub fn save_autosave(&mut self, state: &GameState) -> Result<(), CoreError> {
+        if !self.loaded {
+            return Err(CoreError::SaveBeforeLoad);
+        }
+        let payload = state.canonical();
+        let sum = keyed_checksum(&self.key, &payload);
+        self.autosave = Some(format!("{:016x}\n{}", sum, payload));
+        Ok(())
+    }
+    pub fn raw_autosave(&self) -> Option<&str> {
+        self.autosave.as_deref()
+    }
+    pub fn load_autosave(&self) -> Result<GameState, CoreError> {
+        let raw = self.autosave.clone().ok_or(CoreError::MalformedSave)?;
+        self.load_raw(&raw)
+    }
 }
 
 fn parse_canonical(payload: &str) -> Result<GameState, CoreError> {
@@ -683,6 +1146,34 @@ fn parse_canonical(payload: &str) -> Result<GameState, CoreError> {
                 }
             }
             "chapter" => st.chapter_cleared = v.parse().map_err(|_| CoreError::MalformedSave)?,
+            "upgrades" => {
+                let parts: Vec<&str> = v.split(',').collect();
+                if parts.len() != 4 {
+                    return Err(CoreError::MalformedSave);
+                }
+                for (i, p) in parts.iter().enumerate() {
+                    st.upgrades[i] = p.parse().map_err(|_| CoreError::MalformedSave)?;
+                }
+            }
+            "items" => {
+                if !v.is_empty() {
+                    st.items = v.split(',').map(|s| s.to_string()).collect();
+                }
+            }
+            "gallery" => {
+                if !v.is_empty() {
+                    for p in v.split(',') {
+                        st.gallery
+                            .push(p.parse().map_err(|_| CoreError::MalformedSave)?);
+                    }
+                }
+            }
+            "exp" => st.exp = v.parse().map_err(|_| CoreError::MalformedSave)?,
+            "areas" => {
+                if !v.is_empty() {
+                    st.areas_visited = v.split(',').map(|s| s.to_string()).collect();
+                }
+            }
             "prologue" => {
                 let (a, b) = v.split_once('/').ok_or(CoreError::MalformedSave)?;
                 st.prologue_started = a == "1";
@@ -757,12 +1248,145 @@ mod tests {
     }
     #[test]
     fn soul_marks_12_and_all() {
+        // Recovered thresholds (decompiled AchievementManager):
+        // 12 grants the first, 24 — the recovered total — the
+        // ALL. (The pre-cure estate test used a placeholder
+        // total of 20; the manager's own constants supersede
+        // it, parity lane 2026-12-24.)
         let mut st = GameState::new();
-        st.add_soul_marks(12, 20, false);
+        st.add_soul_marks(12, SOUL_MARK_TOTAL, false);
         assert!(st.achievements.contains(&"SoulMark12".to_string()));
         assert!(!st.achievements.contains(&"SoulMarkAll".to_string()));
-        st.add_soul_marks(8, 20, false);
+        st.add_soul_marks(8, SOUL_MARK_TOTAL, false);
+        assert!(!st.achievements.contains(&"SoulMarkAll".to_string()));
+        st.add_soul_marks(4, SOUL_MARK_TOTAL, false);
         assert!(st.achievements.contains(&"SoulMarkAll".to_string()));
+        let mut sb = GameState::new();
+        sb.add_soul_marks(24, SOUL_MARK_TOTAL, true);
+        assert!(sb.achievements.contains(&"SoulMarkSideB12".to_string()));
+        assert!(sb.achievements.contains(&"SoulMarkSideBAll".to_string()));
+    }
+    #[test]
+    fn upgrade_maxima_and_mana_rule() {
+        // Recovered maxima: Heart 20 / Power 13 / Healing 3 /
+        // Boost 9; MANA grants only when all four are maxed.
+        let mut st = GameState::new();
+        for _ in 0..20 {
+            assert!(st.record_upgrade(UpgradeTrack::Heart));
+        }
+        assert!(!st.record_upgrade(UpgradeTrack::Heart));
+        assert!(st.achievements.contains(&"UpgradeAllHeart".to_string()));
+        assert!(!st.achievements.contains(&"UpgradeAllMana".to_string()));
+        for _ in 0..13 {
+            st.record_upgrade(UpgradeTrack::Power);
+        }
+        for _ in 0..3 {
+            st.record_upgrade(UpgradeTrack::Healing);
+        }
+        assert!(!st.achievements.contains(&"UpgradeAllMana".to_string()));
+        for _ in 0..9 {
+            st.record_upgrade(UpgradeTrack::Boost);
+        }
+        assert!(st.achievements.contains(&"UpgradeAllPower".to_string()));
+        assert!(st.achievements.contains(&"UpgradeAllHealing".to_string()));
+        assert!(st.achievements.contains(&"UpgradeAllBoost".to_string()));
+        assert!(st.achievements.contains(&"UpgradeAllMana".to_string()));
+    }
+    #[test]
+    fn items_collect_all_and_equipment_grants() {
+        let mut st = GameState::new();
+        assert!(!st.collect_item("NotAnItem"));
+        assert!(st.collect_item("WindSpiritAmulet"));
+        assert!(!st.collect_item("WindSpiritAmulet"));
+        assert!(st.achievements.contains(&"EquipWindAmulet".to_string()));
+        for item in ITEMS {
+            st.collect_item(item);
+        }
+        assert!(st.achievements.contains(&"EquipFoldingFan".to_string()));
+        assert!(st.achievements.contains(&"EquipLeatherBoots".to_string()));
+        assert!(
+            st.achievements
+                .contains(&"EquipCourageNecklace".to_string())
+        );
+        assert!(st.achievements.contains(&"CollectAllItems".to_string()));
+    }
+    #[test]
+    fn gallery_all_at_seven() {
+        let mut st = GameState::new();
+        assert!(!st.unlock_gallery(0));
+        assert!(!st.unlock_gallery(8));
+        for cg in 1..=6 {
+            assert!(st.unlock_gallery(cg));
+        }
+        assert!(!st.achievements.contains(&"GalleryAllUnlock".to_string()));
+        assert!(st.unlock_gallery(7));
+        assert!(st.achievements.contains(&"GalleryAllUnlock".to_string()));
+    }
+    #[test]
+    fn chapters_grant_story_chain() {
+        let mut st = GameState::new();
+        st.complete_chapter(1);
+        st.complete_chapter(2);
+        st.complete_chapter(3);
+        assert_eq!(st.chapter_cleared, 3);
+        assert!(!st.achievements.contains(&"StoryFinalClear".to_string()));
+        st.complete_chapter(4);
+        assert!(st.achievements.contains(&"StoryChapter1Clear".to_string()));
+        assert!(st.achievements.contains(&"StoryChapter2Clear".to_string()));
+        assert!(st.achievements.contains(&"StoryChapter3Clear".to_string()));
+        assert!(st.achievements.contains(&"StoryFinalClear".to_string()));
+        assert_eq!(st.chapter_cleared, 4);
+    }
+    #[test]
+    fn cure_fields_round_trip_and_legacy_payload_parses() {
+        let mut store = SaveStore::new("estate-analogue-key");
+        store.mark_loaded();
+        let mut st = GameState::new();
+        st.record_upgrade(UpgradeTrack::Power);
+        st.collect_item("RainbowGem");
+        st.unlock_gallery(3);
+        st.add_exp(42);
+        st.visit_area("Castle", &["Castle"]);
+        store.save(0, &st).unwrap();
+        let back = store.load(0).unwrap();
+        assert_eq!(back.canonical(), st.canonical());
+        // A pre-cure payload (no cure lines) parses with defaults.
+        let legacy = "SS1\ntotal=0\nhp=0\nmarks=0\nmarks_b=0\nskins=\nachievements=\nchapter=0\nprologue=0/0\n";
+        let sum = format!("{:016x}", keyed_checksum("estate-analogue-key", legacy));
+        let parsed = store.load_raw(&format!("{sum}\n{legacy}")).unwrap();
+        assert_eq!(parsed.upgrades, [0; 4]);
+        assert!(parsed.items.is_empty());
+    }
+    #[test]
+    fn derived_sheet_growth() {
+        let mut st = GameState::new();
+        assert_eq!(st.player_max_hp(), 60);
+        assert_eq!(st.player_stats_atk(), 2);
+        assert_eq!(st.player_max_mp(), 1);
+        for _ in 0..20 {
+            st.record_upgrade(UpgradeTrack::Heart);
+        }
+        assert_eq!(st.player_max_hp(), 460);
+        st.add_soul_marks(16, SOUL_MARK_TOTAL, false);
+        // 460 + Soul[8] 16*20 + Soul[16] 120 = 900.
+        assert_eq!(st.player_max_hp(), 900);
+        assert!(st.player_max_hp() >= HP_ACHIEVEMENT_THRESHOLD);
+        st.add_exp(2400);
+        assert_eq!(st.player_max_hp(), 960);
+        assert_eq!(st.player_stats_atk(), 4); // 2 + Soul[9] 2
+        st.record_upgrade(UpgradeTrack::Power);
+        assert_eq!(st.player_stats_atk(), 5);
+        st.record_upgrade(UpgradeTrack::Healing);
+        assert_eq!(st.player_max_mp(), 2);
+    }
+    #[test]
+    fn autosave_round_trip_and_guard() {
+        let mut store = SaveStore::new("k");
+        let st = GameState::new();
+        assert_eq!(store.save_autosave(&st), Err(CoreError::SaveBeforeLoad));
+        store.mark_loaded();
+        store.save_autosave(&st).unwrap();
+        assert_eq!(store.load_autosave().unwrap().canonical(), st.canonical());
     }
     #[test]
     fn weapon_skin_table_has_9() {
