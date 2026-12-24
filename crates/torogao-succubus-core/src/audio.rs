@@ -34,9 +34,27 @@
 //! snapshots, the exclusive voice channel) is unchanged in
 //! `crate::lib`'s audio-routing layer; this module is the
 //! name-side resolution that routing was missing.
+//!
+//! SUPERSEDED in part (2026-12-24, Delilah build-acts Act 1):
+//! the paragraph above is the R3 state of record. The FMOD
+//! strings-bank decoder has since landed (fathom 0.13.0,
+//! `decode_fmod_strings_bank`) and resolved all 436 voiced
+//! lines' sound GUIDs to their event paths (436/436, table of
+//! record sha256 3eeb661d…). [`voice_cue_exact`] over
+//! `LINE_VOICE` (voice_data.rs) is now the dialogue playback
+//! route of record; [`voice_cue`] remains as the family-level
+//! pick for callers that hold only a speaker (its census/pick
+//! contract is unchanged and still tested). Nine resolved
+//! events name audio the shipped bank does not carry; they are
+//! named in `LINE_VOICE_UNSHIPPED`, never defaulted.
 
 #[path = "audio_data.rs"]
 mod audio_data;
+
+#[path = "voice_data.rs"]
+mod voice_data;
+
+pub use voice_data::{LINE_VOICE, LINE_VOICE_COUNT, LINE_VOICE_UNSHIPPED};
 
 pub use audio_data::{
     AUDIO_ENTRIES, AUDIO_PLAYER_BASE_COUNT, AUDIO_PLAYER_BASE_SAMPLES, AUDIO_STAGE_BGM_COUNT,
@@ -162,6 +180,21 @@ pub fn voice_cue(speaker: i32, line_index: usize) -> Option<&'static AudioEntry>
     let character = CHARACTERS.get(speaker as usize)?;
     let stem = voice_family_for_character(character)?;
     family_pick(stem, line_index)
+}
+
+/// The GUID-exact voice cue for one wired dialogue line
+/// (Act 1 re-point, 2026-12-24): the line's recovered sound
+/// GUID, resolved through the strings-bank path table
+/// (`LINE_VOICE`), to the decoded-bank entry the event's leaf
+/// names. `None` when the line carries no voice GUID, when
+/// (group, line) is out of range, and for the nine events
+/// named in `LINE_VOICE_UNSHIPPED` (resolved event, no shipped
+/// audio — modelled-only, exactly as the original's bank
+/// leaves them silent). No family fallback: an exact cue or
+/// an honest none.
+pub fn voice_cue_exact(group_index: usize, line_index: usize) -> Option<&'static AudioEntry> {
+    let name = LINE_VOICE.get(group_index)?.get(line_index)?.as_ref()?;
+    audio_entry(name)
 }
 
 #[cfg(test)]

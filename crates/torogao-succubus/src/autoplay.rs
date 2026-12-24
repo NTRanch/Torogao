@@ -69,11 +69,17 @@ impl Autoplay {
             }
             Beat::Combat => {
                 // Extract at the measured threshold: ELITE 12.
-                if game
-                    .state
-                    .achievements
-                    .contains(&"SexExtractElite".to_string())
-                {
+                // Act 2 (2026-12-24): autoplay services the
+                // sim's own dialogue request, exactly as the
+                // windowed front-end does. (Before this act the
+                // beat polled the SexExtractElite achievement
+                // itself and opened the dialogue by fiat — the
+                // only caller that ever could.) The beat line
+                // is unchanged: the request is set by the same
+                // step that grants the achievement, and it is
+                // serviced at the same point in the beat cycle,
+                // so the transcript is byte-identical.
+                if let Some(g) = game.dialogue_request.take() {
                     self.go(
                         Beat::Dialogue,
                         format!(
@@ -81,7 +87,7 @@ impl Autoplay {
                             game.state.total_extracts
                         ),
                     );
-                    game.open_dialogue(1, texts_for(1));
+                    game.open_dialogue(g, texts_for(g));
                     return;
                 }
                 let input = combat_input(game);
@@ -129,7 +135,11 @@ impl Autoplay {
 
 /// One tick of combat input: move toward the nearest live or
 /// extractable enemy, attack in range, extract when possible.
-fn combat_input(game: &Game) -> Input {
+/// Public since the Act 2 reachability test (2026-12-24): the
+/// test drives the game through this same input pattern the
+/// front-end's keys produce, so the scripted reachability run
+/// and autoplay hunt identically.
+pub fn combat_input(game: &Game) -> Input {
     let mut input = Input::default();
     // Extractable first.
     if game.enemies.iter().any(|e| {

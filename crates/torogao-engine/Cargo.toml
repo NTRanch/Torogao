@@ -9,4 +9,4 @@ description = "The Torogao puppet engine: model, parameter and deformer evaluati
 [dependencies]
 serde_json = { workspace = true }
 sha2 = "0.10"
-torogao-format = { path = "../torogao-format", version = "0.6.0" }
+torogao-format = { path = "../torogao-format", version = "0.7.0" }

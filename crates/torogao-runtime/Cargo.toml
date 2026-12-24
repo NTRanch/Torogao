@@ -10,5 +10,5 @@ description = "The Torogao hosted-core runtime: the GameCore contract, the unifi
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
-torogao-author = { path = "../torogao-author", version = "0.6.0" }
-torogao-format = { path = "../torogao-format", version = "0.6.0" }
+torogao-author = { path = "../torogao-author", version = "0.7.0" }
+torogao-format = { path = "../torogao-format", version = "0.7.0" }
