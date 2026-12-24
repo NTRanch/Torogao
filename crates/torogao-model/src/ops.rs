@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::document::OpError;
-use crate::mesh::{Face, Mesh, check_invariants};
+use crate::mesh::{Face, Mesh, MorphTarget, check_invariants};
 use crate::prims::Axis;
 use crate::selector::{FaceDir, Selector, resolve_faces};
 
@@ -97,7 +97,8 @@ fn axis_index(axis: Axis) -> usize {
     }
 }
 
-/// Translate a mesh, preserving faces and materials.
+/// Translate a mesh, preserving faces, materials and UVs.
+/// Skin data is bind-space independent and carries unchanged.
 fn translated(mesh: &Mesh, delta: V3) -> Mesh {
     Mesh {
         verts: mesh
@@ -107,6 +108,13 @@ fn translated(mesh: &Mesh, delta: V3) -> Mesh {
             .collect(),
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
+        uvs: mesh.uvs.clone(),
+        uvs1: mesh.uvs1.clone(),
+        targets: mesh.targets.clone(),
+        weights: mesh.weights.clone(),
+        skin: mesh.skin,
+        joints: mesh.joints.clone(),
+        skin_weights: mesh.skin_weights.clone(),
     }
 }
 
@@ -124,7 +132,57 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
     if meshes.is_empty() {
         return Err(refused("merge needs at least one mesh".to_string()));
     }
+    // UV rule: the merged mesh carries UVs exactly when EVERY
+    // input does (concatenated in input order). A mixed merge
+    // clears the set — a parallel array cannot be half-present
+    // — and the DSL stage layer reports that clear in its
+    // observation lines. The second UV set follows the same
+    // rule independently.
+    let carry_uvs = meshes.iter().all(|m| m.uvs.is_some());
+    let carry_uvs1 = meshes.iter().all(|m| m.uvs1.is_some());
+    // Skin rule: the merged mesh keeps a skin binding exactly
+    // when EVERY input binds the SAME skeleton index and
+    // every input carries its joint/weight arrays (which
+    // concatenate in input order, parallel to the verts).
+    // Anything else clears the binding and the arrays — the
+    // DSL stage layer reports the clear.
+    let skin0 = meshes[0].skin;
+    let carry_skin = skin0.is_some()
+        && meshes
+            .iter()
+            .all(|m| m.skin == skin0 && m.joints.is_some() && m.skin_weights.is_some());
+    // Morph rule: the merged mesh carries targets exactly
+    // when EVERY input carries the same target name sequence
+    // (deltas concatenate per input, parallel to the
+    // concatenated verts). Any mismatch — different names,
+    // different counts, or a target-less input beside a
+    // target-carrying one — refuses by name rather than
+    // dropping data. The merged default weights are the
+    // first input's (inputs authored from one base agree;
+    // copies in array/radial are identical by construction).
+    let first_names: Vec<&str> = meshes[0].targets.iter().map(|t| t.name.as_str()).collect();
+    for (i, m) in meshes.iter().enumerate().skip(1) {
+        let names: Vec<&str> = m.targets.iter().map(|t| t.name.as_str()).collect();
+        if names != first_names {
+            return Err(refused(format!(
+                "merge refused: morph target name sets differ (input 0 has [{}], input {i} has [{}]); merge concatenates targets only when the name sets match",
+                first_names.join(", "),
+                names.join(", ")
+            )));
+        }
+    }
+    let mut targets: Vec<crate::mesh::MorphTarget> = first_names
+        .iter()
+        .map(|n| crate::mesh::MorphTarget {
+            name: (*n).to_string(),
+            pos_deltas: Vec::new(),
+        })
+        .collect();
     let mut verts: Vec<V3> = Vec::new();
+    let mut uvs: Option<Vec<[f32; 2]>> = if carry_uvs { Some(Vec::new()) } else { None };
+    let mut uvs1: Option<Vec<[f32; 2]>> = if carry_uvs1 { Some(Vec::new()) } else { None };
+    let mut joints: Option<Vec<[u16; 4]>> = if carry_skin { Some(Vec::new()) } else { None };
+    let mut skin_weights: Option<Vec<[f32; 4]>> = if carry_skin { Some(Vec::new()) } else { None };
     let mut faces: Vec<Face> = Vec::new();
     let mut materials: Vec<crate::material::Material> = Vec::new();
     for m in meshes {
@@ -138,8 +196,23 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
                 remap.push(Some((materials.len() - 1) as u32));
             }
         }
+        for (ti, t) in m.targets.iter().enumerate() {
+            targets[ti].pos_deltas.extend_from_slice(&t.pos_deltas);
+        }
         let base = verts.len() as u32;
         verts.extend_from_slice(&m.verts);
+        if let (Some(out), Some(src)) = (&mut uvs, &m.uvs) {
+            out.extend_from_slice(src);
+        }
+        if let (Some(out), Some(src)) = (&mut uvs1, &m.uvs1) {
+            out.extend_from_slice(src);
+        }
+        if let (Some(out), Some(src)) = (&mut joints, &m.joints) {
+            out.extend_from_slice(src);
+        }
+        if let (Some(out), Some(src)) = (&mut skin_weights, &m.skin_weights) {
+            out.extend_from_slice(src);
+        }
         for f in &m.faces {
             let mut nf = f.clone();
             nf.verts = [f.verts[0] + base, f.verts[1] + base, f.verts[2] + base];
@@ -153,6 +226,13 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         verts,
         faces,
         materials,
+        uvs,
+        uvs1,
+        targets,
+        weights: meshes[0].weights.clone(),
+        skin: if carry_skin { skin0 } else { None },
+        joints,
+        skin_weights,
     })
 }
 
@@ -181,6 +261,27 @@ pub fn rotate(mesh: &Mesh, rx: f64, ry: f64, rz: f64) -> Result<Mesh, OpError> {
         verts: mesh.verts.iter().map(|&v| rot(v)).collect(),
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
+        uvs: mesh.uvs.clone(),
+        uvs1: mesh.uvs1.clone(),
+        targets: mesh
+            .targets
+            .iter()
+            .map(|t| crate::mesh::MorphTarget {
+                name: t.name.clone(),
+                pos_deltas: t
+                    .pos_deltas
+                    .iter()
+                    .map(|d| {
+                        let r = rot([f64::from(d[0]), f64::from(d[1]), f64::from(d[2])]);
+                        [r[0] as f32, r[1] as f32, r[2] as f32]
+                    })
+                    .collect(),
+            })
+            .collect(),
+        weights: mesh.weights.clone(),
+        skin: mesh.skin,
+        joints: mesh.joints.clone(),
+        skin_weights: mesh.skin_weights.clone(),
     })
 }
 
@@ -202,6 +303,13 @@ pub fn mirror(mesh: &Mesh, axis: Axis) -> Result<Mesh, OpError> {
     let mut out = mesh.clone();
     for v in &mut out.verts {
         v[k] = -v[k];
+    }
+    // Morph deltas are directions: the mirrored delta has
+    // its axis component negated, like the mirrored position.
+    for t in &mut out.targets {
+        for d in &mut t.pos_deltas {
+            d[k] = -d[k];
+        }
     }
     for f in &mut out.faces {
         f.verts = [f.verts[0], f.verts[2], f.verts[1]];
@@ -354,6 +462,14 @@ pub fn inset_faces(
         }
     }
     let mut verts: Vec<V3> = mesh.verts.clone();
+    // UV provenance: a shrunk corner is its original corner
+    // moved in-plane, and a raised corner is the shrunk corner
+    // moved along the normal — both keep the corner's UV, so
+    // the strips/walls interpolate between equal endpoint UVs
+    // per corner pair and the cap keeps the face's mapping.
+    // Both UV sets follow this provenance.
+    let mut uvs: Option<Vec<[f32; 2]>> = mesh.uvs.clone();
+    let mut uvs1: Option<Vec<[f32; 2]>> = mesh.uvs1.clone();
     let mut faces: Vec<Face> = Vec::new();
     for (fi, f) in mesh.faces.iter().enumerate() {
         if !selected.contains(&fi) {
@@ -417,6 +533,12 @@ pub fn inset_faces(
             let moved = add(v, scale(bis, amt / (bis_len * sin_half)));
             shrunk[k] = verts.len() as u32;
             verts.push(moved);
+            if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
+                out.push(src[f.verts[k] as usize]);
+            }
+            if let (Some(out), Some(src)) = (&mut uvs1, &mesh.uvs1) {
+                out.push(src[f.verts[k] as usize]);
+            }
         }
         let sp: [V3; 3] = [
             verts[shrunk[0] as usize],
@@ -451,6 +573,12 @@ pub fn inset_faces(
             for k in 0..3 {
                 raised[k] = verts.len() as u32;
                 verts.push(add(sp[k], off));
+                if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
+                    out.push(src[f.verts[k] as usize]);
+                }
+                if let (Some(out), Some(src)) = (&mut uvs1, &mesh.uvs1) {
+                    out.push(src[f.verts[k] as usize]);
+                }
             }
             for k in 0..3 {
                 let k2 = (k + 1) % 3;
@@ -474,10 +602,23 @@ pub fn inset_faces(
             faces.push(cap);
         }
     }
+    // Morph behaviour: inset CLEARS morph targets — split
+    // corners have no delta provenance. The DSL stage layer
+    // reports the clear.
+    // Skin behaviour: inset CLEARS the skin binding and
+    // arrays, for the same reason. The DSL stage layer
+    // reports the clear.
     Ok(Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs,
+        uvs1,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     })
 }
 
@@ -923,10 +1064,27 @@ pub fn bevel(
             faces.push(Face::new([centre, loop_pts[j], loop_pts[i]]));
         }
     }
+    // UV behaviour: bevel CLEARS the UV set — its corner
+    // welding is by position alone, so a UV seam at a bevelled
+    // vertex has no well-defined image. The DSL stage layer
+    // reports the clear in its observation lines.
+    // Morph behaviour: bevel CLEARS morph targets, like the
+    // UV set — corner welding is by position alone, so a
+    // delta at a bevelled vertex has no well-defined image.
+    // The DSL stage layer reports the clear.
+    // Skin behaviour: bevel CLEARS the skin binding and
+    // arrays, for the same reason; the stage layer reports it.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
+        uvs1: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1217,6 +1375,13 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
         verts: inner_verts.clone(),
         faces: mesh.faces.clone(),
         materials: Vec::new(),
+        uvs: None,
+        uvs1: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     if inner_mesh.signed_volume() <= 0.0 {
         return Err(refused(format!(
@@ -1264,10 +1429,25 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
             faces.push(Face::new([a, inner(b), inner(a)]).with_tag("wall"));
         }
     }
+    // UV behaviour: shell CLEARS the UV set — the inner
+    // offset surface has no UV provenance from the outer
+    // surface. The DSL stage layer reports the clear.
+    // Morph behaviour: shell CLEARS morph targets, like the
+    // UV set — the inner offset surface has no delta
+    // provenance. The DSL stage layer reports the clear.
+    // Skin behaviour: shell CLEARS the skin binding and
+    // arrays, for the same reason; the stage layer reports it.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
+        uvs1: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1306,6 +1486,24 @@ pub fn subsurf(mesh: &Mesh, levels: u32) -> Result<Mesh, OpError> {
     for _ in 0..levels {
         cur = subsurf_once(&cur);
     }
+    // UV behaviour: subsurf CLEARS the UV set — Catmull-Clark
+    // limit-surface UVs need the subdivision UV rules, which
+    // this kernel does not carry; inventing interpolated UVs
+    // here would silently corrupt seams. The DSL stage layer
+    // reports the clear. (levels = 0 still clears: the op's
+    // contract is uniform.)
+    cur.uvs = None;
+    cur.uvs1 = None;
+    // Morph behaviour: subsurf CLEARS morph targets, like
+    // the UV set. The DSL stage layer reports the clear.
+    cur.targets = Vec::new();
+    cur.weights = Vec::new();
+    // Skin behaviour: subsurf CLEARS the skin binding and
+    // arrays, like the UV set. The DSL stage layer reports
+    // the clear.
+    cur.skin = None;
+    cur.joints = None;
+    cur.skin_weights = None;
     Ok(cur)
 }
 
@@ -1429,5 +1627,607 @@ fn subsurf_once(mesh: &Mesh) -> Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
+        uvs1: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     }
+}
+
+// ----------------------------------------------------------------
+// UV operations
+// ----------------------------------------------------------------
+
+/// How `uv_project` assigns UVs from positions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UvProjection {
+    /// Project onto the plane perpendicular to the axis; the
+    /// other two axes map to (u, v) in axis order (x->(y,z),
+    /// y->(x,z), z->(x,y)), normalised over the bounding box.
+    Planar(Axis),
+    /// Per-vertex dominant-axis projection: each vertex uses
+    /// the planar projection of its angle-weighted vertex
+    /// normal's dominant axis.
+    Box,
+    /// Wrap around the axis: u is the angle about the axis
+    /// (in turns, 0..1, measured from the first perpendicular
+    /// axis toward the second), v is the position along the
+    /// axis normalised over the bounding box.
+    Cylindrical(Axis),
+}
+
+fn uv_planar(p: V3, axis: Axis, lo: V3, hi: V3) -> [f32; 2] {
+    let (a, b) = match axis {
+        Axis::X => (1usize, 2usize),
+        Axis::Y => (0usize, 2usize),
+        Axis::Z => (0usize, 1usize),
+    };
+    let norm = |k: usize, v: f64| -> f32 {
+        let extent = hi[k] - lo[k];
+        if extent > 0.0 {
+            ((v - lo[k]) / extent) as f32
+        } else {
+            0.0
+        }
+    };
+    [norm(a, p[a]), norm(b, p[b])]
+}
+
+/// Assign UVs from positions. With `selected` (a face set),
+/// only the vertices of selected faces are (re)assigned —
+/// vertices used only by unselected faces keep their
+/// existing UVs; on a UV-less mesh the set is created with
+/// unselected vertices at (0, 0). Without a selection the
+/// whole mesh is projected. Cylindrical projection splits
+/// no vertices: the angle seam lands wherever a vertex's
+/// angle wraps, and triangles crossing the seam interpolate
+/// across it (the documented v1 behaviour — seam splitting
+/// is a topology change, not a projection).
+///
+/// `set` selects the UV set: 0 writes `uvs` (TEXCOORD_0),
+/// 1 writes `uvs1` (TEXCOORD_1); any other set refuses by
+/// name.
+///
+/// Refusals: a mesh with no vertices; a selection index out
+/// of range; a set other than 0 or 1.
+pub fn uv_project(
+    mesh: &Mesh,
+    projection: UvProjection,
+    selected: Option<&BTreeSet<usize>>,
+    set: usize,
+) -> Result<Mesh, OpError> {
+    if set > 1 {
+        return Err(refused(format!(
+            "uv_project refused: UV set {set} does not exist (only sets 0 and 1 are carried)"
+        )));
+    }
+    if mesh.verts.is_empty() {
+        return Err(refused("uv_project: mesh has no vertices".to_string()));
+    }
+    if let Some(sel) = selected {
+        for &fi in sel {
+            if fi >= mesh.faces.len() {
+                return Err(refused(format!(
+                    "uv_project: face index {fi} out of range (mesh has {} faces)",
+                    mesh.faces.len()
+                )));
+            }
+        }
+    }
+    let (lo, hi) = bbox(mesh)?;
+    let targets: BTreeSet<usize> = match selected {
+        Some(sel) => sel
+            .iter()
+            .flat_map(|&fi| mesh.faces[fi].verts)
+            .map(|v| v as usize)
+            .collect(),
+        None => (0..mesh.verts.len()).collect(),
+    };
+    let src = if set == 0 { &mesh.uvs } else { &mesh.uvs1 };
+    let mut uvs: Vec<[f32; 2]> = src
+        .clone()
+        .unwrap_or_else(|| vec![[0.0, 0.0]; mesh.verts.len()]);
+    for &vi in &targets {
+        let p = mesh.verts[vi];
+        uvs[vi] = match projection {
+            UvProjection::Planar(axis) => uv_planar(p, axis, lo, hi),
+            UvProjection::Box => {
+                let n = mesh.vertex_normal(vi);
+                let axis = if n[0].abs() >= n[1].abs() && n[0].abs() >= n[2].abs() {
+                    Axis::X
+                } else if n[1].abs() >= n[2].abs() {
+                    Axis::Y
+                } else {
+                    Axis::Z
+                };
+                uv_planar(p, axis, lo, hi)
+            }
+            UvProjection::Cylindrical(axis) => {
+                let (a, b, along) = match axis {
+                    Axis::X => (1usize, 2usize, 0usize),
+                    Axis::Y => (0usize, 2usize, 1usize),
+                    Axis::Z => (0usize, 1usize, 2usize),
+                };
+                let ang = p[b].atan2(p[a]);
+                let u = (ang / std::f64::consts::TAU).rem_euclid(1.0) as f32;
+                let extent = hi[along] - lo[along];
+                let v = if extent > 0.0 {
+                    ((p[along] - lo[along]) / extent) as f32
+                } else {
+                    0.0
+                };
+                [u, v]
+            }
+        };
+    }
+    let mut out = mesh.clone();
+    if set == 0 {
+        out.uvs = Some(uvs);
+    } else {
+        out.uvs1 = Some(uvs);
+    }
+    Ok(out)
+}
+
+/// Transform UVs in UV space: flip first (u -> 1-u and/or
+/// v -> 1-v), then rotate by `rotate_deg` degrees about the
+/// (0.5, 0.5) centre, then scale, then offset. With
+/// `selected` (a face set), only the vertices of selected
+/// faces are transformed. `set` selects the UV set (0 or 1,
+/// as in [`uv_project`]).
+///
+/// Refusals: a mesh with no such UV set (by name — project
+/// first); a non-finite scale/offset/rotation; a selection
+/// index out of range; a set other than 0 or 1.
+#[allow(clippy::too_many_arguments)]
+pub fn uv_transform(
+    mesh: &Mesh,
+    scale: [f64; 2],
+    offset: [f64; 2],
+    rotate_deg: f64,
+    flip_u: bool,
+    flip_v: bool,
+    selected: Option<&BTreeSet<usize>>,
+    set: usize,
+) -> Result<Mesh, OpError> {
+    if set > 1 {
+        return Err(refused(format!(
+            "uv_transform refused: UV set {set} does not exist (only sets 0 and 1 are carried)"
+        )));
+    }
+    let src_opt = if set == 0 { &mesh.uvs } else { &mesh.uvs1 };
+    let Some(src) = src_opt else {
+        return Err(refused(format!(
+            "uv_transform refused: mesh has no UV set {set} (run uv_project with set={set} first)"
+        )));
+    };
+    for (what, v) in [
+        ("uv_transform scale u", scale[0]),
+        ("uv_transform scale v", scale[1]),
+        ("uv_transform offset u", offset[0]),
+        ("uv_transform offset v", offset[1]),
+        ("uv_transform rotate", rotate_deg),
+    ] {
+        check_finite(what, v)?;
+    }
+    if let Some(sel) = selected {
+        for &fi in sel {
+            if fi >= mesh.faces.len() {
+                return Err(refused(format!(
+                    "uv_transform: face index {fi} out of range (mesh has {} faces)",
+                    mesh.faces.len()
+                )));
+            }
+        }
+    }
+    let targets: Option<BTreeSet<usize>> = selected.map(|sel| {
+        sel.iter()
+            .flat_map(|&fi| mesh.faces[fi].verts)
+            .map(|v| v as usize)
+            .collect()
+    });
+    let (sin, cos) = rotate_deg.to_radians().sin_cos();
+    let mut uvs = src.clone();
+    for (vi, t) in uvs.iter_mut().enumerate() {
+        if let Some(set) = &targets
+            && !set.contains(&vi)
+        {
+            continue;
+        }
+        let (mut u, mut v) = (f64::from(t[0]), f64::from(t[1]));
+        if flip_u {
+            u = 1.0 - u;
+        }
+        if flip_v {
+            v = 1.0 - v;
+        }
+        let (cu, cv) = (u - 0.5, v - 0.5);
+        let (ru, rv) = (cos * cu - sin * cv, sin * cu + cos * cv);
+        u = ru * scale[0] + 0.5 + offset[0];
+        v = rv * scale[1] + 0.5 + offset[1];
+        *t = [u as f32, v as f32];
+    }
+    let mut out = mesh.clone();
+    if set == 0 {
+        out.uvs = Some(uvs);
+    } else {
+        out.uvs1 = Some(uvs);
+    }
+    Ok(out)
+}
+
+// ----------------------------------------------------------------
+// Skin binding and weight painting
+// ----------------------------------------------------------------
+
+/// Bind a mesh to a skeleton (by document skeleton-table
+/// index): the binding is set and the per-vertex joint /
+/// weight arrays are (re)created all-zero — every vertex
+/// starts unbound, and `paint_weight` assigns influence.
+/// Rebinding a skinned mesh replaces its arrays the same
+/// way.
+pub fn bind_skin(mesh: &Mesh, skeleton: u32) -> Mesh {
+    let mut out = mesh.clone();
+    out.skin = Some(skeleton);
+    out.joints = Some(vec![[0; 4]; mesh.verts.len()]);
+    out.skin_weights = Some(vec![[0.0; 4]; mesh.verts.len()]);
+    out
+}
+
+/// Paint skin weights: for every vertex of the selected
+/// faces, assign `joint` (a joint name in `skeleton`) as
+/// the vertex's sole influence with weight `w`.
+///
+/// v1 is HARD ASSIGNMENT: the other influences are
+/// normalised out (zeroed), so `w` must be exactly 1.0 —
+/// anything else refuses by name rather than leaving a row
+/// that does not sum to 1. Smooth blending is authored by
+/// importing it or by a future soft-paint; it is not
+/// approximated here.
+///
+/// Refusals: the mesh is not skin-bound; its skin arrays
+/// are missing; the joint name is unknown in the skeleton;
+/// `w` is not 1.0; a selection index out of range.
+pub fn paint_weight(
+    mesh: &Mesh,
+    skeleton: &crate::skin::Skeleton,
+    joint: &str,
+    w: f64,
+    selected: &BTreeSet<usize>,
+) -> Result<Mesh, OpError> {
+    if mesh.skin.is_none() {
+        return Err(refused(
+            "paint_weight refused: the mesh is not bound to a skeleton (bind it with skin() first)"
+                .to_string(),
+        ));
+    }
+    let (Some(src_joints), Some(src_weights)) = (&mesh.joints, &mesh.skin_weights) else {
+        return Err(refused(
+            "paint_weight refused: the mesh is skin-bound but carries no joint/weight arrays"
+                .to_string(),
+        ));
+    };
+    let Some(joint_idx) = skeleton.joint_index(joint) else {
+        return Err(refused(format!(
+            "paint_weight refused: skeleton '{}' has no joint '{joint}'",
+            skeleton.name
+        )));
+    };
+    if w != 1.0 {
+        return Err(refused(format!(
+            "paint_weight refused: v1 painting is hard assignment and needs w = 1.0, got {w} (other influences are normalised out, so a partial weight would leave the row unnormalised)"
+        )));
+    }
+    for &fi in selected {
+        if fi >= mesh.faces.len() {
+            return Err(refused(format!(
+                "paint_weight: face index {fi} out of range (mesh has {} faces)",
+                mesh.faces.len()
+            )));
+        }
+    }
+    let mut joints = src_joints.clone();
+    let mut weights = src_weights.clone();
+    let mut touched: BTreeSet<usize> = BTreeSet::new();
+    for &fi in selected {
+        for v in mesh.faces[fi].verts {
+            touched.insert(v as usize);
+        }
+    }
+    for vi in touched {
+        joints[vi] = [joint_idx as u16, 0, 0, 0];
+        weights[vi] = [1.0, 0.0, 0.0, 0.0];
+    }
+    let mut out = mesh.clone();
+    out.joints = Some(joints);
+    out.skin_weights = Some(weights);
+    Ok(out)
+}
+
+/// Refuse a deform of a target-carrying mesh by name: the
+/// deform moves the base positions, so every stored delta
+/// would silently go stale. The honest rule is to refuse —
+/// drop the targets first (`drop_target`) if the deform is
+/// really wanted.
+fn refuse_if_targets(mesh: &Mesh, op: &str) -> Result<(), OpError> {
+    if !mesh.targets.is_empty() {
+        return Err(refused(format!(
+            "{op} refused: mesh carries {} morph target(s) ({}); deforming the base would leave the deltas stale — drop_target them first",
+            mesh.targets.len(),
+            mesh.targets
+                .iter()
+                .map(|t| t.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )));
+    }
+    Ok(())
+}
+
+/// Author a morph target on `mesh` from a posed copy: the
+/// target's deltas are `posed - base` per vertex, in vertex
+/// order. The posed copy must be the same mesh under a
+/// vertex-order-preserving transform (move/rot/scale/mirror
+/// of the base, for example).
+///
+/// Refusals: a vertex-count mismatch between base and posed
+/// (by name); a duplicate target name; an empty name.
+pub fn add_target(mesh: &Mesh, posed: &Mesh, name: &str) -> Result<Mesh, OpError> {
+    if name.is_empty() {
+        return Err(refused(
+            "add_target refused: target name is empty".to_string(),
+        ));
+    }
+    if mesh.targets.iter().any(|t| t.name == name) {
+        return Err(refused(format!(
+            "add_target refused: morph target '{name}' already exists on this mesh (duplicate target name)"
+        )));
+    }
+    if posed.verts.len() != mesh.verts.len() {
+        return Err(refused(format!(
+            "add_target refused: posed copy has {} vertices but the base mesh has {} (vertex-count mismatch; deltas are per-vertex)",
+            posed.verts.len(),
+            mesh.verts.len()
+        )));
+    }
+    let deltas: Vec<[f32; 3]> = mesh
+        .verts
+        .iter()
+        .zip(posed.verts.iter())
+        .map(|(b, p)| {
+            // Normalise -0.0 to 0.0 ("zero is 0, never -0").
+            let z = |v: f64| if v == 0.0 { 0.0 } else { v };
+            [
+                z(p[0] - b[0]) as f32,
+                z(p[1] - b[1]) as f32,
+                z(p[2] - b[2]) as f32,
+            ]
+        })
+        .collect();
+    let mut out = mesh.clone();
+    out.targets.push(MorphTarget {
+        name: name.to_string(),
+        pos_deltas: deltas,
+    });
+    if !out.weights.is_empty() {
+        out.weights.push(0.0);
+    }
+    Ok(out)
+}
+
+/// Set the default weight of one target. glTF weights are
+/// unbounded in theory, but the estate's governed-expression
+/// idiom clamps default weights to [0, 1] — a weight outside
+/// that range refuses by name rather than clamping silently.
+///
+/// Refusals: an unknown target name; a weight outside
+/// [0, 1] or non-finite.
+pub fn set_weight(mesh: &Mesh, name: &str, w: f64) -> Result<Mesh, OpError> {
+    let Some(idx) = mesh.targets.iter().position(|t| t.name == name) else {
+        return Err(refused(format!(
+            "set_weight refused: no morph target named '{name}' on this mesh"
+        )));
+    };
+    if !w.is_finite() || !(0.0..=1.0).contains(&w) {
+        return Err(refused(format!(
+            "set_weight refused: weight {w} for target '{name}' is outside [0, 1]"
+        )));
+    }
+    let mut out = mesh.clone();
+    if out.weights.is_empty() {
+        out.weights = vec![0.0; out.targets.len()];
+    }
+    out.weights[idx] = w as f32;
+    Ok(out)
+}
+
+/// Drop one morph target (and its default weight).
+///
+/// Refusals: an unknown target name.
+pub fn drop_target(mesh: &Mesh, name: &str) -> Result<Mesh, OpError> {
+    let Some(idx) = mesh.targets.iter().position(|t| t.name == name) else {
+        return Err(refused(format!(
+            "drop_target refused: no morph target named '{name}' on this mesh"
+        )));
+    };
+    let mut out = mesh.clone();
+    out.targets.remove(idx);
+    if !out.weights.is_empty() {
+        out.weights.remove(idx);
+    }
+    Ok(out)
+}
+
+/// The two axes other than `axis`, in cyclic order: for axis
+/// X the pair is (Y, Z), for Y it is (Z, X), for Z it is
+/// (X, Y). Deform rotations act in the plane of that pair
+/// (bend uses the first of the pair as its in-plane axis).
+fn cyclic_pair(axis: Axis) -> (usize, usize) {
+    let a = axis_index(axis);
+    ((a + 1) % 3, (a + 2) % 3)
+}
+
+/// Bend a mesh progressively along `axis`: a vertex at
+/// distance `u` past `center` along the axis (and `v` along
+/// the cyclic next axis) is rotated in the (axis, next-axis)
+/// plane about the pivot line through `center` by
+/// `angle_deg * u / span`, where `span` is the bounding-box
+/// extent along the axis past `center` — so the far end
+/// reaches the full angle and vertices at or before `center`
+/// are unchanged. `center = None` uses the bounding-box
+/// minimum along the axis. Positions only; UVs carry
+/// unchanged.
+///
+/// Refusals: a mesh carrying morph targets (by name — see
+/// [`refuse_if_targets`]); a non-finite angle or center; no
+/// extent past `center`.
+pub fn bend(mesh: &Mesh, axis: Axis, angle_deg: f64, center: Option<f64>) -> Result<Mesh, OpError> {
+    refuse_if_targets(mesh, "bend")?;
+    check_finite("bend angle", angle_deg)?;
+    let a = axis_index(axis);
+    let (b, _) = cyclic_pair(axis);
+    let (lo, hi) = bbox(mesh)?;
+    let center = match center {
+        Some(c) => {
+            check_finite("bend center", c)?;
+            c
+        }
+        None => lo[a],
+    };
+    let span = hi[a] - center;
+    if span <= 0.0 {
+        return Err(refused(format!(
+            "bend refused: no extent along the axis past center {center} (bbox max is {})",
+            hi[a]
+        )));
+    }
+    let total = angle_deg.to_radians();
+    let mut out = mesh.clone();
+    for v in &mut out.verts {
+        let u = v[a] - center;
+        if u <= 0.0 {
+            continue;
+        }
+        let phi = total * (u / span);
+        let (s, c) = phi.sin_cos();
+        let w = v[b];
+        v[a] = center + u * c - w * s;
+        v[b] = u * s + w * c;
+    }
+    Ok(out)
+}
+
+/// Twist a mesh about `axis`: each vertex rotates in the
+/// plane perpendicular to the axis by an angle interpolated
+/// linearly from 0 at `from` to `angle_deg` at `to` along
+/// the axis (clamped outside the range). `from`/`to` default
+/// to the bounding-box extent along the axis. Positions
+/// only; UVs carry unchanged.
+///
+/// Refusals: a mesh carrying morph targets; non-finite
+/// parameters; `from == to`.
+pub fn twist(
+    mesh: &Mesh,
+    axis: Axis,
+    angle_deg: f64,
+    from: Option<f64>,
+    to: Option<f64>,
+) -> Result<Mesh, OpError> {
+    refuse_if_targets(mesh, "twist")?;
+    check_finite("twist angle", angle_deg)?;
+    let a = axis_index(axis);
+    let (b, c) = cyclic_pair(axis);
+    let (lo, hi) = bbox(mesh)?;
+    let from = match from {
+        Some(v) => {
+            check_finite("twist from", v)?;
+            v
+        }
+        None => lo[a],
+    };
+    let to = match to {
+        Some(v) => {
+            check_finite("twist to", v)?;
+            v
+        }
+        None => hi[a],
+    };
+    if from == to {
+        return Err(refused(format!(
+            "twist refused: from == to ({from}); the interpolation range is empty"
+        )));
+    }
+    let total = angle_deg.to_radians();
+    let mut out = mesh.clone();
+    for v in &mut out.verts {
+        let t = ((v[a] - from) / (to - from)).clamp(0.0, 1.0);
+        if t == 0.0 {
+            continue;
+        }
+        let (s, co) = (total * t).sin_cos();
+        let (x, y) = (v[b], v[c]);
+        v[b] = x * co - y * s;
+        v[c] = x * s + y * co;
+    }
+    Ok(out)
+}
+
+/// Taper a mesh along `axis`: the cross-section coordinates
+/// (the two axes other than `axis`) scale by a factor
+/// interpolated linearly from `from_scale` at `from` to
+/// `to_scale` at `to` along the axis (clamped outside the
+/// range). `from`/`to` default to the bounding-box extent
+/// along the axis. Positions only; UVs carry unchanged.
+///
+/// Refusals: a mesh carrying morph targets; non-finite
+/// parameters; a negative scale; `from == to`.
+pub fn taper(
+    mesh: &Mesh,
+    axis: Axis,
+    from_scale: f64,
+    to_scale: f64,
+    from: Option<f64>,
+    to: Option<f64>,
+) -> Result<Mesh, OpError> {
+    refuse_if_targets(mesh, "taper")?;
+    check_finite("taper from_scale", from_scale)?;
+    check_finite("taper to_scale", to_scale)?;
+    if from_scale < 0.0 || to_scale < 0.0 {
+        return Err(refused(format!(
+            "taper refused: scales must be non-negative, got {from_scale} -> {to_scale}"
+        )));
+    }
+    let a = axis_index(axis);
+    let (b, c) = cyclic_pair(axis);
+    let (lo, hi) = bbox(mesh)?;
+    let from = match from {
+        Some(v) => {
+            check_finite("taper from", v)?;
+            v
+        }
+        None => lo[a],
+    };
+    let to = match to {
+        Some(v) => {
+            check_finite("taper to", v)?;
+            v
+        }
+        None => hi[a],
+    };
+    if from == to {
+        return Err(refused(format!(
+            "taper refused: from == to ({from}); the interpolation range is empty"
+        )));
+    }
+    let mut out = mesh.clone();
+    for v in &mut out.verts {
+        let t = ((v[a] - from) / (to - from)).clamp(0.0, 1.0);
+        let s = from_scale + (to_scale - from_scale) * t;
+        v[b] *= s;
+        v[c] *= s;
+    }
+    Ok(out)
 }

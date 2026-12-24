@@ -56,6 +56,11 @@ use crate::mesh::{Mesh, check_invariants};
 use crate::ops::{self, AlignMode};
 use crate::prims::{self, Axis};
 use crate::selector::{EdgeClass, FaceDir, Selector, resolve_edges, resolve_faces};
+use crate::skin::{
+    AnimPath, AnimTarget, AnimValues, Animation, Channel, Interpolation, Joint, Skeleton,
+    check_animation, check_channel_shape, check_skin_binding,
+};
+use crate::texture::GlbImage;
 use crate::tx::Session;
 
 // ---------------------------------------------------------------------------
@@ -1094,6 +1099,32 @@ impl Session {
                 (None, None) => {}
             }
         }
+        // Texture-table diff: an `image()` bind or a GLB
+        // import landing in this script commits as one
+        // SetTextureTables child, so the bind undoes exactly.
+        if base_doc.images() != ctx.doc.images() || base_doc.samplers() != ctx.doc.samplers() {
+            children.push(Command::SetTextureTables {
+                before_images: base_doc.images().to_vec(),
+                before_samplers: base_doc.samplers().to_vec(),
+                after_images: ctx.doc.images().to_vec(),
+                after_samplers: ctx.doc.samplers().to_vec(),
+            });
+        }
+        // Skeleton/animation-table diffs, same discipline:
+        // a `skeleton()` / `animate()` bind or a GLB import
+        // landing in this script commits as table children.
+        if base_doc.skeletons() != ctx.doc.skeletons() {
+            children.push(Command::SetSkeletonTables {
+                before: base_doc.skeletons().to_vec(),
+                after: ctx.doc.skeletons().to_vec(),
+            });
+        }
+        if base_doc.animations() != ctx.doc.animations() {
+            children.push(Command::SetAnimations {
+                before: base_doc.animations().to_vec(),
+                after: ctx.doc.animations().to_vec(),
+            });
+        }
         let mut var_names: BTreeSet<&str> = BTreeSet::new();
         var_names.extend(base_doc.var_names());
         var_names.extend(ctx.doc.var_names());
@@ -1130,6 +1161,25 @@ impl Session {
                             report.failures.join("; ")
                         ),
                     ));
+                }
+            }
+            // Document-visible validation: skin bindings
+            // resolve against the skeleton table (joint
+            // indices in range) and every animation channel
+            // targets something that exists.
+            for name in ctx.doc.part_names() {
+                if let Some(mesh) = ctx.doc.part(name)
+                    && let Err(e) = check_skin_binding(name, mesh.as_ref(), ctx.doc.skeletons())
+                {
+                    return Err(rt(ctx.line, format!("invariant gate refused: {e}")));
+                }
+            }
+            if !ctx.doc.animations().is_empty() {
+                let lookup = |n: &str| ctx.doc.part(n);
+                for anim in ctx.doc.animations() {
+                    if let Err(e) = check_animation(anim, &lookup, ctx.doc.skeletons()) {
+                        return Err(rt(ctx.line, format!("invariant gate refused: {e}")));
+                    }
                 }
             }
         }
@@ -1181,6 +1231,46 @@ impl Session {
                         lines.push(observe_line(name, &mesh));
                     }
                 }
+                if !doc.images().is_empty() || !doc.samplers().is_empty() {
+                    let mut census = format!(
+                        "images={} samplers={}",
+                        doc.images().len(),
+                        doc.samplers().len()
+                    );
+                    for img in doc.images() {
+                        let dims = match img.dimensions() {
+                            Some((w, h)) => format!("{w}x{h}"),
+                            None => "?x?".to_string(),
+                        };
+                        census.push_str(&format!(
+                            " [{}: {} {} {}B]",
+                            img.name,
+                            dims,
+                            img.mime,
+                            img.bytes.len()
+                        ));
+                    }
+                    lines.push(census);
+                }
+                if !doc.skeletons().is_empty() {
+                    let mut census = format!("skeletons={}", doc.skeletons().len());
+                    for skel in doc.skeletons() {
+                        census.push_str(&format!(" [{}: joints={}]", skel.name, skel.joints.len()));
+                    }
+                    lines.push(census);
+                }
+                if !doc.animations().is_empty() {
+                    let mut census = format!("animations={}", doc.animations().len());
+                    for anim in doc.animations() {
+                        census.push_str(&format!(
+                            " [{}: channels={} dur={}]",
+                            anim.name,
+                            anim.channels.len(),
+                            anim.duration()
+                        ));
+                    }
+                    lines.push(census);
+                }
                 if lines.is_empty() {
                     "parts=0".to_string()
                 } else {
@@ -1220,8 +1310,68 @@ fn observe_line(name: &str, mesh: &Mesh) -> String {
         lo = [0.0; 3];
         hi = [0.0; 3];
     }
+    let uv = match &mesh.uvs {
+        Some(uvs) => format!(" UV={}", uvs.len()),
+        None => " UV=-".to_string(),
+    };
+    let uv1 = match &mesh.uvs1 {
+        Some(uvs) => format!(" UV1={}", uvs.len()),
+        None => String::new(),
+    };
+    // Skin census: `SKIN[<skeleton index>: bound=B unbound=U]`
+    // (bound = rows with any influence; unbound = all-zero
+    // rows).
+    let mut skin_seg = String::new();
+    if let Some(si) = mesh.skin {
+        let (mut bound, mut unbound) = (0usize, 0usize);
+        if let Some(rows) = &mesh.skin_weights {
+            for row in rows {
+                if row.iter().any(|w| *w != 0.0) {
+                    bound += 1;
+                } else {
+                    unbound += 1;
+                }
+            }
+        }
+        skin_seg = format!(" SKIN[{si}: bound={bound} unbound={unbound}]");
+    }
+    // Per-material texture-slot census: `TEX[mat:base+mr+..]`.
+    let mut tex = String::new();
+    for mat in &mesh.materials {
+        let mut slots: Vec<&str> = Vec::new();
+        if mat.base_color_map.is_some() {
+            slots.push("base");
+        }
+        if mat.metallic_roughness_map.is_some() {
+            slots.push("mr");
+        }
+        if mat.normal_map.is_some() {
+            slots.push("normal");
+        }
+        if mat.emissive_map.is_some() {
+            slots.push("emissive");
+        }
+        if mat.occlusion_map.is_some() {
+            slots.push("occlusion");
+        }
+        if !slots.is_empty() {
+            tex.push_str(&format!(" TEX[{}:{}]", mat.name, slots.join("+")));
+        }
+    }
+    // Morph census: `MORPH[name=w,...]` with the default
+    // weights (0 when the weights vector is empty).
+    let mut morph = String::new();
+    if !mesh.targets.is_empty() {
+        let parts: Vec<String> = mesh
+            .targets
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("{}={}", t.name, mesh.weights.get(i).copied().unwrap_or(0.0)))
+            .collect();
+        morph = format!(" MORPH[{}]", parts.join(","));
+    }
     format!(
-        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}",
+        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}{uv}{uv1}{tex}{morph}{skin_seg}",
         mesh.verts.len(),
         mesh.faces.len(),
         mesh.signed_volume(),
@@ -1798,16 +1948,19 @@ fn eval_call(ctx: &mut Ctx, expr: &Expr, piped: Option<Value>) -> Result<Value, 
             // the selector name (`bevel(all, 0.004)`,
             // `extrude(top, 0.2)`, `mirror(x)`), equivalent to
             // the same string.
-            ("bevel" | "extrude" | "inset" | "mirror", 0, Expr::Ident(id)) => {
-                Value::Str(id.clone())
-            }
+            (
+                "bevel" | "extrude" | "inset" | "mirror" | "uv_project" | "bend" | "twist"
+                | "taper",
+                0,
+                Expr::Ident(id),
+            ) => Value::Str(id.clone()),
             _ => eval_expr(ctx, e)?,
         };
         args.pos.push(value);
     }
     for (key, e) in kw_exprs {
         let value = match (name.as_str(), key.as_str(), e) {
-            ("cyl" | "radial" | "pattern_radial", "axis", Expr::Ident(id)) => {
+            ("cyl" | "radial" | "pattern_radial" | "uv_project", "axis", Expr::Ident(id)) => {
                 Value::Str(id.clone())
             }
             ("mat", "faces", Expr::Ident(id)) => Value::Str(id.clone()),
@@ -2074,6 +2227,151 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
         | "extrude2d" | "loft" | "tube" | "arc_tube" | "sweep" | "load" => {
             call_source(ctx, name, args)
         }
+        // --- texture binding --------------------------------------
+        // `image("name", "path.png")`: read a PNG/JPEG file,
+        // validate it by magic bytes, and bind it into the
+        // document image table under `name` for mat() maps.
+        "image" => {
+            args.check_kw(ctx, name, &[])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("image() is missing argument 'name'".to_string()))?;
+            let img_name = as_str(ctx, name_v, "image() argument 'name'")?.to_string();
+            let path_v = args
+                .pos
+                .get(1)
+                .ok_or_else(|| ctx.err("image() is missing argument 'path'".to_string()))?;
+            let path = as_str(ctx, path_v, "image() argument 'path'")?.to_string();
+            let bytes = std::fs::read(&path)
+                .map_err(|e| ctx.err(format!("image(): cannot read '{path}': {e}")))?;
+            let image = GlbImage::new(&img_name, None, bytes).map_err(|e| ctx.op_err(e))?;
+            ctx.doc.bind_image(image);
+            Ok(Value::Bool(true))
+        }
+        // --- skin and animation binding ---------------------------
+        // `skeleton("name", [joint, ...])`: author a skeleton
+        // as data and bind it into the document skeleton
+        // table (a same-named skeleton is replaced in place).
+        // Each joint is a tuple `(name, parent, (tx, ty, tz))`
+        // — parent is the parent joint's name, or "" for a
+        // root — optionally extended with a rotation
+        // quaternion `(x, y, z, w)` and a scale `(sx, sy, sz)`
+        // as 4th / 5th elements; or a record: a list of
+        // (key, value) pairs with keys "name", "parent",
+        // "t", "r", "s", "ibm" (ibm = 16 numbers, column-major).
+        // A parent must be named by an earlier joint in the
+        // list, so the hierarchy is acyclic by construction.
+        "skeleton" => {
+            args.check_kw(ctx, name, &[])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("skeleton() is missing argument 'name'".to_string()))?;
+            let skel_name = as_str(ctx, name_v, "skeleton() argument 'name'")?.to_string();
+            let list_v = args
+                .pos
+                .get(1)
+                .ok_or_else(|| ctx.err("skeleton() is missing argument 'joints'".to_string()))?;
+            let Value::List(entries) = list_v else {
+                return Err(ctx.err(
+                    "skeleton() argument 'joints' must be a list of joint records".to_string(),
+                ));
+            };
+            if entries.is_empty() {
+                return Err(
+                    ctx.err("skeleton() refused: a skeleton needs at least one joint".to_string())
+                );
+            }
+            let mut joints: Vec<Joint> = Vec::with_capacity(entries.len());
+            for entry in entries {
+                let joint = parse_joint(ctx, entry, &joints)?;
+                if joints.iter().any(|j: &Joint| j.name == joint.name) {
+                    return Err(ctx.err(format!(
+                        "skeleton() refused: duplicate joint name '{}'",
+                        joint.name
+                    )));
+                }
+                joints.push(joint);
+            }
+            ctx.doc.bind_skeleton(Skeleton {
+                name: skel_name,
+                joints,
+            });
+            Ok(Value::Bool(true))
+        }
+        // `skin("part", skeleton="name")`: bind a part to a
+        // skeleton in the document table, (re)creating its
+        // per-vertex joint/weight arrays all-zero (every
+        // vertex unbound until painted).
+        "skin" => {
+            args.check_kw(ctx, name, &["skeleton"])?;
+            let part_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("skin() is missing argument 'part'".to_string()))?;
+            let part_name = as_str(ctx, part_v, "skin() argument 'part'")?.to_string();
+            let skel_v = args
+                .kw
+                .get("skeleton")
+                .ok_or_else(|| ctx.err("skin() is missing argument 'skeleton'".to_string()))?;
+            let skel_name = as_str(ctx, skel_v, "skin() argument 'skeleton'")?;
+            let Some(skel_idx) = ctx.doc.skeleton_index(skel_name) else {
+                return Err(ctx.err(format!(
+                    "skin() refused: no skeleton named '{skel_name}' (author one with skeleton() first)"
+                )));
+            };
+            let Some(mesh) = ctx.doc.part(&part_name) else {
+                return Err(ctx.err(format!("skin() refused: no part named '{part_name}'")));
+            };
+            let bound = ops::bind_skin(&mesh, skel_idx);
+            ctx.doc.insert_part(&part_name, Arc::new(bound));
+            Ok(Value::Bool(true))
+        }
+        // `animate("name", [channel, ...])`: author an
+        // animation as data and bind it into the document
+        // animation table (a same-named animation is replaced
+        // in place). Each channel is a tuple
+        // `(target, path, times, values)` with an optional
+        // 5th element, the interpolation ("linear" default,
+        // "step", "cubic"). Target is a tuple: ("part", name)
+        // for a part's TRS, ("joint", skeleton, joint) for a
+        // joint's TRS, ("morph", part) for a part's morph
+        // weights. Values: (x, y, z) tuples for translation /
+        // scale, (x, y, z, w) tuples for rotation, and for
+        // weights a list of per-key weight lists. Targets
+        // must exist; times must be strictly increasing.
+        "animate" => {
+            args.check_kw(ctx, name, &[])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("animate() is missing argument 'name'".to_string()))?;
+            let anim_name = as_str(ctx, name_v, "animate() argument 'name'")?.to_string();
+            let list_v = args
+                .pos
+                .get(1)
+                .ok_or_else(|| ctx.err("animate() is missing argument 'channels'".to_string()))?;
+            let Value::List(entries) = list_v else {
+                return Err(ctx.err(
+                    "animate() argument 'channels' must be a list of channel tuples".to_string(),
+                ));
+            };
+            let mut channels: Vec<Channel> = Vec::with_capacity(entries.len());
+            for entry in entries {
+                channels.push(parse_channel(ctx, entry)?);
+            }
+            let anim = Animation {
+                name: anim_name,
+                channels,
+            };
+            // Validate against the working document: shapes
+            // and target existence, by name.
+            let lookup = |n: &str| ctx.doc.part(n);
+            check_animation(&anim, &lookup, ctx.doc.skeletons()).map_err(|e| ctx.op_err(e))?;
+            ctx.doc.bind_animation(anim);
+            Ok(Value::Bool(true))
+        }
         // --- curve paths (values, not meshes) ----------------------
         "bezier" => bezier_builtin(ctx, args),
         "nurbs" => nurbs_builtin(ctx, args),
@@ -2097,9 +2395,11 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
         // --- stage-only names refuse in call position --------------
         "move" | "rot" | "scale" | "mirror" | "align" | "align_z0" | "on" | "add" | "cut"
         | "intersect" | "bevel" | "shell" | "subsurf" | "extrude" | "inset" | "mat" | "color"
-        | "array" | "pattern_linear" | "radial" | "pattern_radial" | "tag" => Err(ctx.err(
-            format!("{name}() is a pipe stage; it needs a mesh on the left of '|'"),
-        )),
+        | "array" | "pattern_linear" | "radial" | "pattern_radial" | "tag" | "uv_project"
+        | "uv_transform" | "add_target" | "set_weight" | "drop_target" | "bend" | "twist"
+        | "taper" | "paint_weight" => Err(ctx.err(format!(
+            "{name}() is a pipe stage; it needs a mesh on the left of '|'"
+        ))),
         _ => Err(ctx.err(format!("unknown function '{name}'"))),
     }
 }
@@ -2380,6 +2680,286 @@ fn call_source(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErro
     Ok(Value::Mesh(Arc::new(placed)))
 }
 
+/// A number list from a DSL value: a `Vec3` or a list of
+/// numbers, with exactly `n` elements.
+fn as_num_list(ctx: &Ctx, v: &Value, n: usize, what: &str) -> Result<Vec<f64>, EvalError> {
+    let items: Vec<f64> = match v {
+        Value::Vec3(p) => p.to_vec(),
+        Value::List(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(as_num(ctx, item, what)?);
+            }
+            out
+        }
+        other => {
+            return Err(ctx.err(format!(
+                "{what} must be a tuple of {n} numbers, got {}",
+                type_name(other)
+            )));
+        }
+    };
+    if items.len() != n {
+        return Err(ctx.err(format!(
+            "{what} must have exactly {n} numbers, got {}",
+            items.len()
+        )));
+    }
+    Ok(items)
+}
+
+/// Parse one `skeleton()` joint entry against the joints
+/// already parsed (a parent must be among them). Tuple form:
+/// `(name, parent, t[, r[, s]])`; record form: a list of
+/// `(key, value)` pairs. See the `skeleton()` builtin.
+fn parse_joint(ctx: &Ctx, entry: &Value, earlier: &[Joint]) -> Result<Joint, EvalError> {
+    let parent_index = |ctx: &Ctx, parent: &Value| -> Result<Option<u32>, EvalError> {
+        match parent {
+            Value::Str(s) if s.is_empty() || s == "none" => Ok(None),
+            Value::Str(s) => match earlier.iter().position(|j| &j.name == s) {
+                Some(i) => Ok(Some(i as u32)),
+                None => Err(ctx.err(format!(
+                    "skeleton() refused: parent joint '{s}' is not named by an earlier joint in the list"
+                ))),
+            },
+            Value::Bool(false) => Ok(None),
+            other => Err(ctx.err(format!(
+                "skeleton() joint parent must be a joint name or \"\" for a root, got {}",
+                type_name(other)
+            ))),
+        }
+    };
+    let Value::List(items) = entry else {
+        return Err(ctx.err(
+            "skeleton() joints are tuples (name, parent, (tx, ty, tz)) or (key, value) records"
+                .to_string(),
+        ));
+    };
+    // Record form: every element is a (key, value) pair.
+    let is_record = items.iter().all(
+        |it| matches!(it, Value::List(pair) if pair.len() == 2 && matches!(pair[0], Value::Str(_))),
+    );
+    if is_record {
+        let mut name: Option<String> = None;
+        let mut parent: Option<Value> = None;
+        let mut t: Option<[f64; 3]> = None;
+        let mut r: Option<[f64; 4]> = None;
+        let mut s: Option<[f64; 3]> = None;
+        let mut ibm: Option<[f64; 16]> = None;
+        for pair in items {
+            let Value::List(pair) = pair else {
+                unreachable!()
+            };
+            let key = as_str(ctx, &pair[0], "skeleton() joint record key")?;
+            match key {
+                "name" => {
+                    name = Some(as_str(ctx, &pair[1], "skeleton() joint 'name'")?.to_string())
+                }
+                "parent" => parent = Some(pair[1].clone()),
+                "t" => {
+                    let v = as_num_list(ctx, &pair[1], 3, "skeleton() joint 't'")?;
+                    t = Some([v[0], v[1], v[2]]);
+                }
+                "r" => {
+                    let v = as_num_list(ctx, &pair[1], 4, "skeleton() joint 'r'")?;
+                    r = Some([v[0], v[1], v[2], v[3]]);
+                }
+                "s" => {
+                    let v = as_num_list(ctx, &pair[1], 3, "skeleton() joint 's'")?;
+                    s = Some([v[0], v[1], v[2]]);
+                }
+                "ibm" => {
+                    let v = as_num_list(ctx, &pair[1], 16, "skeleton() joint 'ibm'")?;
+                    let mut arr = [0.0; 16];
+                    arr.copy_from_slice(&v);
+                    ibm = Some(arr);
+                }
+                other => {
+                    return Err(ctx.err(format!(
+                        "skeleton() joint record has unknown key '{other}' (want name, parent, t, r, s or ibm)"
+                    )));
+                }
+            }
+        }
+        let name =
+            name.ok_or_else(|| ctx.err("skeleton() joint record has no 'name'".to_string()))?;
+        let parent = match &parent {
+            Some(v) => parent_index(ctx, v)?,
+            None => None,
+        };
+        return Ok(Joint {
+            name,
+            parent,
+            translation: t.unwrap_or([0.0; 3]),
+            rotation: r.unwrap_or([0.0, 0.0, 0.0, 1.0]),
+            scale: s.unwrap_or([1.0; 3]),
+            inverse_bind: ibm,
+        });
+    }
+    // Tuple form.
+    if items.len() < 3 || items.len() > 5 {
+        return Err(ctx.err(format!(
+            "skeleton() joint tuples are (name, parent, (tx, ty, tz)[, rotation[, scale]]), got {} elements",
+            items.len()
+        )));
+    }
+    let name = as_str(ctx, &items[0], "skeleton() joint name")?.to_string();
+    if name.is_empty() {
+        return Err(ctx.err("skeleton() refused: a joint name is empty".to_string()));
+    }
+    let parent = parent_index(ctx, &items[1])?;
+    let tv = as_num_list(ctx, &items[2], 3, "skeleton() joint translation")?;
+    let rotation = match items.get(3) {
+        Some(v) => {
+            let q = as_num_list(ctx, v, 4, "skeleton() joint rotation")?;
+            [q[0], q[1], q[2], q[3]]
+        }
+        None => [0.0, 0.0, 0.0, 1.0],
+    };
+    let scale = match items.get(4) {
+        Some(v) => {
+            let s = as_num_list(ctx, v, 3, "skeleton() joint scale")?;
+            [s[0], s[1], s[2]]
+        }
+        None => [1.0; 3],
+    };
+    Ok(Joint {
+        name,
+        parent,
+        translation: [tv[0], tv[1], tv[2]],
+        rotation,
+        scale,
+        inverse_bind: None,
+    })
+}
+
+/// Parse one `animate()` channel tuple:
+/// `(target, path, times, values[, interpolation])`.
+/// See the `animate()` builtin for the shapes.
+fn parse_channel(ctx: &Ctx, entry: &Value) -> Result<Channel, EvalError> {
+    let Value::List(items) = entry else {
+        return Err(ctx.err(
+            "animate() channels are tuples (target, path, times, values[, interpolation])"
+                .to_string(),
+        ));
+    };
+    if items.len() < 4 || items.len() > 5 {
+        return Err(ctx.err(format!(
+            "animate() channel tuples are (target, path, times, values[, interpolation]), got {} elements",
+            items.len()
+        )));
+    }
+    // Target tuple.
+    let Value::List(titems) = &items[0] else {
+        return Err(ctx.err(
+            "animate() channel target must be a tuple: (\"part\", name), (\"joint\", skeleton, joint) or (\"morph\", part)"
+                .to_string(),
+        ));
+    };
+    let tstrs: Vec<&str> = titems
+        .iter()
+        .map(|v| as_str(ctx, v, "animate() channel target"))
+        .collect::<Result<_, _>>()?;
+    let target = match tstrs.as_slice() {
+        ["part", name] => AnimTarget::Part((*name).to_string()),
+        ["morph", name] => AnimTarget::MorphWeights((*name).to_string()),
+        ["joint", skel, joint] => AnimTarget::Joint((*skel).to_string(), (*joint).to_string()),
+        _ => {
+            return Err(ctx.err(
+                "animate() channel target must be (\"part\", name), (\"joint\", skeleton, joint) or (\"morph\", part)"
+                    .to_string(),
+            ));
+        }
+    };
+    let path_s = as_str(ctx, &items[1], "animate() channel path")?;
+    let path = AnimPath::parse(path_s).ok_or_else(|| {
+        ctx.err(format!(
+            "animate() channel path must be \"translation\", \"rotation\", \"scale\" or \"weights\", got \"{path_s}\""
+        ))
+    })?;
+    if (matches!(target, AnimTarget::MorphWeights(_))) != (path == AnimPath::Weights) {
+        return Err(ctx.err(
+            "animate() refused: the weights path pairs with a (\"morph\", part) target, and TRS paths pair with part/joint targets"
+                .to_string(),
+        ));
+    }
+    // Times.
+    let Value::List(time_items) = &items[2] else {
+        return Err(ctx.err("animate() channel times must be a list of numbers".to_string()));
+    };
+    let mut times: Vec<f32> = Vec::with_capacity(time_items.len());
+    for t in time_items {
+        times.push(as_num(ctx, t, "animate() channel time")? as f32);
+    }
+    // Values, by path.
+    let Value::List(value_items) = &items[3] else {
+        return Err(ctx.err("animate() channel values must be a list".to_string()));
+    };
+    let (values, weight_count) = match path {
+        AnimPath::Translation | AnimPath::Scale => {
+            let mut vs = Vec::with_capacity(value_items.len());
+            for v in value_items {
+                let p = as_num_list(ctx, v, 3, "animate() channel value")?;
+                vs.push([p[0] as f32, p[1] as f32, p[2] as f32]);
+            }
+            (AnimValues::Vec3s(vs), 0)
+        }
+        AnimPath::Rotation => {
+            let mut vs = Vec::with_capacity(value_items.len());
+            for v in value_items {
+                let p = as_num_list(ctx, v, 4, "animate() channel value")?;
+                vs.push([p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32]);
+            }
+            (AnimValues::Quats(vs), 0)
+        }
+        AnimPath::Weights => {
+            let mut flat: Vec<f32> = Vec::new();
+            let mut count = 0usize;
+            for v in value_items {
+                let Value::List(row) = v else {
+                    return Err(ctx
+                        .err("animate() weights values are per-key lists of weights".to_string()));
+                };
+                if count == 0 {
+                    count = row.len();
+                } else if row.len() != count {
+                    return Err(ctx.err(
+                        "animate() refused: weights rows disagree on the per-key weight count"
+                            .to_string(),
+                    ));
+                }
+                for w in row {
+                    flat.push(as_num(ctx, w, "animate() channel weight")? as f32);
+                }
+            }
+            (AnimValues::Scalars(flat), count)
+        }
+    };
+    let interpolation = match items.get(4) {
+        Some(v) => match as_str(ctx, v, "animate() channel interpolation")? {
+            "linear" => Interpolation::Linear,
+            "step" => Interpolation::Step,
+            "cubic" => Interpolation::CubicSpline,
+            other => {
+                return Err(ctx.err(format!(
+                    "animate() interpolation must be \"linear\", \"step\" or \"cubic\", got \"{other}\""
+                )));
+            }
+        },
+        None => Interpolation::Linear,
+    };
+    let channel = Channel {
+        target,
+        path,
+        times,
+        values,
+        weight_count,
+        interpolation,
+    };
+    check_channel_shape(&channel).map_err(|e| ctx.op_err(e))?;
+    Ok(channel)
+}
+
 fn parse_sections(ctx: &Ctx, v: &Value) -> Result<SectionList, EvalError> {
     let items = match v {
         Value::List(items) => items,
@@ -2412,8 +2992,11 @@ fn parse_sections(ctx: &Ctx, v: &Value) -> Result<SectionList, EvalError> {
 /// Read a mesh file through `crate::import`, by extension.
 /// GLB imports arrive in meters and are scaled into scene
 /// units (the session's current unit); OBJ/STL carry raw scene
-/// units, as their formats have no unit field.
-fn load_source(ctx: &Ctx, path: &str) -> Result<Mesh, EvalError> {
+/// units, as their formats have no unit field. A GLB's image
+/// and sampler tables land in the working document (the
+/// parts' texture slots are offset by the tables' prior
+/// lengths), so a loaded textured mesh exports whole.
+fn load_source(ctx: &mut Ctx, path: &str) -> Result<Mesh, EvalError> {
     let bytes =
         std::fs::read(path).map_err(|e| ctx.err(format!("load(): cannot read '{path}': {e}")))?;
     let lower = path.to_lowercase();
@@ -2424,11 +3007,61 @@ fn load_source(ctx: &Ctx, path: &str) -> Result<Mesh, EvalError> {
     } else if lower.ends_with(".stl") {
         load_stl(&bytes).map_err(|e| ctx.op_err(e))
     } else if lower.ends_with(".glb") {
-        let parts = load_glb(&bytes).map_err(|e| ctx.op_err(e))?;
-        if parts.is_empty() {
+        let scene = load_glb(&bytes).map_err(|e| ctx.op_err(e))?;
+        for note in &scene.notes {
+            ctx.extra_observations.push(note.clone());
+        }
+        if scene.parts.is_empty() {
             return Err(ctx.err(format!("load(): '{path}' contains no meshes")));
         }
-        let meshes: Vec<Mesh> = parts.into_iter().map(|(_, m)| m).collect();
+        let img_base = ctx.doc.images().len() as u32;
+        let smp_base = ctx.doc.samplers().len() as u32;
+        let mut meshes: Vec<Mesh> = Vec::with_capacity(scene.parts.len());
+        for (_, mut m) in scene.parts {
+            if img_base != 0 || smp_base != 0 {
+                for mat in &mut m.materials {
+                    for tref in [
+                        &mut mat.base_color_map,
+                        &mut mat.metallic_roughness_map,
+                        &mut mat.normal_map,
+                        &mut mat.emissive_map,
+                        &mut mat.occlusion_map,
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        tref.image += img_base;
+                        if let Some(s) = &mut tref.sampler {
+                            *s += smp_base;
+                        }
+                    }
+                }
+            }
+            meshes.push(m);
+        }
+        for img in scene.images {
+            ctx.doc.push_image(img);
+        }
+        for smp in scene.samplers {
+            ctx.doc.push_sampler(smp);
+        }
+        // Skeletons and animations land in the document
+        // tables; imported parts' skin indices offset by
+        // the skeletons already present.
+        let skel_base = ctx.doc.skeletons().len() as u32;
+        if skel_base != 0 {
+            for m in &mut meshes {
+                if let Some(s) = &mut m.skin {
+                    *s += skel_base;
+                }
+            }
+        }
+        for skel in scene.skeletons {
+            ctx.doc.push_skeleton(skel);
+        }
+        for anim in scene.animations {
+            ctx.doc.push_animation(anim);
+        }
         let merged = ops::merge(&meshes).map_err(|e| ctx.op_err(e))?;
         let scale = unit_from(&ctx.unit)
             .map(|u| u.meters_per_unit)
@@ -2862,6 +3495,7 @@ fn apply_stage(
     mesh: Arc<Mesh>,
     args: &Args,
 ) -> Result<Value, EvalError> {
+    let had_uvs = mesh.uvs.is_some();
     let out: Mesh = match name {
         "move" => {
             let delta = if args.pos.len() == 1 {
@@ -3073,11 +3707,284 @@ fn apply_stage(
             let z = args.pos_num(ctx, name, 0, "z")?;
             section(ctx, &mesh, z)?
         }
+        "uv_project" => {
+            args.check_kw(ctx, name, &["axis", "faces", "set"])?;
+            let kind_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("uv_project() is missing argument 'kind'".to_string()))?;
+            let kind = as_str(ctx, kind_v, "uv_project() argument 'kind'")?;
+            let axis = match args.kw.get("axis") {
+                Some(v) => axis_of(ctx, v, "uv_project() argument 'axis'")?,
+                None => Axis::Z,
+            };
+            let projection = match kind {
+                "planar" => ops::UvProjection::Planar(axis),
+                "box" => ops::UvProjection::Box,
+                "cylindrical" => ops::UvProjection::Cylindrical(axis),
+                other => {
+                    return Err(ctx.err(format!(
+                        "uv_project() kind must be \"planar\", \"box\" or \"cylindrical\", got \"{other}\""
+                    )));
+                }
+            };
+            let selected = uv_face_selection(ctx, &mesh, args)?;
+            let set = uv_set_kwarg(ctx, args)?;
+            ops::uv_project(&mesh, projection, selected.as_ref(), set).map_err(|e| ctx.op_err(e))?
+        }
+        "uv_transform" => {
+            args.check_kw(
+                ctx,
+                name,
+                &["scale", "offset", "rotate", "flip", "faces", "set"],
+            )?;
+            let (mut su, mut sv) = (1.0, 1.0);
+            if let Some(v) = args.kw.get("scale") {
+                match v {
+                    Value::Num(s) => {
+                        su = *s;
+                        sv = *s;
+                    }
+                    other => {
+                        let p = as_vec2(ctx, other, "uv_transform() argument 'scale'")?;
+                        su = p.0;
+                        sv = p.1;
+                    }
+                }
+            }
+            let (mut ou, mut ov) = (0.0, 0.0);
+            if let Some(v) = args.kw.get("offset") {
+                let p = as_vec2(ctx, v, "uv_transform() argument 'offset'")?;
+                ou = p.0;
+                ov = p.1;
+            }
+            let rotate = args.kw_num(ctx, name, "rotate", 0.0)?;
+            let (mut flip_u, mut flip_v) = (false, false);
+            if let Some(v) = args.kw.get("flip") {
+                match as_str(ctx, v, "uv_transform() argument 'flip'")? {
+                    "u" => flip_u = true,
+                    "v" => flip_v = true,
+                    "uv" | "both" => {
+                        flip_u = true;
+                        flip_v = true;
+                    }
+                    other => {
+                        return Err(ctx.err(format!(
+                            "uv_transform() flip must be \"u\", \"v\" or \"uv\", got \"{other}\""
+                        )));
+                    }
+                }
+            }
+            let selected = uv_face_selection(ctx, &mesh, args)?;
+            let set = uv_set_kwarg(ctx, args)?;
+            ops::uv_transform(
+                &mesh,
+                [su, sv],
+                [ou, ov],
+                rotate,
+                flip_u,
+                flip_v,
+                selected.as_ref(),
+                set,
+            )
+            .map_err(|e| ctx.op_err(e))?
+        }
+        "add_target" => {
+            args.check_kw(ctx, name, &["from"])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("add_target() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "add_target() argument 'name'")?.to_string();
+            let from_v = args
+                .kw
+                .get("from")
+                .ok_or_else(|| ctx.err("add_target() is missing argument 'from'".to_string()))?;
+            let posed = as_mesh(ctx, from_v, "add_target() argument 'from'")?;
+            ops::add_target(&mesh, &posed, &tname).map_err(|e| ctx.op_err(e))?
+        }
+        "set_weight" => {
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("set_weight() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "set_weight() argument 'name'")?.to_string();
+            let w = args.pos_num(ctx, name, 1, "w")?;
+            ops::set_weight(&mesh, &tname, w).map_err(|e| ctx.op_err(e))?
+        }
+        // `paint_weight(joint="spine", w=1.0, faces="...")`:
+        // hard-assign the named joint as the sole influence
+        // for every vertex of the selected faces. v1 painting
+        // is hard assignment, so `w` must be 1.0. The joint
+        // resolves in the skeleton the mesh is bound to.
+        "paint_weight" => {
+            args.check_kw(ctx, name, &["joint", "w", "faces"])?;
+            let joint_v = args
+                .kw
+                .get("joint")
+                .ok_or_else(|| ctx.err("paint_weight() is missing argument 'joint'".to_string()))?;
+            let joint = as_str(ctx, joint_v, "paint_weight() argument 'joint'")?.to_string();
+            let w = args.kw_num(ctx, name, "w", 1.0)?;
+            let Some(faces) = uv_face_selection(ctx, &mesh, args)? else {
+                return Err(ctx.err(
+                    "paint_weight() is missing argument 'faces' (a selector naming the faces to paint)"
+                        .to_string(),
+                ));
+            };
+            let Some(skel_idx) = mesh.skin else {
+                return Err(ctx.err(
+                    "paint_weight refused: the mesh is not bound to a skeleton (bind it with skin() first)"
+                        .to_string(),
+                ));
+            };
+            let Some(skeleton) = ctx.doc.skeletons().get(skel_idx as usize) else {
+                return Err(ctx.err(format!(
+                    "paint_weight refused: the mesh is bound to skeleton index {skel_idx}, which the document does not carry"
+                )));
+            };
+            ops::paint_weight(&mesh, skeleton, &joint, w, &faces).map_err(|e| ctx.op_err(e))?
+        }
+        "drop_target" => {
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("drop_target() is missing argument 'name'".to_string()))?;
+            let tname = as_str(ctx, name_v, "drop_target() argument 'name'")?.to_string();
+            ops::drop_target(&mesh, &tname).map_err(|e| ctx.op_err(e))?
+        }
+        "bend" => {
+            args.check_kw(ctx, name, &["axis", "angle", "center"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .or_else(|| args.kw.get("axis"))
+                .ok_or_else(|| ctx.err("bend() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "bend() argument 'axis'")?;
+            let angle = match args.opt_pos_num(ctx, name, 1, "angle")? {
+                Some(v) => v,
+                None => args
+                    .opt_kw_num(ctx, name, "angle")?
+                    .ok_or_else(|| ctx.err("bend() is missing argument 'angle'".to_string()))?,
+            };
+            let center = match args.kw.get("center") {
+                Some(v) => Some(as_num(ctx, v, "bend() argument 'center'")?),
+                None => args.opt_pos_num(ctx, name, 2, "center")?,
+            };
+            ops::bend(&mesh, axis, angle, center).map_err(|e| ctx.op_err(e))?
+        }
+        "twist" => {
+            args.check_kw(ctx, name, &["axis", "angle", "from", "to"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .or_else(|| args.kw.get("axis"))
+                .ok_or_else(|| ctx.err("twist() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "twist() argument 'axis'")?;
+            let angle = match args.opt_pos_num(ctx, name, 1, "angle")? {
+                Some(v) => v,
+                None => args
+                    .opt_kw_num(ctx, name, "angle")?
+                    .ok_or_else(|| ctx.err("twist() is missing argument 'angle'".to_string()))?,
+            };
+            let from = match args.kw.get("from") {
+                Some(v) => Some(as_num(ctx, v, "twist() argument 'from'")?),
+                None => None,
+            };
+            let to = match args.kw.get("to") {
+                Some(v) => Some(as_num(ctx, v, "twist() argument 'to'")?),
+                None => None,
+            };
+            ops::twist(&mesh, axis, angle, from, to).map_err(|e| ctx.op_err(e))?
+        }
+        "taper" => {
+            args.check_kw(ctx, name, &["axis", "from", "to"])?;
+            let axis_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("taper() is missing argument 'axis'".to_string()))?;
+            let axis = axis_of(ctx, axis_v, "taper() argument 'axis'")?;
+            let from_scale = args.pos_num(ctx, name, 1, "from_scale")?;
+            let to_scale = args.pos_num(ctx, name, 2, "to_scale")?;
+            let from = match args.kw.get("from") {
+                Some(v) => Some(as_num(ctx, v, "taper() argument 'from'")?),
+                None => None,
+            };
+            let to = match args.kw.get("to") {
+                Some(v) => Some(as_num(ctx, v, "taper() argument 'to'")?),
+                None => None,
+            };
+            ops::taper(&mesh, axis, from_scale, to_scale, from, to).map_err(|e| ctx.op_err(e))?
+        }
         _ => {
             return Err(ctx.err(format!("unknown pipe stage '{name}'")));
         }
     };
+    // A stage whose op clears the UV set (bevel, shell,
+    // subsurf, booleans, section) must never do so silently:
+    // the clear is reported in the eval observation lines.
+    if had_uvs && out.uvs.is_none() {
+        ctx.extra_observations.push(format!(
+            "uv-cleared: stage '{name}' dropped the UV set (this operation does not preserve UVs)"
+        ));
+    }
+    // The same never-silent discipline for morph targets: a
+    // topology stage that clears them reports the clear.
+    // (add_target / set_weight / drop_target manage targets
+    // explicitly and are exempt.)
+    let had_targets = !mesh.targets.is_empty();
+    if had_targets
+        && out.targets.is_empty()
+        && !matches!(name, "add_target" | "set_weight" | "drop_target")
+    {
+        ctx.extra_observations.push(format!(
+            "morph-cleared: stage '{name}' dropped the morph targets (this operation does not preserve morphs)"
+        ));
+    }
+    // The same never-silent discipline for skins: a stage
+    // that drops the skin binding reports the clear.
+    // (paint_weight manages skin data explicitly.)
+    if mesh.skin.is_some() && out.skin.is_none() && name != "paint_weight" {
+        ctx.extra_observations.push(format!(
+            "skin-cleared: stage '{name}' dropped the skin binding and joint/weight arrays (this operation does not preserve skins)"
+        ));
+    }
     Ok(Value::Mesh(Arc::new(out)))
+}
+
+/// The `set=` kwarg of the UV stages: 0 (default) targets
+/// TEXCOORD_0 (`uvs`), 1 targets TEXCOORD_1 (`uvs1`).
+fn uv_set_kwarg(ctx: &Ctx, args: &Args) -> Result<usize, EvalError> {
+    match args.kw.get("set") {
+        None => Ok(0),
+        Some(v) => {
+            let n = as_num(ctx, v, "uv stage argument 'set'")?;
+            if n == 0.0 {
+                Ok(0)
+            } else if n == 1.0 {
+                Ok(1)
+            } else {
+                Err(ctx.err(format!("uv stage refused: set must be 0 or 1, got {n}")))
+            }
+        }
+    }
+}
+
+/// The optional `faces=` selector shared by the UV stages:
+/// the face set it resolves to, or `None` for the whole mesh.
+fn uv_face_selection(
+    ctx: &Ctx,
+    mesh: &Mesh,
+    args: &Args,
+) -> Result<Option<BTreeSet<usize>>, EvalError> {
+    match args.kw.get("faces") {
+        Some(v) => {
+            let text = as_str(ctx, v, "uv stage argument 'faces'")?;
+            let selector = parse_face_selector(ctx, text)?;
+            let set = resolve_faces(mesh, &selector).map_err(|e| ctx.op_err(e.into()))?;
+            Ok(Some(set))
+        }
+        None => Ok(None),
+    }
 }
 
 /// A boolean stage with `at=` placements: the tool is placed
@@ -3152,10 +4059,13 @@ fn intern_material(mesh: &mut Mesh, material: Material) -> u32 {
 
 /// `mat(name, color=(r,g,b[,a]), metallic=, roughness=,
 /// emissive=(r,g,b), emissive_strength=, double_sided=,
+/// map=, mr_map=, normal_map=, emissive_map=, occlusion_map=,
 /// faces=)`: colour inputs are display sRGB and are stored
-/// linear (exact sRGB EOTF). The material is appended to the
-/// mesh's table (or replaces a same-named entry) and assigned
-/// to the selected faces (default: all).
+/// linear (exact sRGB EOTF). The `*_map` kwargs name an image
+/// bound with `image()`; an unknown name refuses. The
+/// material is appended to the mesh's table (or replaces a
+/// same-named entry) and assigned to the selected faces
+/// (default: all).
 fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
     args.check_kw(
         ctx,
@@ -3169,6 +4079,11 @@ fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
             "emissive_strength",
             "double_sided",
             "faces",
+            "map",
+            "mr_map",
+            "normal_map",
+            "emissive_map",
+            "occlusion_map",
         ],
     )?;
     let name_v = args
@@ -3220,6 +4135,30 @@ fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
     }
     material.emissive_strength = args.kw_num(ctx, "mat", "emissive_strength", 1.0)? as f32;
     material.double_sided = args.kw_bool(ctx, "mat", "double_sided", false)?;
+    // Texture slots: each kwarg names a bound image.
+    let map_ref = |key: &str| -> Result<Option<crate::texture::TextureRef>, EvalError> {
+        match args.kw.get(key) {
+            Some(v) => {
+                let img_name = as_str(ctx, v, &format!("mat() argument '{key}'"))?;
+                let idx = ctx.doc.image_index(img_name).ok_or_else(|| {
+                    ctx.err(format!(
+                        "mat() argument '{key}' names unknown image '{img_name}' (bind it with image() first)"
+                    ))
+                })?;
+                Ok(Some(crate::texture::TextureRef {
+                    image: idx,
+                    tex_coord: 0,
+                    sampler: None,
+                }))
+            }
+            None => Ok(None),
+        }
+    };
+    material.base_color_map = map_ref("map")?;
+    material.metallic_roughness_map = map_ref("mr_map")?;
+    material.normal_map = map_ref("normal_map")?;
+    material.emissive_map = map_ref("emissive_map")?;
+    material.occlusion_map = map_ref("occlusion_map")?;
     let mut out = mesh.clone();
     let idx = intern_material(&mut out, material);
     let selected: BTreeSet<usize> = match args.kw.get("faces") {

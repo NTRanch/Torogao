@@ -324,8 +324,8 @@ impl Session {
         };
         let cmd = Command::RestoreCheckpoint {
             tag: tag.to_string(),
-            before: self.doc.clone(),
-            after: snapshot,
+            before: Box::new(self.doc.clone()),
+            after: Box::new(snapshot),
         };
         self.stack.execute(cmd, &mut self.doc);
         Ok(())

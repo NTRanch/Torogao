@@ -18,7 +18,13 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+use crate::document::OpError;
 use crate::mesh::Mesh;
+use crate::skin::{
+    AnimPath, AnimTarget, AnimValues, Animation, Interpolation, Skeleton, check_animation,
+    check_skin_binding, compute_inverse_bind, mat_crate_to_gltf, mat_from_col_major,
+    mat_to_col_major, trs_crate_to_gltf,
+};
 
 // ----------------------------------------------------------------
 // Units
@@ -210,9 +216,10 @@ fn obj_name(name: &str) -> String {
 }
 
 /// Wavefront OBJ: one `o <name>` group per part, `v` lines for
-/// every vertex (global 1-based indexing across parts), `f`
-/// lines per face. Scene units, Z-up as-is; geometry only (no
-/// material library is emitted).
+/// every vertex (global 1-based indexing across parts), `vt`
+/// lines parallel to `v` when the part carries UVs, and `f`
+/// lines per face (`f a/a b/b c/c` with UVs, plain otherwise).
+/// Scene units, Z-up as-is; no material library is emitted.
 pub fn write_obj(parts: &[(&str, &Mesh)]) -> String {
     let mut out = String::new();
     out.push_str("# torogao-model OBJ export\n");
@@ -227,13 +234,31 @@ pub fn write_obj(parts: &[(&str, &Mesh)]) -> String {
                 fmt_num(v[2])
             ));
         }
+        if let Some(uvs) = &mesh.uvs {
+            for t in uvs {
+                out.push_str(&format!(
+                    "vt {} {}\n",
+                    fmt_num(f64::from(t[0])),
+                    fmt_num(f64::from(t[1]))
+                ));
+            }
+        }
         for f in &mesh.faces {
-            out.push_str(&format!(
-                "f {} {} {}\n",
-                base + f.verts[0] + 1,
-                base + f.verts[1] + 1,
-                base + f.verts[2] + 1
-            ));
+            if mesh.uvs.is_some() {
+                out.push_str(&format!(
+                    "f {0}/{0} {1}/{1} {2}/{2}\n",
+                    base + f.verts[0] + 1,
+                    base + f.verts[1] + 1,
+                    base + f.verts[2] + 1
+                ));
+            } else {
+                out.push_str(&format!(
+                    "f {} {} {}\n",
+                    base + f.verts[0] + 1,
+                    base + f.verts[1] + 1,
+                    base + f.verts[2] + 1
+                ));
+            }
         }
         base += mesh.verts.len() as u32;
     }
@@ -271,13 +296,145 @@ fn u32_bytes(vals: &[u32]) -> Vec<u8> {
     out
 }
 
+fn u16_bytes(vals: &[u16]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(vals.len() * 2);
+    for v in vals {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
+fn refused(msg: impl Into<String>) -> OpError {
+    OpError::Refused(msg.into())
+}
+
+/// The document-visible GLB export validation, run before
+/// any byte is written (a refusal writes nothing):
+/// - every part's skin data is lawful (weight rows
+///   normalised or all-zero, arrays parallel to verts —
+///   the geometric invariant gate is NOT imposed here:
+///   imported game meshes lawfully carry degenerate faces
+///   and open edges);
+/// - every part's skin binding resolves against the
+///   skeleton table and its joint indices are in range;
+/// - a skinned part carries its joint/weight arrays;
+/// - every material texture slot's texCoord set is 0, or 1
+///   on a part carrying a second UV set; any other set
+///   refuses by name;
+/// - every animation channel's shape and target resolve
+///   against the exported parts and the skeleton table.
+fn validate_glb_export(
+    parts: &[(&str, &Mesh)],
+    skeletons: &[Skeleton],
+    animations: &[Animation],
+) -> Result<(), OpError> {
+    for (name, mesh) in parts {
+        let skin_failures = crate::skin::skin_row_failures(mesh);
+        if !skin_failures.is_empty() {
+            return Err(refused(format!(
+                "GLB export refused: part '{name}' has unlawful skin data: {}",
+                skin_failures.join("; ")
+            )));
+        }
+        check_skin_binding(name, mesh, skeletons).map_err(|e| match e {
+            OpError::Refused(m) => refused(format!("GLB export refused: {m}")),
+            other => other,
+        })?;
+        if mesh.skin.is_some() && (mesh.joints.is_none() || mesh.skin_weights.is_none()) {
+            return Err(refused(format!(
+                "GLB export refused: part '{name}' is bound to a skin but carries no joint/weight arrays"
+            )));
+        }
+        for mat in &mesh.materials {
+            for slot in mat.texture_slots().into_iter().flatten() {
+                match slot.tex_coord {
+                    0 => {}
+                    1 => {
+                        if mesh.uvs1.is_none() {
+                            return Err(refused(format!(
+                                "GLB export refused: part '{name}' material '{}' uses texCoord set 1, but the part carries no second UV set (uvs1)",
+                                mat.name
+                            )));
+                        }
+                    }
+                    other => {
+                        return Err(refused(format!(
+                            "GLB export refused: part '{name}' material '{}' uses texCoord set {other} (only sets 0 and 1 are supported)",
+                            mat.name
+                        )));
+                    }
+                }
+            }
+        }
+    }
+    for anim in animations {
+        let lookup = |name: &str| {
+            parts
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, m)| std::sync::Arc::new((*m).clone()))
+        };
+        check_animation(anim, &lookup, skeletons).map_err(|e| match e {
+            OpError::Refused(m) => refused(format!("GLB export refused: {m}")),
+            other => other,
+        })?;
+    }
+    Ok(())
+}
+
+/// Builds the glTF `textures` array for one export:
+/// distinct (image, sampler) pairs in first-appearance
+/// order. A slot whose image or sampler index falls outside
+/// the document tables is skipped (it cannot be written
+/// lawfully); slots authored through the DSL or read by the
+/// importer are always in range.
+struct TextureCtx<'a> {
+    images: &'a [crate::texture::GlbImage],
+    samplers: &'a [crate::texture::GlbSampler],
+    textures: Vec<Value>,
+    index: BTreeMap<(u32, Option<u32>), u32>,
+}
+
+impl TextureCtx<'_> {
+    fn texture_for(&mut self, tref: crate::texture::TextureRef) -> Option<u32> {
+        if (tref.image as usize) >= self.images.len() {
+            return None;
+        }
+        if let Some(s) = tref.sampler
+            && (s as usize) >= self.samplers.len()
+        {
+            return None;
+        }
+        let key = (tref.image, tref.sampler);
+        if let Some(&i) = self.index.get(&key) {
+            return Some(i);
+        }
+        let mut tex = Map::new();
+        tex.insert("source".to_string(), json!(tref.image));
+        if let Some(s) = tref.sampler {
+            tex.insert("sampler".to_string(), json!(s));
+        }
+        let i = self.textures.len() as u32;
+        self.textures.push(Value::Object(tex));
+        self.index.insert(key, i);
+        Some(i)
+    }
+
+    fn info_for(&mut self, slot: Option<crate::texture::TextureRef>) -> Option<Value> {
+        let tref = slot?;
+        let idx = self.texture_for(tref)?;
+        Some(json!({ "index": idx, "texCoord": tref.tex_coord }))
+    }
+}
+
 /// Convert one crate material to a glTF material object.
 /// Colour factors are written verbatim (they are stored
 /// linear; the DSL converts display sRGB to linear when a
 /// material is authored). Alpha below 1 selects
 /// `alphaMode: "BLEND"`. A non-default emissive strength uses
-/// the `KHR_materials_emissive_strength` extension.
-fn glb_material(mat: &crate::material::Material) -> Value {
+/// the `KHR_materials_emissive_strength` extension. Texture
+/// slots that are set become textureInfo entries.
+fn glb_material(mat: &crate::material::Material, tex: &mut TextureCtx) -> Value {
     let mut pbr = Map::new();
     pbr.insert(
         "baseColorFactor".to_string(),
@@ -293,11 +450,26 @@ fn glb_material(mat: &crate::material::Material) -> Value {
         "roughnessFactor".to_string(),
         json!(f64::from(mat.roughness)),
     );
+    if let Some(info) = tex.info_for(mat.base_color_map) {
+        pbr.insert("baseColorTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.metallic_roughness_map) {
+        pbr.insert("metallicRoughnessTexture".to_string(), info);
+    }
     let mut obj = Map::new();
     if !mat.name.is_empty() {
         obj.insert("name".to_string(), json!(mat.name));
     }
     obj.insert("pbrMetallicRoughness".to_string(), Value::Object(pbr));
+    if let Some(info) = tex.info_for(mat.normal_map) {
+        obj.insert("normalTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.emissive_map) {
+        obj.insert("emissiveTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.occlusion_map) {
+        obj.insert("occlusionTexture".to_string(), info);
+    }
     if mat.emissive != [0.0, 0.0, 0.0] {
         obj.insert(
             "emissiveFactor".to_string(),
@@ -334,11 +506,39 @@ fn glb_material(mat: &crate::material::Material) -> Value {
 /// are grouped by material into primitives. Positions are
 /// non-indexed triangles (three corners per face) converted
 /// Z-up -> Y-up as `(x, z, -y)` and scaled to metres; normals
-/// are flat face normals converted the same way; indices are
-/// `u32` and sequential over the non-indexed corners. One
-/// buffer holds all position/normal/index views. JSON is built
-/// with `serde_json`.
-pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
+/// are flat face normals converted the same way; a part
+/// carrying UVs writes TEXCOORD_0 (and TEXCOORD_1 for the
+/// second set) from the welded verts of each corner; indices
+/// are `u32` and sequential over the non-indexed corners. The
+/// document's images are embedded into the same BIN buffer
+/// (one bufferView each, after the geometry views) and the
+/// samplers/textures arrays are written from the document
+/// tables and the materials' set slots. One buffer holds all
+/// views. JSON is built with `serde_json`.
+///
+/// Skins: after the part nodes, one node subtree per
+/// skeleton is synthesised — a named root node whose
+/// children are the root joints, and one node per joint
+/// carrying its (converted) local TRS and its child joints.
+/// A skinned part's node names its `skin`; JOINTS_0
+/// (`u16` VEC4) and WEIGHTS_0 (`f32` VEC4) attributes are
+/// written per primitive, and each skin writes its
+/// inverseBindMatrices accessor (the carried matrices, or
+/// ones computed from bind-pose world TRS where a joint
+/// carries none). Animations are written last, their
+/// channels referencing the same synthesised node indices.
+/// All document-visible validation runs first (see
+/// [`validate_glb_export`]); a refusal writes nothing.
+#[allow(clippy::too_many_arguments)]
+pub fn write_glb(
+    parts: &[(&str, &Mesh)],
+    unit: &UnitScale,
+    images: &[crate::texture::GlbImage],
+    samplers: &[crate::texture::GlbSampler],
+    skeletons: &[Skeleton],
+    animations: &[Animation],
+) -> Result<Vec<u8>, OpError> {
+    validate_glb_export(parts, skeletons, animations)?;
     let scale = unit.meters_per_unit;
     let conv = |p: [f64; 3]| -> [f32; 3] {
         [
@@ -356,6 +556,16 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
     let mut meshes: Vec<Value> = Vec::new();
     let mut nodes: Vec<Value> = Vec::new();
     let mut any_emissive_strength = false;
+    let mut tex = TextureCtx {
+        images,
+        samplers,
+        textures: Vec::new(),
+        index: BTreeMap::new(),
+    };
+    // Node indices of the part nodes, parallel to `parts`
+    // (the shared node-synthesis pass: skin and animation
+    // export below reference these same indices).
+    let mut part_nodes: Vec<usize> = Vec::with_capacity(parts.len());
 
     for (name, mesh) in parts {
         // Group face indices by material, in first-appearance
@@ -384,7 +594,7 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                     any_emissive_strength = true;
                 }
                 global_mat.insert(*mi, materials.len() as u32);
-                materials.push(glb_material(mat));
+                materials.push(glb_material(mat, &mut tex));
             }
         }
 
@@ -393,6 +603,14 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
             let ncorner = face_list.len() * 3;
             let mut positions: Vec<f32> = Vec::with_capacity(ncorner * 3);
             let mut normals: Vec<f32> = Vec::with_capacity(ncorner * 3);
+            let mut texcoords: Vec<f32> =
+                Vec::with_capacity(if mesh.uvs.is_some() { ncorner * 2 } else { 0 });
+            let mut texcoords1: Vec<f32> =
+                Vec::with_capacity(if mesh.uvs1.is_some() { ncorner * 2 } else { 0 });
+            let mut joints_flat: Vec<u16> =
+                Vec::with_capacity(if mesh.skin.is_some() { ncorner * 4 } else { 0 });
+            let mut weights_flat: Vec<f32> =
+                Vec::with_capacity(if mesh.skin.is_some() { ncorner * 4 } else { 0 });
             let mut indices: Vec<u32> = Vec::with_capacity(ncorner);
             let mut min = [f32::INFINITY; 3];
             let mut max = [f32::NEG_INFINITY; 3];
@@ -407,6 +625,16 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                     }
                     positions.extend_from_slice(&p);
                     normals.extend_from_slice(&n);
+                    if let Some(uvs) = &mesh.uvs {
+                        texcoords.extend_from_slice(&uvs[vi as usize]);
+                    }
+                    if let Some(uvs1) = &mesh.uvs1 {
+                        texcoords1.extend_from_slice(&uvs1[vi as usize]);
+                    }
+                    if let (Some(js), Some(ws)) = (&mesh.joints, &mesh.skin_weights) {
+                        joints_flat.extend_from_slice(&js[vi as usize]);
+                        weights_flat.extend_from_slice(&ws[vi as usize]);
+                    }
                     indices.push(indices.len() as u32);
                 }
             }
@@ -445,11 +673,98 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                 "bufferView": idx_view, "componentType": 5125,
                 "count": ncorner, "type": "SCALAR"
             }));
+            let mut attributes = Map::new();
+            attributes.insert("POSITION".to_string(), json!(pos_acc));
+            attributes.insert("NORMAL".to_string(), json!(nrm_acc));
+            if mesh.uvs.is_some() {
+                let (toff, tlen) = push_view(&mut bin, &f32_bytes(&texcoords));
+                let tex_view = buffer_views.len();
+                buffer_views.push(json!({
+                    "buffer": 0, "byteOffset": toff, "byteLength": tlen,
+                    "target": 34962
+                }));
+                let tex_acc = accessors.len();
+                accessors.push(json!({
+                    "bufferView": tex_view, "componentType": 5126,
+                    "count": ncorner, "type": "VEC2"
+                }));
+                attributes.insert("TEXCOORD_0".to_string(), json!(tex_acc));
+            }
+            if mesh.uvs1.is_some() {
+                let (toff, tlen) = push_view(&mut bin, &f32_bytes(&texcoords1));
+                let tex_view = buffer_views.len();
+                buffer_views.push(json!({
+                    "buffer": 0, "byteOffset": toff, "byteLength": tlen,
+                    "target": 34962
+                }));
+                let tex_acc = accessors.len();
+                accessors.push(json!({
+                    "bufferView": tex_view, "componentType": 5126,
+                    "count": ncorner, "type": "VEC2"
+                }));
+                attributes.insert("TEXCOORD_1".to_string(), json!(tex_acc));
+            }
+            if mesh.skin.is_some() {
+                let (joff, jlen) = push_view(&mut bin, &u16_bytes(&joints_flat));
+                let j_view = buffer_views.len();
+                buffer_views.push(json!({
+                    "buffer": 0, "byteOffset": joff, "byteLength": jlen,
+                    "target": 34962
+                }));
+                let j_acc = accessors.len();
+                accessors.push(json!({
+                    "bufferView": j_view, "componentType": 5123,
+                    "count": ncorner, "type": "VEC4"
+                }));
+                attributes.insert("JOINTS_0".to_string(), json!(j_acc));
+                let (woff, wlen) = push_view(&mut bin, &f32_bytes(&weights_flat));
+                let w_view = buffer_views.len();
+                buffer_views.push(json!({
+                    "buffer": 0, "byteOffset": woff, "byteLength": wlen,
+                    "target": 34962
+                }));
+                let w_acc = accessors.len();
+                accessors.push(json!({
+                    "bufferView": w_view, "componentType": 5126,
+                    "count": ncorner, "type": "VEC4"
+                }));
+                attributes.insert("WEIGHTS_0".to_string(), json!(w_acc));
+            }
             let mut prim = Map::new();
-            prim.insert(
-                "attributes".to_string(),
-                json!({ "POSITION": pos_acc, "NORMAL": nrm_acc }),
-            );
+            // Morph targets: one POSITION-delta accessor per
+            // target, over this primitive's non-indexed
+            // corners in the same order as POSITION. Deltas
+            // are directions: converted Z-up -> Y-up and
+            // scaled to metres like positions (no translation).
+            if !mesh.targets.is_empty() {
+                let mut target_objs: Vec<Value> = Vec::with_capacity(mesh.targets.len());
+                for target in &mesh.targets {
+                    let mut deltas: Vec<f32> = Vec::with_capacity(ncorner * 3);
+                    for &fi in face_list {
+                        let f = &mesh.faces[fi];
+                        for vi in f.verts {
+                            let d = target.pos_deltas[vi as usize];
+                            deltas.push((f64::from(d[0]) * scale) as f32);
+                            deltas.push((f64::from(d[2]) * scale) as f32);
+                            deltas.push((-f64::from(d[1]) * scale) as f32);
+                        }
+                    }
+                    let (doff, dlen) = push_view(&mut bin, &f32_bytes(&deltas));
+                    let d_view = buffer_views.len();
+                    buffer_views.push(json!({
+                        "buffer": 0, "byteOffset": doff, "byteLength": dlen,
+                        "target": 34962
+                    }));
+                    let d_acc = accessors.len();
+                    accessors.push(json!({
+                        "bufferView": d_view, "componentType": 5126,
+                        "count": ncorner, "type": "VEC3"
+                    }));
+                    target_objs.push(json!({ "POSITION": d_acc }));
+                }
+                prim.insert("targets".to_string(), Value::Array(target_objs));
+            }
+            prim.insert("attributes".to_string(), Value::Object(attributes));
             prim.insert("indices".to_string(), json!(idx_acc));
             prim.insert("mode".to_string(), json!(4));
             if let Some(mi) = key {
@@ -459,11 +774,296 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
         }
 
         let mesh_idx = meshes.len();
-        meshes.push(json!({ "name": name, "primitives": primitives }));
-        nodes.push(json!({ "name": name, "mesh": mesh_idx }));
+        let mut mesh_obj = Map::new();
+        mesh_obj.insert("name".to_string(), json!(name));
+        mesh_obj.insert("primitives".to_string(), Value::Array(primitives));
+        if !mesh.targets.is_empty() {
+            // Default weights are written only when some
+            // weight is non-zero (an all-zero weights array
+            // and an absent one mean the same thing, and the
+            // absent form keeps the round trip byte-stable).
+            if mesh.weights.iter().any(|w| *w != 0.0) {
+                let ws: Vec<f64> = mesh
+                    .targets
+                    .iter()
+                    .enumerate()
+                    .map(|(i, _)| f64::from(mesh.weights.get(i).copied().unwrap_or(0.0)))
+                    .collect();
+                mesh_obj.insert("weights".to_string(), json!(ws));
+            }
+            let names: Vec<&str> = mesh.targets.iter().map(|t| t.name.as_str()).collect();
+            mesh_obj.insert("extras".to_string(), json!({ "targetNames": names }));
+        }
+        meshes.push(Value::Object(mesh_obj));
+        part_nodes.push(nodes.len());
+        let mut node_obj = Map::new();
+        node_obj.insert("name".to_string(), json!(name));
+        node_obj.insert("mesh".to_string(), json!(mesh_idx));
+        if let Some(skin_idx) = mesh.skin {
+            node_obj.insert("skin".to_string(), json!(skin_idx));
+        }
+        nodes.push(Value::Object(node_obj));
     }
 
-    let node_ids: Vec<Value> = (0..nodes.len()).map(|i| json!(i)).collect();
+    // ---- skeleton node synthesis ----------------------------
+    // One subtree per skeleton, in table order: a named root
+    // node (the glTF skin `skeleton`), then one node per
+    // joint with its local TRS converted back to glTF space
+    // (translations scaled to metres) and its child joints.
+    // `joint_nodes[si][ji]` is joint `ji`'s node index.
+    let mut joint_nodes: Vec<Vec<usize>> = Vec::with_capacity(skeletons.len());
+    let mut skin_objs: Vec<Value> = Vec::with_capacity(skeletons.len());
+    let mut scene_roots: Vec<usize> = part_nodes.clone();
+    for skeleton in skeletons {
+        let root_node = nodes.len();
+        scene_roots.push(root_node);
+        let mut this_joints: Vec<usize> = Vec::with_capacity(skeleton.joints.len());
+        for (ji, _) in skeleton.joints.iter().enumerate() {
+            this_joints.push(root_node + 1 + ji);
+        }
+        let roots: Vec<usize> = skeleton
+            .joints
+            .iter()
+            .enumerate()
+            .filter(|(_, j)| j.parent.is_none())
+            .map(|(ji, _)| this_joints[ji])
+            .collect();
+        let mut root_obj = Map::new();
+        root_obj.insert("name".to_string(), json!(skeleton.name));
+        if !roots.is_empty() {
+            root_obj.insert("children".to_string(), json!(roots));
+        }
+        nodes.push(Value::Object(root_obj));
+        for (ji, joint) in skeleton.joints.iter().enumerate() {
+            let children: Vec<usize> = skeleton
+                .joints
+                .iter()
+                .enumerate()
+                .filter(|(_, j)| j.parent == Some(ji as u32))
+                .map(|(ci, _)| this_joints[ci])
+                .collect();
+            let (t, r, s) = trs_crate_to_gltf(joint.translation, joint.rotation, joint.scale);
+            let mut obj = Map::new();
+            obj.insert("name".to_string(), json!(joint.name));
+            obj.insert(
+                "translation".to_string(),
+                json!([t[0] * scale, t[1] * scale, t[2] * scale]),
+            );
+            obj.insert("rotation".to_string(), json!([r[0], r[1], r[2], r[3]]));
+            obj.insert("scale".to_string(), json!([s[0], s[1], s[2]]));
+            if !children.is_empty() {
+                obj.insert("children".to_string(), json!(children));
+            }
+            nodes.push(Value::Object(obj));
+        }
+        // Inverse bind matrices: the carried matrix per
+        // joint, or one computed from bind-pose world TRS.
+        // The crate-space matrix's translation is scaled to
+        // metres before the axis conversion back (the linear
+        // part is scale-free, as for positions).
+        let mut ibm_bytes: Vec<u8> = Vec::with_capacity(skeleton.joints.len() * 64);
+        for (ji, joint) in skeleton.joints.iter().enumerate() {
+            let carried = joint
+                .inverse_bind
+                .unwrap_or_else(|| compute_inverse_bind(skeleton, ji));
+            let mut m = mat_from_col_major(&carried);
+            m[0][3] *= scale;
+            m[1][3] *= scale;
+            m[2][3] *= scale;
+            let gltf = mat_crate_to_gltf(&m);
+            for v in mat_to_col_major(&gltf) {
+                ibm_bytes.extend_from_slice(&(v as f32).to_le_bytes());
+            }
+        }
+        let (ioff, ilen) = push_view(&mut bin, &ibm_bytes);
+        let ibm_view = buffer_views.len();
+        buffer_views.push(json!({
+            "buffer": 0, "byteOffset": ioff, "byteLength": ilen
+        }));
+        let ibm_acc = accessors.len();
+        accessors.push(json!({
+            "bufferView": ibm_view, "componentType": 5126,
+            "count": skeleton.joints.len(), "type": "MAT4"
+        }));
+        let mut skin_obj = Map::new();
+        if !skeleton.name.is_empty() {
+            skin_obj.insert("name".to_string(), json!(skeleton.name));
+        }
+        skin_obj.insert("joints".to_string(), json!(this_joints));
+        skin_obj.insert("skeleton".to_string(), json!(root_node));
+        skin_obj.insert("inverseBindMatrices".to_string(), json!(ibm_acc));
+        skin_objs.push(Value::Object(skin_obj));
+        joint_nodes.push(this_joints);
+    }
+
+    // Embed the document images into the BIN buffer, after
+    // every geometry view (deterministic order: table order).
+    let mut image_objs: Vec<Value> = Vec::with_capacity(images.len());
+    for img in images {
+        let (off, len) = push_view(&mut bin, &img.bytes);
+        let view = buffer_views.len();
+        buffer_views.push(json!({
+            "buffer": 0, "byteOffset": off, "byteLength": len
+        }));
+        let mut obj = Map::new();
+        obj.insert("bufferView".to_string(), json!(view));
+        obj.insert("mimeType".to_string(), json!(img.mime));
+        if !img.name.is_empty() {
+            obj.insert("name".to_string(), json!(img.name));
+        }
+        image_objs.push(Value::Object(obj));
+    }
+    let sampler_objs: Vec<Value> = samplers
+        .iter()
+        .map(|s| {
+            let mut obj = Map::new();
+            if !s.name.is_empty() {
+                obj.insert("name".to_string(), json!(s.name));
+            }
+            if let Some(f) = s.mag_filter {
+                obj.insert("magFilter".to_string(), json!(f));
+            }
+            if let Some(f) = s.min_filter {
+                obj.insert("minFilter".to_string(), json!(f));
+            }
+            obj.insert("wrapS".to_string(), json!(s.wrap_s));
+            obj.insert("wrapT".to_string(), json!(s.wrap_t));
+            Value::Object(obj)
+        })
+        .collect();
+
+    // ---- animations ----------------------------------------
+    // Channels reference the node indices synthesised above
+    // (part nodes and joint nodes) — the one shared pass.
+    // Values convert back to glTF space: translations by
+    // the point map (scaled to metres), rotations by
+    // quaternion conjugation, scales by the axis swap,
+    // weights verbatim.
+    let mut anim_objs: Vec<Value> = Vec::with_capacity(animations.len());
+    for anim in animations {
+        let mut sampler_objs: Vec<Value> = Vec::with_capacity(anim.channels.len());
+        let mut channel_objs: Vec<Value> = Vec::with_capacity(anim.channels.len());
+        for channel in &anim.channels {
+            let (toff, tlen) = push_view(&mut bin, &f32_bytes(&channel.times));
+            let t_view = buffer_views.len();
+            buffer_views.push(json!({
+                "buffer": 0, "byteOffset": toff, "byteLength": tlen
+            }));
+            let t_min = channel.times.iter().copied().fold(f32::INFINITY, f32::min);
+            let t_max = channel
+                .times
+                .iter()
+                .copied()
+                .fold(f32::NEG_INFINITY, f32::max);
+            let t_acc = accessors.len();
+            accessors.push(json!({
+                "bufferView": t_view, "componentType": 5126,
+                "count": channel.times.len(), "type": "SCALAR",
+                "min": [f64::from(t_min)], "max": [f64::from(t_max)]
+            }));
+            let (out_bytes, out_type) = match &channel.values {
+                AnimValues::Vec3s(vs) => {
+                    let mut flat: Vec<f32> = Vec::with_capacity(vs.len() * 3);
+                    for v in vs {
+                        let g = match channel.path {
+                            AnimPath::Translation => [
+                                (f64::from(v[0]) * scale) as f32,
+                                (f64::from(v[2]) * scale) as f32,
+                                (-f64::from(v[1]) * scale) as f32,
+                            ],
+                            _ => [v[0], v[2], v[1]],
+                        };
+                        flat.extend_from_slice(&g);
+                    }
+                    (f32_bytes(&flat), "VEC3")
+                }
+                AnimValues::Quats(vs) => {
+                    let mut flat: Vec<f32> = Vec::with_capacity(vs.len() * 4);
+                    for q in vs {
+                        let (_, rq, _) = trs_crate_to_gltf(
+                            [0.0; 3],
+                            [
+                                f64::from(q[0]),
+                                f64::from(q[1]),
+                                f64::from(q[2]),
+                                f64::from(q[3]),
+                            ],
+                            [1.0; 3],
+                        );
+                        flat.extend_from_slice(&[
+                            rq[0] as f32,
+                            rq[1] as f32,
+                            rq[2] as f32,
+                            rq[3] as f32,
+                        ]);
+                    }
+                    (f32_bytes(&flat), "VEC4")
+                }
+                AnimValues::Scalars(vs) => (f32_bytes(vs), "SCALAR"),
+            };
+            let out_count = match &channel.values {
+                AnimValues::Vec3s(vs) => vs.len(),
+                AnimValues::Quats(vs) => vs.len(),
+                AnimValues::Scalars(vs) => vs.len(),
+            };
+            let (ooff, olen) = push_view(&mut bin, &out_bytes);
+            let o_view = buffer_views.len();
+            buffer_views.push(json!({
+                "buffer": 0, "byteOffset": ooff, "byteLength": olen
+            }));
+            let o_acc = accessors.len();
+            accessors.push(json!({
+                "bufferView": o_view, "componentType": 5126,
+                "count": out_count, "type": out_type
+            }));
+            let mut sampler_obj = Map::new();
+            sampler_obj.insert("input".to_string(), json!(t_acc));
+            sampler_obj.insert("output".to_string(), json!(o_acc));
+            if channel.interpolation != Interpolation::Linear {
+                sampler_obj.insert(
+                    "interpolation".to_string(),
+                    json!(channel.interpolation.as_str()),
+                );
+            }
+            let sampler_idx = sampler_objs.len();
+            sampler_objs.push(Value::Object(sampler_obj));
+            let node_idx = match &channel.target {
+                AnimTarget::Part(name) | AnimTarget::MorphWeights(name) => {
+                    let pi = parts
+                        .iter()
+                        .position(|(n, _)| n == name)
+                        .expect("animation target validated before export");
+                    part_nodes[pi]
+                }
+                AnimTarget::Joint(skel_name, joint_name) => {
+                    let si = skeletons
+                        .iter()
+                        .position(|s| &s.name == skel_name)
+                        .expect("animation target validated before export");
+                    let ji = skeletons[si]
+                        .joint_index(joint_name)
+                        .expect("animation target validated before export");
+                    joint_nodes[si][ji as usize]
+                }
+            };
+            let mut target_obj = Map::new();
+            target_obj.insert("node".to_string(), json!(node_idx));
+            target_obj.insert("path".to_string(), json!(channel.path.as_str()));
+            let mut channel_obj = Map::new();
+            channel_obj.insert("sampler".to_string(), json!(sampler_idx));
+            channel_obj.insert("target".to_string(), Value::Object(target_obj));
+            channel_objs.push(Value::Object(channel_obj));
+        }
+        let mut anim_obj = Map::new();
+        if !anim.name.is_empty() {
+            anim_obj.insert("name".to_string(), json!(anim.name));
+        }
+        anim_obj.insert("samplers".to_string(), Value::Array(sampler_objs));
+        anim_obj.insert("channels".to_string(), Value::Array(channel_objs));
+        anim_objs.push(Value::Object(anim_obj));
+    }
+
+    let node_ids: Vec<Value> = scene_roots.iter().map(|i| json!(i)).collect();
     let mut root = Map::new();
     root.insert(
         "asset".to_string(),
@@ -473,8 +1073,23 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
     root.insert("scenes".to_string(), json!([{ "nodes": node_ids }]));
     root.insert("nodes".to_string(), Value::Array(nodes));
     root.insert("meshes".to_string(), Value::Array(meshes));
+    if !skin_objs.is_empty() {
+        root.insert("skins".to_string(), Value::Array(skin_objs));
+    }
+    if !anim_objs.is_empty() {
+        root.insert("animations".to_string(), Value::Array(anim_objs));
+    }
     if !materials.is_empty() {
         root.insert("materials".to_string(), Value::Array(materials));
+    }
+    if !image_objs.is_empty() {
+        root.insert("images".to_string(), Value::Array(image_objs));
+    }
+    if !sampler_objs.is_empty() {
+        root.insert("samplers".to_string(), Value::Array(sampler_objs));
+    }
+    if !tex.textures.is_empty() {
+        root.insert("textures".to_string(), Value::Array(tex.textures));
     }
     if any_emissive_strength {
         root.insert(
@@ -506,7 +1121,7 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
     out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
     out.extend_from_slice(&0x004E_4942u32.to_le_bytes()); // "BIN\0"
     out.extend_from_slice(&bin);
-    out
+    Ok(out)
 }
 
 // ----------------------------------------------------------------

@@ -18,6 +18,8 @@ use std::sync::Arc;
 
 use crate::document::{Document, VarValue};
 use crate::mesh::Mesh;
+use crate::skin::{Animation, Skeleton};
+use crate::texture::{GlbImage, GlbSampler};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -54,6 +56,31 @@ pub enum Command {
     },
     /// Remove a typed script variable.
     RemoveVar { key: String, before: VarValue },
+    /// Replace the document's texture tables (image table +
+    /// sampler table) wholesale — the before/after-image act
+    /// for `image()` binds and GLB imports landing in a
+    /// script, so a texture bind undoes exactly.
+    SetTextureTables {
+        before_images: Vec<GlbImage>,
+        before_samplers: Vec<GlbSampler>,
+        after_images: Vec<GlbImage>,
+        after_samplers: Vec<GlbSampler>,
+    },
+    /// Replace the document's skeleton table wholesale — the
+    /// before/after-image act for `skeleton()` binds and GLB
+    /// imports landing in a script, so a skeleton bind undoes
+    /// exactly.
+    SetSkeletonTables {
+        before: Vec<Skeleton>,
+        after: Vec<Skeleton>,
+    },
+    /// Replace the document's animation table wholesale —
+    /// the before/after-image act for `animate()` binds and
+    /// GLB imports landing in a script.
+    SetAnimations {
+        before: Vec<Animation>,
+        after: Vec<Animation>,
+    },
     /// One user-level act made of several commands: a single
     /// stack entry, a single undo step.
     Composite {
@@ -65,8 +92,8 @@ pub enum Command {
     /// itself undoes cleanly.
     RestoreCheckpoint {
         tag: String,
-        before: Document,
-        after: Document,
+        before: Box<Document>,
+        after: Box<Document>,
     },
 }
 
@@ -83,6 +110,9 @@ impl Command {
             Command::SetScalar { key, .. } => format!("set-scalar:{key}"),
             Command::SetVar { key, .. } => format!("set-var:{key}"),
             Command::RemoveVar { key, .. } => format!("remove-var:{key}"),
+            Command::SetTextureTables { .. } => "set-texture-tables".to_string(),
+            Command::SetSkeletonTables { .. } => "set-skeleton-tables".to_string(),
+            Command::SetAnimations { .. } => "set-animations".to_string(),
             Command::Composite { label, .. } => format!("composite:{label}"),
             Command::RestoreCheckpoint { tag, .. } => format!("restore-checkpoint:{tag}"),
         }
@@ -100,12 +130,19 @@ impl Command {
             Command::RemoveVar { key, .. } => {
                 doc.remove_var(key);
             }
+            Command::SetTextureTables {
+                after_images,
+                after_samplers,
+                ..
+            } => doc.replace_texture_tables(after_images.clone(), after_samplers.clone()),
+            Command::SetSkeletonTables { after, .. } => doc.replace_skeleton_tables(after.clone()),
+            Command::SetAnimations { after, .. } => doc.replace_animations(after.clone()),
             Command::Composite { children, .. } => {
                 for child in children {
                     child.execute(doc);
                 }
             }
-            Command::RestoreCheckpoint { after, .. } => *doc = after.clone(),
+            Command::RestoreCheckpoint { after, .. } => *doc = (**after).clone(),
         }
     }
 
@@ -138,12 +175,21 @@ impl Command {
                 }
             },
             Command::RemoveVar { key, before } => doc.set_var(key, before.clone()),
+            Command::SetTextureTables {
+                before_images,
+                before_samplers,
+                ..
+            } => doc.replace_texture_tables(before_images.clone(), before_samplers.clone()),
+            Command::SetSkeletonTables { before, .. } => {
+                doc.replace_skeleton_tables(before.clone())
+            }
+            Command::SetAnimations { before, .. } => doc.replace_animations(before.clone()),
             Command::Composite { children, .. } => {
                 for child in children.iter().rev() {
                     child.undo(doc);
                 }
             }
-            Command::RestoreCheckpoint { before, .. } => *doc = before.clone(),
+            Command::RestoreCheckpoint { before, .. } => *doc = (**before).clone(),
         }
     }
 }

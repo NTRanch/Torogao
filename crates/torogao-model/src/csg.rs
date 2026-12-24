@@ -900,10 +900,25 @@ fn assemble(polys: Vec<Polygon>, materials: Vec<Material>, op_name: &str) -> Res
         )));
     }
     let faces = resolve_t_junctions(&verts, faces);
+    // UV behaviour: booleans CLEAR the UV set — split
+    // fragments carry no UV provenance. The DSL stage layer
+    // reports the clear in its observation lines.
+    // Morph behaviour: booleans CLEAR morph targets — split
+    // fragments carry no delta provenance. The DSL stage
+    // layer reports the clear in its observation lines.
+    // Skin behaviour: booleans CLEAR the skin binding and
+    // arrays, for the same reason; the stage layer reports it.
     let mesh = Mesh {
         verts,
         faces,
         materials,
+        uvs: None,
+        uvs1: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
+        skin: None,
+        joints: None,
+        skin_weights: None,
     };
     let report = check_invariants(&mesh);
     if !report.ok() {
