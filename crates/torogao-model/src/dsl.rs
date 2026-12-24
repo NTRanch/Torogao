@@ -56,6 +56,7 @@ use crate::mesh::{Mesh, check_invariants};
 use crate::ops::{self, AlignMode};
 use crate::prims::{self, Axis};
 use crate::selector::{EdgeClass, FaceDir, Selector, resolve_edges, resolve_faces};
+use crate::texture::GlbImage;
 use crate::tx::Session;
 
 // ---------------------------------------------------------------------------
@@ -1094,6 +1095,17 @@ impl Session {
                 (None, None) => {}
             }
         }
+        // Texture-table diff: an `image()` bind or a GLB
+        // import landing in this script commits as one
+        // SetTextureTables child, so the bind undoes exactly.
+        if base_doc.images() != ctx.doc.images() || base_doc.samplers() != ctx.doc.samplers() {
+            children.push(Command::SetTextureTables {
+                before_images: base_doc.images().to_vec(),
+                before_samplers: base_doc.samplers().to_vec(),
+                after_images: ctx.doc.images().to_vec(),
+                after_samplers: ctx.doc.samplers().to_vec(),
+            });
+        }
         let mut var_names: BTreeSet<&str> = BTreeSet::new();
         var_names.extend(base_doc.var_names());
         var_names.extend(ctx.doc.var_names());
@@ -1181,6 +1193,27 @@ impl Session {
                         lines.push(observe_line(name, &mesh));
                     }
                 }
+                if !doc.images().is_empty() || !doc.samplers().is_empty() {
+                    let mut census = format!(
+                        "images={} samplers={}",
+                        doc.images().len(),
+                        doc.samplers().len()
+                    );
+                    for img in doc.images() {
+                        let dims = match img.dimensions() {
+                            Some((w, h)) => format!("{w}x{h}"),
+                            None => "?x?".to_string(),
+                        };
+                        census.push_str(&format!(
+                            " [{}: {} {} {}B]",
+                            img.name,
+                            dims,
+                            img.mime,
+                            img.bytes.len()
+                        ));
+                    }
+                    lines.push(census);
+                }
                 if lines.is_empty() {
                     "parts=0".to_string()
                 } else {
@@ -1220,8 +1253,35 @@ fn observe_line(name: &str, mesh: &Mesh) -> String {
         lo = [0.0; 3];
         hi = [0.0; 3];
     }
+    let uv = match &mesh.uvs {
+        Some(uvs) => format!(" UV={}", uvs.len()),
+        None => " UV=-".to_string(),
+    };
+    // Per-material texture-slot census: `TEX[mat:base+mr+..]`.
+    let mut tex = String::new();
+    for mat in &mesh.materials {
+        let mut slots: Vec<&str> = Vec::new();
+        if mat.base_color_map.is_some() {
+            slots.push("base");
+        }
+        if mat.metallic_roughness_map.is_some() {
+            slots.push("mr");
+        }
+        if mat.normal_map.is_some() {
+            slots.push("normal");
+        }
+        if mat.emissive_map.is_some() {
+            slots.push("emissive");
+        }
+        if mat.occlusion_map.is_some() {
+            slots.push("occlusion");
+        }
+        if !slots.is_empty() {
+            tex.push_str(&format!(" TEX[{}:{}]", mat.name, slots.join("+")));
+        }
+    }
     format!(
-        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}",
+        "{name} V={} F={} vol={:.6} bbox=({:.3},{:.3},{:.3})..({:.3},{:.3},{:.3}) WT={wt}{uv}{tex}",
         mesh.verts.len(),
         mesh.faces.len(),
         mesh.signed_volume(),
@@ -1798,7 +1858,7 @@ fn eval_call(ctx: &mut Ctx, expr: &Expr, piped: Option<Value>) -> Result<Value, 
             // the selector name (`bevel(all, 0.004)`,
             // `extrude(top, 0.2)`, `mirror(x)`), equivalent to
             // the same string.
-            ("bevel" | "extrude" | "inset" | "mirror", 0, Expr::Ident(id)) => {
+            ("bevel" | "extrude" | "inset" | "mirror" | "uv_project", 0, Expr::Ident(id)) => {
                 Value::Str(id.clone())
             }
             _ => eval_expr(ctx, e)?,
@@ -1807,7 +1867,7 @@ fn eval_call(ctx: &mut Ctx, expr: &Expr, piped: Option<Value>) -> Result<Value, 
     }
     for (key, e) in kw_exprs {
         let value = match (name.as_str(), key.as_str(), e) {
-            ("cyl" | "radial" | "pattern_radial", "axis", Expr::Ident(id)) => {
+            ("cyl" | "radial" | "pattern_radial" | "uv_project", "axis", Expr::Ident(id)) => {
                 Value::Str(id.clone())
             }
             ("mat", "faces", Expr::Ident(id)) => Value::Str(id.clone()),
@@ -2074,6 +2134,28 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
         | "extrude2d" | "loft" | "tube" | "arc_tube" | "sweep" | "load" => {
             call_source(ctx, name, args)
         }
+        // --- texture binding --------------------------------------
+        // `image("name", "path.png")`: read a PNG/JPEG file,
+        // validate it by magic bytes, and bind it into the
+        // document image table under `name` for mat() maps.
+        "image" => {
+            args.check_kw(ctx, name, &[])?;
+            let name_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("image() is missing argument 'name'".to_string()))?;
+            let img_name = as_str(ctx, name_v, "image() argument 'name'")?.to_string();
+            let path_v = args
+                .pos
+                .get(1)
+                .ok_or_else(|| ctx.err("image() is missing argument 'path'".to_string()))?;
+            let path = as_str(ctx, path_v, "image() argument 'path'")?.to_string();
+            let bytes = std::fs::read(&path)
+                .map_err(|e| ctx.err(format!("image(): cannot read '{path}': {e}")))?;
+            let image = GlbImage::new(&img_name, None, bytes).map_err(|e| ctx.op_err(e))?;
+            ctx.doc.bind_image(image);
+            Ok(Value::Bool(true))
+        }
         // --- curve paths (values, not meshes) ----------------------
         "bezier" => bezier_builtin(ctx, args),
         "nurbs" => nurbs_builtin(ctx, args),
@@ -2097,9 +2179,10 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
         // --- stage-only names refuse in call position --------------
         "move" | "rot" | "scale" | "mirror" | "align" | "align_z0" | "on" | "add" | "cut"
         | "intersect" | "bevel" | "shell" | "subsurf" | "extrude" | "inset" | "mat" | "color"
-        | "array" | "pattern_linear" | "radial" | "pattern_radial" | "tag" => Err(ctx.err(
-            format!("{name}() is a pipe stage; it needs a mesh on the left of '|'"),
-        )),
+        | "array" | "pattern_linear" | "radial" | "pattern_radial" | "tag" | "uv_project"
+        | "uv_transform" => Err(ctx.err(format!(
+            "{name}() is a pipe stage; it needs a mesh on the left of '|'"
+        ))),
         _ => Err(ctx.err(format!("unknown function '{name}'"))),
     }
 }
@@ -2412,8 +2495,11 @@ fn parse_sections(ctx: &Ctx, v: &Value) -> Result<SectionList, EvalError> {
 /// Read a mesh file through `crate::import`, by extension.
 /// GLB imports arrive in meters and are scaled into scene
 /// units (the session's current unit); OBJ/STL carry raw scene
-/// units, as their formats have no unit field.
-fn load_source(ctx: &Ctx, path: &str) -> Result<Mesh, EvalError> {
+/// units, as their formats have no unit field. A GLB's image
+/// and sampler tables land in the working document (the
+/// parts' texture slots are offset by the tables' prior
+/// lengths), so a loaded textured mesh exports whole.
+fn load_source(ctx: &mut Ctx, path: &str) -> Result<Mesh, EvalError> {
     let bytes =
         std::fs::read(path).map_err(|e| ctx.err(format!("load(): cannot read '{path}': {e}")))?;
     let lower = path.to_lowercase();
@@ -2424,11 +2510,41 @@ fn load_source(ctx: &Ctx, path: &str) -> Result<Mesh, EvalError> {
     } else if lower.ends_with(".stl") {
         load_stl(&bytes).map_err(|e| ctx.op_err(e))
     } else if lower.ends_with(".glb") {
-        let parts = load_glb(&bytes).map_err(|e| ctx.op_err(e))?;
-        if parts.is_empty() {
+        let scene = load_glb(&bytes).map_err(|e| ctx.op_err(e))?;
+        if scene.parts.is_empty() {
             return Err(ctx.err(format!("load(): '{path}' contains no meshes")));
         }
-        let meshes: Vec<Mesh> = parts.into_iter().map(|(_, m)| m).collect();
+        let img_base = ctx.doc.images().len() as u32;
+        let smp_base = ctx.doc.samplers().len() as u32;
+        let mut meshes: Vec<Mesh> = Vec::with_capacity(scene.parts.len());
+        for (_, mut m) in scene.parts {
+            if img_base != 0 || smp_base != 0 {
+                for mat in &mut m.materials {
+                    for tref in [
+                        &mut mat.base_color_map,
+                        &mut mat.metallic_roughness_map,
+                        &mut mat.normal_map,
+                        &mut mat.emissive_map,
+                        &mut mat.occlusion_map,
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        tref.image += img_base;
+                        if let Some(s) = &mut tref.sampler {
+                            *s += smp_base;
+                        }
+                    }
+                }
+            }
+            meshes.push(m);
+        }
+        for img in scene.images {
+            ctx.doc.push_image(img);
+        }
+        for smp in scene.samplers {
+            ctx.doc.push_sampler(smp);
+        }
         let merged = ops::merge(&meshes).map_err(|e| ctx.op_err(e))?;
         let scale = unit_from(&ctx.unit)
             .map(|u| u.meters_per_unit)
@@ -2862,6 +2978,7 @@ fn apply_stage(
     mesh: Arc<Mesh>,
     args: &Args,
 ) -> Result<Value, EvalError> {
+    let had_uvs = mesh.uvs.is_some();
     let out: Mesh = match name {
         "move" => {
             let delta = if args.pos.len() == 1 {
@@ -3073,11 +3190,112 @@ fn apply_stage(
             let z = args.pos_num(ctx, name, 0, "z")?;
             section(ctx, &mesh, z)?
         }
+        "uv_project" => {
+            args.check_kw(ctx, name, &["axis", "faces"])?;
+            let kind_v = args
+                .pos
+                .first()
+                .ok_or_else(|| ctx.err("uv_project() is missing argument 'kind'".to_string()))?;
+            let kind = as_str(ctx, kind_v, "uv_project() argument 'kind'")?;
+            let axis = match args.kw.get("axis") {
+                Some(v) => axis_of(ctx, v, "uv_project() argument 'axis'")?,
+                None => Axis::Z,
+            };
+            let projection = match kind {
+                "planar" => ops::UvProjection::Planar(axis),
+                "box" => ops::UvProjection::Box,
+                "cylindrical" => ops::UvProjection::Cylindrical(axis),
+                other => {
+                    return Err(ctx.err(format!(
+                        "uv_project() kind must be \"planar\", \"box\" or \"cylindrical\", got \"{other}\""
+                    )));
+                }
+            };
+            let selected = uv_face_selection(ctx, &mesh, args)?;
+            ops::uv_project(&mesh, projection, selected.as_ref()).map_err(|e| ctx.op_err(e))?
+        }
+        "uv_transform" => {
+            args.check_kw(ctx, name, &["scale", "offset", "rotate", "flip", "faces"])?;
+            let (mut su, mut sv) = (1.0, 1.0);
+            if let Some(v) = args.kw.get("scale") {
+                match v {
+                    Value::Num(s) => {
+                        su = *s;
+                        sv = *s;
+                    }
+                    other => {
+                        let p = as_vec2(ctx, other, "uv_transform() argument 'scale'")?;
+                        su = p.0;
+                        sv = p.1;
+                    }
+                }
+            }
+            let (mut ou, mut ov) = (0.0, 0.0);
+            if let Some(v) = args.kw.get("offset") {
+                let p = as_vec2(ctx, v, "uv_transform() argument 'offset'")?;
+                ou = p.0;
+                ov = p.1;
+            }
+            let rotate = args.kw_num(ctx, name, "rotate", 0.0)?;
+            let (mut flip_u, mut flip_v) = (false, false);
+            if let Some(v) = args.kw.get("flip") {
+                match as_str(ctx, v, "uv_transform() argument 'flip'")? {
+                    "u" => flip_u = true,
+                    "v" => flip_v = true,
+                    "uv" | "both" => {
+                        flip_u = true;
+                        flip_v = true;
+                    }
+                    other => {
+                        return Err(ctx.err(format!(
+                            "uv_transform() flip must be \"u\", \"v\" or \"uv\", got \"{other}\""
+                        )));
+                    }
+                }
+            }
+            let selected = uv_face_selection(ctx, &mesh, args)?;
+            ops::uv_transform(
+                &mesh,
+                [su, sv],
+                [ou, ov],
+                rotate,
+                flip_u,
+                flip_v,
+                selected.as_ref(),
+            )
+            .map_err(|e| ctx.op_err(e))?
+        }
         _ => {
             return Err(ctx.err(format!("unknown pipe stage '{name}'")));
         }
     };
+    // A stage whose op clears the UV set (bevel, shell,
+    // subsurf, booleans, section) must never do so silently:
+    // the clear is reported in the eval observation lines.
+    if had_uvs && out.uvs.is_none() {
+        ctx.extra_observations.push(format!(
+            "uv-cleared: stage '{name}' dropped the UV set (this operation does not preserve UVs)"
+        ));
+    }
     Ok(Value::Mesh(Arc::new(out)))
+}
+
+/// The optional `faces=` selector shared by the UV stages:
+/// the face set it resolves to, or `None` for the whole mesh.
+fn uv_face_selection(
+    ctx: &Ctx,
+    mesh: &Mesh,
+    args: &Args,
+) -> Result<Option<BTreeSet<usize>>, EvalError> {
+    match args.kw.get("faces") {
+        Some(v) => {
+            let text = as_str(ctx, v, "uv stage argument 'faces'")?;
+            let selector = parse_face_selector(ctx, text)?;
+            let set = resolve_faces(mesh, &selector).map_err(|e| ctx.op_err(e.into()))?;
+            Ok(Some(set))
+        }
+        None => Ok(None),
+    }
 }
 
 /// A boolean stage with `at=` placements: the tool is placed
@@ -3152,10 +3370,13 @@ fn intern_material(mesh: &mut Mesh, material: Material) -> u32 {
 
 /// `mat(name, color=(r,g,b[,a]), metallic=, roughness=,
 /// emissive=(r,g,b), emissive_strength=, double_sided=,
+/// map=, mr_map=, normal_map=, emissive_map=, occlusion_map=,
 /// faces=)`: colour inputs are display sRGB and are stored
-/// linear (exact sRGB EOTF). The material is appended to the
-/// mesh's table (or replaces a same-named entry) and assigned
-/// to the selected faces (default: all).
+/// linear (exact sRGB EOTF). The `*_map` kwargs name an image
+/// bound with `image()`; an unknown name refuses. The
+/// material is appended to the mesh's table (or replaces a
+/// same-named entry) and assigned to the selected faces
+/// (default: all).
 fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
     args.check_kw(
         ctx,
@@ -3169,6 +3390,11 @@ fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
             "emissive_strength",
             "double_sided",
             "faces",
+            "map",
+            "mr_map",
+            "normal_map",
+            "emissive_map",
+            "occlusion_map",
         ],
     )?;
     let name_v = args
@@ -3220,6 +3446,30 @@ fn apply_mat(ctx: &Ctx, mesh: &Mesh, args: &Args) -> Result<Mesh, EvalError> {
     }
     material.emissive_strength = args.kw_num(ctx, "mat", "emissive_strength", 1.0)? as f32;
     material.double_sided = args.kw_bool(ctx, "mat", "double_sided", false)?;
+    // Texture slots: each kwarg names a bound image.
+    let map_ref = |key: &str| -> Result<Option<crate::texture::TextureRef>, EvalError> {
+        match args.kw.get(key) {
+            Some(v) => {
+                let img_name = as_str(ctx, v, &format!("mat() argument '{key}'"))?;
+                let idx = ctx.doc.image_index(img_name).ok_or_else(|| {
+                    ctx.err(format!(
+                        "mat() argument '{key}' names unknown image '{img_name}' (bind it with image() first)"
+                    ))
+                })?;
+                Ok(Some(crate::texture::TextureRef {
+                    image: idx,
+                    tex_coord: 0,
+                    sampler: None,
+                }))
+            }
+            None => Ok(None),
+        }
+    };
+    material.base_color_map = map_ref("map")?;
+    material.metallic_roughness_map = map_ref("mr_map")?;
+    material.normal_map = map_ref("normal_map")?;
+    material.emissive_map = map_ref("emissive_map")?;
+    material.occlusion_map = map_ref("occlusion_map")?;
     let mut out = mesh.clone();
     let idx = intern_material(&mut out, material);
     let selected: BTreeSet<usize> = match args.kw.get("faces") {

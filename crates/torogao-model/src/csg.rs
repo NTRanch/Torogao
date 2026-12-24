@@ -900,10 +900,14 @@ fn assemble(polys: Vec<Polygon>, materials: Vec<Material>, op_name: &str) -> Res
         )));
     }
     let faces = resolve_t_junctions(&verts, faces);
+    // UV behaviour: booleans CLEAR the UV set — split
+    // fragments carry no UV provenance. The DSL stage layer
+    // reports the clear in its observation lines.
     let mesh = Mesh {
         verts,
         faces,
         materials,
+        uvs: None,
     };
     let report = check_invariants(&mesh);
     if !report.ok() {

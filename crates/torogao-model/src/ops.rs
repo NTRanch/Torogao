@@ -97,7 +97,7 @@ fn axis_index(axis: Axis) -> usize {
     }
 }
 
-/// Translate a mesh, preserving faces and materials.
+/// Translate a mesh, preserving faces, materials and UVs.
 fn translated(mesh: &Mesh, delta: V3) -> Mesh {
     Mesh {
         verts: mesh
@@ -107,6 +107,7 @@ fn translated(mesh: &Mesh, delta: V3) -> Mesh {
             .collect(),
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
+        uvs: mesh.uvs.clone(),
     }
 }
 
@@ -124,7 +125,14 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
     if meshes.is_empty() {
         return Err(refused("merge needs at least one mesh".to_string()));
     }
+    // UV rule: the merged mesh carries UVs exactly when EVERY
+    // input does (concatenated in input order). A mixed merge
+    // clears the set — a parallel array cannot be half-present
+    // — and the DSL stage layer reports that clear in its
+    // observation lines.
+    let carry_uvs = meshes.iter().all(|m| m.uvs.is_some());
     let mut verts: Vec<V3> = Vec::new();
+    let mut uvs: Option<Vec<[f32; 2]>> = if carry_uvs { Some(Vec::new()) } else { None };
     let mut faces: Vec<Face> = Vec::new();
     let mut materials: Vec<crate::material::Material> = Vec::new();
     for m in meshes {
@@ -140,6 +148,9 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         }
         let base = verts.len() as u32;
         verts.extend_from_slice(&m.verts);
+        if let (Some(out), Some(src)) = (&mut uvs, &m.uvs) {
+            out.extend_from_slice(src);
+        }
         for f in &m.faces {
             let mut nf = f.clone();
             nf.verts = [f.verts[0] + base, f.verts[1] + base, f.verts[2] + base];
@@ -153,6 +164,7 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
         verts,
         faces,
         materials,
+        uvs,
     })
 }
 
@@ -181,6 +193,7 @@ pub fn rotate(mesh: &Mesh, rx: f64, ry: f64, rz: f64) -> Result<Mesh, OpError> {
         verts: mesh.verts.iter().map(|&v| rot(v)).collect(),
         faces: mesh.faces.clone(),
         materials: mesh.materials.clone(),
+        uvs: mesh.uvs.clone(),
     })
 }
 
@@ -354,6 +367,12 @@ pub fn inset_faces(
         }
     }
     let mut verts: Vec<V3> = mesh.verts.clone();
+    // UV provenance: a shrunk corner is its original corner
+    // moved in-plane, and a raised corner is the shrunk corner
+    // moved along the normal — both keep the corner's UV, so
+    // the strips/walls interpolate between equal endpoint UVs
+    // per corner pair and the cap keeps the face's mapping.
+    let mut uvs: Option<Vec<[f32; 2]>> = mesh.uvs.clone();
     let mut faces: Vec<Face> = Vec::new();
     for (fi, f) in mesh.faces.iter().enumerate() {
         if !selected.contains(&fi) {
@@ -417,6 +436,9 @@ pub fn inset_faces(
             let moved = add(v, scale(bis, amt / (bis_len * sin_half)));
             shrunk[k] = verts.len() as u32;
             verts.push(moved);
+            if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
+                out.push(src[f.verts[k] as usize]);
+            }
         }
         let sp: [V3; 3] = [
             verts[shrunk[0] as usize],
@@ -451,6 +473,9 @@ pub fn inset_faces(
             for k in 0..3 {
                 raised[k] = verts.len() as u32;
                 verts.push(add(sp[k], off));
+                if let (Some(out), Some(src)) = (&mut uvs, &mesh.uvs) {
+                    out.push(src[f.verts[k] as usize]);
+                }
             }
             for k in 0..3 {
                 let k2 = (k + 1) % 3;
@@ -478,6 +503,7 @@ pub fn inset_faces(
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs,
     })
 }
 
@@ -923,10 +949,15 @@ pub fn bevel(
             faces.push(Face::new([centre, loop_pts[j], loop_pts[i]]));
         }
     }
+    // UV behaviour: bevel CLEARS the UV set — its corner
+    // welding is by position alone, so a UV seam at a bevelled
+    // vertex has no well-defined image. The DSL stage layer
+    // reports the clear in its observation lines.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1217,6 +1248,7 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
         verts: inner_verts.clone(),
         faces: mesh.faces.clone(),
         materials: Vec::new(),
+        uvs: None,
     };
     if inner_mesh.signed_volume() <= 0.0 {
         return Err(refused(format!(
@@ -1264,10 +1296,14 @@ pub fn shell(mesh: &Mesh, thickness: f64, open_top: bool) -> Result<Mesh, OpErro
             faces.push(Face::new([a, inner(b), inner(a)]).with_tag("wall"));
         }
     }
+    // UV behaviour: shell CLEARS the UV set — the inner
+    // offset surface has no UV provenance from the outer
+    // surface. The DSL stage layer reports the clear.
     let out = Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
     };
     let report = check_invariants(&out);
     if !report.ok() {
@@ -1306,6 +1342,13 @@ pub fn subsurf(mesh: &Mesh, levels: u32) -> Result<Mesh, OpError> {
     for _ in 0..levels {
         cur = subsurf_once(&cur);
     }
+    // UV behaviour: subsurf CLEARS the UV set — Catmull-Clark
+    // limit-surface UVs need the subdivision UV rules, which
+    // this kernel does not carry; inventing interpolated UVs
+    // here would silently corrupt seams. The DSL stage layer
+    // reports the clear. (levels = 0 still clears: the op's
+    // contract is uniform.)
+    cur.uvs = None;
     Ok(cur)
 }
 
@@ -1429,5 +1472,202 @@ fn subsurf_once(mesh: &Mesh) -> Mesh {
         verts,
         faces,
         materials: mesh.materials.clone(),
+        uvs: None,
     }
+}
+
+// ----------------------------------------------------------------
+// UV operations
+// ----------------------------------------------------------------
+
+/// How `uv_project` assigns UVs from positions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UvProjection {
+    /// Project onto the plane perpendicular to the axis; the
+    /// other two axes map to (u, v) in axis order (x->(y,z),
+    /// y->(x,z), z->(x,y)), normalised over the bounding box.
+    Planar(Axis),
+    /// Per-vertex dominant-axis projection: each vertex uses
+    /// the planar projection of its angle-weighted vertex
+    /// normal's dominant axis.
+    Box,
+    /// Wrap around the axis: u is the angle about the axis
+    /// (in turns, 0..1, measured from the first perpendicular
+    /// axis toward the second), v is the position along the
+    /// axis normalised over the bounding box.
+    Cylindrical(Axis),
+}
+
+fn uv_planar(p: V3, axis: Axis, lo: V3, hi: V3) -> [f32; 2] {
+    let (a, b) = match axis {
+        Axis::X => (1usize, 2usize),
+        Axis::Y => (0usize, 2usize),
+        Axis::Z => (0usize, 1usize),
+    };
+    let norm = |k: usize, v: f64| -> f32 {
+        let extent = hi[k] - lo[k];
+        if extent > 0.0 {
+            ((v - lo[k]) / extent) as f32
+        } else {
+            0.0
+        }
+    };
+    [norm(a, p[a]), norm(b, p[b])]
+}
+
+/// Assign UVs from positions. With `selected` (a face set),
+/// only the vertices of selected faces are (re)assigned —
+/// vertices used only by unselected faces keep their
+/// existing UVs; on a UV-less mesh the set is created with
+/// unselected vertices at (0, 0). Without a selection the
+/// whole mesh is projected. Cylindrical projection splits
+/// no vertices: the angle seam lands wherever a vertex's
+/// angle wraps, and triangles crossing the seam interpolate
+/// across it (the documented v1 behaviour — seam splitting
+/// is a topology change, not a projection).
+///
+/// Refusals: a mesh with no vertices; a selection index out
+/// of range.
+pub fn uv_project(
+    mesh: &Mesh,
+    projection: UvProjection,
+    selected: Option<&BTreeSet<usize>>,
+) -> Result<Mesh, OpError> {
+    if mesh.verts.is_empty() {
+        return Err(refused("uv_project: mesh has no vertices".to_string()));
+    }
+    if let Some(sel) = selected {
+        for &fi in sel {
+            if fi >= mesh.faces.len() {
+                return Err(refused(format!(
+                    "uv_project: face index {fi} out of range (mesh has {} faces)",
+                    mesh.faces.len()
+                )));
+            }
+        }
+    }
+    let (lo, hi) = bbox(mesh)?;
+    let targets: BTreeSet<usize> = match selected {
+        Some(sel) => sel
+            .iter()
+            .flat_map(|&fi| mesh.faces[fi].verts)
+            .map(|v| v as usize)
+            .collect(),
+        None => (0..mesh.verts.len()).collect(),
+    };
+    let mut uvs: Vec<[f32; 2]> = mesh
+        .uvs
+        .clone()
+        .unwrap_or_else(|| vec![[0.0, 0.0]; mesh.verts.len()]);
+    for &vi in &targets {
+        let p = mesh.verts[vi];
+        uvs[vi] = match projection {
+            UvProjection::Planar(axis) => uv_planar(p, axis, lo, hi),
+            UvProjection::Box => {
+                let n = mesh.vertex_normal(vi);
+                let axis = if n[0].abs() >= n[1].abs() && n[0].abs() >= n[2].abs() {
+                    Axis::X
+                } else if n[1].abs() >= n[2].abs() {
+                    Axis::Y
+                } else {
+                    Axis::Z
+                };
+                uv_planar(p, axis, lo, hi)
+            }
+            UvProjection::Cylindrical(axis) => {
+                let (a, b, along) = match axis {
+                    Axis::X => (1usize, 2usize, 0usize),
+                    Axis::Y => (0usize, 2usize, 1usize),
+                    Axis::Z => (0usize, 1usize, 2usize),
+                };
+                let ang = p[b].atan2(p[a]);
+                let u = (ang / std::f64::consts::TAU).rem_euclid(1.0) as f32;
+                let extent = hi[along] - lo[along];
+                let v = if extent > 0.0 {
+                    ((p[along] - lo[along]) / extent) as f32
+                } else {
+                    0.0
+                };
+                [u, v]
+            }
+        };
+    }
+    let mut out = mesh.clone();
+    out.uvs = Some(uvs);
+    Ok(out)
+}
+
+/// Transform UVs in UV space: flip first (u -> 1-u and/or
+/// v -> 1-v), then rotate by `rotate_deg` degrees about the
+/// (0.5, 0.5) centre, then scale, then offset. With
+/// `selected` (a face set), only the vertices of selected
+/// faces are transformed.
+///
+/// Refusals: a mesh with no UV set (by name — project
+/// first); a non-finite scale/offset/rotation; a selection
+/// index out of range.
+#[allow(clippy::too_many_arguments)]
+pub fn uv_transform(
+    mesh: &Mesh,
+    scale: [f64; 2],
+    offset: [f64; 2],
+    rotate_deg: f64,
+    flip_u: bool,
+    flip_v: bool,
+    selected: Option<&BTreeSet<usize>>,
+) -> Result<Mesh, OpError> {
+    let Some(src) = &mesh.uvs else {
+        return Err(refused(
+            "uv_transform refused: mesh has no UVs (run uv_project first)".to_string(),
+        ));
+    };
+    for (what, v) in [
+        ("uv_transform scale u", scale[0]),
+        ("uv_transform scale v", scale[1]),
+        ("uv_transform offset u", offset[0]),
+        ("uv_transform offset v", offset[1]),
+        ("uv_transform rotate", rotate_deg),
+    ] {
+        check_finite(what, v)?;
+    }
+    if let Some(sel) = selected {
+        for &fi in sel {
+            if fi >= mesh.faces.len() {
+                return Err(refused(format!(
+                    "uv_transform: face index {fi} out of range (mesh has {} faces)",
+                    mesh.faces.len()
+                )));
+            }
+        }
+    }
+    let targets: Option<BTreeSet<usize>> = selected.map(|sel| {
+        sel.iter()
+            .flat_map(|&fi| mesh.faces[fi].verts)
+            .map(|v| v as usize)
+            .collect()
+    });
+    let (sin, cos) = rotate_deg.to_radians().sin_cos();
+    let mut uvs = src.clone();
+    for (vi, t) in uvs.iter_mut().enumerate() {
+        if let Some(set) = &targets
+            && !set.contains(&vi)
+        {
+            continue;
+        }
+        let (mut u, mut v) = (f64::from(t[0]), f64::from(t[1]));
+        if flip_u {
+            u = 1.0 - u;
+        }
+        if flip_v {
+            v = 1.0 - v;
+        }
+        let (cu, cv) = (u - 0.5, v - 0.5);
+        let (ru, rv) = (cos * cu - sin * cv, sin * cu + cos * cv);
+        u = ru * scale[0] + 0.5 + offset[0];
+        v = rv * scale[1] + 0.5 + offset[1];
+        *t = [u as f32, v as f32];
+    }
+    let mut out = mesh.clone();
+    out.uvs = Some(uvs);
+    Ok(out)
 }
