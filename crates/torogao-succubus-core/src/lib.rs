@@ -520,6 +520,17 @@ impl GameState {
         }
         self.check_master();
     }
+    /// The presented build's prologue completion (Delilah
+    /// build-acts Act 2, 2026-12-24): the run's ending state —
+    /// sets the story flag and grants the recovered story
+    /// achievement. Before this act no caller set
+    /// `prologue_cleared` or granted `StoryPrologueClear`; the
+    /// game crate's ending trigger is the first.
+    pub fn complete_prologue(&mut self) {
+        self.prologue_cleared = true;
+        self.grant(Achievement::StoryPrologueClear);
+        self.check_master();
+    }
     pub fn set_hp(&mut self, hp: u32) {
         self.hp = hp;
         if hp >= HP_ACHIEVEMENT_THRESHOLD {

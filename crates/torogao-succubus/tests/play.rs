@@ -2,9 +2,9 @@
 //! completes every beat) + adversarial (save-before-load
 //! refusal at the game level, tampered slot file refusal).
 
-use torogao_succubus::autoplay::{Autoplay, Beat};
+use torogao_succubus::autoplay::{Autoplay, Beat, combat_input};
 use torogao_succubus::fallback_texts;
-use torogao_succubus::game::{Game, Input, Screen};
+use torogao_succubus::game::{EnemyState, Game, Input, PROLOGUE_DIALOGUE_GROUP, Screen};
 use torogao_succubus_core::CoreError;
 
 #[test]
@@ -101,4 +101,72 @@ fn adversarial_tampered_slot_file_is_refused() {
     raw.push_str("total=999\n");
     std::fs::write(&path, raw).expect("tamper");
     assert!(game.load(0).is_err());
+}
+
+/// Act 2 (2026-12-24): the presented build is playable end to
+/// end WITHOUT the autoplay driver — the exact call pattern
+/// the windowed front-end makes (start_run; service
+/// dialogue_request; step under combat inputs; advance_dialogue)
+/// reaches the Done screen with the prologue cleared. This is
+/// the scripted reachability run of record for the
+/// presentation gate; the Seahawk end-to-end playthrough is a
+/// separate later act, not this test.
+#[test]
+fn interactive_path_reaches_the_ending() {
+    let mut game = Game::new();
+    game.start_run();
+    assert_eq!(game.screen, Screen::Stage);
+    let mut transcript = String::new();
+    let mut ticks = 0u32;
+    let mut dialogue_groups: Vec<usize> = Vec::new();
+    while game.screen != Screen::Done {
+        // Front-end pattern: service a pending dialogue
+        // request before stepping.
+        if let Some(g) = game.dialogue_request.take() {
+            transcript.push_str(&format!(
+                "t{ticks}: dialogue requested (group {g}) at {} extracts\n",
+                game.state.total_extracts
+            ));
+            game.open_dialogue(g, fallback_texts(g));
+            dialogue_groups.push(g);
+        }
+        if game.screen == Screen::Dialogue {
+            let mut guard = 0;
+            while !game.advance_dialogue() {
+                guard += 1;
+                assert!(guard < 1000, "dialogue group did not finish");
+            }
+            transcript.push_str(&format!(
+                "t{ticks}: dialogue finished; screen {:?}\n",
+                game.screen
+            ));
+            continue;
+        }
+        let input = combat_input(&game);
+        game.step(input);
+        ticks += 1;
+        assert!(ticks < 60 * 60 * 20, "interactive path never reached Done");
+    }
+    transcript.push_str(&format!(
+        "DONE: ticks={ticks} extracts={} prologue_cleared={} story_clear={}\n",
+        game.state.total_extracts,
+        game.state.prologue_cleared,
+        game.state
+            .achievements
+            .contains(&"StoryPrologueClear".to_string())
+    ));
+    println!("{transcript}");
+    assert_eq!(dialogue_groups, vec![PROLOGUE_DIALOGUE_GROUP]);
+    assert!(game.state.prologue_cleared);
+    assert!(
+        game.state
+            .achievements
+            .contains(&"StoryPrologueClear".to_string())
+    );
+    assert_eq!(game.state.total_extracts, 21);
+    assert!(
+        game.enemies
+            .iter()
+            .all(|e| e.state == EnemyState::Extracted)
+    );
 }

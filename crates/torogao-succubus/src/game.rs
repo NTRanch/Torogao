@@ -274,17 +274,21 @@ impl Dialogue {
         // stops the channel's current line. The event id stays
         // the estate's modelling id in the core routing layer;
         // the SOUNDED cue is the name-side resolution in core
-        // `audio` — the speaker's CV family, picked by line
-        // index. The original's GUID-exact pick remains
-        // unrecovered (strings-bank path table; see core
-        // `audio` module docs).
+        // `audio`. Since the Act 1 re-point (2026-12-24) that
+        // resolution is GUID-exact: `voice_cue_exact` over the
+        // strings-bank-resolved table. (R3 state, superseded:
+        // the speaker's CV family picked by line index, the
+        // GUID-exact pick then unrecovered.) A has-voice line
+        // whose event is one of the nine named in
+        // `LINE_VOICE_UNSHIPPED` sounds nothing — its audio is
+        // not in the shipped bank.
         self.pending_voice = None;
         if let Some(w) = self.wire() {
             if w.has_voice {
                 let id = 6001 + (self.group_index as u32) * 16 + self.line_index as u32 % 16;
                 self.voice.play(id);
                 self.pending_voice =
-                    audio::voice_cue(w.speakers[0], self.line_index).map(|e| e.name);
+                    audio::voice_cue_exact(self.group_index, self.line_index).map(|e| e.name);
             }
         }
     }
@@ -303,6 +307,12 @@ impl Dialogue {
     }
 }
 
+/// The prologue dialogue group (`DIALOG_WIRING` index 1):
+/// the group whose lines are the `Prologue_*` events — the
+/// group the R1 scripted playthrough and the R3 autoplay play,
+/// and the group the Act 2 extract-threshold trigger opens.
+pub const PROLOGUE_DIALOGUE_GROUP: usize = 1;
+
 pub struct Game {
     pub screen: Screen,
     pub state: GameState,
@@ -318,6 +328,16 @@ pub struct Game {
     pub enemies: Vec<Enemy>,
     pub projectiles: Vec<(f32, f32, f32, Weapon)>, // x, y, vx, family
     pub dialogue: Option<Dialogue>,
+    /// A dialogue the sim asks the front-end to open (Act 2,
+    /// 2026-12-24): set by the extract-threshold trigger,
+    /// serviced by the front-end (or autoplay) calling
+    /// `open_dialogue`. The sim cannot open dialogue itself —
+    /// the seat's line texts live outside it. Before this act
+    /// nothing set an equivalent request, so dialogue could
+    /// never open in interactive play.
+    pub dialogue_request: Option<usize>,
+    prologue_dialogue_requested: bool,
+    prologue_dialogue_done: bool,
     /// Sounded-cue outbox (R3): the sim appends, the front-end
     /// drains and sounds. Never read by the sim itself, so the
     /// deterministic transcripts are untouched by it.
@@ -357,6 +377,9 @@ impl Game {
             enemies,
             projectiles: Vec::new(),
             dialogue: None,
+            dialogue_request: None,
+            prologue_dialogue_requested: false,
+            prologue_dialogue_done: false,
             cues: Vec::new(),
             last_area: 0,
             swing: 0,
@@ -597,15 +620,44 @@ impl Game {
                 self.extracts_this_stage += 1;
                 cue_se(&mut self.cues, "SE_LiftCharm");
                 cue_se(&mut self.cues, "SE_Get_EXP");
+                // Act 2 prologue-dialogue trigger: the first
+                // Elite-threshold grant asks the front-end to
+                // open the prologue group. Once only — the
+                // request flag latches.
+                if !self.prologue_dialogue_requested
+                    && self
+                        .state
+                        .achievements
+                        .iter()
+                        .any(|a| a == "SexExtractElite")
+                {
+                    self.prologue_dialogue_requested = true;
+                    self.dialogue_request = Some(PROLOGUE_DIALOGUE_GROUP);
+                }
             }
+        }
+        // Act 2 ending: every spawned enemy extracted and the
+        // prologue dialogue played to its end completes the
+        // prologue — the story flag and achievement land and
+        // the run reaches the Done screen by play. Before this
+        // act the Done screen was reachable only by the
+        // autoplay driver's fiat after its save/reload beat.
+        if self.prologue_dialogue_done
+            && self
+                .enemies
+                .iter()
+                .all(|e| e.state == EnemyState::Extracted)
+        {
+            self.state.complete_prologue();
+            self.screen = Screen::Done;
         }
     }
 
     pub fn advance_dialogue(&mut self) -> bool {
-        let (done, voice) = match &mut self.dialogue {
+        let (done, voice, group) = match &mut self.dialogue {
             Some(d) => {
                 let done = d.advance();
-                (done, d.pending_voice.take())
+                (done, d.pending_voice.take(), d.group_index)
             }
             None => return true,
         };
@@ -613,6 +665,9 @@ impl Game {
             self.cues.push(Cue::Voice(name));
         }
         if done {
+            if group == PROLOGUE_DIALOGUE_GROUP {
+                self.prologue_dialogue_done = true;
+            }
             self.dialogue = None;
             self.screen = Screen::Stage;
         }

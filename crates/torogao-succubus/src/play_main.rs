@@ -626,18 +626,47 @@ impl App {
                 let hint = self.audio.hint();
                 let hw = text.width(24.0, hint);
                 text.draw(fb, (W as i32 - hw) / 2, 430, 24.0, rgb(170, 160, 200), hint);
+                // Act 2: the presented build states its own
+                // goal and controls — a player (or a Seahawk
+                // operator) can read how the prologue is
+                // cleared from the title screen alone.
+                let goal = "Extract every enemy to clear the prologue — the Elite threshold opens its dialogue";
+                let gw = text.width(24.0, goal);
+                text.draw(fb, (W as i32 - gw) / 2, 470, 24.0, rgb(170, 160, 200), goal);
+                let keys =
+                    "Arrows/WASD move · Space jump · J attack · E extract · Enter start/advance";
+                let kw = text.width(24.0, keys);
+                text.draw(fb, (W as i32 - kw) / 2, 505, 24.0, rgb(170, 160, 200), keys);
             }
             Screen::Done => {
                 let g = &self.game;
                 fb.clear(rgb(16, 32, 24));
-                let t = "PLAYTHROUGH COMPLETE";
+                // Act 2: the Done screen says how the run
+                // ended. An interactive prologue clear (the
+                // Act 2 ending trigger) reads as the story
+                // ending it is; the autoplay route — Done by
+                // fiat after its save/reload beat, prologue
+                // flag unset — keeps its exact prior wording.
+                let t = if g.state.prologue_cleared {
+                    "PROLOGUE CLEAR"
+                } else {
+                    "PLAYTHROUGH COMPLETE"
+                };
                 let tw = text.width(52.0, t);
                 text.draw(fb, (W as i32 - tw) / 2, 240, 52.0, rgb(190, 255, 210), t);
-                let s = format!(
-                    "extracts {} · achievements {} · save/reload verified",
-                    g.state.total_extracts,
-                    g.state.achievements.len()
-                );
+                let s = if g.state.prologue_cleared {
+                    format!(
+                        "extracts {} · achievements {} · prologue cleared",
+                        g.state.total_extracts,
+                        g.state.achievements.len()
+                    )
+                } else {
+                    format!(
+                        "extracts {} · achievements {} · save/reload verified",
+                        g.state.total_extracts,
+                        g.state.achievements.len()
+                    )
+                };
                 let sw = text.width(28.0, &s);
                 text.draw(fb, (W as i32 - sw) / 2, 340, 28.0, rgb(220, 255, 230), &s);
             }
@@ -922,9 +951,25 @@ impl ApplicationHandler for App {
                     }
                 }
                 self.autoplay = Some(auto);
-            } else if self.game.screen == Screen::Stage {
-                let input = self.keys;
-                self.game.step(input);
+            } else {
+                // Act 2 (2026-12-24): service the sim's
+                // dialogue request exactly as autoplay does —
+                // the prologue dialogue now opens in interactive
+                // play (seat texts when loaded, estate fallback
+                // texts otherwise, the same closure autoplay is
+                // handed). Before this act nothing in the
+                // interactive path ever opened a dialogue.
+                if let Some(g) = self.game.dialogue_request.take() {
+                    let texts = match self.seat.as_ref().and_then(|s| s.groups.get(g).cloned()) {
+                        Some(t) => t,
+                        None => fallback_texts(g),
+                    };
+                    self.game.open_dialogue(g, texts);
+                }
+                if self.game.screen == Screen::Stage {
+                    let input = self.keys;
+                    self.game.step(input);
+                }
             }
             self.audio.drain(&mut self.game.cues);
             if let Some(w) = &self.window {
