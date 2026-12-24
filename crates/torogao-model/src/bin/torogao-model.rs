@@ -210,7 +210,12 @@ fn write_export(
             }
         }
         "obj" => write_obj(&refs).into_bytes(),
-        "glb" => write_glb(&refs, &unit),
+        "glb" => write_glb(
+            &refs,
+            &unit,
+            session.document().images(),
+            session.document().samplers(),
+        ),
         "3mf" => write_3mf(&refs, &unit),
         "step" | "stp" => write_step(&refs, &unit).into_bytes(),
         other => {
@@ -401,7 +406,7 @@ fn spec_topic(name: &str) -> Option<String> {
             "SOURCES\n  box(sx, sy, sz, at=, z0=)  cyl(r, h, segs=32, axis=\"z\", at=, z0=)\n  cone(r0, r1, h, segs=32)  sphere(r, segs=32, rings=)  icosphere(r, subdiv=1)\n  torus(R, r, segs=32, rings=)  pipe(ro, ri, h, segs=32)\n  revolve([(r, z), ...], segs=32)  extrude2d([(x, y), ...], z0, z1, holes=)\n  loft([(z, [(x, y), ...]), ...], segs=24, exact=false)\n  tube(path, r=0.08, segs=16)  arc_tube(center=, rx=, rz=, start=-90, end=90, r=0.08, segs=32)\n  sweep(profile, path, scale_end=1, twist=0, closed=false)  load(\"path.obj|.stl|.glb\")\n  at= takes a point (the primitive's centre lands there) or a list of points\n  (one merged copy per point, 512 max); z0= places the base at z0 first.\n"
         }
         "ops" => {
-            "PIPE STAGES (mesh | stage)\n  move(x, y, z)  rot(rx, ry, rz)  scale(sx, sy, sz) or scale(s)  mirror(\"x\"|\"y\"|\"z\")\n  align(\"x\"|\"y\"|\"z\", \"min\"|\"center\"|\"max\", val)  align_z0(z)  on(base, gap=0)\n  add(tool, at=)  cut(tool, at=)  intersect(tool)   (tool: a mesh, a call, or a part name;\n    at= places the tool's centre per point, one boolean per placement)\n  bevel(edges, w, segs=1)  shell(t, open_top=true)  subsurf(levels=1)\n  extrude(faces, d)  inset(faces, amt, depth=0)\n  mat(name, color=(r,g,b[,a]), metallic=0, roughness=0.5, emissive=(r,g,b),\n    emissive_strength=1, double_sided=false, faces=)   color(r, g, b[, a])\n  array(n, step=(x,y,z)) / pattern_linear   radial(n, r=, axis=\"z\") / pattern_radial\n  tag(\"name\")  section(z) as a stage\n"
+            "PIPE STAGES (mesh | stage)\n  move(x, y, z)  rot(rx, ry, rz)  scale(sx, sy, sz) or scale(s)  mirror(\"x\"|\"y\"|\"z\")\n  align(\"x\"|\"y\"|\"z\", \"min\"|\"center\"|\"max\", val)  align_z0(z)  on(base, gap=0)\n  add(tool, at=)  cut(tool, at=)  intersect(tool)   (tool: a mesh, a call, or a part name;\n    at= places the tool's centre per point, one boolean per placement)\n  bevel(edges, w, segs=1)  shell(t, open_top=true)  subsurf(levels=1)\n  extrude(faces, d)  inset(faces, amt, depth=0)\n  mat(name, color=(r,g,b[,a]), metallic=0, roughness=0.5, emissive=(r,g,b),\n    emissive_strength=1, double_sided=false, faces=,\n    map=, mr_map=, normal_map=, emissive_map=, occlusion_map=)   color(r, g, b[, a])\n    (the *_map kwargs name an image bound by image(); unknown names refuse)\n  array(n, step=(x,y,z)) / pattern_linear   radial(n, r=, axis=\"z\") / pattern_radial\n  tag(\"name\")  section(z) as a stage\n  uv_project(\"planar\", axis=\"z\") / uv_project(\"box\") / uv_project(\"cylindrical\", axis=\"z\")\n    assigns UVs from positions, normalised over the bbox; faces= scopes it to a\n    face selector (unselected faces keep their UVs; a UV-less mesh is created)\n  uv_transform(scale=(su,sv)|s, offset=(ou,ov), rotate=deg, flip=\"u\"|\"v\"|\"uv\", faces=)\n    in UV space (flip, then rotate about (0.5,0.5), then scale, then offset);\n    refuses on a mesh with no UVs\n  UV CARRY/CLEAR: move/rot/scale/mirror/align/array/radial/merge/tag/mat/color\n    carry UVs unchanged; extrude/inset keep them by exact provenance;\n    bevel/shell/subsurf/booleans/section CLEAR the set, reported as a\n    uv-cleared line in the eval observations (never silent).\n"
         }
         "selectors" => {
             "SELECTORS (strings, or bare identifiers in selector position)\n  edges (bevel): vertical horizontal top_rim bottom_rim outer_rim boundary\n    sharp sharp:<deg> all\n  faces (extrude, inset, mat faces=): top bottom front back left right sides\n    all tagged:<name>\n"
@@ -413,10 +418,10 @@ fn spec_topic(name: &str) -> Option<String> {
             "UNITS  units(\"m\"|\"cm\"|\"mm\"|\"um\"|\"in\"|\"ft\") or --unit; default m.\n  Geometry lives in scene units; GLB export scales to meters, 3MF/STEP\n  declare the unit, STL/OBJ are raw scene units. GLB import scales back.\n"
         }
         "formats" => {
-            "FORMATS  export: stl (binary), obj, glb, 3mf, step (faceted AP214).\n  import via load(): obj, stl, glb (32 MB / 200k-face budgets in import).\n  render: software PNG, views quad front back right left top iso.\n"
+            "FORMATS  export: stl (binary), obj, glb, 3mf, step (faceted AP214).\n  import via load(): obj, stl, glb (32 MB / 200k-face budgets in import).\n  render: software PNG, views quad front back right left top iso.\n  TEXTURES  image(\"name\", \"path.png\") binds a PNG/JPEG file (magic-byte\n  validated; anything else refuses) into the document image table;\n  mat() *_map kwargs name a bound image. GLB import reads images\n  (BIN-embedded only; external uri refuses), textures and samplers\n  and attaches textureInfo to materials; GLB export embeds the\n  images and writes images/samplers/textures + textureInfo.\n  texCoord sets other than 0 and KHR_texture_transform refuse by\n  name at import (fail-closed). OBJ carries vt both ways.\n"
         }
         "remainder" => {
-            "NOT IN THIS SUBSET (named remainder)\n  gear, thread, text3d primitives; the compact Sculta-DSL dialect;\n  group()/scene-graph pivots; pivot()/smooth()/flat() export defaults;\n  deform / uv / unwrap / decimate / remesh / bisect topics; SVG blueprint;\n  .blend bridge; GLB textures/skin/animation; analytic-surface STEP.\n"
+            "NOT IN THIS SUBSET (named remainder)\n  gear, thread, text3d primitives; the compact Sculta-DSL dialect;\n  group()/scene-graph pivots; pivot()/smooth()/flat() export defaults;\n  deform / unwrap / decimate / remesh / bisect topics; SVG blueprint;\n  .blend bridge; GLB skin/animation; analytic-surface STEP.\n"
         }
         _ => return None,
     };
@@ -469,11 +474,20 @@ PIPE STAGES (mesh | stage | ...)
   bevel(edges, w, segs=1)  shell(t, open_top=true)  subsurf(levels=1)
   extrude(faces, d)  inset(faces, amt, depth=0)
   mat(name, color=(r,g,b[,a]), metallic=0, roughness=0.5, emissive=,
-    emissive_strength=1, double_sided=false, faces=)
+    emissive_strength=1, double_sided=false, faces=,
+    map=, mr_map=, normal_map=, emissive_map=, occlusion_map=)
   color(r, g, b[, a])   (colours are display sRGB, stored linear)
   array(n, step=(x,y,z)) / pattern_linear
   radial(n, r=, axis=\"z\") / pattern_radial
   tag(\"name\")  section(z)
+  uv_project(\"planar\"|\"box\"|\"cylindrical\", axis=, faces=)
+  uv_transform(scale=, offset=, rotate=, flip=, faces=)
+    UVs are per-vertex, parallel to verts. uv_project assigns them
+    from positions (bbox-normalised); uv_transform works in UV
+    space and refuses on a UV-less mesh. Carry/clear per op:
+    transforms/merge/tag/mat/color carry; extrude/inset keep by
+    provenance; bevel/shell/subsurf/booleans/section clear, and
+    the clear is reported in the eval observations.
 
 SELECTORS — strings, or bare identifiers in selector position
   edges: vertical horizontal top_rim bottom_rim outer_rim boundary
@@ -504,6 +518,11 @@ STATE AND FORMATS
   roll back with transactions. Default export target is the last
   bound part; --scene exports all. Export: stl obj glb 3mf step.
   Render: software PNG (quad front back right left top iso).
+  image(\"name\", \"path.png\") binds a validated PNG/JPEG into the
+  document image table; mat() *_map kwargs name bound images.
+  GLB carries TEXCOORD_0, images, samplers and PBR textureInfo
+  both ways (BIN-embedded images only; texCoord != 0 and
+  KHR_texture_transform refuse at import). OBJ carries vt.
 
 spec --topic: primitives ops selectors math units formats remainder
 ";

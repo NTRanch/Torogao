@@ -160,7 +160,12 @@ fn write_export(
             }
         }
         "obj" => write_obj(&refs).into_bytes(),
-        "glb" => write_glb(&refs, &unit),
+        "glb" => write_glb(
+            &refs,
+            &unit,
+            session.document().images(),
+            session.document().samplers(),
+        ),
         "3mf" => write_3mf(&refs, &unit),
         "step" | "stp" => write_step(&refs, &unit).into_bytes(),
         other => {
@@ -315,7 +320,7 @@ fn spec_topic(name: &str) -> Option<String> {
             "box(sx,sy,sz) cyl(r,h,segs=32,axis=\"z\") cone(r0,r1,h) sphere(r,segs=32,rings=) icosphere(r,subdiv=1) torus(R,r,segs=32,rings=) pipe(ro,ri,h) revolve(profile,segs=32) extrude2d(poly,z0,z1,holes=) loft(sections,segs=24,exact=false) tube(path,r=0.08,segs=16) arc_tube(center=,rx=,rz=,start=-90,end=90,r=0.08,segs=32) sweep(profile,path,scale_end=1,twist=0,closed=false) load(path). All accept at= (centre point or list of points, 512 max) and z0= (base height). bezier(points,segs=24)/nurbs(points,degree=3,segs=32,weights=) return paths."
         }
         "ops" => {
-            "Stages: move rot scale mirror align align_z0 on(base,gap=0) add(tool,at=) cut(tool,at=) intersect(tool) bevel(edges,w,segs=1) shell(t,open_top=true) subsurf(levels=1) extrude(faces,d) inset(faces,amt,depth=0) mat(name,color=,metallic=,roughness=,emissive=,emissive_strength=,double_sided=,faces=) color(r,g,b[,a]) array(n,step=)/pattern_linear radial(n,r=,axis=)/pattern_radial tag(name) section(z). Tool args: mesh, call, or bare part name."
+            "Stages: move rot scale mirror align align_z0 on(base,gap=0) add(tool,at=) cut(tool,at=) intersect(tool) bevel(edges,w,segs=1) shell(t,open_top=true) subsurf(levels=1) extrude(faces,d) inset(faces,amt,depth=0) mat(name,color=,metallic=,roughness=,emissive=,emissive_strength=,double_sided=,faces=,map=,mr_map=,normal_map=,emissive_map=,occlusion_map=) color(r,g,b[,a]) array(n,step=)/pattern_linear radial(n,r=,axis=)/pattern_radial tag(name) section(z) uv_project(kind,axis=,faces=) uv_transform(scale=,offset=,rotate=,flip=,faces=). UV kinds: planar/box/cylindrical. Transforms/merge/tag/mat/color carry UVs; extrude/inset keep by provenance; bevel/shell/subsurf/booleans/section clear UVs, reported as uv-cleared observation lines. Tool args: mesh, call, or bare part name."
         }
         "selectors" => {
             "Edge selectors: vertical horizontal top_rim bottom_rim outer_rim boundary sharp sharp:<deg> all. Face selectors: top bottom front back left right sides all tagged:<name>. Strings or bare identifiers in selector position."
@@ -327,10 +332,10 @@ fn spec_topic(name: &str) -> Option<String> {
             "units(\"m\"|\"cm\"|\"mm\"|\"um\"|\"in\"|\"ft\"), default m. GLB scales to meters; 3MF/STEP declare; STL/OBJ raw."
         }
         "formats" => {
-            "Export stl obj glb 3mf step; import via load(): obj stl glb. Render: software PNG quad/front/back/right/left/top/iso (CLI)."
+            "Export stl obj glb 3mf step; import via load(): obj stl glb. Textures: image(name, path) binds a magic-validated PNG/JPEG into the document image table; mat() *_map kwargs name bound images. GLB carries TEXCOORD_0, BIN-embedded images, samplers and PBR textureInfo both ways; external-uri images, texCoord != 0 and KHR_texture_transform refuse at import. OBJ carries vt both ways. Render: software PNG quad/front/back/right/left/top/iso (CLI)."
         }
         "remainder" => {
-            "Not in subset: gear/thread/text3d, compact dialect, group()/pivot()/smooth()/flat(), deform/uv/decimate/remesh topics, SVG blueprint, .blend bridge, GLB textures/skin/animation, analytic STEP."
+            "Not in subset: gear/thread/text3d, compact dialect, group()/pivot()/smooth()/flat(), deform/unwrap/decimate/remesh topics, SVG blueprint, .blend bridge, GLB skin/animation, analytic STEP."
         }
         _ => return None,
     };
