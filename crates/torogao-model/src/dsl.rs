@@ -1169,8 +1169,7 @@ impl Session {
             // targets something that exists.
             for name in ctx.doc.part_names() {
                 if let Some(mesh) = ctx.doc.part(name)
-                    && let Err(e) =
-                        check_skin_binding(name, mesh.as_ref(), ctx.doc.skeletons())
+                    && let Err(e) = check_skin_binding(name, mesh.as_ref(), ctx.doc.skeletons())
                 {
                     return Err(rt(ctx.line, format!("invariant gate refused: {e}")));
                 }
@@ -1256,11 +1255,7 @@ impl Session {
                 if !doc.skeletons().is_empty() {
                     let mut census = format!("skeletons={}", doc.skeletons().len());
                     for skel in doc.skeletons() {
-                        census.push_str(&format!(
-                            " [{}: joints={}]",
-                            skel.name,
-                            skel.joints.len()
-                        ));
+                        census.push_str(&format!(" [{}: joints={}]", skel.name, skel.joints.len()));
                     }
                     lines.push(census);
                 }
@@ -2284,9 +2279,9 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
                 ));
             };
             if entries.is_empty() {
-                return Err(ctx.err(
-                    "skeleton() refused: a skeleton needs at least one joint".to_string(),
-                ));
+                return Err(
+                    ctx.err("skeleton() refused: a skeleton needs at least one joint".to_string())
+                );
             }
             let mut joints: Vec<Joint> = Vec::with_capacity(entries.len());
             for entry in entries {
@@ -2327,9 +2322,7 @@ fn call_builtin(ctx: &mut Ctx, name: &str, args: &Args) -> Result<Value, EvalErr
                 )));
             };
             let Some(mesh) = ctx.doc.part(&part_name) else {
-                return Err(ctx.err(format!(
-                    "skin() refused: no part named '{part_name}'"
-                )));
+                return Err(ctx.err(format!("skin() refused: no part named '{part_name}'")));
             };
             let bound = ops::bind_skin(&mesh, skel_idx);
             ctx.doc.insert_part(&part_name, Arc::new(bound));
@@ -2743,7 +2736,9 @@ fn parse_joint(ctx: &Ctx, entry: &Value, earlier: &[Joint]) -> Result<Joint, Eva
         ));
     };
     // Record form: every element is a (key, value) pair.
-    let is_record = items.iter().all(|it| matches!(it, Value::List(pair) if pair.len() == 2 && matches!(pair[0], Value::Str(_))));
+    let is_record = items.iter().all(
+        |it| matches!(it, Value::List(pair) if pair.len() == 2 && matches!(pair[0], Value::Str(_))),
+    );
     if is_record {
         let mut name: Option<String> = None;
         let mut parent: Option<Value> = None;
@@ -2752,7 +2747,9 @@ fn parse_joint(ctx: &Ctx, entry: &Value, earlier: &[Joint]) -> Result<Joint, Eva
         let mut s: Option<[f64; 3]> = None;
         let mut ibm: Option<[f64; 16]> = None;
         for pair in items {
-            let Value::List(pair) = pair else { unreachable!() };
+            let Value::List(pair) = pair else {
+                unreachable!()
+            };
             let key = as_str(ctx, &pair[0], "skeleton() joint record key")?;
             match key {
                 "name" => {
@@ -2784,7 +2781,8 @@ fn parse_joint(ctx: &Ctx, entry: &Value, earlier: &[Joint]) -> Result<Joint, Eva
                 }
             }
         }
-        let name = name.ok_or_else(|| ctx.err("skeleton() joint record has no 'name'".to_string()))?;
+        let name =
+            name.ok_or_else(|| ctx.err("skeleton() joint record has no 'name'".to_string()))?;
         let parent = match &parent {
             Some(v) => parent_index(ctx, v)?,
             None => None,
@@ -2874,7 +2872,7 @@ fn parse_channel(ctx: &Ctx, entry: &Value) -> Result<Channel, EvalError> {
         }
     };
     let path_s = as_str(ctx, &items[1], "animate() channel path")?;
-    let path = AnimPath::from_str(path_s).ok_or_else(|| {
+    let path = AnimPath::parse(path_s).ok_or_else(|| {
         ctx.err(format!(
             "animate() channel path must be \"translation\", \"rotation\", \"scale\" or \"weights\", got \"{path_s}\""
         ))
@@ -2919,9 +2917,8 @@ fn parse_channel(ctx: &Ctx, entry: &Value) -> Result<Channel, EvalError> {
             let mut count = 0usize;
             for v in value_items {
                 let Value::List(row) = v else {
-                    return Err(ctx.err(
-                        "animate() weights values are per-key lists of weights".to_string(),
-                    ));
+                    return Err(ctx
+                        .err("animate() weights values are per-key lists of weights".to_string()));
                 };
                 if count == 0 {
                     count = row.len();
@@ -3736,7 +3733,11 @@ fn apply_stage(
             ops::uv_project(&mesh, projection, selected.as_ref(), set).map_err(|e| ctx.op_err(e))?
         }
         "uv_transform" => {
-            args.check_kw(ctx, name, &["scale", "offset", "rotate", "flip", "faces", "set"])?;
+            args.check_kw(
+                ctx,
+                name,
+                &["scale", "offset", "rotate", "flip", "faces", "set"],
+            )?;
             let (mut su, mut sv) = (1.0, 1.0);
             if let Some(v) = args.kw.get("scale") {
                 match v {
@@ -3962,9 +3963,7 @@ fn uv_set_kwarg(ctx: &Ctx, args: &Args) -> Result<usize, EvalError> {
             } else if n == 1.0 {
                 Ok(1)
             } else {
-                Err(ctx.err(format!(
-                    "uv stage refused: set must be 0 or 1, got {n}"
-                )))
+                Err(ctx.err(format!("uv stage refused: set must be 0 or 1, got {n}")))
             }
         }
     }

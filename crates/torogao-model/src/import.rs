@@ -768,9 +768,7 @@ impl GlbData<'_> {
     fn joints_attr(&self, idx: usize) -> Result<Vec<[u16; 4]>, OpError> {
         let acc = self.accessor(idx)?;
         if acc.get("type").and_then(Value::as_str) != Some("VEC4") {
-            return Err(refused(
-                "GLB import refused: JOINTS_0 accessor is not VEC4",
-            ));
+            return Err(refused("GLB import refused: JOINTS_0 accessor is not VEC4"));
         }
         let comp = acc
             .get("componentType")
@@ -855,13 +853,10 @@ impl GlbData<'_> {
                     (f32::from(e[3] as i8) / 127.0).max(-1.0),
                 ],
                 5122 => {
-                    let s = |b: &[u8]| (f32::from(i16::from_le_bytes([b[0], b[1]])) / 32767.0).max(-1.0);
-                    [
-                        s(&e[0..2]),
-                        s(&e[2..4]),
-                        s(&e[4..6]),
-                        s(&e[6..8]),
-                    ]
+                    let s = |b: &[u8]| {
+                        (f32::from(i16::from_le_bytes([b[0], b[1]])) / 32767.0).max(-1.0)
+                    };
+                    [s(&e[0..2]), s(&e[2..4]), s(&e[4..6]), s(&e[6..8])]
                 }
                 _ => {
                     return Err(refused(format!(
@@ -920,7 +915,8 @@ impl GlbData<'_> {
     }
 
     /// The raw bytes a bufferView covers (buffer 0 only).
-    fn buffer_view_bytes(&self, view_idx: usize) -> Result<&[u8], OpError> {        let view = self
+    fn buffer_view_bytes(&self, view_idx: usize) -> Result<&[u8], OpError> {
+        let view = self
             .root
             .get("bufferViews")
             .and_then(Value::as_array)
@@ -1034,11 +1030,19 @@ struct SkinTables {
     joint_of_node: BTreeMap<usize, (usize, usize)>,
 }
 
+/// A node's local TRS (translation, rotation xyzw, scale),
+/// as stored (glTF space).
+type NodeTrs = ([f64; 3], [f64; 4], [f64; 3]);
+
+/// One primitive's decoded skin attributes: per-vertex
+/// joint indices and weights, parallel to POSITION.
+type SkinAttrs = (Vec<[u16; 4]>, Vec<[f32; 4]>);
+
 /// A node's local TRS as stored (glTF space), refusing a
 /// `matrix` node by name: a matrix cannot be decomposed
 /// back into TRS reliably, and joint data must round-trip
 /// as TRS.
-fn node_trs(node: &Value, what: &str) -> Result<([f64; 3], [f64; 4], [f64; 3]), OpError> {
+fn node_trs(node: &Value, what: &str) -> Result<NodeTrs, OpError> {
     if node.get("matrix").is_some() {
         return Err(refused(format!(
             "GLB import refused: {what} uses a matrix transform (joint nodes must carry translation/rotation/scale)"
@@ -1102,7 +1106,9 @@ fn glb_skins(data: &GlbData<'_>, nodes: &[Value]) -> Result<SkinTables, OpError>
             .iter()
             .map(|v| {
                 v.as_u64().map(|n| n as usize).ok_or_else(|| {
-                    refused(format!("GLB import refused: skin {si} has a non-index joint"))
+                    refused(format!(
+                        "GLB import refused: skin {si} has a non-index joint"
+                    ))
                 })
             })
             .collect::<Result<_, _>>()?;
@@ -1222,8 +1228,7 @@ fn glb_animations(
     let Some(anims) = data.root.get("animations").and_then(Value::as_array) else {
         return Ok(Vec::new());
     };
-    let part_by_name: BTreeMap<&str, &Mesh> =
-        parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
+    let part_by_name: BTreeMap<&str, &Mesh> = parts.iter().map(|(n, m)| (n.as_str(), m)).collect();
     let mut out: Vec<Animation> = Vec::with_capacity(anims.len());
     for (ai, anim) in anims.iter().enumerate() {
         let name = anim
@@ -1243,14 +1248,11 @@ fn glb_animations(
             .cloned()
             .unwrap_or_default();
         for (ci, chan) in chan_arr.iter().enumerate() {
-            let sampler_idx = chan
-                .get("sampler")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| {
-                    refused(format!(
-                        "GLB import refused: animation '{name}' channel {ci} has no sampler"
-                    ))
-                })? as usize;
+            let sampler_idx = chan.get("sampler").and_then(Value::as_u64).ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: animation '{name}' channel {ci} has no sampler"
+                ))
+            })? as usize;
             let sampler = samplers.get(sampler_idx).ok_or_else(|| {
                 refused(format!(
                     "GLB import refused: animation '{name}' channel {ci} references missing sampler {sampler_idx}"
@@ -1269,11 +1271,8 @@ fn glb_animations(
                         "GLB import refused: animation '{name}' channel {ci} target has no node"
                     ))
                 })? as usize;
-            let path_str = target_obj
-                .get("path")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let path = AnimPath::from_str(path_str).ok_or_else(|| {
+            let path_str = target_obj.get("path").and_then(Value::as_str).unwrap_or("");
+            let path = AnimPath::parse(path_str).ok_or_else(|| {
                 refused(format!(
                     "GLB import refused: animation '{name}' channel {ci} has unknown path {path_str:?}"
                 ))
@@ -1286,10 +1285,7 @@ fn glb_animations(
                     )));
                 }
                 let skel = &skeletons[skin_i];
-                AnimTarget::Joint(
-                    skel.name.clone(),
-                    skel.joints[joint_i].name.clone(),
-                )
+                AnimTarget::Joint(skel.name.clone(), skel.joints[joint_i].name.clone())
             } else if let Some(part_name) = node_parts.get(&node_idx) {
                 if path == AnimPath::Weights {
                     AnimTarget::MorphWeights(part_name.clone())
@@ -1323,17 +1319,15 @@ fn glb_animations(
                     "GLB import refused: animation '{name}' sampler {sampler_idx} input is not SCALAR"
                 )));
             }
-            let interpolation = match sampler
+            let interp_name = sampler
                 .get("interpolation")
                 .and_then(Value::as_str)
-                .unwrap_or("LINEAR")
-            {
-                s => Interpolation::from_str(s).ok_or_else(|| {
-                    refused(format!(
-                        "GLB import refused: animation '{name}' sampler {sampler_idx} has unknown interpolation {s:?}"
-                    ))
-                })?,
-            };
+                .unwrap_or("LINEAR");
+            let interpolation = Interpolation::parse(interp_name).ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: animation '{name}' sampler {sampler_idx} has unknown interpolation {interp_name:?}"
+                ))
+            })?;
             let (flat, vcomp) = data.floats(output, "animation value")?;
             let factor = interpolation.factor();
             let keys = times.len();
@@ -1909,7 +1903,7 @@ fn glb_mesh(
         // against the skeleton's joint count and the weight
         // discipline; dropped by name (one note per mesh)
         // when the node carries no skin.
-        let skin_attrs: Option<(Vec<[u16; 4]>, Vec<[f32; 4]>)> = match skin {
+        let skin_attrs: Option<SkinAttrs> = match skin {
             Some((_, joint_count)) => {
                 let j_idx = prim
                     .get("attributes")
@@ -2056,10 +2050,7 @@ fn glb_mesh(
                         None => vec![[0.0; 3]; target_count],
                     })
                 };
-                let skin_row = match &skin_attrs {
-                    Some((js, ws)) => Some((js[ix], ws[ix])),
-                    None => None,
-                };
+                let skin_row = skin_attrs.as_ref().map(|(js, ws)| (js[ix], ws[ix]));
                 verts[k] = welder.push(zup, uv, uv1, corner_deltas.as_deref(), skin_row);
             }
             let mut face = Face::new(verts);
@@ -2397,7 +2388,13 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
     }
     // Animations resolve against the walk's results (which
     // nodes became parts, which are joints).
-    let animations = glb_animations(&walk.data, &skins, &skins.skeletons, &walk.node_parts, &walk.parts)?;
+    let animations = glb_animations(
+        &walk.data,
+        &skins,
+        &skins.skeletons,
+        &walk.node_parts,
+        &walk.parts,
+    )?;
     let GlbWalk { parts, notes, .. } = walk;
     Ok(ImportedScene {
         parts,

@@ -119,7 +119,7 @@ impl AnimPath {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<AnimPath> {
+    pub fn parse(s: &str) -> Option<AnimPath> {
         match s {
             "translation" => Some(AnimPath::Translation),
             "rotation" => Some(AnimPath::Rotation),
@@ -177,7 +177,7 @@ impl Interpolation {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Interpolation> {
+    pub fn parse(s: &str) -> Option<Interpolation> {
         match s {
             "STEP" => Some(Interpolation::Step),
             "LINEAR" => Some(Interpolation::Linear),
@@ -348,11 +348,71 @@ pub fn check_channel_shape(channel: &Channel) -> Result<(), OpError> {
     Ok(())
 }
 
+/// The mesh-local skin data discipline, as failure lines
+/// (empty when the data is lawful): the joint and weight
+/// arrays are present together or not at all, parallel to
+/// verts; every weight is finite and non-negative; each
+/// row sums to 1 (within 1e-3) or is all zero (an unbound
+/// vertex). Shared by the invariant gate
+/// ([`crate::mesh::check_invariants`]) and GLB export
+/// validation — export checks the skin data only, never
+/// the authored-mesh geometric gate (imported game meshes
+/// lawfully carry degenerate faces and open edges).
+pub fn skin_row_failures(mesh: &Mesh) -> Vec<String> {
+    let mut failures = Vec::new();
+    match (&mesh.joints, &mesh.skin_weights) {
+        (Some(_), None) => failures.push(
+            "skin joints are present without skin weights (the two arrays are carried together)"
+                .to_string(),
+        ),
+        (None, Some(_)) => failures.push(
+            "skin weights are present without skin joints (the two arrays are carried together)"
+                .to_string(),
+        ),
+        (Some(joints), Some(skin_weights)) => {
+            if joints.len() != mesh.verts.len() {
+                failures.push(format!(
+                    "skin joints has {} entries for {} vertices (joints must parallel verts)",
+                    joints.len(),
+                    mesh.verts.len()
+                ));
+            }
+            if skin_weights.len() != mesh.verts.len() {
+                failures.push(format!(
+                    "skin weights has {} entries for {} vertices (weights must parallel verts)",
+                    skin_weights.len(),
+                    mesh.verts.len()
+                ));
+            }
+            for (i, row) in skin_weights.iter().enumerate() {
+                if !row.iter().all(|c| c.is_finite()) {
+                    failures.push(format!("skin weight row {i} has a non-finite weight"));
+                    continue;
+                }
+                if row.iter().any(|c| *c < 0.0) {
+                    failures.push(format!(
+                        "skin weight row {i} has a negative weight (skin weights are never negative)"
+                    ));
+                    continue;
+                }
+                let sum: f32 = row.iter().sum();
+                if sum != 0.0 && (sum - 1.0).abs() > 1e-3 {
+                    failures.push(format!(
+                        "skin weight row {i} sums to {sum}, not 1 (rows must be normalised, or all zero for an unbound vertex)"
+                    ));
+                }
+            }
+        }
+        (None, None) => {}
+    }
+    failures
+}
+
 /// The document-visible skin checks for one part: its skin
 /// index names a skeleton in the table, and every per-vertex
 /// joint index names a joint of that skeleton. (The
 /// mesh-local checks — lengths, weight rows — live in
-/// [`crate::mesh::check_invariants`].)
+/// [`skin_row_failures`].)
 pub fn check_skin_binding(
     part_name: &str,
     mesh: &Mesh,
@@ -607,40 +667,32 @@ pub fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-fn quat_conj(q: [f64; 4]) -> [f64; 4] {
-    [-q[0], -q[1], -q[2], q[3]]
-}
-
-/// The axis conversion as a quaternion: +90 degrees about X.
-fn axis_quat() -> [f64; 4] {
-    let s = std::f64::consts::FRAC_1_SQRT_2;
-    [s, 0.0, 0.0, s]
-}
-
 /// Convert a glTF-space TRS into crate space: the point map
-/// `(x, -z, y)` for the translation, conjugation by the axis
-/// quaternion for the rotation, and the y/z axis swap for the
-/// scale.
-pub fn trs_gltf_to_crate(
-    t: [f64; 3],
-    q: [f64; 4],
-    s: [f64; 3],
-) -> ([f64; 3], [f64; 4], [f64; 3]) {
-    let p = axis_quat();
-    let rot = quat_mul(quat_mul(p, q), quat_conj(p));
-    ([t[0], -t[2], t[1]], rot, [s[0], s[2], s[1]])
+/// `(x, -z, y)` for the translation, the y/z axis swap for
+/// the scale, and for the rotation the closed form of
+/// conjugation by the +90-degree X rotation,
+/// `(x, y, z, w) -> (x, -z, y, w)`. The closed form is a
+/// signed permutation of the components — bit-exact, so a
+/// TRS round-trips exactly (a quaternion product through
+/// FRAC_1_SQRT_2 would drift by an ulp and break export
+/// byte-stability).
+pub fn trs_gltf_to_crate(t: [f64; 3], q: [f64; 4], s: [f64; 3]) -> ([f64; 3], [f64; 4], [f64; 3]) {
+    (
+        [t[0], -t[2], t[1]],
+        [q[0], -q[2], q[1], q[3]],
+        [s[0], s[2], s[1]],
+    )
 }
 
 /// Convert a crate-space TRS back into glTF space (the exact
-/// inverse of [`trs_gltf_to_crate`]).
-pub fn trs_crate_to_gltf(
-    t: [f64; 3],
-    q: [f64; 4],
-    s: [f64; 3],
-) -> ([f64; 3], [f64; 4], [f64; 3]) {
-    let p = axis_quat();
-    let rot = quat_mul(quat_mul(quat_conj(p), q), p);
-    ([t[0], t[2], -t[1]], rot, [s[0], s[2], s[1]])
+/// inverse of [`trs_gltf_to_crate`]): rotation conjugation
+/// closed form `(x, y, z, w) -> (x, z, -y, w)`.
+pub fn trs_crate_to_gltf(t: [f64; 3], q: [f64; 4], s: [f64; 3]) -> ([f64; 3], [f64; 4], [f64; 3]) {
+    (
+        [t[0], t[2], -t[1]],
+        [q[0], q[2], -q[1], q[3]],
+        [s[0], s[2], s[1]],
+    )
 }
 
 /// A joint's bind-pose world matrix (crate space): its local

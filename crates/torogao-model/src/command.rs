@@ -92,8 +92,8 @@ pub enum Command {
     /// itself undoes cleanly.
     RestoreCheckpoint {
         tag: String,
-        before: Document,
-        after: Document,
+        before: Box<Document>,
+        after: Box<Document>,
     },
 }
 
@@ -135,16 +135,14 @@ impl Command {
                 after_samplers,
                 ..
             } => doc.replace_texture_tables(after_images.clone(), after_samplers.clone()),
-            Command::SetSkeletonTables { after, .. } => {
-                doc.replace_skeleton_tables(after.clone())
-            }
+            Command::SetSkeletonTables { after, .. } => doc.replace_skeleton_tables(after.clone()),
             Command::SetAnimations { after, .. } => doc.replace_animations(after.clone()),
             Command::Composite { children, .. } => {
                 for child in children {
                     child.execute(doc);
                 }
             }
-            Command::RestoreCheckpoint { after, .. } => *doc = after.clone(),
+            Command::RestoreCheckpoint { after, .. } => *doc = (**after).clone(),
         }
     }
 
@@ -191,7 +189,7 @@ impl Command {
                     child.undo(doc);
                 }
             }
-            Command::RestoreCheckpoint { before, .. } => *doc = before.clone(),
+            Command::RestoreCheckpoint { before, .. } => *doc = (**before).clone(),
         }
     }
 }

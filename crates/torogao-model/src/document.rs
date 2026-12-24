@@ -201,7 +201,11 @@ impl Document {
     /// same-named entry in place; a new name appends.
     /// Returns the entry's index.
     pub fn bind_animation(&mut self, animation: Animation) -> u32 {
-        if let Some(i) = self.animations.iter().position(|a| a.name == animation.name) {
+        if let Some(i) = self
+            .animations
+            .iter()
+            .position(|a| a.name == animation.name)
+        {
             self.animations[i] = animation;
             return i as u32;
         }

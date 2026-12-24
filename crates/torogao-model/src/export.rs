@@ -310,6 +310,11 @@ fn refused(msg: impl Into<String>) -> OpError {
 
 /// The document-visible GLB export validation, run before
 /// any byte is written (a refusal writes nothing):
+/// - every part's skin data is lawful (weight rows
+///   normalised or all-zero, arrays parallel to verts —
+///   the geometric invariant gate is NOT imposed here:
+///   imported game meshes lawfully carry degenerate faces
+///   and open edges);
 /// - every part's skin binding resolves against the
 ///   skeleton table and its joint indices are in range;
 /// - a skinned part carries its joint/weight arrays;
@@ -324,6 +329,13 @@ fn validate_glb_export(
     animations: &[Animation],
 ) -> Result<(), OpError> {
     for (name, mesh) in parts {
+        let skin_failures = crate::skin::skin_row_failures(mesh);
+        if !skin_failures.is_empty() {
+            return Err(refused(format!(
+                "GLB export refused: part '{name}' has unlawful skin data: {}",
+                skin_failures.join("; ")
+            )));
+        }
         check_skin_binding(name, mesh, skeletons).map_err(|e| match e {
             OpError::Refused(m) => refused(format!("GLB export refused: {m}")),
             other => other,

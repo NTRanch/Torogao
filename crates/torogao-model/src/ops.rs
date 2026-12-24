@@ -148,9 +148,9 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
     // DSL stage layer reports the clear.
     let skin0 = meshes[0].skin;
     let carry_skin = skin0.is_some()
-        && meshes.iter().all(|m| {
-            m.skin == skin0 && m.joints.is_some() && m.skin_weights.is_some()
-        });
+        && meshes
+            .iter()
+            .all(|m| m.skin == skin0 && m.joints.is_some() && m.skin_weights.is_some());
     // Morph rule: the merged mesh carries targets exactly
     // when EVERY input carries the same target name sequence
     // (deltas concatenate per input, parallel to the
@@ -182,8 +182,7 @@ pub fn merge(meshes: &[Mesh]) -> Result<Mesh, OpError> {
     let mut uvs: Option<Vec<[f32; 2]>> = if carry_uvs { Some(Vec::new()) } else { None };
     let mut uvs1: Option<Vec<[f32; 2]>> = if carry_uvs1 { Some(Vec::new()) } else { None };
     let mut joints: Option<Vec<[u16; 4]>> = if carry_skin { Some(Vec::new()) } else { None };
-    let mut skin_weights: Option<Vec<[f32; 4]>> =
-        if carry_skin { Some(Vec::new()) } else { None };
+    let mut skin_weights: Option<Vec<[f32; 4]>> = if carry_skin { Some(Vec::new()) } else { None };
     let mut faces: Vec<Face> = Vec::new();
     let mut materials: Vec<crate::material::Material> = Vec::new();
     for m in meshes {

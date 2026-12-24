@@ -551,52 +551,8 @@ pub fn check_invariants(mesh: &Mesh) -> InvariantReport {
     // Skin arrays: joints and weights are present together
     // or not at all, parallel to verts; every weight is
     // finite and non-negative, and each row sums to 1
-    /// (within 1e-3) or is all zero (an unbound vertex).
-    match (&mesh.joints, &mesh.skin_weights) {
-        (Some(_), None) => failures.push(
-            "skin joints are present without skin weights (the two arrays are carried together)"
-                .to_string(),
-        ),
-        (None, Some(_)) => failures.push(
-            "skin weights are present without skin joints (the two arrays are carried together)"
-                .to_string(),
-        ),
-        (Some(joints), Some(skin_weights)) => {
-            if joints.len() != mesh.verts.len() {
-                failures.push(format!(
-                    "skin joints has {} entries for {} vertices (joints must parallel verts)",
-                    joints.len(),
-                    mesh.verts.len()
-                ));
-            }
-            if skin_weights.len() != mesh.verts.len() {
-                failures.push(format!(
-                    "skin weights has {} entries for {} vertices (weights must parallel verts)",
-                    skin_weights.len(),
-                    mesh.verts.len()
-                ));
-            }
-            for (i, row) in skin_weights.iter().enumerate() {
-                if !row.iter().all(|c| c.is_finite()) {
-                    failures.push(format!("skin weight row {i} has a non-finite weight"));
-                    continue;
-                }
-                if row.iter().any(|c| *c < 0.0) {
-                    failures.push(format!(
-                        "skin weight row {i} has a negative weight (skin weights are never negative)"
-                    ));
-                    continue;
-                }
-                let sum: f32 = row.iter().sum();
-                if sum != 0.0 && (sum - 1.0).abs() > 1e-3 {
-                    failures.push(format!(
-                        "skin weight row {i} sums to {sum}, not 1 (rows must be normalised, or all zero for an unbound vertex)"
-                    ));
-                }
-            }
-        }
-        (None, None) => {}
-    }
+    // (within 1e-3) or is all zero (an unbound vertex).
+    failures.extend(crate::skin::skin_row_failures(mesh));
     if !mesh.weights.is_empty() && mesh.weights.len() != mesh.targets.len() {
         failures.push(format!(
             "morph weights has {} entries for {} targets (weights must parallel targets, or be empty for all-zero)",
