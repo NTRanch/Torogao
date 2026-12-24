@@ -564,6 +564,39 @@ pub fn write_glb(
                 attributes.insert("TEXCOORD_0".to_string(), json!(tex_acc));
             }
             let mut prim = Map::new();
+            // Morph targets: one POSITION-delta accessor per
+            // target, over this primitive's non-indexed
+            // corners in the same order as POSITION. Deltas
+            // are directions: converted Z-up -> Y-up and
+            // scaled to metres like positions (no translation).
+            if !mesh.targets.is_empty() {
+                let mut target_objs: Vec<Value> = Vec::with_capacity(mesh.targets.len());
+                for target in &mesh.targets {
+                    let mut deltas: Vec<f32> = Vec::with_capacity(ncorner * 3);
+                    for &fi in face_list {
+                        let f = &mesh.faces[fi];
+                        for vi in f.verts {
+                            let d = target.pos_deltas[vi as usize];
+                            deltas.push((f64::from(d[0]) * scale) as f32);
+                            deltas.push((f64::from(d[2]) * scale) as f32);
+                            deltas.push((-f64::from(d[1]) * scale) as f32);
+                        }
+                    }
+                    let (doff, dlen) = push_view(&mut bin, &f32_bytes(&deltas));
+                    let d_view = buffer_views.len();
+                    buffer_views.push(json!({
+                        "buffer": 0, "byteOffset": doff, "byteLength": dlen,
+                        "target": 34962
+                    }));
+                    let d_acc = accessors.len();
+                    accessors.push(json!({
+                        "bufferView": d_view, "componentType": 5126,
+                        "count": ncorner, "type": "VEC3"
+                    }));
+                    target_objs.push(json!({ "POSITION": d_acc }));
+                }
+                prim.insert("targets".to_string(), Value::Array(target_objs));
+            }
             prim.insert("attributes".to_string(), Value::Object(attributes));
             prim.insert("indices".to_string(), json!(idx_acc));
             prim.insert("mode".to_string(), json!(4));
@@ -574,7 +607,27 @@ pub fn write_glb(
         }
 
         let mesh_idx = meshes.len();
-        meshes.push(json!({ "name": name, "primitives": primitives }));
+        let mut mesh_obj = Map::new();
+        mesh_obj.insert("name".to_string(), json!(name));
+        mesh_obj.insert("primitives".to_string(), Value::Array(primitives));
+        if !mesh.targets.is_empty() {
+            // Default weights are written only when some
+            // weight is non-zero (an all-zero weights array
+            // and an absent one mean the same thing, and the
+            // absent form keeps the round trip byte-stable).
+            if mesh.weights.iter().any(|w| *w != 0.0) {
+                let ws: Vec<f64> = mesh
+                    .targets
+                    .iter()
+                    .enumerate()
+                    .map(|(i, _)| f64::from(mesh.weights.get(i).copied().unwrap_or(0.0)))
+                    .collect();
+                mesh_obj.insert("weights".to_string(), json!(ws));
+            }
+            let names: Vec<&str> = mesh.targets.iter().map(|t| t.name.as_str()).collect();
+            mesh_obj.insert("extras".to_string(), json!({ "targetNames": names }));
+        }
+        meshes.push(Value::Object(mesh_obj));
         nodes.push(json!({ "name": name, "mesh": mesh_idx }));
     }
 

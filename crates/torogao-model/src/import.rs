@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::document::OpError;
 use crate::material::Material;
-use crate::mesh::{Face, Mesh};
+use crate::mesh::{Face, Mesh, MorphTarget};
 use crate::texture::{GlbImage, GlbSampler, TextureRef};
 
 pub const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
@@ -230,6 +230,8 @@ pub fn load_obj(text: &str) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: if saw_uv { Some(uvs) } else { None },
+        targets: Vec::new(),
+        weights: Vec::new(),
     })
 }
 
@@ -289,6 +291,8 @@ fn load_stl_binary(bytes: &[u8], count: usize) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
     })
 }
 
@@ -337,6 +341,8 @@ fn load_stl_ascii(text: &str) -> Result<Mesh, OpError> {
         faces,
         materials: Vec::new(),
         uvs: None,
+        targets: Vec::new(),
+        weights: Vec::new(),
     })
 }
 
@@ -370,6 +376,17 @@ fn mat_apply(m: &Mat4, p: [f64; 3]) -> [f64; 3] {
         m[0][0] * p[0] + m[0][1] * p[1] + m[0][2] * p[2] + m[0][3],
         m[1][0] * p[0] + m[1][1] * p[1] + m[1][2] * p[2] + m[1][3],
         m[2][0] * p[0] + m[2][1] * p[1] + m[2][2] * p[2] + m[2][3],
+    ]
+}
+
+/// Apply only the linear (rotation/scale) part of `m` to a
+/// direction vector — the transform morph deltas undergo
+/// (translations do not act on directions).
+fn mat_apply_dir(m: &Mat4, d: [f64; 3]) -> [f64; 3] {
+    [
+        m[0][0] * d[0] + m[0][1] * d[1] + m[0][2] * d[2],
+        m[1][0] * d[0] + m[1][1] * d[1] + m[1][2] * d[2],
+        m[2][0] * d[0] + m[2][1] * d[1] + m[2][2] * d[2],
     ]
 }
 
@@ -523,8 +540,12 @@ impl GlbData<'_> {
     }
 
     /// Read a `POSITION` accessor: `f32` VEC3 triples.
+    /// A sparse accessor is honoured: the base is the dense
+    /// accessor when it has a bufferView, otherwise zeros,
+    /// with the sparse (index, value) overrides applied —
+    /// morph target POSITION accessors are commonly sparse.
     fn positions(&self, idx: usize) -> Result<Vec<[f32; 3]>, OpError> {
-        let acc = self.accessor(idx)?;
+        let acc = self.accessor(idx)?.clone();
         if acc.get("componentType").and_then(Value::as_u64) != Some(5126)
             || acc.get("type").and_then(Value::as_str) != Some("VEC3")
         {
@@ -533,16 +554,108 @@ impl GlbData<'_> {
             ));
         }
         let count = acc.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
-        let mut out = Vec::with_capacity(count);
-        for i in 0..count {
-            let e = self.element(acc, i)?;
-            out.push([
-                f32::from_le_bytes([e[0], e[1], e[2], e[3]]),
-                f32::from_le_bytes([e[4], e[5], e[6], e[7]]),
-                f32::from_le_bytes([e[8], e[9], e[10], e[11]]),
-            ]);
+        let mut out: Vec<[f32; 3]> = Vec::with_capacity(count);
+        if acc.get("bufferView").is_some() {
+            for i in 0..count {
+                let e = self.element(&acc, i)?;
+                out.push([
+                    f32::from_le_bytes([e[0], e[1], e[2], e[3]]),
+                    f32::from_le_bytes([e[4], e[5], e[6], e[7]]),
+                    f32::from_le_bytes([e[8], e[9], e[10], e[11]]),
+                ]);
+            }
+        } else if acc.get("sparse").is_some() {
+            out.resize(count, [0.0; 3]);
+        } else {
+            return Err(refused("GLB import refused: accessor without bufferView"));
+        }
+        if let Some(sparse) = acc.get("sparse") {
+            self.apply_sparse(&acc, sparse, &mut out)?;
         }
         Ok(out)
+    }
+
+    /// Apply one accessor's `sparse` overrides to a dense
+    /// f32 VEC3 base. The sparse indices/values are
+    /// accessor-shaped sub-objects read directly from their
+    /// bufferViews.
+    fn apply_sparse(
+        &self,
+        _acc: &Value,
+        sparse: &Value,
+        out: &mut [[f32; 3]],
+    ) -> Result<(), OpError> {
+        let count = sparse.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let idx_obj = sparse
+            .get("indices")
+            .ok_or_else(|| refused("GLB import refused: sparse accessor has no indices"))?;
+        let val_obj = sparse
+            .get("values")
+            .ok_or_else(|| refused("GLB import refused: sparse accessor has no values"))?;
+        let idx_view = idx_obj
+            .get("bufferView")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| refused("GLB import refused: sparse indices have no bufferView"))?
+            as usize;
+        let idx_off = idx_obj
+            .get("byteOffset")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let idx_comp = idx_obj
+            .get("componentType")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let idx_bytes = self.buffer_view_bytes(idx_view)?;
+        let val_view = val_obj
+            .get("bufferView")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| refused("GLB import refused: sparse values have no bufferView"))?
+            as usize;
+        let val_off = val_obj
+            .get("byteOffset")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let val_bytes = self.buffer_view_bytes(val_view)?;
+        let idx_size = match idx_comp {
+            5121 => 1,
+            5123 => 2,
+            5125 => 4,
+            _ => {
+                return Err(refused(format!(
+                    "GLB import refused: sparse index componentType {idx_comp} is not unsigned"
+                )));
+            }
+        };
+        for i in 0..count {
+            let at = idx_off + i * idx_size;
+            let raw = idx_bytes
+                .get(at..at + idx_size)
+                .ok_or_else(|| refused("GLB import refused: sparse index read out of bounds"))?;
+            let mut padded = [0u8; 4];
+            padded[..idx_size].copy_from_slice(raw);
+            let target = match idx_comp {
+                5121 => usize::from(padded[0]),
+                5123 => usize::from(u16::from_le_bytes([padded[0], padded[1]])),
+                _ => u32::from_le_bytes(padded) as usize,
+            };
+            let vat = val_off + i * 12;
+            let vraw = val_bytes
+                .get(vat..vat + 12)
+                .ok_or_else(|| refused("GLB import refused: sparse value read out of bounds"))?;
+            let value = [
+                f32::from_le_bytes([vraw[0], vraw[1], vraw[2], vraw[3]]),
+                f32::from_le_bytes([vraw[4], vraw[5], vraw[6], vraw[7]]),
+                f32::from_le_bytes([vraw[8], vraw[9], vraw[10], vraw[11]]),
+            ];
+            let n = out.len();
+            let slot = out.get_mut(target).ok_or_else(|| {
+                refused(format!(
+                    "GLB import refused: sparse index {target} out of range ({n} elements)"
+                ))
+            })?;
+            *slot = value;
+        }
+        Ok(())
     }
 
     /// Read a `TEXCOORD_0` accessor: `f32` VEC2 pairs, or
@@ -843,38 +956,62 @@ fn glb_material(
     Ok(mat)
 }
 
-/// A welder on (position, uv): when a primitive carries
-/// TEXCOORD_0 the key includes the UV bits, so a UV seam at
-/// a shared position survives as split vertices; without
-/// TEXCOORD_0 the key is the position alone, exactly the
-/// pre-UV behaviour.
-/// Weld key for a UV-carrying primitive: position bits plus
-/// UV bits when TEXCOORD_0 is present.
-type UvKey = (WeldKey, Option<(u32, u32)>);
+/// A welder on (position, uv, morph deltas): when a
+/// primitive carries TEXCOORD_0 the key includes the UV
+/// bits, so a UV seam at a shared position survives as split
+/// vertices; without TEXCOORD_0 the key is the position
+/// alone, exactly the pre-UV behaviour. When the mesh
+/// carries morph targets the key additionally includes the
+/// corner's per-target delta bits, so two corners that share
+/// a position and UV but differ in any delta stay split —
+/// deltas are never silently merged away.
+/// Weld key: position bits, UV bits when TEXCOORD_0 is
+/// present, and the flattened delta bits when the mesh
+/// carries morph targets.
+type UvKey = (WeldKey, Option<(u32, u32)>, Vec<u32>);
 
 struct UvWelder {
     verts: Vec<[f64; 3]>,
     uvs: Vec<[f32; 2]>,
+    /// Per-target welded deltas: `tgt[t][v]` is target `t`'s
+    /// delta at welded vertex `v`.
+    tgt: Vec<Vec<[f32; 3]>>,
     index: BTreeMap<UvKey, u32>,
 }
 
 impl UvWelder {
-    fn new() -> UvWelder {
+    fn new(n_targets: usize) -> UvWelder {
         UvWelder {
             verts: Vec::new(),
             uvs: Vec::new(),
+            tgt: vec![Vec::new(); n_targets],
             index: BTreeMap::new(),
         }
     }
 
-    fn push(&mut self, p: [f64; 3], uv: Option<[f32; 2]>) -> u32 {
-        let key = (weld_key(p), uv.map(|t| (t[0].to_bits(), t[1].to_bits())));
+    fn push(&mut self, p: [f64; 3], uv: Option<[f32; 2]>, deltas: Option<&[[f32; 3]]>) -> u32 {
+        let key = (
+            weld_key(p),
+            uv.map(|t| (t[0].to_bits(), t[1].to_bits())),
+            match deltas {
+                Some(ds) => ds
+                    .iter()
+                    .flat_map(|d| [d[0].to_bits(), d[1].to_bits(), d[2].to_bits()])
+                    .collect(),
+                None => Vec::new(),
+            },
+        );
         if let Some(&i) = self.index.get(&key) {
             return i;
         }
         let i = self.verts.len() as u32;
         self.verts.push(p);
         self.uvs.push(uv.unwrap_or([0.0, 0.0]));
+        if let Some(ds) = deltas {
+            for (t, d) in ds.iter().enumerate() {
+                self.tgt[t].push(*d);
+            }
+        }
         self.index.insert(key, i);
         i
     }
@@ -887,38 +1024,194 @@ impl UvWelder {
 /// carried when present (see [`UvWelder`]); a primitive
 /// without it in a mesh whose other primitives carry it
 /// contributes UV (0, 0) corners.
+///
+/// Morph targets: each primitive's `targets` POSITION deltas
+/// are read (sparse accessors honoured), transformed as
+/// directions by the world matrix's linear part, and welded
+/// with the corners (see [`UvWelder`]). Target names come
+/// from the mesh's `extras.targetNames`; missing names are
+/// synthesised `target_N` in order. The mesh's `weights`
+/// become the default weights. A target carrying NORMAL or
+/// TANGENT deltas has those dropped BY NAME: one note per
+/// such target is appended to `notes` (only POSITION deltas
+/// are carried in v1) — never a silent drop, never a refusal
+/// of the whole import for data the mesh can carry without.
 fn glb_mesh(
     data: &GlbData<'_>,
     tables: &TextureTables,
     mesh: &Value,
     world: &Mat4,
     total_faces: &mut usize,
+    notes: &mut Vec<String>,
 ) -> Result<Mesh, OpError> {
-    let mut welder = UvWelder::new();
-    let mut any_uv = false;
-    let mut faces: Vec<Face> = Vec::new();
-    let mut materials: Vec<Material> = Vec::new();
-    let mut local_mat: BTreeMap<usize, u32> = BTreeMap::new();
-
     let primitives = mesh
         .get("primitives")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    for prim in &primitives {
-        if let Some(mode) = prim.get("mode").and_then(Value::as_u64)
-            && mode != 4
-        {
-            continue; // not triangles
+    // Included primitives (triangles with POSITION), in order.
+    let included: Vec<&Value> = primitives
+        .iter()
+        .filter(|prim| {
+            prim.get("mode")
+                .and_then(Value::as_u64)
+                .is_none_or(|mode| mode == 4)
+                && prim
+                    .get("attributes")
+                    .and_then(|a| a.get("POSITION"))
+                    .and_then(Value::as_u64)
+                    .is_some()
+        })
+        .collect();
+
+    // ---- morph target preparation (per included primitive) --
+    // prim_targets[i] is Some(per-target deltas, per source
+    // vertex, already Z-up) when primitive i carries targets.
+    let mut target_count = 0usize;
+    let mut prim_targets: Vec<Option<Vec<Vec<[f32; 3]>>>> = Vec::with_capacity(included.len());
+    // Extra (non-POSITION) delta kinds seen per target index.
+    let mut dropped_kinds: Vec<Vec<&str>> = Vec::new();
+    for prim in &included {
+        let Some(targets_arr) = prim.get("targets").and_then(Value::as_array) else {
+            prim_targets.push(None);
+            continue;
+        };
+        if target_count == 0 {
+            target_count = targets_arr.len();
+        } else if targets_arr.len() != target_count {
+            return Err(refused(format!(
+                "GLB import refused: primitives of one mesh disagree on morph target count ({} vs {target_count})",
+                targets_arr.len()
+            )));
         }
-        let Some(pos_idx) = prim
+        let pos_idx = prim
             .get("attributes")
             .and_then(|a| a.get("POSITION"))
             .and_then(Value::as_u64)
-        else {
-            continue;
-        };
-        let positions = data.positions(pos_idx as usize)?;
+            .unwrap_or(0) as usize;
+        let pos_count = data
+            .accessor(pos_idx)?
+            .get("count")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let mut per_target: Vec<Vec<[f32; 3]>> = Vec::with_capacity(targets_arr.len());
+        for (ti, target) in targets_arr.iter().enumerate() {
+            for kind in ["NORMAL", "TANGENT"] {
+                if target.get(kind).is_some() {
+                    if dropped_kinds.len() <= ti {
+                        dropped_kinds.resize(ti + 1, Vec::new());
+                    }
+                    if !dropped_kinds[ti].contains(&kind) {
+                        dropped_kinds[ti].push(kind);
+                    }
+                }
+            }
+            let Some(d_idx) = target.get("POSITION").and_then(Value::as_u64) else {
+                return Err(refused(format!(
+                    "GLB import refused: morph target {ti} has no POSITION deltas (only POSITION-carrying targets are supported)"
+                )));
+            };
+            let raw = data.positions(d_idx as usize)?;
+            if raw.len() != pos_count {
+                return Err(refused(format!(
+                    "GLB import refused: morph target {ti} POSITION accessor has {} deltas for {} positions",
+                    raw.len(),
+                    pos_count
+                )));
+            }
+            per_target.push(
+                raw.iter()
+                    .map(|d| {
+                        let w = mat_apply_dir(
+                            world,
+                            [f64::from(d[0]), f64::from(d[1]), f64::from(d[2])],
+                        );
+                        // Normalise -0.0 to 0.0 (the crate's
+                        // "zero is 0, never -0" idiom): a
+                        // matrix sum washes the sign of zero
+                        // out, so signed zeros cannot round-
+                        // trip bit-exactly and must not be
+                        // treated as data.
+                        let z = |v: f32| if v == 0.0 { 0.0 } else { v };
+                        [z(w[0] as f32), z(-w[2] as f32), z(w[1] as f32)]
+                    })
+                    .collect(),
+            );
+        }
+        prim_targets.push(Some(per_target));
+    }
+    // Target names from extras.targetNames; missing names are
+    // synthesised in order; more names than targets refuses.
+    let mut target_names: Vec<String> = Vec::with_capacity(target_count);
+    if let Some(names) = mesh
+        .get("extras")
+        .and_then(|e| e.get("targetNames"))
+        .and_then(Value::as_array)
+    {
+        if names.len() > target_count {
+            return Err(refused(format!(
+                "GLB import refused: extras.targetNames has {} names for {target_count} morph targets",
+                names.len()
+            )));
+        }
+        for n in names {
+            target_names.push(n.as_str().unwrap_or("").to_string());
+        }
+    }
+    while target_names.len() < target_count {
+        target_names.push(format!("target_{}", target_names.len()));
+    }
+    // Default weights from mesh.weights (absent = all zero =
+    // an empty vector in the crate's representation). A
+    // weights array SHORTER than the target count is padded
+    // with zeros — real exporters ship those (the estate's
+    // Solenne fixture carries 36 weights for 57 targets, the
+    // missing ones being zero in effect); a LONGER array is
+    // corrupt and refuses by name.
+    let weights: Vec<f32> = match mesh.get("weights").and_then(Value::as_array) {
+        Some(arr) => {
+            if arr.len() > target_count {
+                return Err(refused(format!(
+                    "GLB import refused: mesh.weights has {} entries for {target_count} morph targets (more weights than targets)",
+                    arr.len()
+                )));
+            }
+            let mut ws: Vec<f32> = arr
+                .iter()
+                .map(|v| v.as_f64().unwrap_or(0.0) as f32)
+                .collect();
+            ws.resize(target_count, 0.0);
+            ws
+        }
+        None => Vec::new(),
+    };
+    let mesh_label = mesh
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("unnamed");
+    for (ti, kinds) in dropped_kinds.iter().enumerate() {
+        if !kinds.is_empty() {
+            notes.push(format!(
+                "GLB import note: morph target {ti} ('{}') on mesh '{mesh_label}': {} deltas dropped (only POSITION deltas are carried)",
+                target_names.get(ti).cloned().unwrap_or_default(),
+                kinds.join("/"),
+            ));
+        }
+    }
+
+    let mut welder = UvWelder::new(target_count);
+    let mut any_uv = false;
+    let mut faces: Vec<Face> = Vec::new();
+    let mut materials: Vec<Material> = Vec::new();
+    let mut local_mat: BTreeMap<usize, u32> = BTreeMap::new();
+
+    for (pi, prim) in included.iter().enumerate() {
+        let pos_idx = prim
+            .get("attributes")
+            .and_then(|a| a.get("POSITION"))
+            .and_then(Value::as_u64)
+            .unwrap() as usize;
+        let positions = data.positions(pos_idx)?;
         let texcoords = match prim
             .get("attributes")
             .and_then(|a| a.get("TEXCOORD_0"))
@@ -989,7 +1282,18 @@ fn glb_mesh(
                     })?),
                     None => None,
                 };
-                verts[k] = welder.push(zup, uv);
+                // This corner's per-target deltas: the
+                // primitive's own, or zeros when the mesh has
+                // targets but this primitive carries none.
+                let corner_deltas: Option<Vec<[f32; 3]>> = if target_count == 0 {
+                    None
+                } else {
+                    Some(match &prim_targets[pi] {
+                        Some(per_target) => per_target.iter().map(|t| t[ix]).collect(),
+                        None => vec![[0.0; 3]; target_count],
+                    })
+                };
+                verts[k] = welder.push(zup, uv, corner_deltas.as_deref());
             }
             let mut face = Face::new(verts);
             face.mat = face_mat;
@@ -998,11 +1302,18 @@ fn glb_mesh(
             check_budget(0, *total_faces)?;
         }
     }
+    let targets: Vec<MorphTarget> = target_names
+        .into_iter()
+        .zip(welder.tgt)
+        .map(|(name, pos_deltas)| MorphTarget { name, pos_deltas })
+        .collect();
     Ok(Mesh {
         verts: welder.verts,
         faces,
         materials,
         uvs: if any_uv { Some(welder.uvs) } else { None },
+        targets,
+        weights,
     })
 }
 
@@ -1011,6 +1322,7 @@ struct GlbWalk<'a> {
     tables: &'a TextureTables,
     nodes: &'a [Value],
     parts: Vec<(String, Mesh)>,
+    notes: Vec<String>,
     visits: usize,
     total_faces: usize,
 }
@@ -1048,6 +1360,7 @@ impl GlbWalk<'_> {
                 &mesh,
                 &world,
                 &mut self.total_faces,
+                &mut self.notes,
             )?;
             if !built.faces.is_empty() {
                 let name = node
@@ -1084,6 +1397,12 @@ pub struct ImportedScene {
     pub parts: Vec<(String, Mesh)>,
     pub images: Vec<GlbImage>,
     pub samplers: Vec<GlbSampler>,
+    /// Named import notes: data the importer dropped by
+    /// name rather than carrying (for example a morph
+    /// target's NORMAL deltas — only POSITION deltas are
+    /// carried). Never a silent drop: anything not carried
+    /// and not refused is named here.
+    pub notes: Vec<String>,
 }
 
 /// Parse a binary glTF 2.0 (GLB) file into an
@@ -1167,6 +1486,7 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
         tables: &tables,
         nodes,
         parts: Vec::new(),
+        notes: Vec::new(),
         visits: 0,
         total_faces: 0,
     };
@@ -1181,7 +1501,14 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
         let mut total_faces = 0usize;
         if let Some(meshes) = root.get("meshes").and_then(Value::as_array) {
             for (i, mesh) in meshes.iter().enumerate() {
-                let built = glb_mesh(&walk.data, &tables, mesh, &IDENTITY, &mut total_faces)?;
+                let built = glb_mesh(
+                    &walk.data,
+                    &tables,
+                    mesh,
+                    &IDENTITY,
+                    &mut total_faces,
+                    &mut walk.notes,
+                )?;
                 if !built.faces.is_empty() {
                     let name = mesh
                         .get("name")
@@ -1196,9 +1523,11 @@ pub fn load_glb(bytes: &[u8]) -> Result<ImportedScene, OpError> {
     if walk.parts.is_empty() {
         return Err(refused("GLB import refused: no triangle geometry found"));
     }
+    let GlbWalk { parts, notes, .. } = walk;
     Ok(ImportedScene {
-        parts: walk.parts,
+        parts,
         images: tables.images,
         samplers: tables.samplers,
+        notes,
     })
 }
