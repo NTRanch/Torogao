@@ -210,9 +210,10 @@ fn obj_name(name: &str) -> String {
 }
 
 /// Wavefront OBJ: one `o <name>` group per part, `v` lines for
-/// every vertex (global 1-based indexing across parts), `f`
-/// lines per face. Scene units, Z-up as-is; geometry only (no
-/// material library is emitted).
+/// every vertex (global 1-based indexing across parts), `vt`
+/// lines parallel to `v` when the part carries UVs, and `f`
+/// lines per face (`f a/a b/b c/c` with UVs, plain otherwise).
+/// Scene units, Z-up as-is; no material library is emitted.
 pub fn write_obj(parts: &[(&str, &Mesh)]) -> String {
     let mut out = String::new();
     out.push_str("# torogao-model OBJ export\n");
@@ -227,13 +228,31 @@ pub fn write_obj(parts: &[(&str, &Mesh)]) -> String {
                 fmt_num(v[2])
             ));
         }
+        if let Some(uvs) = &mesh.uvs {
+            for t in uvs {
+                out.push_str(&format!(
+                    "vt {} {}\n",
+                    fmt_num(f64::from(t[0])),
+                    fmt_num(f64::from(t[1]))
+                ));
+            }
+        }
         for f in &mesh.faces {
-            out.push_str(&format!(
-                "f {} {} {}\n",
-                base + f.verts[0] + 1,
-                base + f.verts[1] + 1,
-                base + f.verts[2] + 1
-            ));
+            if mesh.uvs.is_some() {
+                out.push_str(&format!(
+                    "f {0}/{0} {1}/{1} {2}/{2}\n",
+                    base + f.verts[0] + 1,
+                    base + f.verts[1] + 1,
+                    base + f.verts[2] + 1
+                ));
+            } else {
+                out.push_str(&format!(
+                    "f {} {} {}\n",
+                    base + f.verts[0] + 1,
+                    base + f.verts[1] + 1,
+                    base + f.verts[2] + 1
+                ));
+            }
         }
         base += mesh.verts.len() as u32;
     }
@@ -271,13 +290,59 @@ fn u32_bytes(vals: &[u32]) -> Vec<u8> {
     out
 }
 
+/// Builds the glTF `textures` array for one export:
+/// distinct (image, sampler) pairs in first-appearance
+/// order. A slot whose image or sampler index falls outside
+/// the document tables is skipped (it cannot be written
+/// lawfully); slots authored through the DSL or read by the
+/// importer are always in range.
+struct TextureCtx<'a> {
+    images: &'a [crate::texture::GlbImage],
+    samplers: &'a [crate::texture::GlbSampler],
+    textures: Vec<Value>,
+    index: BTreeMap<(u32, Option<u32>), u32>,
+}
+
+impl TextureCtx<'_> {
+    fn texture_for(&mut self, tref: crate::texture::TextureRef) -> Option<u32> {
+        if (tref.image as usize) >= self.images.len() {
+            return None;
+        }
+        if let Some(s) = tref.sampler
+            && (s as usize) >= self.samplers.len()
+        {
+            return None;
+        }
+        let key = (tref.image, tref.sampler);
+        if let Some(&i) = self.index.get(&key) {
+            return Some(i);
+        }
+        let mut tex = Map::new();
+        tex.insert("source".to_string(), json!(tref.image));
+        if let Some(s) = tref.sampler {
+            tex.insert("sampler".to_string(), json!(s));
+        }
+        let i = self.textures.len() as u32;
+        self.textures.push(Value::Object(tex));
+        self.index.insert(key, i);
+        Some(i)
+    }
+
+    fn info_for(&mut self, slot: Option<crate::texture::TextureRef>) -> Option<Value> {
+        let tref = slot?;
+        let idx = self.texture_for(tref)?;
+        Some(json!({ "index": idx, "texCoord": tref.tex_coord }))
+    }
+}
+
 /// Convert one crate material to a glTF material object.
 /// Colour factors are written verbatim (they are stored
 /// linear; the DSL converts display sRGB to linear when a
 /// material is authored). Alpha below 1 selects
 /// `alphaMode: "BLEND"`. A non-default emissive strength uses
-/// the `KHR_materials_emissive_strength` extension.
-fn glb_material(mat: &crate::material::Material) -> Value {
+/// the `KHR_materials_emissive_strength` extension. Texture
+/// slots that are set become textureInfo entries.
+fn glb_material(mat: &crate::material::Material, tex: &mut TextureCtx) -> Value {
     let mut pbr = Map::new();
     pbr.insert(
         "baseColorFactor".to_string(),
@@ -293,11 +358,26 @@ fn glb_material(mat: &crate::material::Material) -> Value {
         "roughnessFactor".to_string(),
         json!(f64::from(mat.roughness)),
     );
+    if let Some(info) = tex.info_for(mat.base_color_map) {
+        pbr.insert("baseColorTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.metallic_roughness_map) {
+        pbr.insert("metallicRoughnessTexture".to_string(), info);
+    }
     let mut obj = Map::new();
     if !mat.name.is_empty() {
         obj.insert("name".to_string(), json!(mat.name));
     }
     obj.insert("pbrMetallicRoughness".to_string(), Value::Object(pbr));
+    if let Some(info) = tex.info_for(mat.normal_map) {
+        obj.insert("normalTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.emissive_map) {
+        obj.insert("emissiveTexture".to_string(), info);
+    }
+    if let Some(info) = tex.info_for(mat.occlusion_map) {
+        obj.insert("occlusionTexture".to_string(), info);
+    }
     if mat.emissive != [0.0, 0.0, 0.0] {
         obj.insert(
             "emissiveFactor".to_string(),
@@ -334,11 +414,21 @@ fn glb_material(mat: &crate::material::Material) -> Value {
 /// are grouped by material into primitives. Positions are
 /// non-indexed triangles (three corners per face) converted
 /// Z-up -> Y-up as `(x, z, -y)` and scaled to metres; normals
-/// are flat face normals converted the same way; indices are
-/// `u32` and sequential over the non-indexed corners. One
-/// buffer holds all position/normal/index views. JSON is built
-/// with `serde_json`.
-pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
+/// are flat face normals converted the same way; a part
+/// carrying UVs writes TEXCOORD_0 from the welded verts of
+/// each corner; indices are `u32` and sequential over the
+/// non-indexed corners. The document's images are embedded
+/// into the same BIN buffer (one bufferView each, after the
+/// geometry views) and the samplers/textures arrays are
+/// written from the document tables and the materials' set
+/// slots. One buffer holds all views. JSON is built with
+/// `serde_json`.
+pub fn write_glb(
+    parts: &[(&str, &Mesh)],
+    unit: &UnitScale,
+    images: &[crate::texture::GlbImage],
+    samplers: &[crate::texture::GlbSampler],
+) -> Vec<u8> {
     let scale = unit.meters_per_unit;
     let conv = |p: [f64; 3]| -> [f32; 3] {
         [
@@ -356,6 +446,12 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
     let mut meshes: Vec<Value> = Vec::new();
     let mut nodes: Vec<Value> = Vec::new();
     let mut any_emissive_strength = false;
+    let mut tex = TextureCtx {
+        images,
+        samplers,
+        textures: Vec::new(),
+        index: BTreeMap::new(),
+    };
 
     for (name, mesh) in parts {
         // Group face indices by material, in first-appearance
@@ -384,7 +480,7 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                     any_emissive_strength = true;
                 }
                 global_mat.insert(*mi, materials.len() as u32);
-                materials.push(glb_material(mat));
+                materials.push(glb_material(mat, &mut tex));
             }
         }
 
@@ -393,6 +489,8 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
             let ncorner = face_list.len() * 3;
             let mut positions: Vec<f32> = Vec::with_capacity(ncorner * 3);
             let mut normals: Vec<f32> = Vec::with_capacity(ncorner * 3);
+            let mut texcoords: Vec<f32> =
+                Vec::with_capacity(if mesh.uvs.is_some() { ncorner * 2 } else { 0 });
             let mut indices: Vec<u32> = Vec::with_capacity(ncorner);
             let mut min = [f32::INFINITY; 3];
             let mut max = [f32::NEG_INFINITY; 3];
@@ -407,6 +505,9 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                     }
                     positions.extend_from_slice(&p);
                     normals.extend_from_slice(&n);
+                    if let Some(uvs) = &mesh.uvs {
+                        texcoords.extend_from_slice(&uvs[vi as usize]);
+                    }
                     indices.push(indices.len() as u32);
                 }
             }
@@ -445,11 +546,25 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
                 "bufferView": idx_view, "componentType": 5125,
                 "count": ncorner, "type": "SCALAR"
             }));
+            let mut attributes = Map::new();
+            attributes.insert("POSITION".to_string(), json!(pos_acc));
+            attributes.insert("NORMAL".to_string(), json!(nrm_acc));
+            if mesh.uvs.is_some() {
+                let (toff, tlen) = push_view(&mut bin, &f32_bytes(&texcoords));
+                let tex_view = buffer_views.len();
+                buffer_views.push(json!({
+                    "buffer": 0, "byteOffset": toff, "byteLength": tlen,
+                    "target": 34962
+                }));
+                let tex_acc = accessors.len();
+                accessors.push(json!({
+                    "bufferView": tex_view, "componentType": 5126,
+                    "count": ncorner, "type": "VEC2"
+                }));
+                attributes.insert("TEXCOORD_0".to_string(), json!(tex_acc));
+            }
             let mut prim = Map::new();
-            prim.insert(
-                "attributes".to_string(),
-                json!({ "POSITION": pos_acc, "NORMAL": nrm_acc }),
-            );
+            prim.insert("attributes".to_string(), Value::Object(attributes));
             prim.insert("indices".to_string(), json!(idx_acc));
             prim.insert("mode".to_string(), json!(4));
             if let Some(mi) = key {
@@ -463,6 +578,42 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
         nodes.push(json!({ "name": name, "mesh": mesh_idx }));
     }
 
+    // Embed the document images into the BIN buffer, after
+    // every geometry view (deterministic order: table order).
+    let mut image_objs: Vec<Value> = Vec::with_capacity(images.len());
+    for img in images {
+        let (off, len) = push_view(&mut bin, &img.bytes);
+        let view = buffer_views.len();
+        buffer_views.push(json!({
+            "buffer": 0, "byteOffset": off, "byteLength": len
+        }));
+        let mut obj = Map::new();
+        obj.insert("bufferView".to_string(), json!(view));
+        obj.insert("mimeType".to_string(), json!(img.mime));
+        if !img.name.is_empty() {
+            obj.insert("name".to_string(), json!(img.name));
+        }
+        image_objs.push(Value::Object(obj));
+    }
+    let sampler_objs: Vec<Value> = samplers
+        .iter()
+        .map(|s| {
+            let mut obj = Map::new();
+            if !s.name.is_empty() {
+                obj.insert("name".to_string(), json!(s.name));
+            }
+            if let Some(f) = s.mag_filter {
+                obj.insert("magFilter".to_string(), json!(f));
+            }
+            if let Some(f) = s.min_filter {
+                obj.insert("minFilter".to_string(), json!(f));
+            }
+            obj.insert("wrapS".to_string(), json!(s.wrap_s));
+            obj.insert("wrapT".to_string(), json!(s.wrap_t));
+            Value::Object(obj)
+        })
+        .collect();
+
     let node_ids: Vec<Value> = (0..nodes.len()).map(|i| json!(i)).collect();
     let mut root = Map::new();
     root.insert(
@@ -475,6 +626,15 @@ pub fn write_glb(parts: &[(&str, &Mesh)], unit: &UnitScale) -> Vec<u8> {
     root.insert("meshes".to_string(), Value::Array(meshes));
     if !materials.is_empty() {
         root.insert("materials".to_string(), Value::Array(materials));
+    }
+    if !image_objs.is_empty() {
+        root.insert("images".to_string(), Value::Array(image_objs));
+    }
+    if !sampler_objs.is_empty() {
+        root.insert("samplers".to_string(), Value::Array(sampler_objs));
+    }
+    if !tex.textures.is_empty() {
+        root.insert("textures".to_string(), Value::Array(tex.textures));
     }
     if any_emissive_strength {
         root.insert(
