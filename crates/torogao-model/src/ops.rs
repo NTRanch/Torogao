@@ -1688,13 +1688,23 @@ fn uv_planar(p: V3, axis: Axis, lo: V3, hi: V3) -> [f32; 2] {
 /// across it (the documented v1 behaviour — seam splitting
 /// is a topology change, not a projection).
 ///
+/// `set` selects the UV set: 0 writes `uvs` (TEXCOORD_0),
+/// 1 writes `uvs1` (TEXCOORD_1); any other set refuses by
+/// name.
+///
 /// Refusals: a mesh with no vertices; a selection index out
-/// of range.
+/// of range; a set other than 0 or 1.
 pub fn uv_project(
     mesh: &Mesh,
     projection: UvProjection,
     selected: Option<&BTreeSet<usize>>,
+    set: usize,
 ) -> Result<Mesh, OpError> {
+    if set > 1 {
+        return Err(refused(format!(
+            "uv_project refused: UV set {set} does not exist (only sets 0 and 1 are carried)"
+        )));
+    }
     if mesh.verts.is_empty() {
         return Err(refused("uv_project: mesh has no vertices".to_string()));
     }
@@ -1717,8 +1727,8 @@ pub fn uv_project(
             .collect(),
         None => (0..mesh.verts.len()).collect(),
     };
-    let mut uvs: Vec<[f32; 2]> = mesh
-        .uvs
+    let src = if set == 0 { &mesh.uvs } else { &mesh.uvs1 };
+    let mut uvs: Vec<[f32; 2]> = src
         .clone()
         .unwrap_or_else(|| vec![[0.0, 0.0]; mesh.verts.len()]);
     for &vi in &targets {
@@ -1755,7 +1765,11 @@ pub fn uv_project(
         };
     }
     let mut out = mesh.clone();
-    out.uvs = Some(uvs);
+    if set == 0 {
+        out.uvs = Some(uvs);
+    } else {
+        out.uvs1 = Some(uvs);
+    }
     Ok(out)
 }
 
@@ -1763,11 +1777,12 @@ pub fn uv_project(
 /// v -> 1-v), then rotate by `rotate_deg` degrees about the
 /// (0.5, 0.5) centre, then scale, then offset. With
 /// `selected` (a face set), only the vertices of selected
-/// faces are transformed.
+/// faces are transformed. `set` selects the UV set (0 or 1,
+/// as in [`uv_project`]).
 ///
-/// Refusals: a mesh with no UV set (by name — project
+/// Refusals: a mesh with no such UV set (by name — project
 /// first); a non-finite scale/offset/rotation; a selection
-/// index out of range.
+/// index out of range; a set other than 0 or 1.
 #[allow(clippy::too_many_arguments)]
 pub fn uv_transform(
     mesh: &Mesh,
@@ -1777,11 +1792,18 @@ pub fn uv_transform(
     flip_u: bool,
     flip_v: bool,
     selected: Option<&BTreeSet<usize>>,
+    set: usize,
 ) -> Result<Mesh, OpError> {
-    let Some(src) = &mesh.uvs else {
-        return Err(refused(
-            "uv_transform refused: mesh has no UVs (run uv_project first)".to_string(),
-        ));
+    if set > 1 {
+        return Err(refused(format!(
+            "uv_transform refused: UV set {set} does not exist (only sets 0 and 1 are carried)"
+        )));
+    }
+    let src_opt = if set == 0 { &mesh.uvs } else { &mesh.uvs1 };
+    let Some(src) = src_opt else {
+        return Err(refused(format!(
+            "uv_transform refused: mesh has no UV set {set} (run uv_project with set={set} first)"
+        )));
     };
     for (what, v) in [
         ("uv_transform scale u", scale[0]),
@@ -1830,13 +1852,101 @@ pub fn uv_transform(
         *t = [u as f32, v as f32];
     }
     let mut out = mesh.clone();
-    out.uvs = Some(uvs);
+    if set == 0 {
+        out.uvs = Some(uvs);
+    } else {
+        out.uvs1 = Some(uvs);
+    }
     Ok(out)
 }
 
 // ----------------------------------------------------------------
-// Morph targets (authoring) and deform stages
+// Skin binding and weight painting
 // ----------------------------------------------------------------
+
+/// Bind a mesh to a skeleton (by document skeleton-table
+/// index): the binding is set and the per-vertex joint /
+/// weight arrays are (re)created all-zero — every vertex
+/// starts unbound, and `paint_weight` assigns influence.
+/// Rebinding a skinned mesh replaces its arrays the same
+/// way.
+pub fn bind_skin(mesh: &Mesh, skeleton: u32) -> Mesh {
+    let mut out = mesh.clone();
+    out.skin = Some(skeleton);
+    out.joints = Some(vec![[0; 4]; mesh.verts.len()]);
+    out.skin_weights = Some(vec![[0.0; 4]; mesh.verts.len()]);
+    out
+}
+
+/// Paint skin weights: for every vertex of the selected
+/// faces, assign `joint` (a joint name in `skeleton`) as
+/// the vertex's sole influence with weight `w`.
+///
+/// v1 is HARD ASSIGNMENT: the other influences are
+/// normalised out (zeroed), so `w` must be exactly 1.0 —
+/// anything else refuses by name rather than leaving a row
+/// that does not sum to 1. Smooth blending is authored by
+/// importing it or by a future soft-paint; it is not
+/// approximated here.
+///
+/// Refusals: the mesh is not skin-bound; its skin arrays
+/// are missing; the joint name is unknown in the skeleton;
+/// `w` is not 1.0; a selection index out of range.
+pub fn paint_weight(
+    mesh: &Mesh,
+    skeleton: &crate::skin::Skeleton,
+    joint: &str,
+    w: f64,
+    selected: &BTreeSet<usize>,
+) -> Result<Mesh, OpError> {
+    if mesh.skin.is_none() {
+        return Err(refused(
+            "paint_weight refused: the mesh is not bound to a skeleton (bind it with skin() first)"
+                .to_string(),
+        ));
+    }
+    let (Some(src_joints), Some(src_weights)) = (&mesh.joints, &mesh.skin_weights) else {
+        return Err(refused(
+            "paint_weight refused: the mesh is skin-bound but carries no joint/weight arrays"
+                .to_string(),
+        ));
+    };
+    let Some(joint_idx) = skeleton.joint_index(joint) else {
+        return Err(refused(format!(
+            "paint_weight refused: skeleton '{}' has no joint '{joint}'",
+            skeleton.name
+        )));
+    };
+    if w != 1.0 {
+        return Err(refused(format!(
+            "paint_weight refused: v1 painting is hard assignment and needs w = 1.0, got {w} (other influences are normalised out, so a partial weight would leave the row unnormalised)"
+        )));
+    }
+    for &fi in selected {
+        if fi >= mesh.faces.len() {
+            return Err(refused(format!(
+                "paint_weight: face index {fi} out of range (mesh has {} faces)",
+                mesh.faces.len()
+            )));
+        }
+    }
+    let mut joints = src_joints.clone();
+    let mut weights = src_weights.clone();
+    let mut touched: BTreeSet<usize> = BTreeSet::new();
+    for &fi in selected {
+        for v in mesh.faces[fi].verts {
+            touched.insert(v as usize);
+        }
+    }
+    for vi in touched {
+        joints[vi] = [joint_idx as u16, 0, 0, 0];
+        weights[vi] = [1.0, 0.0, 0.0, 0.0];
+    }
+    let mut out = mesh.clone();
+    out.joints = Some(joints);
+    out.skin_weights = Some(weights);
+    Ok(out)
+}
 
 /// Refuse a deform of a target-carrying mesh by name: the
 /// deform moves the base positions, so every stored delta
