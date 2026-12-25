@@ -507,7 +507,7 @@ Freeze hashes (compiler `torogao-format motion_clip h0
   (the committed frozen document carries the Rung H6
   `shader_spirv` list; the SPIR-V hash of its `hair_flutter`
   module is
-  `0ce49337190556e02d54b187937bef82420e3ec29dfbfb9261557809c58e4c2c`)
+  `d030b3aebc8f8f8d42b19cef61d0a13d998c8837951a9cae2dc2cb4e5225797f`)
 - `pose` (a one-frame pose record):
   `a19d2cb4eace34e2c2867b2e6e10e82d0cbd1127c0f361e2403b12777f3adb25`
 - `partset` (a joint channel and a part-set channel stepping
