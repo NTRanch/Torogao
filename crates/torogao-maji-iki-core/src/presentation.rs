@@ -295,6 +295,233 @@ pub fn effects_for_phase(phase: Phase) -> &'static [PresentationEffect] {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Presentation effects — pixel realisations (cure CG-7)
+// ---------------------------------------------------------------------------
+//
+// ADAPTATION, stated as such: the terminal programme's MAP §B
+// (hatch ~/workspace/maji-iki-terminal-adaptation-20261219/MAP.md)
+// is the specification of record for these realisations; this is
+// the game build's own image-space implementation of that spec,
+// not shared code with the terminal surface. The MAP's rulings
+// carry over: every realisation is deterministic (seeded, never
+// runtime-random — twin renders byte-identical), image-space
+// (no shader stage exists in this build either), and cue-scoped
+// (driven by `effects_for_phase`, the core's cue state table).
+// Buffers are packed 0x00RRGGBB words — the player framebuffer's
+// own format — row-major, `w * h` words.
+
+/// The estate's deterministic RNG for effect seeds (xorshift32;
+/// the same family the source's FrameSpurt uses, seed never 0).
+struct FxRng(u32);
+
+impl FxRng {
+    fn next(&mut self) -> u32 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.0 = x;
+        x
+    }
+}
+
+fn fx_unpack(px: u32) -> (u32, u32, u32) {
+    ((px >> 16) & 0xff, (px >> 8) & 0xff, px & 0xff)
+}
+
+fn fx_pack(r: u32, g: u32, b: u32) -> u32 {
+    (r.min(255) << 16) | (g.min(255) << 8) | b.min(255)
+}
+
+/// MAP B-1 (Blur, NATIVE): image-space box blur over the frame.
+/// An animated radius in the source compiles to stepped radius
+/// variants there; here the radius is the caller's parameter.
+pub fn fx_blur(buf: &mut [u32], w: usize, h: usize, radius: usize) {
+    if radius == 0 || w == 0 || h == 0 || buf.len() < w * h {
+        return;
+    }
+    let src = buf.to_vec();
+    for y in 0..h {
+        for x in 0..w {
+            let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
+            for dy in y.saturating_sub(radius)..=(y + radius).min(h - 1) {
+                for dx in x.saturating_sub(radius)..=(x + radius).min(w - 1) {
+                    let (pr, pg, pb) = fx_unpack(src[dy * w + dx]);
+                    r += pr;
+                    g += pg;
+                    b += pb;
+                    n += 1;
+                }
+            }
+            buf[y * w + x] = fx_pack(r / n, g / n, b / n);
+        }
+    }
+}
+
+/// MAP B-2 (Glitch, NATIVE): seeded horizontal slice
+/// displacement + channel split. Offsets are generated from
+/// `seed` at apply time and are a pure function of it — a
+/// glitch that differs between runs is a gate failure.
+pub fn fx_glitch(buf: &mut [u32], w: usize, h: usize, seed: u32, max_shift: usize) {
+    if w < 4 || h == 0 || buf.len() < w * h || max_shift == 0 {
+        return;
+    }
+    let mut rng = FxRng(if seed == 0 { 1 } else { seed });
+    let src = buf.to_vec();
+    for y in 0..h {
+        let r = rng.next();
+        // Roughly one row in three is displaced; the rest pass.
+        let shift = if r % 3 == 0 {
+            ((r >> 8) as usize % (2 * max_shift + 1)) as i64 - max_shift as i64
+        } else {
+            0
+        };
+        let split = if r % 5 == 0 { 2i64 } else { 0 };
+        for x in 0..w {
+            let sx = (x as i64 - shift).rem_euclid(w as i64) as usize;
+            let px = src[y * w + sx];
+            if split != 0 {
+                let rx = (x as i64 - split).rem_euclid(w as i64) as usize;
+                let bx = (x as i64 + split).rem_euclid(w as i64) as usize;
+                let (_, g, _) = fx_unpack(px);
+                let (rr, _, _) = fx_unpack(src[y * w + rx]);
+                let (_, _, bb) = fx_unpack(src[y * w + bx]);
+                buf[y * w + x] = fx_pack(rr, g, bb);
+            } else {
+                buf[y * w + x] = px;
+            }
+        }
+    }
+}
+
+/// MAP B-3 (Scanline, NATIVE): row-darkening mask baked into
+/// the frame (the cue here is sprite-scoped in SexRoom, so the
+/// mask travels with the frame). Odd rows are darkened by
+/// `darken_milli` / 1000.
+pub fn fx_scanline(buf: &mut [u32], w: usize, h: usize, darken_milli: u32) {
+    if w == 0 || buf.len() < w * h {
+        return;
+    }
+    let keep = 1000u32.saturating_sub(darken_milli.min(1000));
+    for y in (1..h).step_by(2) {
+        for x in 0..w {
+            let (r, g, b) = fx_unpack(buf[y * w + x]);
+            buf[y * w + x] = fx_pack(r * keep / 1000, g * keep / 1000, b * keep / 1000);
+        }
+    }
+}
+
+/// MAP B-4 (VignetteNoise, ADAPTED): radial darkening toward
+/// the corners plus frozen-seed noise. The MAP's adaptation is
+/// kept verbatim: the source's per-frame random noise becomes a
+/// frozen noise field of the given seed — runtime-random noise
+/// would break twin-render byte identity.
+pub fn fx_vignette_noise(
+    buf: &mut [u32],
+    w: usize,
+    h: usize,
+    seed: u32,
+    vignette_milli: u32,
+    noise_milli: u32,
+) {
+    if w == 0 || h == 0 || buf.len() < w * h {
+        return;
+    }
+    let mut rng = FxRng(if seed == 0 { 1 } else { seed });
+    let cx = (w - 1) as f64 / 2.0;
+    let cy = (h - 1) as f64 / 2.0;
+    let max_d2 = cx * cx + cy * cy;
+    for y in 0..h {
+        for x in 0..w {
+            let dx = x as f64 - cx;
+            let dy = y as f64 - cy;
+            let d2 = if max_d2 > 0.0 {
+                (dx * dx + dy * dy) / max_d2
+            } else {
+                0.0
+            };
+            let vig = 1.0 - (vignette_milli as f64 / 1000.0) * d2;
+            let noise = ((rng.next() % 2001) as f64 / 1000.0 - 1.0) * (noise_milli as f64 / 1000.0);
+            let f = (vig + noise).clamp(0.0, 1.0);
+            let (r, g, b) = fx_unpack(buf[y * w + x]);
+            buf[y * w + x] = fx_pack(
+                (r as f64 * f) as u32,
+                (g as f64 * f) as u32,
+                (b as f64 * f) as u32,
+            );
+        }
+    }
+}
+
+/// MAP B-5 (LowResScaler, NATIVE): downscale by `factor` and
+/// nearest-neighbour upscale back, baked into the frame — the
+/// authored resolution drop as data in the pixels.
+pub fn fx_low_res(buf: &mut [u32], w: usize, h: usize, factor: usize) {
+    if factor < 2 || w == 0 || h == 0 || buf.len() < w * h {
+        return;
+    }
+    let src = buf.to_vec();
+    for y in 0..h {
+        let sy = (y / factor * factor).min(h - 1);
+        for x in 0..w {
+            let sx = (x / factor * factor).min(w - 1);
+            buf[y * w + x] = src[sy * w + sx];
+        }
+    }
+}
+
+/// MAP B-11 (Fades, ADAPTED — the visual arm): an alpha ramp
+/// baked into the image data. Toward black by `milli` / 1000
+/// (the surface composites over its own background, so a fade
+/// to the phase colour is the caller's composition of this).
+pub fn fx_fade_to_black(buf: &mut [u32], milli: u32) {
+    let keep = 1000u32.saturating_sub(milli.min(1000));
+    for px in buf.iter_mut() {
+        let (r, g, b) = fx_unpack(*px);
+        *px = fx_pack(r * keep / 1000, g * keep / 1000, b * keep / 1000);
+    }
+}
+
+/// The EyeCatch card's flash frame (MAP B-7: content, realised
+/// here as the card's opening flash): toward white by
+/// `milli` / 1000.
+pub fn fx_flash_to_white(buf: &mut [u32], milli: u32) {
+    let m = milli.min(1000);
+    for px in buf.iter_mut() {
+        let (r, g, b) = fx_unpack(*px);
+        *px = fx_pack(
+            r + (255 - r) * m / 1000,
+            g + (255 - g) * m / 1000,
+            b + (255 - b) * m / 1000,
+        );
+    }
+}
+
+/// Apply one cued effect with the estate's default parameters.
+/// CameraCoverFit is a placement policy, EyeCatch and Opening
+/// are content (MAP B-6/B-7/B-8): they have no pixel arm here
+/// and are realised by the player's placement/phase policy —
+/// this function is a no-op for them, by name.
+pub fn apply_presentation_effect(
+    effect: PresentationEffect,
+    buf: &mut [u32],
+    w: usize,
+    h: usize,
+    seed: u32,
+) {
+    match effect {
+        PresentationEffect::Blur => fx_blur(buf, w, h, 2),
+        PresentationEffect::Glitch => fx_glitch(buf, w, h, seed, 6),
+        PresentationEffect::Scanline => fx_scanline(buf, w, h, 350),
+        PresentationEffect::VignetteNoise => fx_vignette_noise(buf, w, h, seed, 450, 90),
+        PresentationEffect::LowRes => fx_low_res(buf, w, h, 3),
+        PresentationEffect::CameraCoverFit
+        | PresentationEffect::EyeCatch
+        | PresentationEffect::Opening => {}
+    }
+}
+
 /// The anonymous player id (CLaboId): a SHA-256 of the seed,
 /// as the census describes the source's construction. Uses
 /// the save module's verified SHA-256.
@@ -353,6 +580,11 @@ pub struct PresentationFrame {
     pub line: Option<Line>,
     pub balloon_speaker: Option<String>,
     pub still_texture: Option<String>,
+    /// The current still frame's AdvEffectUtil letter-effect
+    /// suffix (shake/breathe tokens), empty when no still
+    /// sequence is running. The surface realises these via
+    /// `stills::letter_motion` (cure CG-7, MAP B-9/B-10).
+    pub still_effects: String,
     pub parts: Option<BTreeMap<i64, ComposedPart>>,
     pub audio_cues: Vec<AudioCue>,
     pub events: Vec<FiredEvent>,
@@ -561,6 +793,11 @@ impl PresentationEngine {
             .still
             .as_ref()
             .and_then(|p| p.current_texture(self.still_family));
+        let still_effects = self
+            .still
+            .as_ref()
+            .map(|p| p.current_frame_effects().to_string())
+            .unwrap_or_default();
         let parts = if phase == Phase::SexRoom {
             self.sex_room.as_ref().map(|s| s.evaluate())
         } else {
@@ -571,6 +808,7 @@ impl PresentationEngine {
             line,
             balloon_speaker,
             still_texture,
+            still_effects,
             parts,
             audio_cues: std::mem::take(&mut self.pending_cues),
             events: std::mem::take(&mut self.pending_events),
@@ -629,5 +867,89 @@ mod tests {
         // Adv -> SexRoom is a legal step of the hub flow.
         engine.apply(Step::EnterPhase(Phase::SexRoom)).unwrap();
         assert_eq!(engine.current_phase(), Phase::SexRoom);
+    }
+
+    // -- CG-7 effect realisation gates -------------------------------------
+    //
+    // Per effect: the realisation renders measurably (mean
+    // absolute per-channel difference vs the untreated frame
+    // above the stated floor) and is deterministic (twin
+    // applications byte-identical). The patterned frame is a
+    // fixture: a gradient + checker so every effect class has
+    // signal to act on.
+
+    fn fx_fixture() -> (Vec<u32>, usize, usize) {
+        let (w, h) = (64usize, 48usize);
+        let mut buf = vec![0u32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let r = (x * 4) as u32;
+                let g = (y * 5) as u32;
+                let b = if (x / 4 + y / 4) % 2 == 0 { 200 } else { 40 };
+                buf[y * w + x] = fx_pack(r, g, b);
+            }
+        }
+        (buf, w, h)
+    }
+
+    fn fx_energy(a: &[u32], b: &[u32]) -> f64 {
+        let mut total = 0u64;
+        for (x, y) in a.iter().zip(b.iter()) {
+            let (r1, g1, b1) = fx_unpack(*x);
+            let (r2, g2, b2) = fx_unpack(*y);
+            total += r1.abs_diff(r2) as u64 + g1.abs_diff(g2) as u64 + b1.abs_diff(b2) as u64;
+        }
+        total as f64 / (a.len() * 3) as f64
+    }
+
+    #[test]
+    fn fx_each_effect_renders_measurably_and_deterministically() {
+        let (base, w, h) = fx_fixture();
+        for effect in [
+            PresentationEffect::Blur,
+            PresentationEffect::Glitch,
+            PresentationEffect::Scanline,
+            PresentationEffect::VignetteNoise,
+            PresentationEffect::LowRes,
+        ] {
+            let mut a = base.clone();
+            let mut b = base.clone();
+            apply_presentation_effect(effect, &mut a, w, h, 0x5eed);
+            apply_presentation_effect(effect, &mut b, w, h, 0x5eed);
+            assert_eq!(a, b, "{effect:?} must be deterministic");
+            let e = fx_energy(&base, &a);
+            assert!(e > 1.0, "{effect:?} frame-diff energy {e} below floor 1.0");
+        }
+    }
+
+    #[test]
+    fn fx_fade_and_flash_are_bounded_ramps() {
+        let (base, w, h) = fx_fixture();
+        let mut faded = base.clone();
+        fx_fade_to_black(&mut faded, 1000);
+        assert!(faded.iter().all(|&px| px == 0));
+        let mut half = base.clone();
+        fx_fade_to_black(&mut half, 500);
+        let e_half = fx_energy(&base, &half);
+        assert!(e_half > 1.0 && e_half < fx_energy(&base, &faded));
+        let mut flash = base.clone();
+        fx_flash_to_white(&mut flash, 1000);
+        assert!(flash.iter().all(|&px| px == 0x00ff_ffff));
+        let _ = (w, h);
+    }
+
+    #[test]
+    fn fx_scanline_energy_lives_in_odd_rows() {
+        let (base, w, h) = fx_fixture();
+        let mut a = base.clone();
+        fx_scanline(&mut a, w, h, 350);
+        for y in 0..h {
+            let row_e = fx_energy(&base[y * w..(y + 1) * w], &a[y * w..(y + 1) * w]);
+            if y % 2 == 0 {
+                assert_eq!(row_e, 0.0, "even row {y} must be untouched");
+            } else {
+                assert!(row_e > 1.0, "odd row {y} must be darkened");
+            }
+        }
     }
 }

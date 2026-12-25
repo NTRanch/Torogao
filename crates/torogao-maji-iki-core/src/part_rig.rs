@@ -2333,4 +2333,48 @@ mod tests {
         assert_eq!(eval_trs(&track, 0.0, true).0[1], 20.0);
         assert_eq!(eval_trs(&track, 1.0, true).0[1], 80.0);
     }
+
+    // -- CG-8 tilt census (cure lane D, 2026-12-25) -------------------------
+    //
+    // The binding of record, measured at the composed level:
+    // evaluate every frozen pose over a full female loop plus
+    // boy/reaction activity and count composed parts whose
+    // Euler X or Y is non-zero. The frozen keys carry X/Y = 0
+    // on all 1,588 keys (document census in the lane record);
+    // this test pins the composed-level consequence so a future
+    // data change that introduces tilts fails loudly here
+    // instead of silently rendering untilted.
+
+    #[test]
+    fn tilt_census_composed_euler_xy_over_frozen_poses() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/s1-in");
+        let mut total_parts = 0usize;
+        let mut tilted = 0usize;
+        let mut z_only = 0usize;
+        for pose_id in [8602, 8603, 8604, 8605] {
+            let text = std::fs::read_to_string(format!("{dir}/pose-{pose_id}.json"))
+                .expect("tracked S1 fixture");
+            let pose = Pose::from_json(&text, None).expect("frozen pose parses");
+            let mut rt = PoseRuntime::new(pose);
+            for _ in 0..600 {
+                rt.tick();
+                for part in rt.evaluate().values() {
+                    total_parts += 1;
+                    if part.euler_millirad[0] != 0 || part.euler_millirad[1] != 0 {
+                        tilted += 1;
+                    } else if part.euler_millirad[2] != 0 {
+                        z_only += 1;
+                    }
+                }
+            }
+        }
+        assert!(total_parts > 10_000, "census too thin: {total_parts}");
+        assert!(z_only > 0, "Z rotation must be present in the data");
+        assert_eq!(
+            tilted, 0,
+            "shipped poses compose zero X/Y tilt; if this fails, \
+             the data gained tilts and the renderer's tilt path \
+             (play_main euler_rotate) is now load-bearing"
+        );
+    }
 }

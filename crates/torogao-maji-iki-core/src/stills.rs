@@ -123,6 +123,116 @@ pub fn timed_family_for_character_name(name_ja: &str) -> StillFamily {
     }
 }
 
+/// One still frame's AdvEffectUtil letter effects, parsed from
+/// the duration token's suffix exactly as the source's
+/// `AdvEffectUtil.ParseDurationWithEffects` parses them
+/// (0.551 decompile, `AdvEffectUtil.cs:232-…`): `yy` shake-X
+/// (yoko), `ty` shake-Y (tate), `ky` shake-scale, `br` breathe,
+/// each followed by a level digit 0..=2. (The token's name for
+/// the axes is the source's: yoko drives offsetX, tate offsetY.)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LetterEffects {
+    pub shake_yoko: Option<u8>,
+    pub shake_tate: Option<u8>,
+    pub shake_scale: Option<u8>,
+    pub breathe: Option<u8>,
+}
+
+impl LetterEffects {
+    /// True when the frame carries no letter effect.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.shake_yoko.is_none()
+            && self.shake_tate.is_none()
+            && self.shake_scale.is_none()
+            && self.breathe.is_none()
+    }
+}
+
+/// Parse a duration token's effect suffix (the part after the
+/// leading digits, as `StillFrame.effects` carries it). A code
+/// only takes a level when a digit 0..=2 follows it, matching
+/// the source's guard (`num + 2 < len` + range check).
+#[must_use]
+pub fn parse_letter_effects(effects: &str) -> LetterEffects {
+    let level = |code: &str| -> Option<u8> {
+        let bytes = effects.as_bytes();
+        let needle = code.as_bytes();
+        if needle.len() > bytes.len() {
+            return None;
+        }
+        for i in 0..=(bytes.len() - needle.len()) {
+            if &bytes[i..i + needle.len()] == needle {
+                if let Some(d) = bytes.get(i + needle.len()) {
+                    if (b'0'..=b'2').contains(d) {
+                        return Some(d - b'0');
+                    }
+                }
+            }
+        }
+        None
+    };
+    LetterEffects {
+        shake_yoko: level("yy"),
+        shake_tate: level("ty"),
+        shake_scale: level("ky"),
+        breathe: level("br"),
+    }
+}
+
+/// The evaluated letter motion for one frame: placement offsets
+/// (fractions of the stage height, the source's relative units)
+/// and scale multipliers. This is the source's
+/// `AdvAnimController.ComputeShake` (0.551 decompile,
+/// `AdvAnimController.cs:82-127`) with its exact per-level
+/// amplitude/frequency tables — an adaptation of the mechanism
+/// to the estate's still player (MAP B-9 NATIVE / B-10
+/// ADAPTED), not a re-derivation. `frame_counter` drives the
+/// shake terms; `shake_timer` drives breathe, as in the source.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LetterMotion {
+    pub offset_x: f64,
+    pub offset_y: f64,
+    pub scale_x: f64,
+    pub scale_y: f64,
+}
+
+/// Evaluate the letter motion at a counter position.
+#[must_use]
+pub fn letter_motion(fx: &LetterEffects, frame_counter: f64, shake_timer: f64) -> LetterMotion {
+    let mut m = LetterMotion {
+        offset_x: 0.0,
+        offset_y: 0.0,
+        scale_x: 1.0,
+        scale_y: 1.0,
+    };
+    if let Some(l) = fx.shake_yoko {
+        const AMP: [f64; 3] = [0.003, 0.006, 0.012];
+        const FREQ: [f64; 3] = [0.15, 0.2, 0.25];
+        m.offset_x = (frame_counter * FREQ[l as usize]).sin() * AMP[l as usize];
+    }
+    if let Some(l) = fx.shake_tate {
+        const AMP: [f64; 3] = [0.002, 0.004, 0.008];
+        const FREQ: [f64; 3] = [0.15, 0.2, 0.25];
+        m.offset_y = (frame_counter * FREQ[l as usize]).sin() * AMP[l as usize];
+    }
+    if let Some(l) = fx.shake_scale {
+        const AMP: [f64; 3] = [0.01, 0.02, 0.04];
+        const FREQ: [f64; 3] = [0.1, 0.15, 0.2];
+        let d = (frame_counter * FREQ[l as usize]).sin() * AMP[l as usize];
+        m.scale_x = 1.0 + d;
+        m.scale_y = 1.0 + d;
+    }
+    if let Some(l) = fx.breathe {
+        const AMP: [f64; 3] = [0.004, 0.015, 0.025];
+        const FREQ: [f64; 3] = [0.03, 0.07, 0.1];
+        let d = (shake_timer * FREQ[l as usize]).sin() * AMP[l as usize];
+        m.scale_y = 1.0 + d;
+        m.offset_y += d * 0.3;
+    }
+    m
+}
+
 /// How a parsed sequence ends its run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopMode {
@@ -268,6 +378,16 @@ impl SequencePlayer {
 
     pub fn is_playing(&self) -> bool {
         self.playing
+    }
+
+    /// The current frame's AdvEffectUtil effect suffix
+    /// (empty string when the sequence has no such frame).
+    pub fn current_frame_effects(&self) -> &str {
+        self.sequence
+            .frames
+            .get(self.current)
+            .map(|f| f.effects.as_str())
+            .unwrap_or("")
     }
 
     pub fn current_index(&self) -> usize {
@@ -496,5 +616,67 @@ mod tests {
         spurt.tick();
         spurt.tick();
         assert_eq!(spurt.current_cell(), 1);
+    }
+
+    // -- CG-7 letter-effect gates (MAP B-9/B-10) ---------------------------
+
+    #[test]
+    fn letter_effects_parse_source_tokens() {
+        let fx = parse_letter_effects("yy1ty0ky2br1gc2");
+        assert_eq!(fx.shake_yoko, Some(1));
+        assert_eq!(fx.shake_tate, Some(0));
+        assert_eq!(fx.shake_scale, Some(2));
+        assert_eq!(fx.breathe, Some(1));
+        // A code with no in-range digit takes no level (the
+        // source's guard), and unknown letters are inert.
+        assert!(parse_letter_effects("yy").is_empty());
+        assert!(parse_letter_effects("yy5").is_empty());
+        assert!(parse_letter_effects("zz9").is_empty());
+        assert!(parse_letter_effects("").is_empty());
+    }
+
+    #[test]
+    fn letter_motion_uses_source_tables() {
+        // shake_yoko level 2: amp 0.012, freq 0.25 — at counter
+        // 2*pi/0.25/4 the sine is 1, so offset_x is the amp.
+        let fx = LetterEffects {
+            shake_yoko: Some(2),
+            ..Default::default()
+        };
+        let m = letter_motion(&fx, std::f64::consts::FRAC_PI_2 / 0.25, 0.0);
+        assert!((m.offset_x - 0.012).abs() < 1e-9, "offset_x {}", m.offset_x);
+        assert_eq!(m.offset_y, 0.0);
+        assert_eq!(m.scale_x, 1.0);
+        // breathe level 1 is driven by the shake TIMER, not the
+        // frame counter: amp 0.015 at sine peak.
+        let fx = LetterEffects {
+            breathe: Some(1),
+            ..Default::default()
+        };
+        let m = letter_motion(&fx, 0.0, std::f64::consts::FRAC_PI_2 / 0.07);
+        assert!((m.scale_y - 1.015).abs() < 1e-9, "scale_y {}", m.scale_y);
+        assert!((m.offset_y - 0.015 * 0.3).abs() < 1e-9);
+        // No effects: identity motion.
+        let m = letter_motion(&LetterEffects::default(), 10.0, 10.0);
+        assert_eq!(
+            m,
+            LetterMotion {
+                offset_x: 0.0,
+                offset_y: 0.0,
+                scale_x: 1.0,
+                scale_y: 1.0
+            }
+        );
+    }
+
+    #[test]
+    fn sequence_player_exposes_current_frame_effects() {
+        let seq = parse_fadv_sequence("1|20yy2|2|20br1|LOOP:#0");
+        let mut player = SequencePlayer::new(seq);
+        assert_eq!(player.current_frame_effects(), "yy2");
+        for _ in 0..20 {
+            player.tick();
+        }
+        assert_eq!(player.current_frame_effects(), "br1");
     }
 }

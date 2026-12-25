@@ -34,9 +34,13 @@
 //!   `Tex.SetAdv2` offset = cell * 64 / 2048). The folded
 //!   geometry is the mesh's XY plane — vertex z (at most
 //!   ~0.009 world units over the folded set) is projected
-//!   away — and Z rotation and scale are honoured while
-//!   X/Y Euler tilts are not (a named reduction of the
-//!   surface, not a claim about the source). A pose frozen
+//!   away — and the full Euler (X/Y tilts included) and
+//!   scale are honoured: a planar part under an X/Y tilt
+//!   foreshortens by the tilt's cosine, projected
+//!   orthographically (cure CG-8a, 2026-12-25). The frozen
+//!   poses compose zero X/Y tilt on every part (the lane's
+//!   composed-level census), so the tilt path is exactness
+//!   insurance for the data, not a change to shipped frames. A pose frozen
 //!   before the amendment carries no geometry: its parts
 //!   fall back to the mesh-bounds sidecar's AABB quads, and
 //!   a part with neither falls back to a window-sized quad;
@@ -110,8 +114,13 @@ use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
 use torogao_maji_iki_core::phase::Phase;
-use torogao_maji_iki_core::presentation::{PresentationEngine, Step, adv_scene, sadv_scene};
-use torogao_maji_iki_core::stills::{StillFamily, parse_fadv_sequence};
+use torogao_maji_iki_core::presentation::{
+    PresentationEngine, Step, adv_scene, apply_presentation_effect, effects_for_phase,
+    fx_fade_to_black, fx_flash_to_white, sadv_scene,
+};
+use torogao_maji_iki_core::stills::{
+    StillFamily, letter_motion, parse_fadv_sequence, parse_letter_effects,
+};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -786,8 +795,60 @@ fn window_px(binding: &PartBinding, tex: &Texture) -> (f64, f64) {
     )
 }
 
+/// Rotate one vector about one axis (right-handed, radians).
+fn rot_axis(v: [f64; 3], axis: usize, ang: f64) -> [f64; 3] {
+    let (c, s) = (ang.cos(), ang.sin());
+    match axis {
+        0 => [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c],
+        1 => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c],
+        _ => [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]],
+    }
+}
+
+/// The composed Euler as a rotation of a part-local point,
+/// in the source's composition order (Unity `localEulerAngles`:
+/// the quaternion applies Z, then X, then Y). The folded mesh
+/// geometry is planar (z = 0, max |z| 0.00915 in the source
+/// meshes — the mesh-fold record's measured reduction), so a
+/// part under an X/Y Euler tilt foreshortens exactly as the
+/// rotation carries its XY plane; the rotated z is projected
+/// away (orthographic, the surface's projection of record).
+/// With X/Y = 0 this reduces to the plain Z rotation the
+/// renderer always did — bit-for-bit, since a zero-angle axis
+/// rotation is the identity in floating point too (cure CG-8a).
+fn euler_rotate(euler_millirad: [i64; 3], lx: f64, ly: f64) -> (f64, f64) {
+    let e = [
+        euler_millirad[0] as f64 / 1000.0,
+        euler_millirad[1] as f64 / 1000.0,
+        euler_millirad[2] as f64 / 1000.0,
+    ];
+    let v = rot_axis([lx, ly, 0.0], 2, e[2]);
+    let v = rot_axis(v, 0, e[0]);
+    let v = rot_axis(v, 1, e[1]);
+    (v[0], v[1])
+}
+
+/// The inverse of `euler_rotate`'s projection, for the quad
+/// path's inverse sampling. The projection is a 2x2 linear
+/// map (the rotation's top-left block, since local z = 0);
+/// this inverts that block. It is NOT the 3D transpose —
+/// foreshortening discards the rotated z, so the transpose
+/// would not invert the projected map. Edge-on tilts
+/// (determinant ~ 0: the part's plane perpendicular to the
+/// view) have no inverse; the part is invisible then anyway,
+/// and (0, 0) is returned.
+fn euler_unrotate(euler_millirad: [i64; 3], wx: f64, wy: f64) -> (f64, f64) {
+    let (a, b) = euler_rotate(euler_millirad, 1.0, 0.0);
+    let (c, d) = euler_rotate(euler_millirad, 0.0, 1.0);
+    let det = a * d - c * b;
+    if det.abs() < 1e-9 {
+        return (0.0, 0.0);
+    }
+    ((d * wx - c * wy) / det, (-b * wx + a * wy) / det)
+}
+
 /// Fit a view over the composed parts' AABB into the stage
-/// rect (the window minus HUD top and dialogue bottom).
+/// rect (the canvas less the top banner and dialogue band).
 /// Parts with a zero or absurd composed scale do not vote
 /// (a hidden part must not shrink the stage; the Back part's
 /// outlier scale must not blow it up). Parts whose AABB
@@ -826,14 +887,12 @@ fn fit_view(
         if bounds_mode {
             // World space is the mesh's own: the part's
             // stage footprint is its vertex AABB carried by
-            // the composed TRS (position + Z rotation +
+            // the composed TRS (position + full Euler +
             // scale). Vote with the four transformed
             // corners.
             let Some(b) = bounds.get(part_id) else {
                 continue;
             };
-            let theta = composed.euler_millirad[2] as f64 / 1000.0;
-            let (cos, sin) = (theta.cos(), theta.sin());
             let (mut vx0, mut vy0, mut vx1, mut vy1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
             for (lx, ly) in [
                 (b.min[0], b.min[1]),
@@ -841,8 +900,9 @@ fn fit_view(
                 (b.min[0], b.max[1]),
                 (b.max[0], b.max[1]),
             ] {
-                let wx = px + (lx * scx) * cos - (ly * scy) * sin;
-                let wy = py + (lx * scx) * sin + (ly * scy) * cos;
+                let (rx, ry) = euler_rotate(composed.euler_millirad, lx * scx, ly * scy);
+                let wx = px + rx;
+                let wy = py + ry;
                 vx0 = vx0.min(wx);
                 vx1 = vx1.max(wx);
                 vy0 = vy0.min(wy);
@@ -909,8 +969,16 @@ fn fit_view(
         maxx = maxx.max(v.2);
         maxy = maxy.max(v.3);
     }
-    let rect_w = CANVAS_W as f64 - 60.0;
-    let rect_h = CANVAS_H as f64 - 260.0;
+    // CG-8b framing (2026-12-25): the stage rect is the full
+    // canvas width less a small margin, and the full height
+    // less the top banner and the dialogue band — the fitted
+    // figure stands ~570 px tall on the 720 canvas instead of
+    // the ~460 the earlier rect (H - 260) allowed, which read
+    // as a sparse central composition in the play of record.
+    // The dialogue box overlays the stage's bottom band, as
+    // it does over the stills backdrop.
+    let rect_w = CANVAS_W as f64 - 24.0;
+    let rect_h = CANVAS_H as f64 - 150.0;
     // The legacy world is texture px (a few hundred across);
     // the bounds world is mesh units (about one across), so
     // the fitted scale differs by orders of magnitude.
@@ -923,7 +991,7 @@ fn fit_view(
         cy: (miny + maxy) / 2.0,
         scale,
         rect_cx: CANVAS_W as f64 / 2.0,
-        rect_cy: 40.0 + rect_h / 2.0,
+        rect_cy: 30.0 + rect_h / 2.0,
     }
 }
 
@@ -1006,14 +1074,12 @@ fn draw_part(fb: &mut Fb, part: &PartDraw<'_>, view: &View) {
         composed.pos_milli[0] as f64 / 1000.0,
         composed.pos_milli[1] as f64 / 1000.0,
     );
-    let theta = composed.euler_millirad[2] as f64 / 1000.0;
-    let (cos, sin) = (theta.cos(), theta.sin());
-
-    // Screen AABB of the rotated quad.
+    // Screen AABB of the rotated quad (full Euler, CG-8a).
     let (mut bx0, mut by0, mut bx1, mut by1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
     for (lx, ly) in [(lox, loy), (hix, loy), (lox, hiy), (hix, hiy)] {
-        let wx = pos.0 + (lx * scx) * cos - (ly * scy) * sin;
-        let wy = pos.1 + (lx * scx) * sin + (ly * scy) * cos;
+        let (rx, ry) = euler_rotate(composed.euler_millirad, lx * scx, ly * scy);
+        let wx = pos.0 + rx;
+        let wy = pos.1 + ry;
         let (sx, sy) = view.to_screen(wx, wy);
         bx0 = bx0.min(sx);
         bx1 = bx1.max(sx);
@@ -1036,8 +1102,9 @@ fn draw_part(fb: &mut Fb, part: &PartDraw<'_>, view: &View) {
             let dy = wy - pos.1;
             // Undo rotation, then scale: local coordinates
             // in the part's own frame.
-            let lx = (dx * cos + dy * sin) / scx;
-            let ly = (-dx * sin + dy * cos) / scy;
+            let (ux, uy) = euler_unrotate(composed.euler_millirad, dx, dy);
+            let lx = ux / scx;
+            let ly = uy / scy;
             if lx < lox || lx > hix || ly < loy || ly > hiy {
                 continue;
             }
@@ -1076,8 +1143,8 @@ struct MeshDraw<'a> {
 
 /// Draw one composed part from its folded mesh geometry:
 /// every triangle of the part's own mesh, carried by the
-/// composed TRS (position + Z rotation + scale — the
-/// surface's named reduction, as for the quad path) and
+/// composed TRS (position + full Euler rotation + scale,
+/// as for the quad path) and
 /// rasterised with barycentric UV interpolation. Each
 /// vertex samples its own UV — shifted by the composed UV
 /// cell (SetAdv2) and mirrored about the binding window by
@@ -1101,8 +1168,6 @@ fn draw_part_mesh(fb: &mut Fb, part: &MeshDraw<'_>, view: &View) {
         composed.pos_milli[0] as f64 / 1000.0,
         composed.pos_milli[1] as f64 / 1000.0,
     );
-    let theta = composed.euler_millirad[2] as f64 / 1000.0;
-    let (cos, sin) = (theta.cos(), theta.sin());
     // The composed UV cell as a UV-space shift (SetAdv2:
     // cell * cell_size / texture_size, per axis).
     let (du, dv) = match composed.uv_cell {
@@ -1120,8 +1185,9 @@ fn draw_part_mesh(fb: &mut Fb, part: &MeshDraw<'_>, view: &View) {
     let mut uvs: Vec<(f64, f64)> = Vec::with_capacity(n);
     for i in 0..n {
         let [lx, ly] = geometry.vertices[i];
-        let wx = pos.0 + (lx * scx) * cos - (ly * scy) * sin;
-        let wy = pos.1 + (lx * scx) * sin + (ly * scy) * cos;
+        let (rx, ry) = euler_rotate(composed.euler_millirad, lx * scx, ly * scy);
+        let wx = pos.0 + rx;
+        let wy = pos.1 + ry;
         screen.push(view.to_screen(wx, wy));
         let [mut u, mut v] = geometry.uvs[i];
         if part.flip_x {
@@ -1233,6 +1299,12 @@ struct Player {
     last_parts_len: usize,
     /// Part count the fitted view was computed from.
     view_parts_len: usize,
+    /// Phase the effect layer last rendered (CG-7): a change
+    /// restarts the phase-entry effect counters.
+    fx_phase: Option<Phase>,
+    /// Renders since the current phase was entered (drives
+    /// the Opening fade and the EyeCatch flash).
+    fx_renders: u64,
     ticks: u64,
     status: String,
     /// Cues harvested from stepped actions, in resolution
@@ -1513,10 +1585,31 @@ fn render(
     let phase = frame.phase;
     fb.fill(phase_colour(phase));
 
-    // Stills backdrop (cover-fit).
+    // Stills backdrop (cover-fit — the CameraCoverFit policy,
+    // MAP B-6, realised as placement, as the MAP rules it).
     if let Some(name) = &frame.still_texture {
         if let Some(tex) = store.get(name) {
-            let (src, dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
+            let (src, mut dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
+            // Letter effects (MAP B-9 shake / B-10 breathe):
+            // the current still frame's AdvEffectUtil suffix,
+            // evaluated with the source's ComputeShake tables
+            // in the core, moves/scales the placement. No
+            // re-render: shake is a placement oscillation, and
+            // breathe rides the same dst-rect scale.
+            if !frame.still_effects.is_empty() {
+                let fx = parse_letter_effects(&frame.still_effects);
+                if !fx.is_empty() {
+                    let m = letter_motion(&fx, player.ticks as f64, player.ticks as f64);
+                    let (cx, cy) = (dst.0 + dst.2 / 2.0, dst.1 + dst.3 / 2.0);
+                    let (nw, nh) = (dst.2 * m.scale_x, dst.3 * m.scale_y);
+                    dst = (
+                        cx - nw / 2.0 + m.offset_x * fb.h as f64,
+                        cy - nh / 2.0 + m.offset_y * fb.h as f64,
+                        nw,
+                        nh,
+                    );
+                }
+            }
             fb.blit(tex, src, dst);
         }
     }
@@ -1598,6 +1691,40 @@ fn render(
                     }
                 }
             }
+        }
+    }
+
+    // Presentation effects, pixel arm (CG-7): the phase's
+    // cued effects from the core's state table, realised by
+    // the core's MAP §B image-space functions over the
+    // composed frame (backdrop + parts), under the HUD. The
+    // seed is the session tick, so a given tick renders the
+    // same frame on every run. CameraCoverFit has no pixel
+    // arm (it is the stills' placement policy, above);
+    // EyeCatch / Opening are content, realised here as the
+    // title's entry flash and fade-in (MAP B-7/B-8 + B-11).
+    if player.fx_phase != Some(phase) {
+        player.fx_phase = Some(phase);
+        player.fx_renders = 0;
+    }
+    player.fx_renders += 1;
+    for effect in effects_for_phase(phase) {
+        apply_presentation_effect(
+            *effect,
+            &mut fb.buf,
+            fb.w as usize,
+            fb.h as usize,
+            0x5eed_u32.wrapping_add(player.ticks as u32),
+        );
+    }
+    if phase == Phase::Title {
+        // EyeCatch flash: 600 milli decaying over 12 renders.
+        if player.fx_renders <= 12 {
+            fx_flash_to_white(&mut fb.buf, (600 - (player.fx_renders - 1) * 50) as u32);
+        }
+        // Opening fade-in from black over 45 renders (B-11).
+        if player.fx_renders < 45 {
+            fx_fade_to_black(&mut fb.buf, (1000 - player.fx_renders * 1000 / 45) as u32);
         }
     }
 
@@ -2503,6 +2630,8 @@ fn run() -> Result<(), String> {
         last_still: None,
         last_parts_len: 0,
         view_parts_len: 0,
+        fx_phase: None,
+        fx_renders: 0,
         ticks: 0,
         status: String::new(),
         cue_outbox: Vec::new(),
@@ -2822,5 +2951,94 @@ mod tests {
         );
         let mid = blend_over(pack(0, 0, 0), [255, 255, 255, 128]);
         assert_eq!(mid, pack(128, 128, 128));
+    }
+
+    #[test]
+    fn euler_rotate_zero_xy_is_plain_z_rotation() {
+        for (lx, ly, ez) in [(1.0, 0.0, 300), (0.3, -1.7, -1200), (-2.0, 2.0, 0)] {
+            let (x, y) = euler_rotate([0, 0, ez], lx, ly);
+            let t = ez as f64 / 1000.0;
+            assert!((x - (lx * t.cos() - ly * t.sin())).abs() < 1e-12);
+            assert!((y - (lx * t.sin() + ly * t.cos())).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn euler_rotate_honours_x_and_y_tilts() {
+        // 60 degrees about Y: x foreshortens by cos(60) = 0.5.
+        let (x, y) = euler_rotate([0, 1047, 0], 2.0, 0.0);
+        assert!((x - 1.0).abs() < 0.01, "x {x}");
+        assert!(y.abs() < 1e-9);
+        // 60 degrees about X: y foreshortens by cos(60) = 0.5.
+        let (x, y) = euler_rotate([1047, 0, 0], 0.0, 2.0);
+        assert!(x.abs() < 1e-9);
+        assert!((y - 1.0).abs() < 0.01, "y {y}");
+        // Unrotate inverts rotate on a fully-tilted point.
+        let e = [300, -500, 900];
+        let (x, y) = euler_rotate(e, 0.7, -1.3);
+        let (lx, ly) = euler_unrotate(e, x, y);
+        assert!((lx - 0.7).abs() < 1e-9, "lx {lx}");
+        assert!((ly + 1.3).abs() < 1e-9, "ly {ly}");
+    }
+
+    #[test]
+    fn tilted_mesh_rasterises_the_tilted_triangle() {
+        // The mesh-fold raster fixture, tilted 60 degrees
+        // about Y: the triangle's x-extent halves, so a point
+        // inside the untilted triangle but past the tilted
+        // extent stays background, and a point inside the
+        // tilted triangle draws.
+        let tex = Texture {
+            w: 4,
+            h: 4,
+            px: [200, 30, 30, 255].repeat(16),
+        };
+        let binding = PartBinding {
+            u: [0.0, 1.0],
+            v: [0.0, 1.0],
+            texture: String::new(),
+        };
+        let geometry = MeshGeometry {
+            vertices: vec![[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]],
+            uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let view = View {
+            cx: 1.0,
+            cy: 1.0,
+            scale: 10.0,
+            rect_cx: 50.0,
+            rect_cy: 50.0,
+        };
+        let draw = |euler: [i64; 3]| {
+            let composed = ComposedPart {
+                pos_milli: [0, 0, 0],
+                euler_millirad: euler,
+                scale_milli_pct: [100_000, 100_000, 100_000],
+                uv_cell: None,
+            };
+            let mut fb = Fb::new(100, 100);
+            draw_part(
+                &mut fb,
+                &PartDraw {
+                    tex: &tex,
+                    binding: &binding,
+                    bounds: Some(&geometry_bounds(&geometry)),
+                    geometry: Some(&geometry),
+                    composed: &composed,
+                    flip: false,
+                    cell_px: (64.0, 64.0),
+                },
+                &view,
+            );
+            fb
+        };
+        // World (0.5, 0.5) -> screen (45, 55): inside both.
+        assert_eq!(draw([0, 1047, 0]).buf[55 * 100 + 45], pack(200, 30, 30));
+        // World (1.5, 0.2) -> screen (55, 58): inside the
+        // untilted triangle (draws), outside the Y-tilted one
+        // (x extent now ends at 1.0; stays background).
+        assert_eq!(draw([0, 0, 0]).buf[58 * 100 + 55], pack(200, 30, 30));
+        assert_eq!(draw([0, 1047, 0]).buf[58 * 100 + 55], 0);
     }
 }
