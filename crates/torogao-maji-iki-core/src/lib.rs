@@ -29,6 +29,7 @@ pub mod save;
 pub mod save0551;
 pub mod stills;
 pub mod time_loop;
+pub mod version;
 
 /// The fixed shell line the S0 smoke binary prints. Deterministic
 /// by construction: a constant, with no clock, RNG, or I/O input.
