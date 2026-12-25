@@ -217,6 +217,121 @@ impl EditorDoc {
     }
 }
 
+/// The document's digest sections (cure C-1(b)): the
+/// document hash is recomposed from per-section
+/// canonical bytes, and a command recomputes only the
+/// sections it dirties. The section set is the grill's
+/// naming: header (format + name), rig (bones), weights
+/// (vertices — positions and skin weights live on the
+/// vertex records), correctives, IK, blend layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocSection {
+    Header,
+    Rig,
+    Weights,
+    Correctives,
+    Ik,
+    Blend,
+}
+
+/// Dirty-section bitmask over [`DocSection`].
+pub type DirtySections = u8;
+
+pub const SECTION_HEADER: DirtySections = 1 << 0;
+pub const SECTION_RIG: DirtySections = 1 << 1;
+pub const SECTION_WEIGHTS: DirtySections = 1 << 2;
+pub const SECTION_CORRECTIVES: DirtySections = 1 << 3;
+pub const SECTION_IK: DirtySections = 1 << 4;
+pub const SECTION_BLEND: DirtySections = 1 << 5;
+pub const SECTION_ALL: DirtySections = SECTION_HEADER
+    | SECTION_RIG
+    | SECTION_WEIGHTS
+    | SECTION_CORRECTIVES
+    | SECTION_IK
+    | SECTION_BLEND;
+
+impl DocSection {
+    pub fn bit(self) -> DirtySections {
+        match self {
+            DocSection::Header => SECTION_HEADER,
+            DocSection::Rig => SECTION_RIG,
+            DocSection::Weights => SECTION_WEIGHTS,
+            DocSection::Correctives => SECTION_CORRECTIVES,
+            DocSection::Ik => SECTION_IK,
+            DocSection::Blend => SECTION_BLEND,
+        }
+    }
+}
+
+fn json_string(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_default()
+}
+
+/// Canonical bytes of the bones array, written directly
+/// from the typed records (keys sorted at every depth,
+/// no insignificant whitespace) — byte-identical to
+/// `canonical_json(to_value(bones))`, without building
+/// the intermediate value tree. Pinned by the C-1
+/// digest-equality test in `tests/gates.rs`.
+pub(crate) fn bones_canonical_bytes(bones: &[Bone]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.push(b'[');
+    for (i, bone) in bones.iter().enumerate() {
+        if i > 0 {
+            out.push(b',');
+        }
+        out.extend_from_slice(b"{\"len_milli\":");
+        out.extend_from_slice(bone.len_milli.to_string().as_bytes());
+        out.extend_from_slice(b",\"name\":");
+        out.extend_from_slice(json_string(&bone.name).as_bytes());
+        out.extend_from_slice(b",\"parent\":");
+        match &bone.parent {
+            Some(parent) => out.extend_from_slice(json_string(parent).as_bytes()),
+            None => out.extend_from_slice(b"null"),
+        }
+        out.push(b'}');
+    }
+    out.push(b']');
+    out
+}
+
+/// Canonical bytes of the vertices array; same contract
+/// as [`bones_canonical_bytes`]. Vertex keys sorted:
+/// name, pos_milli, region, weights (the weights map is
+/// a `BTreeMap`, already key-sorted).
+pub(crate) fn vertices_canonical_bytes(vertices: &[Vertex]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.push(b'[');
+    for (i, vertex) in vertices.iter().enumerate() {
+        if i > 0 {
+            out.push(b',');
+        }
+        out.extend_from_slice(b"{\"name\":");
+        out.extend_from_slice(json_string(&vertex.name).as_bytes());
+        out.extend_from_slice(b",\"pos_milli\":[");
+        for (j, component) in vertex.pos_milli.iter().enumerate() {
+            if j > 0 {
+                out.push(b',');
+            }
+            out.extend_from_slice(component.to_string().as_bytes());
+        }
+        out.extend_from_slice(b"],\"region\":");
+        out.extend_from_slice(json_string(&vertex.region).as_bytes());
+        out.extend_from_slice(b",\"weights\":{");
+        for (j, (bone, weight)) in vertex.weights.iter().enumerate() {
+            if j > 0 {
+                out.push(b',');
+            }
+            out.extend_from_slice(json_string(bone).as_bytes());
+            out.push(b':');
+            out.extend_from_slice(weight.to_string().as_bytes());
+        }
+        out.extend_from_slice(b"}}");
+    }
+    out.push(b']');
+    out
+}
+
 /// `rig.variant` payload: name a variant, optionally add
 /// a bone, optionally rescale one bone's length.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

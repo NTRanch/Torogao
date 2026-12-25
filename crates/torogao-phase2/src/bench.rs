@@ -78,9 +78,9 @@ pub struct BenchReport {
 
 /// Run `commands` alternating paint/move commands over
 /// the factory document and measure the stack's rate.
-/// Every command clones-and-replaces the document and
-/// appends to the op-log — the real editor path, no
-/// shortcut.
+/// Every command executes through the stack's real path
+/// (delta history record, incremental digest refresh,
+/// op-log append) — no shortcut.
 pub fn run_bench(commands: usize) -> Result<BenchReport, String> {
     let mut stack = EditorStack::new();
     stack

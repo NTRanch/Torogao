@@ -8,9 +8,16 @@
 //! and measures contact error at blend boundaries
 //! against per-clip baselines (each clip compiled alone).
 //!
-//! The corpus is generated in code from a fixed seed
-//! walk (integer LCG), so the corpus itself is a frozen
-//! artefact: the same corpus on every run and host.
+//! The corpus was generated in code from a fixed seed
+//! walk (integer LCG); under cure F-2 (Phase 2 grill)
+//! the 64 generated specs are FROZEN AS FILES of record
+//! under `fixtures/clip-corpus/` (with `MANIFEST.sha256`
+//! and a `FREEZE.md` provenance record), and the gate
+//! run of record is the FILE-DRIVEN run over those
+//! files. The generator remains in code, and a
+//! provenance test asserts it still reproduces the
+//! frozen bytes exactly, so the generated history and
+//! the frozen corpus cannot drift apart silently.
 //! Contact channels are the channels named `*.contact`;
 //! the contact error at a boundary sample is the
 //! absolute difference between the blended value and
@@ -57,7 +64,7 @@ fn curve(rng: &mut Lcg, duration: i64, keys: usize, lo: i64, hi: i64) -> Vec<Key
 
 /// Generate corpus spec `index` (deterministic).
 pub fn corpus_spec(index: usize) -> BlendSpec {
-    let mut rng = Lcg(0x5eed_0000 + index as u64 * 7919);
+    let mut rng = Lcg(CORPUS_SEED_BASE + index as u64 * 7919);
     let duration = 200_000_i64;
     let channels = ["arm.l", "foot.l.contact", "foot.r.contact", "root.x"];
     let mut clips = Vec::new();
@@ -137,19 +144,124 @@ pub struct CorpusReport {
     pub mean_contact_error_milli: f64,
 }
 
-/// Run the corpus gate: double-compile every spec,
-/// measure the boundary continuity, and measure the
-/// contact error at transition boundaries against the
-/// per-clip baselines.
+/// The seed-walk base of the corpus generator: spec
+/// `index` is seeded `CORPUS_SEED_BASE + index * 7919`.
+pub const CORPUS_SEED_BASE: u64 = 0x5eed_0000;
+
+/// The frozen corpus directory of record (cure F-2),
+/// relative to this crate's manifest.
+pub fn corpus_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/clip-corpus")
+}
+
+/// The frozen file name of corpus spec `index`.
+pub fn corpus_file_name(index: usize) -> String {
+    format!("spec-{index:03}.json")
+}
+
+/// The canonical bytes of generated corpus spec
+/// `index` — the bytes the frozen file of that index
+/// must carry, byte for byte.
+pub fn corpus_spec_bytes(index: usize) -> Vec<u8> {
+    let value = serde_json::to_value(corpus_spec(index)).unwrap_or(serde_json::Value::Null);
+    crate::canonical_json(&value)
+}
+
+/// Freeze the generated corpus as files of record in
+/// `dir` (cure F-2): the 64 spec files, a
+/// `MANIFEST.sha256` (one `<sha256>  <file>` line per
+/// spec), and a `FREEZE.md` provenance record. Returns
+/// the freeze hash: SHA-256 over the manifest bytes.
+pub fn freeze_corpus(dir: &std::path::Path) -> Result<String, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("freeze: cannot create {dir:?}: {e}"))?;
+    let mut manifest = String::new();
+    for index in 0..CORPUS_SPECS {
+        let bytes = corpus_spec_bytes(index);
+        let name = corpus_file_name(index);
+        std::fs::write(dir.join(&name), &bytes)
+            .map_err(|e| format!("freeze: cannot write {name}: {e}"))?;
+        manifest.push_str(&format!("{}  {}\n", crate::sha256_hex(&bytes), name));
+    }
+    std::fs::write(dir.join("MANIFEST.sha256"), manifest.as_bytes())
+        .map_err(|e| format!("freeze: cannot write MANIFEST.sha256: {e}"))?;
+    let freeze_hash = crate::sha256_hex(manifest.as_bytes());
+    let record = format!(
+        "# Clip corpus freeze of record (cure F-2, Phase 2 grill)\n\
+         \n\
+         - Frozen: 2026-12-25\n\
+         - Specs: {CORPUS_SPECS} native blend-spec files, `spec-000.json` .. `spec-063.json`\n\
+         - Generator: `torogao_phase2::corpus::corpus_spec` (deterministic integer LCG seed walk,\n\
+         \x20 seed = 0x5eed_0000 + index * 7919; LCG multiplier 6364136223846793005,\n\
+         \x20 increment 1442695040888963407, output `state >> 33`)\n\
+         - File bytes: canonical JSON of the generated spec, byte-identical to the generator's\n\
+         \x20 output (provenance test `f2_generator_reproduces_frozen_corpus_bytes`)\n\
+         - Manifest: `MANIFEST.sha256` (per-file SHA-256)\n\
+         - Freeze hash (SHA-256 of MANIFEST.sha256): {freeze_hash}\n"
+    );
+    std::fs::write(dir.join("FREEZE.md"), record.as_bytes())
+        .map_err(|e| format!("freeze: cannot write FREEZE.md: {e}"))?;
+    Ok(freeze_hash)
+}
+
+/// Load the frozen corpus files from `dir`, verifying
+/// every file against `MANIFEST.sha256` before use.
+pub fn load_corpus_files(dir: &std::path::Path) -> Result<Vec<BlendSpec>, String> {
+    let manifest = std::fs::read_to_string(dir.join("MANIFEST.sha256"))
+        .map_err(|e| format!("corpus files: cannot read MANIFEST.sha256 in {dir:?}: {e}"))?;
+    let mut specs = Vec::new();
+    for (index, line) in manifest.lines().enumerate() {
+        let (expected, name) = line
+            .split_once("  ")
+            .ok_or_else(|| format!("corpus files: manifest line {} is malformed", index + 1))?;
+        let bytes = std::fs::read(dir.join(name))
+            .map_err(|e| format!("corpus files: cannot read {name}: {e}"))?;
+        let actual = crate::sha256_hex(&bytes);
+        if actual != expected {
+            return Err(format!(
+                "corpus files: {name} hashes to {actual}, manifest records {expected}"
+            ));
+        }
+        let spec: BlendSpec = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("corpus files: {name} does not parse as a blend spec: {e}"))?;
+        specs.push(spec);
+    }
+    if specs.len() != CORPUS_SPECS {
+        return Err(format!(
+            "corpus files: manifest carries {} specs, the corpus is {CORPUS_SPECS}",
+            specs.len()
+        ));
+    }
+    Ok(specs)
+}
+
+/// Run the corpus gate over the generated corpus
+/// (the pre-F-2 route; kept for the provenance
+/// comparison — the gate run of record is
+/// [`run_corpus_from_files`]).
 pub fn run_corpus() -> Result<CorpusReport, String> {
+    let specs: Vec<BlendSpec> = (0..CORPUS_SPECS).map(corpus_spec).collect();
+    run_gate(&specs)
+}
+
+/// Run the corpus gate over the FROZEN corpus files in
+/// `dir` (cure F-2: the G-1 gate run of record).
+pub fn run_corpus_from_files(dir: &std::path::Path) -> Result<CorpusReport, String> {
+    let specs = load_corpus_files(dir)?;
+    run_gate(&specs)
+}
+
+/// Run the corpus gate over `specs`: double-compile
+/// every spec, measure the boundary continuity, and
+/// measure the contact error at transition boundaries
+/// against the per-clip baselines.
+fn run_gate(specs: &[BlendSpec]) -> Result<CorpusReport, String> {
     let mut identical = 0_usize;
     let mut max_step: i64 = 0;
     let mut contact_samples = 0_usize;
     let mut max_contact_error: i64 = 0;
     let mut contact_error_sum: i128 = 0;
 
-    for index in 0..CORPUS_SPECS {
-        let spec = corpus_spec(index);
+    for spec in specs {
         let first = spec.compile().map_err(|r| r.to_string())?;
         let second = spec.compile().map_err(|r| r.to_string())?;
         if first.canonical_bytes() == second.canonical_bytes() {
@@ -239,7 +351,7 @@ pub fn run_corpus() -> Result<CorpusReport, String> {
     }
 
     Ok(CorpusReport {
-        specs: CORPUS_SPECS,
+        specs: specs.len(),
         double_compile_identical: identical,
         max_boundary_step_milli: max_step,
         continuity_bound_milli: CONTINUITY_MAX_STEP_MILLI,

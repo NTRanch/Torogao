@@ -136,6 +136,182 @@ fn register_binding_refusals_are_preserved_by_name() {
 }
 
 #[test]
+fn f2_file_driven_corpus_reproduces_the_landed_numbers() {
+    // Cure F-2: the gate run of record is over the
+    // frozen corpus FILES. Because the frozen files are
+    // byte-identical to the generated specs, the
+    // file-driven run must reproduce the landed corpus
+    // numbers exactly (Phase 2 landing evidence).
+    let dir = torogao_phase2::corpus::corpus_dir();
+    let report = torogao_phase2::corpus::run_corpus_from_files(&dir)
+        .expect("file-driven corpus gate runs over the frozen files");
+    assert_eq!(report.specs, 64);
+    assert_eq!(report.double_compile_identical, 64);
+    assert_eq!(report.max_boundary_step_milli, 175);
+    assert_eq!(report.contact_samples, 1408);
+    assert_eq!(report.max_contact_error_milli, 54);
+    assert_eq!(report.mean_contact_error_milli, 8.183238636363637);
+    assert!(report.continuity_pass);
+}
+
+#[test]
+fn f2_generator_reproduces_frozen_corpus_bytes() {
+    // Cure F-2 provenance: the deterministic generator
+    // still reproduces the frozen files byte for byte,
+    // and every file matches MANIFEST.sha256 (the
+    // loader verifies the manifest; here the generator
+    // itself is pinned against the frozen bytes).
+    let dir = torogao_phase2::corpus::corpus_dir();
+    for index in 0..torogao_phase2::corpus::CORPUS_SPECS {
+        let frozen = std::fs::read(dir.join(torogao_phase2::corpus::corpus_file_name(index)))
+            .expect("frozen corpus file exists");
+        assert_eq!(
+            frozen,
+            torogao_phase2::corpus::corpus_spec_bytes(index),
+            "spec {index}: generator output differs from the frozen file"
+        );
+    }
+    let specs = torogao_phase2::corpus::load_corpus_files(&dir)
+        .expect("frozen corpus loads and verifies against its manifest");
+    assert_eq!(specs.len(), torogao_phase2::corpus::CORPUS_SPECS);
+}
+
+#[test]
+fn c1_incremental_digest_equals_full_document_hash() {
+    // Cure C-1(b): the incremental per-section digest
+    // must equal the full canonical hash after every
+    // command — the digest definition did not change,
+    // only its computation cost. Exercised on the
+    // factory-scale document (the falsifier's document)
+    // and on a small document through every mutation
+    // command, undo, and redo.
+    let mut stack = EditorStack::new();
+    let factory = torogao_phase2::bench::factory_doc();
+    stack.execute(&Command::DocNew(factory.clone())).unwrap();
+    assert_eq!(stack.doc_hash(), factory.hash());
+    for i in 0..12 {
+        let cmd = if i % 2 == 0 {
+            Command::WeightsPaint(torogao_phase2::doc::WeightsPaint {
+                bone: "bone7".to_string(),
+                region: "shoulder".to_string(),
+                weight_milli: 600,
+            })
+        } else {
+            Command::GizmoMove(torogao_phase2::doc::GizmoMove {
+                region: "hand".to_string(),
+                delta_milli: [1, 0, 0],
+            })
+        };
+        stack.execute(&cmd).unwrap();
+        assert_eq!(
+            stack.doc_hash(),
+            stack.document().expect("doc").hash(),
+            "after command {i}"
+        );
+    }
+
+    let doc = torogao_phase2::EditorDoc::parse(
+        r#"{"format":"torogao-editor-doc/1","name":"c1","bones":[{"name":"root","parent":null,"len_milli":100},{"name":"arm","parent":"root","len_milli":50}],"vertices":[{"name":"v0","region":"shoulder","pos_milli":[0,0,0],"weights":{"arm":500}}]}"#,
+    )
+    .expect("doc parses");
+    let mut stack = EditorStack::new();
+    stack.execute(&Command::DocNew(doc)).unwrap();
+    let commands = [
+        Command::RigVariant(torogao_phase2::doc::RigVariant {
+            suffix: "-v2".to_string(),
+            add_bone: Some(torogao_phase2::doc::Bone {
+                name: "hand".to_string(),
+                parent: Some("arm".to_string()),
+                len_milli: 25,
+            }),
+            scale_bone: Some(torogao_phase2::doc::ScaleBone {
+                name: "arm".to_string(),
+                len_milli: 60,
+            }),
+        }),
+        Command::CorrectiveAuthor(torogao_phase2::doc::Corrective {
+            name: "reach-fix".to_string(),
+            pose: "reach-up".to_string(),
+            channel: "arm.l".to_string(),
+            delta_milli: 12,
+        }),
+        Command::WeightsPaint(torogao_phase2::doc::WeightsPaint {
+            bone: "arm".to_string(),
+            region: "shoulder".to_string(),
+            weight_milli: 700,
+        }),
+        Command::GizmoMove(torogao_phase2::doc::GizmoMove {
+            region: "shoulder".to_string(),
+            delta_milli: [3, 0, 0],
+        }),
+    ];
+    for (i, cmd) in commands.iter().enumerate() {
+        stack.execute(cmd).unwrap();
+        assert_eq!(
+            stack.doc_hash(),
+            stack.document().expect("doc").hash(),
+            "after mutation {i}"
+        );
+    }
+    for i in 0..commands.len() {
+        stack.execute(&Command::Undo).unwrap();
+        assert_eq!(
+            stack.doc_hash(),
+            stack.document().expect("doc").hash(),
+            "after undo {i}"
+        );
+    }
+    for i in 0..commands.len() {
+        stack.execute(&Command::Redo).unwrap();
+        assert_eq!(
+            stack.doc_hash(),
+            stack.document().expect("doc").hash(),
+            "after redo {i}"
+        );
+    }
+}
+
+#[test]
+fn c1_delta_undo_redo_round_trip_and_history_bound() {
+    // Cure C-1(a): undo applies delta before-images and
+    // restores the exact prior document (hash-verified);
+    // redo re-executes to the exact later document; the
+    // MAX_HISTORY bound now bounds delta records.
+    let doc = torogao_phase2::EditorDoc::parse(
+        r#"{"format":"torogao-editor-doc/1","name":"c1d","bones":[{"name":"root","parent":null,"len_milli":100}],"vertices":[{"name":"v0","region":"r","pos_milli":[0,0,0],"weights":{}}]}"#,
+    )
+    .expect("doc parses");
+    let initial = doc.hash();
+    let mut stack = EditorStack::new();
+    stack.execute(&Command::DocNew(doc)).unwrap();
+    let paint = Command::WeightsPaint(torogao_phase2::doc::WeightsPaint {
+        bone: "root".to_string(),
+        region: "r".to_string(),
+        weight_milli: 250,
+    });
+    stack.execute(&paint).unwrap();
+    let painted = stack.doc_hash();
+    assert_ne!(painted, initial);
+    stack.execute(&Command::Undo).unwrap();
+    assert_eq!(stack.doc_hash(), initial, "delta undo restores the pre-paint hash");
+    stack.execute(&Command::Redo).unwrap();
+    assert_eq!(stack.doc_hash(), painted, "redo restores the painted hash");
+
+    // The history bound: after MAX_HISTORY + 10 further
+    // mutations, exactly MAX_HISTORY undos are available
+    // (the oldest delta records are dropped, by name of
+    // the bound).
+    for _ in 0..(torogao_phase2::core::MAX_HISTORY + 10) {
+        stack.execute(&paint).unwrap();
+    }
+    let mut undos = 0_usize;
+    while stack.execute(&Command::Undo).is_ok() {
+        undos += 1;
+    }
+    assert_eq!(undos, torogao_phase2::core::MAX_HISTORY);
+}
+
+#[test]
 fn editor_refusals_by_name() {
     let mut stack = EditorStack::new();
     let doc = torogao_phase2::EditorDoc::parse(
