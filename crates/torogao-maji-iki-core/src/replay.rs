@@ -86,6 +86,13 @@ impl GameState {
         self.dungeon.as_ref()
     }
 
+    /// The raw RNG state (the DetChecksum sample's `rng`
+    /// field, save0551 section 2f): the checksum seals it,
+    /// this exposes it for the autoplay driver's event log.
+    pub fn rng_state_raw(&self) -> u32 {
+        self.rng.state_raw()
+    }
+
     /// Apply one recorded input.
     pub fn apply(&mut self, input: Input) {
         match input {
