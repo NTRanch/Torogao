@@ -418,7 +418,7 @@ mod tests {
         let idx = sink.accessor_indices(&indices);
         let colour = sink.accessor_vec4_f32(&vec![[0.4, 0.25, 0.15, 1.0]; positions.len()]);
 
-        let mut prim = |material: usize, with_colour: bool| {
+        let prim = |material: usize, with_colour: bool| {
             let mut attributes = json!({ "POSITION": pos });
             if with_colour {
                 attributes["COLOR_0"] = json!(colour);

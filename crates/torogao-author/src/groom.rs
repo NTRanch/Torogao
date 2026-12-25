@@ -284,7 +284,7 @@ pub fn derive_groom(
             curl: CurlParams {
                 radius_m: 0.002 + 0.001 * (lock_index % 5) as f32,
                 turns: 1.0 + 0.5 * (lock_index % 4) as f32,
-                phase_rad: (lock_index as f32) * 0.785_398_2,
+                phase_rad: (lock_index as f32) * std::f32::consts::FRAC_PI_4,
             },
             tint_rgb: [shade, shade * 0.97, shade * 0.94],
         });
