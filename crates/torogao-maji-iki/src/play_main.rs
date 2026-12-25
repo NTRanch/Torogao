@@ -1481,6 +1481,7 @@ impl Player {
                 self.status = format!("TIME LEAP — loop {loop_counter} begins");
             }
             CampaignEvent::StoryExhausted => {
+                println!("[campaign] story exhausted — rest or explore until the next leap");
                 self.status = "the story waits for a later loop".to_string();
             }
             CampaignEvent::CampaignCleared => {
