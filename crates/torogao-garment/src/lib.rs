@@ -32,11 +32,16 @@
 #![forbid(unsafe_code)]
 
 pub mod canonical;
+pub mod pattern;
 pub mod catalogue;
 pub mod template;
 
 pub use canonical::{sha256_hex, to_canonical_json};
 pub use catalogue::{Catalogue, CatalogueEntry, Census};
+pub use pattern::{
+    BendCheck, GarmentClass, GarmentPatternSpec, GarmentPiece, PatternPanel, PieceDecision,
+    SewnMesh, bend_at_joint, bend_check, sew_pair,
+};
 pub use template::{
     Body, GarmentError, GarmentResult, GarmentTemplate, HairTemplate, Measurement, Panel,
     Parameter, Provenance, PullResponse, Scale, Template, resolve,
