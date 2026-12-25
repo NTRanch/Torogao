@@ -1,8 +1,9 @@
 //! Schisma gate-position battery for the Maji_Iki title
 //! embedding (evaluation of record 2026-12-19 §3, embedding
 //! shape item 3a): the full prove registry evaluated at the S4
-//! gate position, over the same seat data the S4 gate verifies
-//! (`MAJI_IKI_S1_DIR` / `MAJI_IKI_CSV_DIR`), with the frame
+//! gate position, over the same fixture data the S4 gate verifies
+//! (`MAJI_IKI_S1_DIR` / `MAJI_IKI_CSV_DIR` override the tracked
+//! `tests/fixtures` defaults), with the frame
 //! pack emitted at the render position and judged through the
 //! ghostpop external probe when it is installed
 //! (`MAJI_IKI_GHOSTPOP_HOME`).
@@ -26,8 +27,8 @@ fn seat_dir(env: &str, rel: &str) -> PathBuf {
 #[test]
 fn prove_gate_full_registry_at_s4_position() {
     let mut roots = Roots::from_env();
-    roots.s1_dir = seat_dir("MAJI_IKI_S1_DIR", "../../../s1-in");
-    roots.csv_dir = seat_dir("MAJI_IKI_CSV_DIR", "../../../data/csv");
+    roots.s1_dir = seat_dir("MAJI_IKI_S1_DIR", "tests/fixtures/s1-in");
+    roots.csv_dir = seat_dir("MAJI_IKI_CSV_DIR", "tests/fixtures/csv");
 
     let scratch = std::env::temp_dir().join(format!("maji-iki-prove-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);

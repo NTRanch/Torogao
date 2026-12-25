@@ -1,0 +1,12 @@
+﻿定義名前,名前_ja,名前_en,名前_zh,説明_ja,説明_en,説明_zh,説明２_ja,説明２_en,説明２_zh,説明３_ja,説明３_en,説明３_zh,説明４_ja,説明４_en,説明４_zh,_dirty
+叡智室選択,魔力は「叡智」を身に着けること,"Magical power comes from acquiring ""Wis""",魔力在于掌握“叡智”,先生から習いましたよね？,"You learned it from the teacher, right?",老师教过你了吧？,,,,,,,,,,
+叡智室選択,エピソード♡,Episode♡,小故事♡,,,,,,,,,,,,,
+叡智室選択,「叡智室」について,About the Wis Chamber,关于「叡智室」,この施設の使いかたを表示します,Show how to use this facility,显示设施使用方法,,,,,,,,,,
+契約選択,獲得：紫の叡智[学①]/[STU1],Acquired: Purple Wis [学①]/[STU1],获得：紫之叡智[学①]/[STU1],古代魔法の言語の知識が身につくのよ,You'll gain knowledge of the ancient magical language.,你将掌握古代魔法语言的知识哦,【消費：[ICON_EKISU]エキス[USEINK1]】あと[STC1],【Consumption: [ICON_EKISU]Oil [USEINK1]】 [STC1],【消耗：[ICON_EKISU]液[USEINK1]】剩余[STC1],,,,,,,
+契約選択,獲得：青の叡智[学②]/[STU2],Acquired: Azure Wis [学②]/[STU2],获得：青之叡智[学②]/[STU2],魔数学の論理だてた思考が身につくのよ,Gain logical thinking of demon math.,魔数学的逻辑化思维已深入骨髓,【消費：[ICON_EKISU]エキス[USEINK2]】あと[STC2],【Consumption: [ICON_EKISU]Oil [USEINK2]】 [STC2],【消耗：[ICON_EKISU]液[USEINK2]】剩余[STC2],,,,,,,
+契約選択,獲得：赤の叡智[学③]/[STU3],Acquired: Crimson Wis [学③]/[STU3],获得：红之叡智[学③]/[STU3],錬金召喚術による召喚と錬成が身につくのよ,Master summoning and transmutation through Alchemic Summoning,通过炼金召唤术掌握召唤与炼成,【消費：[ICON_EKISU]エキス[USEINK3]】あと[STC3],【Consumption: [ICON_EKISU]Oil [USEINK3]】 [STC3],【消耗：[ICON_EKISU]液[USEINK3]】剩余[STC3],,,,,,,
+契約選択,獲得：黄の叡智[学④]/[STU4],Acquired: Wis of Yellow [学④]/[STU4],获得：黄之叡智[学④]/[STU4],魔術式学による魔法詠唱術が身に付くのよ,You will master magical incantation through Ritual Studies.,通过魔术式学掌握魔法咏唱术哦,【消費：[ICON_EKISU]エキス[USEINK4]】あと[STC4],【Consumption: [ICON_EKISU]Oil [USEINK4]】 [STC4],【消耗：[ICON_EKISU]液[USEINK4]】剩余[STC4],,,,,,,
+契約選択,獲得：灰の叡智[学⑤]/[STU5],Acquired: Gray Wis [学⑤]/[STU5],获得：灰之叡智[学⑤]/[STU5],すべての叡智が混ざり合う禁断の知識よ,Forbidden knowledge where every Wis melts together,所有叡智混合而成的禁忌知识,【消費：[ICON_EKISU]エキス[USEINK5]】あと[STC5],【Consumption: [ICON_EKISU]Oil [USEINK5]】 [STC5],【消耗：[ICON_EKISU]液[USEINK5]】剩余[STC5],,,,,,,
+_契約選択,獲得：緑の叡智[学⑥]/[STU6],Acquired: Green Wis [学⑥]/[STU6],获得：绿之叡智[学⑥]/[STU6],？？？？,？？？？,？？？？,【消費：[ICON_EKISU]エキス[USEINK6]】あと[STC6],【Consumption: [ICON_EKISU]Oil [USEINK6]】 [STC6],【消耗：[ICON_EKISU]液[USEINK6]】剩余[STC6],,,,,,,
+_叡智室控え,個人指導中,Private Lesson in Session,个别指导中,しばらく席を外しますので,She will be away for a while,暂时离席,お気になさらず,Please don't mind us,请不要介意,,,,,,,
+_叡智室控え,個人指導を覗く,Peek at the Lesson,偷看个别指导,,,,,,,,,,,,,

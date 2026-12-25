@@ -1,0 +1,443 @@
+﻿Category,Key,Index,Value_ja,Value_en,Value_zh
+VOICE,aegivoice,0,んっ,Hmm,嗯
+VOICE,aegivoice,1,ぁっ,Ah!,啊！
+VOICE,aegivoice,2,んぁっ,Ahh!,嗯啊
+VOICE,aegivoice,3,アッ,Ah,啊
+VOICE,aegivoice,4,んんッ,Hmm...,嗯嗯
+VOICE,aegivoice,5,…んッ,…Hmph,嗯……
+VOICE,aegivoice,6,ひゃっ,Yikes!,呀！
+VOICE,aegivoice,7,ふぁっ,Huh?,噗
+VOICE,aegivoice,8,んくっ,Hmph,嗯呜
+VOICE,aegivoice,9,はぅっ,Huh!,啊呜
+VOICE,aegivoice,10,ふぅっ,Phew,呼——
+VOICE,aegivoice,11,んぅっ,Hmm...,嗯呜
+VOICE,aegivoice,12,おっ,Oh!,哦
+VOICE,aegivoice,13,ほぅっ,Huh?,唔
+VOICE,aegivoice,14,んほっ,Huh?,嗯噗
+VOICE,aegivoice,15,ぉっ,Oh!,咦
+VOICE,aegivoice,16,おふっ,Oh my!,噗
+VOICE,aegivoice,17,らっ,Rac,啦
+VOICE,aegivoice,18,めっ,No way!,呸
+VOICE,aegivoice,19,にゃっ,Meow,喵
+VOICE,aegivoice,20,ひぅっ,Hee!,呜——
+VOICE,aegiIkuvoice,0,ひぃっ,Eek!,呜哇——
+VOICE,aegiIkuvoice,1,あぅっ,Aww!,啊呜
+VOICE,aegiIkuvoice,2,んぐっ,Ugh,唔呜
+VOICE,aegiIkuvoice,3,ふぁぁっ,Faaah!,啊啊——
+VOICE,aegiIkuvoice,4,うぅっ,Ugh,唔——
+VOICE,aegiIkuvoice,5,んきっ,Hmph!,嗯啧
+VOICE,aegiIkuvoice,6,おほっ,Oh my!,哦噢
+VOICE,aegiIkuvoice,7,おほぉ,Oh my!,哦哦
+VOICE,aegiIkuvoice,8,んほぉ,Huh?,嗯噢
+VOICE,aegiIkuvoice,9,おっほ,Oh my!,噢噢
+VOICE,aegiIkuvoice,10,ほぉっ,Huh?,嚯——
+VOICE,aegiIkuvoice,11,らめっ,No way!,不行！
+VOICE,aegiIkuvoice,12,にゃぁっ,Meow!,喵——
+VOICE,aegiIkuvoice,13,ひにゃっ,Hinyah!,嘰呀
+VOICE,aegiIkuvoice,14,みゃぅっ,Myaaah!,喵呜
+VOICE,deruvoice,0,でるっ♡,Here I come♡,出来啦♡
+VOICE,deruvoice,1,きちゃっ♡,Oh no!,糟糕啦♡
+VOICE,deruvoice,2,くるっ♡,Swirl♡,转转♡
+VOICE,deruvoice,3,くりゅっ♡,Crunch♡,啾♡
+VOICE,deruvoice,4,でちゃっ♡,Here I come♡,出来啦♡
+VOICE,deruvoice,5,ぎもぢぃ♡,Gimoji♡,呜呜呜♡
+VOICE,deruvoice,6,がんじる♡,I'm worried♡,揪心♡
+VOICE,deruvoice,7,ずごぃ♡,Awesome♡,超厉害♡
+VOICE,deruvoice,8,あちゅい♡,Hot♡,好热♡
+VOICE,deruvoice,9,らめぇ♡,No way♡,不行啦♡
+VOICE,deruvoice,10,にゃはぁ♡,Nyaaah♡,喵哈啊♡
+VOICE,deruvoice,11,ひにゃぁ♡,Hinyah♡,喵呜♡
+VOICE,deruvoice,12,おほぉ♡,Oh my!♡,哦哦哦♡
+VOICE,deruvoice,13,ほぉぉ♡,Whoa♡,哦哦哦♡
+VOICE,deruIkuvoice,0,ぎもぢよぎ♡,Gimojiyogi♡,咿咿呀呀♡
+VOICE,deruIkuvoice,1,がんじずぎ♡,Too much♡,太可爱了♡
+VOICE,deruIkuvoice,2,どまんにゃい♡,No way!♡,多曼喵♡
+VOICE,deruIkuvoice,3,おほぉぉっ♡,Ohhhhh♡,哦哦哦
+VOICE,deruIkuvoice,4,おほおぉっ♡,Oh my gosh♡,哦哦哦哦♡
+VOICE,deruIkuvoice,5,おっほぉぉっ♡,Ohhhhh♡,哦噢噢噢♡
+VOICE,deruIkuvoice,6,らめえぇぇっ♡,Noooooo♡,不行啦啊啊啊♡
+VOICE,deruIkuvoice,7,にゃはぁぁっ♡,Nyaaah♡,喵啊啊啊♡
+VOICE,deruIkuvoice,8,ひにゃあぁっ♡,Hinyaaaah♡,喵呀啊♡
+LABEL,LABEL,0,緊急事態,Emergency,緊急事態
+LABEL,LABEL,1,落第点,Failing grade,落第点
+LABEL,LABEL,2,落第点,Failing grade,落第点
+LABEL,LABEL,3,平均的,average,平均的
+LABEL,LABEL,4,もう少し,A little more,再多一点
+LABEL,LABEL,5,進級確定,Promotion Confirmed,進級確定
+LABEL,LABEL,6,優等生,top student,優等生
+LABEL,LABEL,7,飛び級候補,Candidate for grade skipping,跳级候选人
+LABEL,LABEL,8,天才,Genius,天才
+LABEL,LABEL,9,叡智な魔女,Wis The Witch,叡智的魔女
+LABEL,EROLABEL,0,処女,virgin,处女
+LABEL,EROLABEL,1,初心者,Beginner,初学者
+LABEL,EROLABEL,2,淫乱見習い,Apprentice Slut,淫乱见习生
+LABEL,EROLABEL,3,淫乱,Lewd,淫乱
+LABEL,EROLABEL,4,ビッチ,Bitch,贱人
+LABEL,EROLABEL,5,絶倫,endless,精力旺盛
+LABEL,EROLABEL,6,性の求道者,The Seeker of Sexuality,性之求道者
+LABEL,EROLABEL,7,快楽の化身,The embodiment of pleasure,快乐的化身
+LABEL,EROLABEL,8,淫魔,Succubus,淫魔
+LABEL,EROLABEL,9,淫魔,Succubus,淫魔
+LABEL,VIRGIN,0,処女,Virgin,处女
+LABEL,VIRGIN,1,非処女,Not a virgin,非处女
+DUNGEON,KINSHYOKO,0,紫,Purple,紫
+DUNGEON,KINSHYOKO,1,青,Blue,青
+DUNGEON,KINSHYOKO,2,赤,Red,红
+DUNGEON,KINSHYOKO,3,黄,Yellow,黄
+DUNGEON,KINSHYOKO,4,灰,Gray,灰
+DUNGEON,KINSHYOKO,5,緑,Green,绿
+DUNGEON,KINSHYOKO,6,混,Chaos,混
+DUNGEON,KINSHYOKO,7,沌,Chaos,混沌
+DUNGEON,TSUIOKU,0,支配の性癖,Domination Fetish,支配的性癖
+DUNGEON,TSUIOKU,1,露出の性癖,Exhibition Fetish,暴露癖
+DUNGEON,TSUIOKU,2,声漏の性癖,Moaning Fetish,漏声癖
+DUNGEON,TSUIOKU,3,睡魔の性癖,Sleep Fetish,睡魔的性癖
+DUNGEON,TSUIOKU,4,母性の性癖,Mom Fetish,母性性癖
+DUNGEON,TSUIOKU,5,愛欲の性癖,Lust Fetish,爱欲性癖
+DUNGEON,TSUIOKU,6,鉄壁の性癖,Ironwall Fetish,铁壁性癖
+DUNGEON,TSUIOKU,7,従順の性癖,Obedience Fetish,从顺性癖
+DUNGEON,TSUIOKU,8,混欲の性癖,Promiscuity Fetish,混欲性癖
+DUNGEON,SEIHEKI,0,青の叡智,Blue Wis,青之叡智
+DUNGEON,SEIHEKI,1,青の叡智,Blue Wis,青之叡智
+DUNGEON,SEIHEKI,2,黄の叡智,Yellow Wis,黄之叡智
+DUNGEON,SEIHEKI,3,紫の叡智,Purple Wis,紫之叡智
+DUNGEON,SEIHEKI,4,赤の叡智,Red Wis,红之叡智
+DUNGEON,SEIHEKI,5,赤の叡智,Red Wis,红之叡智
+DUNGEON,SEIHEKI,6,黄の叡智,Yellow Wis,黄之叡智
+DUNGEON,SEIHEKI,7,紫の叡智,Purple Wis,紫之叡智
+DUNGEON,SEIHEKI,8,灰の叡智,Gray Wis,灰之叡智
+MENU,aegitext,0,[イキ]たい\n[イキ]たい\n[イケ]ない\n[イケ]ない\n[イギ]たい\n[イギ]たい\n[イギ]たい\n[イギ]たい\n[イケ]ない\n[イケ]ない\n[イケ]ない！\n[イケ]ない！\n[イケ]ないのぉ！\n[イかせてぇぇぇ]！\n　　　　　　　　,I wanna [come]\nI wanna [come]\nI can't [come]\nI can't [come]\nI wanna [come]\nI wanna [come]\nI wanna [come]\nI wanna [come]\nI can't [come]\nI can't [come]\nI can't [come]!\nI can't [come]!\nI can't [comeeeee]!\nMake me [cummmmm]!　　　　　　　　,想[高潮]\n想[高潮]\n[高]不了\n[高]不了\n想[射]\n想[射]\n想[射]\n想[射]\n[高]不了\n[高]不了\n[高]不了！\n[高]不了！\n[高]不了呀！\n让我[高潮]啊啊啊！\n
+EFFECT,IkuText,0,イクッ,I'm coming!,啊——
+UI,Kinshoko_suffix,0,ノ禁書庫, Wislib,魅库
+MODEOPEN,home,0,ホーム,Home,首页
+MODEOPEN,unlocked,0,が解放,has been released,被解放
+MODEOPEN,wisdom_became,0,の叡智が , Wis reached Lv,的叡智 
+MODEOPEN,wisdom_became_suffix,0, になり, became, 成为
+MODEOPEN,wisdom_lv_became,0,叡智Lvが ,WisLV reached Lv,叡智Lv 
+MODEOPEN,wisdom_lv_became_suffix,0, になった, has become, 变成了
+MODEOPEN,hp_label,0,・ＨＰ：,・HP:,・HP：
+MODEOPEN,wisdom_analysis,0,の叡智ノ分析, Wis's Analysis,叡智之分析
+MODEOPEN,discovered,0,を発見！,Found!,发现了！
+MODEOPEN,enhanced,0,へ強化！,Strengthen!,强化！
+MODEOPEN,extract_label,0,[ICON_EKISU]エキス,[ICON_EKISU]Oil,[ICON_EKISU]液
+MODEOPEN,extract_obtained,0, を獲得！, Achieved!, 获得！
+MODEOPEN,yesterday_climax,0,昨日の絶頂：,Yesterday's climax:,昨日的高潮：
+MODEOPEN,magic_key_obtained,0,・[ICON_KEY]魔法の鍵：,・[ICON_KEY]Magic Key Obtained:,・[ICON_KEY]魔法钥匙：
+MODEOPEN,magic_key_obtained_suffix,0,個を獲得, obtained, 个已获得
+MODEOPEN,wisdom_lv_label,0,・叡智Lv：,・Wis Lv：,・叡智Lv：
+MODEOPEN,hands_max_label,0,・魔手の召喚上限：,・Summoning limit for Hand:,・魔手召唤上限：
+MODEOPEN,extract_lv_label,0,・[ICON_EKISU]エキス：,・[ICON_EKISU]Oil：,・[ICON_EKISU]液：
+MODEOPEN,seven_days_climax,0,・７日間の絶頂：,・7-Day climax:,・七日高潮：
+MODEOPEN,wisdom_cap_release,0,の叡智な棒を獲得し, Wis Rod acquired!,的叡智之棒已获得！
+MODEOPEN,wisdom_cap_release_2,0,叡智Lv上限が ,Wis cap raised to ,叡智上限提升至
+MODEOPEN,wisdom_cap_release_suffix,0, に上昇した,!,！
+MODEOPEN,library_floor_release,0,の禁書庫が , Wislib ,魅库
+MODEOPEN,library_floor_release_suffix,0,F まで解放,Release up to F,F 解锁
+MODEOPEN,facility_unlocked_label,0,・施設解放：,・Facility Unlocked: ,・设施解锁：
+MODEOPEN,wisdom_orb_obtained,0,獲得した[ICON_TAMA]叡智な玉：,[ICON_TAMA]Wis Orb acquired:,获得的[ICON_TAMA]叡智珠：
+MODEOPEN,wisdom_cloth_obtained,0,獲得した[ICON_NUNO]叡智な布：,[ICON_NUNO]Wis Cloth acquired:,获得的[ICON_NUNO]叡智布：
+MODEOPEN,wisdom_stick_obtained,0,[ICON_BOU]叡智な棒を手に入れた！,Got a [ICON_BOU]Wis Rod!,获得[ICON_BOU]叡智之棒！
+MODEOPEN,wisdom_stick_cap,0,混の叡智上限：,Chaos Wis cap:,混的叡智上限：
+MODEOPEN,chaos_kaiseki_unlocked,0,解析：灰の叡智,Analysis: Gray Wis ,解析：灰之叡智
+MODEOPEN,chaos_stage_pending,0,この先の段階は公開をお待ちください,The next stage is not available yet. Please stay tuned!,后续阶段尚未公开，敬请期待
+MODEOPEN,link_lv_now,0,絶頂リンクLv：,Climax Link Lv:,高潮链接Lv：
+MODEOPEN,link_lv_inline,0,Lv,Lv,Lv
+MODEOPEN,timeloop_prefix,0,◆タイムループ ,◆Time Loop ,◆时间循环
+MODEOPEN,timeloop_suffix,0,回目◆,Chapter Title◆,回目◆
+MODEOPEN,timeleap_inherit_title,0,◆引き継ぎ◆,◆Carried Over◆,◆继承◆
+MODEOPEN,timeleap_inherit_orb,0,・[ICON_TAMA]叡智な玉：,・[ICON_TAMA]Wis Orb：,・[ICON_TAMA]叡智珠：
+MODEOPEN,timeleap_inherit_cap,0,・叡智Lv上限：,・Wis Lv Cap：,・叡智Lv上限：
+MODEOPEN,timeleap_inherit_gacha,0,・ガチャ獲得済み：,・Gacha Acquired：,・扭蛋已获得：
+MODEOPEN,red_moon,0,◆赤き月◆,◆Red Moon◆,◆红月◆
+MODEOPEN,red_moon_until_prefix,0,◆赤き月まで あと,◆Until the Red Moon Only,◆距离红月还有
+MODEOPEN,red_moon_until_suffix,0,日◆,Day◆,日◆
+MODEOPEN,exploration_end,0,◆探索終了◆,◆Exploration Complete◆,◆探索结束◆
+MODEOPEN,update,0,◆アップデート◆,◆Update◆,◆更新◆
+UI,required_prefix,0,必要：,Required:,必要：
+UI,wisdom_lv,0,叡智LV,WisLV,叡智LV
+UI,consume_prefix,0,消費：,Consumption:,消費：
+UI,essence_suffix,0,[ICON_EKISU]エキス,[ICON_EKISU]Oil,[ICON_EKISU]液
+UI,or_higher,0,以上,+,以上
+UI,to_view,0,を見る,View ,观看
+UI,to_analyze,0,を解析する,analyze,进行解析
+UI,analysis_lv_prefix,0,LV, LV,LV
+UI,analysis_lv_to_analyze,0,以上で解析する,+ to analyze,以上进行解析
+UI,to_obtain_count,0,を ,to , 
+UI,to_obtain_pieces,0,個 獲得する,Individual acquisition,个 获得
+UI,clear_library,0,ノ禁書庫を踏破, Wislib,魅库踏破
+UI,unlock_condition,0,解放条件：,Unlock conditions: ,解放条件：
+UI,showcase_funnel_guide,0,叡智室の個人指導を見学する,Peek at the private lesson in the Wis Chamber,先去叡智室偷看个别指导
+UI,showcase_in_lesson,0,個人指導中,Private Lesson in Session,个别指导中
+UI,unlock_condition_locked,0,いまは入れません,Not available right now,现在无法进入
+UI,library_in_days_prefix,0,「あと,In ,「还有
+UI,library_in_days_suffix,0,日」に発生, day(s),日」出现
+UI,library_not_unlocked,0,「未解放」,Not unlocked,「未解锁」
+UI,library_today,0,「今日」発生可能,Available today,「今日」可发生
+UI,library_wisdom_unlock,0,　叡智,  Wis,　叡智
+UI,library_unlock_suffix,0,で解放,+ to unlock,解放
+UI,timeloop_req_prefix,0,7日間,7-Day Cycle ,7天
+UI,timeloop_req_suffix,0,周以上, or more,周以上
+UI,chapter_prefix,0,,Chapter ,第
+UI,chapter_suffix,0,話, episodes,话
+UI,reserve,0,控,Sub,控
+UI,reserve_colon,0,控:,Sub:,控:
+UI,chaos_hand_exclude_hint,0,←（キャンセル）で召喚除外を切替,Press Left/Cancel to toggle summon,按左/取消切换召唤排除
+UI,kohan_transform,0,変身,Form,变身
+UI,stage_winlose_lose,0,敗北時,If Lost,败北时
+UI,stage_winlose_win,0,勝利時,If Won,胜利时
+UI,addfunc_none,0,なし,None,无
+UI,addfunc_move,0,移動,MOV,移动
+UI,addfunc_delay,0,遅延,STUN,延迟
+UI,addfunc_limit,0,限界,LMT,限界
+UI,addfunc_freq,0,頻度,SPD,頻度
+UI,addfunc_knockback,0,吹飛,KB,击飞
+UI,addfunc_hp,0,体力,HP,体力
+UI,addfunc_recovery,0,回復,REC,回復
+UI,addfunc_sensitivity,0,性感,Sexy,性感
+UI,addfunc_range,0,範囲,RNG,范围
+UI,addfunc_attack,0,攻撃,ATK,攻击
+UI,addfunc_strip,0,脱力,Strip,脱力
+UI,addfunc_drop,0,欠片,Drop,碎片
+UI,addfunc_pop,0,敵数,Pop,敌数
+UI,addfunc_speed,0,敵速度,Enemy Spd,敌速度
+UI,free_fadv_limit,0,有料プラン加入で閲覧できます,Available with a paid plan subscription.,订阅付费套餐即可查看
+UI,free_kinshoko_limit,0,有料プラン加入で閲覧できます,Available with a paid plan subscription.,订阅付费套餐即可查看
+UI,free_eichi_limit,0,有料プランが必要となります,A paid plan is required.,需要付费套餐。
+VOICE,ikuFinish,0,イクーーーッ♡,I'm coming! ♡,啊啊啊
+VOICE,ikuRenzoku,0,もうやめ…イクイクイクーッ♡,"Stop it... I'm coming, coming, coming! ♡",别再…啊啊啊
+UI,ballAnalysis3Msg,0,一気に引っ張り出して！...って\nおねだりしてるみたいだけど\n違うからね！,"Pull it all out at once!... It might sound like I'm begging, but I'm not!",一把拽出来！……虽然\n像是在撒娇似的\n但可不是哦！
+SPEAKER,SPEAKER_name,0,アリナ,Alina,艾琳娜
+SPEAKER,SPEAKER_name,1,ミサキ,Misaki,美咲
+SPEAKER,SPEAKER_name,2,マシュ,Mashu,玛修
+SPEAKER,SPEAKER_name,3,ナレーション,Narration,旁白
+SPEAKER,SPEAKER_name,4,生徒1,Student 1,学生1
+SPEAKER,SPEAKER_name,5,生徒２,Student 2,学生2
+SPEAKER,SPEAKER_name,6,生徒３,Student 3,学生3
+SPEAKER,SPEAKER_name,7,生徒４,Student 4,学生4
+SPEAKER,SPEAKER_name,8,？？？,？？？,？？？
+SPEAKER,SPEAKER_name,9,ジェイク,Jake,杰克
+SPEAKER,SPEAKER_name,10,マコーノ,Makono,马科诺
+SPEAKER,SPEAKER_name,11,生徒１,Student 1,学生1
+SPEAKER,SPEAKER_name,12,ノイズ,Noise,诺伊兹
+MENU,aegitext,1,[イキ]たくない,[I don]'t wanna come,[不想]高潮
+SYSTEM,import_dialog,0,セーブデータがあるフォルダを選択してください,Select the folder containing save data,请选择包含存档数据的文件夹
+SYSTEM,first_launch_title,0,ログ送信のお願い,Log Sending Request,日志发送请求
+SYSTEM,first_launch_body1,0,フリーズ・不具合発生時にエラーログを自動送信する機能があります。ご協力いただけると改修に大変役立ちます。,There is a feature that automatically sends error logs when a freeze or bug occurs. Your cooperation would be very helpful for improvements.,当发生卡顿或故障时，有自动发送错误日志的功能。您的配合将对改进非常有帮助。
+SYSTEM,first_launch_body2,0,Fキーを押すと画面キャプチャ＋コメント＋セーブデータ＋ログを送信できます。気になったことがあればお気軽にご利用ください。,Press the F key to send a screenshot + comment + save data + logs. Feel free to use it if you notice anything.,按F键可以发送截图+评论+存档数据+日志。如果您发现任何问题，请随时使用。
+SYSTEM,first_launch_note,0,※この設定は「設定」メニューからいつでも変更できます。,*This setting can be changed anytime from the Settings menu.,"※此设置可随时在""设置""菜单中更改。"
+SYSTEM,first_launch_ok,0,協力する,Accept,协助
+SYSTEM,first_launch_import,0,引き継ぎ,Import Save,导入存档
+SYSTEM,first_launch_skip,0,あとで,Later,稍后
+SYSTEM,first_launch_welcome,0,「Magi-Iki Ver{0}」へようこそ,Welcome to Magi-Iki Ver{0},欢迎来到「Magi-Iki Ver{0}」
+SYSTEM,import_step_title,0,データ引き継ぎ,Save Data Transfer,存档继承
+SYSTEM,import_consent_body,0,前バージョンからプレイ中の方はセーブデータを引き継げます。引き継ぐ場合は下のボタンを押すと旧バージョンのフォルダを探します。,If you played a previous version you can import your save data. Press the button below to search for the old version folder.,从旧版本继续游玩的玩家可以继承存档。如需继承，请按下方按钮以搜索旧版本的文件夹。
+SYSTEM,import_btn_consent_yes,0,旧データを引き継ぐ,Import Previous Save,继承旧存档
+SYSTEM,import_btn_newgame,0,新規ではじめる,Start Fresh,重新开始
+SYSTEM,save_pick_title,0,セーブデータを選ぶ,Choose Save Data,选择存档数据
+SYSTEM,save_pick_body,0,続きから遊ぶデータを選ぶがよい。いま遊んでいるデータは退避へ回るので、あとで選び直せる。,"Pick the save data you want to play. Your current data moves to the archive, so you can switch back later.",请选择要继续游玩的存档。当前存档会移入退避区，之后可以再选回来。
+SYSTEM,save_pick_empty,0,選べるセーブデータが見つからなかった。旧バージョンのフォルダを直接選ぶこともできる。,No selectable save data was found. You can also pick an old version folder directly.,未找到可选的存档数据。也可以直接选择旧版本的文件夹。
+SYSTEM,save_pick_more,0,※他 {0} 件は表示しきれないため「フォルダを選ぶ」から指定するがよい。,*{0} more entries are not shown. Use Choose Folder to pick them.,※还有 {0} 项未显示，请通过“选择文件夹”指定。
+SYSTEM,save_pick_row_archive,0,退避{0},Archive {0},退避{0}
+SYSTEM,save_pick_progress,0,{0}周目 {1}日目 / Lv{2} / 叡智{3},Loop {0} Day {1} / Lv {2} / Wis {3},第{0}周 第{1}天 / Lv{2} / 叡智{3}
+SYSTEM,save_pick_progress_unknown,0,進行度は読めなかった,Progress unreadable,无法读取进度
+SYSTEM,save_pick_btn_folder,0,フォルダを選ぶ,Choose Folder,选择文件夹
+SYSTEM,save_pick_btn_cancel,0,やめる,Cancel,取消
+SYSTEM,save_pick_done,0,セーブデータを切り替えた。前のデータは退避に入っている。,Save data switched. Your previous data is in the archive.,已切换存档数据。之前的数据已存入退避区。
+SYSTEM,import_note,0,※引き継ぎは後から「設定」メニューの「引き継ぎ実行」でも実行できます。,*You can also import later from the Settings menu via Import Save.,"※之后也可以在""设置""菜单的""继承存档""中执行。"
+SYSTEM,import_success,0,セーブデータを引き継ぎました。,Save data imported successfully.,存档继承成功。
+SYSTEM,save_write_failed,0,セーブの保存に失敗しました。空き容量とアクセス権を確認してください。,Failed to save. Please check free disk space and write permissions.,存档保存失败。请检查磁盘剩余空间与写入权限。
+SYSTEM,save_write_failed_path,0,保存先: {0},Save location: {0},保存位置: {0}
+SYSTEM,save_lock_diag_ask,0,セーブの保存が繰り返し失敗しています。原因調査のため、保存を妨げているプロセスの名前などの追加情報を開発者へ送信しますか?,Your save keeps failing to write. Would you like to send extra diagnostic info (such as the name of the process blocking the save) to help investigate the cause?,存档反复写入失败。是否发送额外的诊断信息（如阻塞保存的进程名称）以帮助调查原因？
+SYSTEM,save_lock_diag_yes,0,送信する,Send,发送
+SYSTEM,save_lock_diag_no,0,今回は送信しない,Not this time,暂不发送
+SYSTEM,import_err_source_not_found,0,フォルダが見つかりませんでした。,The folder was not found.,未找到文件夹。
+SYSTEM,import_err_no_savedata,0,選択したフォルダにSaveDataフォルダが見つかりませんでした。,No SaveData folder was found in the selected folder.,所选文件夹中未找到SaveData文件夹。
+SYSTEM,import_err_no_files,0,セーブデータ（.dat）が見つかりませんでした。,No save files (.dat) were found.,未找到存档文件（.dat）。
+SYSTEM,import_err_backup_failed,0,現在のデータのバックアップに失敗しました。引き継ぎを中止しました。,Failed to back up current data. Import was cancelled.,当前数据备份失败。已中止继承。
+SYSTEM,import_err_copy_failed,0,セーブデータのコピーに失敗しました。,Failed to copy save data.,存档复制失败。
+SYSTEM,save_archive_done,0,現在のデータを退避して新規データで開始しました。「セーブデータを選ぶ」でいつでも戻せます。,Your data was archived and a new game started. Bring it back anytime from Choose Save Data.,已将当前数据退避并以新数据开始。可随时通过“选择存档数据”还原。
+SYSTEM,save_archive_failed,0,データの退避に失敗しました。,Failed to archive the save data.,数据退避失败。
+HELP,help_addfunc_move,0,移動速度,Movement,移动速度
+HELP,help_addfunc_move,1,プレイヤーの移動速度を上げる,Increases player movement speed.,提升玩家的移动速度
+HELP,help_addfunc_delay,0,ヒットストップ,Hit Stun,命中停顿
+HELP,help_addfunc_delay,1,攻撃命中時に敵が硬直する時間を延ばす,Increases the stun/freeze duration on enemies when hit.,增加攻击命中时敌人的硬直时间
+HELP,help_addfunc_limit,0,♥上限,♥ Cap,♥上限
+HELP,help_addfunc_limit,1,<color=#FFFFC8>性癖</color>の<color=#F8BDD0>♥</color>ストック上限を増やす,Raises the maximum <color=#F8BDD0>♥</color> stock for <color=#FFFFC8>Fetishes</color>.,提升<color=#FFFFC8>性癖</color>的<color=#F8BDD0>♥</color>储存上限
+HELP,help_addfunc_freq,0,発動頻度,Frequency,发动频率
+HELP,help_addfunc_freq,1,<color=#FFFFC8>魔手</color>のクールタイムを短縮する,Reduces <color=#FFFFC8>Hand</color> cooldown time.,缩短<color=#FFFFC8>魔手</color>的冷却时间
+HELP,help_addfunc_knockback,0,吹き飛ばし,Knockback,击退
+HELP,help_addfunc_knockback,1,ヒット時に敵を押し出す力を強める,Strengthens knockback on enemies.,增强命中时将敌人推开的力度
+HELP,help_addfunc_hp,0,体力,Max HP,最大体力
+HELP,help_addfunc_hp,1,アリナの最大体力を増やす,Increases Alina's maximum hit points.,增加艾琳娜的最大生命值
+HELP,help_addfunc_recovery,0,HP回復量,HP Recovery,HP回复量
+HELP,help_addfunc_recovery,1,回復効果付き<color=#FFFFC8>性癖</color>の1回の<color=#BDF8D0>ＨＰ</color>回復量を増やす,Increases <color=#BDF8D0>HP</color> healed per tick by recovery <color=#FFFFC8>Fetishes</color>.,增加带有回复效果的<color=#FFFFC8>性癖</color>每次的<color=#BDF8D0>HP</color>回复量
+HELP,help_addfunc_sensitivity,0,性感度,Sensitivity,性感度
+HELP,help_addfunc_sensitivity,1,快感の上昇量を増やす（エロゲージの溜まりが早くなる）,Increases pleasure gain — the Ero Gauge fills up faster.,增加快感累积量，情色槽更快蓄满
+HELP,help_addfunc_range,0,効果範囲,Range,作用范围
+HELP,help_addfunc_range,1,<color=#FFFFC8>魔手</color>の攻撃範囲や効果範囲を広げる,Expands the skill's attack or effect area.,扩大<color=#FFFFC8>魔手</color>的攻击或作用范围
+HELP,help_addfunc_attack,0,攻撃力,Attack Power,攻击力
+HELP,help_addfunc_attack,1,<color=#FFFFC8>魔手</color>の与ダメージを増やす,Increases damage dealt by this Hand.,增加<color=#FFFFC8>魔手</color>造成的伤害
+HELP,help_addfunc_strip,0,脱がし力,Strip Power,脱衣力
+HELP,help_addfunc_strip,1,<color=#FFFFC8>堕ちた魔女</color>の衣服を剥ぎ取る速さを上げる,Speeds up stripping of the Fallen Witch’s clothes.,提高剥下<color=#FFFFC8>堕落魔女</color>衣物的速度
+HELP,help_addfunc_drop,0,ドロップ率,Drop Rate,掉落率
+HELP,help_addfunc_drop,1,敵が倒された時に欠片を落とす確率と量を増やす,Increases the chance and amount of fragments dropped by defeated enemies.,提高敌人死亡时掉落碎片的概率与数量
+HELP,help_addfunc_pop,0,出現数,Spawn Count,出现数量
+HELP,help_addfunc_pop,1,ステージに出現する敵の数を増やす（難度も上がる）,Spawns more enemies per wave (also raises difficulty).,增加每波出现的敌人数量（难度也会提升）
+HELP,help_addfunc_speed,0,敵速度,Enemy Speed,敌人速度
+HELP,help_addfunc_speed,1,敵の移動速度が速くなる（難度上昇デバフ）,Enemies move faster — a difficulty-raising debuff.,敌人移动速度变快（提升难度的负面效果）
+HELP,help_wis,0,叡智,Wis,叡智
+HELP,help_wis,1,魔力の知恵。<color=#FFFFC8>魔手</color>取得と<color=#BDD0F8>禁書庫</color>探索の基軸となる資源。色別に分類される,Magical knowledge — the core resource for learning <color=#FFFFC8>Hands</color> and exploring. Comes in colors (Purple / Blue / Red / Yellow / Gray / Green).,魔力的知识，是学习<color=#FFFFC8>魔手</color>与探索<color=#BDD0F8>魅库</color>的核心资源，按颜色分类
+HELP,help_wislv,0,叡智LV,Wis Level,叡智等级
+HELP,help_wislv,1,全体的な<color=#FFFFC8>叡智</color>の累計段階。主要進行指標,Overall accumulated <color=#FFFFC8>Wis</color> tier — your main progression indicator.,<color=#FFFFC8>叡智</color>的整体累积阶段，是主要的进度指标
+HELP,help_hand,0,魔手,Hand,魔手
+HELP,help_hand,1,戦闘で使う魔法のスキル。ボックスにセットして使用する,A magical skill used in battle — equip <color=#FFFFC8>Hands</color> into boxes to use them.,战斗中使用的魔法技能，装入槽位即可使用
+HELP,help_hand_select,0,探索魔法,Exploration Magic,探索魔法
+HELP,help_hand_select,1,探索に持っていく<color=#FFFFC8>魔手</color>を選ぶ。<color=#FFFFC8>魔手</color>は自動で発動し、<color=#FFFFC8>控え効果</color>でステータスが上昇する,Choose <color=#FFFFC8>Hands</color> for exploration. <color=#FFFFC8>Hands</color> fire automatically; <color=#FFFFC8>reserve effects</color> boost your stats.,选择探索用的<color=#FFFFC8>魔手</color>。<color=#FFFFC8>魔手</color>自动发动，<color=#FFFFC8>替补效果</color>可提升属性
+HELP,help_deck_equip,0,装備と控え,Equipment & Reserves,装备与替补
+HELP,help_deck_equip,1,<color=#FFFFC8>装備</color>した魔手はバトルで<color=#FFFFC8>自動攻撃</color>する。\n<color=#FFFFC8>控え</color>の魔手は攻撃しないが、<color=#FFFFC8>控え効果</color>でステータスが上昇する,<color=#FFFFC8>Equipped</color> Hands <color=#FFFFC8>auto-attack</color> in battle.\n<color=#FFFFC8>Reserve</color> Hands don't attack but their <color=#FFFFC8>reserve effects</color> boost your stats.,<color=#FFFFC8>装备</color>的魔手在战斗中<color=#FFFFC8>自动攻击</color>。\n<color=#FFFFC8>替补</color>的魔手不会攻击，但<color=#FFFFC8>替补效果</color>可提升属性
+HELP,help_deck_marge,0,合成,Synthesis,合成
+HELP,help_deck_marge,1,<color=#FFFFC8>同じ種類</color>かつ<color=#FFFFC8>同じLv</color>の魔手が２つあると<color=#FFFFC8>合成</color>してレベルアップできる。\n<color=#FFFFC8>控え効果</color>の+の値は合算される,"When you have 2 of the same Hand at the <color=#FFFFC8>same Lv</color>, you can <color=#FFFFC8>synthesize</color> them to level up.\n<color=#FFFFC8>Reserve effect</color> + values are combined.",拥有2个<color=#FFFFC8>同种类</color>且<color=#FFFFC8>同等级</color>的魔手时可以<color=#FFFFC8>合成</color>升级。\n<color=#FFFFC8>替补效果</color>的+值会合算
+HELP,help_stat_attack,0,攻撃,ATK,攻击
+HELP,help_stat_attack,1,ダメージ量。(〇.〇秒)は次の攻撃までのクールタイム,Damage dealt. (X.Xs) = cooldown until next attack.,伤害量。(〇.〇秒)为下次攻击的冷却时间
+HELP,help_stat_knockback,0,吹飛,Knockback,击飞
+HELP,help_stat_knockback,1,ヒット時に敵を押し出す力,Knockback,击飞
+HELP,help_stat_delay,0,遅延,STUN,延迟
+HELP,help_stat_delay,1,ヒット時に敵の動きを一瞬止める時間,Duration enemies freeze on hit.,命中时使敌人短暂停止的时间
+HELP,help_stat_size,0,サイズ,Size,范围
+HELP,help_stat_size,1,攻撃判定の範囲,Area of the attack hitbox.,攻击判定的范围大小
+HELP,help_stat_duration,0,出現,Duration,出现
+HELP,help_stat_duration,1,防御壁が出ている持続時間,How long the barrier stays active.,防御壁持续存在的时间
+HELP,help_stat_power,0,威力,Power,威力
+HELP,help_stat_power,1,敵を牽引する力。壁衝突で攻撃力×3の追加ダメージ,Pull force. Wall slam deals ATK×3 bonus damage.,牵引敌人的力量。撞墙时造成攻击力×3的额外伤害
+HELP,help_stat_bounce,0,弾力,Bounce,弹力
+HELP,help_stat_bounce,1,敵を弾き飛ばす力。壁や他の敵に反射して連鎖ダメージ,Flick force. Bounces off walls and enemies for chain damage.,弹飞敌人的力量。在墙壁和敌人间反弹造成连锁伤害
+HELP,help_stat_reach,0,リーチ,Reach,距离
+HELP,help_stat_reach,1,鞭の届く距離。複数装備で合体しリーチ拡大,Whip range. Multiple whips merge for extended reach.,鞭子的攻击距离。多条鞭合体可延长距离
+HELP,help_stat_leap,0,飛躍,Leaps,飞跃
+HELP,help_stat_leap,1,追加ジャンプ回数。敵を踏むとペラペラ化,Extra jump count. Stomping enemies flattens them.,额外跳跃次数。踩踏敌人使其纸片化
+HELP,help_stat_stall,0,足止,Stall,滞留
+HELP,help_stat_stall,1,接触した敵の動きを止める力。敵弾も自動除去する,Stops enemy movement on contact. Also auto-deflects enemy bullets.,阻止接触敌人移动的力量。同时自动消除敌弹
+HELP,help_stat_sustain,0,持続,Sustain,持续
+HELP,help_stat_sustain,1,鞭が出ている持続時間,How long the whip stays active.,鞭子持续存在的时间
+HELP,help_wislib,0,禁書庫,Wislib,魅库
+HELP,help_wislib,1,ボス撃破で<color=#FFFFC8>叡智</color>の上限が拡張される探索ダンジョン,Dungeon where defeating bosses raises your <color=#FFFFC8>Wis</color> cap.,击败Boss可提升<color=#FFFFC8>叡智</color>上限的探索地下城
+HELP,help_wislib_2,0,禁書庫選択,Dungeon Selection,魅库选择
+HELP,help_wislib_2,1,色ごとに異なる敵が出現する。各<color=#BDD0F8>禁書庫</color>で攻略に必要な戦略が変わる,Each color dungeon has different enemies. Strategy varies by dungeon.,每种颜色的<color=#BDD0F8>魅库</color>出现不同敌人，攻略策略各异
+HELP,help_wis_orb,0,叡智な玉,Wis Orb,叡智珠
+HELP,help_wis_orb,1,[ICON_KEY]<color=#88AAFF>魔法の鍵</color>を消費して回すガチャ。指定色の<color=#FFFFC8>叡智</color>をランダムに入手できる,A gacha rolled using [ICON_KEY]<color=#88AAFF>Magic Keys</color> — grants random <color=#FFFFC8>Wis</color> of the chosen color.,消耗[ICON_KEY]<color=#88AAFF>魔法钥匙</color>抽取的扭蛋，可随机获得指定颜色的<color=#FFFFC8>叡智</color>
+HELP,help_wis_rod,0,叡智な棒,Wis Rod,叡智棒
+HELP,help_wis_rod,1,ボス撃破報酬。<color=#FFFFC8>叡智</color>の上限を拡張できる,A boss reward that raises your <color=#FFFFC8>Wis</color> cap (maximum level per color).,击败Boss获得的奖励，可提升<color=#FFFFC8>叡智</color>上限
+HELP,help_wis_cap,0,叡智上限,Wis Cap,叡智上限
+HELP,help_wis_cap,1,各色の<color=#FFFFC8>叡智</color>で保持できる最大レベル。[ICON_BOU]<color=#88AAFF>叡智な棒</color>で上がる,The maximum level of each colored <color=#FFFFC8>Wis</color> you can hold — raised by [ICON_BOU]<color=#88AAFF>Wis Rods</color>.,每种颜色<color=#FFFFC8>叡智</color>可保持的最高等级，使用[ICON_BOU]<color=#88AAFF>叡智棒</color>提升
+HELP,help_oil,0,♂エキス,♂ Oil,♂液
+HELP,help_oil,1,<color=#FFFFC8>叡智</color>の獲得量を増やしたりイベント解放に使う消費資源,A consumable used to boost <color=#FFFFC8>Wis</color> gain or unlock events.,提升<color=#FFFFC8>叡智</color>获得量或解锁事件时使用的消耗资源
+HELP,help_litwis,0,オサナ魔女,Litwis,幼魔女
+HELP,help_litwis,1,小さな魔女型の敵／仲間。ステージ中に出現する,Small witch-type enemies/allies that appear during exploration.,小型的魔女型敌人或同伴，会在探索中登场
+HELP,help_climax_magic,0,絶頂魔法,Climax Magic,高潮魔法
+HELP,help_climax_magic,1,本作の魔法体系。Lv順にアマイキ→マジイキ→ガチイキ→ヤバイキ→カミイキ,"The magic system of this game, in rising grades: Ama-Iki → Magi-Iki → Gachi-Iki → Yaba-Iki → Kami-Iki.",本作的魔法体系，强度顺序：甘技→魔技→刚技→狂技→神技
+HELP,help_magic_key,0,魔法の鍵,Magic Key,魔法钥匙
+HELP,help_magic_key,1,[ICON_TAMA]<color=#88AAFF>叡智な玉</color>ガチャや各種リロールに使用する消費アイテム,A consumable used for the [ICON_TAMA]<color=#88AAFF>Wis Orb</color> gacha and various rerolls.,用于[ICON_TAMA]<color=#88AAFF>叡智珠</color>扭蛋与各种重掷的消耗道具
+HELP,help_ero_gauge,0,エロゲージ,Ero Gauge,情色槽
+HELP,help_ero_gauge,1,画面右上のゲージ。快感・被ダメで上昇し、満タンで絶頂。溜めるほど魔力回復量アップ,Top-right meter — fills from pleasure and damage hits. Max triggers climax; higher gauge = more magic recovery.,屏幕右上的槽，由快感与受伤累积，满槽触发高潮，槽量越高魔力回复越多
+HELP,help_slow_circle,0,スローサークル,Slow Circle,减速圈
+HELP,help_slow_circle,1,範囲内の敵の移動速度を下げる設置スキル。防御的に使う,A placed skill that slows enemies within its area — use defensively.,在范围内降低敌人移速的布设技能，作防御用途
+HELP,help_time_loop,0,タイムループ,Time Loop,时间循环
+HELP,help_time_loop,1,死亡や失敗でその日の朝に戻る。知識・アイテムの一部は持ち越される,Death or failure returns you to the start of the day — knowledge and some items are retained.,死亡或失败时回到当日清晨，知识与部分道具会保留
+HELP,help_fuck_room,0,性行室,Intimacy Room,性交室
+HELP,help_fuck_room,1,[ICON_EKISU]<color=#F8BDD0>エキス</color>を獲得する施設,Facility to earn [ICON_EKISU]<color=#F8BDD0>Oil</color>,获取[ICON_EKISU]<color=#F8BDD0>液</color>的设施
+HELP,help_fuck_room_2,0,♂エキスの使い道,♂ Oil Uses,♂液用途
+HELP,help_fuck_room_2,1,[ICON_EKISU]<color=#F8BDD0>エキス</color>は<color=#FFFFC8>叡智Lv</color>上昇に使用でき、<color=#BDD0F8>入浴室</color>でバフにもなる,"[ICON_EKISU]<color=#F8BDD0>Oil</color> is used to raise <color=#FFFFC8>Wis Levels</color>, and can be spent in the <color=#BDD0F8>Bath</color> for buffs.",[ICON_EKISU]<color=#F8BDD0>液</color>可用于提升<color=#FFFFC8>叡智等级</color>，也可在<color=#BDD0F8>沐浴室</color>用于增益
+HELP,help_fuck_room_3,0,男子選択,Boy Selection,男生选择
+HELP,help_fuck_room_3,1,男子ごとに[ICON_EKISU]<color=#F8BDD0>エキス</color>の量が異なる,Each boy gives a different amount of [ICON_EKISU]<color=#F8BDD0>Oil</color>,每位男生提供的[ICON_EKISU]<color=#F8BDD0>液</color>量不同
+HELP,help_fetish,0,性癖,Fetish,性癖
+HELP,help_fetish,1,装備可能なパッシブスキル。特定の条件でバフや特殊効果を発揮,A passive skill slot — triggers buffs or special effects under specific conditions.,可装备的被动技能，在特定条件下触发增益或特殊效果
+HELP,help_fetish_select,0,性癖選択,Fetish Selection,性癖选择
+HELP,help_fetish_select,1,装備する<color=#FFFFC8>性癖</color>を選ぶ。条件を満たすと<color=#F8BDD0>♥</color>が溜まりバフ発動。<color=#F8BDD0>♥</color>の消滅条件にも注意,Choose <color=#FFFFC8>Fetishes</color> to equip. Meet conditions to fill <color=#F8BDD0>♥</color> and trigger buffs. Watch out for <color=#F8BDD0>♥</color> loss conditions too.,选择装备的<color=#FFFFC8>性癖</color>。满足条件后<color=#F8BDD0>♥</color>蓄积并触发增益，也要注意<color=#F8BDD0>♥</color>消失条件
+HELP,help_navigation,0,画面操作,Menu Navigation,菜单操作
+HELP,help_navigation,1,←で戻る／→で決定・進む（Z＝決定・X＝戻るも使えます）。↑↓でカーソル移動,← to go back / → to confirm & advance (Z = confirm / X = back also work). ↑↓ to move cursor.,←返回／→确认并前进（也可用Z确定・X返回）。↑↓移动光标
+HELP,help_boy_selection,0,男子選択,Boy Selection,男生选择
+HELP,help_boy_selection,1,解放済みの男子を↑↓で切替→で決定。男子ごとに[ICON_EKISU]<color=#F8BDD0>エキス</color>の種類や会話が異なる,"Switch between unlocked boys with ↑↓, confirm with →. Each boy gives different [ICON_EKISU]<color=#F8BDD0>Oil</color> and conversation.",用↑↓切换已解锁的男生，用→确认。每位男生提供的[ICON_EKISU]<color=#F8BDD0>液</color>和对话不同
+HELP,help_wis_chamber,0,叡智室,Wis Chamber,叡智室
+HELP,help_wis_chamber,1,[ICON_EKISU]<color=#F8BDD0>エキス</color>を使って<color=#FFFFC8>叡智</color>を獲得する施設,Facility to gain <color=#FFFFC8>Wis</color> using [ICON_EKISU]<color=#F8BDD0>Oil</color>,使用[ICON_EKISU]<color=#F8BDD0>液</color>获取<color=#FFFFC8>叡智</color>的设施
+HELP,help_wis_chamber_2,0,叡智の上限,Wis Cap,叡智上限
+HELP,help_wis_chamber_2,1,各<color=#FFFFC8>叡智</color>には獲得上限があり、より強いボス撃破で拡張される。様々な<color=#BDD0F8>禁書庫</color>を踏破しましょう,"Each <color=#FFFFC8>Wis</color> type has a cap, raised by defeating stronger bosses. Explore various dungeons to expand.",每种<color=#FFFFC8>叡智</color>有上限，击败更强boss可提升。探索各种<color=#BDD0F8>魅库</color>来扩展上限
+HELP,help_wis_chamber_3,0,叡智Lv,Wis Level,叡智Lv
+HELP,help_wis_chamber_3,1,<color=#FFFFC8>叡智Lv</color>は全<color=#FFFFC8>叡智</color>の合計。<color=#FFFFC8>魔手</color>の召喚数にも影響する,<color=#FFFFC8>Wis Level</color> = total of all <color=#FFFFC8>Wis</color> types. Affects the number of <color=#FFFFC8>Hands</color> summoned.,<color=#FFFFC8>叡智Lv</color>为所有<color=#FFFFC8>叡智</color>总和，影响<color=#FFFFC8>魔手</color>召唤数
+HELP,help_analysis_room,0,解析室,Analysis Room,解析室
+HELP,help_analysis_room,1,[ICON_TAMA]<color=#88AAFF>叡智な玉</color>を解析して<color=#FFFFC8>魔手</color>や<color=#FFFFC8>性癖</color>を入手する施設,Analyze [ICON_TAMA]<color=#88AAFF>Wis Orbs</color> to obtain <color=#FFFFC8>Hands</color> and <color=#FFFFC8>Fetishes</color>,解析[ICON_TAMA]<color=#88AAFF>叡智珠</color>获取<color=#FFFFC8>魔手</color>与<color=#FFFFC8>性癖</color>的设施
+HELP,help_analysis_room_2,0,解析のコツ,Analysis Tips,解析技巧
+HELP,help_analysis_room_2,1,対応する<color=#FFFFC8>叡智</color>が高いほど中身が増える,Higher <color=#FFFFC8>Wis</color> of matching color = more items available.,对应<color=#FFFFC8>叡智</color>越高可获得越多
+HELP,help_analysis_room_3,0,叡智な玉,Wis Orb,叡智珠
+HELP,help_analysis_room_3,1,[ICON_TAMA]<color=#88AAFF>叡智な玉</color>は探索時フロアクリア毎に入手。ボス撃破でより多く獲得できる,[ICON_TAMA]<color=#88AAFF>Wis Orbs</color> drop on each floor clear. Boss kills give more.,[ICON_TAMA]<color=#88AAFF>叡智珠</color>在探索时每通过一层获得，击败boss可获取更多
+HELP,help_gacha_box_purple,0,紫の叡智,Purple Wis,紫之叡智
+HELP,help_gacha_box_purple,1,<color=#F6A9F8>触撃</color>・<color=#F6A9F8>環波</color>・<color=#F6A9F8>弾環</color>系の魔手が入手できる\n近くの敵を連打したり足元に陣を出す魔手が登場\n<color=#FFFFC8>従順</color>・<color=#FFFFC8>睡魔</color>の性癖(パッシブ)も入手,Obtain <color=#F6A9F8>Impact</color> / <color=#F6A9F8>Ring Wave</color> / <color=#F6A9F8>Bullet Ring</color> type Hands\nHands that rapidly strike nearby enemies or create rings below them\nAlso get <color=#FFFFC8>Obedience</color> / <color=#FFFFC8>Slumber</color> Fetishes (passives),可获得<color=#F6A9F8>触击</color>・<color=#F6A9F8>环波</color>・<color=#F6A9F8>弹环</color>系魔手\n连续攻击附近敌人、在脚下生成法阵的魔手登场\n还能获得<color=#FFFFC8>从顺</color>・<color=#FFFFC8>睡魔</color>性癖（被动）
+HELP,help_gacha_box_azure,0,青の叡智,Azure Wis,青之叡智
+HELP,help_gacha_box_azure,1,<color=#91BEE6>進矢</color>・<color=#91BEE6>防御</color>・<color=#91BEE6>鞭振</color>系の魔手が入手できる\n遠くへ攻撃したり遠くから身を守る魔手が登場\n<color=#FFFFC8>支配</color>・<color=#FFFFC8>露出</color>の性癖(パッシブ)も入手,Obtain <color=#91BEE6>Arrow</color> / <color=#91BEE6>Defense</color> / <color=#91BEE6>Whip</color> type Hands\nHands that attack at range or protect you from afar\nAlso get <color=#FFFFC8>Dominance</color> / <color=#FFFFC8>Exhibition</color> Fetishes (passives),可获得<color=#91BEE6>进矢</color>・<color=#91BEE6>防御</color>・<color=#91BEE6>鞭振</color>系魔手\n能远程攻击或远距离保护自身的魔手登场\n还能获得<color=#FFFFC8>支配</color>・<color=#FFFFC8>暴露</color>性癖（被动）
+HELP,help_gacha_box_crimson,0,赤の叡智,Crimson Wis,赤之叡智
+HELP,help_gacha_box_crimson,1,<color=#F8A9A9>押出</color>・<color=#F8A9A9>弾指</color>・<color=#F8A9A9>振回</color>系の魔手が入手できる\n敵を操り攻撃する魔手が登場\n<color=#FFFFC8>母性</color>・<color=#FFFFC8>愛欲</color>の性癖(パッシブ)も入手,Obtain <color=#F8A9A9>Push</color> / <color=#F8A9A9>Flick</color> / <color=#F8A9A9>Spin</color> type Hands\nHands that manipulate enemies to deal damage\nAlso get <color=#FFFFC8>Lactation</color> / <color=#FFFFC8>Lust</color> Fetishes (passives),可获得<color=#F8A9A9>押出</color>・<color=#F8A9A9>弹指</color>・<color=#F8A9A9>振回</color>系魔手\n操纵敌人进行攻击的魔手登场\n还能获得<color=#FFFFC8>母性</color>・<color=#FFFFC8>爱欲</color>性癖（被动）
+HELP,help_gacha_box_yellow,0,黄の叡智,Yellow Wis,黄之叡智
+HELP,help_gacha_box_yellow,1,<color=#FFF100>跳箱</color>・<color=#FFF100>尻潰</color>・<color=#FFF100>押潰</color>系の魔手が入手できる\n自ら動いて攻撃する魔手が登場\n<color=#FFFFC8>声漏</color>・<color=#FFFFC8>鉄壁</color>の性癖(パッシブ)も入手,Obtain <color=#FFF100>Vault</color> / <color=#FFF100>Hip Drop</color> / <color=#FFF100>Crush</color> type Hands\nHands that move on their own to attack\nAlso get <color=#FFFFC8>Moaning</color> / <color=#FFFFC8>Ironwall</color> Fetishes (passives),可获得<color=#FFF100>跳箱</color>・<color=#FFF100>尻潰</color>・<color=#FFF100>押潰</color>系魔手\n自行移动进行攻击的魔手登场\n还能获得<color=#FFFFC8>漏声</color>・<color=#FFFFC8>铁壁</color>性癖（被动）
+HELP,help_gacha_box_gray,0,灰の叡智,Gray Wis,灰之叡智
+HELP,help_gacha_box_gray,1,<color=#BEBEC8>追撃</color>・<color=#BEBEC8>混合</color>・<color=#BEBEC8>帰還</color>系の魔手が入手できる\n他の魔手を追わせたり敵をまとめる魔手が登場\n<color=#FFFFC8>混欲</color>の性癖(パッシブ)も入手,Obtain <color=#BEBEC8>Pursuit</color> / <color=#BEBEC8>Fusion</color> / <color=#BEBEC8>Recall</color> type Hands\nHands that make your other Hands follow up or fuse enemies together\nAlso get the <color=#FFFFC8>Promiscuity</color> Fetish (passive),可获得<color=#BEBEC8>追击</color>・<color=#BEBEC8>混合</color>・<color=#BEBEC8>归还</color>系魔手\n让其他魔手追击、将敌人合为一体的魔手登场\n还能获得<color=#FFFFC8>混欲</color>性癖（被动）
+HELP,help_gacha_box_green,0,緑の叡智,Green Wis,绿之叡智
+HELP,help_gacha_box_green,1,？？？,???,？？？
+HELP,help_bath_room,0,入浴室,Bathing Room,沐浴室
+HELP,help_bath_room,1,<color=#BDF8D0>ＨＰ</color>や<color=#BDF8D0>ＡＴＫ</color>などを上昇させる施設,Facility to boost <color=#BDF8D0>HP</color> and <color=#BDF8D0>ATK</color>,提升<color=#BDF8D0>HP</color>、<color=#BDF8D0>ATK</color>等能力的设施
+HELP,help_bath_room_2,0,入浴効果,Bath Effects,入浴效果
+HELP,help_bath_room_2,1,効果は7日間有効,Buffs last 7 days.,效果持续7天
+HELP,help_bath_room_3,0,強化選択,Buff Selection,强化选择
+HELP,help_bath_room_3,1,[ICON_EKISU]<color=#F8BDD0>エキス</color>を消費して強化。強化したい能力を選ぶ,Spend [ICON_EKISU]<color=#F8BDD0>Oil</color> to boost a stat. Choose the ability to enhance.,消耗[ICON_EKISU]<color=#F8BDD0>液</color>强化能力，选择想提升的属性
+HELP,help_sleep_room,0,睡眠室,Sleep Room,睡眠室
+HELP,help_sleep_room,1,残り時間を寝てその日を終える施設,Sleep to end the day early,消耗剩余时间结束当天的设施
+HELP,help_sleep_room_2,0,魔法の鍵,Magic Key,魔法之钥
+HELP,help_sleep_room_2,1,睡眠で[ICON_KEY]<color=#88AAFF>魔法の鍵</color>が獲得できる,Sleeping earns you [ICON_KEY]<color=#88AAFF>Magic Keys</color>,睡眠可获得[ICON_KEY]<color=#88AAFF>魔法之钥</color>
+HELP,help_sleep_room_3,0,リロール,Reroll,重抽
+HELP,help_sleep_room_3,1,[ICON_KEY]<color=#88AAFF>魔法の鍵</color>は探索時の召喚でリロールに使える,Use [ICON_KEY]<color=#88AAFF>Magic Keys</color> to reroll Hand selection during exploration,[ICON_KEY]<color=#88AAFF>魔法之钥</color>可在探索时用于重新抽取<color=#FFFFC8>魔手</color>
+MODEOPEN,seikan_double_notice,0,えっちな体になり性感が２倍になった,Your body turned lewd! Sensitivity gain doubled!,变成了色色的身体　性感获得变为２倍
+MENU,home_murmur4_tanken,0,「いっぱいイって強くなろっと♡」,Let's cum lots and get stronger♡,「多高潮几次变强吧♡」
+MENU,home_murmur4_eichi,0,「もっとえっちな叡智ほしいな♡」,I want more lewd Wis♡,「还想要更色色的叡智♡」
+MENU,home_murmur4_kaiseki,0,「玉いっぱい♡はやく解析しよ！」,So many orbs♡ Let's analyze!,「好多珠子♡快解析吧！」
+MENU,home_murmur4_seiko,0,「今日も[ICON_EKISU]エキスもらいにいこ♡」,Time to get more [ICON_EKISU]Oil♡,「今天也去领[ICON_EKISU]液吧♡」
+MENU,home_murmur4_nyuyoku,0,「浴びるのきもちいいんだよね♡」,Bathing in it feels so good♡,「浇在身上超舒服的♡」
+MENU,home_murmur4_suimin,0,「えっちな夢、見れるかな…♡」,Maybe I'll have a lewd dream...♡,「能做个色色的梦吗…♡」
+UI,replay_row_title,0,{0}　{1}F到達,{0}  Reached {1}F,{0}　到达{1}F
+UI,replay_row_desc,0,プレイ時間 {0}　Fuck {1}回,Time {0}  Fucked {1}x,时长 {0}　被侵犯{1}次
+UI,replay_row_cleared,0,踏破,Cleared,已通关
+UI,replay_row_other_version,0,（別のバージョン）,(different version),（其他版本）
+UI,replay_row_best_title,0,自己ベスト　絶頂Lv{0}（ゲージ{1}%）,Best: Climax Lv{0} (gauge {1}%),个人最佳　高潮Lv{0}（槽{1}%）
+UI,replay_row_best_desc,0,F3ボス撃破時　{0}　{1}F到達,At F3 boss down  {0}  Reached {1}F,F3击败Boss时　{0}　到达{1}F
+UI,replay_row_score_short,0,絶頂Lv{0},Climax Lv{0},高潮Lv{0}
+UI,replay_row_time_title,0,最短クリア　{0}F到達　{1}分{2}秒,Fastest clear  Reached {0}F  {1}m{2}s,最短通关　到达{0}F　{1}分{2}秒
+UI,replay_row_acme_title,0,最大絶頂　Lv{0}（ゲージ{1}%）,Max Climax  Lv{0} (gauge {1}%),最大高潮　Lv{0}（槽{1}%）
+UI,replay_row_acme_desc,0,{0}F到達　{1},Reached {0}F  {1},到达{0}F　{1}
+UI,replay_stage_recent,0,直近{0}回,Last {0},最近{0}次
+UI,replay_stage_best_time,0,最短 {0}F {1},Fastest {0}F {1},最短 {0}F {1}
+UI,replay_stage_best_acme,0,最大絶頂 Lv{0},Max Climax Lv{0},最大高潮 Lv{0}
+UI,replay_stage_best_score,0,自己ベスト 絶頂Lv{0},Best Climax Lv{0},个人最佳 高潮Lv{0}
+UI,replay_version_mismatch,0,別のバージョンで記録されたリプレイは再生できません,Replays recorded in a different version can't be played,无法播放其他版本录制的回放
+UI,replay_playing,0,REPLAY　決定ボタン長押しで早送り／キャンセルで一時停止,REPLAY  Hold Confirm to fast-forward / Cancel to pause,REPLAY　长按确定键快进／按取消键暂停
+UI,replay_finished,0,リプレイを終了しました,Replay finished,回放已结束
+UI,replay_paused,0,一時停止中　←を3回押すとリプレイをやめます／キャンセルで再開,Paused  Press Left 3 times to stop the replay / Cancel to resume,暂停中　按3次←停止回放／按取消键继续
+UI,replay_desync,0,リプレイがずれたため操作を戻しました,The replay went out of sync. Control is back to you.,回放出现偏差，已恢复操作
+UI,replay_shared_desync_stop,0,記録と合わなくなったので終わります,The replay no longer matches the recording. Ending playback.,回放与记录不再一致，即将结束
+MODEOPEN,replay_share_unlock_popup,0,みんなのリプレイ解放：{0},Others' Replays unlocked: {0},大家的回放已解锁：{0}
+UI,replay_share_not_downloaded,0,まだ取得できません,Not downloaded yet,尚无法获取
+UI,replay_share_row_title,0,叡智Lv{0}　{1}F到達　{2}分{3}秒,Wis Lv{0}  Reached {1}F  {2}m{3}s,叡智Lv{0}　到达{1}F　{2}分{3}秒
+UI,replay_share_row_can,0,いまの自分で再現できる,You can do this right now,现在的你也能做到
+UI,replay_share_row_lv_diff,0,叡智Lv+{0},Wis Lv +{0},叡智Lv+{0}
+UI,replay_share_row_hands_missing,0,未解禁の魔手 {0}本,{0} locked Hands,未解锁的魔手 {0}个
+UI,replay_share_row_official,0,★公式,★Official,★官方
+UI,replay_share_downloading,0,取得中…,Downloading...,获取中…
+UI,replay_share_download_failed,0,取得できませんでした,Download failed,获取失败
+UI,replay_share_ask_title,0,ONにして供給してみませんか？,Share your clears with others?,要开启并提供通关记录吗？
+UI,replay_share_ask_body,0,クリアした記録を送信し、ほかの人の手本に,Your clear runs are uploaded as examples for others,将通关记录上传，作为他人的示范
+UI,replay_share_fb_title,0,参考になった？,Was this replay helpful?,这个回放有参考价值吗？
+UI,replay_share_fb_body,0,回答はサーバーへ送信されます,Your answer is sent to the server,回答将发送至服务器
+UI,replay_share_row_helpful,0,参考{0},Helpful {0},有用{0}
+UI,autoplay_seg_manual,0,手動,Manual,手动
+UI,autoplay_seg_auto_go,0,自動（進める）,Auto (advance),自动（推进）
+UI,autoplay_seg_auto_watch,0,自動（観る）,Auto (watch),自动（观赏）
+SYSTEM,seiheki_slot,0,枠,Slot ,栏位
+SYSTEM,fps_cap,0,モニタに合わせる,Match monitor,跟随显示器
+SYSTEM,fps_cap,1,60fps,60fps,60fps
+SYSTEM,fps_cap,2,30fps,30fps,30fps

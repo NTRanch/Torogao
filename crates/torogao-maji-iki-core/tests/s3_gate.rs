@@ -2,8 +2,10 @@
 //! CSV tables and the save system.
 //!
 //! CSV gate: set `MAJI_IKI_CSV_DIR` to the directory holding the
-//! 18 completed tables (default: `data/csv` in the build seat,
-//! three levels above the crate). Every file must load
+//! 18 completed tables (default: the tracked fixtures at
+//! `tests/fixtures/csv` in this crate — the S5-completed tables,
+//! byte-identical to the S5 output of record; see
+//! `tests/fixtures/README.md`). Every file must load
 //! schema-clean with its censused row count; the corpus total
 //! must be 5,273 data rows and the JA-present/EN-empty cell count
 //! must be zero (S5 completion).
@@ -25,7 +27,7 @@ fn csv_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("MAJI_IKI_CSV_DIR") {
         return PathBuf::from(dir);
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/csv")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/csv")
 }
 
 #[test]

@@ -1,0 +1,262 @@
+{
+  "format": "sprite-part-import/1",
+  "poses": [
+    {
+      "boy_actions_control": {
+        "checked_keys": 120,
+        "exact": true
+      },
+      "clips": [
+        {
+          "clock": "female-loop",
+          "keys": 38,
+          "name": "base-female",
+          "tick_length": 1000,
+          "tracks": 36
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 66,
+          "name": "base-boy",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "立ち",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "萎え",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンバック",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンフロント",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 42,
+          "name": "旧ビクン再現(口)",
+          "tick_length": 200,
+          "tracks": 9
+        }
+      ],
+      "flip_y": false,
+      "keys_in": 394,
+      "keys_kept": 394,
+      "name": "性行室",
+      "path_id": 8602,
+      "sheet_parts": 56
+    },
+    {
+      "boy_actions_control": {
+        "checked_keys": 120,
+        "exact": true
+      },
+      "clips": [
+        {
+          "clock": "female-loop",
+          "keys": 42,
+          "name": "base-female",
+          "tick_length": 1000,
+          "tracks": 40
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 66,
+          "name": "base-boy",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "立ち",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "萎え",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンバック",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンフロント",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 42,
+          "name": "旧ビクン再現(口)",
+          "tick_length": 200,
+          "tracks": 9
+        }
+      ],
+      "flip_y": true,
+      "keys_in": 398,
+      "keys_kept": 398,
+      "name": "性行室仰向け2日目",
+      "path_id": 8603,
+      "sheet_parts": 60
+    },
+    {
+      "boy_actions_control": {
+        "checked_keys": 120,
+        "exact": true
+      },
+      "clips": [
+        {
+          "clock": "female-loop",
+          "keys": 42,
+          "name": "base-female",
+          "tick_length": 1000,
+          "tracks": 40
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 66,
+          "name": "base-boy",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "立ち",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "萎え",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンバック",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンフロント",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 42,
+          "name": "旧ビクン再現(口)",
+          "tick_length": 200,
+          "tracks": 9
+        }
+      ],
+      "flip_y": true,
+      "keys_in": 398,
+      "keys_kept": 398,
+      "name": "性行室仰向け4日目",
+      "path_id": 8604,
+      "sheet_parts": 60
+    },
+    {
+      "boy_actions_control": {
+        "checked_keys": 120,
+        "exact": true
+      },
+      "clips": [
+        {
+          "clock": "female-loop",
+          "keys": 42,
+          "name": "base-female",
+          "tick_length": 1000,
+          "tracks": 40
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 66,
+          "name": "base-boy",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "立ち",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "boy-loop",
+          "keys": 60,
+          "name": "萎え",
+          "tick_length": 1000,
+          "tracks": 20
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンバック",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 64,
+          "name": "ビクンフロント",
+          "tick_length": 200,
+          "tracks": 11
+        },
+        {
+          "clock": "one-shot",
+          "keys": 42,
+          "name": "旧ビクン再現(口)",
+          "tick_length": 200,
+          "tracks": 9
+        }
+      ],
+      "flip_y": true,
+      "keys_in": 398,
+      "keys_kept": 398,
+      "name": "性行室仰向け6日目",
+      "path_id": 8605,
+      "sheet_parts": 60
+    }
+  ],
+  "refusals": [],
+  "totals": {
+    "poses": 4,
+    "refusals": 0
+  }
+}

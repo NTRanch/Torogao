@@ -1,6 +1,9 @@
 //! S4 gate battery: the real gate, run against the S5-completed
-//! CSV tables (seat `data/csv`) and the S1 frozen pose documents
-//! (seat `s1-in`, hash-verified copies of the hatch outputs).
+//! CSV tables and the S1 frozen pose documents (tracked fixtures
+//! at `tests/fixtures/csv` and `tests/fixtures/s1-in` — the pose
+//! documents hash-verified against the pins below; provenance in
+//! `tests/fixtures/README.md`). `MAJI_IKI_CSV_DIR` /
+//! `MAJI_IKI_S1_DIR` still override for seats holding live data.
 //!
 //! Gate lines (BUILD-PLAN §S4):
 //! - every phase state reachable AND completable in a scripted
@@ -40,11 +43,11 @@ fn seat_dir(env: &str, rel: &str) -> PathBuf {
 }
 
 fn csv_dir() -> PathBuf {
-    seat_dir("MAJI_IKI_CSV_DIR", "../../../data/csv")
+    seat_dir("MAJI_IKI_CSV_DIR", "tests/fixtures/csv")
 }
 
 fn s1_dir() -> PathBuf {
-    seat_dir("MAJI_IKI_S1_DIR", "../../../s1-in")
+    seat_dir("MAJI_IKI_S1_DIR", "tests/fixtures/s1-in")
 }
 
 /// The S1 twin-run file hashes (S1-RECORD.md, hatch): the
