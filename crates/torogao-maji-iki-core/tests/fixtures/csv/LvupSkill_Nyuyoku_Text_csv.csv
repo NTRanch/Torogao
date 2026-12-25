@@ -1,8 +1,8 @@
 ﻿定義名前,名前_ja,名前_en,名前_zh,説明_ja,説明_en,説明_zh,説明２_ja,説明２_en,説明２_zh,説明３_ja,説明３_en,説明３_zh,説明４_ja,説明４_en,説明４_zh,_dirty
-入浴室選択,「[ICON_EKISU]エキス」を浴びることで,"By being exposed to ""[ICON_EKISU]pheromones""",通过沐浴“[ICON_EKISU]液”,１週間は能力が上げることができるの,You can increase your abilities for one week.,一周内可以提升能力,,,,,,,,,,
+入浴室選択,「[ICON_EKISU]エキス」を浴びることで,"By being exposed to ""[ICON_EKISU]Oil""",通过沐浴“[ICON_EKISU]液”,１週間は能力が上げることができるの,You can increase your abilities for one week.,一周内可以提升能力,,,,,,,,,,
 入浴室選択,エピソード♡,Episode♡,小故事♡,,,,,,,,,,,,,
 入浴室選択,入浴を覗く,Peek at the Bath,偷看入浴,,,,,,,,,,,,,
-入浴室選択,「入浴室」について,About the Bathing Room,关于「沐浴室」,この施設の使いかたを表示します,Shows how to use this facility,显示设施使用方法,,,,,,,,,,
+入浴室選択,「入浴室」について,About the Bathhouse,关于「沐浴室」,この施設の使いかたを表示します,Shows how to use this facility,显示设施使用方法,,,,,,,,,,
 入浴選択,体力の強化式,Physical Strength Enhancement Formula,体力强化式,効果：＋ＨＰ[CUM1UP1],Effect: +HP [CUM1UP1],效果：HP+[CUM1UP1],【消費：[ICON_EKISU]エキス[USECUM1]】,【Consumption: [ICON_EKISU]Oil [USECUM1]】,【消耗：[ICON_EKISU]液[USECUM1]】,,,,,,,
 入浴選択,攻撃の強化式,Enhanced Attack Formula,攻击强化式,効果：＋ＡＴＫ[CUM1UP2]％,Effect: +ATK [CUM1UP2]%,效果：+ATK[CUM1UP2]%,【消費：[ICON_EKISU]エキス[USECUM2]】,【Consumption: [ICON_EKISU]Oil [USECUM2]】,【消耗：[ICON_EKISU]液[USECUM2]】,,,,,,,
 入浴選択,獲得の強化式,Enhancement Formula for Acquisition,强化式获取,効果：＋ドロップ[CUM1UP3]％,Effect: +Drop Rate [CUM1UP3]%,效果：+掉落率[CUM1UP3]%,【消費：[ICON_EKISU]エキス[USECUM3]】,【Consumption: [ICON_EKISU]Oil [USECUM3]】,【消耗：[ICON_EKISU]液[USECUM3]】,,,,,,,

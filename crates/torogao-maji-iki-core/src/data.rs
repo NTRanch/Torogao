@@ -21,7 +21,16 @@
 //! - Every row's key field must be non-empty.
 //!
 //! Row counts per file are the census counts; the corpus total is
-//! 5,273 data rows, asserted by the S3 gate battery.
+//! 6,935 data rows, asserted by the S3 gate battery. The tables are
+//! the adopted 0.551 text set (CG-5, 2026-12-25): the 0.470 set's
+//! S5 EN completion was carried forward onto the 0.551 rows and
+//! the ZH columns were completed by the identical S5 method, so
+//! both the JA-present/EN-empty and the JA-present/ZH-empty cell
+//! counts are zero. Provenance: `tests/fixtures/README.md`.
+//!
+//! The scene-embedded strings of level0 + sharedassets0.assets
+//! (text outside these 18 CSVs) are censused as the hardcoded-text
+//! table at the bottom of this module (CG-6, 2026-12-25).
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -54,10 +63,11 @@ impl Tri {
         }
     }
 
-    /// Count of (ja, en) pairs where JA is filled but EN is empty:
-    /// the S5 translation-gap shape. Zero on the completed tables.
-    fn ja_present_en_empty(&self) -> usize {
-        usize::from(!self.ja.is_empty() && self.en.is_empty())
+    /// Count of (ja, target) pairs where JA is filled but the
+    /// target language is empty: the S5 translation-gap shape.
+    /// Zero on the completed tables for both EN and ZH.
+    fn ja_present_gap(&self, lang: Lang) -> usize {
+        usize::from(!self.ja.is_empty() && self.get(lang).is_empty())
     }
 }
 
@@ -160,31 +170,30 @@ impl FileId {
         }
     }
 
-    /// The censused data-row count (header excluded).
+    /// The censused data-row count (header excluded), 0.551 set.
     #[must_use]
     pub const fn expected_rows(self) -> usize {
         match self {
-            FileId::Adv => 675,
-            FileId::Fadv => 484,
-            FileId::Handbook => 176,
+            FileId::Adv => 921,
+            FileId::Fadv => 772,
+            FileId::Handbook => 308,
             FileId::KabeMes => 9,
-            FileId::LocalText => 442,
+            FileId::LocalText => 739,
             FileId::LvupSkillEichi => 11,
-            FileId::LvupSkillFetish => 11,
-            FileId::LvupSkillHands => 37,
-            FileId::LvupSkillKaiseki => 13,
-            FileId::LvupSkillKinshoko => 52,
+            FileId::LvupSkillFetish => 12,
+            FileId::LvupSkillHands => 40,
+            FileId::LvupSkillKaiseki => 15,
+            FileId::LvupSkillKinshoko => 55,
             FileId::LvupSkillMap => 19,
-            FileId::LvupSkillMenu => 320,
+            FileId::LvupSkillMenu => 378,
             FileId::LvupSkillNyuyoku => 7,
             FileId::LvupSkillSeiko => 10,
             FileId::LvupSkillSuimin => 14,
-            FileId::Mes => 199,
+            FileId::Mes => 373,
             FileId::Prof => 270,
-            FileId::Sadv => 2524,
+            FileId::Sadv => 2982,
         }
     }
-
 }
 
 /// The exact expected header line for a file, as owned strings
@@ -230,7 +239,9 @@ pub fn header_strings(id: FileId) -> Vec<String> {
             out.push("_dirty".into());
         }
         FileId::LocalText => {
-            for c in ["Category", "Key", "Index", "Value_ja", "Value_en", "Value_zh"] {
+            for c in [
+                "Category", "Key", "Index", "Value_ja", "Value_en", "Value_zh",
+            ] {
                 out.push(c.into());
             }
         }
@@ -444,8 +455,9 @@ pub struct FadvRow {
     pub lines: [Tri; 12],
 }
 
-/// The censused Fadv usage classes.
-pub const FADV_USAGES: [&str; 6] = ["呼", "呼2", "前", "後", "枠", "並"];
+/// The censused Fadv usage classes. The 0.551 set added `ADV`
+/// (42 rows) to the six classes of the 0.470 census.
+pub const FADV_USAGES: [&str; 7] = ["呼", "呼2", "前", "後", "枠", "並", "ADV"];
 
 /// Handbook: `ID | 1行目 x3 | 2行目 x3 | _dirty`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -554,7 +566,7 @@ impl Tables {
         }
     }
 
-    /// Total data rows across all 18 files (gate: 5,273).
+    /// Total data rows across all 18 files (gate: 6,935).
     #[must_use]
     pub fn total_rows(&self) -> usize {
         FileId::ALL.iter().map(|id| self.row_count(*id)).sum()
@@ -564,8 +576,20 @@ impl Tables {
     /// in every table: the S5 gap shape. Zero on completed tables.
     #[must_use]
     pub fn ja_present_en_empty_cells(&self) -> usize {
+        self.gap_cells(Lang::En)
+    }
+
+    /// JA-filled-but-ZH-empty language cells across every triple
+    /// in every table: the CG-5b gap shape. Zero on completed
+    /// tables.
+    #[must_use]
+    pub fn ja_present_zh_empty_cells(&self) -> usize {
+        self.gap_cells(Lang::Zh)
+    }
+
+    fn gap_cells(&self, lang: Lang) -> usize {
         let mut n = 0;
-        let mut count = |t: &Tri| n += t.ja_present_en_empty();
+        let mut count = |t: &Tri| n += t.ja_present_gap(lang);
         for r in &self.adv {
             count(&r.text);
             count(&r.speaker);
@@ -846,9 +870,175 @@ pub fn load_tables(dir: &Path) -> Result<Tables, DataError> {
 
 /// Load all 18 tables from in-memory texts (tests, tools).
 pub fn load_tables_from(get: &dyn Fn(FileId) -> Option<String>) -> Result<Tables, DataError> {
-    load_all(&|id: FileId| {
-        get(id).ok_or_else(|| err(id.file_name(), None, "missing table text"))
-    })
+    load_all(&|id: FileId| get(id).ok_or_else(|| err(id.file_name(), None, "missing table text")))
+}
+
+/// The hardcoded-text table file (CG-6): scene-embedded strings
+/// from `level0` and `sharedassets0.assets` of the 0.551 tree —
+/// the text that ships outside the 18 CSVs above.
+pub const HARDCODED_TEXT_FILE: &str = "HardcodedText_csv.csv";
+
+/// The censused hardcoded-text row count (CG-6 census, 2026-12-25):
+/// level0 3,061 (2,119 GameObject names, 554 TextMesh texts, 388
+/// MonoBehaviour string leaves) + sharedassets0.assets 171
+/// (146 GameObject names, 25 TextMesh texts, 0 MonoBehaviour
+/// leaves).
+pub const HARDCODED_TEXT_ROWS: usize = 3232;
+
+/// One hardcoded string, reconciled to its serialized source:
+/// the file it was extracted from, the object path ID inside that
+/// file, the serialized class, and the field path of the string
+/// inside the object (`m_Name`, `m_Text`, or the MonoBehaviour
+/// value path such as `AegiMes[3]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HardcodedRow {
+    pub source_file: String,
+    pub path_id: i64,
+    pub class: String,
+    pub field_path: String,
+    pub text: String,
+}
+
+/// The hardcoded-text table, loaded and validated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HardcodedText {
+    pub rows: Vec<HardcodedRow>,
+}
+
+impl HardcodedText {
+    /// Total rows in the table.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Whether the table holds no rows.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// Rows from one source file in one serialized class.
+    #[must_use]
+    pub fn count(&self, source_file: &str, class: &str) -> usize {
+        self.rows
+            .iter()
+            .filter(|r| r.source_file == source_file && r.class == class)
+            .count()
+    }
+
+    /// Look up one string by its full source key.
+    #[must_use]
+    pub fn get(&self, source_file: &str, path_id: i64, field_path: &str) -> Option<&str> {
+        self.rows
+            .iter()
+            .find(|r| {
+                r.source_file == source_file && r.path_id == path_id && r.field_path == field_path
+            })
+            .map(|r| r.text.as_str())
+    }
+}
+
+/// Parse and validate the hardcoded-text table text. The header
+/// must be exactly `SourceFile,PathId,Class,FieldPath,Text`, the
+/// (SourceFile, PathId, FieldPath) key must be unique, every key
+/// field and every text must be non-empty, and the row count must
+/// equal the CG-6 census count.
+pub fn hardcoded_text_from(text: &str) -> Result<HardcodedText, DataError> {
+    let file = HARDCODED_TEXT_FILE;
+    let rows = parse_csv(file, text)?;
+    let Some((header, data)) = rows.split_first() else {
+        return Err(err(file, None, "empty file"));
+    };
+    let expected: Vec<String> = ["SourceFile", "PathId", "Class", "FieldPath", "Text"]
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    if header != &expected {
+        return Err(err(
+            file,
+            None,
+            format!("header mismatch: got {}", header.join("|")),
+        ));
+    }
+    if data.len() != HARDCODED_TEXT_ROWS {
+        return Err(err(
+            file,
+            None,
+            format!(
+                "data row count {} != censused {HARDCODED_TEXT_ROWS}",
+                data.len()
+            ),
+        ));
+    }
+    let mut seen: BTreeSet<(String, i64, String)> = BTreeSet::new();
+    let mut out = Vec::with_capacity(data.len());
+    for (i, r) in data.iter().enumerate() {
+        if r.len() != expected.len() {
+            return Err(err(
+                file,
+                Some(i),
+                format!("row width {} != header width {}", r.len(), expected.len()),
+            ));
+        }
+        let path_id: i64 = r[1].trim().parse().map_err(|_| {
+            err(
+                file,
+                Some(i),
+                format!("PathId {:?} is not an integer", r[1]),
+            )
+        })?;
+        for (name, v) in [
+            ("SourceFile", &r[0]),
+            ("Class", &r[2]),
+            ("FieldPath", &r[3]),
+        ] {
+            if v.trim().is_empty() {
+                return Err(err(file, Some(i), format!("empty {name} field")));
+            }
+        }
+        // Text is checked untrimmed: a single-space string is a
+        // real serialized value (layout spacer TextMesh slots).
+        if r[4].is_empty() {
+            return Err(err(file, Some(i), "empty Text field"));
+        }
+        if !seen.insert((r[0].clone(), path_id, r[3].clone())) {
+            return Err(err(
+                file,
+                Some(i),
+                format!(
+                    "duplicate (SourceFile, PathId, FieldPath) = ({}, {path_id}, {})",
+                    r[0], r[3]
+                ),
+            ));
+        }
+        out.push(HardcodedRow {
+            source_file: r[0].clone(),
+            path_id,
+            class: r[2].clone(),
+            field_path: r[3].clone(),
+            text: r[4].clone(),
+        });
+    }
+    Ok(HardcodedText { rows: out })
+}
+
+/// Load the hardcoded-text table from a directory holding it
+/// (the gate fixtures keep it under `tests/fixtures/hardcoded/`,
+/// outside the prove gate's declared 27-asset population of
+/// `tests/fixtures/csv/` + `tests/fixtures/s1-in/`).
+pub fn load_hardcoded_text(dir: &Path) -> Result<HardcodedText, DataError> {
+    let path: PathBuf = dir.join(HARDCODED_TEXT_FILE);
+    let bytes = std::fs::read(&path).map_err(|e| {
+        err(
+            HARDCODED_TEXT_FILE,
+            None,
+            format!("read {}: {e}", path.display()),
+        )
+    })?;
+    let text = String::from_utf8(bytes)
+        .map_err(|e| err(HARDCODED_TEXT_FILE, None, format!("not UTF-8: {e}")))?;
+    hardcoded_text_from(&text)
 }
 
 #[cfg(test)]
@@ -858,16 +1048,21 @@ mod tests {
     #[test]
     fn census_counts_sum_to_gate_total() {
         let total: usize = FileId::ALL.iter().map(|id| id.expected_rows()).sum();
-        assert_eq!(total, 5273);
+        assert_eq!(total, 6935);
         assert_eq!(FileId::ALL.len(), 18);
     }
 
     #[test]
     fn headers_have_censused_widths() {
-        let widths: Vec<usize> = FileId::ALL.iter().map(|id| header_strings(*id).len()).collect();
+        let widths: Vec<usize> = FileId::ALL
+            .iter()
+            .map(|id| header_strings(*id).len())
+            .collect();
         assert_eq!(
             widths,
-            vec![8, 40, 8, 5, 6, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 11, 18, 12]
+            vec![
+                8, 40, 8, 5, 6, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 11, 18, 12
+            ]
         );
     }
 
@@ -942,13 +1137,19 @@ mod tests {
     }
 
     #[test]
-    fn synthetic_corpus_loads_and_accounts_5273() {
+    fn synthetic_corpus_loads_and_accounts_6935() {
         let tables = load_tables_from(&|id| Some(synthetic(id))).unwrap();
-        assert_eq!(tables.total_rows(), 5273);
+        assert_eq!(tables.total_rows(), 6935);
         for id in FileId::ALL {
-            assert_eq!(tables.row_count(id), id.expected_rows(), "{}", id.file_name());
+            assert_eq!(
+                tables.row_count(id),
+                id.expected_rows(),
+                "{}",
+                id.file_name()
+            );
         }
         assert_eq!(tables.ja_present_en_empty_cells(), 0);
+        assert_eq!(tables.ja_present_zh_empty_cells(), 0);
     }
 
     #[test]
