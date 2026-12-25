@@ -12,6 +12,7 @@
 
 pub mod audio;
 pub mod battle;
+pub mod campaign;
 pub mod characters;
 pub mod data;
 pub mod delta0551;

@@ -541,6 +541,13 @@ pub fn anonymous_player_id(seed: &[u8]) -> String {
 pub enum Step {
     EnterPhase(Phase),
     AdvanceLine,
+    /// Replace the ADV phase's script (campaign cure: the
+    /// player sequences the full adopted script set, not the
+    /// single scene the engine was constructed with). The
+    /// new script starts at its first line.
+    LoadAdvScript(Vec<Line>),
+    /// Replace the classroom phase's script (same cure).
+    LoadClassroomScript(Vec<Line>),
     Tick(u32),
     GenerateDungeon {
         seed: u32,
@@ -703,6 +710,12 @@ impl PresentationEngine {
                 }
                 _ => return Err("AdvanceLine outside a dialogue phase".to_string()),
             },
+            Step::LoadAdvScript(lines) => {
+                self.adv = ScriptPlayer::new(lines);
+            }
+            Step::LoadClassroomScript(lines) => {
+                self.classroom = ScriptPlayer::new(lines);
+            }
             Step::Tick(n) => {
                 for _ in 0..n {
                     self.ticks_in_phase += 1;

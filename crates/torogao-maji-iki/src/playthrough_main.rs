@@ -276,7 +276,7 @@ fn audio_wiring() {
     assert_eq!(TOTAL_CLIP_COUNT, 527); // 0.551 cue map of record (was 520 in 0.470)
     assert_eq!(classify(Namespace::Se, 2100), Some(ClipCategory::VoiceLoop));
     assert_eq!(classify(Namespace::Bgm, 74), Some(ClipCategory::Bgm));
-    println!("gate audio: 520 clips accounted by category ranges");
+    println!("gate audio: {TOTAL_CLIP_COUNT} clips accounted by category ranges");
 }
 
 fn scripted_playthrough_completes_every_phase() {

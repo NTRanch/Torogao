@@ -76,18 +76,35 @@
 //!
 //! Input map (keyboard + mouse; Enter is what the staged
 //! session's scripted xdotool input sends):
-//! - Title: Enter/click starts (Title -> Home).
+//! - Title: Enter/click starts the campaign — continuing the
+//!   save in MAJI_IKI_SAVE_DIR when one exists; N starts a
+//!   new game instead.
 //! - Home (the hub): Up/Down + Enter, or keys 1-5, choose the
-//!   destination phase; click confirms.
-//! - Field/Dungeon: Enter advances to ADV; Backspace returns
-//!   Home. (Entering the phase generates the floor.)
+//!   activity (STORY / SCHOOL / FIELD / SEX ROOM / REST);
+//!   click confirms. Activities consume the day's time
+//!   slices; ending the day runs the core loop machine's
+//!   day-end sequence (dream events on the dream nights,
+//!   the day-6 forced battle and the leap at cycle end).
+//! - Field/Dungeon: the phase's battle runs in real time —
+//!   hands auto-deploy as they cool down, keys 1-4 deploy a
+//!   hand directly; the battle's resolution returns Home.
 //! - ADV / Classroom: Enter/click advances the line; at the
-//!   script's end, Enter moves on (ADV -> Classroom ->
-//!   SexRoom), as the battery's flow does.
+//!   script's end, Enter hands control back to the campaign
+//!   driver, which sequences the full adopted script set.
 //! - SexRoom: B = next boy clip, E = next event track,
 //!   R = next reaction trigger, P = next pose (8602..8605,
-//!   restarting the session), Enter = return Home.
+//!   restarting the session), Enter = return Home (charging
+//!   the activity's time cost).
 //! - Esc / Q quits, from anywhere.
+//!
+//! The campaign wiring (campaign cure, 2026-12-25): the
+//! core's `Campaign` driver owns the loop machine, the
+//! story/school/dream scene queues over ALL adopted ADV and
+//! SADV scenes, the battle encounters, and persistence
+//! through the core save system. This surface applies the
+//! driver's events to the presentation engine and reports
+//! completions back. Campaign state transitions are logged
+//! to stdout as `[campaign] ...` lines.
 //!
 //! Env: MAJI_IKI_CSV_DIR + MAJI_IKI_S1_DIR (required, the S5
 //! CSVs and S1 frozen docs of record); MAJI_IKI_TEX_DIR (the
@@ -101,7 +118,9 @@
 //! MAJI_IKI_BOUNDS_DIR (the mesh-bounds
 //! sidecar home, consulted only as the fallback for a pose
 //! frozen before the mesh-geometry amendment; default the
-//! `mesh-bounds` sibling of the S1 dir).
+//! `mesh-bounds` sibling of the S1 dir); MAJI_IKI_SAVE_DIR
+//! (the campaign save slot, written through the core save
+//! system; default the `save` sibling of the CSV dir).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -110,6 +129,8 @@ use std::time::{Duration, Instant};
 
 use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
 use torogao_maji_iki_core::audio::{AudioCue, Channel};
+use torogao_maji_iki_core::battle::Battle;
+use torogao_maji_iki_core::campaign::{Activity, Campaign, CampaignEvent};
 use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
@@ -1238,12 +1259,15 @@ fn draw_part_mesh(fb: &mut Fb, part: &MeshDraw<'_>, view: &View) {
 // The player: engine + input mapping + phase entry hooks
 // ---------------------------------------------------------------------------
 
-const MENU: [Phase; 5] = [
-    Phase::Adv,
-    Phase::Classroom,
-    Phase::FieldDungeon,
-    Phase::SexRoom,
-    Phase::Title,
+/// The Home hub menu: the campaign activities, in display
+/// order (campaign cure — the hub drives the campaign, not
+/// the bare phase machine).
+const MENU: [(&str, Activity); 5] = [
+    ("STORY", Activity::Story),
+    ("SCHOOL", Activity::School),
+    ("FIELD / DUNGEON", Activity::Field),
+    ("SEX ROOM", Activity::SexRoom),
+    ("REST · END DAY", Activity::Rest),
 ];
 
 fn phase_name(phase: Phase) -> &'static str {
@@ -1280,6 +1304,26 @@ struct Player {
     engine: PresentationEngine,
     profiles: Vec<CharacterProfile>,
     poses: Vec<PosePack>,
+    /// The campaign driver (campaign cure): owns the loop
+    /// machine, the scene queues, and persistence. The
+    /// surface applies its events and reports completions.
+    campaign: Campaign,
+    /// The adopted tables, kept whole: the campaign's scene
+    /// scripts are extracted from them on demand.
+    tables: Tables,
+    lang: Lang,
+    /// The campaign save slot directory.
+    save_dir: PathBuf,
+    /// A readable save existed at startup (Title offers
+    /// Continue).
+    save_found: bool,
+    /// N was pressed at Title: start fresh even if a save
+    /// exists.
+    force_new_game: bool,
+    /// The campaign has begun (Title confirm starts it).
+    campaign_started: bool,
+    /// The live battle in the Field phase, if any.
+    battle: Option<Battle>,
     home_sel: usize,
     pose_idx: usize,
     sex_started: bool,
@@ -1321,6 +1365,128 @@ impl Player {
         match self.engine.apply(step) {
             Ok(frame) => self.cue_outbox.extend(frame.audio_cues),
             Err(e) => self.status = e,
+        }
+    }
+
+    /// Move the presentation phase machine to `target`,
+    /// routing through Home when the direct transition is
+    /// not in the flow table (the phase machine refuses
+    /// illegal moves; the campaign's sequencing is legal by
+    /// construction once routed).
+    fn goto_phase(&mut self, target: Phase) {
+        let now = self.engine.current_phase();
+        if now == target {
+            return;
+        }
+        if now.can_transition_to(target) {
+            self.act(Step::EnterPhase(target));
+        } else {
+            if now != Phase::Home {
+                self.act(Step::EnterPhase(Phase::Home));
+            }
+            if self.engine.current_phase() != target {
+                self.act(Step::EnterPhase(target));
+            }
+        }
+    }
+
+    /// Begin the campaign: continue the save when one is
+    /// offered and N was not pressed, else a new game. The
+    /// intro (or a re-queued dream) plays first.
+    fn start_campaign(&mut self, fresh: bool) {
+        if !fresh && self.save_found {
+            match Campaign::load(&self.save_dir, &self.tables) {
+                Ok(campaign) => {
+                    self.campaign = campaign;
+                    println!("[campaign] continue · {}", self.campaign.status_line());
+                    self.status = format!("continued · {}", self.campaign.status_line());
+                }
+                Err(e) => {
+                    println!("[campaign] save load failed ({e}); starting a new game");
+                    self.campaign.begin_new_game(&self.tables);
+                }
+            }
+        } else {
+            self.campaign.begin_new_game(&self.tables);
+            println!("[campaign] new game");
+        }
+        self.campaign_started = true;
+        self.campaign_drive();
+    }
+
+    /// Drain the campaign's event queue, applying events
+    /// until one needs a completion report (a scene, the
+    /// sex room, a battle) or the queue empties. The state
+    /// is persisted whenever the drain settles.
+    fn campaign_drive(&mut self) {
+        while !self.campaign.awaiting_completion() {
+            let Some(ev) = self.campaign.take_event() else {
+                break;
+            };
+            self.apply_campaign_event(ev);
+        }
+        if self.campaign_started {
+            if let Err(e) = self.campaign.save(&self.save_dir) {
+                println!("[campaign] save failed: {e}");
+            }
+        }
+    }
+
+    /// Apply one campaign event to the presentation surface.
+    fn apply_campaign_event(&mut self, ev: CampaignEvent) {
+        match ev {
+            CampaignEvent::PlayAdv { id } => {
+                let lines = adv_scene(&self.tables, self.lang, &id);
+                println!("[campaign] ADV {id} ({} lines)", lines.len());
+                self.status = format!("ADV {id}");
+                self.act(Step::LoadAdvScript(lines));
+                self.goto_phase(Phase::Adv);
+            }
+            CampaignEvent::PlaySadv { id } => {
+                let lines = sadv_scene(&self.tables, self.lang, &id);
+                println!("[campaign] SADV {id} ({} lines)", lines.len());
+                self.status = format!("SADV {id}");
+                self.act(Step::LoadClassroomScript(lines));
+                self.goto_phase(Phase::Classroom);
+            }
+            CampaignEvent::EnterSexRoom => {
+                println!("[campaign] sex room");
+                self.goto_phase(Phase::SexRoom);
+            }
+            CampaignEvent::EnterField { kind } => {
+                println!("[campaign] field battle: {kind:?}");
+                self.status = format!("battle: {kind:?}");
+                self.battle = Some(self.campaign.make_battle(kind));
+                self.goto_phase(Phase::FieldDungeon);
+            }
+            CampaignEvent::GoHome => {
+                self.goto_phase(Phase::Home);
+            }
+            CampaignEvent::DayEnded { day } => {
+                println!(
+                    "[campaign] day {day} begins · {}",
+                    self.campaign.status_line()
+                );
+                self.status = format!("— day {day} —");
+            }
+            CampaignEvent::Dream {
+                scene_num,
+                event_id,
+            } => {
+                println!("[campaign] dream event {event_id}: scene {scene_num}");
+                self.status = format!("a dream… (scene {scene_num})");
+            }
+            CampaignEvent::Leaped { loop_counter } => {
+                println!("[campaign] TIME LEAP — loop {loop_counter}");
+                self.status = format!("TIME LEAP — loop {loop_counter} begins");
+            }
+            CampaignEvent::StoryExhausted => {
+                self.status = "the story waits for a later loop".to_string();
+            }
+            CampaignEvent::CampaignCleared => {
+                println!("[campaign] CAMPAIGN CLEAR");
+                self.status = "CAMPAIGN CLEAR — the ending is reached".to_string();
+            }
         }
     }
 
@@ -1393,7 +1559,8 @@ impl Player {
         self.status = format!("sex-room session: pose {label}");
     }
 
-    /// One logic tick (30 Hz) + phase-entry hooks.
+    /// One logic tick (30 Hz) + phase-entry hooks + the
+    /// field battle's real-time resolution.
     fn tick(&mut self) {
         self.ticks += 1;
         self.act(Step::Tick(1));
@@ -1401,6 +1568,31 @@ impl Player {
         if now != self.last_phase {
             self.last_phase = now;
             self.on_enter(now);
+        }
+        if let Some(battle) = &mut self.battle {
+            // Auto-deploy: every cooled hand, in deck order
+            // (keys 1-4 deploy a chosen hand between ticks).
+            for i in 0..battle.hands().len() {
+                let _ = battle.deploy_hand(i);
+            }
+            battle.tick();
+            if battle.is_over() {
+                let victory = battle.is_victory();
+                let hp = battle.player_hp();
+                println!(
+                    "[campaign] battle {} · your HP {hp} · {} hands fired",
+                    if victory { "won" } else { "lost" },
+                    battle.hands_fired()
+                );
+                self.status = if victory {
+                    "battle won".to_string()
+                } else {
+                    "battle lost".to_string()
+                };
+                self.battle = None;
+                self.campaign.notify_battle_finished(victory, hp);
+                self.campaign_drive();
+            }
         }
     }
 
@@ -1411,32 +1603,54 @@ impl Player {
         // through the same cue path as every other cue.
         self.act(Step::PlaySystemSe("CLICK".to_string()));
         match self.engine.current_phase() {
-            Phase::Title => self.act(Step::EnterPhase(Phase::Home)),
+            Phase::Title => {
+                if self.campaign_started {
+                    self.act(Step::EnterPhase(Phase::Home));
+                } else {
+                    self.start_campaign(self.force_new_game);
+                }
+            }
             Phase::Home => {
-                let to = MENU[self.home_sel];
-                self.act(Step::EnterPhase(to));
+                if self.campaign_started {
+                    let activity = MENU[self.home_sel].1;
+                    self.campaign.act(activity);
+                    self.campaign_drive();
+                }
             }
-            Phase::FieldDungeon => self.act(Step::EnterPhase(Phase::Adv)),
-            Phase::Adv => {
+            Phase::FieldDungeon => {
+                // A live battle resolves on ticks, not on
+                // confirm; with no battle the phase is a
+                // walk-through (the pre-campaign flow).
+                if self.battle.is_none() && !self.campaign_started {
+                    self.act(Step::EnterPhase(Phase::Adv));
+                }
+            }
+            Phase::Adv | Phase::Classroom => {
                 if !self.line_present {
-                    self.act(Step::EnterPhase(Phase::Classroom));
+                    // The script ran out: hand control back
+                    // to the campaign driver.
+                    self.campaign.notify_script_finished();
+                    self.campaign_drive();
                 } else {
                     self.act(Step::AdvanceLine);
                 }
             }
-            Phase::Classroom => {
-                if !self.line_present {
-                    self.act(Step::EnterPhase(Phase::SexRoom));
-                } else {
-                    self.act(Step::AdvanceLine);
-                }
+            Phase::SexRoom => {
+                self.campaign.notify_sex_room_exited();
+                self.act(Step::EnterPhase(Phase::Home));
+                self.campaign_drive();
             }
-            Phase::SexRoom => self.act(Step::EnterPhase(Phase::Home)),
         }
     }
 
     fn back(&mut self) {
         let now = self.engine.current_phase();
+        if self.campaign.awaiting_completion() {
+            // The campaign owns the surface until the
+            // current scene/battle/session completes.
+            self.status = "finish the current scene first".to_string();
+            return;
+        }
         if now != Phase::Title && now != Phase::Home {
             self.act(Step::EnterPhase(Phase::Home));
         }
@@ -1745,6 +1959,9 @@ fn render(
         20.0,
         ink,
     );
+    if player.campaign_started {
+        text.draw_line(fb, &player.campaign.status_line(), 24.0, 60.0, 15.0, muted);
+    }
     let done = player.engine.completed_phases().len();
     let progress = format!("phases complete: {done}/6");
     let pw = measure(text, &progress, 16.0);
@@ -1768,16 +1985,26 @@ fn render(
                 22.0,
                 muted,
             );
+            if player.save_found && !player.campaign_started {
+                draw_centered(
+                    text,
+                    fb,
+                    "save found — Enter: continue · N: new game",
+                    400.0,
+                    20.0,
+                    accent,
+                );
+            }
         }
         Phase::Home => {
             text.draw_line(fb, "Where to?", 90.0, 130.0, 28.0, ink);
-            for (i, dest) in MENU.iter().enumerate() {
+            for (i, (label, _activity)) in MENU.iter().enumerate() {
                 let y = 190.0 + i as f32 * 44.0;
                 let marker = if i == player.home_sel { ">" } else { " " };
                 let colour = if i == player.home_sel { accent } else { ink };
                 text.draw_line(
                     fb,
-                    &format!("{marker} {}. {}", i + 1, phase_name(*dest)),
+                    &format!("{marker} {}. {}", i + 1, label),
                     110.0,
                     y,
                     26.0,
@@ -1786,7 +2013,38 @@ fn render(
             }
         }
         Phase::FieldDungeon => {
-            draw_centered(text, fb, "A dungeon floor stretches out.", 300.0, 28.0, ink);
+            if let Some(battle) = &player.battle {
+                draw_centered(
+                    text,
+                    fb,
+                    &format!("BATTLE — your HP {}", battle.player_hp()),
+                    240.0,
+                    30.0,
+                    ink,
+                );
+                for (i, enemy) in battle.enemies().iter().enumerate() {
+                    let label = if enemy.active {
+                        format!("enemy {} — HP {}", i + 1, enemy.hp)
+                    } else {
+                        format!("enemy {} — down", i + 1)
+                    };
+                    draw_centered(text, fb, &label, 300.0 + i as f32 * 40.0, 24.0, muted);
+                }
+                draw_centered(
+                    text,
+                    fb,
+                    &format!(
+                        "hands on field: {} · fired: {}",
+                        battle.active_hands(),
+                        battle.hands_fired()
+                    ),
+                    520.0,
+                    20.0,
+                    muted,
+                );
+            } else {
+                draw_centered(text, fb, "A dungeon floor stretches out.", 300.0, 28.0, ink);
+            }
         }
         Phase::SexRoom => {
             if let Some(session) = player.engine.sex_room() {
@@ -1844,10 +2102,10 @@ fn render(
         );
     }
     let hint = match phase {
-        Phase::Title => "Enter / click: start · Esc: quit",
+        Phase::Title => "Enter / click: start · N: new game · Esc: quit",
         Phase::Home => "Up/Down + Enter, or 1-5: choose · Esc: quit",
-        Phase::FieldDungeon => "Enter: to ADV · Backspace: home",
-        Phase::Adv | Phase::Classroom => "Enter / click: next line · Backspace: home",
+        Phase::FieldDungeon => "1-4: deploy hand · the battle resolves in real time",
+        Phase::Adv | Phase::Classroom => "Enter / click: next line",
         Phase::SexRoom => "B: boy clip · E: event track · R: reaction · P: pose · Enter: home",
     };
     text.draw_line(fb, hint, 24.0, CANVAS_H as f32 - 16.0, 16.0, muted);
@@ -1886,16 +2144,31 @@ impl App {
             | KeyCode::Digit3
             | KeyCode::Digit4
             | KeyCode::Digit5 => {
+                let idx = match code {
+                    KeyCode::Digit1 => 0,
+                    KeyCode::Digit2 => 1,
+                    KeyCode::Digit3 => 2,
+                    KeyCode::Digit4 => 3,
+                    _ => 4,
+                };
                 if self.player.engine.current_phase() == Phase::Home {
-                    let idx = match code {
-                        KeyCode::Digit1 => 0,
-                        KeyCode::Digit2 => 1,
-                        KeyCode::Digit3 => 2,
-                        KeyCode::Digit4 => 3,
-                        _ => 4,
-                    };
                     self.player.home_sel = idx;
                     self.player.confirm();
+                } else if self.player.engine.current_phase() == Phase::FieldDungeon {
+                    // Deploy the chosen hand in the live
+                    // battle (the auto-deploy covers the rest).
+                    if let Some(battle) = &mut self.player.battle {
+                        let _ = battle.deploy_hand(idx);
+                    }
+                }
+            }
+            KeyCode::KeyN => {
+                // New game, even when a save exists.
+                if self.player.engine.current_phase() == Phase::Title
+                    && !self.player.campaign_started
+                {
+                    self.player.force_new_game = true;
+                    self.player.start_campaign(true);
                 }
             }
             KeyCode::KeyB | KeyCode::KeyE | KeyCode::KeyR | KeyCode::KeyP => {
@@ -2633,10 +2906,31 @@ fn run() -> Result<(), String> {
         store.collisions,
     );
 
+    // The campaign save slot (campaign cure): written
+    // through the core save system; Title offers Continue
+    // when a readable slot exists.
+    let save_dir = std::env::var("MAJI_IKI_SAVE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| csv_dir.join("..").join("save"));
+    let save_found = Campaign::save_exists(&save_dir);
+    println!(
+        "maji-iki-play: campaign save slot {} ({})",
+        save_dir.display(),
+        if save_found { "save found" } else { "no save" }
+    );
+
     let mut player = Player {
         engine: PresentationEngine::new(adv_lines, class_lines),
         profiles,
         poses,
+        campaign: Campaign::new(&tables),
+        tables,
+        lang,
+        save_dir,
+        save_found,
+        force_new_game: false,
+        campaign_started: false,
+        battle: None,
         home_sel: 0,
         pose_idx: 0,
         sex_started: false,
