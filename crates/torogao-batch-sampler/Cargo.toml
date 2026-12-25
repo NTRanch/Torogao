@@ -1,0 +1,11 @@
+[package]
+name = "torogao-batch-sampler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Deterministic batch curve sampler (ZZZ NapAnimator/Animage foundation, programme B1): clips registered by name, bones as flat index/parent arrays, curves addressed by generic curve IDs, weighted multi-clip batch sampling over posed bone arrays, and the Animage-shaped component contract (typed control params in, last-frame bone state in, posed bones out). Pure decide()-style core: no I/O, no clocks, no hidden state."
+
+[lib]
+name = "torogao_batch_sampler"
+path = "src/lib.rs"

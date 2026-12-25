@@ -17,6 +17,7 @@ members = [
     "crates/torogao-app",
     "crates/torogao-atlas",
     "crates/torogao-avatar-transfer",
+    "crates/torogao-batch-sampler",
     "crates/torogao-author",
     "crates/torogao-behaviour",
     "crates/torogao-canon-gap",

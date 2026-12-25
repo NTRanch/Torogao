@@ -42,3 +42,11 @@ rungs vs cel surface), tool surface (105 probed tools).
 Lumen-only leads: none recorded at opening. Every shared
 capability row must reconcile at each phase gate; divergence
 is recorded here, never silently.
+
+## ZZZ capability-gap foundations (Owner commission 2026-12-25 08:34 PT)
+
+Gap census of record: hatch `~/workspace/zzz-capability-gaps-20261225/RECORD.md` §3 (B1–B5 built as foundations; B6/B7 study items). Each entry lands with its crate, its gate, and its named remainder — foundation scope is never reported as the full mechanism.
+
+| Foundation | State | Entry |
+|---|---|---|
+| B1 — Batch curve sampler (ZZZ NapAnimator/Animage) | LANDED (2026-12-25) | New crate `torogao-batch-sampler`: clips registered by name, bones as flat index/parent arrays, curves addressed by generic curve IDs, weighted multi-clip batch sampling producing posed bone arrays (pure decide()-style core, byte-deterministic pose encoding), plus the Animage-shaped component contract (typed control params Float/Int/Vec2/Vec3/Vec4/PosQuat/PosQuatWithScale in, last-frame bone state in, posed bones out). Feeds the Phase 1 blending core. Remainder: B1 Animage graph semantics (programme item, Phase 1/4). |
