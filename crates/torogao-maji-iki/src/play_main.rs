@@ -50,10 +50,25 @@
 //! - Text: IBM Plex Sans JP via ab_glyph (system font; the
 //!   fallback chain is named at startup), dialogue in a
 //!   bottom balloon box (the Fukidashi layer).
-//! - Audio: the core's AudioEngine is a cue *resolver* by
-//!   design (S6: "Resolution is the S4 deliverable; a device
-//!   is not"). Cues are logged by name as they resolve; this
-//!   surface does not sound them.
+//! - Audio: the core's AudioEngine resolves cues; this
+//!   surface sounds them (CG-1, 2026-12-25). The backend is
+//!   the estate's landed playback substrate — cpal with the
+//!   native PipeWire host, the route torogao-succubus's
+//!   player proved — fed by the cue->clip map of record
+//!   (`cue-map.json` in MAJI_IKI_AUDIO_DIR) and decoding the
+//!   holdings' PCM WAV artefacts (a WAV ships beside every
+//!   OGG, so no codec crate is added). BGM loops on its
+//!   slot, voice one-shots ride an exclusive channel, loop
+//!   channels loop, SE one-shots mix in a pool — the
+//!   original's source-level semantics per the S6 census.
+//!   Named reductions, never silent: MAJI_IKI_AUDIO_DIR
+//!   unset, or no output device in the session, means
+//!   cues are logged, not sounded (the reason is printed
+//!   at startup). One cue-path fix rides with this leg:
+//!   `Player::act` used to drop the cues `apply()` drained
+//!   into its returned frame, so step-generated cues never
+//!   reached even the log; act() now harvests them into an
+//!   outbox the render drain sounds in order.
 //!
 //! Input map (keyboard + mouse; Enter is what the staged
 //! session's scripted xdotool input sends):
@@ -76,7 +91,10 @@
 //! /mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551,
 //! scanned recursively for PNGs); MAJI_IKI_LANG = en|ja|zh
 //! (default en — the estate's shipped-text rule; the tables
-//! carry all three); MAJI_IKI_BOUNDS_DIR (the mesh-bounds
+//! carry all three); MAJI_IKI_AUDIO_DIR (the decoded audio
+//! holding: `cue-map.json` + the decoded WAV set; unset
+//! means cues are logged, not sounded);
+//! MAJI_IKI_BOUNDS_DIR (the mesh-bounds
 //! sidecar home, consulted only as the fallback for a pose
 //! frozen before the mesh-geometry amendment; default the
 //! `mesh-bounds` sibling of the S1 dir).
@@ -87,6 +105,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
+use torogao_maji_iki_core::audio::{AudioCue, Channel};
 use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
@@ -1216,12 +1235,19 @@ struct Player {
     view_parts_len: usize,
     ticks: u64,
     status: String,
+    /// Cues harvested from stepped actions, in resolution
+    /// order, until the render drain sounds them. (Without
+    /// this outbox the cues `apply()` drains into its
+    /// returned frame were dropped by `act()` and never
+    /// reached the log or any backend.)
+    cue_outbox: Vec<AudioCue>,
 }
 
 impl Player {
     fn act(&mut self, step: Step) {
-        if let Err(e) = self.engine.apply(step) {
-            self.status = e;
+        match self.engine.apply(step) {
+            Ok(frame) => self.cue_outbox.extend(frame.audio_cues),
+            Err(e) => self.status = e,
         }
     }
 
@@ -1239,7 +1265,14 @@ impl Player {
                         family: StillFamily::Timed(2),
                         sequence: parse_fadv_sequence("1|2|2|2|ONCE"),
                     });
-                    self.act(Step::PlayVoiceSe(100));
+                    // Clip 00101: the first VoiceOneShot of
+                    // record. (The play-prep lane's 100 could
+                    // never sound: SE 00100 does not exist in
+                    // either version's inventory — 00100 is a
+                    // BGM clip; the SE voice block starts at
+                    // 00101 in both the S6 census table and
+                    // the 0.551 cue map. Cured 2026-12-25.)
+                    self.act(Step::PlayVoiceSe(101));
                 }
             }
             Phase::SexRoom if !self.sex_started => {
@@ -1300,6 +1333,10 @@ impl Player {
 
     /// The confirm action (Enter / Space / click).
     fn confirm(&mut self) {
+        // The original's UI-selection system SE (CLICK =
+        // clip 03004, S6 census §4): every confirm sounds it
+        // through the same cue path as every other cue.
+        self.act(Step::PlaySystemSe("CLICK".to_string()));
         match self.engine.current_phase() {
             Phase::Title => self.act(Step::EnterPhase(Phase::Home)),
             Phase::Home => {
@@ -1412,11 +1449,23 @@ fn draw_centered(text: &Text, fb: &mut Fb, s: &str, y: f32, size: f32, colour: [
     text.draw_line(fb, s, (CANVAS_W as f32 - w) / 2.0, y, size, colour);
 }
 
-fn render(player: &mut Player, store: &mut TextureStore, text: Option<&Text>, fb: &mut Fb) {
+fn render(
+    player: &mut Player,
+    store: &mut TextureStore,
+    text: Option<&Text>,
+    fb: &mut Fb,
+    audio: &mut SoundBackend,
+) {
     let frame = player.engine.frame();
-    for cue in &frame.audio_cues {
+    // The frame's own cues plus every cue harvested from
+    // stepped actions since the last drain, in resolution
+    // order: log each (the session evidence) and sound it.
+    let mut cues = std::mem::take(&mut player.cue_outbox);
+    cues.extend(frame.audio_cues.iter().copied());
+    for cue in &cues {
         println!("maji-iki-play: cue {cue:?}");
     }
+    audio.drain(&cues);
     // Presentation diagnostics: name the still whenever it
     // changes, and the composed-part count when it changes,
     // so a session log shows what the renderer was handed.
@@ -1682,6 +1731,7 @@ fn render(player: &mut Player, store: &mut TextureStore, text: Option<&Text>, fb
 
 struct App {
     player: Player,
+    audio: SoundBackend,
     store: TextureStore,
     text: Option<Text>,
     window: Option<Rc<Window>>,
@@ -1797,6 +1847,7 @@ impl ApplicationHandler for App {
                     &mut self.store,
                     self.text.as_ref(),
                     &mut self.fb,
+                    &mut self.audio,
                 );
                 if let Ok(mut buffer) = surface.buffer_mut() {
                     // Scale the fixed 1280x720 canvas onto the
@@ -1823,6 +1874,500 @@ impl ApplicationHandler for App {
             self.player.tick();
             if let Some(window) = &self.window {
                 window.request_redraw();
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Audio output (CG-1): the resolved cue stream, sounded
+// ---------------------------------------------------------------------------
+
+/// One decoded clip held as interleaved f32 samples. The
+/// decoded holdings ship a PCM WAV beside every OGG; the
+/// WAV is the decode route, so no codec crate is added.
+struct SampleBuf {
+    channels: u16,
+    rate: u32,
+    samples: Vec<f32>,
+}
+
+/// Read a 16-bit PCM WAV (the decoded holdings' shape; the
+/// same reader shape the succubus player landed).
+fn read_wav(path: &Path) -> Result<(u16, u32, Vec<f32>), String> {
+    let data = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    if data.len() < 44 || &data[0..4] != b"RIFF" || &data[8..12] != b"WAVE" {
+        return Err(format!("{}: not a RIFF/WAVE file", path.display()));
+    }
+    let mut fmt: Option<(u16, u16, u32, u16)> = None;
+    let mut pcm: Option<&[u8]> = None;
+    let mut off = 12usize;
+    while off + 8 <= data.len() {
+        let id = &data[off..off + 4];
+        let size = u32::from_le_bytes(data[off + 4..off + 8].try_into().unwrap()) as usize;
+        let body = &data[off + 8..(off + 8 + size).min(data.len())];
+        match id {
+            b"fmt " => {
+                let format = u16::from_le_bytes(body[0..2].try_into().unwrap());
+                let channels = u16::from_le_bytes(body[2..4].try_into().unwrap());
+                let rate = u32::from_le_bytes(body[4..8].try_into().unwrap());
+                let bits = u16::from_le_bytes(body[14..16].try_into().unwrap());
+                fmt = Some((format, channels, rate, bits));
+            }
+            b"data" => pcm = Some(body),
+            _ => {}
+        }
+        off += 8 + size + (size % 2);
+    }
+    let (format, channels, rate, bits) = fmt.ok_or("no fmt chunk")?;
+    if format != 1 || bits != 16 || !(1..=2).contains(&channels) {
+        return Err(format!(
+            "unsupported WAV shape: format {format}, {bits} bits, {channels} channels"
+        ));
+    }
+    let pcm = pcm.ok_or("no data chunk")?;
+    let samples = pcm
+        .chunks_exact(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32_768.0)
+        .collect();
+    Ok((channels, rate, samples))
+}
+
+/// The cue->clip library: the audio dir's `cue-map.json`
+/// (the decoded holdings' map of record) resolved to WAV
+/// paths by (namespace, numeric ID). The two
+/// underscore-prefixed clips are counted and skipped: no
+/// route addresses them, in the original or here (the
+/// core's `UNREACHABLE_CLIPS`).
+struct ClipLibrary {
+    clips: HashMap<(bool, u32), PathBuf>,
+    unreachable: usize,
+}
+
+impl ClipLibrary {
+    fn load(dir: &Path) -> Result<ClipLibrary, String> {
+        let text = std::fs::read_to_string(dir.join("cue-map.json"))
+            .map_err(|e| format!("read {}: {e}", dir.join("cue-map.json").display()))?;
+        let doc = parse_json(&text)?;
+        let arr = doc
+            .get("clips")
+            .and_then(Json::as_arr)
+            .ok_or("cue-map.json: no clips array")?;
+        let mut clips = HashMap::new();
+        let mut unreachable = 0usize;
+        for entry in arr {
+            let ns = entry.get("namespace").and_then(Json::as_str).unwrap_or("");
+            let name = entry.get("name").and_then(Json::as_str).unwrap_or("");
+            let Some(id) = entry.get("id").and_then(Json::as_int) else {
+                continue;
+            };
+            let Some(wav) = entry.get("wav").and_then(Json::as_str) else {
+                continue;
+            };
+            if name.starts_with('_') {
+                unreachable += 1;
+                continue;
+            }
+            clips.insert((ns == "bgm", id as u32), dir.join(wav));
+        }
+        Ok(ClipLibrary { clips, unreachable })
+    }
+
+    fn get(&self, bgm: bool, id: u32) -> Option<&Path> {
+        self.clips.get(&(bgm, id)).map(PathBuf::as_path)
+    }
+}
+
+/// The mixer slot a cue's channel sounds on. System SE
+/// rides the SE pool (the original round-robins it over
+/// its own sources; the pool is the same behaviour class).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Bgm,
+    VoiceOneShot,
+    VoiceLoop,
+    SeLoop,
+    SePool,
+}
+
+fn slot_for(channel: Channel) -> (Slot, bool) {
+    match channel {
+        Channel::Bgm => (Slot::Bgm, true),
+        Channel::VoiceOneShot => (Slot::VoiceOneShot, false),
+        Channel::VoiceLoop => (Slot::VoiceLoop, false),
+        Channel::SeLoop => (Slot::SeLoop, false),
+        Channel::SeOneShot | Channel::SystemSe => (Slot::SePool, false),
+    }
+}
+
+/// Playback commands handed to the output callback. The
+/// player's thread owns cue policy; the callback owns only
+/// mixing.
+enum AudioCmd {
+    Play {
+        slot: Slot,
+        src: std::sync::Arc<SampleBuf>,
+        looped: bool,
+        gain: f32,
+        start_frame: f64,
+    },
+    Stop {
+        slot: Slot,
+    },
+}
+
+/// One sounding source in the mixer.
+struct Source {
+    src: std::sync::Arc<SampleBuf>,
+    phase: f64,
+    looped: bool,
+    gain: f32,
+}
+
+struct Mixer {
+    bgm: Option<Source>,
+    voice: Option<Source>,
+    voice_loop: Option<Source>,
+    se_loop: Option<Source>,
+    se_pool: Vec<Source>,
+}
+
+impl Mixer {
+    fn new() -> Mixer {
+        Mixer {
+            bgm: None,
+            voice: None,
+            voice_loop: None,
+            se_loop: None,
+            se_pool: Vec::new(),
+        }
+    }
+
+    /// Pull one source frame at its phase, advancing by the
+    /// source/device rate ratio. Mono duplicates to both
+    /// ears. A phase past the end wraps to the start (the
+    /// caller decides whether a source may wrap: looping is
+    /// source-level, never clip loop points — S6 census §5).
+    fn pull(src: &SampleBuf, phase: &mut f64, ratio: f64, out: &mut [f32; 2]) {
+        let frames = src.samples.len() / src.channels as usize;
+        if frames == 0 {
+            return;
+        }
+        let mut idx = *phase as usize;
+        if idx >= frames {
+            idx = 0;
+            *phase = 0.0;
+        }
+        if src.channels == 1 {
+            let v = src.samples[idx];
+            out[0] += v;
+            out[1] += v;
+        } else {
+            out[0] += src.samples[idx * 2];
+            out[1] += src.samples[idx * 2 + 1];
+        }
+        *phase += ratio;
+    }
+
+    fn mix_slot(slot: &mut Option<Source>, rate: u32, mix: &mut [f32; 2]) {
+        let mut done = false;
+        if let Some(source) = slot.as_mut() {
+            let ratio = source.src.rate as f64 / rate as f64;
+            let mut v = [0.0f32; 2];
+            let frames = source.src.samples.len() / source.src.channels as usize;
+            if !source.looped && source.phase as usize >= frames {
+                done = true;
+            } else {
+                Self::pull(&source.src, &mut source.phase, ratio, &mut v);
+                mix[0] += v[0] * source.gain;
+                mix[1] += v[1] * source.gain;
+            }
+        }
+        if done {
+            *slot = None;
+        }
+    }
+
+    fn render(&mut self, cmds: &mut Vec<AudioCmd>, out: &mut [f32], channels: u16, rate: u32) {
+        for cmd in cmds.drain(..) {
+            match cmd {
+                AudioCmd::Play {
+                    slot,
+                    src,
+                    looped,
+                    gain,
+                    start_frame,
+                } => {
+                    let source = Source {
+                        src,
+                        phase: start_frame,
+                        looped,
+                        gain,
+                    };
+                    match slot {
+                        Slot::Bgm => self.bgm = Some(source),
+                        Slot::VoiceOneShot => self.voice = Some(source),
+                        Slot::VoiceLoop => self.voice_loop = Some(source),
+                        Slot::SeLoop => self.se_loop = Some(source),
+                        Slot::SePool => {
+                            if self.se_pool.len() < 16 {
+                                self.se_pool.push(source);
+                            }
+                        }
+                    }
+                }
+                AudioCmd::Stop { slot } => match slot {
+                    Slot::Bgm => self.bgm = None,
+                    Slot::VoiceOneShot => self.voice = None,
+                    Slot::VoiceLoop => self.voice_loop = None,
+                    Slot::SeLoop => self.se_loop = None,
+                    Slot::SePool => self.se_pool.clear(),
+                },
+            }
+        }
+        let frames = out.len() / channels as usize;
+        for i in 0..frames {
+            let mut mix = [0.0f32; 2];
+            Self::mix_slot(&mut self.bgm, rate, &mut mix);
+            Self::mix_slot(&mut self.voice, rate, &mut mix);
+            Self::mix_slot(&mut self.voice_loop, rate, &mut mix);
+            Self::mix_slot(&mut self.se_loop, rate, &mut mix);
+            self.se_pool.retain_mut(|source| {
+                let ratio = source.src.rate as f64 / rate as f64;
+                let frames = source.src.samples.len() / source.src.channels as usize;
+                if source.phase as usize >= frames {
+                    return false;
+                }
+                let mut v = [0.0f32; 2];
+                Self::pull(&source.src, &mut source.phase, ratio, &mut v);
+                mix[0] += v[0] * source.gain;
+                mix[1] += v[1] * source.gain;
+                true
+            });
+            for c in 0..channels as usize {
+                let v = if channels == 1 {
+                    (mix[0] + mix[1]) * 0.5
+                } else {
+                    mix[c.min(1)]
+                };
+                out[i * channels as usize + c] = v.clamp(-1.0, 1.0);
+            }
+        }
+    }
+}
+
+/// The sounded backend: cue stream in, device output out,
+/// over cpal with the native PipeWire host (the estate's
+/// landed playback substrate — torogao-succubus's player).
+/// Absent an audio dir or a device, cues are logged only
+/// and the reason is in `status_line`.
+struct SoundBackend {
+    library: Option<ClipLibrary>,
+    cache: HashMap<(bool, u32), Option<std::sync::Arc<SampleBuf>>>,
+    cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>>,
+    _stream: Option<cpal::Stream>,
+    device_ok: bool,
+    status: String,
+    warned: std::collections::HashSet<String>,
+}
+
+impl SoundBackend {
+    fn new(dir: Option<PathBuf>) -> SoundBackend {
+        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+        let mut status: String;
+        let library = match &dir {
+            None => {
+                status =
+                    "modelled only: MAJI_IKI_AUDIO_DIR unset; cues logged, not sounded".to_string();
+                None
+            }
+            Some(dir) => match ClipLibrary::load(dir) {
+                Ok(lib) => {
+                    status = format!(
+                        "{} clips mapped from {} (+{} accounted-unreachable)",
+                        lib.clips.len(),
+                        dir.display(),
+                        lib.unreachable
+                    );
+                    Some(lib)
+                }
+                Err(e) => {
+                    status = format!("cue map unavailable ({e}); cues logged, not sounded");
+                    None
+                }
+            },
+        };
+        let cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>> =
+            std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut stream: Option<cpal::Stream> = None;
+        let mut device_ok = false;
+        match cpal::default_host().default_output_device() {
+            Some(device) => match device.default_output_config() {
+                Ok(config) => {
+                    let channels = config.channels();
+                    let rate = config.sample_rate();
+                    let format = config.sample_format();
+                    let stream_config: cpal::StreamConfig = config.into();
+                    let mixer = std::sync::Arc::new(std::sync::Mutex::new(Mixer::new()));
+                    let built = match format {
+                        cpal::SampleFormat::F32 => {
+                            let cmds_cb = cmds.clone();
+                            device.build_output_stream(
+                                stream_config,
+                                move |out: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                                    let mut pending = cmds_cb.lock().unwrap();
+                                    let mut m = mixer.lock().unwrap();
+                                    m.render(&mut pending, out, channels, rate);
+                                },
+                                |e| eprintln!("maji-iki-play: audio stream error: {e}"),
+                                None,
+                            )
+                        }
+                        cpal::SampleFormat::I16 => {
+                            let cmds_cb = cmds.clone();
+                            let mut scratch: Vec<f32> = Vec::new();
+                            device.build_output_stream(
+                                stream_config,
+                                move |out: &mut [i16], _: &cpal::OutputCallbackInfo| {
+                                    scratch.clear();
+                                    scratch.resize(out.len(), 0.0);
+                                    let mut pending = cmds_cb.lock().unwrap();
+                                    let mut m = mixer.lock().unwrap();
+                                    m.render(&mut pending, &mut scratch, channels, rate);
+                                    for (o, v) in out.iter_mut().zip(scratch.iter()) {
+                                        *o = (v.clamp(-1.0, 1.0) * 32_767.0) as i16;
+                                    }
+                                },
+                                |e| eprintln!("maji-iki-play: audio stream error: {e}"),
+                                None,
+                            )
+                        }
+                        other => {
+                            eprintln!(
+                                "maji-iki-play: unsupported device sample format {other:?}; cues logged, not sounded"
+                            );
+                            Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig))
+                        }
+                    };
+                    match built {
+                        Ok(s) => match s.play() {
+                            Ok(()) => {
+                                device_ok = true;
+                                stream = Some(s);
+                            }
+                            Err(e) => {
+                                status = format!("{status}; stream start failed ({e})");
+                            }
+                        },
+                        Err(e) => {
+                            if format == cpal::SampleFormat::F32
+                                || format == cpal::SampleFormat::I16
+                            {
+                                status = format!("{status}; output stream unavailable ({e})");
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    status = format!("{status}; no output config ({e})");
+                }
+            },
+            None => {
+                status = format!("{status}; no output device in this session");
+            }
+        }
+        if device_ok {
+            status = format!("{status}; device live");
+        } else if library.is_some() {
+            status = format!("{status}; cues logged, not sounded");
+        }
+        SoundBackend {
+            library,
+            cache: HashMap::new(),
+            cmds,
+            _stream: stream,
+            device_ok,
+            status,
+            warned: std::collections::HashSet::new(),
+        }
+    }
+
+    fn status_line(&self) -> &str {
+        &self.status
+    }
+
+    fn warn_once(&mut self, msg: String) {
+        if self.warned.insert(msg.clone()) {
+            eprintln!("maji-iki-play: {msg}");
+        }
+    }
+
+    fn load(&mut self, bgm: bool, id: u32) -> Option<std::sync::Arc<SampleBuf>> {
+        if let Some(cached) = self.cache.get(&(bgm, id)) {
+            return cached.clone();
+        }
+        let path = self
+            .library
+            .as_ref()
+            .and_then(|lib| lib.get(bgm, id).map(Path::to_path_buf));
+        let loaded = path.and_then(|path| match read_wav(&path) {
+            Ok((channels, rate, samples)) => Some(std::sync::Arc::new(SampleBuf {
+                channels,
+                rate,
+                samples,
+            })),
+            Err(e) => {
+                self.warn_once(format!("audio load failed: {e}"));
+                None
+            }
+        });
+        if loaded.is_none() && self.library.is_some() {
+            self.warn_once(format!(
+                "audio clip {} {id:05} not in the cue map; cue logged, not sounded",
+                if bgm { "BGM" } else { "SE" }
+            ));
+        }
+        self.cache.insert((bgm, id), loaded.clone());
+        loaded
+    }
+
+    fn push(&self, cmd: AudioCmd) {
+        self.cmds.lock().unwrap().push(cmd);
+    }
+
+    /// Sound one drained cue batch, in resolution order.
+    /// A cue with no device or no clip map is a log-only
+    /// cue (the caller logs every cue regardless).
+    fn drain(&mut self, cues: &[AudioCue]) {
+        if !self.device_ok || self.library.is_none() {
+            return;
+        }
+        for cue in cues {
+            match *cue {
+                AudioCue::Play {
+                    channel,
+                    clip_id,
+                    looped,
+                    volume_milli,
+                    start_offset_milli,
+                } => {
+                    let (slot, bgm) = slot_for(channel);
+                    if let Some(src) = self.load(bgm, clip_id) {
+                        let start_frame = start_offset_milli as f64 / 1000.0 * src.rate as f64;
+                        self.push(AudioCmd::Play {
+                            slot,
+                            src,
+                            looped,
+                            gain: volume_milli as f32 / 1000.0,
+                            start_frame,
+                        });
+                    }
+                }
+                AudioCue::Stop { channel } => {
+                    let (slot, _) = slot_for(channel);
+                    self.push(AudioCmd::Stop { slot });
+                }
+                AudioCue::NoOp => {}
             }
         }
     }
@@ -1960,12 +2505,17 @@ fn run() -> Result<(), String> {
         view_parts_len: 0,
         ticks: 0,
         status: String::new(),
+        cue_outbox: Vec::new(),
     };
     player.act(Step::PlayBgm("00074".to_string()));
+
+    let audio = SoundBackend::new(std::env::var("MAJI_IKI_AUDIO_DIR").ok().map(PathBuf::from));
+    println!("maji-iki-play: audio: {}", audio.status_line());
 
     let event_loop = build_event_loop()?;
     let mut app = App {
         player,
+        audio,
         store,
         text,
         window: None,

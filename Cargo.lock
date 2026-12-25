@@ -10771,6 +10771,7 @@ name = "torogao-maji-iki"
 version = "0.7.0"
 dependencies = [
  "ab_glyph",
+ "cpal",
  "image",
  "softbuffer",
  "torogao-maji-iki-core",

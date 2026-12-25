@@ -273,7 +273,7 @@ fn mesh_parts_exercised() {
 }
 
 fn audio_wiring() {
-    assert_eq!(TOTAL_CLIP_COUNT, 520);
+    assert_eq!(TOTAL_CLIP_COUNT, 527); // 0.551 cue map of record (was 520 in 0.470)
     assert_eq!(classify(Namespace::Se, 2100), Some(ClipCategory::VoiceLoop));
     assert_eq!(classify(Namespace::Bgm, 74), Some(ClipCategory::Bgm));
     println!("gate audio: 520 clips accounted by category ranges");

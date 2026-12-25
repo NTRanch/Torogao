@@ -20,6 +20,10 @@ winit = "0.30"
 softbuffer = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 ab_glyph = "0.2"
+# Audio output (CG-1): the estate playback substrate the
+# succubus player landed (cpal with the native PipeWire
+# host); already in the workspace lock via torogao-succubus.
+cpal = { version = "0.18", features = ["pipewire"] }
 
 [[bin]]
 name = "maji-iki-smoke"
