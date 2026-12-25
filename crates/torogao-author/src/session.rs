@@ -140,8 +140,10 @@ pub fn run_verb(
         };
     }
     // The shot family (anime-studio intake): one mutating
-    // verb, routed by name like the game verbs; it is in
-    // neither the rig manifest nor the game manifest.
+    // verb (`shot.define`) and one non-mutating verb
+    // (`shot.compile`), routed by name like the game verbs;
+    // they are in neither the rig manifest nor the game
+    // manifest.
     if let Some(spec) = crate::shot::shot_verb_spec(verb) {
         if spec.mutating {
             return match crate::op::Op::parse(verb, inputs) {
@@ -155,6 +157,7 @@ pub fn run_verb(
                 Err(refusal) => refused(verb, &refusal),
             };
         }
+        return run_shot_compile(root, inputs);
     }
     if let Some(spec) = crate::game::op::game_verb_spec(verb) {
         if !spec.implemented {
@@ -211,6 +214,44 @@ pub fn run_verb(
         Ok(answer) => answer,
         Err(Failure::Refused(refusal)) => refused(verb, &refusal),
         Err(Failure::Unloadable(refusal)) => unloadable(verb, &refusal),
+    }
+}
+
+/// The `shot.compile` query path: parse the op, load the
+/// project, run the same `decide()` gate every mutating op
+/// runs (a compile the gate refuses never emits a document),
+/// then build the execution document. Nothing is applied and
+/// nothing is written to the op log.
+fn run_shot_compile(root: &Path, inputs: &Value) -> Answer {
+    let verb = crate::shot::SHOT_COMPILE_VERB;
+    let op = match crate::op::Op::parse(verb, inputs) {
+        Ok(op) => op,
+        Err(refusal) => return refused(verb, &refusal),
+    };
+    let loaded = match loaded(root) {
+        Ok(loaded) => loaded,
+        Err(refusal) => return unloadable(verb, &refusal),
+    };
+    if let Err(refusal) = crate::decide::decide(
+        Some(&loaded.project),
+        &op,
+        &crate::decide::Observed::Nothing,
+    ) {
+        return refused(verb, &refusal);
+    }
+    match crate::shot::compile_execution(&loaded.project, &op) {
+        Ok(compiled) => Answer {
+            status: Status::Ok,
+            doc: json!({
+                "document": compiled.text,
+                "format": crate::shot::SHOT_EXECUTION_FORMAT,
+                "frames": compiled.frames,
+                "result": "compiled",
+                "shots": compiled.shots,
+                "verb": verb,
+            }),
+        },
+        Err(refusal) => refused(verb, &refusal),
     }
 }
 

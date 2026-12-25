@@ -784,6 +784,8 @@ pub enum Op {
     ProjectInit(InitInput),
     /// `shot.define` (shot-planning family).
     ShotDefine(crate::shot::ShotDefineInput),
+    /// `shot.compile` (shot-planning family, non-mutating).
+    ShotCompile(crate::shot::ShotCompileInput),
     /// `visual_binding_set` (Q1, D-634).
     VisualBindingSet(crate::hypnosis::VisualBindingSetInput),
 }
@@ -893,6 +895,7 @@ impl Op {
             Op::ProjectImport(_) => "project_import",
             Op::ProjectInit(_) => "project_init",
             Op::ShotDefine(_) => crate::shot::SHOT_DEFINE_VERB,
+            Op::ShotCompile(_) => crate::shot::SHOT_COMPILE_VERB,
             Op::VisualBindingSet(_) => "visual_binding_set",
         }
     }
@@ -945,6 +948,7 @@ impl Op {
             Op::ProjectImport(inputs) => serde_json::to_value(inputs),
             Op::ProjectInit(inputs) => serde_json::to_value(inputs),
             Op::ShotDefine(inputs) => serde_json::to_value(inputs),
+            Op::ShotCompile(inputs) => serde_json::to_value(inputs),
             Op::VisualBindingSet(inputs) => serde_json::to_value(inputs),
         };
         result.or_else(|err| {

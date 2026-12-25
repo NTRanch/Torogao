@@ -207,6 +207,10 @@ pub const SHOTS_MAX: usize = 512;
 /// Maximum frames in one shot: 24 × 600 (10 minutes at 24 fps,
 /// the production spec's bound).
 pub const SHOT_FRAMES_MAX: u32 = 14_400;
+/// Maximum total frames in one `shot.compile` scene: 24 × 3600
+/// (one hour at 24 fps). The compiled document expands every
+/// frame, so the scene total is bounded, not just each shot.
+pub const SHOT_SCENE_FRAMES_MAX: u32 = 86_400;
 
 // ---- Actlab (D-943) bounds ---------------------------------------
 

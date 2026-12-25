@@ -17,9 +17,12 @@
 //! validation logic of their own.
 //!
 //! The shot family ([`shot`], the anime-studio intake) adds
-//! one verb of its own — `shot.define` — routed by name
-//! alongside the game verbs: shot-planning records (route,
-//! key poses, hold spans) gated by the same decide() law.
+//! two verbs of its own — `shot.define` and the non-mutating
+//! `shot.compile` — routed by name alongside the game verbs:
+//! shot-planning records (route, key poses, hold spans) gated
+//! by the same decide() law, and their compilation into the
+//! deterministic `shot-execution/1` frame schedule the
+//! execution steps consume.
 //!
 //! Slice A1 implements the project, art intake, parts & meshes,
 //! deformers, parameters (without `param_link_define`), and
