@@ -17,6 +17,7 @@ pub mod data;
 pub mod delta0551;
 pub mod formats0551;
 pub mod mesh_parts;
+pub mod nrbf0551;
 pub mod part_rig;
 pub mod phase;
 pub mod presentation;
