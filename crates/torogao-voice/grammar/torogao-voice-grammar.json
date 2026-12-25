@@ -1101,6 +1101,937 @@
       "slots": []
     },
     {
+      "id": "tool.meshy_analyze_printability",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_analyze_printability"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "meshy_analyze_printability [file path {file_path}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_analyze_printability"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_animate",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_animate"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_animate animation id {animation_id} [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_animate animation id {animation_id}"
+      ],
+      "slots": [
+        {
+          "name": "animation_id",
+          "kind": "number",
+          "required": true
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_auto_split",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_auto_split"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_auto_split [file path {file_path}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_auto_split"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_cancel_task",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_cancel_task"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_cancel_task [confirm delete] task id {task_id} [task type {task_type}]",
+        "meshy_cancel_task [confirm delete] task id {task_id}"
+      ],
+      "slots": [
+        {
+          "name": "confirm_delete",
+          "kind": "flag",
+          "required": false,
+          "phrase": "confirm delete"
+        },
+        {
+          "name": "task_id",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "task_type",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_check_balance",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_check_balance"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_check_balance"
+      ],
+      "slots": []
+    },
+    {
+      "id": "tool.meshy_convert",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_convert"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_convert [file path {file_path}] [input task id {input_task_id}] [model url {model_url}] target formats {target_formats}",
+        "meshy_convert target formats {target_formats}"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "target_formats",
+          "kind": "list",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_creative_lab",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_creative_lab"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_creative_lab [product {product}] [prompt {prompt}]",
+        "meshy_creative_lab"
+      ],
+      "slots": [
+        {
+          "name": "product",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "prompt",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_download_model",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_download_model"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_download_model [format {format}] [include textures] [save to {save_to}] task id {task_id} [task type {task_type}]",
+        "meshy_download_model [include textures] task id {task_id}"
+      ],
+      "slots": [
+        {
+          "name": "format",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "include_textures",
+          "kind": "flag",
+          "required": false,
+          "phrase": "include textures"
+        },
+        {
+          "name": "save_to",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "task_id",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "task_type",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_get_task_status",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_get_task_status"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "meshy_get_task_status task id {task_id} [task type {task_type}] [timeout seconds {timeout_seconds}] [wait]",
+        "meshy_get_task_status task id {task_id} [wait]"
+      ],
+      "slots": [
+        {
+          "name": "task_id",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "task_type",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "timeout_seconds",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "wait",
+          "kind": "flag",
+          "required": false,
+          "phrase": "wait"
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_image_to_3d",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_image_to_3d"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_image_to_3d [ai model {ai_model}] [file path {file_path}] [image url {image_url}] [input task id {input_task_id}]",
+        "meshy_image_to_3d"
+      ],
+      "slots": [
+        {
+          "name": "ai_model",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "image_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_image_to_image",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_image_to_image"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_image_to_image [ai model {ai_model}] [input task id {input_task_id}] prompt {prompt} [reference file paths {reference_file_paths}] [reference image urls {reference_image_urls}] [seed {seed}]",
+        "meshy_image_to_image prompt {prompt}"
+      ],
+      "slots": [
+        {
+          "name": "ai_model",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "prompt",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "reference_file_paths",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "reference_image_urls",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "seed",
+          "kind": "number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_list_animations",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_list_animations"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_list_animations"
+      ],
+      "slots": []
+    },
+    {
+      "id": "tool.meshy_list_models",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_list_models"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "meshy_list_models [page num {page_num}] [page size {page_size}] [task types {task_types}]",
+        "meshy_list_models"
+      ],
+      "slots": [
+        {
+          "name": "page_num",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "task_types",
+          "kind": "list",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_list_tasks",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_list_tasks"
+      },
+      "posture": "read-only",
+      "confirm": "none",
+      "templates": [
+        "meshy_list_tasks [page num {page_num}] [page size {page_size}] [sort by {sort_by}] [status {status}] [task type {task_type}] [task types {task_types}]",
+        "meshy_list_tasks"
+      ],
+      "slots": [
+        {
+          "name": "page_num",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "sort_by",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "status",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "task_type",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "task_types",
+          "kind": "list",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_list_usage",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_list_usage"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_list_usage [page num {page_num}] [page size {page_size}]",
+        "meshy_list_usage"
+      ],
+      "slots": [
+        {
+          "name": "page_num",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "page_size",
+          "kind": "number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_multi_image_to_3d",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_multi_image_to_3d"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_multi_image_to_3d [ai model {ai_model}] [file paths {file_paths}] [image urls {image_urls}]",
+        "meshy_multi_image_to_3d"
+      ],
+      "slots": [
+        {
+          "name": "ai_model",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "file_paths",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "image_urls",
+          "kind": "list",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_process_multicolor",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_process_multicolor"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_process_multicolor [file path {file_path}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_process_multicolor"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_relief",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_relief"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_relief [file path {file_path}] [image url {image_url}]",
+        "meshy_relief"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "image_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_remesh",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_remesh"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_remesh [file path {file_path}] [input task id {input_task_id}] [model url {model_url}] [target formats {target_formats}] [target polycount {target_polycount}] [topology {topology}]",
+        "meshy_remesh"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "target_formats",
+          "kind": "list",
+          "required": false
+        },
+        {
+          "name": "target_polycount",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "topology",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_repair_printability",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_repair_printability"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_repair_printability [file path {file_path}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_repair_printability"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_resize",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_resize"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_resize [auto size] [file path {file_path}] [input task id {input_task_id}] [model url {model_url}] [origin at {origin_at}] [resize height {resize_height}] [resize longest side {resize_longest_side}]",
+        "meshy_resize [auto size]"
+      ],
+      "slots": [
+        {
+          "name": "auto_size",
+          "kind": "flag",
+          "required": false,
+          "phrase": "auto size"
+        },
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "origin_at",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "resize_height",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "resize_longest_side",
+          "kind": "number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_retexture",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_retexture"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_retexture [file path {file_path}] [input task id {input_task_id}] [model url {model_url}] [texture prompt {texture_prompt}]",
+        "meshy_retexture"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "texture_prompt",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_rig",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_rig"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_rig [file path {file_path}] [height meters {height_meters}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_rig"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "height_meters",
+          "kind": "number",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_send_to_slicer",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_send_to_slicer"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_send_to_slicer [input task id {input_task_id}] [model url {model_url}] [slicer {slicer}]",
+        "meshy_send_to_slicer"
+      ],
+      "slots": [
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "slicer",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_text_to_3d",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_text_to_3d"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_text_to_3d [ai model {ai_model}] prompt {prompt} [seed {seed}]",
+        "meshy_text_to_3d prompt {prompt}"
+      ],
+      "slots": [
+        {
+          "name": "ai_model",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "prompt",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "seed",
+          "kind": "number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_text_to_3d_refine",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_text_to_3d_refine"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_text_to_3d_refine [enable pbr] preview task id {preview_task_id} [texture prompt {texture_prompt}]",
+        "meshy_text_to_3d_refine [enable pbr] preview task id {preview_task_id}"
+      ],
+      "slots": [
+        {
+          "name": "enable_pbr",
+          "kind": "flag",
+          "required": false,
+          "phrase": "enable pbr"
+        },
+        {
+          "name": "preview_task_id",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "texture_prompt",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_text_to_image",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_text_to_image"
+      },
+      "posture": "export",
+      "confirm": "confirm",
+      "templates": [
+        "meshy_text_to_image [ai model {ai_model}] [aspect ratio {aspect_ratio}] [negative prompt {negative_prompt}] prompt {prompt} [seed {seed}]",
+        "meshy_text_to_image prompt {prompt}"
+      ],
+      "slots": [
+        {
+          "name": "ai_model",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "aspect_ratio",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "negative_prompt",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "prompt",
+          "kind": "name",
+          "required": true
+        },
+        {
+          "name": "seed",
+          "kind": "number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_text_to_motion",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_text_to_motion"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_text_to_motion [input task id {input_task_id}] prompt {prompt}",
+        "meshy_text_to_motion prompt {prompt}"
+      ],
+      "slots": [
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "prompt",
+          "kind": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "tool.meshy_uv_unwrap",
+      "target": {
+        "kind": "registry-tool",
+        "name": "meshy_uv_unwrap"
+      },
+      "posture": "disabled",
+      "confirm": "none",
+      "templates": [
+        "meshy_uv_unwrap [file path {file_path}] [input task id {input_task_id}] [model url {model_url}]",
+        "meshy_uv_unwrap"
+      ],
+      "slots": [
+        {
+          "name": "file_path",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "input_task_id",
+          "kind": "name",
+          "required": false
+        },
+        {
+          "name": "model_url",
+          "kind": "name",
+          "required": false
+        }
+      ]
+    },
+    {
       "id": "tool.pack-info",
       "target": {
         "kind": "registry-tool",
