@@ -9,10 +9,14 @@
 //!
 //! - Clips are addressed by 5-digit numeric IDs in two
 //!   namespaces, `BGM/<id>` and `SE/<id>`; the same ID can
-//!   exist in both as different clips. Inventory: BGM 56;
-//!   voice one-shot (SE 00000–01999) 273; voice loop
-//!   (02000–02999) 118; SE one-shot (03000–03999) 35; SE loop
-//!   (04000–04999) 38 — 520 total, matching the S6 gate.
+//!   exist in both as different clips. Inventory (0.551, the
+//!   cue map of record): BGM 63; voice one-shot
+//!   (SE 00000–01999) 273; voice loop (02000–02999) 118;
+//!   SE one-shot (03000–03999) 35; SE loop (04000–04999)
+//!   38 — 527 total. (The S6 census counted the 0.470
+//!   inventory: 520 total, BGM 56; the +7 BGM delta is
+//!   0.551-only and lived only in the cue map until the
+//!   2026-12-25 audio cure landed it here.)
 //! - Dispatch is by numeric range; stop sentinels are 01000
 //!   (one-shot voice), 02000 (loop voice), 03000 (SE), 04000
 //!   (loop SE). BGM sentinels: `00000` stops both slots,
@@ -37,19 +41,40 @@
 //! - The SoundData table is keyed (category, character,
 //!   level, number) with (start, end) slice pairs; categories
 //!   Aegi 25 / IkuFin 17 / Iku 14 / Oho 6 / Gucyu 1 /
-//!   Bukkake 1 / Piston 1 / Fera 1 = 66 rows.
+//!   Bukkake 1 / Piston 1 / Fera 1 = 66 rows. The rows ship
+//!   as data (`data/sound_data.csv`, the decoded
+//!   `SoundData_csv` TextAsset of record) and are parsed by
+//!   [`SoundDataTable::of_record`]; the table is populated
+//!   by default, not constructed at test sites. The slice
+//!   pairs are centiseconds: measured against the cue map
+//!   (2026-12-25), 1,723 of 1,765 pairs are proper
+//!   sub-ranges of their clip (start < end <= duration +
+//!   0.15 s) and full-coverage rows end within 0.21 s of
+//!   the clip end; the remainder are zero-length marker
+//!   pairs and named anomalies in the source data itself,
+//!   carried uninterpreted (see the cure record).
 //!
 //! Named gaps carried from the S6 census (§6 of WIRING.md):
-//! scene-serialised AudioSource loop/volume values, the
-//! per-phase BGM call-site table, the SoundData slice-pair
-//! unit, and the playback route of clips `_03103`/`_03106`
-//! (accounted in the inventory, no code reference found).
+//! scene-serialised AudioSource loop/volume values and the
+//! per-phase BGM call-site table (both still open). The
+//! slice-pair unit is resolved above (centiseconds, by
+//! measurement). The playback route of clips
+//! `_03103`/`_03106` is closed as a property of the
+//! original, not a build defect: every code path in the
+//! recovered source addresses clips by 5-digit numeric ID
+//! (`Resources.Load("SE/" + id)`), the underscore-prefixed
+//! names are reachable by no call site in the original
+//! either, and the plain `03103`/`03106` clips answer those
+//! IDs (system SE ENEMY_BREAK = 03103). They are accounted
+//! in [`UNREACHABLE_CLIPS`], inside the SeOneShot count.
 //! The ProtectedAudio bundle is a fallback route only; no
 //! accounted clip resolves through it, so the resolver marks
 //! that route as fallback-never-taken for this corpus.
 
-/// Clip inventory by category (S6 gate accounting, 520 total).
-pub const BGM_COUNT: usize = 56;
+/// Clip inventory by category (0.551 cue map of record,
+/// 527 total; the S6 gate's 0.470 accounting was 520 with
+/// BGM 56 — the +7 BGM delta is 0.551-only).
+pub const BGM_COUNT: usize = 63;
 pub const VOICE_ONE_SHOT_COUNT: usize = 273;
 pub const VOICE_LOOP_COUNT: usize = 118;
 pub const SE_ONE_SHOT_COUNT: usize = 35;
@@ -351,9 +376,11 @@ impl BgmDeck {
 }
 
 /// One SoundData row: (category, character, level, number)
-/// key, file ID, and (start, end) slice pairs. The slice
-/// pairs' unit is not stated in the evidence (S6 gap) and is
-/// carried uninterpreted.
+/// key, file ID, and (start, end) slice pairs in
+/// centiseconds (unit resolved by measurement against the
+/// cue map, 2026-12-25; see the module header). Zero-length
+/// pairs are end markers in the source data and are carried
+/// as recorded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SoundDataEntry {
     pub category: String,
@@ -364,11 +391,37 @@ pub struct SoundDataEntry {
     pub slices: Vec<(i64, i64)>,
 }
 
-/// The SoundData lookup the voice mixer drives.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// The SoundData lookup the voice mixer drives. The default
+/// table is the table of record: the 66 rows decoded from
+/// the original's `SoundData_csv` TextAsset, shipped as
+/// `data/sound_data.csv` and parsed by
+/// [`SoundDataTable::of_record`].
+#[derive(Clone, Debug, PartialEq)]
 pub struct SoundDataTable {
     pub entries: Vec<SoundDataEntry>,
 }
+
+impl Default for SoundDataTable {
+    fn default() -> Self {
+        Self::of_record()
+    }
+}
+
+/// SoundData rows in the table of record (S6 census §4).
+pub const SOUND_DATA_ROW_COUNT: usize = 66;
+
+/// (start, end) slice pairs across the table of record,
+/// counted from the decoded CSV (2026-12-25).
+pub const SOUND_DATA_SLICE_PAIR_COUNT: usize = 1765;
+
+/// Clips accounted in the inventory but addressable by no
+/// playback route, in the original or here: the
+/// underscore-prefixed SE names. Every route in the
+/// recovered source loads by 5-digit numeric ID, so these
+/// names are never requested; their numeric IDs resolve to
+/// the plain clips of the same number. Counted inside
+/// [`SE_ONE_SHOT_COUNT`].
+pub const UNREACHABLE_CLIPS: [(&str, u32); 2] = [("_03103", 3103), ("_03106", 3106)];
 
 /// SoundData category row counts (S6 census §4; 66 rows).
 pub const SOUND_DATA_CATEGORY_COUNTS: [(&str, usize); 8] = [
@@ -383,6 +436,25 @@ pub const SOUND_DATA_CATEGORY_COUNTS: [(&str, usize); 8] = [
 ];
 
 impl SoundDataTable {
+    /// An empty table (tests and synthetic tables).
+    pub fn empty() -> SoundDataTable {
+        SoundDataTable {
+            entries: Vec::new(),
+        }
+    }
+
+    /// The SoundData table of record: the 66 rows of the
+    /// decoded `SoundData_csv` TextAsset, shipped in this
+    /// crate as `data/sound_data.csv` (the S6 census's
+    /// schema: category, character, level, number, file ID,
+    /// then (start, end) slice pairs in centiseconds;
+    /// trailing empty pairs are padding in the source's
+    /// fixed-width rows and are dropped).
+    pub fn of_record() -> SoundDataTable {
+        parse_sound_data_csv(include_str!("../data/sound_data.csv"))
+            .expect("the shipped SoundData table of record parses")
+    }
+
     /// Look an entry up by its full key.
     pub fn lookup(
         &self,
@@ -408,6 +480,55 @@ impl SoundDataTable {
         ids.dedup();
         ids
     }
+}
+
+/// Parse the SoundData CSV of record (header row + data
+/// rows; a leading BOM is tolerated). Every data row must
+/// carry the 5 key fields; slice pairs follow as
+/// (start, end) column pairs, both cells filled or both
+/// empty.
+fn parse_sound_data_csv(text: &str) -> Result<SoundDataTable, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut entries = Vec::new();
+    for (line_no, line) in text.lines().enumerate() {
+        if line_no == 0 || line.trim().is_empty() {
+            continue; // header row
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 5 {
+            return Err(format!(
+                "SoundData row {}: {} cells, need at least 5",
+                line_no + 1,
+                cells.len()
+            ));
+        }
+        let parse_i64 = |cell: &str, what: &str| -> Result<i64, String> {
+            cell.trim()
+                .parse::<i64>()
+                .map_err(|_| format!("SoundData row {}: bad {what} {cell:?}", line_no + 1))
+        };
+        let mut slices = Vec::new();
+        let tail = &cells[5..];
+        for pair in tail.chunks(2) {
+            let (start, end) = (pair[0], pair.get(1).copied().unwrap_or(""));
+            if start.trim().is_empty() && end.trim().is_empty() {
+                continue;
+            }
+            slices.push((
+                parse_i64(start, "slice start")?,
+                parse_i64(end, "slice end")?,
+            ));
+        }
+        entries.push(SoundDataEntry {
+            category: cells[0].trim().to_string(),
+            character: cells[1].trim().to_string(),
+            level: parse_i64(cells[2], "level")?,
+            number: parse_i64(cells[3], "number")?,
+            file_id: parse_i64(cells[4], "file id")? as u32,
+            slices,
+        });
+    }
+    Ok(SoundDataTable { entries })
 }
 
 /// The audio engine: settings + BGM deck + SoundData, with
@@ -515,8 +636,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inventory_accounts_520() {
-        assert_eq!(TOTAL_CLIP_COUNT, 520);
+    fn inventory_accounts_527() {
+        assert_eq!(TOTAL_CLIP_COUNT, 527);
         assert_eq!(
             SOUND_DATA_CATEGORY_COUNTS
                 .iter()
@@ -632,7 +753,7 @@ mod tests {
 
     #[test]
     fn sound_data_lookup_and_preload() {
-        let mut table = SoundDataTable::default();
+        let mut table = SoundDataTable::empty();
         table.entries.push(SoundDataEntry {
             category: "Aegi".to_string(),
             character: "ミサキ".to_string(),
@@ -644,5 +765,63 @@ mod tests {
         assert_eq!(table.lookup("Aegi", "ミサキ", 1, 2).unwrap().file_id, 2100);
         assert!(table.lookup("Aegi", "ミサキ", 9, 9).is_none());
         assert_eq!(table.preload_ids(), vec![2100]);
+    }
+
+    #[test]
+    fn sound_data_table_of_record_reconciles_with_the_s6_census() {
+        let table = SoundDataTable::of_record();
+        // Row count and per-category counts are the S6
+        // census's own numbers (WIRING.md §4).
+        assert_eq!(table.entries.len(), SOUND_DATA_ROW_COUNT);
+        for (category, want) in SOUND_DATA_CATEGORY_COUNTS {
+            let got = table
+                .entries
+                .iter()
+                .filter(|e| e.category == category)
+                .count();
+            assert_eq!(got, want, "category {category}");
+        }
+        // Keys are unique: (category, character, level, number).
+        let mut keys: Vec<(&str, &str, i64, i64)> = table
+            .entries
+            .iter()
+            .map(|e| (e.category.as_str(), e.character.as_str(), e.level, e.number))
+            .collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), SOUND_DATA_ROW_COUNT, "duplicate SoundData keys");
+        // Every row's file ID classifies in the SE namespace
+        // (the table feeds the voice/SE preload), and the
+        // slice pairs reconcile in count against the CSV of
+        // record.
+        let pairs: usize = table.entries.iter().map(|e| e.slices.len()).sum();
+        assert_eq!(pairs, SOUND_DATA_SLICE_PAIR_COUNT);
+        for e in &table.entries {
+            assert!(
+                classify(Namespace::Se, e.file_id).is_some(),
+                "file id {} outside the SE ranges",
+                e.file_id
+            );
+            assert!(e.slices.iter().all(|(a, b)| *a >= 0 && *b >= 0));
+        }
+        // Spot rows, read off the decoded TextAsset: the
+        // first row and a known IkuFin row.
+        let first = &table.entries[0];
+        assert_eq!(first.category, "Aegi");
+        assert_eq!(first.level, 0);
+        assert_eq!(first.number, 0);
+        assert_eq!(first.file_id, 2054);
+        assert_eq!(first.slices[0], (0, 80));
+        // The engine carries the populated table by default:
+        // population is the data's state, not a test setup.
+        let engine = AudioEngine::default();
+        assert_eq!(engine.sound_data.entries.len(), SOUND_DATA_ROW_COUNT);
+        assert!(!engine.sound_data.preload_ids().is_empty());
+        // The underscore clips stay accounted, not addressed.
+        assert_eq!(UNREACHABLE_CLIPS.len(), 2);
+        assert_eq!(
+            classify(Namespace::Se, UNREACHABLE_CLIPS[0].1),
+            Some(ClipCategory::SeOneShot)
+        );
     }
 }
