@@ -12,3 +12,16 @@ the BSD 2-Clause License:
 
 The test harnesses and fixtures under tests/ were authored during
 Torogao's D development phases and are part of this project.
+
+Provenance (2026-12-25): the reference-fit instrument
+(crates/torogao-meshfit/src/reffit.rs), the strand groom
+authoring records, the garment pattern system, and the
+game-ready export contract in this tree are clean-room
+re-implementations of workflow mechanisms first described by
+the Humanoit project (Copyright (c) 2026 Avetis Zakharyan and
+contributors), used under the MIT License. No source code,
+text, or assets of that project are included; the mechanisms
+were re-authored from their published descriptions against
+this estate's own foundry characters and records. The MIT
+permission notice is preserved in the estate provenance
+record of the intake (hatch humanoit-intake-20261225).

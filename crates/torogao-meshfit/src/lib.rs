@@ -146,6 +146,7 @@ pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
 pub mod recsubdiv;
+pub mod reffit;
 pub mod refine;
 pub mod regions;
 pub mod register;

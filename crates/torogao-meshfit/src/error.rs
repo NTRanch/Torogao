@@ -11,6 +11,13 @@ use std::fmt;
 /// Every way a meshfit operation can refuse or fail.
 #[derive(Debug)]
 pub enum MeshfitError {
+    /// The reference-fit instrument refused its input (an empty
+    /// or untriangulated surface, a degenerate section profile).
+    /// The refusal names the reason; it is never a silent zero.
+    RefFitRefused {
+        /// Bounded context for the refusal.
+        detail: String,
+    },
     /// Input exceeded a named byte/element budget before any work ran.
     TooLarge {
         what: &'static str,
@@ -170,6 +177,9 @@ pub enum MeshfitError {
 impl fmt::Display for MeshfitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            MeshfitError::RefFitRefused { detail } => {
+                write!(f, "reference-fit refused: {detail}")
+            }
             MeshfitError::TooLarge {
                 what,
                 limit,
