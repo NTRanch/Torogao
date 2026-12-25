@@ -13,10 +13,13 @@
 //! stream it cannot consume exactly, so a successful load is a
 //! byte-exact parse of the whole skeleton.
 //!
-//! The atlases are carried as text next to the skeletons: the
-//! compositor's software rasterizer draws flat light colours
-//! today, and the atlas region geometry is the input a textured
-//! renderer binds against. Region counts are pinned by the
+//! The atlases are carried as text next to the skeletons, and
+//! (since the 2026-12-24 atlas-texturing build-out) each
+//! skeleton's atlas page image is embedded beside them as a
+//! PNG recovered from the original's Texture2Ds: the
+//! compositor's atlas model binds regions to page UVs and the
+//! renderers sample the page, so figures render textured.
+//! Region counts are pinned by the
 //! tests below (one `bounds:` entry per region in this atlas
 //! format). Note the Leg-A census figure of 4,162 "regions"
 //! counted atlas text lines under a fallback regex, not
@@ -26,11 +29,16 @@
 use torogao_spine_pose::model::{Animation, SkeletonData};
 use torogao_spine_pose::read_binary;
 
-/// One embedded skeleton + its atlas text.
+/// One embedded skeleton + its atlas text + its atlas
+/// page image (the page PNG recovered from the original's
+/// Texture2D of the same name in sharedassets, 2026-12-24 —
+/// the texture half of the R2 recovery, landed with atlas
+/// texturing).
 pub struct SpineAsset {
     pub name: &'static str,
     pub skel: &'static [u8],
     pub atlas: &'static str,
+    pub page_png: &'static [u8],
 }
 
 macro_rules! asset {
@@ -39,6 +47,7 @@ macro_rules! asset {
             name: $name,
             skel: include_bytes!(concat!("../assets/spine/", $name, ".skel")),
             atlas: include_str!(concat!("../assets/spine/", $name, ".atlas")),
+            page_png: include_bytes!(concat!("../assets/spine/", $name, ".png")),
         }
     };
 }
@@ -75,6 +84,20 @@ pub fn asset(name: &str) -> Option<&'static SpineAsset> {
 pub fn load(name: &str) -> Result<SkeletonData, String> {
     let a = asset(name).ok_or_else(|| format!("no spine asset named {name}"))?;
     read_binary(a.skel)
+}
+
+/// Parse one skeleton's atlas text into the compositor's
+/// atlas model (pages + regions with runtime UV mapping).
+pub fn atlas(name: &str) -> Result<torogao_spine_compositor::Atlas, String> {
+    let a = asset(name).ok_or_else(|| format!("no spine asset named {name}"))?;
+    torogao_spine_compositor::Atlas::parse(a.atlas)
+}
+
+/// Decode one skeleton's atlas page image (every recovered
+/// atlas here has exactly one page).
+pub fn page_image(name: &str) -> Result<torogao_spine_compositor::PageImage, String> {
+    let a = asset(name).ok_or_else(|| format!("no spine asset named {name}"))?;
+    torogao_spine_compositor::PageImage::decode_png(a.page_png)
 }
 
 /// Region count of an atlas text: one `bounds:` line per
@@ -184,6 +207,90 @@ mod tests {
         assert_eq!(idle.bones.values().map(|v| v.len()).sum::<usize>(), 259);
         assert_eq!(idle.slots.values().map(|v| v.len()).sum::<usize>(), 26);
         assert_eq!(idle.deform.len(), 2);
+    }
+
+    #[test]
+    fn atlases_parse_pages_match_and_regions_resolve() {
+        use torogao_spine_pose::model::Attachment;
+        let mut regions_total = 0usize;
+        let mut attachments_total = 0usize;
+        for a in SPINE_ASSETS.iter() {
+            let atlas = atlas(a.name).unwrap_or_else(|e| panic!("{}: {e}", a.name));
+            assert_eq!(atlas.pages.len(), 1, "{} pages", a.name);
+            // Parsed region count reconciles with the pinned
+            // bounds-line census of record.
+            assert_eq!(
+                atlas.regions.len(),
+                atlas_region_count(a.atlas),
+                "{} regions",
+                a.name
+            );
+            regions_total += atlas.regions.len();
+            // The decoded page image is proportional to the
+            // size the atlas declares: nine of the original's
+            // pages ship at exactly half scale (2048 against a
+            // declared 4096), which normalized UV sampling
+            // absorbs — the mapping is by page fraction, not
+            // by pixel.
+            let img = page_image(a.name).unwrap_or_else(|e| panic!("{}: {e}", a.name));
+            assert_eq!(
+                img.width * atlas.pages[0].height,
+                img.height * atlas.pages[0].width,
+                "{} page proportions",
+                a.name
+            );
+            assert!(
+                img.width <= atlas.pages[0].width && img.height <= atlas.pages[0].height,
+                "{} page larger than declared",
+                a.name
+            );
+            assert_eq!(
+                atlas.pages[0].name,
+                format!("{}.png", a.name),
+                "{} page name",
+                a.name
+            );
+            // Every attachment in every skin resolves to an
+            // atlas region by the runtime's rule (path when
+            // present, else the skin-entry name) — sequences
+            // resolve to their base attachment here; numbered
+            // frames are draw-time names.
+            let skel = load(a.name).expect("parse");
+            for skin in &skel.skins {
+                for (slot, _placeholder, att_name, att) in &skin.attachments {
+                    let path = match att {
+                        Attachment::Region { path, .. }
+                        | Attachment::Mesh { path, .. }
+                        | Attachment::LinkedMesh { path, .. } => path.clone(),
+                        _ => None,
+                    };
+                    let Some(region_name) = path.or_else(|| Some(att_name.clone())) else {
+                        continue;
+                    };
+                    // Only textured attachment kinds carry a
+                    // region; other kinds are skipped by the
+                    // path match above returning their path
+                    // field only for Region/Mesh/LinkedMesh —
+                    // guard by kind:
+                    if !matches!(
+                        att,
+                        Attachment::Region { .. }
+                            | Attachment::Mesh { .. }
+                            | Attachment::LinkedMesh { .. }
+                    ) {
+                        continue;
+                    }
+                    assert!(
+                        atlas.find_region(&region_name).is_some(),
+                        "{}: attachment {att_name:?} (slot {slot}) has no atlas region {region_name:?}",
+                        a.name
+                    );
+                    attachments_total += 1;
+                }
+            }
+        }
+        assert_eq!(regions_total, 1769);
+        assert!(attachments_total > 0);
     }
 
     #[test]

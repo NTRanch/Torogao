@@ -37,6 +37,11 @@ pub struct DrawItem {
     /// The resolved attachment name (sequence frame names resolve
     /// to the numbered frame, e.g. `gem2`).
     pub attachment: String,
+    /// The atlas region this item samples when textured: the
+    /// attachment's `path` when it carries one, else its
+    /// (sequence-resolved) display name. `None` only for
+    /// items built outside the geometry builder.
+    pub region: Option<String>,
     pub vertices: Vec<[f32; 2]>,
     pub uvs: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
@@ -598,6 +603,7 @@ fn build_geometry(
                     .unwrap_or(order.len() - 1);
             }
             Attachment::Region {
+                path,
                 color,
                 x,
                 y,
@@ -615,8 +621,15 @@ fn build_geometry(
                     slot: skel.slots[si].name.clone(),
                     slot_index: si,
                     attachment: display.clone(),
+                    region: Some(path.clone().unwrap_or_else(|| display.clone())),
                     vertices: verts.iter().map(|(x, y)| [*x, *y]).collect(),
-                    uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                    // Region-space corner UVs in the runtime's
+                    // regionUV convention (s right, t down from
+                    // the top of the original image), matching
+                    // the quad's vertex order BL, BR, TR, TL.
+                    // (Was a unit placeholder in (s, 1-t) form
+                    // before atlas texturing landed.)
+                    uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
                     indices: vec![0, 1, 2, 0, 2, 3],
                     light: mul4(sf.light, *color),
                     dark: sf.dark,
@@ -624,6 +637,12 @@ fn build_geometry(
                 });
             }
             Attachment::Mesh { color, .. } | Attachment::LinkedMesh { color, .. } => {
+                let att_path = match att {
+                    Attachment::Mesh { path, .. } | Attachment::LinkedMesh { path, .. } => {
+                        path.clone()
+                    }
+                    _ => None,
+                };
                 let resolved = if matches!(att, Attachment::LinkedMesh { .. }) {
                     torogao_spine_pose::pose::resolve_mesh(skel, skin_idx, si, placeholder)
                 } else {
@@ -651,6 +670,7 @@ fn build_geometry(
                     slot: skel.slots[si].name.clone(),
                     slot_index: si,
                     attachment: display.clone(),
+                    region: Some(att_path.unwrap_or_else(|| display.clone())),
                     vertices: verts.iter().map(|(x, y)| [*x, *y]).collect(),
                     uvs: uv_pairs,
                     indices: tris.iter().map(|i| *i as u32).collect(),

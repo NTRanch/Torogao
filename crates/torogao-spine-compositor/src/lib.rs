@@ -31,6 +31,7 @@
 //! crate is torogao's copy of the shared mechanism; lumen carries
 //! its own. Neither engine depends on the other at runtime.
 
+pub mod atlas;
 pub mod bind;
 pub mod clip_events;
 pub mod compositor;
@@ -39,6 +40,7 @@ pub mod ref_audit;
 pub mod ref_registry;
 pub mod sequence;
 
+pub use atlas::{Atlas, AtlasPage, AtlasRegion, PageImage};
 pub use bind::{
     bind_rig, bind_skeleton, sidecar_from_json, skeleton_from_rig, BoundClip, BoundSkeleton,
     Channel, ClipDeform, ClipEvent, ClipSequence, SidecarData, SlotColorTrack, SwapGroup,

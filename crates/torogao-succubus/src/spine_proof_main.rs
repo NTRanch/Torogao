@@ -9,7 +9,16 @@
 //! not a proof.
 //!
 //! Usage: spine-proof [--skeleton NAME] [--anim NAME]
-//!        [--skin NAME] [--fps N] [--height PX] --out DIR
+//!        [--skin NAME] [--fps N] [--height PX] [--textured]
+//!        --out DIR
+//!
+//! `--textured` renders through the atlas-textured
+//! rasterizer (the skeleton's atlas page sampled per draw
+//! item) and gates on texture evidence: the textured frame
+//! must carry strictly more distinct colours than the flat
+//! silhouette render of the same frame, or the run fails
+//! (exit 3) — a textured proof that paints flat is not a
+//! proof.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -33,6 +42,7 @@ fn main() -> ExitCode {
     let skin = arg(&args, "--skin", "default");
     let fps: f32 = arg(&args, "--fps", "12").parse().unwrap_or(12.0);
     let height: usize = arg(&args, "--height", "512").parse().unwrap_or(512);
+    let textured = args.iter().any(|a| a == "--textured");
     let out = match args.windows(2).find(|w| w[0] == "--out") {
         Some(w) => PathBuf::from(&w[1]),
         None => {
@@ -62,6 +72,28 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let comp = Compositor::new(bind_skeleton(skel));
+    // Textured route: the skeleton's atlas + decoded page.
+    let tex = if textured {
+        let atlas = match spine_stage::atlas(&skeleton_name) {
+            Ok(a) => a,
+            Err(e) => {
+                eprintln!("spine-proof: atlas {skeleton_name}: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let image = match spine_stage::page_image(&skeleton_name) {
+            Ok(i) => i,
+            Err(e) => {
+                eprintln!("spine-proof: page {skeleton_name}: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let pages: Vec<Option<torogao_spine_compositor::PageImage>> =
+            atlas.pages.iter().map(|_| Some(image.clone())).collect();
+        Some((atlas, pages))
+    } else {
+        None
+    };
 
     if let Err(e) = std::fs::create_dir_all(&out) {
         eprintln!("spine-proof: mkdir {}: {e}", out.display());
@@ -117,7 +149,27 @@ fn main() -> ExitCode {
         if i == frames / 2 {
             mid_verts = flat;
         }
-        let rgba = png::rasterize(frame, bounds, width, height);
+        let rgba = match &tex {
+            Some((atlas, pages)) => {
+                let flat = png::rasterize(frame, bounds, width, height);
+                let tex_rgba = png::rasterize_textured(frame, bounds, width, height, atlas, pages);
+                let flat_colours = distinct_colours(&flat);
+                let tex_colours = distinct_colours(&tex_rgba);
+                if i == 0 {
+                    println!(
+                        "spine-proof: textured frame 0 distinct colours: flat={flat_colours} textured={tex_colours}"
+                    );
+                    if tex_colours <= flat_colours {
+                        eprintln!(
+                            "spine-proof: textured render is not richer than flat — texture did not land"
+                        );
+                        return ExitCode::from(3);
+                    }
+                }
+                tex_rgba
+            }
+            None => png::rasterize(frame, bounds, width, height),
+        };
         let path = out.join(format!("frame-{i:03}.png"));
         if let Err(e) = std::fs::write(&path, png::encode_png(&rgba, width, height)) {
             eprintln!("spine-proof: write {}: {e}", path.display());
@@ -138,4 +190,15 @@ fn main() -> ExitCode {
         return ExitCode::from(3);
     }
     ExitCode::SUCCESS
+}
+
+/// Distinct RGB triples in an RGBA buffer (proof metric:
+/// a textured frame carries orders of magnitude more than
+/// the flat silhouette render's per-item light colours).
+fn distinct_colours(rgba: &[u8]) -> usize {
+    let mut set = std::collections::HashSet::new();
+    for px in rgba.as_chunks::<4>().0 {
+        set.insert([px[0], px[1], px[2]]);
+    }
+    set.len()
 }
