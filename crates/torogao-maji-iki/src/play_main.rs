@@ -92,7 +92,7 @@
 //! Env: MAJI_IKI_CSV_DIR + MAJI_IKI_S1_DIR (required, the S5
 //! CSVs and S1 frozen docs of record); MAJI_IKI_TEX_DIR (the
 //! decoded texture set; default the estate holding
-//! /mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551,
+//! /mnt/bulk2/_preservation/p-mnt-bulk2-originals-maji-iki-art-0551-decoded/sprites-0551,
 //! scanned recursively for PNGs); MAJI_IKI_LANG = en|ja|zh
 //! (default en — the estate's shipped-text rule; the tables
 //! carry all three); MAJI_IKI_AUDIO_DIR (the decoded audio
@@ -131,7 +131,7 @@ const CANVAS_W: u32 = 1280;
 const CANVAS_H: u32 = 720;
 const TICK: Duration = Duration::from_micros(33_333); // 30 Hz logic (the pose clocks' nominal rate)
 const POSE_IDS: [u32; 4] = [8602, 8603, 8604, 8605];
-const DEFAULT_TEX_DIR: &str = "/mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551";
+const DEFAULT_TEX_DIR: &str = "/mnt/bulk2/_preservation/p-mnt-bulk2-originals-maji-iki-art-0551-decoded/sprites-0551";
 
 // ---------------------------------------------------------------------------
 // Textures
