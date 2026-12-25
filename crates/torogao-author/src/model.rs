@@ -71,6 +71,10 @@ pub struct Project {
     /// is inert data — loaded, round-tripped, and re-emitted
     /// untouched, never interpreted.
     pub generation: Option<GenerationRecord>,
+    /// Shot-planning records (the anime-studio intake),
+    /// sorted by id. Absent from the file when empty: a project
+    /// with no shots carries no section.
+    pub shots: Vec<Shot>,
     /// Session records (D-838, the LIFT layer), sorted by id.
     /// Absent from the file when empty: a project with no
     /// session records carries no section. Each record's
@@ -648,6 +652,139 @@ pub struct MotionKeyframe {
     pub value: f64,
 }
 
+// ---- shot-planning records (anime-studio intake) -----------------
+//
+// A shot is the planning record the execution steps (segment,
+// motion, viseme) consume. The mechanism — routes, hold
+// arithmetic, the identity invariant — is adapted from
+// anime-studio by seeconever (MIT); the intake spec (SPEC.md
+// §1/§3/§4) is its provenance record.
+
+/// A shot: seconds, size, camera, novelty, one motion route,
+/// key poses, and the hold spans tiling its frames.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shot {
+    /// Stable id.
+    pub id: String,
+    /// Shot length in seconds, as authored.
+    pub seconds: f64,
+    /// Shot length in frames at 24 fps, derived from
+    /// `seconds` at the gate (whole by construction).
+    pub frames: u32,
+    /// Shot size label (e.g. `close-up`).
+    pub size: String,
+    /// Camera label (e.g. `slow push-in`).
+    pub camera: String,
+    /// What is new in this shot.
+    pub novelty: String,
+    /// The motion route that carries the shot.
+    pub route: MotionRoute,
+    /// The identity source the shot's drawings regenerate
+    /// from — never a previous shot's output.
+    pub identity_ref: String,
+    /// Key poses, in kind order (first, extreme, last).
+    pub keys: Vec<KeyPose>,
+    /// Hold spans tiling `frames` from frame 0.
+    pub holds: Vec<HoldSpan>,
+}
+
+/// The motion routes a shot may take (estate routes only; the
+/// source workflow's reference-only generators are not
+/// routes).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MotionRoute {
+    /// One drawing, layer stack, moved in code.
+    LayeredCode,
+    /// Authored keys compiled by the timeline compiler.
+    SpecTimeline,
+    /// 3D layout/turn, drawn or rendered over.
+    Stage3D,
+}
+
+impl MotionRoute {
+    /// The route's wire/record label.
+    pub fn label(self) -> &'static str {
+        match self {
+            MotionRoute::LayeredCode => "layered_code",
+            MotionRoute::SpecTimeline => "spec_timeline",
+            MotionRoute::Stage3D => "stage_3d",
+        }
+    }
+
+    /// The route for a wire/record label.
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "layered_code" => Some(MotionRoute::LayeredCode),
+            "spec_timeline" => Some(MotionRoute::SpecTimeline),
+            "stage_3d" => Some(MotionRoute::Stage3D),
+            _ => None,
+        }
+    }
+}
+
+/// One key pose of a shot: a kind and the drawing artefact it
+/// is read from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyPose {
+    /// The pose's kind.
+    pub kind: KeyKind,
+    /// The drawing artefact reference.
+    pub drawing_ref: String,
+}
+
+/// Key pose kinds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KeyKind {
+    /// The first pose.
+    First,
+    /// An extreme pose.
+    Extreme,
+    /// The last pose.
+    Last,
+}
+
+impl KeyKind {
+    /// The kind's wire/record label.
+    pub fn label(self) -> &'static str {
+        match self {
+            KeyKind::First => "first",
+            KeyKind::Extreme => "extreme",
+            KeyKind::Last => "last",
+        }
+    }
+
+    /// The kind for a wire/record label.
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "first" => Some(KeyKind::First),
+            "extreme" => Some(KeyKind::Extreme),
+            "last" => Some(KeyKind::Last),
+            _ => None,
+        }
+    }
+
+    /// Canonical order of kinds in a shot record.
+    pub fn rank(self) -> u8 {
+        match self {
+            KeyKind::First => 0,
+            KeyKind::Extreme => 1,
+            KeyKind::Last => 2,
+        }
+    }
+}
+
+/// One hold span: a drawing held from a frame for a number of
+/// frames. The spans of a shot tile its frame count exactly.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoldSpan {
+    /// The drawing held.
+    pub drawing: u32,
+    /// The frame the hold starts at.
+    pub from_frame: u32,
+    /// The hold's length in frames (≥ 1).
+    pub frames: u32,
+}
+
 // ---- A3 audio-reactive records (BRIEF-AUTHORING, audio group) ---
 
 /// A named audio track: event markers in ticks. The track is
@@ -978,6 +1115,11 @@ impl Project {
     /// The motion with this id.
     pub fn motion(&self, id: &str) -> Option<&Motion> {
         find(&self.motions, id, |motion| &motion.id)
+    }
+
+    /// The shot with this id.
+    pub fn shot(&self, id: &str) -> Option<&Shot> {
+        find(&self.shots, id, |shot| &shot.id)
     }
 
     /// The physics group with this id.

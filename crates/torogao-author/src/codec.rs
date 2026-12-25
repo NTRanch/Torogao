@@ -13,13 +13,13 @@ use crate::model::{
     AnchorKind, ArtBind, Asset, AssetKind, AudioBind, AudioBindTarget, AudioBinding,
     AudioBindingKind, AudioMarker, AudioTrack, Blend, Clip, Completion, Consent, Deformer,
     DeformerKind, DeliveryRef, Draw, Expression, ExpressionValue, ExpressionVisibility,
-    GenerationLatent, GenerationRecord, GenerationSampler, Glue, Header, HypnosisLayer,
-    HypnosisLayerKind, HypnosisTrackBinding, Keyform, Keyforms, LoopSync, Mesh, MeshForm, Motion,
-    MotionCurve, MotionKeyframe, OverlayHookBinding, PROJECT_FORMAT, PROJECT_FORMAT_VERSION,
-    Parameter, Part, PhysicsAnchor, PhysicsGroup, PhysicsInput, PhysicsOutput, PhysicsParticle,
-    PhysicsStrand, Point, PoseEntry, Project, Provenance, Rect, Rotation, RotationForm,
-    SceneRecord, Stamp, VariantSet, VisualBinding, VisualBindingKind, VisualLoopBinding,
-    VoiceBinding, Warp, WarpForm,
+    GenerationLatent, GenerationRecord, GenerationSampler, Glue, Header, HoldSpan, HypnosisLayer,
+    HypnosisLayerKind, HypnosisTrackBinding, KeyPose, Keyform, Keyforms, LoopSync, Mesh, MeshForm,
+    Motion, MotionCurve, MotionKeyframe, OverlayHookBinding, PROJECT_FORMAT,
+    PROJECT_FORMAT_VERSION, Parameter, Part, PhysicsAnchor, PhysicsGroup, PhysicsInput,
+    PhysicsOutput, PhysicsParticle, PhysicsStrand, Point, PoseEntry, Project, Provenance, Rect,
+    Rotation, RotationForm, SceneRecord, Shot, Stamp, VariantSet, VisualBinding, VisualBindingKind,
+    VisualLoopBinding, VoiceBinding, Warp, WarpForm,
 };
 use crate::refusal::{Refusal, RefusalClass, refuse};
 use crate::ron::{Ron, emit_document, parse_document};
@@ -195,6 +195,16 @@ fn project_to_ron(project: &Project) -> Ron {
         fields.push((
             "scenes",
             Ron::List(project.scenes.iter().map(scene_to_ron).collect()),
+        ));
+    }
+    // The shots section (anime-studio intake) sits between
+    // `scenes` and `variant_sets` alphabetically; emitted only
+    // when non-empty, so a shot-less project serializes
+    // byte-identically to before the shot family existed.
+    if !project.shots.is_empty() {
+        fields.push((
+            "shots",
+            Ron::List(project.shots.iter().map(shot_to_ron).collect()),
         ));
     }
     fields.push((
@@ -732,6 +742,51 @@ fn motion_keyframe_to_ron(keyframe: &MotionKeyframe) -> Ron {
     )
 }
 
+fn shot_to_ron(shot: &Shot) -> Ron {
+    record(
+        "Shot",
+        vec![
+            ("id", text(&shot.id)),
+            ("camera", text(&shot.camera)),
+            ("frames", Ron::Int(i64::from(shot.frames))),
+            (
+                "holds",
+                Ron::List(shot.holds.iter().map(hold_span_to_ron).collect()),
+            ),
+            ("identity_ref", text(&shot.identity_ref)),
+            (
+                "keys",
+                Ron::List(shot.keys.iter().map(key_pose_to_ron).collect()),
+            ),
+            ("novelty", text(&shot.novelty)),
+            ("route", text(shot.route.label())),
+            ("seconds", Ron::Float(shot.seconds)),
+            ("size", text(&shot.size)),
+        ],
+    )
+}
+
+fn key_pose_to_ron(key: &KeyPose) -> Ron {
+    record(
+        "KeyPose",
+        vec![
+            ("drawing_ref", text(&key.drawing_ref)),
+            ("kind", text(key.kind.label())),
+        ],
+    )
+}
+
+fn hold_span_to_ron(span: &HoldSpan) -> Ron {
+    record(
+        "HoldSpan",
+        vec![
+            ("drawing", Ron::Int(i64::from(span.drawing))),
+            ("frames", Ron::Int(i64::from(span.frames))),
+            ("from_frame", Ron::Int(i64::from(span.from_frame))),
+        ],
+    )
+}
+
 fn audio_track_to_ron(track: &AudioTrack) -> Ron {
     record(
         "AudioTrack",
@@ -1143,6 +1198,7 @@ fn project_from_ron(value: Ron) -> Result<Project, Refusal> {
     let physics_groups = list_section(&mut fields, "physics_groups", physics_group_from_ron)?;
     let pose = collect(fields.list("pose")?, pose_from_ron)?;
     let scenes = list_section(&mut fields, "scenes", scene_from_ron)?;
+    let shots = list_section(&mut fields, "shots", shot_from_ron)?;
     let variant_sets = collect(fields.list("variant_sets")?, variant_set_from_ron)?;
     let visual_bindings = list_section(&mut fields, "visual_bindings", visual_binding_from_ron)?;
     // The game section is the one optional section: a file
@@ -1196,6 +1252,7 @@ fn project_from_ron(value: Ron) -> Result<Project, Refusal> {
         physics_groups: sorted_unique(physics_groups, "physics groups", |item| &item.id)?,
         pose: sorted_unique(pose, "pose entries", |item| &item.parameter)?,
         scenes: sorted_unique(scenes, "scene records", |item| &item.id)?,
+        shots: sorted_unique(shots, "shots", |item| &item.id)?,
         variant_sets: sorted_unique(variant_sets, "variant sets", |item| &item.id)?,
         visual_bindings: sorted_unique(visual_bindings, "visual bindings", |item| &item.id)?,
         game,
@@ -1431,6 +1488,55 @@ fn motion_keyframe_from_ron(value: Ron) -> Result<MotionKeyframe, Refusal> {
     };
     fields.done()?;
     Ok(keyframe)
+}
+
+fn shot_from_ron(value: Ron) -> Result<Shot, Refusal> {
+    let mut fields = open(value, "Shot")?;
+    let route_label = fields.string("route")?;
+    let Some(route) = crate::model::MotionRoute::from_label(&route_label) else {
+        return crate::codec::unknown_variant("route", &route_label);
+    };
+    let mut keys = collect(fields.list("keys")?, key_pose_from_ron)?;
+    keys.sort_by_key(|key| key.kind.rank());
+    let shot = Shot {
+        id: fields.string("id")?,
+        camera: fields.string("camera")?,
+        frames: fields.uint("frames")?,
+        holds: collect(fields.list("holds")?, hold_span_from_ron)?,
+        identity_ref: fields.string("identity_ref")?,
+        keys,
+        novelty: fields.string("novelty")?,
+        route,
+        seconds: fields.float("seconds")?,
+        size: fields.string("size")?,
+    };
+    fields.done()?;
+    Ok(shot)
+}
+
+fn key_pose_from_ron(value: Ron) -> Result<KeyPose, Refusal> {
+    let mut fields = open(value, "KeyPose")?;
+    let kind_label = fields.string("kind")?;
+    let Some(kind) = crate::model::KeyKind::from_label(&kind_label) else {
+        return crate::codec::unknown_variant("kind", &kind_label);
+    };
+    let key = KeyPose {
+        drawing_ref: fields.string("drawing_ref")?,
+        kind,
+    };
+    fields.done()?;
+    Ok(key)
+}
+
+fn hold_span_from_ron(value: Ron) -> Result<HoldSpan, Refusal> {
+    let mut fields = open(value, "HoldSpan")?;
+    let span = HoldSpan {
+        drawing: fields.uint("drawing")?,
+        frames: fields.uint("frames")?,
+        from_frame: fields.uint("from_frame")?,
+    };
+    fields.done()?;
+    Ok(span)
 }
 
 fn audio_track_from_ron(value: Ron) -> Result<AudioTrack, Refusal> {

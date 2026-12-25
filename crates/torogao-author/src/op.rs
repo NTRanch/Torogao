@@ -782,6 +782,8 @@ pub enum Op {
     ProjectImport(ImportInput),
     /// `project_init`.
     ProjectInit(InitInput),
+    /// `shot.define` (shot-planning family).
+    ShotDefine(crate::shot::ShotDefineInput),
     /// `visual_binding_set` (Q1, D-634).
     VisualBindingSet(crate::hypnosis::VisualBindingSetInput),
 }
@@ -801,6 +803,9 @@ impl Op {
     pub fn parse(verb: &str, inputs: &Value) -> Result<Op, Refusal> {
         if crate::game::op::game_verb_spec(verb).is_some() {
             return crate::game::op::parse_game_op(verb, inputs);
+        }
+        if crate::shot::shot_verb_spec(verb).is_some() {
+            return crate::shot::parse_shot_op(verb, inputs);
         }
         #[cfg(feature = "gen-conditioning")]
         if crate::conditioning::conditioning_verb_spec(verb).is_some() {
@@ -887,6 +892,7 @@ impl Op {
             Op::PhysicsGroupRemove(_) => "physics_group_remove",
             Op::ProjectImport(_) => "project_import",
             Op::ProjectInit(_) => "project_init",
+            Op::ShotDefine(_) => crate::shot::SHOT_DEFINE_VERB,
             Op::VisualBindingSet(_) => "visual_binding_set",
         }
     }
@@ -938,6 +944,7 @@ impl Op {
             Op::PhysicsGroupRemove(inputs) => serde_json::to_value(inputs),
             Op::ProjectImport(inputs) => serde_json::to_value(inputs),
             Op::ProjectInit(inputs) => serde_json::to_value(inputs),
+            Op::ShotDefine(inputs) => serde_json::to_value(inputs),
             Op::VisualBindingSet(inputs) => serde_json::to_value(inputs),
         };
         result.or_else(|err| {

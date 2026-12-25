@@ -139,6 +139,7 @@ fn apply<'a>(
         Op::CurveFromSamples(_) | Op::CurveSet(_) | Op::MotionCreate(_) => {
             crate::motion::apply_motion(&mut project, op)
         }
+        Op::ShotDefine(_) => crate::shot::apply_shot(&mut project, op),
         Op::AudioBindSet(_) | Op::AudioTrackDefine(_) => {
             crate::audio::apply_audio(&mut project, op)
         }

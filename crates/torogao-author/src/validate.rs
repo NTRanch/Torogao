@@ -416,7 +416,8 @@ fn check_asset(asset: &Asset) -> Result<(), Refusal> {
 
 /// The G-10 sections: physics groups, motions and their
 /// curves, audio tracks and their binding rows rebuild through
-/// their define/set verbs. They run after `content_ops` in the
+/// their define/set verbs. Shot records (anime-studio intake)
+/// rebuild through `shot.define`. They run after `content_ops` in the
 /// sweep: they depend on parameters, parts, and deformers
 /// (rebuilt by `structure_ops`) and on expressions (rebuilt by
 /// `content_ops` — audio binds reference them).
@@ -441,6 +442,9 @@ fn rigx_ops(project: &Project) -> Vec<Op> {
     }
     for bind in &project.audio_binds {
         ops.push(Op::AudioBindSet(crate::audio::bind_inputs(bind)));
+    }
+    for shot in &project.shots {
+        ops.push(Op::ShotDefine(crate::shot::shot_inputs(shot)));
     }
     ops
 }

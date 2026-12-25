@@ -139,6 +139,23 @@ pub fn run_verb(
             Err(refusal) => refused(verb, &refusal),
         };
     }
+    // The shot family (anime-studio intake): one mutating
+    // verb, routed by name like the game verbs; it is in
+    // neither the rig manifest nor the game manifest.
+    if let Some(spec) = crate::shot::shot_verb_spec(verb) {
+        if spec.mutating {
+            return match crate::op::Op::parse(verb, inputs) {
+                Ok(_) => {
+                    let request = Request {
+                        verb: verb.to_string(),
+                        inputs: inputs.clone(),
+                    };
+                    run_requests(root, base, &[request])
+                }
+                Err(refusal) => refused(verb, &refusal),
+            };
+        }
+    }
     if let Some(spec) = crate::game::op::game_verb_spec(verb) {
         if !spec.implemented {
             let Err(refusal) = crate::game::op::refuse_game_unimplemented::<()>(verb) else {

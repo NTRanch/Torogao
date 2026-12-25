@@ -200,6 +200,14 @@ pub const PHYSICS_STRANDS_MAX: usize = 256;
 /// plausible step rate, far past any authored clip.
 pub const TICKS_MAX: u32 = 1_000_000;
 
+// ---- shot-planning family (anime-studio intake) -----------------
+
+/// Maximum shots per project (the production spec's bound).
+pub const SHOTS_MAX: usize = 512;
+/// Maximum frames in one shot: 24 × 600 (10 minutes at 24 fps,
+/// the production spec's bound).
+pub const SHOT_FRAMES_MAX: u32 = 14_400;
+
 // ---- Actlab (D-943) bounds ---------------------------------------
 
 /// Maximum bytes of one actlab document (act record, universe

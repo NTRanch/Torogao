@@ -16,6 +16,11 @@
 //! [`session::run_verb`] / [`session::run_requests`] and hold no
 //! validation logic of their own.
 //!
+//! The shot family ([`shot`], the anime-studio intake) adds
+//! one verb of its own — `shot.define` — routed by name
+//! alongside the game verbs: shot-planning records (route,
+//! key poses, hold spans) gated by the same decide() law.
+//!
 //! Slice A1 implements the project, art intake, parts & meshes,
 //! deformers, parameters (without `param_link_define`), and
 //! expressions groups: 30 of the manifest's 49 verbs
@@ -54,6 +59,7 @@ pub mod physics;
 pub mod refusal;
 pub mod ron;
 pub mod session;
+pub mod shot;
 pub mod store;
 pub mod validate;
 pub mod voice;
