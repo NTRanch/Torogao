@@ -145,7 +145,15 @@ mod tests {
     use std::fs;
 
     fn fixture() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("frameparts-test-{}", std::process::id()));
+        // Unique directory per call: the tests in this binary run on
+        // parallel threads, and a shared path let one test's fixture
+        // reset delete the tree under another test's fixture build or
+        // `Skin::load` scan.
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("frameparts-test-{}-{}", std::process::id(), n));
         let _ = fs::remove_dir_all(&dir);
         for state in STATES {
             let d = dir
