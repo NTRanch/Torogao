@@ -48,6 +48,7 @@ pub mod decide;
 pub mod diff;
 pub mod export;
 pub mod game;
+pub mod groom;
 pub mod hypnosis;
 pub mod import;
 pub mod intake;
