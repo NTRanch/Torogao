@@ -7,8 +7,14 @@ rust-version.workspace = true
 description = "Clean-room Maji_Iki title crate for torogao: a thin title shell over torogao-maji-iki-core, with the deterministic maji-iki-smoke binary as the S0 proof artefact. No studied-game assets, text, or code."
 
 [features]
-default = ["prove"]
+default = ["prove", "device-audio"]
 prove = ["torogao-maji-iki-core/prove"]
+# The sounded device backend in play_main (cpal/PipeWire).
+# The Android shell includes play_main whole but declares
+# this feature name empty and never enables it: the shell
+# is not rebuilt against cpal (Lane C residual), so there
+# the backend compiles to its logged-only degradation.
+device-audio = ["dep:cpal"]
 
 [dependencies]
 torogao-maji-iki-core = { path = "../torogao-maji-iki-core", default-features = false }
@@ -23,7 +29,7 @@ ab_glyph = "0.2"
 # Audio output (CG-1): the estate playback substrate the
 # succubus player landed (cpal with the native PipeWire
 # host); already in the workspace lock via torogao-succubus.
-cpal = { version = "0.18", features = ["pipewire"] }
+cpal = { version = "0.18", features = ["pipewire"], optional = true }
 
 [[bin]]
 name = "maji-iki-smoke"

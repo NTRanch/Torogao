@@ -131,7 +131,8 @@ const CANVAS_W: u32 = 1280;
 const CANVAS_H: u32 = 720;
 const TICK: Duration = Duration::from_micros(33_333); // 30 Hz logic (the pose clocks' nominal rate)
 const POSE_IDS: [u32; 4] = [8602, 8603, 8604, 8605];
-const DEFAULT_TEX_DIR: &str = "/mnt/bulk2/_preservation/p-mnt-bulk2-originals-maji-iki-art-0551-decoded/sprites-0551";
+const DEFAULT_TEX_DIR: &str =
+    "/mnt/bulk2/_preservation/p-mnt-bulk2-originals-maji-iki-art-0551-decoded/sprites-0551";
 
 // ---------------------------------------------------------------------------
 // Textures
@@ -2288,11 +2289,22 @@ impl Mixer {
 /// landed playback substrate — torogao-succubus's player).
 /// Absent an audio dir or a device, cues are logged only
 /// and the reason is in `status_line`.
+/// The live device stream's handle. Without the
+/// `device-audio` feature (the Android shell, which
+/// includes this file whole but is not rebuilt against
+/// cpal - Lane C residual) the handle is a unit
+/// placeholder and the backend stays in its logged-only
+/// degradation, exactly as when no device is present.
+#[cfg(feature = "device-audio")]
+type DeviceStream = cpal::Stream;
+#[cfg(not(feature = "device-audio"))]
+type DeviceStream = ();
+
 struct SoundBackend {
     library: Option<ClipLibrary>,
     cache: HashMap<(bool, u32), Option<std::sync::Arc<SampleBuf>>>,
     cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>>,
-    _stream: Option<cpal::Stream>,
+    _stream: Option<DeviceStream>,
     device_ok: bool,
     status: String,
     warned: std::collections::HashSet<String>,
@@ -2300,6 +2312,7 @@ struct SoundBackend {
 
 impl SoundBackend {
     fn new(dir: Option<PathBuf>) -> SoundBackend {
+        #[cfg(feature = "device-audio")]
         use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
         let mut status: String;
         let library = match &dir {
@@ -2326,8 +2339,9 @@ impl SoundBackend {
         };
         let cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>> =
             std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut stream: Option<cpal::Stream> = None;
+        let mut stream: Option<DeviceStream> = None;
         let mut device_ok = false;
+        #[cfg(feature = "device-audio")]
         match cpal::default_host().default_output_device() {
             Some(device) => match device.default_output_config() {
                 Ok(config) => {
@@ -2402,6 +2416,12 @@ impl SoundBackend {
             None => {
                 status = format!("{status}; no output device in this session");
             }
+        }
+        #[cfg(not(feature = "device-audio"))]
+        {
+            stream = None;
+            device_ok = false;
+            status = format!("{status}; no device backend in this build; cues logged, not sounded");
         }
         if device_ok {
             status = format!("{status}; device live");

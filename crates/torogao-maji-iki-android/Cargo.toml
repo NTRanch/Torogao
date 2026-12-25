@@ -9,6 +9,12 @@ description = "Android shell for the clean-room Maji_Iki player (closure-census 
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# Declared so play_main's cfg(feature = "device-audio")
+# resolves in this package too; never enabled - the shell
+# carries no cpal device backend (see torogao-maji-iki).
+device-audio = []
+
 [dependencies]
 log = "0.4"
 ab_glyph = "0.2"
