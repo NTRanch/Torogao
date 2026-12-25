@@ -1,0 +1,17 @@
+[package]
+name = "torogao-face-conductor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Dual-track facial conductor (ZZZ miHoYoEmotion foundation, programme B2): phoneme and emotion tracks with independent set/update/cache semantics plus a combined set, clip-form and frame-form authoring, shape-manager channel values, dedicated eye channels and a blink track, phoneme markers carrying dialogue-timing positions, and deterministic baked-sequence artefacts with a reproducing player. Built on torogao-viseme's phoneme side; the conductor is the layer above it, not a replacement."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+torogao-viseme = { path = "../torogao-viseme", version = "0.7.0" }
+
+[lib]
+name = "torogao_face_conductor"
+path = "src/lib.rs"

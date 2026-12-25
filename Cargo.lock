@@ -10638,6 +10638,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-face-conductor"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-viseme",
+]
+
+[[package]]
 name = "torogao-format"
 version = "0.7.0"
 dependencies = [

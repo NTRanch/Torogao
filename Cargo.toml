@@ -29,6 +29,7 @@ members = [
     "crates/torogao-companion",
     "crates/torogao-edit-broker",
     "crates/torogao-engine",
+    "crates/torogao-face-conductor",
     "crates/torogao-env-factory",
     "crates/torogao-expression",
     "crates/torogao-format",
