@@ -786,7 +786,7 @@ mod tests {
             comp.evaluate(&registry(), &skeleton(), &Pose::identity(2)),
             Err(SamplerError::ParamTypeMismatch("time"))
         );
-        let mut comp2 = AnimageComponent::default();
+        let comp2 = AnimageComponent::default();
         assert_eq!(
             comp2.evaluate(&registry(), &skeleton(), &Pose::identity(2)),
             Err(SamplerError::MissingParam("time"))
