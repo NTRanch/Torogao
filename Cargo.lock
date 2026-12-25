@@ -10954,6 +10954,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-phase2"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-phase1",
+ "torogao-render3d",
+ "torogao-scene-spec",
+]
+
+[[package]]
 name = "torogao-plastic"
 version = "0.7.0"
 dependencies = [

@@ -68,6 +68,7 @@ members = [
     "crates/torogao-part-assembly",
     "crates/torogao-pen",
     "crates/torogao-phase1",
+    "crates/torogao-phase2",
     "crates/torogao-plastic",
     "crates/torogao-prop",
     "crates/torogao-reactions",

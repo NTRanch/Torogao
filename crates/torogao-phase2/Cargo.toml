@@ -1,0 +1,15 @@
+[package]
+name = "torogao-phase2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "torogao Phase 2 editor: a command-stack editor application over the Phase 1 capability core (DESIGN §6 Phase 2) — editor document, viewport mesh gizmos, interactive weight painting, corrective-shape authoring and IK/constraint authoring as named commands on one stack, full undo/redo with cross-process op-log continuity, and four faces (code / CLI / TUI / GUI viewport-model) plus the MCP face on the same stack."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+torogao-phase1 = { path = "../torogao-phase1" }
+torogao-render3d = { path = "../torogao-render3d" }
+torogao-scene-spec = { path = "../torogao-scene-spec" }

@@ -175,6 +175,14 @@ pub struct Beat {
 /// A frozen scene in `torogao-scene-spec/1` form.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SceneSpec {
+    /// The elected register bound into this scene
+    /// (programme Phase 2, Phase 1 residual 3): empty
+    /// for an unbound scene (the pre-binding form; its
+    /// play log and checksum are unchanged), otherwise
+    /// the register name (`cel` / `stylised-real` /
+    /// `photoreal`). A bound register is part of the
+    /// play log, hence of the checksum.
+    pub register: String,
     pub id: String,
     pub kind: String,
     pub participants: Vec<(String, String)>,
@@ -205,6 +213,7 @@ impl SceneSpec {
                 .split_once('=')
                 .ok_or_else(|| format!("no '=' in line: {line}"))?;
             match k {
+                "register" => s.register = v.to_string(),
                 "id" => s.id = v.to_string(),
                 "kind" => s.kind = v.to_string(),
                 "participant" => {
@@ -275,6 +284,11 @@ impl SceneSpec {
         log.push_str("scene:");
         log.push_str(&self.id);
         log.push('\n');
+        if !self.register.is_empty() {
+            log.push_str("register:");
+            log.push_str(&self.register);
+            log.push('\n');
+        }
         for (role, id) in &self.participants {
             log.push_str("enter:");
             log.push_str(role);

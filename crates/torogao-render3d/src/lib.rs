@@ -42,6 +42,10 @@ pub mod cel;
 /// segmented rule (programme Phase 1).
 #[forbid(unsafe_code)]
 pub mod census;
+/// Register binding for `cel-spec/1` (programme
+/// Phase 2, Phase 1 residual 3).
+#[forbid(unsafe_code)]
+pub mod register_bind;
 #[forbid(unsafe_code)]
 pub mod compare;
 /// The dot-filter render mode (pixel-art 3D trial):

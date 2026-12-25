@@ -103,6 +103,15 @@ pub struct CelSpec {
     /// Per-material base colours, 1..=16 (the toon
     /// model's material-ID bound).
     pub materials: Vec<CelMaterial>,
+    /// The elected register bound into this spec
+    /// (programme Phase 2, Phase 1 residual 3): `None`
+    /// for an unbound spec (the pre-binding form every
+    /// existing spec carries); when present it must be
+    /// `"cel"` — cel-spec/1 IS the cel register's law,
+    /// and `validate()` refuses any other register by
+    /// name. Binding is `crate::register_bind`.
+    #[serde(default)]
+    pub register: Option<String>,
 }
 
 impl Default for CelSpec {
@@ -126,6 +135,7 @@ impl Default for CelSpec {
             outline_ink_factor: 0.22,
             outline_color: [0.02, 0.02, 0.03],
             materials: Vec::new(),
+            register: None,
         }
     }
 }
@@ -180,6 +190,17 @@ impl CelSpec {
     /// construction (all comparisons are false).
     pub fn validate(&self) -> Result<(), RenderError> {
         let bad = |what: &str| RenderError::Document(format!("cel spec {what} out of range"));
+        // The register binding (Phase 2): a bound spec
+        // must elect cel — cel-spec/1 is cel law, and a
+        // non-cel register bound into it is refused by
+        // name (register law §2.3).
+        if let Some(register) = &self.register {
+            if register != "cel" {
+                return Err(RenderError::Document(format!(
+                    "REFUSED CelSpecRegisterMismatch: register {register}, key                      \"register\": cel-spec/1 is the cel register's law (SK-0702)"
+                )));
+            }
+        }
         let law =
             law_thresholds(self.steps).ok_or_else(|| bad("steps (the law admits 2, 3, or 4)"))?;
         // Thresholds: the used prefix strictly

@@ -294,3 +294,77 @@ pub fn census_frame_segmented(
         pass,
     }
 }
+
+/// The subject a census label belongs to: the label up
+/// to its ` band ` suffix (`subject A band 1` ->
+/// `subject A`); `None` for labels that are not subject
+/// bands (the outline ink, material labels).
+fn subject_key(label: &str) -> Option<String> {
+    if !label.starts_with("subject ") {
+        return None;
+    }
+    Some(match label.rfind(" band ") {
+        Some(idx) => label[..idx].to_string(),
+        None => label.to_string(),
+    })
+}
+
+/// Census one frame under the SUBJECT-PRIMARY
+/// segmentation (programme Phase 2, grill finding G-2
+/// reconciliation): segments are subjects, not
+/// materials. The adjudicated rule parameters are
+/// unchanged — per-segment top-8 at [`TOP8_BAR`], the
+/// melt gate global and zero-tolerance, the band floor
+/// [`BAND_GATE_MIN_SHARE`] — but the band-presence
+/// adjudication groups missing bands by SUBJECT (the
+/// subject's observed share of subject pixels), where
+/// [`census_frame_segmented`] groups by material.
+/// Expected labels for subject bands are
+/// `subject <name> band <n>`; any other label (the
+/// outline ink) always gates, as before.
+pub fn census_frame_by_subject(
+    frame: &RenderedFrame,
+    expected: &BTreeMap<[u8; 3], String>,
+    subjects: &[(&str, &[bool])],
+) -> SegmentedCensus {
+    let mut segmented = census_frame_segmented(frame, expected, subjects);
+
+    // Re-adjudicate band presence by subject: a missing
+    // subject band fails only when its subject's
+    // observed share of subject pixels reaches the
+    // floor; below it, the absence is a note.
+    let mut subject_share: BTreeMap<String, u64> = BTreeMap::new();
+    for value in &segmented.global.values {
+        if let Some(label) = &value.label {
+            if let Some(key) = subject_key(label) {
+                *subject_share.entry(key).or_insert(0) += value.count;
+            }
+        }
+    }
+    let mut missing_failures: Vec<String> = Vec::new();
+    let mut missing_notes: Vec<String> = Vec::new();
+    for label in &segmented.global.missing_expected {
+        match subject_key(label) {
+            Some(key) => {
+                let share = if segmented.global.subject_pixels > 0 {
+                    subject_share.get(&key).copied().unwrap_or(0) as f64
+                        / segmented.global.subject_pixels as f64
+                } else {
+                    0.0
+                };
+                if share >= BAND_GATE_MIN_SHARE {
+                    missing_failures.push(label.clone());
+                } else {
+                    missing_notes.push(label.clone());
+                }
+            }
+            None => missing_failures.push(label.clone()),
+        }
+    }
+    segmented.pass = segmented.segments.iter().all(|s| s.top8_pass)
+        && segmented.global.unexpected_values.is_empty()
+        && missing_failures.is_empty();
+    segmented.missing_failures = missing_failures;
+    segmented.missing_notes = missing_notes;
+    segmented
+}
