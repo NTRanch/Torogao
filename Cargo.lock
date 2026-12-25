@@ -10524,6 +10524,10 @@ name = "torogao-avatar-transfer"
 version = "0.7.0"
 
 [[package]]
+name = "torogao-batch-sampler"
+version = "0.7.0"
+
+[[package]]
 name = "torogao-behaviour"
 version = "0.1.0"
 
@@ -10535,6 +10539,10 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
 ]
+
+[[package]]
+name = "torogao-cine-vocab"
+version = "0.7.0"
 
 [[package]]
 name = "torogao-coin"
@@ -10591,6 +10599,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-crowd"
+version = "0.7.0"
+dependencies = [
+ "torogao-batch-sampler",
+]
+
+[[package]]
 name = "torogao-dialogue"
 version = "0.7.0"
 dependencies = [
@@ -10631,6 +10646,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "torogao-face-conductor"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-viseme",
 ]
 
 [[package]]
@@ -10906,6 +10931,10 @@ dependencies = [
  "sha2 0.10.9",
  "torogao-format",
 ]
+
+[[package]]
+name = "torogao-pbd-deform"
+version = "0.7.0"
 
 [[package]]
 name = "torogao-pen"

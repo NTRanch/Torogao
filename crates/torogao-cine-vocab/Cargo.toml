@@ -1,0 +1,11 @@
+[package]
+name = "torogao-cine-vocab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Cinematic vocabulary (ZZZ MoleMole.Timeline + PipelineCamera + time effects, programme B5): a timeline track-type catalogue as data with typed clip payloads, a camera-sequence model (sequences, collections, composites) with the state-event vocabulary, and time-effect tracks (freeze / slow-down) with a deterministic time-scale evaluator. Complements torogao-scene-systems' scene/interaction surface; it does not replace it."
+
+[lib]
+name = "torogao_cine_vocab"
+path = "src/lib.rs"

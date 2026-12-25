@@ -1,0 +1,11 @@
+[package]
+name = "torogao-pbd-deform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Position-based-dynamics deform core (ZZZ PBDDeform foundation, programme B3): generated ribbon/rectangle meshes, a fixed-step deterministic PBD solver over particles with the six named constraint classes (distance, fix, volume, angle-limit, angle-motor, joint), sphere/capsule/box colliders, a bone handoff via generated-bone mapping, and a freeze/bake operation that is byte-identical across twin runs."
+
+[lib]
+name = "torogao_pbd_deform"
+path = "src/lib.rs"

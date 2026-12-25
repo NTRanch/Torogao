@@ -1,0 +1,14 @@
+[package]
+name = "torogao-crowd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Crowd animation foundation (ZZZ NPCCrowd.Animation, programme B4): a deterministic clip-texture baker sampling clips through torogao-batch-sampler into a vertical atlas data artefact, a OneState-class CPU animation-graph sampler as data over the batch sampler, and a montage data model (prioritised clip segments over agents) with a deterministic evaluator."
+
+[dependencies]
+torogao-batch-sampler = { path = "../torogao-batch-sampler", version = "0.7.0" }
+
+[lib]
+name = "torogao_crowd"
+path = "src/lib.rs"

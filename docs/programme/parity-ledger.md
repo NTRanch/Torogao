@@ -42,3 +42,27 @@ rungs vs cel surface), tool surface (105 probed tools).
 Lumen-only leads: none recorded at opening. Every shared
 capability row must reconcile at each phase gate; divergence
 is recorded here, never silently.
+
+## ZZZ capability-gap foundations (Owner commission 2026-12-25 08:34 PT)
+
+Gap census of record: hatch `~/workspace/zzz-capability-gaps-20261225/RECORD.md` §3 (B1–B5 built as foundations; B6/B7 study items). Each entry lands with its crate, its gate, and its named remainder — foundation scope is never reported as the full mechanism.
+
+| Foundation | State | Entry |
+|---|---|---|
+| B1 — Batch curve sampler (ZZZ NapAnimator/Animage) | LANDED (2026-12-25) | New crate `torogao-batch-sampler`: clips registered by name, bones as flat index/parent arrays, curves addressed by generic curve IDs, weighted multi-clip batch sampling producing posed bone arrays (pure decide()-style core, byte-deterministic pose encoding), plus the Animage-shaped component contract (typed control params Float/Int/Vec2/Vec3/Vec4/PosQuat/PosQuatWithScale in, last-frame bone state in, posed bones out). Feeds the Phase 1 blending core. Remainder: B1 Animage graph semantics (programme item, Phase 1/4). |
+| B2 — Dual-track facial conductor (ZZZ miHoYoEmotion) | LANDED (2026-12-25) | New crate `torogao-face-conductor`, built on the existing `torogao-viseme` surface (phoneme side): two coupled tracks (phoneme ∥ emotion) with independent set/update/cache semantics and an atomic combined set; clip-form and frame-form authoring; shape-manager channel values; dedicated eye channels (eye keys + eye control) and a blink track; phoneme markers carrying dialogue-timing positions; baked-sequence artefacts (byte-stable bake + deterministic player). Remainder: B2 phoneme inventory / viseme map / shape layout (programme item, Phase 4). |
+| B3 — PBD deform core (ZZZ PBDDeform) | LANDED (2026-12-25) | New crate `torogao-pbd-deform`: mesh generation for ribbon and rectangle topologies (segment counts, radius, UV controls as parameters); fixed-step deterministic PBD solver over particles with the six named constraint classes — distance, fix, volume, angle-limit, angle-motor, joint; colliders sphere/capsule/box; bone handoff (solved particle positions → bone transforms via generated-bone mapping); freeze/bake byte-identical across twin runs. Remainder: B3 solver integration model + garment robustness (programme item, Phase 7). |
+| B4 — Crowd foundation (ZZZ NPCCrowd.Animation) | LANDED (2026-12-25) | New crate `torogao-crowd`: a clip-texture baker sampling clips via B1 (`torogao-batch-sampler`) into a deterministic vertical clip-texture atlas artefact (frames × bone channels, byte-identical twin bake); a OneState-class CPU animation-graph sampler (single-state graph as data over the B1 sampler); a montage data model (prioritised clip segments over agents) with a deterministic evaluator. Remainder: B4 full three-path crowd runtime + LookAt-IK job pass (programme item, Phase 8/runtime). |
+| B5 — Cinematic vocabulary (ZZZ MoleMole.Timeline + PipelineCamera + time effects) | LANDED (2026-12-25) | New crate `torogao-cine-vocab`, complementing `torogao-scene-systems`: (i) the timeline track-type catalogue as data — animation-override, look-at, dialogue, audio, material-record, texture-sheet track kinds with typed clip payloads (kind/payload mismatch refused); (ii) a camera-sequence model — sequences, collections, composites as data, plus the state-event vocabulary (enable/disable look-at IK, time-slow, time-slow-by-anim, disable input, disable motion blur, disable HUD, black curtain) as typed events; (iii) time-effect tracks — freeze and slow-down as keyable timeline data with a deterministic time-scale evaluator. Remainder: B5 camera ECS internals + recorder semantics (programme item). |
+
+### Programme-deferred remainders from the ZZZ census (named items, not built in this landing)
+
+| Item | Disposition |
+|---|---|
+| B1 Animage graph semantics | Programme item (Phase 1/4) — field/disassembly work needed before the graph layer is legible. |
+| B2 phoneme inventory / viseme map / shape layout | Programme item (Phase 4) — data-resident in the census evidence. |
+| B3 solver integration model + garment robustness | Programme item (Phase 7). |
+| B4 full three-path crowd runtime + LookAt-IK job pass | Programme item (Phase 8/runtime). |
+| B5 camera ECS internals + recorder semantics | Programme item — field-resident. |
+| B6 AnimatorZone | Study item — census disposition STUDY-DEEPER; not built from the name surface. |
+| B7 Nap leg-solver deltas | Study item (Phase 1/2 IK refinement) — bounded disassembly target. |
