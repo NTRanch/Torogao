@@ -40,6 +40,10 @@ name = "maji-iki-replay"
 path = "src/replay_main.rs"
 
 [[bin]]
+name = "maji-iki-autoplay"
+path = "src/autoplay_main.rs"
+
+[[bin]]
 name = "maji-iki-playthrough"
 path = "src/playthrough_main.rs"
 
