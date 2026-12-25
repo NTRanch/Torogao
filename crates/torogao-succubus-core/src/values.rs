@@ -271,6 +271,23 @@ pub const PLAYER_HIT_STUN_SECONDS: f32 = 0.48;
 /// RECOVERED: knockback velocity on a hit, world units/second
 /// (Delilah_MoveDamage 4.8, away from the attacker).
 pub const PLAYER_KNOCKBACK: f32 = 4.8;
+/// RECOVERED: knockdown (HitDown) knockback multipliers over
+/// Delilah_MoveDamage (Damage FSM, C1 mining §1.3): x2.4 when
+/// the attacker is to either side (AtLift/AtRight branches),
+/// x1.8 at zero offset (AtZero branch). The knockdown
+/// velocity is sustained — the FSM sets the velocity once and
+/// the state waits — not an impulse.
+pub const PLAYER_KNOCKDOWN_MULT_SIDE: f32 = 2.4;
+/// RECOVERED: knockdown multiplier at zero attacker offset
+/// (Damage FSM HitDown, AtZero branch).
+pub const PLAYER_KNOCKDOWN_MULT_ZERO: f32 = 1.8;
+/// RECOVERED: knockdown rise duration, seconds (Damage FSM
+/// HitDown: Wait 0.3 s at the knockback velocity, then
+/// Falling to the HitGround wait).
+pub const PLAYER_KNOCKDOWN_RISE_SECONDS: f32 = 0.3;
+/// RECOVERED: knockdown vertical velocity, world
+/// units/second (Damage FSM HitDown sets velocity y = 0.6).
+pub const PLAYER_KNOCKDOWN_LIFT: f32 = 0.6;
 /// RECOVERED: knockdown ground wait, seconds (Damage FSM
 /// HitDown path: 4.0 s on the ground, then 0.5 s get-up).
 pub const PLAYER_KNOCKDOWN_SECONDS: f32 = 4.0;

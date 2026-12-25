@@ -12,9 +12,11 @@
 use torogao_succubus::autoplay::{Autoplay, Beat, campaign_input, choose_weapon};
 use torogao_succubus::fallback_texts;
 use torogao_succubus::game::{
-    Cue, EnemyState, Game, Input, PROLOGUE_DIALOGUE_GROUP, Screen, Weapon, group_for_title,
+    Cue, ENEMY_SEPARATION, Enemy, EnemyMode, EnemyState, Game, Input, PROLOGUE_DIALOGUE_GROUP,
+    Screen, Weapon, group_for_title,
 };
 use torogao_succubus_core::CoreError;
+use torogao_succubus_core::EnemyClass;
 use torogao_succubus_core::UpgradeTrack;
 
 #[test]
@@ -329,5 +331,188 @@ fn interactive_path_reaches_the_ending() {
         group_for_title(1),
         Some(PROLOGUE_DIALOGUE_GROUP),
         "group_for_title(1)"
+    );
+}
+
+// ---- Play-discovered cures (2026-12-24) -------------------
+// From the Seahawk full-campaign playthrough of the cured
+// build (parity record SS9): (a) extract targeted the first
+// in-range enemy in vector order, not the nearest; (b) no
+// enemy separation, so chase stacks burst contact strikes
+// together; (c) knockback decayed x0.8/tick (~12 px) instead
+// of the original's sustained MoveDamage velocity, which
+// chain-locked knockdowns against heavy bosses.
+
+fn test_enemy(class: EnemyClass, x: f32, state: EnemyState) -> Enemy {
+    Enemy {
+        class,
+        x,
+        hp: 100,
+        spawn_hp: 100,
+        atk: 4,
+        speed: 1.0,
+        atk_move_speed: 2.0,
+        exp: 10,
+        charm: 100,
+        state,
+        home_x: x,
+        dir: -1.0,
+        mode: EnemyMode::Patrol,
+        contact_cd: 0,
+        is_boss: false,
+        impacted_dash: 0,
+    }
+}
+
+#[test]
+fn extract_prefers_nearest_over_vector_order() {
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 2_000.0;
+    // The far target sits first in the vector (bosses are
+    // appended last in the real population — the same trap);
+    // the near target must win.
+    game.enemies.push(test_enemy(
+        EnemyClass::Soldier,
+        2_060.0,
+        EnemyState::Charmed,
+    ));
+    game.enemies.push(test_enemy(
+        EnemyClass::Soldier,
+        2_020.0,
+        EnemyState::Charmed,
+    ));
+    game.step(Input {
+        extract: true,
+        ..Default::default()
+    });
+    for _ in 0..250 {
+        game.step(Input::default());
+    }
+    assert_eq!(
+        game.enemies[1].state,
+        EnemyState::Extracted,
+        "the nearest charmed enemy was not extracted"
+    );
+    assert_eq!(
+        game.enemies[0].state,
+        EnemyState::Charmed,
+        "the far enemy was extracted instead of the nearest"
+    );
+}
+
+#[test]
+fn knockback_is_sustained_at_the_recovered_velocity() {
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 2_000.0;
+    // Contact strike from a live enemy at the player's x.
+    game.enemies
+        .push(test_enemy(EnemyClass::Soldier, 2_000.0, EnemyState::Active));
+    let x0 = game.player_x;
+    for _ in 0..40 {
+        game.step(Input::default());
+    }
+    let moved = game.player_x - x0;
+    // Recovered: MoveDamage 4.8 u/s held through the 0.48 s
+    // stun = ~230 px. The decayed impulse moved ~12 px.
+    assert!(
+        (150.0..280.0).contains(&moved),
+        "knockback displacement {moved} px, expected ~230"
+    );
+}
+
+#[test]
+fn knockdown_uses_the_recovered_side_multiplier() {
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 2_000.0;
+    // Heavy strike (Orc) with the attacker to the right:
+    // HitDown x2.4 branch, player thrown left.
+    let mut orc = test_enemy(EnemyClass::Orc, 2_040.0, EnemyState::Active);
+    orc.mode = EnemyMode::Windup(1);
+    game.enemies.push(orc);
+    let x0 = game.player_x;
+    for _ in 0..25 {
+        game.step(Input::default());
+    }
+    let moved = x0 - game.player_x;
+    // 4.8 x 2.4 u/s held 0.3 s = ~346 px.
+    assert!(
+        moved > 250.0,
+        "knockdown displacement {moved} px, expected ~346"
+    );
+}
+
+#[test]
+fn knockdown_at_zero_offset_uses_the_smaller_multiplier() {
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 2_000.0;
+    // Attacker at exactly the player's x: AtZero x1.8 branch.
+    let mut orc = test_enemy(EnemyClass::Orc, 2_000.0, EnemyState::Active);
+    orc.mode = EnemyMode::Windup(1);
+    game.enemies.push(orc);
+    let x0 = game.player_x;
+    for _ in 0..25 {
+        game.step(Input::default());
+    }
+    let moved = game.player_x - x0;
+    // 4.8 x 1.8 u/s held 0.3 s = ~259 px — more than a normal
+    // hit's ~230, less than the side branch's ~346.
+    assert!(
+        (180.0..320.0).contains(&moved),
+        "zero-offset knockdown displacement {moved} px, expected ~259"
+    );
+}
+
+#[test]
+fn enemy_separation_breaks_up_stacks_and_spares_bosses() {
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 6_000.0;
+    for _ in 0..3 {
+        game.enemies
+            .push(test_enemy(EnemyClass::Soldier, 2_000.0, EnemyState::Active));
+    }
+    for _ in 0..10 {
+        game.step(Input::default());
+    }
+    for i in 0..game.enemies.len() {
+        for j in (i + 1)..game.enemies.len() {
+            let d = (game.enemies[j].x - game.enemies[i].x).abs();
+            assert!(
+                d >= ENEMY_SEPARATION - 1.0,
+                "stacked enemies {i}/{j} only {d} px apart"
+            );
+        }
+    }
+    // A boss is not pushed by a regular: the regular takes
+    // the full push and the boss holds its x.
+    let mut game = Game::new();
+    game.start_run();
+    game.enemies.clear();
+    game.player_x = 6_000.0;
+    let mut boss = test_enemy(EnemyClass::Elite, 2_000.0, EnemyState::Active);
+    boss.is_boss = true;
+    // Zero speeds isolate the separation pass: patrol drift
+    // would otherwise move the boss on its own.
+    boss.speed = 0.0;
+    boss.atk_move_speed = 0.0;
+    game.enemies.push(boss);
+    let mut regular = test_enemy(EnemyClass::Soldier, 2_000.0, EnemyState::Active);
+    regular.speed = 0.0;
+    regular.atk_move_speed = 0.0;
+    game.enemies.push(regular);
+    game.step(Input::default());
+    assert_eq!(game.enemies[0].x, 2_000.0, "boss was pushed");
+    assert!(
+        (game.enemies[1].x - 2_000.0).abs() >= ENEMY_SEPARATION - 1.0,
+        "regular was not pushed clear of the boss"
     );
 }

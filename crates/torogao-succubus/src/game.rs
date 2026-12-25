@@ -40,9 +40,10 @@ use torogao_succubus_core::values::{
     DIFFICULTY_HP_SCALE_NORMAL, PLAYER_BASE_ATK, PLAYER_CP_BUFF, PLAYER_CURE_PERCENT,
     PLAYER_DASH_SP, PLAYER_DASH_SPEED, PLAYER_DASH_TIME, PLAYER_FUCK_MULTIPLY,
     PLAYER_HIT_STUN_SECONDS, PLAYER_IMPACT_MULTIPLY, PLAYER_INVINCIBLE_SECONDS, PLAYER_JUMP_FORCE,
-    PLAYER_KNOCKBACK, PLAYER_KNOCKDOWN_SECONDS, PLAYER_MAX_SP, PLAYER_WALK_SPEED, POD_FAN_MULT,
-    POD_SHOT_MULT, POD_SWORD_MULT, StatsRow, WEAPON_BULLET_SPEED, WEAPON_INTERVAL_SECONDS,
-    common_stats_row, stats_rows,
+    PLAYER_KNOCKBACK, PLAYER_KNOCKDOWN_LIFT, PLAYER_KNOCKDOWN_MULT_SIDE,
+    PLAYER_KNOCKDOWN_MULT_ZERO, PLAYER_KNOCKDOWN_RISE_SECONDS, PLAYER_KNOCKDOWN_SECONDS,
+    PLAYER_MAX_SP, PLAYER_WALK_SPEED, POD_FAN_MULT, POD_SHOT_MULT, POD_SWORD_MULT, StatsRow,
+    WEAPON_BULLET_SPEED, WEAPON_INTERVAL_SECONDS, common_stats_row, stats_rows,
 };
 use torogao_succubus_core::{
     CoreError, EnemyClass, GameState, SOUL_MARK_TOTAL, SaveStore, Settings, UpgradeTrack,
@@ -728,6 +729,10 @@ pub struct Game {
     stun_ticks: u32,
     knockdown_ticks: u32,
     kb_vx: f32,
+    /// Ticks the knockback velocity is sustained for
+    /// (recovered: the original sets the velocity once and
+    /// the reaction state waits — no decay).
+    kb_ticks: u32,
     dead_ticks: u32,
     pub dash_ticks: u32,
     dash_serial: u64,
@@ -799,6 +804,7 @@ impl Game {
             stun_ticks: 0,
             knockdown_ticks: 0,
             kb_vx: 0.0,
+            kb_ticks: 0,
             dead_ticks: 0,
             dash_ticks: 0,
             dash_serial: 0,
@@ -999,12 +1005,27 @@ impl Game {
         true
     }
 
+    /// The extract target: the NEAREST in-range extractable.
+    /// Play-discovered cure (2026-12-24): this returned the
+    /// first in-range entry in vector order, and bosses are
+    /// appended last, so a boss in range extracted only after
+    /// every in-range charmed regular ahead of it in the
+    /// vector (playthrough queues ran 6-23 deep).
     fn nearest_extractable(&self) -> Option<usize> {
-        self.enemies.iter().position(|e| {
-            e.state != EnemyState::Active
-                && e.state != EnemyState::Extracted
-                && (e.x - self.player_x).abs() < 70.0
-        })
+        self.enemies
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                e.state != EnemyState::Active
+                    && e.state != EnemyState::Extracted
+                    && (e.x - self.player_x).abs() < 70.0
+            })
+            .min_by(|(_, a), (_, b)| {
+                (a.x - self.player_x)
+                    .abs()
+                    .total_cmp(&(b.x - self.player_x).abs())
+            })
+            .map(|(i, _)| i)
     }
 
     /// RECOVERED player damage (C1): damage = round(enemy ATK
@@ -1045,10 +1066,33 @@ impl Game {
         }
         cue_se(&mut self.cues, "SE_MainCharacter_Damage");
         let dir = if self.player_x >= from_x { 1.0 } else { -1.0 };
-        self.kb_vx = dir * PLAYER_KNOCKBACK * PX_PER_UNIT;
+        // RECOVERED knockback (C1 mining §1.3; play-discovered
+        // cure 2026-12-24): the Damage FSM sets a sustained
+        // velocity for the reaction — MoveDamage 4.8 u/s held
+        // through the 0.48 s stun on a normal hit; on a
+        // knockdown, x2.4 (attacker to a side) or x1.8 (zero
+        // offset) with a 0.6 u/s lift, held 0.3 s before
+        // Falling. The build's earlier impulse decayed
+        // x0.8/tick (~12 px total displacement), which left
+        // the player inside strike range and chain-locked her
+        // against heavy bosses.
         if knockdown {
+            let mult = if (self.player_x - from_x).abs() < 1.0 {
+                PLAYER_KNOCKDOWN_MULT_ZERO
+            } else {
+                PLAYER_KNOCKDOWN_MULT_SIDE
+            };
+            self.kb_vx = dir * PLAYER_KNOCKBACK * mult * PX_PER_UNIT;
+            self.kb_ticks = ticks(PLAYER_KNOCKDOWN_RISE_SECONDS);
+            if self.on_ground {
+                self.vy = -PLAYER_KNOCKDOWN_LIFT * PX_PER_UNIT;
+                self.on_ground = false;
+                self.standing_platform = None;
+            }
             self.knockdown_ticks = ticks(PLAYER_KNOCKDOWN_SECONDS) + ticks(0.5);
         } else {
+            self.kb_vx = dir * PLAYER_KNOCKBACK * PX_PER_UNIT;
+            self.kb_ticks = ticks(PLAYER_HIT_STUN_SECONDS);
             self.stun_ticks = ticks(PLAYER_HIT_STUN_SECONDS);
         }
     }
@@ -1266,8 +1310,14 @@ impl Game {
         // Movement.
         let prev_x = self.player_x;
         if stunned {
-            self.vx = self.kb_vx;
-            self.kb_vx *= 0.8;
+            // Sustained knockback (recovered): kb_vx is held
+            // for kb_ticks, then the reaction is stationary.
+            if self.kb_ticks > 0 {
+                self.kb_ticks -= 1;
+                self.vx = self.kb_vx;
+            } else {
+                self.vx = 0.0;
+            }
         } else if input.down && self.on_ground {
             self.vx = 0.0; // crouch (recovered tip behaviour)
         } else {
@@ -1657,6 +1707,9 @@ impl Game {
         for (atk_v, heavy, from_x) in strikes {
             self.hurt_player(atk_v, heavy, from_x);
         }
+        // Enemy separation (play-discovered cure 2026-12-24):
+        // keep Active enemies from occupying the same x.
+        separate_enemies(&mut self.enemies);
         // Interact: extract > Photo Spot > Witch > side point.
         if input.extract && !stunned {
             if let Some(i) = self.nearest_extractable() {
@@ -1800,6 +1853,44 @@ impl Game {
             text,
             ticks: 40,
         });
+    }
+}
+
+/// Minimum centre spacing between two Active enemies, px.
+/// ESTATE (physics analogue, named): the original's enemies
+/// are Unity physics bodies and cannot overlap; the build has
+/// no physics step, so Active enemies are separated after
+/// movement. Play-discovered cure (2026-12-24): without
+/// separation a chase stack converges on a single x and every
+/// member's contact strike lands inside the same window
+/// (playthrough journal: several hundred damage in one
+/// brokered command window). No spacing constant exists in
+/// the recovered layer; 48 px sits between the recovered
+/// contact range (30) and strike range (70). A boss is not
+/// pushed by a regular enemy — the regular takes the full
+/// push.
+pub const ENEMY_SEPARATION: f32 = 48.0;
+
+fn separate_enemies(enemies: &mut [Enemy]) {
+    for i in 0..enemies.len() {
+        for j in (i + 1)..enemies.len() {
+            if enemies[i].state != EnemyState::Active || enemies[j].state != EnemyState::Active {
+                continue;
+            }
+            let dx = enemies[j].x - enemies[i].x;
+            if dx.abs() >= ENEMY_SEPARATION {
+                continue;
+            }
+            let push = ENEMY_SEPARATION - dx.abs();
+            let (push_i, push_j) = match (enemies[i].is_boss, enemies[j].is_boss) {
+                (true, false) => (0.0, push),
+                (false, true) => (push, 0.0),
+                _ => (push / 2.0, push / 2.0),
+            };
+            let sign = if dx >= 0.0 { 1.0 } else { -1.0 };
+            enemies[i].x -= sign * push_i;
+            enemies[j].x += sign * push_j;
+        }
     }
 }
 
