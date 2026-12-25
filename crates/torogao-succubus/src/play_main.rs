@@ -284,34 +284,59 @@ fn rgb(r: u8, g: u8, b: u8) -> u32 {
 }
 
 struct Text {
-    font: Option<FontRef<'static>>,
+    /// Ordered fallback chain (§9(e) cure): the first font
+    /// that carries a character draws it. The primary face
+    /// stays IBM Plex Sans JP (it carries the Japanese forms
+    /// and the dialogue heart); IBM Plex Sans TC covers the
+    /// Traditional-Chinese characters the JP face lacks
+    /// (U+71D9 in the group-13 line, and 94 more in the
+    /// recovered zh-TW tables); DejaVu Sans covers symbols
+    /// neither Plex face carries (the U+25B8 advance prompt).
+    fonts: Vec<FontRef<'static>>,
 }
 
 impl Text {
     fn load() -> Text {
         let candidates = [
             "/usr/share/fonts/TTF/IBMPlexSansJP-Regular.ttf",
+            "/usr/share/fonts/TTF/IBMPlexSansTC-Regular.ttf",
             "/usr/share/fonts/TTF/IBMPlexSansJP-Medium.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ];
+        let mut fonts = Vec::new();
         for p in candidates {
             if let Ok(bytes) = std::fs::read(p) {
                 let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
                 if let Ok(f) = FontRef::try_from_slice(leaked) {
-                    return Text { font: Some(f) };
+                    fonts.push(f);
                 }
             }
         }
-        Text { font: None }
+        Text { fonts }
+    }
+
+    /// The first font in the chain carrying `ch` (a
+    /// non-.notdef glyph); the primary font when none does,
+    /// so an uncovered character still draws its box.
+    /// Callers guarantee the chain is non-empty.
+    fn font_for(&self, ch: char) -> &FontRef<'static> {
+        self.fonts
+            .iter()
+            .find(|f| f.glyph_id(ch).0 != 0)
+            .unwrap_or(&self.fonts[0])
     }
     fn draw(&self, fb: &mut Fb, x: i32, y: i32, size: f32, color: u32, s: &str) {
-        let Some(font) = &self.font else { return };
+        if self.fonts.is_empty() {
+            return;
+        }
         let scale = PxScale::from(size);
         let mut cx = x as f32;
         for ch in s.chars() {
             if ch == '\n' {
                 break;
             }
+            let font = self.font_for(ch);
             let glyph: Glyph = font
                 .glyph_id(ch)
                 .with_scale_and_position(scale, point(cx, y as f32));
@@ -331,11 +356,12 @@ impl Text {
         }
     }
     fn width(&self, size: f32, s: &str) -> i32 {
-        let Some(font) = &self.font else {
+        if self.fonts.is_empty() {
             return s.chars().count() as i32 * (size as i32 / 2);
         };
         s.chars()
             .map(|ch| {
+                let font = self.font_for(ch);
                 (font.h_advance_unscaled(font.glyph_id(ch)) * (size / font.height_unscaled()))
                     as i32
             })
@@ -1949,4 +1975,114 @@ fn main() {
     let event_loop = EventLoop::new().expect("event loop");
     let mut app = app;
     event_loop.run_app(&mut app).expect("run");
+}
+
+#[cfg(test)]
+mod font_chain_tests {
+    use super::*;
+
+    /// The line whose U+71D9 rendered as a box in the \u{a7}9
+    /// playthrough (group-13 defeat dialogue, frame
+    /// cmd436-17): the seat texts' line of record, first
+    /// visual line only (the draw path stops at the newline).
+    const SEAT_LINE: &str = "\u{7378}\u{4eba}\u{5011}\u{56e0}\u{50ac}\u{6deb}\u{9b54}\u{529b}\u{5168}\u{8eab}\u{767c}\u{71d9}\u{ff0c}";
+
+    #[test]
+    fn font_chain_covers_the_seat_gap_glyphs() {
+        let text = Text::load();
+        if text.fonts.is_empty() {
+            return; // no candidate font files on this machine
+        }
+        // zh-TW characters the primary JP face lacks (the
+        // first is the \u{a7}9(e) glyph itself).
+        for ch in "\u{71d9}\u{8aaa}\u{59b3}\u{55ce}\u{5167}\u{6b72}\u{8c93}\u{5e6b}\u{503c}\u{7d55}\u{8fa6}\u{69a8}\u{555f}"
+            .chars()
+        {
+            assert!(
+                text.font_for(ch).glyph_id(ch).0 != 0,
+                "no font in the chain covers U+{:04X}",
+                ch as u32
+            );
+        }
+        // The dialogue advance prompt and the dialogue heart.
+        for ch in ['\u{25b8}', '\u{2665}'] {
+            assert!(
+                text.font_for(ch).glyph_id(ch).0 != 0,
+                "no font in the chain covers U+{:04X}",
+                ch as u32
+            );
+        }
+    }
+
+    /// Renders SEAT_LINE twice through the real draw path:
+    /// once with the primary font alone (the pre-cure seat
+    /// behaviour) and once with the full chain. The two
+    /// renders must differ exactly at the U+71D9 cell, where
+    /// the single-font render carries the same .notdef box
+    /// as a character no font covers. When
+    /// SUCCUBUS_FONT_FRAME_OUT names a path, the pair is
+    /// also written there as a PPM frame artefact.
+    #[test]
+    fn font_chain_renders_the_seat_line() {
+        let text = Text::load();
+        if text.fonts.is_empty() {
+            return;
+        }
+        let single = Text {
+            fonts: vec![text.fonts[0].clone()],
+        };
+        let bg = rgb(16, 16, 24);
+        let ink = rgb(232, 232, 240);
+        let size = 28.0f32;
+        let prefix = "\u{7378}\u{4eba}\u{5011}\u{56e0}\u{50ac}\u{6deb}\u{9b54}\u{529b}\u{5168}\u{8eab}\u{767c}";
+        let cell_x = 40 + text.width(size, prefix);
+        let cell_w = text.width(size, "\u{71d9}");
+
+        let render = |t: &Text, s: &str| {
+            let mut fb = Fb::new();
+            fb.clear(bg);
+            t.draw(&mut fb, 40, 60, size, ink, s);
+            fb
+        };
+        let before = render(&single, SEAT_LINE);
+        let after = render(&text, SEAT_LINE);
+        let boxed = render(&single, &SEAT_LINE.replace('\u{71d9}', "\u{10ffff}"));
+        let cell = |fb: &Fb| -> Vec<u32> {
+            let mut out = Vec::new();
+            for y in 30..100 {
+                for x in cell_x..cell_x + cell_w {
+                    out.push(fb.buf[(y * W as i32 + x) as usize]);
+                }
+            }
+            out
+        };
+        assert_eq!(
+            cell(&before),
+            cell(&boxed),
+            "pre-cure render must show the bare .notdef box at the gap cell"
+        );
+        assert_ne!(
+            cell(&after),
+            cell(&before),
+            "cured render must draw the glyph, not the box"
+        );
+
+        if let Ok(path) = std::env::var("SUCCUBUS_FONT_FRAME_OUT") {
+            let mut pair = Fb::new();
+            pair.clear(bg);
+            single.draw(&mut pair, 40, 60, size, ink, SEAT_LINE);
+            text.draw(&mut pair, 40, 130, size, ink, SEAT_LINE);
+            let (cw, chh) = (760u32, 190u32);
+            let mut ppm = format!("P6\n{cw} {chh}\n255\n").into_bytes();
+            for y in 0..chh {
+                for x in 0..cw {
+                    let p = pair.buf[(y * W + x) as usize];
+                    ppm.push((p >> 16) as u8);
+                    ppm.push((p >> 8) as u8);
+                    ppm.push(p as u8);
+                }
+            }
+            std::fs::write(&path, ppm).expect("write frame artefact");
+        }
+    }
 }
