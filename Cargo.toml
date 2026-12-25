@@ -67,6 +67,7 @@ members = [
     "crates/torogao-pbd-deform",
     "crates/torogao-part-assembly",
     "crates/torogao-pen",
+    "crates/torogao-phase1",
     "crates/torogao-plastic",
     "crates/torogao-prop",
     "crates/torogao-reactions",

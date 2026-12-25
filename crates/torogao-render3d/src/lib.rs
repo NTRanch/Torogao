@@ -37,6 +37,11 @@ pub mod cast;
 /// the CPU mirrors of the cel.glsl pure functions.
 #[forbid(unsafe_code)]
 pub mod cel;
+/// The cel frame census (SK-0702 §9) in library
+/// form: the global gate and the adjudicated
+/// segmented rule (programme Phase 1).
+#[forbid(unsafe_code)]
+pub mod census;
 #[forbid(unsafe_code)]
 pub mod compare;
 /// The dot-filter render mode (pixel-art 3D trial):

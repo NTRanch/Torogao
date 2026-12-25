@@ -1,0 +1,12 @@
+[package]
+name = "torogao-phase1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "torogao Phase 1 capability core: register-elected production specs (DESIGN §2, ratified 2026-12-25), the deterministic blending compiler (D-1397), spec-level IK solvers, and the three faces (headless CLI / TUI / GUI command-stack shell) over one command stack (DESIGN §3)."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"

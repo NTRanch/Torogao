@@ -24,6 +24,10 @@
 //!     + outline (10 for the 3x3 default fixture);
 //!   - every band present in every material;
 //!   - top-8 share of subject pixels >= 0.95;
+//!   - the adjudicated segmented census (programme
+//!     Phase 1): top-8 scoped per segment at the same
+//!     bar, the melt gate global, band presence
+//!     floored at 1% of subject pixels;
 //!   - zero intermediate values: every observed
 //!     value must claim an expected value under the
 //!     assignment rule in `census` (a bijection
@@ -58,6 +62,7 @@ use serde::Deserialize;
 use torogao_render3d::backend::vulkan::VulkanBackend;
 use torogao_render3d::backend::{DrawFrame, RenderBackend, RenderedFrame, pack_scene};
 use torogao_render3d::cel::{CelSpec, band_colour};
+use torogao_render3d::census::{FrameCensus, census_frame, census_frame_segmented};
 use torogao_render3d::compare::{Image, sha256_hex, write_png};
 use torogao_render3d::math::{Mat4, V3};
 use torogao_render3d::model::{Material, Mesh, Model, Node, Skin};
@@ -329,98 +334,111 @@ fn expected_values(file: &CelFile) -> BTreeMap<[u8; 3], String> {
 }
 
 /// Census one delivered frame against the expected
-/// set. Background is the frame's corner colour
-/// (the clear colour; the fixture subjects never
-/// reach a corner).
+/// set, shaped as the `cel-census/1` JSON the gate
+/// record carries. The census itself is the library
+/// census (`torogao_render3d::census`) — the same
+/// counting and assignment algorithm this bin was
+/// born with, lifted into the renderer, where the
+/// adjudicated segmented rule also lives.
 fn census(frame: &RenderedFrame, expected: &BTreeMap<[u8; 3], String>) -> serde_json::Value {
-    let px = |x: u32, y: u32| -> [u8; 3] {
-        let i = ((y * frame.width + x) * 4) as usize;
-        [frame.rgba[i], frame.rgba[i + 1], frame.rgba[i + 2]]
-    };
-    let background = px(0, 0);
-    let mut counts: BTreeMap<[u8; 3], u64> = BTreeMap::new();
-    let mut subject = 0_u64;
-    for y in 0..frame.height {
-        for x in 0..frame.width {
-            let v = px(x, y);
-            if v != background {
-                *counts.entry(v).or_insert(0) += 1;
-                subject += 1;
-            }
-        }
-    }
-    let mut ranked: Vec<([u8; 3], u64)> = counts.iter().map(|(k, v)| (*k, *v)).collect();
-    ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    let top8: u64 = ranked.iter().take(8).map(|r| r.1).sum();
-    let top8_share = if subject > 0 {
-        top8 as f64 / subject as f64
-    } else {
-        0.0
-    };
-    // Assignment: each observed value must claim
-    // exactly one expected value within the display
-    // tolerance, and each expected value at most one
-    // observed one (a bijection). The tolerance is
-    // the measured divergence between the Rust
-    // display-transform mirror and the GPU transform
-    // (<= 3 counts on this fixture's colours); an
-    // intermediate value is far outside it, because
-    // the band ratios are wide (0.36/0.58/0.78/1.00).
-    // A value that cannot be assigned is an
-    // intermediate (a melt), by name and count.
-    let mut assigned: Vec<([u8; 3], [u8; 3], String)> = Vec::new();
-    let mut claimed: std::collections::BTreeSet<[u8; 3]> = std::collections::BTreeSet::new();
-    let mut unexpected: Vec<serde_json::Value> = Vec::new();
-    for (v, c) in &ranked {
-        let mut best: Option<([u8; 3], &String, i32)> = None;
-        for (e, label) in expected.iter() {
-            if claimed.contains(e) {
-                continue;
-            }
-            let delta = (0..3)
-                .map(|i| (i32::from(v[i]) - i32::from(e[i])).abs())
-                .max()
-                .unwrap_or(0);
-            if delta <= 4 && best.as_ref().is_none_or(|(_, _, d)| delta < *d) {
-                best = Some((*e, label, delta));
-            }
-        }
-        match best {
-            Some((e, label, _)) => {
-                claimed.insert(e);
-                assigned.push((*v, e, label.clone()));
-            }
-            None => unexpected.push(serde_json::json!({"rgb": v, "count": c})),
-        }
-        let _ = c;
-    }
-    let missing: Vec<String> = expected
+    census_json(&census_frame(frame, expected))
+}
+
+fn census_json(census: &FrameCensus) -> serde_json::Value {
+    let values: Vec<serde_json::Value> = census
+        .values
         .iter()
-        .filter(|(v, _)| !claimed.contains(*v))
-        .map(|(_, label)| label.clone())
-        .collect();
-    let label_of: std::collections::BTreeMap<[u8; 3], String> = assigned
-        .iter()
-        .map(|(v, _, label)| (*v, label.clone()))
-        .collect();
-    let values: Vec<serde_json::Value> = ranked
-        .iter()
-        .map(|(v, c)| {
+        .map(|v| {
             serde_json::json!({
-                "rgb": v,
-                "count": c,
-                "label": label_of.get(v).cloned().unwrap_or_else(|| "UNEXPECTED".to_string()),
+                "rgb": v.rgb,
+                "count": v.count,
+                "label": v.label.clone().unwrap_or_else(|| "UNEXPECTED".to_string()),
             })
         })
         .collect();
+    let unexpected: Vec<serde_json::Value> = census
+        .unexpected_values
+        .iter()
+        .map(|v| serde_json::json!({"rgb": v.rgb, "count": v.count}))
+        .collect();
     serde_json::json!({
-        "background_rgb": background,
-        "subject_pixels": subject,
-        "distinct_subject_values": counts.len(),
-        "top8_share": top8_share,
+        "background_rgb": census.background_rgb,
+        "subject_pixels": census.subject_pixels,
+        "distinct_subject_values": census.distinct_subject_values,
+        "top8_share": census.top8_share,
         "unexpected_values": unexpected,
-        "missing_expected": missing,
+        "missing_expected": census.missing_expected,
         "values": values,
+    })
+}
+
+/// The adjudicated segmented census of a frame
+/// (Phase 1): the whole frame as one segment — which
+/// reproduces the original gate exactly — plus one
+/// segment per material, built from the census's own
+/// assignment of the frame's values. Reported beside
+/// the global census; its verdict is a gate check.
+fn segmented_census(
+    frame: &RenderedFrame,
+    expected: &BTreeMap<[u8; 3], String>,
+    global: &FrameCensus,
+) -> serde_json::Value {
+    let label_of: BTreeMap<[u8; 3], &str> = global
+        .values
+        .iter()
+        .filter_map(|v| v.label.as_deref().map(|l| (v.rgb, l)))
+        .collect();
+    let material_key = |label: &str| -> String {
+        match label.rfind(" band ") {
+            Some(idx) => label[..idx].to_string(),
+            None => label.to_string(),
+        }
+    };
+    let mut material_names: Vec<String> = Vec::new();
+    for label in expected.values() {
+        let key = material_key(label);
+        if key.starts_with("material ") && !material_names.contains(&key) {
+            material_names.push(key);
+        }
+    }
+    let n = (frame.width * frame.height) as usize;
+    let mut masks: Vec<(String, Vec<bool>)> = Vec::new();
+    masks.push(("frame".to_string(), vec![true; n]));
+    for name in &material_names {
+        let mut mask = vec![false; n];
+        for y in 0..frame.height {
+            for x in 0..frame.width {
+                let i = (y * frame.width + x) as usize;
+                let px = [
+                    frame.rgba[i * 4],
+                    frame.rgba[i * 4 + 1],
+                    frame.rgba[i * 4 + 2],
+                ];
+                if let Some(label) = label_of.get(&px) {
+                    if &material_key(label) == name {
+                        mask[i] = true;
+                    }
+                }
+            }
+        }
+        masks.push((name.clone(), mask));
+    }
+    let refs: Vec<(&str, &[bool])> = masks
+        .iter()
+        .map(|(name, mask)| (name.as_str(), mask.as_slice()))
+        .collect();
+    let segmented = census_frame_segmented(frame, expected, &refs);
+    serde_json::json!({
+        "segments": segmented.segments.iter().map(|s| serde_json::json!({
+            "name": s.name,
+            "subject_pixels": s.subject_pixels,
+            "distinct_values": s.distinct_values,
+            "top8_share": s.top8_share,
+            "top8_pass": s.top8_pass,
+        })).collect::<Vec<_>>(),
+        "missing_failures": segmented.missing_failures,
+        "missing_notes": segmented.missing_notes,
+        "pass": segmented.pass,
     })
 }
 
@@ -611,6 +629,19 @@ fn run() -> Result<(), String> {
         lit_on >= 0.8 * lit_off,
         format!("lit share on {lit_on:.4} vs off {lit_off:.4} (collapse bound 0.8x)"),
     );
+    let census_on_struct = census_frame(&first, &expected);
+    let segmented_on = segmented_census(&first, &expected, &census_on_struct);
+    let seg_count = segmented_on["segments"].as_array().map_or(0, |a| a.len());
+    let note_count = segmented_on["missing_notes"]
+        .as_array()
+        .map_or(0, |a| a.len());
+    check(
+        "segmented_census",
+        segmented_on["pass"].as_bool().unwrap_or(false),
+        format!(
+            "{seg_count} segments at the 0.95 bar, melt global, {note_count} band notes below the 1% floor"
+        ),
+    );
     let all_pass = verdicts
         .values()
         .all(|v| v["pass"].as_bool().unwrap_or(false));
@@ -636,6 +667,7 @@ fn run() -> Result<(), String> {
         "verdicts": verdicts,
         "hulls_on": census_on,
         "hulls_off": census_off,
+        "segmented": segmented_on,
     });
     std::fs::write(
         out.join("census.json"),
