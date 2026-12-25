@@ -21,6 +21,7 @@ members = [
     "crates/torogao-author",
     "crates/torogao-behaviour",
     "crates/torogao-canon-gap",
+    "crates/torogao-cine-vocab",
     "crates/torogao-cli",
     "crates/torogao-combat",
     "crates/torogao-comfy",
