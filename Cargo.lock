@@ -10595,6 +10595,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-crowd"
+version = "0.7.0"
+dependencies = [
+ "torogao-batch-sampler",
+]
+
+[[package]]
 name = "torogao-dialogue"
 version = "0.7.0"
 dependencies = [
