@@ -1,9 +1,28 @@
-//! torogao Phase 3 Step 1 — the mesh command core
-//! (NTRanch tree). Behaviour spec: SPEC §2 (mesh command
-//! core), §3 (stroke data model and the seven brushes),
-//! §9 step 1 (this landing's scope — the core at ONE
-//! level; multiresolution, retopo, UV and the rasterised
-//! viewport are Steps 2–4 and are not claimed here).
+//! torogao Phase 3 Steps 1–2 — the mesh command core
+//! and the multiresolution stack (NTRanch tree).
+//! Behaviour spec: SPEC §2 (mesh command core), §3
+//! (stroke data model and the seven brushes), §4
+//! (multiresolution), §9 steps 1–2 (this landing's
+//! scope; retopo, UV and the rasterised viewport are
+//! Steps 3–4 and are not claimed here).
+//!
+//! Step 2: the document carries a base mesh (level 0)
+//! and subdivision levels above it, built by the named
+//! command `mesh.sculpt.set_level` through the
+//! deterministic 1-to-4 quad split stated in
+//! `doc::MeshDoc::subdivided` (linear split; positions,
+//! UV, mask and skin weights propagated to every new
+//! vertex by the stated averaging rule — zero attribute
+//! orphans by construction). Displacements are stored
+//! per level: a stroke applies at its recorded level
+//! to that level's buffer only, and undoing it touches
+//! no other level. Per-level delta records and
+//! per-section incremental digests extend the Step 1
+//! discipline: the combined stack hash is the single
+//! level's hash when only one level is built (the
+//! Step 1 definition, unchanged) and a recomposition
+//! over every level's digest above that, with
+//! incremental == cold pinned after every command.
 //!
 //! Every mesh mutation is a named command on a command
 //! stack in the Phase 2 discipline: delta undo records

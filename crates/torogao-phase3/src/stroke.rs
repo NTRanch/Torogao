@@ -128,8 +128,9 @@ pub struct Stroke {
     pub seed: u64,
     pub symmetry: Symmetry,
     /// The multiresolution level the stroke applies at
-    /// (SPEC §4). Step 1 operates at one level: the
-    /// stroke's level must equal the document's.
+    /// (SPEC §4). Step 2: the stroke's level must be a
+    /// built level and must equal the stack's active
+    /// level (see `validate`).
     pub level: u8,
     /// Draw/Inflate sign: +1 add, -1 subtract.
     pub direction: i32,
@@ -201,9 +202,14 @@ impl Stroke {
         )
     }
 
-    /// Validate the stroke record against the document
-    /// level, naming every refusal (SPEC §2.2.4).
-    pub fn validate(&self, doc_level: u8) -> Result<(), MeshRefusal> {
+    /// Validate the stroke record against the stack's
+    /// levels, naming every refusal (SPEC §2.2.4). A
+    /// stroke at a level the stack has not built is
+    /// refused `LevelNotBuilt`; a stroke at a built
+    /// level other than the active one is refused
+    /// `LevelMismatch` (Step 2: strokes apply at the
+    /// active level, §4).
+    pub fn validate(&self, doc_level: u8, max_built_level: u8) -> Result<(), MeshRefusal> {
         if self.samples.is_empty() {
             return Err(MeshRefusal::new(
                 "EmptyStroke",
@@ -219,11 +225,20 @@ impl Stroke {
                 ),
             ));
         }
+        if self.level > max_built_level {
+            return Err(MeshRefusal::new(
+                "LevelNotBuilt",
+                format!(
+                    "stroke applies at level {} but the stack has built only up to level {max_built_level}; mesh.sculpt.set_level builds levels in order",
+                    self.level
+                ),
+            ));
+        }
         if self.level != doc_level {
             return Err(MeshRefusal::new(
                 "LevelMismatch",
                 format!(
-                    "stroke applies at level {} but the document is at level {doc_level}",
+                    "stroke applies at level {} but the active level is {doc_level}",
                     self.level
                 ),
             ));

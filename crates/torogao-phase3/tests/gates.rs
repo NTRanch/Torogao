@@ -277,8 +277,12 @@ fn falloff_formulas_are_the_spec_formulas() {
 
 #[test]
 fn census_is_the_step1_census() {
-    assert_eq!(CAPABILITIES.len(), 12);
+    // Step 2 extends the Step 1 census by exactly one
+    // command (mesh.sculpt.set_level); the Step 1 names
+    // are unchanged.
+    assert_eq!(CAPABILITIES.len(), 13);
     assert_eq!(CAPABILITIES[0], "mesh.new");
+    assert!(CAPABILITIES.contains(&"mesh.sculpt.set_level"));
     for tool in ["draw", "smooth", "grab", "pinch", "inflate", "scrape", "mask"] {
         let name = format!("mesh.{tool}");
         assert!(CAPABILITIES.iter().any(|c| *c == name), "missing {name}");
@@ -340,9 +344,14 @@ fn hostile_strokes_are_refused_by_name() {
     s.samples[0].pos = [f32::INFINITY, 0.0, 0.0];
     assert_eq!(stack.execute(&Command::Sculpt(s)).unwrap_err().code, "NonFiniteSample");
 
+    // Step 2: level 3 is a level the stack has not
+    // built, refused LevelNotBuilt (Step 1's single
+    // level refused it LevelMismatch; the built-but-
+    // inactive case keeps LevelMismatch — pinned in
+    // tests/levels.rs).
     let mut s = stroke(Tool::Draw, [0.0, 0.0, 0.0]);
     s.level = 3;
-    assert_eq!(stack.execute(&Command::Sculpt(s)).unwrap_err().code, "LevelMismatch");
+    assert_eq!(stack.execute(&Command::Sculpt(s)).unwrap_err().code, "LevelNotBuilt");
 
     let mut s = stroke(Tool::Draw, [0.0, 0.0, 0.0]);
     s.samples.clear();

@@ -207,6 +207,204 @@ pub struct RateReport {
     pub interactive_pass: bool,
 }
 
+/// The Step 2 cross-level command script over a base
+/// fixture: `per_level` strokes at level 0, a
+/// `set_level` to 1, `per_level` strokes at level 1
+/// (all seven brushes across the two groups), a
+/// `set_level` back to 0 and one more level-0 stroke.
+/// The full command list, replayed as data.
+pub fn multires_script(per_level: usize, seed: u64) -> Vec<Command> {
+    let mut out: Vec<Command> = Vec::new();
+    for s in stroke_script(per_level, seed) {
+        out.push(Command::Sculpt(s));
+    }
+    out.push(Command::SetLevel(1));
+    for mut s in stroke_script(per_level, seed ^ 0x1e7e1) {
+        s.level = 1;
+        out.push(Command::Sculpt(s));
+    }
+    out.push(Command::SetLevel(0));
+    let mut last = stroke_script(1, seed ^ 0x9e37);
+    out.push(Command::Sculpt(last.remove(0)));
+    out
+}
+
+/// The split-determinism report (Step 2 gate (i)):
+/// subdividing the same lower level in 5 fresh stacks
+/// reproduces the upper level byte-identically.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SplitReport {
+    pub target: usize,
+    pub base_vertices: usize,
+    pub level1_vertices: usize,
+    pub level1_faces: usize,
+    pub hash: String,
+    pub identical: usize,
+    pub replays: usize,
+}
+
+/// Subdivide the size's fixture to level 1 in 5 fresh
+/// stacks and compare the level-1 canonical bytes.
+pub fn run_split_determinism(target: usize) -> Result<SplitReport, String> {
+    let base = sphere_doc(target, "split-fixture");
+    let apply = || -> Result<(String, Vec<u8>), String> {
+        let mut stack = MeshStack::new();
+        stack
+            .execute(&Command::MeshNew(base.clone()))
+            .map_err(|r| r.to_string())?;
+        stack
+            .execute(&Command::SetLevel(1))
+            .map_err(|r| r.to_string())?;
+        let doc = stack.level_document(1).ok_or("no level 1")?;
+        Ok((stack.level_hash(1), doc.canonical_bytes()))
+    };
+    let (hash, bytes) = apply()?;
+    let mut identical = 0usize;
+    for _ in 0..5 {
+        let (h, b) = apply()?;
+        if h == hash && b == bytes {
+            identical += 1;
+        }
+    }
+    let mut probe = MeshStack::new();
+    probe
+        .execute(&Command::MeshNew(base.clone()))
+        .map_err(|r| r.to_string())?;
+    probe
+        .execute(&Command::SetLevel(1))
+        .map_err(|r| r.to_string())?;
+    let l1 = probe.level_document(1).ok_or("no level 1")?;
+    Ok(SplitReport {
+        target,
+        base_vertices: base.vertex_count(),
+        level1_vertices: l1.vertex_count(),
+        level1_faces: l1.faces.len(),
+        hash,
+        identical,
+        replays: 5,
+    })
+}
+
+/// The cross-level replay report (Step 2 gate (ii)):
+/// a command log including `set_level` commands and
+/// strokes at two distinct levels replays
+/// byte-identically (whole-stack artefact bytes).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiresReplayReport {
+    pub target: usize,
+    pub base_vertices: usize,
+    pub level1_vertices: usize,
+    pub commands: usize,
+    pub hash: String,
+    pub replay_identical: usize,
+    pub replays: usize,
+}
+
+/// Apply the cross-level script to a fresh stack over
+/// the size's fixture, then replay it 5 times.
+pub fn run_multires_replay(
+    target: usize,
+    per_level: usize,
+) -> Result<MultiresReplayReport, String> {
+    let base = sphere_doc(target, "multires-fixture");
+    let script = multires_script(per_level, 0x5eed_0012);
+    let apply = |script: &[Command]| -> Result<(String, Vec<u8>), String> {
+        let mut stack = MeshStack::new();
+        stack
+            .execute(&Command::MeshNew(base.clone()))
+            .map_err(|r| r.to_string())?;
+        for cmd in script {
+            stack.execute(cmd).map_err(|r| r.to_string())?;
+        }
+        Ok((
+            stack.doc_hash(),
+            stack.artefact_bytes().map_err(|r| r.to_string())?,
+        ))
+    };
+    let (hash, bytes) = apply(&script)?;
+    let mut identical = 0usize;
+    for _ in 0..5 {
+        let (h, b) = apply(&script)?;
+        if h == hash && b == bytes {
+            identical += 1;
+        }
+    }
+    let mut probe = MeshStack::new();
+    probe
+        .execute(&Command::MeshNew(base.clone()))
+        .map_err(|r| r.to_string())?;
+    probe
+        .execute(&Command::SetLevel(1))
+        .map_err(|r| r.to_string())?;
+    Ok(MultiresReplayReport {
+        target,
+        base_vertices: base.vertex_count(),
+        level1_vertices: probe.level_document(1).map(|d| d.vertex_count()).unwrap_or(0),
+        commands: script.len(),
+        hash,
+        replay_identical: identical,
+        replays: 5,
+    })
+}
+
+/// The subdivided stress leg (Step 2 gate (ii)): the
+/// base fixture is the 249,836-class envelope (SPEC
+/// §7 stress class, generated at 249,571 verts by the
+/// sphere shape); the script strokes at level 0, builds
+/// level 1 on it (~1M verts) and strokes there. This
+/// is the subdivided stress case: a level built on the
+/// stress-class base. Run from the bench binary, not
+/// the default test suite (its cost is the point).
+pub fn run_subdivided_stress() -> Result<MultiresReplayReport, String> {
+    run_multires_replay(249_836, 3)
+}
+
+/// The interactive-rate report at a built level
+/// (Step 2 gate (v)): stroke commands at the highest
+/// gate level (level 1) on the subdivided 34k-class
+/// fixture against the same 16,667 µs bar.
+pub fn run_rate_at_level(commands: usize) -> Result<RateReport, String> {
+    let doc = sphere_doc(34_000, "rate-level-fixture");
+    let mut stack = MeshStack::new();
+    stack
+        .execute(&Command::MeshNew(doc))
+        .map_err(|r| r.to_string())?;
+    stack
+        .execute(&Command::SetLevel(1))
+        .map_err(|r| r.to_string())?;
+    let vertices = stack.level_document(1).map(|d| d.vertex_count()).unwrap_or(0);
+    let strokes = stroke_script(commands, 0x5eed_0013)
+        .into_iter()
+        .map(|mut s| {
+            s.tool = Tool::Draw;
+            s.symmetry = Symmetry::None;
+            s.level = 1;
+            s
+        })
+        .collect::<Vec<_>>();
+    let start = Instant::now();
+    for stroke in &strokes {
+        stack
+            .execute(&Command::Sculpt(stroke.clone()))
+            .map_err(|r| r.to_string())?;
+    }
+    let elapsed_us = start.elapsed().as_micros();
+    let mean = elapsed_us as f64 / commands as f64;
+    Ok(RateReport {
+        commands,
+        vertices,
+        elapsed_us,
+        mean_command_us: mean,
+        commands_per_sec: if elapsed_us > 0 {
+            commands as f64 * 1_000_000.0 / elapsed_us as f64
+        } else {
+            0.0
+        },
+        interactive_bar_us: INTERACTIVE_FRAME_US,
+        interactive_pass: mean <= INTERACTIVE_FRAME_US,
+    })
+}
+
 /// Run `commands` Draw strokes (24 samples each, the
 /// script's workload shape) over the 34k fixture
 /// through the stack's real path — delta record,

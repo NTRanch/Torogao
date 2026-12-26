@@ -44,6 +44,30 @@ fn task_script() -> String {
         };
         format!("{} {}", tool.command_name(), serde_json::to_string(&s).unwrap())
     };
+    let mk_level = |tool: Tool, pos: [f32; 3], level: u8| {
+        let mut s = Stroke {
+            tool,
+            samples: vec![Sample {
+                pos,
+                radius: 0.9,
+                strength: 0.5,
+            }],
+            radius_curve: Vec::new(),
+            strength_curve: Vec::new(),
+            falloff: Falloff::Smooth,
+            seed: 11,
+            symmetry: Symmetry::None,
+            level,
+            direction: 1,
+            mask_target: 1.0,
+        };
+        s.samples.push(Sample {
+            pos: [pos[0] + 0.1, pos[1], pos[2]],
+            radius: 0.9,
+            strength: 0.5,
+        });
+        format!("{} {}", tool.command_name(), serde_json::to_string(&s).unwrap())
+    };
     [
         "capabilities".to_string(),
         format!("mesh.new {doc_json}"),
@@ -51,6 +75,10 @@ fn task_script() -> String {
         mk(Tool::Draw, [0.0, 1.0, 0.0], 1.0),
         mk(Tool::Smooth, [0.5, 0.5, 0.5], 1.0),
         mk(Tool::Grab, [0.0, 0.0, 1.0], 1.0),
+        // Step 2: build level 1, stroke there, switch back.
+        "mesh.sculpt.set_level {\"level\":1}".to_string(),
+        mk_level(Tool::Draw, [0.0, 1.0, 0.0], 1),
+        "mesh.sculpt.set_level {\"level\":0}".to_string(),
         "mesh.undo".to_string(),
         "mesh.redo".to_string(),
         "mesh.export".to_string(),

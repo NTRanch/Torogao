@@ -1,4 +1,5 @@
-//! The Phase 3 Step 1 mesh command stack (SPEC §2.1):
+//! The Phase 3 Step 1–2 mesh command stack (SPEC §2.1,
+//! §4 for the Step 2 multiresolution level stack):
 //! every mesh mutation is a named command executed
 //! through this stack, which owns the document, the
 //! undo/redo history, and the op-log. The op-log is a
@@ -38,19 +39,79 @@
 //! at [`MAX_OP_LOG`] entries; both refuse by name.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// A cheap multiply-xor hasher for the spatial grid's
+/// cell map (Step 2 cure, gate (v)): the default
+/// SipHash cost ~52k cell lookups per stroke several
+/// milliseconds at subdivided sizes. The hasher choice
+/// cannot influence geometry, ordering, or
+/// accumulation: grid candidates are epoch-marked into
+/// a set and sorted into index order before any use
+/// (SPEC §3.3), so this is a pure performance choice.
+#[derive(Default)]
+struct FxHasher {
+    hash: u64,
+}
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, word: u64) {
+        self.hash = (self.hash.rotate_left(5) ^ word).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+impl Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut buf = [0u8; 8];
+            buf[..chunk.len()].copy_from_slice(chunk);
+            self.add(u64::from_le_bytes(buf));
+        }
+    }
+
+    #[inline]
+    fn write_i32(&mut self, n: i32) {
+        self.add(n as i64 as u64);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, n: u32) {
+        self.add(n as u64);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, n: u64) {
+        self.add(n);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, n: usize) {
+        self.add(n as u64);
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.hash
+    }
+}
+
+type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 use crate::brush::apply_stroke;
 use crate::doc::{
-    DirtySections, MeshDoc, MeshRefusal, SECTION_ALL, SECTION_HEADER, SECTION_MASK,
+    DirtySections, MeshDoc, MeshRefusal, SECTION_HEADER, SECTION_MASK,
     SECTION_POSITIONS, SECTION_TOPOLOGY, SECTION_UV, SECTION_WEIGHTS,
 };
 use crate::stroke::{MAX_TOUCHED, Stroke, Symmetry, Tool};
 use crate::{canonical_json, sha256_hex};
 
-/// The Step 1 capability census: the named commands
+/// The Step 2 capability census: the named commands
 /// every face (code / CLI / TUI / GUI / MCP) must
-/// carry, identically.
-pub const CAPABILITIES: [&str; 12] = [
+/// carry, identically. Step 2 adds exactly one command
+/// to the Step 1 census: `mesh.sculpt.set_level`.
+pub const CAPABILITIES: [&str; 13] = [
     "mesh.new",
     "mesh.draw",
     "mesh.smooth",
@@ -59,11 +120,18 @@ pub const CAPABILITIES: [&str; 12] = [
     "mesh.inflate",
     "mesh.scrape",
     "mesh.mask",
+    "mesh.sculpt.set_level",
     "mesh.undo",
     "mesh.redo",
     "mesh.export",
     "mesh.viewport.describe",
 ];
+
+/// The multiresolution level bound (SPEC §2.2.4,
+/// Step 2): levels 0..=MAX_LEVEL may be built;
+/// `mesh.sculpt.set_level` past the bound is refused
+/// by name (`LevelOutOfBounds`).
+pub const MAX_LEVEL: u8 = 4;
 
 /// The undo/redo history bound, in delta records
 /// (the Phase 2 bound, now bounding deltas).
@@ -77,6 +145,10 @@ pub const MAX_OP_LOG: usize = 100_000;
 pub enum Command {
     MeshNew(MeshDoc),
     Sculpt(Stroke),
+    /// `mesh.sculpt.set_level`: switch the active
+    /// level, building every level up to the target by
+    /// the deterministic 1-to-4 split (SPEC §4).
+    SetLevel(u8),
     Undo,
     Redo,
     Export,
@@ -88,6 +160,7 @@ impl Command {
         match self {
             Command::MeshNew(_) => "mesh.new",
             Command::Sculpt(stroke) => stroke.tool.command_name(),
+            Command::SetLevel(_) => "mesh.sculpt.set_level",
             Command::Undo => "mesh.undo",
             Command::Redo => "mesh.redo",
             Command::Export => "mesh.export",
@@ -103,6 +176,9 @@ impl Command {
         let value = match self {
             Command::MeshNew(p) => serde_json::to_value(p),
             Command::Sculpt(p) => serde_json::to_value(p),
+            Command::SetLevel(level) => {
+                Ok(serde_json::json!({ "level": level }))
+            }
             Command::Undo | Command::Redo | Command::Export | Command::ViewportDescribe => {
                 return String::new();
             }
@@ -121,6 +197,18 @@ impl Command {
         }
         match name {
             "mesh.new" => Ok(Command::MeshNew(parse(payload)?)),
+            "mesh.sculpt.set_level" => {
+                let value: serde_json::Value = parse(payload)?;
+                let level = value
+                    .get("level")
+                    .and_then(serde_json::Value::as_u64)
+                    .ok_or_else(|| {
+                        "mesh.sculpt.set_level payload carries no level".to_string()
+                    })?;
+                let level = u8::try_from(level)
+                    .map_err(|_| "mesh.sculpt.set_level level out of range".to_string())?;
+                Ok(Command::SetLevel(level))
+            }
             "mesh.undo" => Ok(Command::Undo),
             "mesh.redo" => Ok(Command::Redo),
             "mesh.export" => Ok(Command::Export),
@@ -142,7 +230,10 @@ impl Command {
     }
 
     fn is_mutation(&self) -> bool {
-        matches!(self, Command::MeshNew(_) | Command::Sculpt(_))
+        matches!(
+            self,
+            Command::MeshNew(_) | Command::Sculpt(_) | Command::SetLevel(_)
+        )
     }
 }
 
@@ -173,15 +264,30 @@ pub struct OpEntry {
 /// which is deterministic, so no after-image is stored.
 #[derive(Debug, Clone)]
 enum BeforeImage {
-    /// `mesh.new` replaces the whole document: the
-    /// before-image is the previous document (or none).
-    WholeDoc(Option<MeshDoc>),
-    /// A sculpt command's touched set: old positions
-    /// (geometry brushes) and old mask values (the
-    /// Mask brush). One of the two is empty per stroke.
+    /// `mesh.new` replaces the whole level stack: the
+    /// before-image is the previous stack's level
+    /// documents and active level (or none).
+    WholeStack(Option<(Vec<MeshDoc>, usize)>),
+    /// A sculpt command's touched set at its recorded
+    /// level: old positions (geometry brushes) and old
+    /// mask values (the Mask brush). One of the two is
+    /// empty per stroke. Undo applies the before-image
+    /// to that level's buffer only — other levels'
+    /// strokes are disjoint and stay intact (SPEC §4).
     Sculpt {
+        level: u8,
         positions: Vec<(u32, [f32; 3])>,
         mask: Vec<(u32, f32)>,
+    },
+    /// `mesh.sculpt.set_level`: the previous active
+    /// level and the number of built levels before the
+    /// command. Undo restores the active level and
+    /// truncates levels the command built (they are a
+    /// deterministic function of the level below, so
+    /// redo rebuilds them byte-identically).
+    SetLevel {
+        prev_active: usize,
+        prev_built: usize,
     },
 }
 
@@ -195,13 +301,14 @@ fn delta_bytes_of(positions: usize, mask: usize) -> usize {
 }
 
 /// One delta history record: the command, its
-/// before-image, the sections it dirtied, and its
-/// delta size.
+/// before-image, and its delta size. (The dirtied
+/// sections are consumed inside `mutate` /
+/// `apply_before`, which refresh the affected level's
+/// incremental digest before returning.)
 #[derive(Debug, Clone)]
 struct HistoryEntry {
     cmd: Command,
     before: BeforeImage,
-    dirty: DirtySections,
     delta_bytes: usize,
 }
 
@@ -212,65 +319,233 @@ struct HistoryEntry {
 /// concatenates the cached fragments in sorted-key
 /// order — the document's canonical bytes exactly —
 /// so the hash equals `MeshDoc::hash` by construction.
+///
+/// Step 2 cure (measured, gate (v)): at a subdivided
+/// level the per-vertex sections are ~4x the base
+/// level's, and re-serialising a whole section per
+/// stroke cost 27.3 ms of a 28.4 ms stroke at 135k
+/// verts (probe of record in the Step 2 landing
+/// account) — the stroke mechanics were ~1 ms. The
+/// per-vertex sections (positions / uv / mask /
+/// weights) therefore cache PER-VERTEX fragments: a
+/// section fragment is `"key":[` + the per-vertex
+/// fragments joined by `,` + `]`, which is exactly
+/// what serde_json's writer emits for the section
+/// array (each element serialises identically alone
+/// and in an array; no whitespace). A refresh
+/// re-serialises only the touched vertices' fragments
+/// and re-joins; the assembled bytes — and so the
+/// digest definition and every Step 1 hash — are
+/// unchanged, pinned by the digest-equality gate
+/// (incremental == cold, whose cold path serialises
+/// whole sections through `section_fragment`).
 #[derive(Debug, Clone)]
 struct MeshDigest {
     /// Fragments in sorted-key order: faces, format,
     /// level, mask, name, positions, uv, weights.
     frag: [Vec<u8>; 8],
+    /// Per-vertex cached fragments for the mask,
+    /// positions, uv and weights sections.
+    mask_parts: Vec<Vec<u8>>,
+    pos_parts: Vec<Vec<u8>>,
+    uv_parts: Vec<Vec<u8>>,
+    weight_parts: Vec<Vec<u8>>,
+    /// SHA-256 mid-states: `prefix[i]` is the hasher
+    /// state after feeding `{` + fragments 0..=i with
+    /// their `,` separators (no trailing separator).
+    /// A refresh that dirties fragment k resumes from
+    /// `prefix[k-1]` and re-feeds only fragments k..=7
+    /// plus the closing `}` — the hashed byte stream
+    /// is the canonical bytes exactly, so the digest
+    /// definition is unchanged; only the re-fed suffix
+    /// is avoided for the unchanged prefix (Step 2
+    /// cure, gate (v): a whole-document hash per stroke
+    /// is the Phase 2 falsifier shape at subdivided
+    /// sizes).
+    prefix: Vec<sha2::Sha256>,
     hash: String,
 }
 
-const KEY_ORDER: [&str; 8] = [
-    "faces", "format", "level", "mask", "name", "positions", "uv", "weights",
-];
+/// Serialise one value exactly as serde_json's writer
+/// emits it inside a section array. (`to_string` is
+/// the measured-fast route to the same bytes —
+/// `to_writer` into a fresh Vec per vertex cost ~2x
+/// it at subdivided sizes, probe of record in the
+/// Step 2 landing account.)
+fn part_bytes<T: serde::Serialize>(value: &T) -> Vec<u8> {
+    serde_json::to_string(value)
+        .map(|s| s.into_bytes())
+        .unwrap_or_default()
+}
+
+/// Assemble a per-vertex section fragment from its
+/// cached per-vertex fragments (cold paths only —
+/// the per-stroke recompose feeds parts directly).
+fn assemble_section(key: &str, parts: &[Vec<u8>]) -> Vec<u8> {
+    let total: usize = parts.iter().map(|p| p.len() + 1).sum();
+    let mut out = Vec::with_capacity(total + key.len() + 4);
+    out.extend_from_slice(format!("\"{key}\":[").as_bytes());
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            out.push(b',');
+        }
+        out.extend_from_slice(part);
+    }
+    out.push(b']');
+    out
+}
+
+/// Feed one per-vertex section into the digest
+/// hasher from its cached per-vertex fragments:
+/// `"key":[` + the fragments joined by `,` + `]` —
+/// exactly the bytes serde_json's writer emits for
+/// the section array.
+fn feed_section(hasher: &mut sha2::Sha256, key: &str, parts: &[Vec<u8>]) {
+    use sha2::Digest;
+    hasher.update(format!("\"{key}\":[").as_bytes());
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            hasher.update(b",");
+        }
+        hasher.update(part);
+    }
+    hasher.update(b"]");
+}
 
 impl MeshDigest {
     fn build(doc: &MeshDoc) -> MeshDigest {
+        let mask_parts: Vec<Vec<u8>> = doc.mask.iter().map(part_bytes).collect();
+        let pos_parts: Vec<Vec<u8>> = doc.positions.iter().map(part_bytes).collect();
+        let uv_parts: Vec<Vec<u8>> = doc.uv.iter().map(part_bytes).collect();
+        let weight_parts: Vec<Vec<u8>> = doc.weights.iter().map(part_bytes).collect();
         let mut digest = MeshDigest {
-            frag: std::array::from_fn(|i| doc.section_fragment(KEY_ORDER[i])),
+            // Fragments 3/5 (mask / positions) are fed
+            // from their per-vertex parts at recompose
+            // time and are not materialised here.
+            // Fragments 6/7 (uv / weights) are
+            // materialised once per level build: no
+            // Step 2 command dirties them, so feeding
+            // the assembled fragment avoids 270k tiny
+            // hasher updates per stroke recompose.
+            frag: [
+                doc.section_fragment("faces"),
+                doc.section_fragment("format"),
+                doc.section_fragment("level"),
+                Vec::new(),
+                doc.section_fragment("name"),
+                Vec::new(),
+                doc.section_fragment("uv"),
+                doc.section_fragment("weights"),
+            ],
+            mask_parts,
+            pos_parts,
+            uv_parts,
+            weight_parts,
+            prefix: Vec::new(),
             hash: String::new(),
         };
-        digest.recompose();
+        digest.recompose_from(0);
         digest
     }
 
-    /// Recompute only the dirtied sections' fragments,
-    /// then recompose the document hash from the cache.
-    fn refresh(&mut self, doc: &MeshDoc, dirty: DirtySections) {
+    /// Recompute only the dirtied sections' fragments
+    /// — for per-vertex sections, only the `touched`
+    /// vertices' fragments — then recompose the
+    /// document hash from the cache.
+    fn refresh(&mut self, doc: &MeshDoc, dirty: DirtySections, touched: &[u32]) {
+        // The lowest fragment index any dirtied section
+        // feeds; recomposition resumes there.
+        let mut from = usize::MAX;
         if dirty & SECTION_HEADER != 0 {
             self.frag[1] = doc.section_fragment("format");
             self.frag[2] = doc.section_fragment("level");
             self.frag[4] = doc.section_fragment("name");
+            from = from.min(1);
         }
         if dirty & SECTION_POSITIONS != 0 {
-            self.frag[5] = doc.section_fragment("positions");
+            for &idx in touched {
+                self.pos_parts[idx as usize] = part_bytes(&doc.positions[idx as usize]);
+            }
+            from = from.min(5);
         }
         if dirty & SECTION_TOPOLOGY != 0 {
             self.frag[0] = doc.section_fragment("faces");
+            from = 0;
         }
         if dirty & SECTION_UV != 0 {
-            self.frag[6] = doc.section_fragment("uv");
+            for &idx in touched {
+                self.uv_parts[idx as usize] = part_bytes(&doc.uv[idx as usize]);
+            }
+            // No Step 2 command dirties UV; keep the
+            // materialised fragment exact for any
+            // future caller (cold path, cost irrelevant).
+            self.frag[6] = assemble_section("uv", &self.uv_parts);
+            from = from.min(6);
         }
         if dirty & SECTION_MASK != 0 {
-            self.frag[3] = doc.section_fragment("mask");
+            for &idx in touched {
+                self.mask_parts[idx as usize] = part_bytes(&doc.mask[idx as usize]);
+            }
+            from = from.min(3);
         }
         if dirty & SECTION_WEIGHTS != 0 {
-            self.frag[7] = doc.section_fragment("weights");
+            for &idx in touched {
+                self.weight_parts[idx as usize] =
+                    part_bytes(&doc.weights[idx as usize]);
+            }
+            self.frag[7] = assemble_section("weights", &self.weight_parts);
+            from = from.min(7);
         }
-        self.recompose();
+        if from == usize::MAX {
+            from = 7;
+        }
+        self.recompose_from(from);
     }
 
-    fn recompose(&mut self) {
-        let mut out = Vec::new();
-        out.push(b'{');
-        for (i, frag) in self.frag.iter().enumerate() {
-            if i > 0 {
-                out.push(b',');
-            }
-            out.extend_from_slice(frag);
+    /// Recompose the document hash, resuming the
+    /// SHA-256 stream from the cached prefix state
+    /// before fragment `from` and re-feeding only
+    /// fragments `from..=7` (recording their new prefix
+    /// states) plus the closing `}`. The hashed byte
+    /// stream is the canonical bytes exactly (`{` frag
+    /// `,` frag ... `}`) — the same stream
+    /// `MeshDoc::hash` hashes — so the digest equals
+    /// the cold definition by construction.
+    fn recompose_from(&mut self, from: usize) {
+        use sha2::Digest;
+        let mut hasher = if from == 0 {
+            let mut h = sha2::Sha256::new();
+            h.update(b"{");
+            h
+        } else {
+            self.prefix[from - 1].clone()
+        };
+        if self.prefix.len() < 8 {
+            self.prefix = vec![sha2::Sha256::new(); 8];
         }
-        out.push(b'}');
-        self.hash = sha256_hex(&out);
+        for i in from..8 {
+            if i > 0 {
+                hasher.update(b",");
+            }
+            // Per-vertex sections are fed from their
+            // cached parts: `"key":[` + parts joined by
+            // `,` + `]` — the exact bytes of the section
+            // fragment, without materialising a
+            // section-sized copy per command.
+            match i {
+                3 => feed_section(&mut hasher, "mask", &self.mask_parts),
+                5 => feed_section(&mut hasher, "positions", &self.pos_parts),
+                _ => hasher.update(&self.frag[i]),
+            }
+            self.prefix[i] = hasher.clone();
+        }
+        hasher.update(b"}");
+        let digest = hasher.finalize();
+        let mut out = String::with_capacity(64);
+        for byte in digest {
+            out.push_str(&format!("{byte:02x}"));
+        }
+        self.hash = out;
     }
 }
 
@@ -284,7 +559,7 @@ impl MeshDigest {
 struct GridIndex {
     cell_size: f32,
     cell_of: Vec<(i32, i32, i32)>,
-    cells: HashMap<(i32, i32, i32), Vec<u32>>,
+    cells: FxMap<(i32, i32, i32), Vec<u32>>,
 }
 
 impl GridIndex {
@@ -302,7 +577,7 @@ impl GridIndex {
         let mut grid = GridIndex {
             cell_size,
             cell_of: Vec::with_capacity(doc.positions.len()),
-            cells: HashMap::new(),
+            cells: FxMap::default(),
         };
         for (i, p) in doc.positions.iter().enumerate() {
             let cell = grid.cell(*p);
@@ -329,15 +604,26 @@ impl GridIndex {
             return;
         }
         if let Some(vec) = self.cells.get_mut(&old_cell) {
-            vec.retain(|&v| v != index);
+            // Cell-internal order is irrelevant (the
+            // gather epoch-marks and sorts), so
+            // swap_remove is exact here.
+            if let Some(pos) = vec.iter().position(|&v| v == index) {
+                vec.swap_remove(pos);
+            }
         }
         self.cells.entry(new_cell).or_default().push(index);
         self.cell_of[index as usize] = new_cell;
     }
 
-    /// All vertices in cells overlapping the sphere,
-    /// sorted into index order, deduplicated.
-    fn query(&self, centre: [f32; 3], radius: f32) -> Vec<u32> {
+    /// Extend `out` with all vertices in cells
+    /// overlapping the sphere, in cell order,
+    /// WITHOUT sorting or deduplication (the caller
+    /// epoch-marks them into the unique candidate
+    /// set — Step 2 cure, gate (v): sorting the raw
+    /// per-sample lists, which carry every vertex
+    /// once per sample that overlaps it, cost more
+    /// than the brush itself at subdivided sizes).
+    fn query_unsorted(&self, centre: [f32; 3], radius: f32, out: &mut Vec<u32>) {
         let lo = self.cell([
             centre[0] - radius,
             centre[1] - radius,
@@ -348,7 +634,6 @@ impl GridIndex {
             centre[1] + radius,
             centre[2] + radius,
         ]);
-        let mut out: Vec<u32> = Vec::new();
         for x in lo.0..=hi.0 {
             for y in lo.1..=hi.1 {
                 for z in lo.2..=hi.2 {
@@ -358,99 +643,102 @@ impl GridIndex {
                 }
             }
         }
-        out.sort_unstable();
-        out.dedup();
-        out
     }
+
 }
 
-/// The one mesh stack. All faces drive a `MeshStack`;
-/// none mutates a document directly.
-#[derive(Debug, Default)]
-pub struct MeshStack {
-    doc: Option<MeshDoc>,
-    digest: Option<MeshDigest>,
-    grid: Option<GridIndex>,
+/// One built multiresolution level: its vertex buffer
+/// (a `MeshDoc` whose `level` field is its level
+/// index) plus that level's own caches — incremental
+/// digest, spatial grid, and derived state. Levels are
+/// disjoint buffers (SPEC §4): a stroke at level L
+/// reads and writes only level L's state, so it cannot
+/// rewrite another level's buffer, and its undo record
+/// names its level.
+#[derive(Debug, Clone)]
+struct LevelState {
+    doc: MeshDoc,
+    digest: MeshDigest,
+    grid: GridIndex,
     /// Cached derived state. Topology is fixed under
     /// sculpt commands, so neighbours and face adjacency
-    /// are built once per document; normals are
-    /// refreshed incrementally after a stroke for
-    /// exactly the vertices whose adjacent faces the
-    /// stroke's touched set can have changed — the
-    /// refreshed values are the cold computation's,
-    /// byte for byte (`MeshDoc::normal_for`).
-    neighbours: Option<Vec<Vec<u32>>>,
-    vertex_faces: Option<Vec<Vec<u32>>>,
-    normals: Option<Vec<[f32; 3]>>,
-    undo: Vec<HistoryEntry>,
-    redo: Vec<HistoryEntry>,
-    op_log: Vec<OpEntry>,
-    last_delta_bytes: usize,
+    /// are built once per level; normals are refreshed
+    /// incrementally after a stroke for exactly the
+    /// vertices whose adjacent faces the stroke's
+    /// touched set can have changed — the refreshed
+    /// values are the cold computation's, byte for
+    /// byte (`MeshDoc::normal_for`).
+    neighbours: Vec<Vec<u32>>,
+    vertex_faces: Vec<Vec<u32>>,
+    normals: Vec<[f32; 3]>,
+    /// Candidate-gathering scratch: `cand_mark[v]` is
+    /// the epoch of the last stroke whose candidate
+    /// set included `v` (see `gather_candidates`).
+    cand_mark: Vec<u32>,
+    cand_epoch: u32,
 }
 
-impl MeshStack {
-    pub fn new() -> Self {
-        MeshStack::default()
-    }
-
-    pub fn capabilities(&self) -> [&'static str; 12] {
-        CAPABILITIES
-    }
-
-    pub fn document(&self) -> Option<&MeshDoc> {
-        self.doc.as_ref()
-    }
-
-    /// The current document hash from the incremental
-    /// digest (empty when no document exists). Equal to
-    /// `document().hash()` at every point; the digest-
-    /// equality gate pins that.
-    pub fn doc_hash(&self) -> String {
-        self.digest
-            .as_ref()
-            .map(|d| d.hash.clone())
-            .unwrap_or_default()
-    }
-
-    /// The serialised size of the most recent command's
-    /// delta record (0 before any mutation).
-    pub fn last_delta_bytes(&self) -> usize {
-        self.last_delta_bytes
-    }
-
-    /// The exported artefact bytes (canonical document
-    /// JSON), or a refusal when no document exists.
-    pub fn artefact_bytes(&self) -> Result<Vec<u8>, MeshRefusal> {
-        match &self.doc {
-            Some(doc) => Ok(doc.canonical_bytes()),
-            None => Err(no_doc()),
+impl LevelState {
+    fn build(doc: MeshDoc) -> LevelState {
+        let digest = MeshDigest::build(&doc);
+        let grid = GridIndex::build(&doc);
+        let (neighbours, vertex_faces) = doc.adjacency();
+        let normals = doc.vertex_normals();
+        let cand_mark = vec![0; doc.positions.len()];
+        LevelState {
+            doc,
+            digest,
+            grid,
+            neighbours,
+            vertex_faces,
+            normals,
+            cand_mark,
+            cand_epoch: 0,
         }
     }
 
-    fn require_doc(&self) -> Result<&MeshDoc, MeshRefusal> {
-        self.doc.as_ref().ok_or_else(no_doc)
-    }
-
-    /// (Re)build the derived-state caches from the
-    /// current document (mesh.new and whole-document
-    /// undo are the only routes that replace a
-    /// document; sculpt commands refresh incrementally).
-    fn rebuild_caches(&mut self) {
-        match &self.doc {
-            Some(doc) => {
-                let (neighbours, vertex_faces) = doc.adjacency();
-                self.neighbours = Some(neighbours);
-                self.vertex_faces = Some(vertex_faces);
-                self.normals = Some(doc.vertex_normals());
-                self.grid = Some(GridIndex::build(doc));
+    /// The unique candidate set for one stroke: the
+    /// union over its samples' spheres (Grab: the
+    /// anchor's sphere only; MirrorX adds the mirrored
+    /// spheres), gathered by epoch-marking so each
+    /// vertex is collected once, then sorted into
+    /// index order — the §3.3 discipline (no hash-map
+    /// iteration influences the set or its order).
+    fn gather_candidates(&mut self, stroke: &Stroke) -> Vec<u32> {
+        self.cand_epoch += 1;
+        if self.cand_epoch == u32::MAX {
+            self.cand_mark.iter_mut().for_each(|m| *m = 0);
+            self.cand_epoch = 1;
+        }
+        let epoch = self.cand_epoch;
+        let LevelState {
+            grid, cand_mark, ..
+        } = self;
+        let mut raw: Vec<u32> = Vec::new();
+        let mut out: Vec<u32> = Vec::new();
+        let sample_indices: Vec<usize> = if stroke.tool == Tool::Grab {
+            vec![0]
+        } else {
+            (0..stroke.samples.len()).collect()
+        };
+        for &i in &sample_indices {
+            let (radius, _) = stroke.effective(i);
+            let centre = stroke.samples[i].pos;
+            raw.clear();
+            grid.query_unsorted(centre, radius, &mut raw);
+            if stroke.symmetry == Symmetry::MirrorX {
+                let mirrored = [-centre[0], centre[1], centre[2]];
+                grid.query_unsorted(mirrored, radius, &mut raw);
             }
-            None => {
-                self.neighbours = None;
-                self.vertex_faces = None;
-                self.normals = None;
-                self.grid = None;
+            for &v in &raw {
+                if cand_mark[v as usize] != epoch {
+                    cand_mark[v as usize] = epoch;
+                    out.push(v);
+                }
             }
         }
+        out.sort_unstable();
+        out
     }
 
     /// Refresh cached normals after positions changed
@@ -459,32 +747,180 @@ impl MeshStack {
     /// touched or a topological neighbour of a touched
     /// vertex.
     fn refresh_normals(&mut self, touched: &[u32]) {
-        let (Some(doc), Some(neighbours), Some(vertex_faces), Some(normals)) = (
-            &self.doc,
-            &self.neighbours,
-            &self.vertex_faces,
-            &mut self.normals,
-        ) else {
-            return;
-        };
         let mut affected: Vec<u32> = Vec::new();
         for &v in touched {
             affected.push(v);
-            affected.extend_from_slice(&neighbours[v as usize]);
+            affected.extend_from_slice(&self.neighbours[v as usize]);
         }
         affected.sort_unstable();
         affected.dedup();
+        // Step 2 cure (measured, gate (v)): at a
+        // subdivided level a stroke's affected set
+        // (touched + neighbours) can cover most of the
+        // level, and per-vertex `normal_for` calls cost
+        // far more than the cold whole-level computation
+        // (which is one tight face-order pass). The two
+        // computations are byte-identical per vertex
+        // (same contributions in the same face order —
+        // the Step 1 equivalence), so past half the
+        // level the cold pass is used. The choice is a
+        // pure function of the affected count, so the
+        // result is deterministic either way.
+        if affected.len() * 2 > self.normals.len() {
+            self.normals = self.doc.vertex_normals();
+            return;
+        }
         for v in affected {
-            normals[v as usize] = doc.normal_for(vertex_faces, v as usize);
+            self.normals[v as usize] = self.doc.normal_for(&self.vertex_faces, v as usize);
         }
     }
 
-    fn refresh_digest(&mut self, dirty: DirtySections) {
-        match (&self.doc, &mut self.digest) {
-            (Some(doc), Some(digest)) => digest.refresh(doc, dirty),
-            (Some(doc), None) => self.digest = Some(MeshDigest::build(doc)),
-            (None, _) => self.digest = None,
+    fn refresh_digest(&mut self, dirty: DirtySections, touched: &[u32]) {
+        self.digest.refresh(&self.doc, dirty, touched);
+    }
+}
+
+/// The one mesh stack. All faces drive a `MeshStack`;
+/// none mutates a document directly. Step 2: the stack
+/// carries the multiresolution level stack — level 0
+/// is the base mesh `mesh.new` installs; higher levels
+/// are built by `mesh.sculpt.set_level` through the
+/// deterministic 1-to-4 split (`MeshDoc::subdivided`).
+/// Exactly one level is active; strokes apply at the
+/// active level to that level's buffer only.
+#[derive(Debug, Default)]
+pub struct MeshStack {
+    levels: Vec<LevelState>,
+    active: usize,
+    undo: Vec<HistoryEntry>,
+    redo: Vec<HistoryEntry>,
+    op_log: Vec<OpEntry>,
+    last_delta_bytes: usize,
+}
+
+/// The combined identity of a multi-level stack
+/// (Step 2 extension of the per-section digest,
+/// SPEC §2.2.3): with one built level it IS that
+/// level's document hash — the Step 1 definition,
+/// unchanged. With more levels it is SHA-256 over
+/// `active=<n>` and each level's document hash in
+/// level order, so the identity names every level's
+/// buffer and the active level. The incremental path
+/// recomposes this from the per-level cached digests;
+/// the cold path recomputes every level's hash from
+/// its canonical bytes; the digest-equality gate pins
+/// incremental == cold after every command.
+fn combined_hash(active: usize, level_hashes: &[String]) -> String {
+    if level_hashes.len() == 1 {
+        return level_hashes[0].clone();
+    }
+    let mut text = format!("active={active}");
+    for (i, h) in level_hashes.iter().enumerate() {
+        text.push_str(&format!(";level{i}={h}"));
+    }
+    sha256_hex(text.as_bytes())
+}
+
+impl MeshStack {
+    pub fn new() -> Self {
+        MeshStack::default()
+    }
+
+    pub fn capabilities(&self) -> [&'static str; 13] {
+        CAPABILITIES
+    }
+
+    /// The active level's document.
+    pub fn document(&self) -> Option<&MeshDoc> {
+        self.levels.get(self.active).map(|l| &l.doc)
+    }
+
+    /// The document at `level`, if that level is built.
+    pub fn level_document(&self, level: u8) -> Option<&MeshDoc> {
+        self.levels.get(level as usize).map(|l| &l.doc)
+    }
+
+    /// The number of built levels (0 before `mesh.new`).
+    pub fn level_count(&self) -> usize {
+        self.levels.len()
+    }
+
+    /// The active level index.
+    pub fn active_level(&self) -> u8 {
+        self.active as u8
+    }
+
+    /// One built level's document hash from its cached
+    /// incremental digest (empty if unbuilt).
+    pub fn level_hash(&self, level: u8) -> String {
+        self.levels
+            .get(level as usize)
+            .map(|l| l.digest.hash.clone())
+            .unwrap_or_default()
+    }
+
+    /// The stack's document hash, recomposed from the
+    /// per-level incremental digests (empty when no
+    /// document exists). Equal to `cold_doc_hash()` at
+    /// every point; the digest-equality gate pins that
+    /// after every command, including `set_level` and
+    /// cross-level sequences.
+    pub fn doc_hash(&self) -> String {
+        if self.levels.is_empty() {
+            return String::new();
         }
+        let hashes: Vec<String> = self.levels.iter().map(|l| l.digest.hash.clone()).collect();
+        combined_hash(self.active, &hashes)
+    }
+
+    /// The cold document hash: every level's hash
+    /// recomputed from its canonical bytes, recomposed
+    /// by the same rule as `doc_hash`.
+    pub fn cold_doc_hash(&self) -> String {
+        if self.levels.is_empty() {
+            return String::new();
+        }
+        let hashes: Vec<String> = self.levels.iter().map(|l| l.doc.hash()).collect();
+        combined_hash(self.active, &hashes)
+    }
+
+    /// The serialised size of the most recent command's
+    /// delta record (0 before any mutation).
+    pub fn last_delta_bytes(&self) -> usize {
+        self.last_delta_bytes
+    }
+
+    /// The exported artefact bytes. With one built
+    /// level these are exactly the Step 1 canonical
+    /// document bytes. With more levels they are the
+    /// canonical JSON object `{"active_level":<n>,
+    /// "levels":[<each level's canonical document>]}` —
+    /// the whole multiresolution document, level order
+    /// fixed, so replay byte-identity compares every
+    /// level's buffer.
+    pub fn artefact_bytes(&self) -> Result<Vec<u8>, MeshRefusal> {
+        if self.levels.is_empty() {
+            return Err(no_doc());
+        }
+        if self.levels.len() == 1 {
+            return Ok(self.levels[0].doc.canonical_bytes());
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(b"{\"active_level\":");
+        out.extend_from_slice(self.active.to_string().as_bytes());
+        out.extend_from_slice(b",\"levels\":[");
+        for (i, level) in self.levels.iter().enumerate() {
+            if i > 0 {
+                out.push(b',');
+            }
+            out.extend_from_slice(&level.doc.canonical_bytes());
+        }
+        out.extend_from_slice(b"]}");
+        Ok(out)
+    }
+
+    fn require_doc(&self) -> Result<&MeshDoc, MeshRefusal> {
+        self.document().ok_or_else(no_doc)
     }
 
     /// Execute one named command through the stack.
@@ -514,23 +950,16 @@ impl MeshStack {
                 })?;
                 self.last_delta_bytes = entry.delta_bytes;
                 self.apply_before(&entry.before);
-                let dirty = entry.dirty;
                 self.redo.push(entry);
-                self.refresh_digest(dirty);
                 Ok(self.doc_outcome(cmd))
             }
             Command::Redo => {
                 let entry = self.redo.pop().ok_or_else(|| {
                     MeshRefusal::new("NothingToRedo", "the redo history is empty".to_string())
                 })?;
-                let (before, dirty, delta_bytes) = self.mutate(&entry.cmd)?;
+                let (before, delta_bytes) = self.mutate(&entry.cmd)?;
                 self.last_delta_bytes = delta_bytes;
-                self.undo.push(HistoryEntry {
-                    before,
-                    dirty,
-                    ..entry
-                });
-                self.refresh_digest(dirty);
+                self.undo.push(HistoryEntry { before, ..entry });
                 Ok(self.doc_outcome(cmd))
             }
             Command::Export => {
@@ -554,63 +983,98 @@ impl MeshStack {
             }
             _ => {
                 debug_assert!(cmd.is_mutation());
-                let (before, dirty, delta_bytes) = self.mutate(cmd)?;
+                let (before, delta_bytes) = self.mutate(cmd)?;
                 self.last_delta_bytes = delta_bytes;
                 self.push_history(HistoryEntry {
                     cmd: cmd.clone(),
                     before,
-                    dirty,
                     delta_bytes,
                 });
-                self.refresh_digest(dirty);
                 Ok(self.doc_outcome(cmd))
             }
         }
     }
 
     /// Apply one mutation command in place, returning
-    /// its delta before-image, dirtied sections, and
-    /// delta size. Every refusal check runs before any
-    /// field is touched, so a refused command leaves
-    /// the document byte-identical.
-    fn mutate(
-        &mut self,
-        cmd: &Command,
-    ) -> Result<(BeforeImage, DirtySections, usize), MeshRefusal> {
+    /// its delta before-image and delta size. The
+    /// affected level's incremental digest is refreshed
+    /// before returning. Every refusal check runs
+    /// before any field is touched, so a refused
+    /// command leaves every level byte-identical.
+    fn mutate(&mut self, cmd: &Command) -> Result<(BeforeImage, usize), MeshRefusal> {
         match cmd {
             Command::MeshNew(new_doc) => {
+                if new_doc.level != 0 {
+                    return Err(MeshRefusal::new(
+                        "LevelMismatch",
+                        format!(
+                            "mesh.new installs the base mesh at level 0; the document is at level {}",
+                            new_doc.level
+                        ),
+                    ));
+                }
                 new_doc.validate()?;
-                let before = BeforeImage::WholeDoc(self.doc.take());
-                self.doc = Some(new_doc.clone());
-                self.rebuild_caches();
+                let before = BeforeImage::WholeStack(if self.levels.is_empty() {
+                    None
+                } else {
+                    Some((
+                        self.levels.iter().map(|l| l.doc.clone()).collect(),
+                        self.active,
+                    ))
+                });
                 let delta = new_doc.canonical_bytes().len();
-                Ok((before, SECTION_ALL, delta))
+                self.levels = vec![LevelState::build(new_doc.clone())];
+                self.active = 0;
+                Ok((before, delta))
+            }
+            Command::SetLevel(target) => {
+                self.require_doc()?;
+                if *target > MAX_LEVEL {
+                    return Err(MeshRefusal::new(
+                        "LevelOutOfBounds",
+                        format!(
+                            "level {target} exceeds the multiresolution bound of {MAX_LEVEL}"
+                        ),
+                    ));
+                }
+                let before = BeforeImage::SetLevel {
+                    prev_active: self.active,
+                    prev_built: self.levels.len(),
+                };
+                // Build every missing level up to the
+                // target, in order, each a pure function
+                // of the level below. Building is the
+                // command's own work: its cost is
+                // O(new level size), and its delta
+                // record is the two counters above —
+                // the built levels are reproducible by
+                // re-execution, so no buffer is stored.
+                while self.levels.len() <= *target as usize {
+                    let next = self
+                        .levels
+                        .last()
+                        .expect("base level exists")
+                        .doc
+                        .subdivided()?;
+                    self.levels.push(LevelState::build(next));
+                }
+                self.active = *target as usize;
+                Ok((before, 16))
             }
             Command::Sculpt(stroke) => {
-                let doc = self.require_doc()?;
-                stroke.validate(doc.level)?;
-                let grid = self.grid.as_ref().expect("grid built with the document");
-                // Locate the touched-set candidates
-                // through the grid: every sample's sphere
-                // (Grab: the anchor's sphere only — its
-                // touched set is bound to the anchor).
-                let mut candidates: Vec<u32> = Vec::new();
-                let sample_indices: Vec<usize> = if stroke.tool == Tool::Grab {
-                    vec![0]
-                } else {
-                    (0..stroke.samples.len()).collect()
-                };
-                for &i in &sample_indices {
-                    let (radius, _) = stroke.effective(i);
-                    let centre = stroke.samples[i].pos;
-                    candidates.extend(grid.query(centre, radius));
-                    if stroke.symmetry == Symmetry::MirrorX {
-                        let mirrored = [-centre[0], centre[1], centre[2]];
-                        candidates.extend(grid.query(mirrored, radius));
-                    }
+                let active = self.active;
+                let max_built = self.levels.len().saturating_sub(1) as u8;
+                {
+                    let doc = self.require_doc()?;
+                    stroke.validate(doc.level, max_built)?;
                 }
-                candidates.sort_unstable();
-                candidates.dedup();
+                // Locate the touched-set candidates
+                // through the active level's grid
+                // (epoch-marked gathering, sorted into
+                // index order by the gather).
+                let candidates = self.levels[active].gather_candidates(stroke);
+                let level = &self.levels[active];
+                let doc = &level.doc;
                 if candidates.len() > MAX_TOUCHED {
                     return Err(MeshRefusal::new(
                         "TouchedSetTooLarge",
@@ -624,10 +1088,11 @@ impl MeshStack {
                     doc,
                     stroke,
                     &candidates,
-                    self.normals.as_deref().unwrap_or(&[]),
-                    self.neighbours.as_deref().unwrap_or(&[]),
+                    &level.normals,
+                    &level.neighbours,
                 );
                 let before = BeforeImage::Sculpt {
+                    level: stroke.level,
                     positions: effect
                         .positions
                         .iter()
@@ -645,24 +1110,24 @@ impl MeshStack {
                 } else {
                     SECTION_POSITIONS
                 };
-                let doc = self.doc.as_mut().expect("document checked above");
+                let level = &mut self.levels[active];
                 for &(idx, new_mask) in &effect.mask {
-                    doc.mask[idx as usize] = new_mask;
+                    level.doc.mask[idx as usize] = new_mask;
                 }
-                let mut grid_updates: Vec<(u32, [f32; 3])> = Vec::new();
+                let mut touched: Vec<u32> = Vec::new();
                 for &(idx, new_pos) in &effect.positions {
-                    doc.positions[idx as usize] = new_pos;
-                    grid_updates.push((idx, new_pos));
+                    level.doc.positions[idx as usize] = new_pos;
+                    level.grid.update(idx, new_pos);
+                    touched.push(idx);
                 }
-                if let Some(grid) = &mut self.grid {
-                    for (idx, new_pos) in &grid_updates {
-                        grid.update(*idx, *new_pos);
-                    }
-                }
-                let touched: Vec<u32> =
-                    grid_updates.iter().map(|&(idx, _)| idx).collect();
-                self.refresh_normals(&touched);
-                Ok((before, dirty, delta))
+                level.refresh_normals(&touched);
+                let digest_touched: Vec<u32> = if stroke.tool == Tool::Mask {
+                    effect.mask.iter().map(|&(idx, _)| idx).collect()
+                } else {
+                    touched.clone()
+                };
+                level.refresh_digest(dirty, &digest_touched);
+                Ok((before, delta))
             }
             _ => Err(MeshRefusal::new(
                 "NotAMutation",
@@ -671,34 +1136,57 @@ impl MeshStack {
         }
     }
 
-    /// Apply a delta record's before-image (undo).
+    /// Apply a delta record's before-image (undo). A
+    /// sculpt record applies to its own level's buffer
+    /// only, whatever the active level is — strokes at
+    /// other levels are disjoint and stay intact.
     fn apply_before(&mut self, before: &BeforeImage) {
         match before {
-            BeforeImage::WholeDoc(previous) => {
-                self.doc = previous.clone();
-                self.rebuild_caches();
+            BeforeImage::WholeStack(previous) => {
+                match previous {
+                    Some((docs, active)) => {
+                        self.levels =
+                            docs.iter().cloned().map(LevelState::build).collect();
+                        self.active = *active;
+                    }
+                    None => {
+                        self.levels = Vec::new();
+                        self.active = 0;
+                    }
+                }
             }
-            BeforeImage::Sculpt { positions, mask } => {
+            BeforeImage::SetLevel {
+                prev_active,
+                prev_built,
+            } => {
+                self.levels.truncate(*prev_built);
+                self.active = *prev_active;
+            }
+            BeforeImage::Sculpt {
+                level,
+                positions,
+                mask,
+            } => {
+                let Some(state) = self.levels.get_mut(*level as usize) else {
+                    return;
+                };
+                for &(idx, old) in mask {
+                    state.doc.mask[idx as usize] = old;
+                }
                 let mut touched: Vec<u32> = Vec::new();
-                if let Some(doc) = &mut self.doc {
-                    for &(idx, old) in mask {
-                        doc.mask[idx as usize] = old;
-                    }
-                    let mut updates: Vec<(u32, [f32; 3])> = Vec::new();
-                    for &(idx, old) in positions {
-                        doc.positions[idx as usize] = old;
-                        updates.push((idx, old));
-                    }
-                    if let Some(grid) = &mut self.grid {
-                        for (idx, pos) in &updates {
-                            grid.update(*idx, *pos);
-                        }
-                    }
-                    touched = updates.iter().map(|&(idx, _)| idx).collect();
+                for &(idx, old) in positions {
+                    state.doc.positions[idx as usize] = old;
+                    state.grid.update(idx, old);
+                    touched.push(idx);
                 }
-                if !touched.is_empty() {
-                    self.refresh_normals(&touched);
-                }
+                state.refresh_normals(&touched);
+                let (dirty, digest_touched): (DirtySections, Vec<u32>) =
+                    if positions.is_empty() {
+                        (SECTION_MASK, mask.iter().map(|&(idx, _)| idx).collect())
+                    } else {
+                        (SECTION_POSITIONS, touched.clone())
+                    };
+                state.refresh_digest(dirty, &digest_touched);
             }
         }
     }
@@ -739,6 +1227,7 @@ impl MeshStack {
             doc_name: doc.name.clone(),
             doc_hash: self.doc_hash(),
             level: doc.level,
+            built_levels: self.levels.len(),
             vertex_count: doc.positions.len(),
             face_count: doc.faces.len(),
             quad_count: doc.faces.iter().filter(|f| f.len() == 4).count(),
@@ -840,6 +1329,8 @@ pub struct ViewportModel {
     pub doc_name: String,
     pub doc_hash: String,
     pub level: u8,
+    /// The number of built multiresolution levels.
+    pub built_levels: usize,
     pub vertex_count: usize,
     pub face_count: usize,
     pub quad_count: usize,

@@ -367,6 +367,210 @@ impl MeshDoc {
     }
 }
 
+/// Skin weights averaged over `parents` (Step 2
+/// attribute propagation): bones are collected in
+/// first-appearance order across the parent lists (in
+/// parent order), each bone's averaged weight is the
+/// sum of its weights over the parents (a parent not
+/// carrying the bone contributes 0) divided by the
+/// parent count. Bones whose averaged weight is 0 are
+/// dropped, except that a vertex whose parents carry
+/// any weight entry never ends up with an empty list:
+/// the first parent's first bone is retained at 0.0.
+/// No vertex is ever orphaned by subdivision.
+fn averaged_weights(parents: &[&Vec<SkinWeight>]) -> Vec<SkinWeight> {
+    let mut bones: Vec<u32> = Vec::new();
+    let mut sums: Vec<f32> = Vec::new();
+    for list in parents {
+        for w in list.iter() {
+            match bones.iter().position(|&b| b == w.bone) {
+                Some(i) => sums[i] += w.weight,
+                None => {
+                    bones.push(w.bone);
+                    sums.push(w.weight);
+                }
+            }
+        }
+    }
+    let inv = 1.0 / parents.len() as f32;
+    let mut out: Vec<SkinWeight> = bones
+        .iter()
+        .zip(sums.iter())
+        .filter(|pair| *pair.1 > 0.0)
+        .map(|(bone, s)| SkinWeight {
+            bone: *bone,
+            weight: s * inv,
+        })
+        .collect();
+    if out.is_empty() {
+        if let Some(first) = parents.iter().find_map(|l| l.first()) {
+            out.push(SkinWeight {
+                bone: first.bone,
+                weight: 0.0,
+            });
+        }
+    }
+    out
+}
+
+fn mean3(values: &[[f32; 3]]) -> [f32; 3] {
+    let mut acc = [0.0f32; 3];
+    for v in values {
+        acc[0] += v[0];
+        acc[1] += v[1];
+        acc[2] += v[2];
+    }
+    let inv = 1.0 / values.len() as f32;
+    [acc[0] * inv, acc[1] * inv, acc[2] * inv]
+}
+
+fn mean2(values: &[[f32; 2]]) -> [f32; 2] {
+    let mut acc = [0.0f32; 2];
+    for v in values {
+        acc[0] += v[0];
+        acc[1] += v[1];
+    }
+    let inv = 1.0 / values.len() as f32;
+    [acc[0] * inv, acc[1] * inv]
+}
+
+impl MeshDoc {
+    /// The deterministic 1-to-4 subdivision that builds
+    /// the next multiresolution level (SPEC §4, Step 2).
+    /// The split rule is a pure function of this (lower)
+    /// level, stated here as this tree's rule of record:
+    ///
+    /// - Original vertices keep their index and their
+    ///   exact lower-level position/UV/mask/weights
+    ///   (linear split).
+    /// - Edge midpoints are appended next, in
+    ///   edge-discovery order: faces are scanned in
+    ///   index order, each face's edges in recorded
+    ///   order (quad a-b, b-c, c-d, d-a; triangle a-b,
+    ///   b-c, c-a); the first encounter of an undirected
+    ///   edge assigns its midpoint index. A midpoint's
+    ///   position/UV/mask is the component-wise mean of
+    ///   its two endpoints; its skin weights are the
+    ///   per-bone mean of the endpoints' weights
+    ///   (`averaged_weights`).
+    /// - Face centres are appended last, in face-index
+    ///   order; a centre's attributes are the
+    ///   component-wise / per-bone means of the face's
+    ///   corners.
+    /// - Child faces are emitted in parent face-index
+    ///   order. A quad (a,b,c,d) with edge midpoints
+    ///   ab,bc,cd,da and centre m becomes the four quads
+    ///   (a,ab,m,da), (ab,b,bc,m), (m,bc,c,cd),
+    ///   (da,m,cd,d). A triangle (a,b,c) with midpoints
+    ///   ab,bc,ca becomes the four triangles (a,ab,ca),
+    ///   (ab,b,bc), (ca,bc,c), (ab,bc,ca).
+    ///
+    /// Every new vertex's UV/mask/weights are defined by
+    /// construction from its parents, so the upper level
+    /// has zero attribute orphans. Ordering uses a
+    /// `BTreeMap` keyed by the undirected edge — index
+    /// assignment never depends on hash iteration
+    /// (SPEC §3.3).
+    pub fn subdivided(&self) -> Result<MeshDoc, MeshRefusal> {
+        let n = self.positions.len();
+        // Edge midpoints in discovery order.
+        let mut edge_mid: std::collections::BTreeMap<(u32, u32), u32> =
+            std::collections::BTreeMap::new();
+        let mut mid_endpoints: Vec<(u32, u32)> = Vec::new();
+        for face in &self.faces {
+            for k in 0..face.len() {
+                let a = face[k];
+                let b = face[(k + 1) % face.len()];
+                let key = if a < b { (a, b) } else { (b, a) };
+                if let std::collections::btree_map::Entry::Vacant(slot) =
+                    edge_mid.entry(key)
+                {
+                    let idx = (n + mid_endpoints.len()) as u32;
+                    slot.insert(idx);
+                    mid_endpoints.push((a, b));
+                }
+            }
+        }
+        let mid_count = mid_endpoints.len();
+        let centre_base = n + mid_count;
+        let total = centre_base + self.faces.len();
+        if total > MAX_VERTICES {
+            return Err(MeshRefusal::new(
+                "SubdivisionTooLarge",
+                format!(
+                    "subdividing {n} vertices would produce {total}, exceeding the bound of {MAX_VERTICES}"
+                ),
+            ));
+        }
+        let mut positions: Vec<[f32; 3]> = self.positions.clone();
+        let mut uv: Vec<[f32; 2]> = self.uv.clone();
+        let mut mask: Vec<f32> = self.mask.clone();
+        let mut weights: Vec<Vec<SkinWeight>> = self.weights.clone();
+        for &(a, b) in &mid_endpoints {
+            let (a, b) = (a as usize, b as usize);
+            positions.push(mean3(&[self.positions[a], self.positions[b]]));
+            uv.push(mean2(&[self.uv[a], self.uv[b]]));
+            mask.push((self.mask[a] + self.mask[b]) * 0.5);
+            weights.push(averaged_weights(&[&self.weights[a], &self.weights[b]]));
+        }
+        for face in &self.faces {
+            let corners: Vec<usize> = face.iter().map(|&i| i as usize).collect();
+            positions.push(mean3(
+                &corners
+                    .iter()
+                    .map(|&i| self.positions[i])
+                    .collect::<Vec<_>>(),
+            ));
+            uv.push(mean2(
+                &corners.iter().map(|&i| self.uv[i]).collect::<Vec<_>>(),
+            ));
+            let msum: f32 = corners.iter().map(|&i| self.mask[i]).sum();
+            mask.push(msum / corners.len() as f32);
+            weights.push(averaged_weights(
+                &corners
+                    .iter()
+                    .map(|&i| &self.weights[i])
+                    .collect::<Vec<_>>(),
+            ));
+        }
+        let mid = |a: u32, b: u32| -> u32 {
+            let key = if a < b { (a, b) } else { (b, a) };
+            edge_mid[&key]
+        };
+        let mut faces: Vec<Vec<u32>> = Vec::with_capacity(self.faces.len() * 4);
+        for (fi, face) in self.faces.iter().enumerate() {
+            let m = (centre_base + fi) as u32;
+            if face.len() == 4 {
+                let (a, b, c, d) = (face[0], face[1], face[2], face[3]);
+                let (ab, bc, cd, da) = (mid(a, b), mid(b, c), mid(c, d), mid(d, a));
+                faces.push(vec![a, ab, m, da]);
+                faces.push(vec![ab, b, bc, m]);
+                faces.push(vec![m, bc, c, cd]);
+                faces.push(vec![da, m, cd, d]);
+            } else {
+                let (a, b, c) = (face[0], face[1], face[2]);
+                let (ab, bc, ca) = (mid(a, b), mid(b, c), mid(c, a));
+                faces.push(vec![a, ab, ca]);
+                faces.push(vec![ab, b, bc]);
+                faces.push(vec![ca, bc, c]);
+                faces.push(vec![ab, bc, ca]);
+            }
+        }
+        let doc = MeshDoc {
+            format: self.format.clone(),
+            name: self.name.clone(),
+            level: self.level + 1,
+            positions,
+            faces,
+            uv,
+            mask,
+            weights,
+        };
+        doc.validate()?;
+        Ok(doc)
+    }
+}
+
 pub(crate) fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [
         a[1] * b[2] - a[2] * b[1],

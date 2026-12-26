@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "torogao Phase 3 Step 1: the mesh command core on the Phase 2 command stack (SPEC hatch engine-programme-phase3-20261225/SPEC.md §2/§3, §9 step 1) — mesh document/section, the stroke data model, delta undo records, per-section incremental digest under torogao's definition-preserving identity rule, and the seven sculpt brushes at one level as pure functions of (mesh state, stroke data), carried on headless/CLI, TUI, GUI (viewport-model) and MCP faces over the one stack. Multiresolution levels, retopo, UV and the rasterised viewport are Steps 2-4 and are NOT in this crate."
+description = "torogao Phase 3 Steps 1-2: the mesh command core and the multiresolution stack on the Phase 2 command stack (SPEC hatch engine-programme-phase3-20261225/SPEC.md §2/§3/§4, §9 steps 1-2) — mesh document/section, the stroke data model, delta undo records, per-section incremental digest per level under torogao's definition-preserving identity rule, the seven sculpt brushes as pure functions of (mesh state, stroke data) at every built level, and mesh.sculpt.set_level building levels by the deterministic 1-to-4 quad split with attribute propagation (zero orphans), carried on headless/CLI, TUI, GUI (viewport-model) and MCP faces over the one stack. Retopo, UV and the rasterised viewport are Steps 3-4 and are NOT in this crate."
 
 [dependencies]
 serde = { workspace = true }

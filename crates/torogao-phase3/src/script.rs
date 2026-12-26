@@ -16,6 +16,7 @@
 //!   mesh.inflate <json>
 //!   mesh.scrape <json>
 //!   mesh.mask <json>
+//!   mesh.sculpt.set_level {"level":N}
 //!   mesh.undo | mesh.redo | mesh.export | mesh.viewport.describe
 //! Blank lines and `#` comments are skipped.
 
