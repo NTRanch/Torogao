@@ -10788,6 +10788,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-lookview"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "torogao-loops"
 version = "0.7.0"
 
