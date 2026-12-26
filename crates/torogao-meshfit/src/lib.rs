@@ -141,6 +141,7 @@ pub mod facestate;
 pub mod frameselect;
 pub mod gates;
 pub mod generate;
+pub mod genstudio;
 pub mod geom;
 pub mod glb;
 pub mod glb_build;

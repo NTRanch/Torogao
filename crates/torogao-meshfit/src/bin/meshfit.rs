@@ -98,6 +98,14 @@
 //!   the output is written raw and its S0 freeze record
 //!   printed. (`--comfy` is refused with a pointer here: the
 //!   ComfyUI transport was retired in the Tier B re-point.)
+//! - `genstudio --trellis2-runner PATH --image PATH
+//!   [--trellis2-python PATH] [--cond-fixture P.pt |
+//!   --dinov3-dir DIR] [--seed-structure N] [--seed-shape N]
+//!   [--target-faces N] [--texture-size N] --out file.glb
+//!   [--report report.json]` — the estate generation pipeline
+//!   (see [`torogao_meshfit::genstudio`]): generate, face
+//!   budget, and texture in one run; the `genstudio/1` report
+//!   is printed and, with `--report`, also written.
 //! - `trellis-intake --glb <file.glb> --record <record.json>
 //!   [--runner <trellis2_runner.py>] [--out <intake.json>]`
 //!   -- the standalone intake for runner output produced
@@ -1387,6 +1395,69 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     }))
 }
 
+/// The genstudio pipeline (see [`torogao_meshfit::genstudio`]):
+/// generate -> face budget -> texture, one image in, one textured
+/// GLB out, the `genstudio/1` report on stdout (and at `--report`
+/// when given).
+fn cmd_genstudio(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let mut client =
+        RunnerClient::new(flag(&flags, "trellis2-runner")?).map_err(|err| err.to_string())?;
+    if let Ok(python) = flag(&flags, "trellis2-python") {
+        client = client.with_python(python);
+    }
+    if let Ok(fixture) = flag(&flags, "cond-fixture") {
+        client = client.with_cond_fixture(fixture);
+    }
+    if let Ok(dir) = flag(&flags, "dinov3-dir") {
+        client = client.with_dinov3_dir(dir);
+    }
+    let image_path = flag(&flags, "image")?.to_string();
+    let image_bytes = std::fs::read(&image_path).map_err(|err| err.to_string())?;
+    let seed_structure: u64 = match flag(&flags, "seed-structure") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "--seed-structure is not a number".to_string())?,
+        Err(_) => 56,
+    };
+    let seed_shape: u64 = match flag(&flags, "seed-shape") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "--seed-shape is not a number".to_string())?,
+        Err(_) => 42,
+    };
+    let target_faces: usize = match flag(&flags, "target-faces") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "--target-faces is not a number".to_string())?,
+        Err(_) => 200_000,
+    };
+    let texture_size: usize = match flag(&flags, "texture-size") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "--texture-size is not a number".to_string())?,
+        Err(_) => 2048,
+    };
+    let request = torogao_meshfit::genstudio::GenstudioRequest {
+        input_image: image_path,
+        image_bytes,
+        seed_structure,
+        seed_shape,
+        output_prefix: "genstudio".to_string(),
+        target_faces,
+        texture_size,
+        part_name: "genstudio".to_string(),
+    };
+    let output =
+        torogao_meshfit::genstudio::run(&client, &request).map_err(|err| err.to_string())?;
+    io_write(flag(&flags, "out")?, &output.glb_bytes)?;
+    if let Ok(report_path) = flag(&flags, "report") {
+        let text = serde_json::to_string_pretty(&output.report).map_err(|err| err.to_string())?;
+        io_write(report_path, text.as_bytes())?;
+    }
+    print_json(&output.report)
+}
+
 /// Admit one native-runner output produced outside `generate`
 /// (a hand run of the runner, a banked run being re-admitted):
 /// verify the (GLB, run record) pair against the pinned
@@ -1958,7 +2029,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|lod|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
+            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|lod|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|genstudio|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
@@ -1989,6 +2060,7 @@ fn main() -> ExitCode {
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),
+        "genstudio" => cmd_genstudio(rest).map(|()| 0),
         "trellis-intake" => cmd_trellis_intake(rest).map(|()| 0),
         "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
         "retopo" => cmd_retopo(rest),

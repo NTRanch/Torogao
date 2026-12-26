@@ -624,7 +624,7 @@ fn source_material(doc: &GlbDocument, mesh_index: usize, primitive_index: usize)
 
 /// Decimate every part of `doc` independently at
 /// `target_ratio` and rebuild the document.
-fn decimate_document(
+pub fn decimate_document(
     doc: &GlbDocument,
     target_ratio: f32,
 ) -> Result<(GlbDocument, usize, f32, f32)> {
