@@ -1,27 +1,32 @@
-//! GUI face of the torogao Phase 3 Step 1 mesh core:
-//! the editor surface at VIEWPORT-MODEL level (the
-//! Phase 2 GUI class). The face drives the same named
+//! GUI face of the torogao Phase 3 mesh core: the
+//! editor surface. The face drives the same named
 //! commands over the same command stack as the other
 //! faces; `--scripted FILE` runs the shared
 //! scripted-task language, `--interactive` reads
 //! command lines from stdin, and `--describe` prints
 //! the viewport model (counts, level, bounds) of the
-//! document a script builds. The rasterised viewport
-//! and the pointer stroke path are Step 4 of this
-//! phase and are NOT part of this face; they return to
-//! the parity ledger by name. The banner goes to
-//! stderr; stdout carries only command output, so
-//! parity diffs stay clean. Any proof run of this face
-//! uses an isolated instance — never the Owner's live
-//! editor or terminal (the Owner's-editor rule).
+//! document a script builds. Step 4 adds the
+//! rasterised viewport: `--scripted FILE --render
+//! PATH [--render-size N]` renders the script's final
+//! document to a BMP at PATH through the same
+//! software rasteriser the script `render` verb uses,
+//! and the pointer path is the script language's
+//! `pointer` / `pointer-capture` verbs, shared by
+//! every face. The banner goes to stderr; stdout
+//! carries only command output, so parity diffs stay
+//! clean. Any proof run of this face uses an isolated
+//! instance — never the Owner's live editor or
+//! terminal (the Owner's-editor rule).
 
 #![forbid(unsafe_code)]
 
 use std::io::BufRead;
 use std::process::ExitCode;
 
+use sha2::Digest;
 use torogao_phase3::core::{CAPABILITIES, MeshStack};
 use torogao_phase3::script::{run_line, run_script};
+use torogao_phase3::viewport::{self, DEFAULT_RENDER_SIZE};
 
 fn run_scripted(stack: &mut MeshStack, path: &str) -> ExitCode {
     let script = match std::fs::read_to_string(path) {
@@ -48,17 +53,93 @@ fn run_scripted(stack: &mut MeshStack, path: &str) -> ExitCode {
     }
 }
 
+fn render_after_script(
+    stack: &mut MeshStack,
+    path: &str,
+    size: u32,
+) -> ExitCode {
+    let doc = match stack.document() {
+        Some(d) => d,
+        None => {
+            eprintln!("NoDocument: no document on the stack; mesh.new must execute first");
+            return ExitCode::FAILURE;
+        }
+    };
+    let bmp = match viewport::render_bmp(doc, size) {
+        Ok(b) => b,
+        Err(r) => {
+            eprintln!("{r}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = std::fs::write(path, &bmp) {
+        eprintln!("cannot write render to {path}: {e}");
+        return ExitCode::FAILURE;
+    }
+    let digest = sha2::Sha256::digest(&bmp);
+    println!(
+        "render size={} sha256={} bytes={}",
+        size,
+        digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        bmp.len()
+    );
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     eprintln!(
-        "torogao-phase3-gui: editor surface at viewport-model level — the \
-         rasterised viewport + pointer stroke path is Phase 3 Step 4, not \
-         claimed by this face (parity ledger residual)"
+        "torogao-phase3-gui: editor surface — viewport-model describe plus \
+         the Step 4 rasterised viewport (--render) and pointer verbs"
     );
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut stack = MeshStack::new();
 
-    if args.len() == 2 && args[0] == "--scripted" {
-        return run_scripted(&mut stack, &args[1]);
+    if args.len() >= 2 && args[0] == "--scripted" {
+        // Optional trailing pair: --render PATH
+        // and/or --render-size N, in either order.
+        let mut render: Option<String> = None;
+        let mut size: u32 = DEFAULT_RENDER_SIZE;
+        let mut rest = &args[2..];
+        let mut ok = true;
+        while !rest.is_empty() {
+            match rest[0].as_str() {
+                "--render" if rest.len() >= 2 => {
+                    render = Some(rest[1].clone());
+                    rest = &rest[2..];
+                }
+                "--render-size" if rest.len() >= 2 => match rest[1].parse::<u32>() {
+                    Ok(n) => {
+                        size = n;
+                        rest = &rest[2..];
+                    }
+                    Err(_) => {
+                        ok = false;
+                        break;
+                    }
+                },
+                _ => {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if !ok {
+            eprintln!(
+                "usage: torogao-phase3-gui [--scripted FILE [--render PATH] [--render-size N] | --describe FILE | --interactive]"
+            );
+            return ExitCode::FAILURE;
+        }
+        let rc = run_scripted(&mut stack, &args[1]);
+        if rc != ExitCode::SUCCESS {
+            return rc;
+        }
+        return match render {
+            Some(path) => render_after_script(&mut stack, &path, size),
+            None => ExitCode::SUCCESS,
+        };
     }
 
     if args.len() == 2 && args[0] == "--describe" {
@@ -113,6 +194,6 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    eprintln!("usage: torogao-phase3-gui [--scripted FILE | --describe FILE | --interactive]");
+    eprintln!("usage: torogao-phase3-gui [--scripted FILE [--render PATH] [--render-size N] | --describe FILE | --interactive]");
     ExitCode::FAILURE
 }

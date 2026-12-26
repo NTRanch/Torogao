@@ -1,0 +1,15 @@
+{
+  "render_size": 256,
+  "render_sha256": "34f48879b3bc04d14f7e0c5528b29be37b62da2142a1b7c934c4916a1ac2161f",
+  "render_bytes": 196662,
+  "render_repeat_identical": true,
+  "stroke_changes_frame": true,
+  "undo_restores_frame": true,
+  "quad_coverage_measured": 2048,
+  "quad_coverage_analytic": 2048,
+  "quad_coverage_match": true,
+  "pointer_samples": 3,
+  "pointer_repeat_identical": true,
+  "head_still_sha256": "0969563cdf9ebed5dfff6c78b9f6dd9e4fae58f96d2c7a5adf3da36c4200c8ed",
+  "head_still_bytes": 786486
+}

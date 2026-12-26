@@ -1,12 +1,13 @@
-//! torogao Phase 3 Steps 1–3 — the mesh command core,
-//! the multiresolution stack, retopo, UV and the
-//! bounded repair set (NTRanch tree).
+//! torogao Phase 3 Steps 1–4 — the mesh command core,
+//! the multiresolution stack, retopo, UV, the bounded
+//! repair set, and the rasterised viewport with the
+//! pointer stroke path (NTRanch tree).
 //! Behaviour spec: SPEC §2 (mesh command core), §3
 //! (stroke data model and the seven brushes), §4
 //! (multiresolution), §5 (retopo), §6 (UV + bounded
-//! repair), §9 steps 1–3 (this landing's scope; the
-//! rasterised viewport is Step 4 and is not claimed
-//! here).
+//! repair), §8(d) + §9 step 4 (the viewport and
+//! pointer path; the view map itself is this tree's
+//! stated rule in the `viewport` module doc).
 //!
 //! Step 2: the document carries a base mesh (level 0)
 //! and subdivision levels above it, built by the named
@@ -36,11 +37,20 @@
 //! definition (SHA-256 over the document's canonical
 //! bytes), pinned by test after every command.
 //!
+//! Step 4: the rasterised viewport (`viewport` — a
+//! software rasteriser over the live document, front
+//! view, hand-encoded BMP, byte-determined by the
+//! document) and the pointer path (viewport pixels
+//! unprojected onto the view sphere / view plane into
+//! stroke samples, executed through the same command
+//! stack). The viewport verbs are face-local script
+//! verbs, not commands: the census stays the command
+//! census (30) and renders never enter the op-log.
+//!
 //! Faces over the one stack: the library itself (code),
 //! `torogao-phase3-cli` (headless), `torogao-phase3-tui`,
-//! `torogao-phase3-gui` (editor surface at viewport-MODEL
-//! level — the rasterised viewport + pointer stroke path
-//! is Step 4 and is NOT claimed), and
+//! `torogao-phase3-gui` (editor surface — viewport-model
+//! `--describe` plus the rasterised `--render`), and
 //! `torogao-phase3-mcp` (tool census == command census).
 //!
 //! Determinism (SPEC §3.3): brushes are pure functions
@@ -63,6 +73,7 @@ pub mod retopo;
 pub mod script;
 pub mod stroke;
 pub mod uv;
+pub mod viewport;
 
 pub use audit::{AuditConfig, CoplanarPair, FloatingIsland, MeshAudit, audit_mesh};
 pub use core::{CAPABILITIES, Command, MeshStack, Outcome};

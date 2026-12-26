@@ -14,18 +14,38 @@
 #![forbid(unsafe_code)]
 
 use torogao_phase3::bench::{
-    head_uv_seams, run_head_sculpt, run_retopo, run_uv_task, sphere_doc, sphere_uv_seams,
+    head_uv_seams, run_head_sculpt, run_retopo, run_uv_task, run_viewport_report, sphere_doc,
+    sphere_uv_seams,
 };
 
 fn main() {
     let mode = std::env::args().nth(1).unwrap_or_default();
     match mode.as_str() {
         "step3" => step3(),
+        "step4" => step4(),
         _ => {
-            eprintln!("usage: torogao-phase3-measure step3");
+            eprintln!("usage: torogao-phase3-measure step3|step4 [still.bmp]");
             std::process::exit(2);
         }
     }
+}
+
+/// `step4 [still.bmp]`: the gate-(d) viewport legs.
+/// With a path argument, the §8(a) fixture-class
+/// still of the sculpted head is written there.
+fn step4() {
+    let still = std::env::args().nth(2);
+    let report = match run_viewport_report(still.as_deref().map(std::path::Path::new)) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("viewport report failed: {e}");
+            std::process::exit(1);
+        }
+    };
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report).unwrap_or_default()
+    );
 }
 
 fn step3() {

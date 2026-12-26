@@ -1364,3 +1364,163 @@ pub fn sphere_uv_seams(doc: &MeshDoc) -> Vec<[u32; 2]> {
     }
     edges
 }
+
+// ----------------------------------------------------------------
+// Step 4 gate (d): the viewport report.
+// ----------------------------------------------------------------
+
+/// Gate (d) measurements over the rasterised
+/// viewport and the pointer path, run on the
+/// gate-(a) sculpted head.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ViewportReport {
+    pub render_size: u32,
+    pub render_sha256: String,
+    pub render_bytes: usize,
+    /// The same document rendered twice is
+    /// byte-identical.
+    pub render_repeat_identical: bool,
+    /// A recorded stroke changes the frame.
+    pub stroke_changes_frame: bool,
+    /// Undo restores the pre-stroke frame
+    /// byte-identically.
+    pub undo_restores_frame: bool,
+    /// Known-quad readback: covered pixels measured
+    /// vs the analytic count from the frame rule.
+    pub quad_coverage_measured: usize,
+    pub quad_coverage_analytic: usize,
+    pub quad_coverage_match: bool,
+    /// Pointer capture: sample count and the
+    /// capture-twice identity.
+    pub pointer_samples: usize,
+    pub pointer_repeat_identical: bool,
+    /// The §8(a) still of the sculpted head
+    /// (fixture class), when a path was given.
+    pub head_still_sha256: String,
+    pub head_still_bytes: usize,
+}
+
+fn count_covered(bmp: &[u8], size: u32) -> usize {
+    // BMP pixels start at offset 54; background is
+    // grey 16 in all three channels.
+    let n = size as usize;
+    let row_bytes = n * 3;
+    let padded = (row_bytes + 3) & !3;
+    let mut covered = 0usize;
+    for row in 0..n {
+        for col in 0..n {
+            let off = 54 + row * padded + col * 3;
+            if bmp[off] != 16 {
+                covered += 1;
+            }
+        }
+    }
+    covered
+}
+
+/// Run the gate-(d) legs. `still_path`, when given,
+/// receives the §8(a) fixture-class still of the
+/// sculpted head at 512x512.
+pub fn run_viewport_report(
+    still_path: Option<&std::path::Path>,
+) -> Result<ViewportReport, String> {
+    use crate::viewport;
+    let (mut stack, _head) = run_head_sculpt()?;
+    let doc = stack.document().ok_or("no document")?.clone();
+    let before = viewport::render_bmp(&doc, 256).map_err(|r| r.to_string())?;
+    let again = viewport::render_bmp(&doc, 256).map_err(|r| r.to_string())?;
+    let render_repeat_identical = before == again;
+
+    // One recorded Draw stroke on the brow.
+    let stroke = Stroke {
+        tool: Tool::Draw,
+        samples: vec![Sample {
+            pos: head_surface_point(0.0, 0.32),
+            radius: 0.3,
+            strength: 0.6,
+        }],
+        radius_curve: Vec::new(),
+        strength_curve: Vec::new(),
+        falloff: Falloff::Smooth,
+        seed: 777,
+        symmetry: Symmetry::MirrorX,
+        level: 2,
+        direction: 1,
+        mask_target: 1.0,
+    };
+    stack
+        .execute(&Command::Sculpt(stroke))
+        .map_err(|r| r.to_string())?;
+    let changed_doc = stack.document().ok_or("no document")?.clone();
+    let changed = viewport::render_bmp(&changed_doc, 256).map_err(|r| r.to_string())?;
+    let stroke_changes_frame = changed != before;
+    stack
+        .execute(&Command::Undo)
+        .map_err(|r| r.to_string())?;
+    let restored_doc = stack.document().ok_or("no document")?.clone();
+    let restored = viewport::render_bmp(&restored_doc, 256).map_err(|r| r.to_string())?;
+    let undo_restores_frame = restored == before;
+
+    // Known-quad readback: one quad facing +Z over
+    // exactly the left half of a [-1, 1]^2 frame.
+    let quad_positions = vec![
+        [-1.0, -1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [-1.0, 1.0, 0.0],
+    ];
+    let quad_n = quad_positions.len();
+    let quad = MeshDoc {
+        format: MESH_FORMAT.to_string(),
+        name: "quad".to_string(),
+        level: 0,
+        positions: quad_positions,
+        faces: vec![vec![0, 1, 2, 3]],
+        uv: vec![[0.0, 0.0]; quad_n],
+        mask: vec![0.0; quad_n],
+        weights: (0..quad_n)
+            .map(|_| {
+                vec![SkinWeight {
+                    bone: 0,
+                    weight: 1.0,
+                }]
+            })
+            .collect(),
+        seams: Vec::new(),
+    };
+    let quad_bmp = viewport::render_bmp(&quad, 64).map_err(|r| r.to_string())?;
+    let quad_coverage_measured = count_covered(&quad_bmp, 64);
+    let quad_coverage_analytic = 32 * 64;
+
+    // Pointer determinism on the head document.
+    let pixels = [[10.0f32, 20.0f32], [30.5, 40.25], [100.0, 100.0]];
+    let cap1 = viewport::capture_pointer_stroke(&doc, (256, 256), &pixels)
+        .map_err(|r| r.to_string())?;
+    let cap2 = viewport::capture_pointer_stroke(&doc, (256, 256), &pixels)
+        .map_err(|r| r.to_string())?;
+
+    let (head_still_sha256, head_still_bytes) = match still_path {
+        Some(path) => {
+            let still = viewport::render_bmp(&doc, 512).map_err(|r| r.to_string())?;
+            std::fs::write(path, &still).map_err(|e| e.to_string())?;
+            (crate::sha256_hex(&still), still.len())
+        }
+        None => (String::new(), 0),
+    };
+
+    Ok(ViewportReport {
+        render_size: 256,
+        render_sha256: crate::sha256_hex(&before),
+        render_bytes: before.len(),
+        render_repeat_identical,
+        stroke_changes_frame,
+        undo_restores_frame,
+        quad_coverage_measured,
+        quad_coverage_analytic,
+        quad_coverage_match: quad_coverage_measured == quad_coverage_analytic,
+        pointer_samples: cap1.len(),
+        pointer_repeat_identical: cap1 == cap2,
+        head_still_sha256,
+        head_still_bytes,
+    })
+}
