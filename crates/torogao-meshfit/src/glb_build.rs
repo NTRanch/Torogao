@@ -138,6 +138,21 @@ impl BinSink {
         self.push_accessor(&payload, 5126, matrices.len(), "MAT4", json!({}))
     }
 
+    /// Append a raw payload (an embedded image, for the
+    /// texture stage) as a bufferView with no accessor,
+    /// returning the bufferView index.
+    pub fn push_buffer_view(&mut self, payload: &[u8]) -> usize {
+        self.align4();
+        let offset = self.bin.len();
+        self.bin.extend_from_slice(payload);
+        self.buffer_views.push(json!({
+            "buffer": 0,
+            "byteOffset": offset,
+            "byteLength": payload.len(),
+        }));
+        self.buffer_views.len() - 1
+    }
+
     /// The accumulated BIN bytes.
     pub fn bin(&self) -> &[u8] {
         &self.bin

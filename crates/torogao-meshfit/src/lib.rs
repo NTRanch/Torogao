@@ -95,6 +95,12 @@
 //! `tools/optcuts/PATCHES.md`) wrapped with the study stage's
 //! validation refusals and per-component invocation.
 //!
+//! **Texture stage** ([`texture`]): the charakuru G1 stage,
+//! chained after [`generate`] — real UVs (deterministic box
+//! charts) and a texture baked from the part's locked design
+//! views for position-only generated parts, with voxel-oriented
+//! normals. The `meshfit-texture` bin is its hand surface.
+//!
 //! **Remesh stage** ([`remesh`]): the route-C surface-nets
 //! remesher with the sheet-split — the donor's thick body is
 //! remeshed to the finish bars while its sheet structures
@@ -163,6 +169,7 @@ pub mod spatial;
 pub mod surface;
 pub mod targetset;
 pub mod test_fixtures;
+pub mod texture;
 pub mod transfer;
 pub mod uecheck;
 pub mod unwrap;

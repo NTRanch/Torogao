@@ -172,6 +172,17 @@ pub enum MeshfitError {
         /// Why, in plain words.
         detail: String,
     },
+    /// The texture stage (charakuru G1, [`crate::texture`])
+    /// refused its input or parameters: a skinned part (the
+    /// stage is geometry-only, pre-rig), a primitive with no
+    /// POSITION, a part with zero faces, an undecodable view
+    /// image, or an atlas that cannot hold the part's charts
+    /// at any density in the bounded rescale loop. The refusal
+    /// names the reason; it is never a silent default.
+    TextureRefused {
+        /// Bounded context for the refusal.
+        detail: String,
+    },
 }
 
 impl fmt::Display for MeshfitError {
@@ -280,6 +291,9 @@ impl fmt::Display for MeshfitError {
             }
             MeshfitError::OpRefused { op, detail } => {
                 write!(f, "op refused ({op}): {detail}")
+            }
+            MeshfitError::TextureRefused { detail } => {
+                write!(f, "texture stage refused: {detail}")
             }
         }
     }
