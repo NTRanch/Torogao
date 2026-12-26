@@ -10825,6 +10825,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-matslots"
+version = "0.7.0"
+dependencies = [
+ "png 0.18.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "torogao-meshfit"
 version = "0.7.0"
 dependencies = [

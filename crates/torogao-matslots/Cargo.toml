@@ -1,0 +1,16 @@
+[package]
+name = "torogao-matslots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Semantic material slots with a baked RGBA Color-ID mask for torogao GLB assets: non-destructive part recolor of an exported GLB (no return to the builder) plus the CPU reference tint math for one-draw-call part tinting in-engine. Clean-room implementation."
+
+[dependencies]
+png = "0.18"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "torogao-matslots"
+path = "src/main.rs"

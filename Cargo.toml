@@ -47,6 +47,7 @@ members = [
     "crates/torogao-l2d-intake",
     "crates/torogao-loops",
     "crates/torogao-maji-iki-core",
+    "crates/torogao-matslots",
     "crates/torogao-maji-iki",
     "crates/torogao-maji-iki-android",
     "crates/torogao-hypnosis-core",
