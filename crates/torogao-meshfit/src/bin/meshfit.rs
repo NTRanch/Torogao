@@ -93,6 +93,17 @@
 //!   the output is written raw and its S0 freeze record
 //!   printed. (`--comfy` is refused with a pointer here: the
 //!   ComfyUI transport was retired in the Tier B re-point.)
+//! - `trellis-intake --glb <file.glb> --record <record.json>
+//!   [--runner <trellis2_runner.py>] [--out <intake.json>]`
+//!   -- the standalone intake for runner output produced
+//!   outside `generate` (a hand run, a banked run): the
+//!   (GLB, run record) pair is verified against the pinned
+//!   generation definition and the trellis-intake/1
+//!   document (definition, provenance, S0 freeze) printed;
+//!   with `--out` it is also written there. `--runner`
+//!   additionally binds the record's runner hash to that
+//!   file. A pair that does not verify is refused by name
+//!   and nothing is printed but the refusal.
 //! - `derive-anchors --input file.glb --part NAME --out A.json
 //!   --derivation-out D.json [--method pivot|centroid]
 //!   [--name SET]` — TG-4 anchor derivation from one skinned
@@ -1316,7 +1327,7 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
     let frozen = census::intake(
         &output.glb_bytes,
         &output.output_filename,
-        "TRELLIS.2 via the torogao-native runner (trellis2-native/1); variance per generator version",
+        &torogao_meshfit::generate::variance_note(&output.definition),
     )
     .map_err(|err| err.to_string())?;
     print_json(&serde_json::json!({
@@ -1327,6 +1338,28 @@ fn cmd_generate(args: &[String]) -> CliResult<()> {
         "trellis2_commit": output.definition.trellis2_commit,
         "freeze": frozen.record,
     }))
+}
+
+/// Admit one native-runner output produced outside `generate`
+/// (a hand run of the runner, a banked run being re-admitted):
+/// verify the (GLB, run record) pair against the pinned
+/// generation definition and print the trellis-intake/1
+/// document. `--out` also writes the document there.
+fn cmd_trellis_intake(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let record_bytes = io_read(flag(&flags, "record")?)?;
+    let record: serde_json::Value =
+        serde_json::from_slice(&record_bytes).map_err(|err| err.to_string())?;
+    let glb_bytes = io_read(flag(&flags, "glb")?)?;
+    let runner = flags.get("--runner").map(std::path::Path::new);
+    let intake = torogao_meshfit::generate::intake_run_output(&glb_bytes, &record, runner)
+        .map_err(|err| err.to_string())?;
+    let document = torogao_meshfit::generate::trellis_intake_document(&intake);
+    if let Ok(out) = flag(&flags, "out") {
+        let text = serde_json::to_string_pretty(&document).map_err(|err| err.to_string())?;
+        io_write(out, text.as_bytes())?;
+    }
+    print_json(&document)
 }
 
 /// TG-4: derive an anchor set from one skinned part of a GLB,
@@ -1878,7 +1911,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|remesh|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
+            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
@@ -1908,6 +1941,7 @@ fn main() -> ExitCode {
         "frames" => cmd_frames(rest).map(|()| 0),
         "meshroom-probe" => print_json(&photogrammetry::probe()).map(|()| 0),
         "generate" => cmd_generate(rest).map(|()| 0),
+        "trellis-intake" => cmd_trellis_intake(rest).map(|()| 0),
         "derive-anchors" => cmd_derive_anchors(rest).map(|()| 0),
         "retopo" => cmd_retopo(rest),
         "unwrap" => cmd_unwrap(rest),

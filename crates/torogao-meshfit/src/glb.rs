@@ -19,10 +19,17 @@ use serde_json::Value;
 
 use crate::error::{MeshfitError, Result};
 
-/// Whole-file budget for an intake GLB (generator output for one
-/// character stays far below this; the cap exists so a hostile or
-/// corrupt file cannot force an unbounded allocation).
-pub const GLB_BYTES_MAX: usize = 512 * 1024 * 1024;
+/// Whole-file budget for a GLB. Sized to the estate's
+/// generator output, not the fixture decode: the pinned
+/// TRELLIS.2 1536 HR grid's production decode measured
+/// 822,809,148 bytes (prima run record, 2026-12-16) -- the
+/// former 512 MiB cap refused that file at parse, which the
+/// 2026-12-25 prima intake probe reproduced. This budget
+/// keeps ~2.4x headroom over the measurement and matches
+/// `generate::OUTPUT_BYTES_MAX`; it still refuses a runaway
+/// or wrong file by name, so a hostile or corrupt file
+/// cannot force an unbounded allocation.
+pub const GLB_BYTES_MAX: usize = 2 * 1024 * 1024 * 1024;
 /// JSON chunk budget inside the GLB.
 pub const GLB_JSON_BYTES_MAX: usize = 64 * 1024 * 1024;
 

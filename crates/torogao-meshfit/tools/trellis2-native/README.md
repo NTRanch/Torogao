@@ -56,3 +56,62 @@ The BiRefNet box-weights default formerly pointed into `~/ComfyUI`
 `birefnet/birefnet.safetensors` under `MODEL_HOME`, re-downloaded
 from the estate HF repo `NTRanch/BiRefNet` and verified against the
 registry pin of record. `--birefnet-weights` still overrides it.
+
+## Meshfit intake (trellis-intake/1)
+
+The runner's output enters the torogao pipeline at meshfit S0 —
+through one verification, whether the run was driven or done by
+hand:
+
+- `meshfit generate --trellis2-runner <this runner> ...` — the
+  code surface. The driver invokes the runner as a bounded
+  subprocess and cross-checks the returned record against the
+  artefacts received (see `generate::verify_run_record`).
+- `meshfit trellis-intake --glb <donor.glb> --record <record.json>
+  [--runner <trellis2_runner.py>] [--out <intake.json>]` — the
+  hand surface, for a runner output produced outside `generate`
+  (a hand run, a banked run being re-admitted). The same
+  verification runs: record status and version, the pinned
+  definition triple (runner hash — recomputed from the `--runner`
+  file when given — weights-manifest hash, upstream commit), the
+  output-size budget, and the record's output hash against the
+  GLB bytes. The emitted `trellis-intake/1` document carries the
+  definition, the run's provenance (conditioning, input image,
+  seeds, sampler parameters — all read from the record, never
+  caller-asserted), a `production` flag that is false for
+  fixture-conditioned runs, and the S0 freeze record, whose
+  variance note is derived from the definition hash.
+
+A pair that does not verify is refused by name; there is no
+unverified path from a TRELLIS.2 output file into the pipeline.
+Plain `meshfit intake` (free-text variance note) is for
+non-generator inputs only.
+
+Output budget: the runner's production decode at the pinned
+1536 HR grid measured 822,809,148 bytes (prima run, 2026-12-16);
+`generate::OUTPUT_BYTES_MAX` is 2 GiB, sized to that measurement
+with headroom. The ~13 MB fixture decode is not the calibration.
+
+## Interpreter of record
+
+The runner needs a Python with torch 2.6.0+cu124, transformers
+5.24.1, cumesh, flex_gemm, o_voxel, trimesh, and **no importable
+nvdiffrast** (the stub assertion refuses any environment that has
+one — including the estate shim installed in the 2026-12-25
+upstream-pipeline venv at `~/.local/share/trellis2/.venv`, which
+therefore cannot run this runner). As of 2026-12-25 the verified
+interpreter is the Phase-D environment at
+`~/.local/share/pax/trellis2-phase-d-20261216/venv/bin/python`
+(Python 3.12.16): startup assertions, the weights manifest, both
+pins, and the import chain all verified against the models home
+that day. That venv lives in a lane seat; a governed venv home
+for the runner is the named follow-on. Name the interpreter via
+`--trellis2-python` or `$TRELLIS2_RUNNER_PYTHON`.
+
+## Smoke harness
+
+`run_smoke.sh` (beside this README) chains generation → intake
+end to end and asserts the intake document. Its generation step
+is gated on the DINOv3 intake directory exactly as production
+is; see the script's header for the gated step and what
+unblocks it.
