@@ -1,0 +1,20 @@
+[package]
+name = "torogao-autorig"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room auto-rig for Torogao: binds an unrigged foreign humanoid mesh to the torogao-humanoid/1 skeleton by geometry-derived joint placement and region-scoped capsule-proximity weights constructed in code (no weight transfer), normalizes scale, grounds the mesh, and synthesizes grounded starter clips (idle/walk/run). Answers rig-lessons L-157 (both failure modes) and L-160 by construction plus census gates."
+
+[dependencies]
+gltf = { version = "1", features = ["import"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lib]
+name = "torogao_autorig"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-autorig"
+path = "src/main.rs"

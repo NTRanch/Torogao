@@ -10512,6 +10512,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-autorig"
+version = "0.7.0"
+dependencies = [
+ "gltf",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "torogao-avatar-transfer"
 version = "0.7.0"
 

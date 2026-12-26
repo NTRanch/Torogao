@@ -16,6 +16,8 @@ members = [
     "crates/torogao-alsp-oracle",
     "crates/torogao-app",
     "crates/torogao-atlas",
+    "crates/torogao-author",
+    "crates/torogao-autorig",
     "crates/torogao-avatar-transfer",
     "crates/torogao-batch-sampler",
     "crates/torogao-author",
