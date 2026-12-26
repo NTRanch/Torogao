@@ -43,6 +43,7 @@ pub mod eval;
 pub mod facescript;
 pub mod facesolve;
 pub mod facetrack;
+pub mod ground;
 pub mod limits;
 pub mod matclip2;
 pub mod matrecv;
@@ -78,6 +79,10 @@ pub use facetrack::{
     MATERIAL_CHANNELS, MaterialChannel, PhaseLock, SaccadeAmplitudeClass, SaccadeProfile,
     SaccadeRateClass, classify_face_channel, validate_face_blocks, validate_material_value,
     validate_pattern_sum,
+};
+pub use ground::{
+    AFTER_TOLERANCE_MM, ClipQa, CorpusClip, FrameQa, GroundError, render_corpus_table, run_corpus,
+    solve_clip,
 };
 pub use matclip2::{LandedMaterial, MaterialClip2Error, emit_material_clip2, land_material_clip2};
 pub use matrecv::{
