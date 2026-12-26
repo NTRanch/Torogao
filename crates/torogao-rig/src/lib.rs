@@ -126,6 +126,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod automesh;
 pub mod contract;
 pub mod error;
 pub mod eval;
