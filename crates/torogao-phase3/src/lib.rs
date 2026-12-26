@@ -51,6 +51,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod audit;
 pub mod bench;
 pub mod brush;
 pub mod core;
@@ -58,6 +59,7 @@ pub mod doc;
 pub mod script;
 pub mod stroke;
 
+pub use audit::{AuditConfig, CoplanarPair, FloatingIsland, MeshAudit, audit_mesh};
 pub use core::{CAPABILITIES, Command, MeshStack, Outcome};
 pub use doc::MeshDoc;
 pub use stroke::Stroke;
