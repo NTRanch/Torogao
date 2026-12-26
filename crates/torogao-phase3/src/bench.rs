@@ -1099,6 +1099,12 @@ pub struct UvReport {
     pub min_density: f32,
     /// Max/min chart density ratio (budget 4:1).
     pub density_ratio: f32,
+    /// The same three readings under the per-region
+    /// convention (the gate leg since the Owner ruling
+    /// of 2026-12-26; see uv_measure).
+    pub face_density_region: f32,
+    pub min_density_region: f32,
+    pub density_ratio_region: f32,
     pub distortion_mean: f32,
     pub distortion_p95: f32,
     pub flipped_faces: usize,
@@ -1118,18 +1124,47 @@ pub struct UvReport {
 /// (neck cap to crown pole) reads as a 264 mm head
 /// at 120 mm per unit — the convention is stated
 /// here so the density numbers are reproducible.
-/// Density itself follows the ledger convention of
-/// record: each chart is measured against its OWN
-/// 2048² region atlas (the chart's packed long axis
-/// scaled to the full 2048), while occupancy, flips
-/// and overlaps are measured on the document as
-/// packed.
+/// Density is reported under two conventions. The
+/// coded figure follows the ledger convention of
+/// record at Step 3: each chart measured against its
+/// OWN 2048² atlas (the chart's packed long axis
+/// scaled to the full 2048) — approximately
+/// 2048 / (chart long axis) times the chart's area
+/// stretch, so it prices chart size, not texel
+/// density. Since the Owner ruling of 2026-12-26 the
+/// gate leg is the per-region density (the measure
+/// the SPEC budgets were derived from: one 2048²
+/// atlas per region): a chart's texel density if its
+/// region's charts were re-homed to their own 2048²
+/// atlas, relative sizes preserved —
+/// d_i = 2048 * sqrt(uv_area_i / surf_mm_i) /
+/// sqrt(region uv area total). This tree's subjects
+/// carry no material regions, so each subject forms
+/// a single region (named, not hidden). The coded
+/// figure is retained for continuity of record.
+/// Occupancy, flips and overlaps are measured on
+/// the document as packed.
 pub const MM_PER_UNIT: f32 = 120.0;
+
+/// Per-region texel density of one chart (px/mm):
+/// the chart's density if its region's charts were
+/// re-homed to their own 2048² atlas, relative sizes
+/// preserved. Depends only on areas, so it is
+/// invariant under re-placement, re-ordering,
+/// rotation and common rescaling of the pack.
+pub fn region_density(uv_area: f32, surf_mm: f32, region_uv_total: f32) -> f32 {
+    if region_uv_total > 0.0 && surf_mm > 0.0 {
+        2048.0 * (uv_area / surf_mm).sqrt() / region_uv_total.sqrt()
+    } else {
+        0.0
+    }
+}
 
 fn uv_measure(doc: &MeshDoc) -> UvReport {
     let charts = crate::uv::vertex_charts(doc);
     let atlas = 2048.0f32;
     let mut chart_density: Vec<f32> = Vec::new();
+    let mut chart_areas: Vec<(f32, f32)> = Vec::new();
     let mut chart_face_band_faces: Vec<usize> = Vec::new();
     let mut distortions: Vec<f32> = Vec::new();
     let mut uv_total = 0.0f32;
@@ -1172,6 +1207,7 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
             0.0
         };
         chart_density.push(density);
+        chart_areas.push((surf_mm, uv_area));
         chart_face_band_faces.push(band);
         // Distortion per face, normalised by the
         // face's own chart density (raw UV per unit
@@ -1202,6 +1238,26 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
     } else {
         f32::INFINITY
     };
+    // Per-region density (single region per subject in
+    // this tree): areas only, so the reading is
+    // invariant under re-placement, re-ordering,
+    // rotation and common rescaling of the pack.
+    let chart_density_region: Vec<f32> = chart_areas
+        .iter()
+        .map(|&(surf_mm, uv_area)| region_density(uv_area, surf_mm, uv_total))
+        .collect();
+    let face_density_region = chart_density_region.get(face_chart).copied().unwrap_or(0.0);
+    let min_density_region = chart_density_region
+        .iter()
+        .copied()
+        .filter(|d| *d > 0.0)
+        .fold(f32::INFINITY, f32::min);
+    let max_density_region = chart_density_region.iter().copied().fold(0.0f32, f32::max);
+    let density_ratio_region = if min_density_region > 0.0 && min_density_region.is_finite() {
+        max_density_region / min_density_region
+    } else {
+        f32::INFINITY
+    };
     distortions.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let distortion_mean = if distortions.is_empty() {
         0.0
@@ -1222,6 +1278,9 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
         face_density,
         min_density,
         density_ratio,
+        face_density_region,
+        min_density_region,
+        density_ratio_region,
         distortion_mean,
         distortion_p95,
         flipped_faces: flipped.len(),

@@ -295,3 +295,94 @@ the Owner, not settled; theodolite zero-error readings
 remain UNTESTED across the Phase 3 landings (no same-session
 planted controls), as the grill pack already states.
 
+
+### Density leg re-derived per-region — Owner ruling 2026-12-26 (addendum)
+
+The density-convention question this reconciliation flagged
+for the Owner is settled by the Owner ruling of 2026-12-26
+(Phase 3 closing grill, density item): the budgets are
+untouched; the leg is re-derived to measure what the budgets'
+own derivation specifies. **[Rule-13 strike, dated
+2026-12-26: the Step 3 row's convention sentence — "each
+chart is measured against its own 2048² region atlas" — is
+STRUCK as the gate leg. The coded figure is approximately
+2048 / (chart long axis) times the chart's area stretch: it
+prices chart size, not texel density, and it moved when only
+the pack order changed. The coded fields stay in the measure
+output for continuity of record.]**
+
+The re-derived measure (this tree's own implementation in
+`crates/torogao-phase3/src/bench.rs`, `region_density` +
+`UvReport::{face_density_region, min_density_region,
+density_ratio_region}`): d_i = 2048 × sqrt(uv_area_i /
+surf_mm_i) / sqrt(region uv area total) — a chart's texel
+density if its region's charts were re-homed to their own
+2048² atlas, relative sizes preserved; the SPEC budgets
+derive from the ZZZ Class A per-region painting convention
+(one 2048² atlas per region). This tree's subjects carry no
+material regions, so each subject forms a single region —
+named, not hidden. The measure depends only on areas, so it
+is invariant under re-placement, re-ordering, rotation and
+common rescaling of the pack; the battery carries the
+derivation hand-check and the rescaling-invariance test
+(tests/step3.rs, 30/30).
+
+Re-run on the current tree (29a1718d + this change; the
+commit was then rebased onto 58e4293e, the meshfit-only
+Charakuru G2 landing, which does not touch the phase3
+readings; every coded density and every non-density leg
+reproduces the record exactly):
+
+- UV head subject (bars: face ≥ 8, min ≥ 2, ratio ≤ 4):
+  face density coded 12.555 → region **5.035 — FAIL**;
+  min coded 12.555 → region 4.917 ✓; ratio coded 1.945 →
+  region 1.169 ✓. Occupancy 0.5275 partial stands as
+  recorded. Gate (c) head is 6 of 8 legs under the
+  re-derived leg; the face-density PASS under the struck
+  convention was a convention artefact — a whole head
+  surface on one 2048² atlas is area-bound below the face
+  budget, which is exactly why the budgets' derivation
+  paints per region.
+- ZZZ Class A proxy subject: face coded 10.577 → region
+  **4.608 — FAIL**; min coded 10.577 → region 4.530 ✓;
+  ratio coded 1.668 → region 1.202 ✓; occupancy 0.5254
+  partial stands. 6 of 8 legs.
+
+The battery's `gate_fixtures_run_clean` no longer asserts
+the struck convention's budgets; it pins the measured region
+readings (face 5.0351, min 4.9165, ratio ≤ 4) with the
+verdict of record carried here. Lumen's tree carries the
+same re-derived leg as its own implementation, with its
+matching strike and addendum (its reference's face-region
+minimum reads 7.97 against the same budget — the same
+honest shape).
+
+Broker full-workspace gate (this addendum): primo heavy
+broker, job-id `gap09-density-torogao-20261226`, 12 GiB
+floor. First attempt failed before any test ran: the gate
+script's environment lacked the CUDA paths and the cudarc
+build script refused (the estate's known trap); cured by
+adding /opt/cuda/bin, CUDA_HOME=/opt/cuda and
+CUDARC_CUDA_VERSION=13040 to the script env and resubmitting
+under the same job-id (final script 519 B, sha256
+03a43df27fba1b323e11fda673638ef433864e9dab560b4f57d02f17846a6658).
+`cargo test --release --workspace --no-fail-fast` on the
+landed (rebased) tree: **567 suites, 4,494 passed / 0
+failed / 35 ignored**, exit 0 (the pre-rebase run read
+4,487; the G2 landing's tests account for the difference).
+Clippy: no diagnostics on any added line. Sequencing
+deviation, named: the gate ran against a lane-private
+CARGO_TARGET_DIR after the shared per-repo target was shown
+to mix artefacts between concurrent lanes; the deviation
+changes no source or test content.
+
+Residual line (density re-derivation, torogao): NOT DONE,
+by name — gate (c)'s face-density legs do not pass under
+the re-derived leg on this tree's single-region subjects,
+and the per-region PACKING question (whether the pack
+itself should home each region to its own atlas, as the
+painting convention the budgets assume) remains an Owner
+question for the closing grill; this addendum re-derived
+the MEASURE only. The torogao gate-(c) re-run under the
+seam-feedback cure remains the seam lane's scope, as the
+reconciliation recorded.

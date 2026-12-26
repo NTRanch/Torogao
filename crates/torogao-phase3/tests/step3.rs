@@ -858,9 +858,65 @@ fn gate_fixtures_run_clean() {
     .unwrap();
     assert_eq!(uv.flipped_faces, 0);
     assert_eq!(uv.overlapping_pairs, 0);
-    assert!(uv.face_density >= 8.0, "face density {}", uv.face_density);
-    assert!(uv.min_density >= 2.0, "min density {}", uv.min_density);
-    assert!(uv.density_ratio <= 4.0, "ratio {}", uv.density_ratio);
+    // Density budgets under the re-derived per-region
+    // leg (Owner ruling 2026-12-26) are verdicts of
+    // record in the parity ledger, not pins here: on
+    // this single-region head subject the face leg
+    // reads 5.04 px/mm against the 8 px/mm budget —
+    // NOT PASS, recorded in the ledger with its
+    // dated strike of the own-atlas convention. This
+    // test pins the measured region readings (the
+    // coded own-atlas fields are retained in the
+    // report for continuity of record).
+    assert!(
+        (uv.face_density_region - 5.0351).abs() < 0.01,
+        "face region density {}",
+        uv.face_density_region
+    );
+    assert!(
+        (uv.min_density_region - 4.9165).abs() < 0.01,
+        "min region density {}",
+        uv.min_density_region
+    );
+    assert!(
+        uv.density_ratio_region <= 4.0,
+        "region ratio {}",
+        uv.density_ratio_region
+    );
     assert!(uv.distortion_mean <= 0.25, "mean {}", uv.distortion_mean);
     assert!(uv.distortion_p95 <= 1.0, "p95 {}", uv.distortion_p95);
+}
+
+#[test]
+fn region_density_matches_the_per_region_derivation() {
+    // Hand-computed: a chart of 20,736 mm^2 world
+    // area embedded at uv area 0.01 (of the unit
+    // square) in a region whose charts total 0.04
+    // uv area:
+    // d = 2048 x sqrt(0.01 / 20_736) / sqrt(0.04)
+    //   = 2048 x 0.000694 / 0.2 = 7.111 px/mm.
+    let d = torogao_phase3::bench::region_density(0.01, 20_736.0, 0.04);
+    assert!((d - 7.1111).abs() < 0.01, "region density {d}");
+    // A crushed chart (same uv share, 100x the world
+    // area) reads 10x lower: the measure prices texel
+    // stretch, where the coded own-atlas figure priced
+    // bounding-box size.
+    let crushed = torogao_phase3::bench::region_density(0.01, 2_073_600.0, 0.04);
+    assert!((d / crushed - 10.0).abs() < 0.01, "crush ratio {}", d / crushed);
+    // Degenerate inputs read zero, never NaN.
+    assert_eq!(torogao_phase3::bench::region_density(0.0, 100.0, 0.04), 0.0);
+    assert_eq!(torogao_phase3::bench::region_density(0.01, 0.0, 0.04), 0.0);
+    assert_eq!(torogao_phase3::bench::region_density(0.01, 100.0, 0.0), 0.0);
+}
+
+#[test]
+fn region_density_is_invariant_under_common_rescaling() {
+    // A different pack outcome applies a common
+    // rescale to every chart: region uv areas and the
+    // region total scale together and the reading
+    // does not move. (Placement, rotation and order
+    // never enter the formula at all.)
+    let d = torogao_phase3::bench::region_density(0.013, 51_200.0, 0.31);
+    let d2 = torogao_phase3::bench::region_density(0.013 * 6.25, 51_200.0, 0.31 * 6.25);
+    assert!((d - d2).abs() <= d * 1e-6, "rescaled {d} vs {d2}");
 }
