@@ -185,9 +185,3 @@ xattr = { path = "crates/torogao-mobile-gpui/vendor/xattr-0.2.3" }
 # feature; nothing else changed. Drop this patch when upstream fontique
 # or slint makes the dlopen split consistent (or exposes a passthrough).
 fontique = { path = "crates/torogao-mobile-slint/vendor/fontique-0.12.0" }
-# slint 1.19.1 -> skia-safe 0.157 -> skia-bindings pins bindgen 0.73.2,
-# whose syn requirement ">=2, <4" resolves onto syn 3 in this workspace
-# and bindgen does not compile against syn 3. Vendored copy with the syn
-# requirement narrowed to "2"; nothing else changed. Drop this patch
-# when bindgen compiles against syn 3 or skia-bindings moves its pin.
-bindgen = { path = "crates/torogao-mobile-slint/vendor/bindgen-0.73.2" }
