@@ -11,6 +11,14 @@
 //!   component) into DIR, and prints the stage report as JSON
 //!   (censuses, sheet preservation, M1/M2 of the body against
 //!   the donor's body class, output hashes).
+//! - `quadretopo <donor.glb> [--target-faces N] --out
+//!   <out.glb>` — the quad retopo stage (Charakuru G2): a
+//!   quad-dominant remesh of a generator-density donor at a
+//!   face budget (default 100,000), chained after `generate`.
+//!   Writes the triangulated GLB (quads split on the
+//!   extraction diagonal) and prints the stage report as
+//!   JSON (quad fraction, face count, M1/M2 against the
+//!   donor, output hash).
 //! - `cas-compare <prediction.glb> <reference.glb>` — the
 //!   M2-CAS comparison instrument on two GLB files: the CAS
 //!   Chamfer readout as JSON (all parts of each file merged).
@@ -156,6 +164,7 @@ use torogao_meshfit::ops::{
 };
 use torogao_meshfit::photogrammetry;
 use torogao_meshfit::pipeline::{PipelineInputs, RefineRequest, run_pipeline, twin_check};
+use torogao_meshfit::quadretopo::{QuadRetopoOptions, run_quadretopo};
 use torogao_meshfit::refine::{
     ProtocolConfig, RefineConfig, RefineDisposition, RefineInput, RefineJoint, RefinementRecord,
     binding_for, influences_from_rows, refine as run_refine, rows_from_influences,
@@ -1954,11 +1963,41 @@ fn cmd_remesh(args: &[String]) -> CliResult<()> {
     }))
 }
 
+fn cmd_quadretopo(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let donor_path = args
+        .first()
+        .ok_or("usage: meshfit quadretopo <donor.glb> [--target-faces N] --out <out.glb>")?;
+    let target_faces: usize = match flag(&flags, "target-faces") {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| "--target-faces is not a number".to_string())?,
+        Err(_) => torogao_meshfit::quadretopo::TARGET_FACES_DEFAULT,
+    };
+    let out_path = flag(&flags, "out")?;
+    let bytes = io_read(donor_path)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let (positions, indices) = merged_world_geometry(&doc)?;
+    let output = run_quadretopo(&positions, &indices, &QuadRetopoOptions { target_faces })
+        .map_err(|err| err.to_string())?;
+    let triangulated = output.mesh.triangulated();
+    let out_bytes = subsets_glb_bytes(&[("quadretopo", &triangulated)]);
+    io_write(out_path, &out_bytes)?;
+    print_json(&serde_json::json!({
+        "report": output.report,
+        "output": {
+            "bytes": out_bytes.len(),
+            "sha256": torogao_meshfit::hash::sha256_hex(&out_bytes),
+            "geometry_hash": geometry_hash(&triangulated.positions, &triangulated.indices),
+        },
+    }))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|lod|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
+            "usage: meshfit <intake|trellis-intake|remesh|quadretopo|cas-compare|derive-anchors|segment|lod|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
@@ -1966,6 +2005,7 @@ fn main() -> ExitCode {
     let result: CliResult<u8> = match command.as_str() {
         "intake" => cmd_intake(rest).map(|()| 0),
         "remesh" => cmd_remesh(rest).map(|()| 0),
+        "quadretopo" => cmd_quadretopo(rest).map(|()| 0),
         "cas-compare" => cmd_cas_compare(rest).map(|()| 0),
         "targetset" => cmd_targetset(rest).map(|()| 0),
         "proportions" => cmd_proportions(rest).map(|()| 0),

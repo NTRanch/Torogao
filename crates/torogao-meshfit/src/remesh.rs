@@ -79,8 +79,17 @@ use crate::glb::GlbDocument;
 use crate::glb_build::BinSink;
 use crate::measure::{self, ChamferMeasurement, IdentityMeasurement};
 
-/// Grid cell cap, carried from the spike's DESIGN bound.
-pub const CELLS_MAX: u64 = 300_000_000;
+/// Grid cell cap, carried from the spike's DESIGN bound at
+/// 300M and raised to 600M by the Charakuru G2 lane
+/// (2026-12-25): the quad retopo stage's 100,000-face budget
+/// on the TRELLIS.2 donor of record (surface area ≈0.153 m²
+/// in a near-unit AABB) solves to a ≈1.24 mm cell and a
+/// 523,102,866-cell grid, which the spike bound refused.
+/// The cap's purpose is unchanged — a hard bound on the
+/// field arrays' allocation (≈5.3 GiB at 523M cells across
+/// the class/vote/layer/field arrays) — and broker admission
+/// governs the machine-level memory budget, as before.
+pub const CELLS_MAX: u64 = 600_000_000;
 
 /// Field bias: keeps node values off exact zero so edge
 /// crossings are always well-defined.
@@ -114,10 +123,10 @@ const CHECKERBOARD_SWEEP_FLIPS_MAX: usize = 200_000;
 /// Cap on guarded edge collapses in the degenerate cure.
 const COLLAPSE_STEPS_MAX: usize = 512;
 
-const CLASS_UNKNOWN: u8 = 0;
-const CLASS_SURFACE: u8 = 1;
-const CLASS_OUTSIDE: u8 = 2;
-const CLASS_INSIDE: u8 = 3;
+pub(crate) const CLASS_UNKNOWN: u8 = 0;
+pub(crate) const CLASS_SURFACE: u8 = 1;
+pub(crate) const CLASS_OUTSIDE: u8 = 2;
+pub(crate) const CLASS_INSIDE: u8 = 3;
 
 /// Stage options. Cell size is the one physical parameter;
 /// the sheet-split thresholds are the named constants above.
@@ -279,20 +288,23 @@ pub struct StageOutput {
 }
 
 /// Grid geometry: origin (world), cell size, cell dims.
-struct Grid {
-    origin: [f32; 3],
-    cell: f32,
-    dims: [usize; 3],
+/// Shared with [`crate::quadretopo`], which builds its field
+/// through the same construction so the two stages can never
+/// disagree about what the donor's occupancy is.
+pub(crate) struct Grid {
+    pub(crate) origin: [f32; 3],
+    pub(crate) cell: f32,
+    pub(crate) dims: [usize; 3],
 }
 
 impl Grid {
-    fn cell_count(&self) -> usize {
+    pub(crate) fn cell_count(&self) -> usize {
         self.dims[0] * self.dims[1] * self.dims[2]
     }
     fn node_dims(&self) -> [usize; 3] {
         [self.dims[0] + 1, self.dims[1] + 1, self.dims[2] + 1]
     }
-    fn cell_index(&self, i: usize, j: usize, k: usize) -> usize {
+    pub(crate) fn cell_index(&self, i: usize, j: usize, k: usize) -> usize {
         (k * self.dims[1] + j) * self.dims[0] + i
     }
     fn node_index(&self, i: usize, j: usize, k: usize) -> usize {
@@ -310,7 +322,7 @@ impl Grid {
 
 /// Build the grid over the geometry bounds, padded two cells
 /// on every side so the surface never touches the border.
-fn make_grid(positions: &[[f32; 3]], cell: f32) -> Result<Grid> {
+pub(crate) fn make_grid(positions: &[[f32; 3]], cell: f32) -> Result<Grid> {
     let (min, max) = geom::bounds(positions);
     let mut dims = [0_usize; 3];
     let mut origin = [0.0_f32; 3];
@@ -334,7 +346,12 @@ fn make_grid(positions: &[[f32; 3]], cell: f32) -> Result<Grid> {
 
 /// Rasterize triangles: mark every cell a triangle's AABB
 /// touches as SURFACE.
-fn mark_surface_cells(grid: &Grid, positions: &[[f32; 3]], indices: &[u32], class: &mut [u8]) {
+pub(crate) fn mark_surface_cells(
+    grid: &Grid,
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    class: &mut [u8],
+) {
     let h = grid.cell;
     for face in indices.chunks_exact(3) {
         let (lo, hi) = face_cell_range(grid, positions, face, h);
@@ -377,7 +394,7 @@ fn face_cell_range(
 /// bridges sheet openings up to ~2 cells wide that the raw
 /// AABB rasterization leaves open; distance layers still
 /// measure to the TRUE surface cells.
-fn dilate_surface(grid: &Grid, class: &[u8]) -> Vec<u8> {
+pub(crate) fn dilate_surface(grid: &Grid, class: &[u8]) -> Vec<u8> {
     let [nx, ny, nz] = grid.dims;
     let mut dilated = class.to_vec();
     for k in 0..nz {
@@ -414,7 +431,7 @@ fn dilate_surface(grid: &Grid, class: &[u8]) -> Vec<u8> {
 
 /// Flood fill from every border cell through non-surface
 /// cells: those become OUTSIDE; the rest become INSIDE.
-fn classify_cells(grid: &Grid, class: &mut [u8]) {
+pub(crate) fn classify_cells(grid: &Grid, class: &mut [u8]) {
     let [nx, ny, nz] = grid.dims;
     let mut stack: Vec<usize> = Vec::new();
     let mut seed = |i: usize, j: usize, k: usize, stack: &mut Vec<usize>| {
@@ -478,7 +495,7 @@ fn neighbours6(grid: &Grid, i: usize, j: usize, k: usize) -> [(usize, usize, usi
 
 /// BFS layer distance (in cells) from the nearest seed cell,
 /// over all cells. Seeds are layer 0.
-fn layers_from_seeds(grid: &Grid, seeds: &[bool]) -> Vec<u16> {
+pub(crate) fn layers_from_seeds(grid: &Grid, seeds: &[bool]) -> Vec<u16> {
     let [nx, ny, _] = grid.dims;
     let mut layer = vec![u16::MAX; grid.cell_count()];
     let mut queue: VecDeque<usize> = VecDeque::new();
@@ -544,7 +561,7 @@ fn geodesic_layers(grid: &Grid, solid: &[bool], core: &[bool]) -> Vec<u16> {
 /// builder serve both the whole-donor field (votes from the
 /// flood classification, layers to the true surface) and the
 /// body field (votes from the body solid, layers to its skin).
-fn node_field(grid: &Grid, vote: &[i8], layer: &[u16]) -> Vec<f32> {
+pub(crate) fn node_field(grid: &Grid, vote: &[i8], layer: &[u16]) -> Vec<f32> {
     let nd = grid.node_dims();
     let mut field = vec![0.0_f32; nd[0] * nd[1] * nd[2]];
     for k in 0..nd[2] {
@@ -635,7 +652,7 @@ pub struct CheckerboardStats {
     pub stuck_quads: usize,
 }
 
-fn eliminate_checkerboards(grid: &Grid, field: &mut [f32]) -> CheckerboardStats {
+pub(crate) fn eliminate_checkerboards(grid: &Grid, field: &mut [f32]) -> CheckerboardStats {
     let nd = grid.node_dims();
     let flip_magnitude = 0.25 * grid.cell;
     let mut stats = CheckerboardStats::default();
@@ -852,11 +869,31 @@ const CUBE_EDGES: [[usize; 2]; 12] = [
     [3, 7],
 ];
 
-/// Surface nets extraction. Returns (positions, indices,
+/// Surface nets extraction, triangulated form: the quads of
+/// [`extract_surface_quads`] split on the (0, 2) diagonal, in
+/// emission order. This is the form the remesh stage's gates
+/// and GLB exports consume; the split is a representation
+/// change only, never a topology change.
+fn extract_surface(grid: &Grid, field: &[f32]) -> (Vec<[f32; 3]>, Vec<u32>, usize) {
+    let (positions, quads, skipped) = extract_surface_quads(grid, field);
+    let mut indices = Vec::with_capacity(quads.len() * 6);
+    for quad in &quads {
+        indices.extend_from_slice(&[quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
+    }
+    (positions, indices, skipped)
+}
+
+/// Surface nets extraction. Returns (positions, quads,
 /// skipped_quads). Crack-free by construction: each
 /// sign-changing grid edge emits exactly one quad shared by
-/// its four adjacent cubes.
-fn extract_surface(grid: &Grid, field: &[f32]) -> (Vec<[f32; 3]>, Vec<u32>, usize) {
+/// its four adjacent cubes. The quad is the extraction's
+/// native face; [`crate::quadretopo`] consumes this form
+/// directly so its quad accounting is measured on the
+/// extraction itself, not reconstructed from triangles.
+pub(crate) fn extract_surface_quads(
+    grid: &Grid,
+    field: &[f32],
+) -> (Vec<[f32; 3]>, Vec<[u32; 4]>, usize) {
     let [nx, ny, nz] = grid.dims;
     let mut cube_vertex = vec![u32::MAX; grid.cell_count()];
     let mut positions: Vec<[f32; 3]> = Vec::new();
@@ -905,7 +942,7 @@ fn extract_surface(grid: &Grid, field: &[f32]) -> (Vec<[f32; 3]>, Vec<u32>, usiz
     }
     // One quad per sign-changing grid edge, joining the four
     // adjacent cubes' vertices.
-    let mut indices: Vec<u32> = Vec::new();
+    let mut quads: Vec<[u32; 4]> = Vec::new();
     let mut skipped = 0_usize;
     let nd = grid.node_dims();
     for k in 0..nd[2] {
@@ -959,17 +996,16 @@ fn extract_surface(grid: &Grid, field: &[f32]) -> (Vec<[f32; 3]>, Vec<u32>, usiz
                     if here > 0.0 {
                         quad.reverse();
                     }
-                    indices
-                        .extend_from_slice(&[quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
+                    quads.push(quad);
                 }
             }
         }
     }
-    (positions, indices, skipped)
+    (positions, quads, skipped)
 }
 
 /// Signed volume of an indexed triangle mesh (world frame).
-fn signed_volume(positions: &[[f32; 3]], indices: &[u32]) -> f64 {
+pub(crate) fn signed_volume(positions: &[[f32; 3]], indices: &[u32]) -> f64 {
     let mut volume = 0.0_f64;
     for face in indices.chunks_exact(3) {
         let a = positions[face[0] as usize];
@@ -1131,7 +1167,7 @@ fn area_of_faces(positions: &[[f32; 3]], indices: &[u32], keep: &[bool]) -> f64 
 
 /// Total surface area of an indexed mesh, m² (f64 sum of
 /// per-face areas).
-fn mesh_area(positions: &[[f32; 3]], indices: &[u32]) -> f64 {
+pub(crate) fn mesh_area(positions: &[[f32; 3]], indices: &[u32]) -> f64 {
     let mut area = 0.0_f64;
     for face in indices.chunks_exact(3) {
         let a = positions[face[0] as usize];

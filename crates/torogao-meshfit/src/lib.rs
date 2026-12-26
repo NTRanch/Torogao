@@ -81,6 +81,15 @@
 //! output), with the source's `iter_fact` stamp and output
 //! merge.
 //!
+//! Quad retopo stage ([`quadretopo`]): the Charakuru G2
+//! build-out — a quad-dominant remesh at a named character
+//! face budget (~100k) over a generator-density donor,
+//! chained after [`generate`]. It builds the whole-donor
+//! occupancy field through the remesh stage's own field
+//! construction and extracts surface nets in their native
+//! quad form, reporting quad fraction, face count, and the
+//! M1/M2 deviation figures against the donor.
+//!
 //! Guided retopo ([`retopo`]): the stroke-data patch-fill
 //! stage — a `guided-retopo-strokes/1` document (surface
 //! anchors, side chains, corner marks, pattern assignment)
@@ -153,6 +162,7 @@ pub mod ops;
 pub mod photogrammetry;
 pub mod pipeline;
 pub mod proc;
+pub mod quadretopo;
 pub mod recsubdiv;
 pub mod reffit;
 pub mod refine;
