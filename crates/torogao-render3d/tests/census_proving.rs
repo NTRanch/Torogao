@@ -55,9 +55,13 @@ fn expected(entries: &[([u8; 3], &str)]) -> BTreeMap<[u8; 3], String> {
 }
 
 /// A value well clear of every other value in these
-/// tests (16 counts apart in the red channel).
+/// tests: 16 counts apart in the red channel, rolling
+/// into the green channel past k = 15 (16 * k overflows
+/// a u8 at k = 16; the two-channel form keeps every
+/// value distinct and every k <= 15 value identical).
 fn v(k: u8) -> [u8; 3] {
-    [16 * k, 100, 100]
+    let k = u16::from(k);
+    [(16 * (k % 16)) as u8, (100 + 16 * (k / 16)) as u8, 100]
 }
 
 #[test]
@@ -223,4 +227,122 @@ fn assignment_tolerance_claims_at_four_and_refuses_at_five() {
     let census = census_frame(&far, &expected);
     assert_eq!(census.unexpected_values.len(), 1);
     assert_eq!(census.missing_expected, vec!["material 0 (m) band 0"]);
+}
+
+// ----------------------------------------------------------------
+// The rim/spec census shape (the T-G3 follow-on): the
+// expected set `cel_still` derives for a fixture whose
+// subject authors a lit rim and a banded spec — three
+// bands, one rim value per band, the spec value over
+// the lit band, and the ink. The planted-defect arms
+// are the point: a frame missing its lit rim (or its
+// spec) must fail the leg, by name.
+
+/// The rim/spec expected set, labels in the exact
+/// shape `cel_still`'s expected-values derivation
+/// writes (`material M (name) band B rim|spec`).
+fn rim_spec_expected() -> BTreeMap<[u8; 3], String> {
+    expected(&[
+        (v(1), "material 0 (skin) band 0"),
+        (v(2), "material 0 (skin) band 1"),
+        (v(3), "material 0 (skin) band 2"),
+        (v(4), "material 0 (skin) band 0 rim"),
+        (v(5), "material 0 (skin) band 1 rim"),
+        (v(6), "material 0 (skin) band 2 rim"),
+        (v(7), "material 0 (skin) band 2 spec"),
+        (INK, "outline ink"),
+    ])
+}
+
+#[test]
+fn rim_spec_frame_passes_the_full_census() {
+    let expected = rim_spec_expected();
+    let frame = frame(
+        64,
+        &[
+            (v(1), 300),
+            (v(2), 260),
+            (v(3), 240),
+            (v(4), 120),
+            (v(5), 110),
+            (v(6), 100),
+            (v(7), 90),
+            (INK, 80),
+        ],
+    );
+    let census = census_frame(&frame, &expected);
+    assert_eq!(census.distinct_subject_values, 8);
+    assert_eq!(census.top8_share, 1.0, "eight lawful values fill the top 8");
+    assert!(census.unexpected_values.is_empty());
+    assert!(census.missing_expected.is_empty());
+
+    let whole = mask(&frame, 0, (frame.width * frame.height) as usize);
+    let segmented = census_frame_segmented(&frame, &expected, &[("frame", &whole)]);
+    assert!(segmented.pass, "segmented verdict: {segmented:?}");
+}
+
+#[test]
+fn frame_missing_its_lit_rim_fails_the_census() {
+    // The planted defect: bands, spec, and ink all
+    // delivered, the rim values absent — the render
+    // the pre-follow-on fixture construction produced
+    // (rim colour black, the band adding zero).
+    let expected = rim_spec_expected();
+    let frame = frame(
+        64,
+        &[(v(1), 300), (v(2), 260), (v(3), 240), (v(7), 90), (INK, 80)],
+    );
+    let census = census_frame(&frame, &expected);
+    assert!(census.unexpected_values.is_empty());
+    assert_eq!(
+        census.missing_expected,
+        vec![
+            "material 0 (skin) band 0 rim".to_string(),
+            "material 0 (skin) band 1 rim".to_string(),
+            "material 0 (skin) band 2 rim".to_string(),
+        ],
+        "the three rim values are missing, by name"
+    );
+
+    // The adjudicated rule gates it too: the rim
+    // labels belong to a material whose observed share
+    // is far above the 1% floor, so they are failures,
+    // never notes.
+    let whole = mask(&frame, 0, (frame.width * frame.height) as usize);
+    let segmented = census_frame_segmented(&frame, &expected, &[("frame", &whole)]);
+    assert_eq!(segmented.missing_failures.len(), 3);
+    assert!(segmented.missing_notes.is_empty());
+    assert!(!segmented.pass, "a rimless frame must not pass");
+}
+
+#[test]
+fn frame_missing_its_spec_fails_the_census() {
+    // The second planted defect: rim delivered, the
+    // banded spec absent (the mask-0 construction).
+    let expected = rim_spec_expected();
+    let frame = frame(
+        64,
+        &[
+            (v(1), 300),
+            (v(2), 260),
+            (v(3), 240),
+            (v(4), 120),
+            (v(5), 110),
+            (v(6), 100),
+            (INK, 80),
+        ],
+    );
+    let census = census_frame(&frame, &expected);
+    assert!(census.unexpected_values.is_empty());
+    assert_eq!(
+        census.missing_expected,
+        vec!["material 0 (skin) band 2 spec".to_string()]
+    );
+    let whole = mask(&frame, 0, (frame.width * frame.height) as usize);
+    let segmented = census_frame_segmented(&frame, &expected, &[("frame", &whole)]);
+    assert_eq!(
+        segmented.missing_failures,
+        vec!["material 0 (skin) band 2 spec".to_string()]
+    );
+    assert!(!segmented.pass, "a spec-less frame must not pass");
 }

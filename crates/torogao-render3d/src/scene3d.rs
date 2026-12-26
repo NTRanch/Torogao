@@ -103,6 +103,12 @@ struct SceneDoc {
     /// Ambient (world) colour, linear.
     world: Option<[f64; 3]>,
     warm_cool: Option<f64>,
+    /// The cel shading spec (SK-0702 law, `crate::cel`),
+    /// in the cel-spec/1 field shape — the same data a
+    /// cel-spec file carries. Absent = the scene packs
+    /// without cel data, bit-identical to before this
+    /// wiring (the cel follow-on, 2026-12-25).
+    cel: Option<crate::cel::CelSpec>,
     nodes: Vec<NodeSpec>,
 }
 
@@ -236,6 +242,11 @@ pub struct Scene3d {
     pub warm_cool: f32,
     pub active_camera: String,
     pub lighting_group: Option<String>,
+    /// The document's cel spec, validated at load and
+    /// carried to the pack: [`Scene3d::pack`] populates
+    /// `PackedScene.cel` from it. `None` when the
+    /// document carries no cel block.
+    pub cel: Option<crate::cel::CelSpec>,
     /// Every named camera: id -> view matrix.
     pub cameras: Vec<(String, Mat4)>,
     /// Every anchor: id -> world matrix (staging markers,
@@ -248,11 +259,17 @@ impl Scene3d {
     /// Pack the composed scene for the backend boundary:
     /// the staged character's model (or an empty model
     /// when the scene stages nobody) plus the set.
+    /// `pack_scene` leaves `PackedScene.cel` as `None`;
+    /// the document's cel block, when present, is
+    /// populated here — before this wiring only the
+    /// cel_still route filled that field, by hand.
     pub fn pack(&self) -> PackedScene {
-        match &self.character {
+        let mut packed = match &self.character {
             Some(character) => pack_scene(&character.model, &self.scene),
             None => pack_scene(&empty_model(), &self.scene),
-        }
+        };
+        packed.cel = self.cel.clone();
+        packed
     }
 
     /// The draw packet for the proof frame.
@@ -978,6 +995,12 @@ pub fn load_scene3d(bytes: &[u8], base_dir: &Path) -> Result<Scene3d, RenderErro
     if world_colour.iter().any(|c| !(0.0..=1.0).contains(c)) {
         return Err(doc_err("world components outside 0..=1"));
     }
+    // The cel block is validated by the cel law itself:
+    // an out-of-law spec is a typed document error here,
+    // never a silent gradient at pack time.
+    if let Some(cel) = &doc.cel {
+        cel.validate()?;
+    }
     if let Some(group) = &doc.lighting_group {
         if !seen.contains(group.as_str()) {
             return Err(doc_err(format!(
@@ -1066,6 +1089,7 @@ pub fn load_scene3d(bytes: &[u8], base_dir: &Path) -> Result<Scene3d, RenderErro
         warm_cool: warm_cool as f32,
         active_camera: doc.active_camera.clone(),
         lighting_group: doc.lighting_group.clone(),
+        cel: doc.cel.clone(),
         cameras,
         anchors,
         character,
@@ -1152,6 +1176,56 @@ mod tests {
         assert!((spot.direction.x + 1.5 / len).abs() < 1e-5);
         assert!((spot.direction.y + 2.4 / len).abs() < 1e-5);
         assert!(spot.inner_cos > spot.outer_cos, "cone cosines ordered");
+    }
+
+    /// The base document plus a cel block in the
+    /// cel-spec/1 field shape (the law's default spec
+    /// with one material).
+    fn doc_with_cel() -> String {
+        DOC.replacen(
+            "\"warm_cool\": 0.3,",
+            "\"warm_cool\": 0.3,\n        \"cel\": {\n            \"enabled\": true, \"steps\": 3,\n            \"thresholds\": [0.12, 0.30, 0.0],\n            \"gain\": 0.85, \"raw_max\": 1.0,\n            \"ratios\": [0.78, 0.58, 0.36],\n            \"spec_threshold\": 0.5, \"shadow_hue_shift_deg\": 0.0,\n            \"outline_width_m\": 0.006, \"outline_ink_factor\": 0.22,\n            \"outline_color\": [0.02, 0.02, 0.03],\n            \"materials\": [ { \"name\": \"skin\", \"base\": [0.92, 0.72, 0.58] } ]\n        },",
+            1,
+        )
+    }
+
+    #[test]
+    fn cel_block_rides_the_document_into_the_pack() {
+        let scene = load(&doc_with_cel()).expect("scene with a cel block loads");
+        let cel = scene.cel.clone().expect("the cel spec is carried");
+        assert!(cel.enabled);
+        assert_eq!(cel.steps, 3);
+        assert_eq!(cel.materials.len(), 1);
+        assert_ne!(cel.uniforms(), [[0.0; 4]; 4], "enabled rows are nonzero");
+        // The pack carries it: the scene-data route now
+        // populates PackedScene.cel, where pack_scene
+        // alone leaves None (before this wiring only
+        // cel_still filled the field, by hand).
+        let packed = scene.pack();
+        assert_eq!(packed.cel, scene.cel);
+        assert_eq!(
+            packed.cel.as_ref().map(|c| c.uniforms()),
+            Some(cel.uniforms())
+        );
+    }
+
+    #[test]
+    fn no_cel_block_packs_without_cel() {
+        let scene = load(DOC).expect("base scene loads");
+        assert!(scene.cel.is_none());
+        assert!(scene.pack().cel.is_none());
+    }
+
+    #[test]
+    fn out_of_law_cel_block_is_refused_at_load() {
+        // Steps 5 is outside the law's tables (2, 3, 4):
+        // the load refuses by the cel law's own error.
+        let doc = doc_with_cel().replacen("\"steps\": 3", "\"steps\": 5", 1);
+        let err = load(&doc).expect_err("out-of-law cel block refuses");
+        assert!(
+            err.to_string().contains("cel spec"),
+            "error names the cel spec: {err}"
+        );
     }
 
     #[test]

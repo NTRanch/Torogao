@@ -34,6 +34,14 @@
 //!     within the measured mirror-vs-GPU display
 //!     tolerance of 4 counts); an unassignable value
 //!     is a melt, counted by name;
+//!   - the rim/spec terms, when a subject authors
+//!     them (the T-G3 follow-on census): one rim
+//!     value per band and the spec value over the
+//!     lit band join the expected set, so a frame
+//!     missing its lit rim or its banded spec fails
+//!     by name — the original fixture authors
+//!     neither, and its census set stays bands + ink
+//!     by construction;
 //!   - the hull trap test: the same scene rendered
 //!     with hulls off must not show a HIGHER lit-band
 //!     share than with hulls on beyond tolerance —
@@ -96,6 +104,21 @@ struct CelSubject {
     center: [f32; 3],
     radii: [f32; 3],
     material: usize,
+    /// Authored rim colour (linear RGB) for this
+    /// subject's material: the rim band then adds
+    /// light, and the census expects the rim values.
+    /// Absent (or black) = the original fixture's
+    /// construction, where the rim band runs and adds
+    /// exactly zero.
+    #[serde(default)]
+    rim_color: Option<[f32; 3]>,
+    /// Authored packed spec mask (0..=255) for this
+    /// subject: nonzero lets the banded specular fire,
+    /// and the census expects it over the lit band.
+    /// Absent = mask 0 (specular absent, the law's
+    /// other lawful state).
+    #[serde(default)]
+    spec_mask: Option<u8>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -263,9 +286,14 @@ fn fixture_model(file: &CelFile) -> Model {
     }
 }
 
+/// The fixture's master rim strength (toon0.w): the
+/// one value both the fixture's `ToonSettings` and
+/// the census's expected rim values derive from.
+const FIXTURE_RIM_STRENGTH: f32 = 0.35;
+
 /// The fixture's toon contract textures. The packed
 /// texture is one texel per subject: AO 1, spec mask
-/// 0 (specular absent in the fixture — the banded
+/// as authored (0 = specular absent — the banded
 /// path is gated by the mask, per the law), metal 0,
 /// alpha = the subject's material ID in 1/15 steps.
 /// Ramp/face/sphere are contract-shape dummies the
@@ -274,15 +302,26 @@ fn fixture_toon(file: &CelFile, outline_width_m: f32) -> Result<ToonData, String
     let n = file.scene.subjects.len();
     let mut packed = Vec::with_capacity(n * 4);
     for subject in &file.scene.subjects {
-        packed.extend_from_slice(&[255, 0, 0, (subject.material * 17) as u8]);
+        packed.extend_from_slice(&[
+            255,
+            subject.spec_mask.unwrap_or(0),
+            0,
+            (subject.material * 17) as u8,
+        ]);
     }
     let mut params = ToonParams::default();
     for e in params.entries.iter_mut() {
-        // The fixture's rim colour is black: the rim
-        // band runs (rim_size default) and adds
-        // exactly zero, keeping the census set at
-        // bands + ink by construction.
+        // The fixture's rim colour is black unless a
+        // subject authors one: the rim band runs
+        // (rim_size default) and adds exactly zero,
+        // keeping the census set at bands + ink by
+        // construction.
         e.rim_color = [0.0, 0.0, 0.0];
+    }
+    for subject in &file.scene.subjects {
+        if let Some(rim) = subject.rim_color {
+            params.entries[subject.material].rim_color = rim;
+        }
     }
     Ok(ToonData {
         textures: ToonTextures {
@@ -295,17 +334,36 @@ fn fixture_toon(file: &CelFile, outline_width_m: f32) -> Result<ToonData, String
         settings: ToonSettings {
             head_joint: -1,
             outline_width_m,
-            rim_strength: 0.35,
+            rim_strength: FIXTURE_RIM_STRENGTH,
             ..ToonSettings::default()
         },
     })
+}
+
+/// A subject authors a lit rim when it names a
+/// non-black rim colour (black adds exactly zero —
+/// the original fixture's construction).
+fn rim_authored(subject: &CelSubject) -> Option<[f32; 3]> {
+    subject.rim_color.filter(|c| *c != [0.0, 0.0, 0.0])
+}
+
+/// A subject authors a lit spec when it names a
+/// nonzero spec mask; the return is the mask as the
+/// shader's packed sample reads it (byte / 255).
+fn spec_authored(subject: &CelSubject) -> Option<f32> {
+    subject
+        .spec_mask
+        .filter(|m| *m > 0)
+        .map(|m| f32::from(m) / 255.0)
 }
 
 /// The expected display-space subject values, derived
 /// from the spec alone (the census's ground truth):
 /// per material and band, the band colour at the
 /// fixture's one light scale, through the shared
-/// display transform; plus the one ink colour.
+/// display transform; plus the one ink colour; plus,
+/// for subjects that author them, the rim values (one
+/// per band) and the spec value (lit band).
 fn expected_values(file: &CelFile) -> BTreeMap<[u8; 3], String> {
     let scene = &file.scene;
     let floor_avg = (scene.world[0] + scene.world[1] + scene.world[2]) / 3.0;
@@ -326,6 +384,49 @@ fn expected_values(file: &CelFile) -> BTreeMap<[u8; 3], String> {
             out.insert(
                 key,
                 format!("material {mi} ({}) band {band}", material.name),
+            );
+        }
+    }
+    // The rim and spec terms (the T-G3 follow-on
+    // census): additive over the band colour, in the
+    // shader's own terms (`shade_cel` in
+    // character.frag). Rim: rim colour x (rim
+    // strength x sun energy), over every band the
+    // annulus crosses. Spec: the white tint (packed
+    // metal 0 and params spec_tint 0, by fixture
+    // construction) x (mask x sun energy), over the
+    // lit band only — the authored fixtures keep the
+    // sun within ~17 degrees of the view axis, where
+    // the spec disc (lobe >= threshold at exponent
+    // 48) sits inside the lit band by the gain law;
+    // a fixture breaking that geometry fails here on
+    // a missing or unexpected value, by name.
+    for subject in &file.scene.subjects {
+        let mi = subject.material;
+        let material = &file.cel.materials[mi];
+        if let Some(rim) = rim_authored(subject) {
+            let add = FIXTURE_RIM_STRENGTH * scene.sun_energy;
+            for band in 0..(file.cel.steps as usize) {
+                let c = band_colour(material.base, band, &file.cel);
+                let key = to_bytes([
+                    c[0] * k + rim[0] * add,
+                    c[1] * k + rim[1] * add,
+                    c[2] * k + rim[2] * add,
+                ]);
+                out.insert(
+                    key,
+                    format!("material {mi} ({}) band {band} rim", material.name),
+                );
+            }
+        }
+        if let Some(mask) = spec_authored(subject) {
+            let lit = (file.cel.steps - 1) as usize;
+            let c = band_colour(material.base, lit, &file.cel);
+            let add = mask * scene.sun_energy;
+            let key = to_bytes([c[0] * k + add, c[1] * k + add, c[2] * k + add]);
+            out.insert(
+                key,
+                format!("material {mi} ({}) band {lit} spec", material.name),
             );
         }
     }
@@ -510,6 +611,25 @@ fn run() -> Result<(), String> {
             return Err(format!("subject {} has a non-positive radius", s.name));
         }
     }
+    // Rim/spec authoring is per material-ID (the
+    // params table's grain): two subjects sharing one
+    // material may not author conflicting rim/spec
+    // data.
+    let mut authored: BTreeMap<usize, (Option<[f32; 3]>, Option<u8>)> = BTreeMap::new();
+    for s in &file.scene.subjects {
+        if s.rim_color.is_none() && s.spec_mask.is_none() {
+            continue;
+        }
+        let entry = (s.rim_color, s.spec_mask);
+        if let Some(prev) = authored.insert(s.material, entry) {
+            if prev != entry {
+                return Err(format!(
+                    "subjects sharing material {} author conflicting rim/spec data",
+                    s.material
+                ));
+            }
+        }
+    }
     // The gain discipline, measured: the fixture's
     // own vertex maximum of the raw diffuse factor,
     // against the spec's stated raw_max.
@@ -544,9 +664,19 @@ fn run() -> Result<(), String> {
 
     let expected = expected_values(&file);
     println!("expected subject values: {}", expected.len());
-    if expected.len() != file.cel.materials.len() * (file.cel.steps as usize) + 1 {
+    let mut lawful = file.cel.materials.len() * (file.cel.steps as usize) + 1;
+    for subject in &file.scene.subjects {
+        if rim_authored(subject).is_some() {
+            lawful += file.cel.steps as usize;
+        }
+        if spec_authored(subject).is_some() {
+            lawful += 1;
+        }
+    }
+    if expected.len() != lawful {
         return Err(
-            "expected-value collision: two bands or materials share a display value".to_string(),
+            "expected-value collision: two bands, materials, or rim/spec terms share a display value"
+                .to_string(),
         );
     }
 

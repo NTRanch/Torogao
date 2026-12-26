@@ -1,0 +1,90 @@
+{
+    "cel": {
+        "enabled": true,
+        "gain": 0.8586,
+        "materials": [
+            {
+                "base": [
+                    0.92,
+                    0.72,
+                    0.58
+                ],
+                "name": "skin"
+            }
+        ],
+        "outline_color": [
+            0.02,
+            0.02,
+            0.03
+        ],
+        "outline_ink_factor": 0.22,
+        "outline_width_m": 0.005,
+        "ratios": [
+            0.78,
+            0.58,
+            0.36
+        ],
+        "raw_max": 0.99,
+        "shadow_hue_shift_deg": 0.0,
+        "spec_threshold": 0.5,
+        "steps": 3,
+        "thresholds": [
+            0.12,
+            0.3,
+            0.0
+        ]
+    },
+    "format": "cel-spec/1",
+    "scene": {
+        "camera_eye": [
+            0.0,
+            1.15,
+            -4.6
+        ],
+        "camera_target": [
+            0.0,
+            1.05,
+            0.0
+        ],
+        "camera_up": [
+            0.0,
+            1.0,
+            0.0
+        ],
+        "height": 240,
+        "subjects": [
+            {
+                "center": [
+                    0.1,
+                    1.3,
+                    0.0
+                ],
+                "material": 0,
+                "name": "head",
+                "radii": [
+                    0.27,
+                    0.27,
+                    0.27
+                ],
+                "rim_color": [
+                    0.25,
+                    0.55,
+                    1.0
+                ],
+                "spec_mask": 255
+            }
+        ],
+        "sun_energy": 2.5,
+        "sun_to_light": [
+            0.25,
+            0.18,
+            -1.0
+        ],
+        "width": 320,
+        "world": [
+            0.1,
+            0.1,
+            0.1
+        ]
+    }
+}
