@@ -88,6 +88,9 @@ pub struct BudgetOutcome {
     pub max_error: f32,
     /// Whether decimation ran at all.
     pub applied: bool,
+    /// Face count after the grid-cluster pre-reduction, when it
+    /// ran (generation-density inputs only).
+    pub clustered_faces: Option<usize>,
 }
 
 /// Vertex/face census of a GLB, through the S0 census surface.
@@ -120,10 +123,40 @@ pub fn apply_face_budget(
                 mean_error: 0.0,
                 max_error: 0.0,
                 applied: false,
+                clustered_faces: None,
             },
         ));
     }
-    let ratio = target_faces as f32 / faces_before as f32;
+    // Generation-density inputs (tens of millions of faces) are
+    // grid-clustered first: a direct QEM pass over the raw
+    // generated mesh costs hours, the cluster pass is linear.
+    let (doc, clustered_faces) = if faces_before > target_faces.saturating_mul(4) {
+        let (clustered, faces) = lod::cluster_document(&doc, target_faces)?;
+        (clustered, Some(faces))
+    } else {
+        (doc, None)
+    };
+    let current_faces = clustered_faces.unwrap_or(faces_before);
+    if let Some(clustered) = clustered_faces {
+        if clustered <= target_faces {
+            // The cluster pass alone met the budget; no QEM pass.
+            let bytes = doc.to_bytes();
+            let (vertices_after, faces_after) = census_counts(&bytes, "genstudio-budget-output")?;
+            return Ok((
+                bytes,
+                BudgetOutcome {
+                    faces_before,
+                    faces_after,
+                    vertices_after,
+                    mean_error: 0.0,
+                    max_error: 0.0,
+                    applied: true,
+                    clustered_faces,
+                },
+            ));
+        }
+    }
+    let ratio = target_faces as f32 / current_faces as f32;
     let (doc, _tris, mean_error, max_error) = lod::decimate_document(&doc, ratio)?;
     let bytes = doc.to_bytes();
     let (vertices_after, faces_after) = census_counts(&bytes, "genstudio-budget-output")?;
@@ -136,6 +169,7 @@ pub fn apply_face_budget(
             mean_error,
             max_error,
             applied: true,
+            clustered_faces,
         },
     ))
 }
@@ -206,6 +240,7 @@ pub fn run(client: &RunnerClient, request: &GenstudioRequest) -> Result<Genstudi
                 "name": "budget",
                 "surface": "torogao-meshfit lod decimate (QEM)",
                 "applied": budget.applied,
+                "clustered_faces": budget.clustered_faces,
                 "faces_before": budget.faces_before,
                 "faces_after": budget.faces_after,
                 "vertices_after": budget.vertices_after,
@@ -257,6 +292,23 @@ mod tests {
         let (same, outcome) = apply_face_budget(fixture, faces).expect("budget passthrough");
         assert!(!outcome.applied);
         assert_eq!(same, fixture);
+    }
+
+    /// At a small target the cluster pre-reduction engages and
+    /// the stage still lands at or under target.
+    #[test]
+    fn budget_stage_clusters_generation_density_inputs() {
+        let fixture = include_bytes!("../tests/fixtures/segmentation/prima-finished.glb");
+        let (_v, faces) = census_counts(fixture, "genstudio-test-fixture").expect("census");
+        let target = (faces / 16).max(8);
+        let (_bytes, outcome) = apply_face_budget(fixture, target).expect("budget");
+        assert!(outcome.applied);
+        let clustered = outcome
+            .clustered_faces
+            .expect("cluster pre-reduction must engage at this ratio");
+        assert!(clustered < faces, "clustered {clustered} !< {faces}");
+        assert!(outcome.faces_after <= target);
+        assert!(outcome.faces_after > 0);
     }
 
     /// A zero target is the explicit no-budget form.

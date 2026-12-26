@@ -667,6 +667,265 @@ pub fn decimate_document(
     Ok((document, total_tris, mean_error, max_error))
 }
 
+/// Cluster one primitive's vertices onto a uniform grid of
+/// `cell` edge length: every vertex moves to the mean of its
+/// cell's members, faces whose corners collapse into fewer than
+/// three distinct vertices are dropped. Normals and UVs are
+/// averaged with the same weights; skin rows follow the first
+/// member of each cell (the stage's inputs are unskinned
+/// generation output; the rule is stated, not hidden).
+fn cluster_primitive(data: &PrimitiveData, cell: f32) -> PrimitiveData {
+    use std::collections::BTreeMap;
+    let mut cells: BTreeMap<(i64, i64, i64), usize> = BTreeMap::new();
+    let mut sums: Vec<[f64; 3]> = Vec::new();
+    let mut normal_sums: Vec<[f64; 3]> = Vec::new();
+    let mut uv_sums: Vec<[f64; 2]> = Vec::new();
+    let mut counts: Vec<u64> = Vec::new();
+    let mut first_member: Vec<usize> = Vec::new();
+    let morph_targets = data.morph_positions.len();
+    let mut morph_sums: Vec<[f64; 3]> = Vec::new();
+    let mut remap: Vec<u32> = Vec::with_capacity(data.positions.len());
+    for (index, position) in data.positions.iter().enumerate() {
+        let key = (
+            (position[0] / cell).floor() as i64,
+            (position[1] / cell).floor() as i64,
+            (position[2] / cell).floor() as i64,
+        );
+        let slot = *cells.entry(key).or_insert_with(|| {
+            sums.push([0.0; 3]);
+            normal_sums.push([0.0; 3]);
+            uv_sums.push([0.0; 2]);
+            counts.push(0);
+            first_member.push(index);
+            morph_sums.resize(morph_sums.len() + morph_targets, [0.0; 3]);
+            sums.len() - 1
+        });
+        for (target, deltas) in data.morph_positions.iter().enumerate() {
+            for axis in 0..3 {
+                morph_sums[slot * morph_targets + target][axis] += f64::from(deltas[index][axis]);
+            }
+        }
+        for axis in 0..3 {
+            sums[slot][axis] += f64::from(position[axis]);
+        }
+        if let Some(normals) = &data.normals {
+            for axis in 0..3 {
+                normal_sums[slot][axis] += f64::from(normals[index][axis]);
+            }
+        }
+        if let Some(uvs) = &data.uvs {
+            for axis in 0..2 {
+                uv_sums[slot][axis] += f64::from(uvs[index][axis]);
+            }
+        }
+        counts[slot] += 1;
+        remap.push(slot as u32);
+    }
+    let positions: Vec<[f32; 3]> = sums
+        .iter()
+        .zip(&counts)
+        .map(|(sum, &count)| {
+            [
+                (sum[0] / count as f64) as f32,
+                (sum[1] / count as f64) as f32,
+                (sum[2] / count as f64) as f32,
+            ]
+        })
+        .collect();
+    let normals = data.normals.as_ref().map(|_| {
+        normal_sums
+            .iter()
+            .zip(&counts)
+            .map(|(sum, &count)| {
+                let mean = [
+                    (sum[0] / count as f64) as f32,
+                    (sum[1] / count as f64) as f32,
+                    (sum[2] / count as f64) as f32,
+                ];
+                let len = (mean[0] * mean[0] + mean[1] * mean[1] + mean[2] * mean[2]).sqrt();
+                if len > 0.0 {
+                    [mean[0] / len, mean[1] / len, mean[2] / len]
+                } else {
+                    [0.0, 0.0, 1.0]
+                }
+            })
+            .collect::<Vec<[f32; 3]>>()
+    });
+    let uvs = data.uvs.as_ref().map(|_| {
+        uv_sums
+            .iter()
+            .zip(&counts)
+            .map(|(sum, &count)| {
+                [
+                    (sum[0] / count as f64) as f32,
+                    (sum[1] / count as f64) as f32,
+                ]
+            })
+            .collect::<Vec<[f32; 2]>>()
+    });
+    let joints = data
+        .joints
+        .as_ref()
+        .map(|rows| first_member.iter().map(|&i| rows[i]).collect());
+    let weights = data
+        .weights
+        .as_ref()
+        .map(|rows| first_member.iter().map(|&i| rows[i]).collect());
+    let mut indices: Vec<u32> = Vec::with_capacity(data.indices.len());
+    for tri in data.indices.as_chunks::<3>().0 {
+        let mapped = [
+            remap[tri[0] as usize],
+            remap[tri[1] as usize],
+            remap[tri[2] as usize],
+        ];
+        if mapped[0] != mapped[1] && mapped[1] != mapped[2] && mapped[0] != mapped[2] {
+            indices.extend_from_slice(&mapped);
+        }
+    }
+    let morph_positions: Vec<Vec<[f32; 3]>> = (0..morph_targets)
+        .map(|target| {
+            counts
+                .iter()
+                .enumerate()
+                .map(|(slot, &count)| {
+                    let sum = morph_sums[slot * morph_targets + target];
+                    [
+                        (sum[0] / count as f64) as f32,
+                        (sum[1] / count as f64) as f32,
+                        (sum[2] / count as f64) as f32,
+                    ]
+                })
+                .collect()
+        })
+        .collect();
+    PrimitiveData {
+        positions,
+        normals,
+        uvs,
+        indices,
+        joints,
+        weights,
+        morph_names: data.morph_names.clone(),
+        morph_positions,
+    }
+}
+
+/// Grid-cluster every part of `doc` toward a small multiple
+/// of `target_faces`, as a pre-reduction for
+/// [`decimate_document`] on generation-density meshes (tens of
+/// millions of faces), where a direct QEM pass costs hours.
+/// The cell estimate comes from the mesh's own mean edge length
+/// (face density scales with (edge/cell)^2 per patch), and the
+/// pass re-clusters from the original parts with an adjusted
+/// cell when the first pass misses the band, at most four
+/// passes, keeping the closest result. Returns the new document
+/// and its face count, which may land under the target (the
+/// caller then skips the QEM pass) or a small multiple over it.
+/// Callers gate engagement (the genstudio budget stage engages
+/// past 4x the target); this function always clusters.
+pub fn cluster_document(doc: &GlbDocument, target_faces: usize) -> Result<(GlbDocument, usize)> {
+    let parts = extract_parts(doc)?;
+    let total_faces: usize = parts.iter().map(|part| part.data.indices.len() / 3).sum();
+    // Mean edge length over a bounded sample of edges: the scale
+    // the cell estimate is built from. Face density scales with
+    // (edge / cell)^2 per patch, so cell = edge * sqrt(F / (3T))
+    // lands the pass near 3x the target for any geometry, thick
+    // or thin.
+    let mut edge_sum = 0.0f64;
+    let mut edge_count = 0u64;
+    for part in &parts {
+        let data = &part.data;
+        for tri in data.indices.as_chunks::<3>().0.iter().take(50_000) {
+            for (a, b) in [(0usize, 1usize), (1, 2), (2, 0)] {
+                let pa = data.positions[tri[a] as usize];
+                let pb = data.positions[tri[b] as usize];
+                let d =
+                    ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2) + (pa[2] - pb[2]).powi(2))
+                        .sqrt();
+                edge_sum += f64::from(d);
+                edge_count += 1;
+            }
+        }
+    }
+    let mean_edge = if edge_count > 0 {
+        (edge_sum / edge_count as f64) as f32
+    } else {
+        0.0
+    };
+    let mut cell = if mean_edge > 0.0 && target_faces > 0 {
+        mean_edge * (total_faces as f32 / (3.0 * target_faces as f32)).sqrt()
+    } else {
+        0.0
+    };
+    // Cluster from the ORIGINAL parts on every pass, adjusting
+    // the cell by the measured miss: too many faces, double the
+    // cell; too few, halve it. At most four passes; the closest
+    // result wins.
+    let mut best: Option<(Vec<PrimitiveData>, usize)> = None;
+    for _ in 0..4 {
+        if cell <= 0.0 {
+            break;
+        }
+        let clustered: Vec<PrimitiveData> = parts
+            .iter()
+            .map(|part| cluster_primitive(&part.data, cell))
+            .collect();
+        let faces: usize = clustered.iter().map(|data| data.indices.len() / 3).sum();
+        let closer = match &best {
+            None => true,
+            Some((_, best_faces)) => {
+                let score = |f: usize| {
+                    if f >= target_faces {
+                        (f - target_faces) as i64
+                    } else {
+                        4 * (target_faces - f) as i64
+                    }
+                };
+                score(faces) < score(*best_faces)
+            }
+        };
+        if closer {
+            best = Some((clustered, faces));
+        }
+        if faces >= target_faces && faces <= target_faces.saturating_mul(6) {
+            break;
+        }
+        if faces > target_faces.saturating_mul(6) {
+            cell *= 2.0;
+        } else {
+            cell *= 0.5;
+        }
+    }
+    let (current, faces) = match best {
+        Some(found) => found,
+        None => (
+            parts.iter().map(|part| part.data.clone()).collect(),
+            total_faces,
+        ),
+    };
+    let mut meshes: Vec<(String, Vec<EmitPrimitive>)> = Vec::new();
+    for (part, data) in parts.iter().zip(current) {
+        let material = source_material(doc, part.mesh_index, part.primitive_index);
+        while meshes.len() <= part.mesh_index {
+            let name = doc
+                .json
+                .get("meshes")
+                .and_then(Value::as_array)
+                .and_then(|list| list.get(meshes.len()))
+                .and_then(|mesh| mesh.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("mesh")
+                .to_string();
+            meshes.push((name, Vec::new()));
+        }
+        meshes[part.mesh_index]
+            .1
+            .push(EmitPrimitive { data, material });
+    }
+    let document = rebuild_document(doc, meshes, None, false)?;
+    Ok((document, faces))
+}
+
 /// Decode the albedo image bound to a primitive's material,
 /// or its base colour factor as a 1x1 image when the material
 /// names no texture. `None` only when a named texture cannot
