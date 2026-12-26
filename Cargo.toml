@@ -146,6 +146,11 @@ members = [
 # record), landed 2026-12-21 with the registry client driving
 # ardor instead of meister. Landing pack:
 # pax/torogao-sprite-motion-cli-20261221.
+# torogao-partfit is likewise standalone-gated: torogao's own
+# implementation of the FFT layout-estimation method (gap item 7,
+# from the Live2D-like census), carrying its own [workspace] and
+# its own gate runs; no code is shared with lumen's equivalent
+# crate.
 exclude = [
     "crates/torogao-sprite-motion-core",
     "crates/torogao-sprite-motion",
@@ -156,6 +161,7 @@ exclude = [
     "crates/torogao-combat-data",
     "crates/torogao-segments",
     "crates/torogao-wave",
+    "crates/torogao-partfit",
 ]
 resolver = "3"
 

@@ -1,0 +1,17 @@
+[package]
+name = "torogao-partfit"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-2-Clause"
+description = "Registration of AI-split illustration parts against their source illustration: FFT all-translations error map, capped-error coordinate descent over (scale, rotation, translation), and landmark least-squares placement for occluded parts. Clean-room implementation of the method described in the Live2D-like census (hatch live2d-like-census-20261225); no code taken from the source project, and no code shared with lumen's equivalent crate - each tree carries its own implementation."
+
+# Standalone-gated crate, on the torogao-accel precedent: it keeps
+# its own [workspace] and its own gate runs, and is excluded from
+# the root workspace explicitly rather than by accident.
+[workspace]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+debug = 0
