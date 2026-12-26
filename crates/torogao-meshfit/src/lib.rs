@@ -145,6 +145,7 @@ pub mod geom;
 pub mod glb;
 pub mod glb_build;
 pub mod hash;
+pub mod lod;
 pub mod lsystem;
 pub mod measure;
 pub mod morphs;

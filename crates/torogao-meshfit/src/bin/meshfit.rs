@@ -48,6 +48,11 @@
 //!   parameters, per-part face counts and mean SDF). The
 //!   library surface is `torogao_meshfit::segmentation`
 //!   with the same parameters.
+//! - `lod <file.glb> [--out-dir DIR] [--atlas-size 1024|2048]`
+//!   — automatic LOD chain: writes `<name>_LOD1.glb`,
+//!   `<name>_LOD2.glb`, and `<name>_mobile.glb` beside the
+//!   output directory and prints the chain report (triangle
+//!   counts, provenance error figures, bake material count).
 //! - `separate --donor D --rig R --out-dir DIR` — Phase 4
 //!   part separation + body-composition registration: writes
 //!   the separated part GLBs (donor native space), the
@@ -993,6 +998,48 @@ fn cmd_segment(args: &[String]) -> CliResult<()> {
     Ok(())
 }
 
+/// Automatic LOD chain + mobile bake for one GLB: writes
+/// `<name>_LOD1.glb`, `<name>_LOD2.glb`, and
+/// `<name>_mobile.glb` into `--out-dir` (default: the input's
+/// directory) and prints the chain report as JSON.
+fn cmd_lod(args: &[String]) -> CliResult<()> {
+    let input = args
+        .first()
+        .ok_or("usage: meshfit lod <file.glb> [--out-dir DIR] [--atlas-size 1024|2048]")?;
+    let flags = parse_flags(&args[1..]);
+    let atlas_size: usize = match flags.get("--atlas-size") {
+        Some(value) => value.parse().map_err(|_| "bad --atlas-size")?,
+        None => 1024,
+    };
+    let bytes = io_read(input)?;
+    let doc = torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())?;
+    let chain = torogao_meshfit::lod::lod_chain(&doc, atlas_size).map_err(|err| err.to_string())?;
+    let path = std::path::Path::new(input);
+    let stem = path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .ok_or("input file name is not valid UTF-8")?;
+    let out_dir = match flags.get("--out-dir") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => path
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_else(|| std::path::PathBuf::from(".")),
+    };
+    std::fs::create_dir_all(&out_dir)
+        .map_err(|err| format!("create {}: {err}", out_dir.display()))?;
+    for (suffix, bytes) in [
+        ("LOD1", &chain.lod1_bytes),
+        ("LOD2", &chain.lod2_bytes),
+        ("mobile", &chain.mobile_bytes),
+    ] {
+        let out = out_dir.join(format!("{stem}_{suffix}.glb"));
+        io_write(out.to_str().ok_or("output path is not valid UTF-8")?, bytes)?;
+        println!("lod: wrote {}", out.display());
+    }
+    print_json(&chain.report)
+}
+
 fn cmd_separate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let donor = intake_file(
@@ -1911,7 +1958,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(command) = args.first() else {
         eprintln!(
-            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
+            "usage: meshfit <intake|trellis-intake|remesh|cas-compare|derive-anchors|segment|lod|run|refine|run-target|targetset|proportions|regions|ceiling|conform|separate|battery|facestate|review-init|review-show|review-adjust|review-undo|review-verify|review-export|frames|meshroom-probe|generate|retopo|unwrap|ops> ..."
         );
         return ExitCode::from(1);
     };
@@ -1926,6 +1973,7 @@ fn main() -> ExitCode {
         "ceiling" => cmd_ceiling(rest),
         "conform" => cmd_conform(rest).map(|()| 0),
         "segment" => cmd_segment(rest).map(|()| 0),
+        "lod" => cmd_lod(rest).map(|()| 0),
         "separate" => cmd_separate(rest).map(|()| 0),
         "run-target" => cmd_run_target(rest),
         "battery" => cmd_battery(rest).map(|()| 0),
