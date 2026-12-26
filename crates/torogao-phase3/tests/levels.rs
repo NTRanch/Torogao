@@ -52,6 +52,7 @@ fn cube_doc() -> MeshDoc {
             .collect(),
         positions,
         faces,
+        seams: Vec::new(),
     }
 }
 
@@ -278,7 +279,10 @@ fn cross_level_replay_5of5_at_working_sizes() {
 
 #[test]
 fn census_is_the_step2_census() {
-    assert_eq!(CAPABILITIES.len(), 13);
+    // Step 3 extended the census to 30 (repair,
+    // retopo, UV); the Step 2 addition stands. The
+    // full Step 3 census is pinned in tests/step3.rs.
+    assert_eq!(CAPABILITIES.len(), 30);
     assert!(CAPABILITIES.contains(&"mesh.sculpt.set_level"));
 }
 

@@ -33,12 +33,17 @@ pub const SECTION_TOPOLOGY: DirtySections = 1 << 2;
 pub const SECTION_UV: DirtySections = 1 << 3;
 pub const SECTION_MASK: DirtySections = 1 << 4;
 pub const SECTION_WEIGHTS: DirtySections = 1 << 5;
+/// Step 3: the UV seam list (SPEC §6) is document data
+/// with its own digest section, so a seam command
+/// dirties only it.
+pub const SECTION_SEAMS: DirtySections = 1 << 6;
 pub const SECTION_ALL: DirtySections = SECTION_HEADER
     | SECTION_POSITIONS
     | SECTION_TOPOLOGY
     | SECTION_UV
     | SECTION_MASK
-    | SECTION_WEIGHTS;
+    | SECTION_WEIGHTS
+    | SECTION_SEAMS;
 
 /// One skin-weight entry: a bone index and its weight.
 /// Weights are data carried by the document; no Phase 3
@@ -87,6 +92,18 @@ pub struct MeshDoc {
     pub uv: Vec<[f32; 2]>,
     pub mask: Vec<f32>,
     pub weights: Vec<Vec<SkinWeight>>,
+    /// UV seam edges (SPEC §6, Step 3): unordered
+    /// vertex pairs, each stored as `[min, max]`, the
+    /// list sorted, no duplicates — the normal form
+    /// the seam commands maintain. Seams are document
+    /// data: marking one changes no geometry and is
+    /// undoable like any command. Documents written
+    /// before Step 3 carry no `seams` key; the field
+    /// defaults to empty and serialises only when
+    /// non-empty, so every pre-Step-3 payload, op-log
+    /// and hash is unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seams: Vec<[u32; 2]>,
 }
 
 impl MeshDoc {
@@ -180,6 +197,31 @@ impl MeshDoc {
                 }
             }
         }
+        for (si, seam) in self.seams.iter().enumerate() {
+            let (a, b) = (seam[0], seam[1]);
+            if a == b {
+                return Err(MeshRefusal::new(
+                    "SeamSelfEdge",
+                    format!("seam {si} joins vertex {a} to itself"),
+                ));
+            }
+            if a as usize >= n || b as usize >= n {
+                return Err(MeshRefusal::new(
+                    "SeamIndexOutOfRange",
+                    format!("seam {si} ({a}, {b}) is outside the vertex count {n}"),
+                ));
+            }
+            let key = if a < b { [a, b] } else { [b, a] };
+            if self.seams[..si]
+                .iter()
+                .any(|s| [s[0].min(s[1]), s[0].max(s[1])] == key)
+            {
+                return Err(MeshRefusal::new(
+                    "SeamDuplicate",
+                    format!("seam ({}, {}) is recorded twice", key[0], key[1]),
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -199,16 +241,28 @@ impl MeshDoc {
     /// tree's definition is the direct-writer form,
     /// stated here as the definition of record.)
     pub fn canonical_bytes(&self) -> Vec<u8> {
-        const KEYS: [&str; 8] = [
+        // Sorted-key order; the Step 3 `seams` key
+        // sorts between `positions` and `uv` and is
+        // emitted only when the seam list is non-empty
+        // (the serde skip rule), so a seam-free
+        // document's canonical bytes — and therefore
+        // every Step 1–2 hash — are unchanged.
+        const BASE_KEYS: [&str; 8] = [
             "faces", "format", "level", "mask", "name", "positions", "uv", "weights",
         ];
         let mut out = Vec::new();
         out.push(b'{');
-        for (i, key) in KEYS.iter().enumerate() {
-            if i > 0 {
+        let mut first = true;
+        for key in BASE_KEYS {
+            if !first {
                 out.push(b',');
             }
+            first = false;
             out.extend_from_slice(&self.section_fragment(key));
+            if key == "positions" && !self.seams.is_empty() {
+                out.push(b',');
+                out.extend_from_slice(&self.section_fragment("seams"));
+            }
         }
         out.push(b'}');
         out
@@ -247,6 +301,7 @@ impl MeshDoc {
             "mask" => serde_json::to_writer(&mut out, &self.mask),
             "name" => serde_json::to_writer(&mut out, &self.name),
             "positions" => serde_json::to_writer(&mut out, &self.positions),
+            "seams" => serde_json::to_writer(&mut out, &self.seams),
             "uv" => serde_json::to_writer(&mut out, &self.uv),
             "weights" => serde_json::to_writer(&mut out, &self.weights),
             _ => serde_json::to_writer(&mut out, &serde_json::Value::Null),
@@ -377,8 +432,11 @@ impl MeshDoc {
 /// dropped, except that a vertex whose parents carry
 /// any weight entry never ends up with an empty list:
 /// the first parent's first bone is retained at 0.0.
-/// No vertex is ever orphaned by subdivision.
-fn averaged_weights(parents: &[&Vec<SkinWeight>]) -> Vec<SkinWeight> {
+/// No vertex is ever orphaned by subdivision. Step 3
+/// reuses the same rule wherever a new vertex inherits
+/// weights from existing ones (hole-fill centroids,
+/// retopo patch vertices), so the rule exists once.
+pub(crate) fn averaged_weights(parents: &[&Vec<SkinWeight>]) -> Vec<SkinWeight> {
     let mut bones: Vec<u32> = Vec::new();
     let mut sums: Vec<f32> = Vec::new();
     for list in parents {
@@ -556,6 +614,20 @@ impl MeshDoc {
                 faces.push(vec![ab, bc, ca]);
             }
         }
+        // Step 3: a seam edge (a, b) maps onto the two
+        // half-edges through its midpoint, (a, mid) and
+        // (mid, b) — a cut line survives subdivision
+        // as a cut line. Stored in the seam normal form
+        // (each pair [min, max], list sorted, deduped).
+        let mut seams: Vec<[u32; 2]> = Vec::with_capacity(self.seams.len() * 2);
+        for seam in &self.seams {
+            let (a, b) = (seam[0], seam[1]);
+            let m = mid(a, b);
+            seams.push([a.min(m), a.max(m)]);
+            seams.push([m.min(b), m.max(b)]);
+        }
+        seams.sort_unstable();
+        seams.dedup();
         let doc = MeshDoc {
             format: self.format.clone(),
             name: self.name.clone(),
@@ -565,10 +637,151 @@ impl MeshDoc {
             uv,
             mask,
             weights,
+            seams,
         };
         doc.validate()?;
         Ok(doc)
     }
+}
+
+/// The edge census of a document (Step 3): every
+/// undirected edge, in sorted order, with the indices
+/// of the faces containing it in ascending face order.
+/// Built by scanning faces in index order into a
+/// `BTreeMap`, so no hash-map iteration can influence
+/// any consumer (SPEC §3.3). Repair, retopo and UV all
+/// read topology through this one census.
+pub fn edge_faces(doc: &MeshDoc) -> std::collections::BTreeMap<(u32, u32), Vec<u32>> {
+    let mut map: std::collections::BTreeMap<(u32, u32), Vec<u32>> =
+        std::collections::BTreeMap::new();
+    for (fi, face) in doc.faces.iter().enumerate() {
+        for k in 0..face.len() {
+            let a = face[k];
+            let b = face[(k + 1) % face.len()];
+            let key = if a < b { (a, b) } else { (b, a) };
+            map.entry(key).or_default().push(fi as u32);
+        }
+    }
+    map
+}
+
+/// Whether `(a, b)` is an edge of the document,
+/// answered from `a`'s adjacent faces (degree-bounded,
+/// no whole-document scan): the edge exists iff some
+/// face containing `a` also contains `b`.
+pub fn is_edge(doc: &MeshDoc, vertex_faces: &[Vec<u32>], a: u32, b: u32) -> bool {
+    if (a as usize) >= vertex_faces.len() {
+        return false;
+    }
+    // An edge is a CYCLICALLY ADJACENT pair in some
+    // face — sharing a face is not enough (a quad's
+    // diagonal shares the face but is not an edge;
+    // the first implementation accepted diagonals,
+    // caught by the Step 3 seam refusal leg).
+    vertex_faces[a as usize].iter().any(|&fi| {
+        let face = &doc.faces[fi as usize];
+        let n = face.len();
+        (0..n).any(|k| {
+            face[k] == a && (face[(k + 1) % n] == b || face[(k + n - 1) % n] == b)
+        })
+    })
+}
+
+/// A face's surface area: the sum of its fan
+/// triangles' areas, in recorded order.
+pub fn face_area(doc: &MeshDoc, face: &[u32]) -> f32 {
+    let p0 = doc.positions[face[0] as usize];
+    let mut area = 0.0f32;
+    for k in 1..face.len() - 1 {
+        let pa = doc.positions[face[k] as usize];
+        let pb = doc.positions[face[k + 1] as usize];
+        let u = [pa[0] - p0[0], pa[1] - p0[1], pa[2] - p0[2]];
+        let v = [pb[0] - p0[0], pb[1] - p0[1], pb[2] - p0[2]];
+        let c = cross(u, v);
+        area += 0.5 * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
+    }
+    area
+}
+
+/// Boundary loops of a document: chains of edges with
+/// exactly one adjacent face, walked deterministically
+/// (loops are discovered from the lowest unvisited
+/// boundary vertex; each loop is walked in the
+/// direction its first edge is traversed by its one
+/// face, so a fill fan wound against the loop closes
+/// the surface consistently). Each loop is returned as
+/// its vertex list in walk order (no repeated closing
+/// vertex). A boundary vertex whose boundary degree is
+/// not 2 makes the chaining ambiguous; such vertices
+/// are reported in the second return value and their
+/// loops are not walked.
+pub fn boundary_loops(doc: &MeshDoc) -> (Vec<Vec<u32>>, Vec<u32>) {
+    let edges = edge_faces(doc);
+    // Directed boundary half-edges, in the direction
+    // the single adjacent face traverses them.
+    let mut next: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    let mut boundary_vertices: Vec<u32> = Vec::new();
+    let mut degree: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    for (&(a, b), faces) in &edges {
+        if faces.len() == 1 {
+            let face = &doc.faces[faces[0] as usize];
+            let (from, to) = if face
+                .windows(2)
+                .any(|w| w[0] == a && w[1] == b)
+                || (face[face.len() - 1] == a && face[0] == b)
+            {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            *degree.entry(from).or_insert(0) += 1;
+            *degree.entry(to).or_insert(0) += 1;
+            next.insert(from, to);
+            boundary_vertices.push(from);
+            boundary_vertices.push(to);
+        }
+    }
+    boundary_vertices.sort_unstable();
+    boundary_vertices.dedup();
+    let is_ambiguous =
+        |v: u32| degree.get(&v).copied().unwrap_or(0) != 2;
+    let ambiguous: Vec<u32> = boundary_vertices
+        .iter()
+        .copied()
+        .filter(|&v| is_ambiguous(v))
+        .collect();
+    let mut visited: Vec<bool> = vec![false; doc.positions.len()];
+    let mut loops: Vec<Vec<u32>> = Vec::new();
+    for &start in &boundary_vertices {
+        if visited[start as usize] || is_ambiguous(start) {
+            continue;
+        }
+        // Walk the directed boundary half-edges. Only
+        // a walk that returns to its start is a loop;
+        // a walk that runs into a visited or ambiguous
+        // vertex is not closed and is not returned.
+        let mut loop_vertices = vec![start];
+        visited[start as usize] = true;
+        let mut cur = start;
+        let mut closed = false;
+        loop {
+            let Some(&nx) = next.get(&cur) else { break };
+            if nx == start {
+                closed = true;
+                break;
+            }
+            if visited[nx as usize] || is_ambiguous(nx) {
+                break;
+            }
+            visited[nx as usize] = true;
+            loop_vertices.push(nx);
+            cur = nx;
+        }
+        if closed && loop_vertices.len() >= 3 {
+            loops.push(loop_vertices);
+        }
+    }
+    (loops, ambiguous)
 }
 
 pub(crate) fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {

@@ -102,16 +102,18 @@ type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 use crate::brush::apply_stroke;
 use crate::doc::{
     DirtySections, MeshDoc, MeshRefusal, SECTION_HEADER, SECTION_MASK,
-    SECTION_POSITIONS, SECTION_TOPOLOGY, SECTION_UV, SECTION_WEIGHTS,
+    SECTION_POSITIONS, SECTION_SEAMS, SECTION_TOPOLOGY, SECTION_UV, SECTION_WEIGHTS,
 };
 use crate::stroke::{MAX_TOUCHED, Stroke, Symmetry, Tool};
 use crate::{canonical_json, sha256_hex};
 
-/// The Step 2 capability census: the named commands
-/// every face (code / CLI / TUI / GUI / MCP) must
-/// carry, identically. Step 2 adds exactly one command
-/// to the Step 1 census: `mesh.sculpt.set_level`.
-pub const CAPABILITIES: [&str; 13] = [
+/// The capability census: the named commands every
+/// face (code / CLI / TUI / GUI / MCP) must carry,
+/// identically. Step 2 added `mesh.sculpt.set_level`
+/// to the Step 1 census; Step 3 adds the bounded
+/// repair set, the retopo session commands and the
+/// UV commands (SPEC §5/§6), in spec-table order.
+pub const CAPABILITIES: [&str; 30] = [
     "mesh.new",
     "mesh.draw",
     "mesh.smooth",
@@ -121,6 +123,23 @@ pub const CAPABILITIES: [&str; 13] = [
     "mesh.scrape",
     "mesh.mask",
     "mesh.sculpt.set_level",
+    "mesh.repair.merge_duplicates",
+    "mesh.repair.weld",
+    "mesh.repair.fill_holes",
+    "mesh.repair.remove_degenerate",
+    "mesh.repair.fix_normals",
+    "mesh.repair.make_manifold",
+    "mesh.retopo.begin",
+    "mesh.retopo.project",
+    "mesh.retopo.quad_patch",
+    "mesh.retopo.quad_extend",
+    "mesh.retopo.relax",
+    "mesh.retopo.commit",
+    "mesh.uv.seam_mark",
+    "mesh.uv.seam_clear",
+    "mesh.uv.unwrap",
+    "mesh.uv.pack",
+    "mesh.uv.repair",
     "mesh.undo",
     "mesh.redo",
     "mesh.export",
@@ -149,6 +168,31 @@ pub enum Command {
     /// level, building every level up to the target by
     /// the deterministic 1-to-4 split (SPEC §4).
     SetLevel(u8),
+    // Step 3: the bounded repair set (SPEC §6). Each
+    // applies at the active level.
+    RepairMergeDuplicates(crate::repair::MergeDuplicates),
+    RepairWeld(crate::repair::Weld),
+    RepairFillHoles(crate::repair::FillHoles),
+    RepairRemoveDegenerate(crate::repair::RemoveDegenerate),
+    RepairFixNormals,
+    RepairMakeManifold,
+    // Step 3: the retopo session (SPEC §5). The
+    // session lives on the stack beside the level
+    // stack; its commands are undoable like any
+    // other.
+    RetopoBegin(crate::retopo::Begin),
+    RetopoProject,
+    RetopoQuadPatch(crate::retopo::QuadPatch),
+    RetopoQuadExtend(crate::retopo::QuadExtend),
+    RetopoRelax(crate::retopo::Relax),
+    RetopoCommit(crate::retopo::Commit),
+    // Step 3: the UV commands (SPEC §6), at the
+    // active level.
+    UvSeamMark(crate::uv::SeamMark),
+    UvSeamClear(crate::uv::SeamClear),
+    UvUnwrap(crate::uv::Unwrap),
+    UvPack(crate::uv::Pack),
+    UvRepair(crate::uv::UvRepair),
     Undo,
     Redo,
     Export,
@@ -161,6 +205,23 @@ impl Command {
             Command::MeshNew(_) => "mesh.new",
             Command::Sculpt(stroke) => stroke.tool.command_name(),
             Command::SetLevel(_) => "mesh.sculpt.set_level",
+            Command::RepairMergeDuplicates(_) => "mesh.repair.merge_duplicates",
+            Command::RepairWeld(_) => "mesh.repair.weld",
+            Command::RepairFillHoles(_) => "mesh.repair.fill_holes",
+            Command::RepairRemoveDegenerate(_) => "mesh.repair.remove_degenerate",
+            Command::RepairFixNormals => "mesh.repair.fix_normals",
+            Command::RepairMakeManifold => "mesh.repair.make_manifold",
+            Command::RetopoBegin(_) => "mesh.retopo.begin",
+            Command::RetopoProject => "mesh.retopo.project",
+            Command::RetopoQuadPatch(_) => "mesh.retopo.quad_patch",
+            Command::RetopoQuadExtend(_) => "mesh.retopo.quad_extend",
+            Command::RetopoRelax(_) => "mesh.retopo.relax",
+            Command::RetopoCommit(_) => "mesh.retopo.commit",
+            Command::UvSeamMark(_) => "mesh.uv.seam_mark",
+            Command::UvSeamClear(_) => "mesh.uv.seam_clear",
+            Command::UvUnwrap(_) => "mesh.uv.unwrap",
+            Command::UvPack(_) => "mesh.uv.pack",
+            Command::UvRepair(_) => "mesh.uv.repair",
             Command::Undo => "mesh.undo",
             Command::Redo => "mesh.redo",
             Command::Export => "mesh.export",
@@ -179,7 +240,27 @@ impl Command {
             Command::SetLevel(level) => {
                 Ok(serde_json::json!({ "level": level }))
             }
-            Command::Undo | Command::Redo | Command::Export | Command::ViewportDescribe => {
+            Command::RepairMergeDuplicates(p) => serde_json::to_value(p),
+            Command::RepairWeld(p) => serde_json::to_value(p),
+            Command::RepairFillHoles(p) => serde_json::to_value(p),
+            Command::RepairRemoveDegenerate(p) => serde_json::to_value(p),
+            Command::RetopoBegin(p) => serde_json::to_value(p),
+            Command::RetopoQuadPatch(p) => serde_json::to_value(p),
+            Command::RetopoQuadExtend(p) => serde_json::to_value(p),
+            Command::RetopoRelax(p) => serde_json::to_value(p),
+            Command::RetopoCommit(p) => serde_json::to_value(p),
+            Command::UvSeamMark(p) => serde_json::to_value(p),
+            Command::UvSeamClear(p) => serde_json::to_value(p),
+            Command::UvUnwrap(p) => serde_json::to_value(p),
+            Command::UvPack(p) => serde_json::to_value(p),
+            Command::UvRepair(p) => serde_json::to_value(p),
+            Command::RepairFixNormals
+            | Command::RepairMakeManifold
+            | Command::RetopoProject
+            | Command::Undo
+            | Command::Redo
+            | Command::Export
+            | Command::ViewportDescribe => {
                 return String::new();
             }
         };
@@ -209,6 +290,52 @@ impl Command {
                     .map_err(|_| "mesh.sculpt.set_level level out of range".to_string())?;
                 Ok(Command::SetLevel(level))
             }
+            // Step 3 commands. Struct payloads default
+            // every field, so an empty payload text is
+            // the all-defaults payload.
+            "mesh.repair.merge_duplicates" => Ok(Command::RepairMergeDuplicates(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.repair.weld" => Ok(Command::RepairWeld(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.repair.fill_holes" => Ok(Command::RepairFillHoles(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.repair.remove_degenerate" => Ok(Command::RepairRemoveDegenerate(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.repair.fix_normals" => Ok(Command::RepairFixNormals),
+            "mesh.repair.make_manifold" => Ok(Command::RepairMakeManifold),
+            "mesh.retopo.begin" => Ok(Command::RetopoBegin(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.retopo.project" => Ok(Command::RetopoProject),
+            "mesh.retopo.quad_patch" => Ok(Command::RetopoQuadPatch(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.retopo.quad_extend" => Ok(Command::RetopoQuadExtend(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.retopo.relax" => Ok(Command::RetopoRelax(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.retopo.commit" => Ok(Command::RetopoCommit(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.uv.seam_mark" => Ok(Command::UvSeamMark(parse(payload)?)),
+            "mesh.uv.seam_clear" => Ok(Command::UvSeamClear(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.uv.unwrap" => Ok(Command::UvUnwrap(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.uv.pack" => Ok(Command::UvPack(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
+            "mesh.uv.repair" => Ok(Command::UvRepair(
+                parse(if payload.is_empty() { "{}" } else { payload })?,
+            )),
             "mesh.undo" => Ok(Command::Undo),
             "mesh.redo" => Ok(Command::Redo),
             "mesh.export" => Ok(Command::Export),
@@ -230,9 +357,9 @@ impl Command {
     }
 
     fn is_mutation(&self) -> bool {
-        matches!(
+        !matches!(
             self,
-            Command::MeshNew(_) | Command::Sculpt(_) | Command::SetLevel(_)
+            Command::Undo | Command::Redo | Command::Export | Command::ViewportDescribe
         )
     }
 }
@@ -289,6 +416,45 @@ enum BeforeImage {
         prev_active: usize,
         prev_built: usize,
     },
+    /// Step 3: a whole-level replacement at one level
+    /// (the topology-changing repair commands and
+    /// `uv.unwrap`, whose touched set is the level's
+    /// whole document). The before-image is that
+    /// level's previous document; other levels are
+    /// untouched.
+    WholeLevel { level: u8, doc: MeshDoc },
+    /// Step 3: `repair.remove_degenerate` — only the
+    /// face buffer changed; the before-image is the
+    /// level's previous faces.
+    FacesOnly { level: u8, faces: Vec<Vec<u32>> },
+    /// Step 3: `uv.pack` — only the UV section
+    /// changed; the before-image is the level's
+    /// previous UV buffer.
+    UvOnly { level: u8, uv: Vec<[f32; 2]> },
+    /// Step 3: the seam commands — only the seam list
+    /// changed; the before-image is the level's
+    /// previous seam list.
+    SeamsOnly { level: u8, seams: Vec<[u32; 2]> },
+    /// Step 3: `repair.fix_normals` validates the
+    /// level and re-derives its normal cache; normals
+    /// are derived state, so the document is unchanged
+    /// and the before-image is empty.
+    NoChange,
+    /// Step 3: `retopo.begin` — the session the
+    /// command replaced (usually none).
+    SessionBegin(Option<crate::retopo::RetopoSession>),
+    /// Step 3: a session command that rebuilt the
+    /// target (patch / project / extend / relax) —
+    /// the before-image is the previous target
+    /// document. The source never changes inside a
+    /// session, so it is not part of the image.
+    SessionTarget(MeshDoc),
+    /// Step 3: `retopo.commit` — the level stack and
+    /// the session the commit consumed.
+    CommitImage {
+        levels: (Vec<MeshDoc>, usize),
+        session: crate::retopo::RetopoSession,
+    },
 }
 
 /// The serialised size of a delta record, in bytes:
@@ -342,8 +508,14 @@ struct HistoryEntry {
 #[derive(Debug, Clone)]
 struct MeshDigest {
     /// Fragments in sorted-key order: faces, format,
-    /// level, mask, name, positions, uv, weights.
-    frag: [Vec<u8>; 8],
+    /// level, mask, name, positions, seams, uv,
+    /// weights. The seams slot (Step 3) feeds its
+    /// fragment only when the seam list is non-empty
+    /// and feeds nothing otherwise — exactly the
+    /// canonical bytes' rule — so a seam-free
+    /// document's digest stream is the Step 1–2
+    /// stream byte for byte.
+    frag: [Vec<u8>; 9],
     /// Per-vertex cached fragments for the mask,
     /// positions, uv and weights sections.
     mask_parts: Vec<Vec<u8>>,
@@ -354,7 +526,7 @@ struct MeshDigest {
     /// state after feeding `{` + fragments 0..=i with
     /// their `,` separators (no trailing separator).
     /// A refresh that dirties fragment k resumes from
-    /// `prefix[k-1]` and re-feeds only fragments k..=7
+    /// `prefix[k-1]` and re-feeds only fragments k..=8
     /// plus the closing `}` — the hashed byte stream
     /// is the canonical bytes exactly, so the digest
     /// definition is unchanged; only the re-fed suffix
@@ -422,11 +594,14 @@ impl MeshDigest {
             // Fragments 3/5 (mask / positions) are fed
             // from their per-vertex parts at recompose
             // time and are not materialised here.
-            // Fragments 6/7 (uv / weights) are
+            // Fragments 7/8 (uv / weights) are
             // materialised once per level build: no
-            // Step 2 command dirties them, so feeding
+            // stroke command dirties them, so feeding
             // the assembled fragment avoids 270k tiny
             // hasher updates per stroke recompose.
+            // Fragment 6 (seams) is materialised when
+            // the seam list is non-empty and left empty
+            // otherwise (the recompose skips it then).
             frag: [
                 doc.section_fragment("faces"),
                 doc.section_fragment("format"),
@@ -434,6 +609,11 @@ impl MeshDigest {
                 Vec::new(),
                 doc.section_fragment("name"),
                 Vec::new(),
+                if doc.seams.is_empty() {
+                    Vec::new()
+                } else {
+                    doc.section_fragment("seams")
+                },
                 doc.section_fragment("uv"),
                 doc.section_fragment("weights"),
             ],
@@ -472,15 +652,26 @@ impl MeshDigest {
             self.frag[0] = doc.section_fragment("faces");
             from = 0;
         }
+        if dirty & SECTION_SEAMS != 0 {
+            // The seams section is a whole-list
+            // fragment (seam commands hand whole lists);
+            // an empty list emits no fragment at all.
+            self.frag[6] = if doc.seams.is_empty() {
+                Vec::new()
+            } else {
+                doc.section_fragment("seams")
+            };
+            from = from.min(6);
+        }
         if dirty & SECTION_UV != 0 {
             for &idx in touched {
                 self.uv_parts[idx as usize] = part_bytes(&doc.uv[idx as usize]);
             }
-            // No Step 2 command dirties UV; keep the
+            // No stroke command dirties UV; keep the
             // materialised fragment exact for any
             // future caller (cold path, cost irrelevant).
-            self.frag[6] = assemble_section("uv", &self.uv_parts);
-            from = from.min(6);
+            self.frag[7] = assemble_section("uv", &self.uv_parts);
+            from = from.min(7);
         }
         if dirty & SECTION_MASK != 0 {
             for &idx in touched {
@@ -493,11 +684,11 @@ impl MeshDigest {
                 self.weight_parts[idx as usize] =
                     part_bytes(&doc.weights[idx as usize]);
             }
-            self.frag[7] = assemble_section("weights", &self.weight_parts);
-            from = from.min(7);
+            self.frag[8] = assemble_section("weights", &self.weight_parts);
+            from = from.min(8);
         }
         if from == usize::MAX {
-            from = 7;
+            from = 8;
         }
         self.recompose_from(from);
     }
@@ -505,12 +696,15 @@ impl MeshDigest {
     /// Recompose the document hash, resuming the
     /// SHA-256 stream from the cached prefix state
     /// before fragment `from` and re-feeding only
-    /// fragments `from..=7` (recording their new prefix
+    /// fragments `from..=8` (recording their new prefix
     /// states) plus the closing `}`. The hashed byte
     /// stream is the canonical bytes exactly (`{` frag
     /// `,` frag ... `}`) — the same stream
     /// `MeshDoc::hash` hashes — so the digest equals
-    /// the cold definition by construction.
+    /// the cold definition by construction. The seams
+    /// slot emits only when its fragment is non-empty;
+    /// its prefix state is the unchanged stream state
+    /// when it does not emit.
     fn recompose_from(&mut self, from: usize) {
         use sha2::Digest;
         let mut hasher = if from == 0 {
@@ -520,22 +714,30 @@ impl MeshDigest {
         } else {
             self.prefix[from - 1].clone()
         };
-        if self.prefix.len() < 8 {
-            self.prefix = vec![sha2::Sha256::new(); 8];
+        if self.prefix.len() < 9 {
+            self.prefix = vec![sha2::Sha256::new(); 9];
         }
-        for i in from..8 {
-            if i > 0 {
-                hasher.update(b",");
-            }
-            // Per-vertex sections are fed from their
-            // cached parts: `"key":[` + parts joined by
-            // `,` + `]` — the exact bytes of the section
-            // fragment, without materialising a
-            // section-sized copy per command.
-            match i {
-                3 => feed_section(&mut hasher, "mask", &self.mask_parts),
-                5 => feed_section(&mut hasher, "positions", &self.pos_parts),
-                _ => hasher.update(&self.frag[i]),
+        // Whether any earlier slot has emitted bytes
+        // (slot 0 always emits, so resuming from a
+        // prefix state means something precedes).
+        let mut emitted = from > 0;
+        for i in from..9 {
+            let emits = i != 6 || !self.frag[6].is_empty();
+            if emits {
+                if emitted {
+                    hasher.update(b",");
+                }
+                // Per-vertex sections are fed from their
+                // cached parts: `"key":[` + parts joined
+                // by `,` + `]` — the exact bytes of the
+                // section fragment, without materialising
+                // a section-sized copy per command.
+                match i {
+                    3 => feed_section(&mut hasher, "mask", &self.mask_parts),
+                    5 => feed_section(&mut hasher, "positions", &self.pos_parts),
+                    _ => hasher.update(&self.frag[i]),
+                }
+                emitted = true;
             }
             self.prefix[i] = hasher.clone();
         }
@@ -792,6 +994,11 @@ impl LevelState {
 pub struct MeshStack {
     levels: Vec<LevelState>,
     active: usize,
+    /// The Step 3 retopo session, when one is open.
+    /// Session state is stack state: session commands
+    /// are undoable, and the op-log replays them like
+    /// any other command.
+    retopo: Option<crate::retopo::RetopoSession>,
     undo: Vec<HistoryEntry>,
     redo: Vec<HistoryEntry>,
     op_log: Vec<OpEntry>,
@@ -826,8 +1033,25 @@ impl MeshStack {
         MeshStack::default()
     }
 
-    pub fn capabilities(&self) -> [&'static str; 13] {
+    pub fn capabilities(&self) -> [&'static str; 30] {
         CAPABILITIES
+    }
+
+    /// The open retopo session's target document, if a
+    /// session is open (Step 3).
+    pub fn retopo_target(&self) -> Option<&MeshDoc> {
+        self.retopo.as_ref().map(|s| &s.target)
+    }
+
+    /// The open retopo session's source document, if a
+    /// session is open (Step 3).
+    pub fn retopo_source(&self) -> Option<&MeshDoc> {
+        self.retopo.as_ref().map(|s| &s.source)
+    }
+
+    /// Whether a retopo session is open (Step 3).
+    pub fn in_retopo_session(&self) -> bool {
+        self.retopo.is_some()
     }
 
     /// The active level's document.
@@ -990,7 +1214,7 @@ impl MeshStack {
                     before,
                     delta_bytes,
                 });
-                Ok(self.doc_outcome(cmd))
+                Ok(self.outcome_for(cmd))
             }
         }
     }
@@ -1129,6 +1353,275 @@ impl MeshStack {
                 level.refresh_digest(dirty, &digest_touched);
                 Ok((before, delta))
             }
+            // ---- Step 3: bounded repair (SPEC §6), at
+            // the active level. Each operation is a
+            // pure document-to-document function; the
+            // stack wraps it with its before-image.
+            Command::RepairMergeDuplicates(p) => {
+                let cur = self.require_doc()?.clone();
+                let (new_doc, _stats) = crate::repair::merge_duplicates(&cur, p)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            Command::RepairWeld(p) => {
+                let cur = self.require_doc()?.clone();
+                let (new_doc, _stats) = crate::repair::weld(&cur, p)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            Command::RepairFillHoles(p) => {
+                let cur = self.require_doc()?.clone();
+                let (new_doc, _filled) = crate::repair::fill_holes(&cur, p)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            Command::RepairRemoveDegenerate(p) => {
+                let cur = self.require_doc()?.clone();
+                let (new_doc, removed) = crate::repair::remove_degenerate(&cur, p)?;
+                let before = BeforeImage::FacesOnly {
+                    level: self.active as u8,
+                    faces: cur.faces.clone(),
+                };
+                let delta = removed * 16 + 16;
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            Command::RepairFixNormals => {
+                let cur = self.require_doc()?.clone();
+                let overfull = crate::repair::overfull_edges(&cur);
+                if let Some(&(a, b)) = overfull.first() {
+                    return Err(MeshRefusal::new(
+                        "NonManifoldInput",
+                        format!(
+                            "{} edges carry more than two faces (first: ({a}, {b})); splitting them is mesh.repair.make_manifold's job",
+                            overfull.len()
+                        ),
+                    ));
+                }
+                // Normals are derived state: the command
+                // re-derives the active level's cache
+                // from the cold definition. The document
+                // itself is unchanged.
+                let active = self.active;
+                self.levels[active].normals = cur.vertex_normals();
+                Ok((BeforeImage::NoChange, 0))
+            }
+            Command::RepairMakeManifold => {
+                let cur = self.require_doc()?.clone();
+                let new_doc = crate::repair::make_manifold(&cur)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            // ---- Step 3: retopo session (SPEC §5).
+            Command::RetopoBegin(p) => {
+                self.require_doc()?;
+                let source_level = p.source_level.unwrap_or(self.active as u8);
+                let source = self
+                    .level_document(source_level)
+                    .ok_or_else(|| {
+                        MeshRefusal::new(
+                            "SourceLevelNotBuilt",
+                            format!(
+                                "retopo source level {source_level} is not built; the stack has {} level(s)",
+                                self.levels.len()
+                            ),
+                        )
+                    })?
+                    .clone();
+                let name = p
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| format!("{}-retopo", source.name));
+                let delta = source.positions.len() * 16;
+                let before = BeforeImage::SessionBegin(self.retopo.clone());
+                self.retopo = Some(crate::retopo::RetopoSession {
+                    source,
+                    target: crate::retopo::empty_target(&name),
+                });
+                Ok((before, delta))
+            }
+            Command::RetopoQuadPatch(p) => {
+                let session = self.require_session()?.clone();
+                if !session.target.positions.is_empty() {
+                    return Err(MeshRefusal::new(
+                        "RetopoTargetNotEmpty",
+                        "quad_patch places a patch on an empty target; this session's target already has vertices"
+                            .to_string(),
+                    ));
+                }
+                let new_target =
+                    crate::retopo::quad_patch(&session.source, &session.target.name, p)?;
+                let delta = new_target.positions.len() * 16;
+                let before = BeforeImage::SessionTarget(session.target.clone());
+                if let Some(s) = &mut self.retopo {
+                    s.target = new_target;
+                }
+                Ok((before, delta))
+            }
+            Command::RetopoProject => {
+                let session = self.require_session()?.clone();
+                if session.target.positions.is_empty() {
+                    return Err(MeshRefusal::new(
+                        "EmptyRetopoTarget",
+                        "the retopo target has no vertices to project".to_string(),
+                    ));
+                }
+                let new_target =
+                    crate::retopo::project_target(&session.source, &session.target)?;
+                let delta = new_target.positions.len() * 16;
+                let before = BeforeImage::SessionTarget(session.target.clone());
+                if let Some(s) = &mut self.retopo {
+                    s.target = new_target;
+                }
+                Ok((before, delta))
+            }
+            Command::RetopoQuadExtend(p) => {
+                let session = self.require_session()?.clone();
+                if session.target.positions.is_empty() {
+                    return Err(MeshRefusal::new(
+                        "EmptyRetopoTarget",
+                        "the retopo target has no patch to extend".to_string(),
+                    ));
+                }
+                let new_target =
+                    crate::retopo::quad_extend(&session.source, &session.target, p)?;
+                let delta = new_target.positions.len() * 16;
+                let before = BeforeImage::SessionTarget(session.target.clone());
+                if let Some(s) = &mut self.retopo {
+                    s.target = new_target;
+                }
+                Ok((before, delta))
+            }
+            Command::RetopoRelax(p) => {
+                let session = self.require_session()?.clone();
+                if session.target.positions.is_empty() {
+                    return Err(MeshRefusal::new(
+                        "EmptyRetopoTarget",
+                        "the retopo target has no vertices to relax".to_string(),
+                    ));
+                }
+                let new_target =
+                    crate::retopo::relax_target(&session.source, &session.target, p)?;
+                let delta = new_target.positions.len() * 16;
+                let before = BeforeImage::SessionTarget(session.target.clone());
+                if let Some(s) = &mut self.retopo {
+                    s.target = new_target;
+                }
+                Ok((before, delta))
+            }
+            Command::RetopoCommit(p) => {
+                let session = self.require_session()?.clone();
+                let failing = crate::retopo::commit_checks(&session.target, p);
+                if !failing.is_empty() {
+                    return Err(MeshRefusal::new(
+                        "CommitChecksFailed",
+                        format!(
+                            "retopo commit refused; failing checks: {}",
+                            failing.join("; ")
+                        ),
+                    ));
+                }
+                let new_doc = session.target.clone();
+                let delta = new_doc.canonical_bytes().len();
+                let before = BeforeImage::CommitImage {
+                    levels: (
+                        self.levels.iter().map(|l| l.doc.clone()).collect(),
+                        self.active,
+                    ),
+                    session,
+                };
+                self.levels = vec![LevelState::build(new_doc)];
+                self.active = 0;
+                self.retopo = None;
+                Ok((before, delta))
+            }
+            // ---- Step 3: UV commands (SPEC §6), at
+            // the active level.
+            Command::UvSeamMark(p) => {
+                let active = self.active;
+                let cur = self.require_doc()?;
+                let new_seams = crate::uv::seam_mark(cur, p)?;
+                let before = BeforeImage::SeamsOnly {
+                    level: active as u8,
+                    seams: cur.seams.clone(),
+                };
+                let delta = p.edges.len() * 8;
+                let level = &mut self.levels[active];
+                level.doc.seams = new_seams;
+                level.refresh_digest(SECTION_SEAMS, &[]);
+                Ok((before, delta))
+            }
+            Command::UvSeamClear(p) => {
+                let active = self.active;
+                let cur = self.require_doc()?;
+                let new_seams = crate::uv::seam_clear(cur, p)?;
+                let before = BeforeImage::SeamsOnly {
+                    level: active as u8,
+                    seams: cur.seams.clone(),
+                };
+                let delta = p.edges.len() * 8;
+                let level = &mut self.levels[active];
+                level.doc.seams = new_seams;
+                level.refresh_digest(SECTION_SEAMS, &[]);
+                Ok((before, delta))
+            }
+            Command::UvUnwrap(p) => {
+                let cur = self.require_doc()?.clone();
+                let new_doc = crate::uv::unwrap(&cur, p)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
+            Command::UvPack(p) => {
+                let active = self.active;
+                let cur = self.require_doc()?.clone();
+                let new_doc = crate::uv::pack(&cur, p)?;
+                let before = BeforeImage::UvOnly {
+                    level: active as u8,
+                    uv: cur.uv.clone(),
+                };
+                let delta = cur.uv.len() * 8;
+                let touched: Vec<u32> = (0..cur.uv.len() as u32).collect();
+                let level = &mut self.levels[active];
+                level.doc.uv = new_doc.uv;
+                level.refresh_digest(SECTION_UV, &touched);
+                Ok((before, delta))
+            }
+            Command::UvRepair(p) => {
+                let cur = self.require_doc()?.clone();
+                let (new_doc, _report) = crate::uv::repair(&cur, p)?;
+                let delta = cur.canonical_bytes().len();
+                let before = BeforeImage::WholeLevel {
+                    level: self.active as u8,
+                    doc: cur,
+                };
+                self.replace_active_doc(new_doc);
+                Ok((before, delta))
+            }
             _ => Err(MeshRefusal::new(
                 "NotAMutation",
                 format!("{} is not a mutation command", cmd.name()),
@@ -1161,6 +1654,46 @@ impl MeshStack {
             } => {
                 self.levels.truncate(*prev_built);
                 self.active = *prev_active;
+            }
+            BeforeImage::WholeLevel { level, doc } => {
+                if (*level as usize) < self.levels.len() {
+                    self.levels[*level as usize] = LevelState::build(doc.clone());
+                }
+            }
+            BeforeImage::FacesOnly { level, faces } => {
+                if let Some(state) = self.levels.get(*level as usize) {
+                    let mut doc = state.doc.clone();
+                    doc.faces = faces.clone();
+                    self.levels[*level as usize] = LevelState::build(doc);
+                }
+            }
+            BeforeImage::UvOnly { level, uv } => {
+                if let Some(state) = self.levels.get_mut(*level as usize) {
+                    state.doc.uv = uv.clone();
+                    let touched: Vec<u32> = (0..uv.len() as u32).collect();
+                    state.refresh_digest(SECTION_UV, &touched);
+                }
+            }
+            BeforeImage::SeamsOnly { level, seams } => {
+                if let Some(state) = self.levels.get_mut(*level as usize) {
+                    state.doc.seams = seams.clone();
+                    state.refresh_digest(SECTION_SEAMS, &[]);
+                }
+            }
+            BeforeImage::NoChange => {}
+            BeforeImage::SessionBegin(previous) => {
+                self.retopo = previous.clone();
+            }
+            BeforeImage::SessionTarget(previous_target) => {
+                if let Some(session) = &mut self.retopo {
+                    session.target = previous_target.clone();
+                }
+            }
+            BeforeImage::CommitImage { levels, session } => {
+                let (docs, active) = levels;
+                self.levels = docs.iter().cloned().map(LevelState::build).collect();
+                self.active = *active;
+                self.retopo = Some(session.clone());
             }
             BeforeImage::Sculpt {
                 level,
@@ -1198,6 +1731,56 @@ impl MeshStack {
             digest: digest.clone(),
             line: format!("{} {digest}", cmd.name()),
         }
+    }
+
+    /// The outcome of a mutation command. Retopo
+    /// session commands (begin / patch / project /
+    /// extend / relax) do not change the stack's
+    /// document — their outcome digest is the session
+    /// TARGET's document hash, the artefact those
+    /// commands actually produce. `retopo.commit`
+    /// installs the target as the document, so it
+    /// reports the stack hash like every other
+    /// document command.
+    fn outcome_for(&self, cmd: &Command) -> Outcome {
+        if matches!(
+            cmd,
+            Command::RetopoBegin(_)
+                | Command::RetopoProject
+                | Command::RetopoQuadPatch(_)
+                | Command::RetopoQuadExtend(_)
+                | Command::RetopoRelax(_)
+        ) {
+            if let Some(session) = &self.retopo {
+                let digest = session.target.hash();
+                return Outcome {
+                    capability: cmd.name(),
+                    digest: digest.clone(),
+                    line: format!("{} {digest}", cmd.name()),
+                };
+            }
+        }
+        self.doc_outcome(cmd)
+    }
+
+    fn require_session(&self) -> Result<&crate::retopo::RetopoSession, MeshRefusal> {
+        self.retopo.as_ref().ok_or_else(|| {
+            MeshRefusal::new(
+                "NoRetopoSession",
+                "no retopo session is open; mesh.retopo.begin opens one".to_string(),
+            )
+        })
+    }
+
+    /// Replace the active level's document wholesale
+    /// (Step 3's whole-level commands): the level's
+    /// caches — digest, grid, adjacency, normals — are
+    /// rebuilt from the new document, so the
+    /// incremental digest equals the cold definition
+    /// by the same construction as a level build.
+    fn replace_active_doc(&mut self, new_doc: MeshDoc) {
+        let active = self.active;
+        self.levels[active] = LevelState::build(new_doc);
     }
 
     fn push_history(&mut self, entry: HistoryEntry) {

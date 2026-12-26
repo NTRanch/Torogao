@@ -48,6 +48,7 @@ fn cube_doc() -> MeshDoc {
             .collect(),
         positions,
         faces,
+        seams: Vec::new(),
     }
 }
 
@@ -249,6 +250,7 @@ fn symmetry_mirrorx_is_exact_on_a_symmetric_mesh() {
         uv: vec![[0.0, 0.0]; n],
         mask: vec![0.0; n],
         weights: (0..n).map(|_| Vec::new()).collect(),
+        seams: Vec::new(),
     };
     let mut stack = stack_with(doc);
     let mut s = stroke(Tool::Draw, [0.0, 0.5, 0.0]);
@@ -279,8 +281,11 @@ fn falloff_formulas_are_the_spec_formulas() {
 fn census_is_the_step1_census() {
     // Step 2 extends the Step 1 census by exactly one
     // command (mesh.sculpt.set_level); the Step 1 names
-    // are unchanged.
-    assert_eq!(CAPABILITIES.len(), 13);
+    // are unchanged. Step 3 extends it by the repair,
+    // retopo and UV commands; the full Step 3 census
+    // is pinned by `census_is_the_step3_census` in
+    // tests/step3.rs.
+    assert_eq!(CAPABILITIES.len(), 30);
     assert_eq!(CAPABILITIES[0], "mesh.new");
     assert!(CAPABILITIES.contains(&"mesh.sculpt.set_level"));
     for tool in ["draw", "smooth", "grab", "pinch", "inflate", "scrape", "mask"] {

@@ -68,6 +68,24 @@ fn task_script() -> String {
         });
         format!("{} {}", tool.command_name(), serde_json::to_string(&s).unwrap())
     };
+    // Step 3: repair, a retopo session on the small
+    // patch (explicit commit budgets — an 8x5 patch is
+    // pole-dominated, quad ratio 0.60), and the UV
+    // chain on the committed patch (34 verts; poles 0
+    // and 33; ring(j, i) = 1 + (j-1)*8 + i).
+    let ring = |j: u32, i: u32| 1 + (j - 1) * 8 + (i % 8);
+    let mut seam_edges: Vec<[u32; 2]> = Vec::new();
+    for col in [0u32, 4] {
+        seam_edges.push([0, ring(1, col)]);
+        for j in 1..4 {
+            seam_edges.push([ring(j, col), ring(j + 1, col)]);
+        }
+        seam_edges.push([ring(4, col), 33]);
+    }
+    for i in 0..8 {
+        seam_edges.push([ring(2, i), ring(2, i + 1)]);
+    }
+    let seam_json = serde_json::to_string(&seam_edges).unwrap();
     [
         "capabilities".to_string(),
         format!("mesh.new {doc_json}"),
@@ -79,6 +97,17 @@ fn task_script() -> String {
         "mesh.sculpt.set_level {\"level\":1}".to_string(),
         mk_level(Tool::Draw, [0.0, 1.0, 0.0], 1),
         "mesh.sculpt.set_level {\"level\":0}".to_string(),
+        // Step 3 lines (see above).
+        "mesh.repair.merge_duplicates {}".to_string(),
+        "mesh.retopo.begin {\"source_level\":0}".to_string(),
+        "mesh.retopo.quad_patch {\"cols\":8,\"rows\":5}".to_string(),
+        "mesh.retopo.project {}".to_string(),
+        "mesh.retopo.relax {\"iterations\":1,\"strength\":1.0}".to_string(),
+        "mesh.retopo.commit {\"max_verts\":8000,\"min_quad_ratio\":0.5}".to_string(),
+        format!("mesh.uv.seam_mark {{\"edges\":{seam_json}}}"),
+        "mesh.uv.unwrap {}".to_string(),
+        "mesh.uv.pack {}".to_string(),
+        "mesh.uv.repair {\"fixes\":[]}".to_string(),
         "mesh.undo".to_string(),
         "mesh.redo".to_string(),
         "mesh.export".to_string(),

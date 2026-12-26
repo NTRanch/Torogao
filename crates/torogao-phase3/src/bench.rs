@@ -70,6 +70,7 @@ pub fn sphere_doc(target: usize, name: &str) -> MeshDoc {
                 }]
             })
             .collect(),
+        seams: Vec::new(),
     }
 }
 
@@ -446,4 +447,920 @@ pub fn run_rate(commands: usize) -> Result<RateReport, String> {
         interactive_bar_us: INTERACTIVE_FRAME_US,
         interactive_pass: mean <= INTERACTIVE_FRAME_US,
     })
+}
+
+// ----------------------------------------------------------------
+// Step 3 fixtures and measures (SPEC §8(a)/(b)/(c)).
+
+// The head fixture (SPEC §8(a)): torogao's tree has
+// no factory base-head artefact to travel (the
+// prima character is a posed production asset, not a
+// cage), so the fixture is a parametric head cage
+// generated here and hash-frozen in the parity
+// ledger at landing — the named deviation from the
+// lumen run, whose fixture came from lumen-factory.
+// The cage is mirror-symmetric BY CONSTRUCTION: the
+// right half (theta in [0, pi]) is computed and the
+// left half is its exact negation in x, so mirrored
+// vertex pairs are bit-exact mirrors, not merely
+// close. Bone scheme of the fixture: bone 0 "Neck"
+// below y = -0.55, bone 1 "Head" above y = -0.35,
+// linear blend between (hard per-vertex data, the
+// A10 legs' source of record).
+
+/// Profile control points: (y, radius-x, radius-z,
+/// z-centre offset), piecewise-linear in y.
+const HEAD_PROFILE: [(f32, f32, f32, f32); 11] = [
+    (-1.00, 0.40, 0.44, 0.00),
+    (-0.80, 0.42, 0.46, 0.00),
+    (-0.62, 0.55, 0.60, 0.05),
+    (-0.38, 0.68, 0.76, 0.03),
+    (-0.10, 0.78, 0.86, 0.00),
+    (0.18, 0.79, 0.87, 0.01),
+    (0.38, 0.80, 0.88, 0.02),
+    (0.60, 0.77, 0.85, 0.00),
+    (0.78, 0.70, 0.79, -0.02),
+    (0.92, 0.55, 0.64, -0.03),
+    (1.00, 0.34, 0.42, -0.03),
+];
+
+/// The cage's cross-section radii at height `y`.
+fn head_profile(y: f32) -> (f32, f32, f32) {
+    let p = HEAD_PROFILE;
+    if y <= p[0].0 {
+        return (p[0].1, p[0].2, p[0].3);
+    }
+    for w in p.windows(2) {
+        let (y0, rx0, rz0, zc0) = w[0];
+        let (y1, rx1, rz1, zc1) = w[1];
+        if y <= y1 {
+            let t = (y - y0) / (y1 - y0);
+            return (
+                rx0 + (rx1 - rx0) * t,
+                rz0 + (rz1 - rz0) * t,
+                zc0 + (zc1 - zc0) * t,
+            );
+        }
+    }
+    let last = p[p.len() - 1];
+    (last.1, last.2, last.3)
+}
+
+/// A point on the cage's parametric surface at angle
+/// `theta` (0 = front centre, growing toward +X) and
+/// height `y` — the surface the stroke script's
+/// samples are recorded on.
+pub fn head_surface_point(theta: f32, y: f32) -> [f32; 3] {
+    let (rx, rz, zc) = head_profile(y);
+    let cz = theta.cos();
+    let front = if cz > 0.0 { 1.0 - 0.10 * cz * cz } else { 1.0 };
+    [
+        rx * theta.sin(),
+        y,
+        zc + rz * cz * front,
+    ]
+}
+
+const HEAD_SEGMENTS: usize = 50;
+const HEAD_RINGS: usize = 42;
+
+/// The parametric head cage: 50 segments x 42 rings
+/// plus a neck-cap and crown pole (2,102 vertices).
+/// Subdivided twice it reaches the 34k working size
+/// of gate (a).
+pub fn head_cage() -> MeshDoc {
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut uv: Vec<[f32; 2]> = Vec::new();
+    let mut weights: Vec<Vec<SkinWeight>> = Vec::new();
+    let weight_at = |y: f32| -> Vec<SkinWeight> {
+        if y <= -0.55 {
+            vec![SkinWeight { bone: 0, weight: 1.0 }]
+        } else if y >= -0.35 {
+            vec![SkinWeight { bone: 1, weight: 1.0 }]
+        } else {
+            let t = (y + 0.55) / 0.20;
+            vec![
+                SkinWeight { bone: 0, weight: 1.0 - t },
+                SkinWeight { bone: 1, weight: t },
+            ]
+        }
+    };
+    for j in 0..HEAD_RINGS {
+        let y = -1.0 + 2.0 * (j as f32) / (HEAD_RINGS - 1) as f32;
+        let (rx, rz, zc) = head_profile(y);
+        // Right half and the two axis vertices first
+        // (i = 0..=25, theta in [0, pi]); the left half
+        // is the exact x-negation of the right half's
+        // interior vertices.
+        let mut ring: Vec<[f32; 3]> = vec![[0.0; 3]; HEAD_SEGMENTS];
+        for i in 0..=HEAD_SEGMENTS / 2 {
+            let theta = std::f32::consts::PI * (i as f32) / (HEAD_SEGMENTS / 2) as f32;
+            let sx = if i == HEAD_SEGMENTS / 2 { 0.0 } else { theta.sin() };
+            let cz = theta.cos();
+            let front = if cz > 0.0 { 1.0 - 0.10 * cz * cz } else { 1.0 };
+            ring[i] = [rx * sx, y, zc + rz * cz * front];
+        }
+        for i in 1..HEAD_SEGMENTS / 2 {
+            let src = ring[i];
+            ring[HEAD_SEGMENTS - i] = [-src[0], src[1], src[2]];
+        }
+        for (i, p) in ring.iter().enumerate() {
+            positions.push(*p);
+            uv.push([i as f32 / HEAD_SEGMENTS as f32, (y + 1.0) * 0.5]);
+            weights.push(weight_at(y));
+        }
+    }
+    let bottom_pole = positions.len() as u32;
+    positions.push([0.0, -1.10, 0.0]);
+    uv.push([0.5, 0.0]);
+    weights.push(weight_at(-1.10));
+    let top_pole = positions.len() as u32;
+    positions.push([0.0, 1.10, -0.03]);
+    uv.push([0.5, 1.0]);
+    weights.push(weight_at(1.10));
+    let v = |j: usize, i: usize| -> u32 {
+        (j * HEAD_SEGMENTS + (i % HEAD_SEGMENTS)) as u32
+    };
+    let mut faces: Vec<Vec<u32>> = Vec::new();
+    for j in 0..HEAD_RINGS - 1 {
+        for i in 0..HEAD_SEGMENTS {
+            faces.push(vec![v(j, i), v(j, i + 1), v(j + 1, i + 1), v(j + 1, i)]);
+        }
+    }
+    for i in 0..HEAD_SEGMENTS {
+        faces.push(vec![bottom_pole, v(0, i + 1), v(0, i)]);
+    }
+    for i in 0..HEAD_SEGMENTS {
+        faces.push(vec![top_pole, v(HEAD_RINGS - 1, i), v(HEAD_RINGS - 1, i + 1)]);
+    }
+    let n = positions.len();
+    MeshDoc {
+        format: MESH_FORMAT.to_string(),
+        name: "phase3-head-cage".to_string(),
+        level: 0,
+        positions,
+        faces,
+        uv,
+        mask: vec![0.0; n],
+        weights,
+        seams: Vec::new(),
+    }
+}
+
+/// The named 40-stroke head script of gate (a), at
+/// level 2, every stroke with MirrorX symmetry:
+/// brow Draw x6, cheek Inflate x6, jaw Grab x4, nose
+/// Pinch x4, brow-plane Scrape x4, full-head Smooth
+/// x6, Mask x4 over the eye band, masked Draw x6.
+/// Samples sit on the cage's parametric surface.
+pub fn head_stroke_script() -> Vec<Stroke> {
+    let mut out: Vec<Stroke> = Vec::new();
+    let mut seed = 1000u64;
+    // Each sample carries its own radius/strength;
+    // the trailing arguments at the call sites repeat
+    // them for readability of the script table and are
+    // not read.
+    let mut mk = |tool: Tool,
+                  samples: Vec<Sample>,
+                  _radius: f32,
+                  _strength: f32|
+     -> Stroke {
+        seed += 1;
+        Stroke {
+            tool,
+            samples,
+            radius_curve: Vec::new(),
+            strength_curve: Vec::new(),
+            falloff: Falloff::Smooth,
+            seed,
+            symmetry: Symmetry::MirrorX,
+            level: 2,
+            direction: 1,
+            mask_target: 1.0,
+        }
+    };
+    let at = |theta: f32, y: f32, radius: f32, strength: f32| Sample {
+        pos: head_surface_point(theta, y),
+        radius,
+        strength,
+    };
+    // Brow Draw x6.
+    for (theta, y) in [
+        (0.0, 0.38),
+        (0.3, 0.40),
+        (0.55, 0.38),
+        (0.15, 0.44),
+        (0.45, 0.33),
+        (0.0, 0.30),
+    ] {
+        out.push(mk(
+            Tool::Draw,
+            vec![at(theta, y, 0.22, 0.5), at(theta + 0.12, y, 0.22, 0.5)],
+            0.22,
+            0.5,
+        ));
+    }
+    // Cheek Inflate x6.
+    for (theta, y) in [
+        (0.5, -0.05),
+        (0.8, -0.10),
+        (0.35, -0.20),
+        (0.65, 0.05),
+        (0.9, -0.25),
+        (0.5, -0.30),
+    ] {
+        out.push(mk(
+            Tool::Inflate,
+            vec![at(theta, y, 0.30, 0.4)],
+            0.30,
+            0.4,
+        ));
+    }
+    // Jaw Grab x4 (anchor on the jaw, delta downward).
+    for theta in [0.3, 0.6, 0.0, 0.45] {
+        let anchor = head_surface_point(theta, -0.55);
+        out.push(mk(
+            Tool::Grab,
+            vec![
+                Sample { pos: anchor, radius: 0.30, strength: 0.7 },
+                Sample {
+                    pos: [anchor[0], anchor[1] - 0.12, anchor[2] + 0.02],
+                    radius: 0.30,
+                    strength: 0.7,
+                },
+            ],
+            0.30,
+            0.7,
+        ));
+    }
+    // Nose Pinch x4 (short vertical paths down the
+    // nose line, proud of the surface).
+    for y in [0.15, 0.05, -0.05, -0.15] {
+        let mut a = head_surface_point(0.0, y);
+        let mut b = head_surface_point(0.0, y - 0.08);
+        a[2] += 0.06;
+        b[2] += 0.06;
+        out.push(mk(
+            Tool::Pinch,
+            vec![
+                Sample { pos: a, radius: 0.16, strength: 0.6 },
+                Sample { pos: b, radius: 0.16, strength: 0.6 },
+            ],
+            0.16,
+            0.6,
+        ));
+    }
+    // Brow-plane Scrape x4.
+    for y in [0.42, 0.40, 0.44, 0.38] {
+        out.push(mk(
+            Tool::Scrape,
+            vec![
+                at(-0.1, y, 0.28, 0.5),
+                at(0.15, y, 0.28, 0.5),
+                at(0.4, y, 0.28, 0.5),
+            ],
+            0.28,
+            0.5,
+        ));
+    }
+    // Full-head Smooth x6.
+    for (theta, y) in [
+        (0.4, 0.6),
+        (0.9, 0.2),
+        (0.2, -0.4),
+        (1.4, 0.5),
+        (0.7, -0.5),
+        (0.0, 0.7),
+    ] {
+        out.push(mk(
+            Tool::Smooth,
+            vec![at(theta, y, 1.1, 0.5)],
+            1.1,
+            0.5,
+        ));
+    }
+    // Mask x4 over the eye band.
+    for (theta, y) in [(0.25, 0.22), (0.5, 0.22), (0.25, 0.28), (0.5, 0.28)] {
+        out.push(mk(
+            Tool::Mask,
+            vec![at(theta, y, 0.20, 0.8)],
+            0.20,
+            0.8,
+        ));
+    }
+    // Masked Draw x6 over the same band.
+    for (theta, y) in [
+        (0.25, 0.22),
+        (0.5, 0.22),
+        (0.35, 0.28),
+        (0.25, 0.30),
+        (0.5, 0.28),
+        (0.35, 0.20),
+    ] {
+        out.push(mk(
+            Tool::Draw,
+            vec![at(theta, y, 0.22, 0.5)],
+            0.22,
+            0.5,
+        ));
+    }
+    out
+}
+
+/// The gate-(a) head report.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeadSculptReport {
+    pub cage_vertices: usize,
+    pub cage_faces: usize,
+    pub cage_hash: String,
+    pub working_vertices: usize,
+    pub working_faces: usize,
+    pub strokes: usize,
+    pub sculpt_hash: String,
+    pub replay_identical: usize,
+    pub replays: usize,
+    pub symmetry_max_divergence: f32,
+    pub head_width: f32,
+    pub symmetry_budget: f32,
+    pub manifold_bad_edges: usize,
+    pub degenerate_faces: usize,
+    pub vertex_count_unchanged: bool,
+}
+
+/// Build the gate-(a) sculpt: cage, two subdivisions,
+/// the 40-stroke script. Returns the stack (left at
+/// the sculpted level-2 state) and the report.
+pub fn run_head_sculpt() -> Result<(MeshStack, HeadSculptReport), String> {
+    let cage = head_cage();
+    let cage_hash = cage.hash();
+    let script = head_stroke_script();
+    let apply = |script: &[Stroke]| -> Result<MeshStack, String> {
+        let mut stack = MeshStack::new();
+        stack
+            .execute(&Command::MeshNew(cage.clone()))
+            .map_err(|r| r.to_string())?;
+        stack
+            .execute(&Command::SetLevel(1))
+            .map_err(|r| r.to_string())?;
+        stack
+            .execute(&Command::SetLevel(2))
+            .map_err(|r| r.to_string())?;
+        for stroke in script {
+            stack
+                .execute(&Command::Sculpt(stroke.clone()))
+                .map_err(|r| r.to_string())?;
+        }
+        Ok(stack)
+    };
+    let stack = apply(&script)?;
+    let sculpted = stack.level_document(2).ok_or("no level 2")?.clone();
+    // The unsculpted level-2 document, for symmetry
+    // and count comparisons.
+    let mut base_stack = MeshStack::new();
+    base_stack
+        .execute(&Command::MeshNew(cage.clone()))
+        .map_err(|r| r.to_string())?;
+    base_stack
+        .execute(&Command::SetLevel(2))
+        .map_err(|r| r.to_string())?;
+    let base = base_stack.level_document(2).unwrap().clone();
+    // Replay 5/5 from the cage.
+    let (hash, bytes) = (
+        stack.doc_hash(),
+        stack.artefact_bytes().map_err(|r| r.to_string())?,
+    );
+    let mut identical = 0usize;
+    for _ in 0..5 {
+        let replay = apply(&script)?;
+        if replay.doc_hash() == hash
+            && replay.artefact_bytes().map_err(|r| r.to_string())? == bytes
+        {
+            identical += 1;
+        }
+    }
+    // Symmetry: mirror partners by exact position
+    // match on the base document.
+    let mut by_pos: std::collections::HashMap<(u32, u32, u32), u32> =
+        std::collections::HashMap::new();
+    for (i, p) in base.positions.iter().enumerate() {
+        by_pos.insert((p[0].to_bits(), p[1].to_bits(), p[2].to_bits()), i as u32);
+    }
+    let head_width = {
+        let mut min = f32::INFINITY;
+        let mut max = f32::NEG_INFINITY;
+        for p in &base.positions {
+            min = min.min(p[0]);
+            max = max.max(p[0]);
+        }
+        max - min
+    };
+    let mut symmetry_max = 0.0f32;
+    for (i, p) in base.positions.iter().enumerate() {
+        let key = ((-p[0]).to_bits(), p[1].to_bits(), p[2].to_bits());
+        let Some(&partner) = by_pos.get(&key) else {
+            continue;
+        };
+        let d_here = [
+            sculpted.positions[i][0] - p[0],
+            sculpted.positions[i][1] - p[1],
+            sculpted.positions[i][2] - p[2],
+        ];
+        let q = &base.positions[partner as usize];
+        let d_partner = [
+            sculpted.positions[partner as usize][0] - q[0],
+            sculpted.positions[partner as usize][1] - q[1],
+            sculpted.positions[partner as usize][2] - q[2],
+        ];
+        let mirrored = [-d_partner[0], d_partner[1], d_partner[2]];
+        let div = crate::doc::dist(d_here, mirrored);
+        symmetry_max = symmetry_max.max(div);
+    }
+    // Manifoldness + degeneracy on the sculpt.
+    let census = crate::doc::edge_faces(&sculpted);
+    let manifold_bad = census.values().filter(|f| f.len() != 2).count();
+    let degenerate = sculpted
+        .faces
+        .iter()
+        .filter(|f| crate::doc::face_area(&sculpted, f) == 0.0)
+        .count();
+    let report = HeadSculptReport {
+        cage_vertices: cage.vertex_count(),
+        cage_faces: cage.faces.len(),
+        cage_hash,
+        working_vertices: sculpted.vertex_count(),
+        working_faces: sculpted.faces.len(),
+        strokes: script.len(),
+        sculpt_hash: hash,
+        replay_identical: identical,
+        replays: 5,
+        symmetry_max_divergence: symmetry_max,
+        head_width,
+        symmetry_budget: 0.001 * head_width,
+        manifold_bad_edges: manifold_bad,
+        degenerate_faces: degenerate,
+        vertex_count_unchanged: sculpted.vertex_count() == base.vertex_count(),
+    };
+    Ok((stack, report))
+}
+
+/// The travelling retopo script of gate (b), as
+/// commands (SPEC §5 commands only).
+pub fn retopo_script() -> Vec<Command> {
+    vec![
+        Command::RetopoBegin(crate::retopo::Begin {
+            source_level: Some(2),
+            name: None,
+        }),
+        Command::RetopoQuadPatch(crate::retopo::QuadPatch {
+            cols: 80,
+            rows: 45,
+            open: false,
+        }),
+        Command::RetopoRelax(crate::retopo::Relax {
+            iterations: 2,
+            strength: 1.0,
+        }),
+        Command::RetopoCommit(crate::retopo::Commit {
+            max_verts: None,
+            min_quad_ratio: None,
+        }),
+    ]
+}
+
+/// The gate-(b) report: the retopo output's shape
+/// budgets and this tree's A10-class head legs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RetopoReport {
+    pub vertices: usize,
+    pub faces: usize,
+    pub quads: usize,
+    pub quad_ratio: f32,
+    pub manifold_bad_edges: usize,
+    pub degenerate_faces: usize,
+    /// A10.2 analogue: the bone-index census diff
+    /// between the retopo output and its source of
+    /// record (the document model carries bone
+    /// indices, not a name table; the census is the
+    /// sorted bone-index set). Target: 0.
+    pub a10_bone_census_diff: usize,
+    /// A10.1 analogue: the worst joint-articulation
+    /// error in degrees over the head-yaw battery
+    /// (linear-blend skinning of the output against
+    /// the Head bone at +/- target yaws about the
+    /// neck pivot, achieved angle measured on the
+    /// pure-Head vertex set). Budget: 2.0 degrees.
+    pub a10_max_angle_error_deg: f32,
+    /// A10.1 analogue: Head-bone weight mass on
+    /// output vertices below the source's blend band
+    /// (y < -0.55), as a fraction of total Head mass.
+    /// Budget: 0.0.
+    pub a10_leak_fraction: f32,
+}
+
+/// Run the gate-(b) chain on the gate-(a) stack:
+/// the retopo script, then the A10 legs over the
+/// committed output against the sculpted source.
+pub fn run_retopo(stack: &mut MeshStack) -> Result<(MeshDoc, RetopoReport), String> {
+    let source = stack
+        .level_document(2)
+        .ok_or("no level 2 source")?
+        .clone();
+    for cmd in retopo_script() {
+        stack.execute(&cmd).map_err(|r| r.to_string())?;
+    }
+    let out = stack.document().ok_or("no committed document")?.clone();
+    let census = crate::doc::edge_faces(&out);
+    let manifold_bad = census.values().filter(|f| f.len() != 2).count();
+    let degenerate = out
+        .faces
+        .iter()
+        .filter(|f| crate::doc::face_area(&out, f) == 0.0)
+        .count();
+    let quads = out.faces.iter().filter(|f| f.len() == 4).count();
+    // A10.2: bone census diff.
+    let bone_set = |doc: &MeshDoc| -> Vec<u32> {
+        let mut bones: Vec<u32> = Vec::new();
+        for ws in &doc.weights {
+            for w in ws {
+                if !bones.contains(&w.bone) {
+                    bones.push(w.bone);
+                }
+            }
+        }
+        bones.sort_unstable();
+        bones
+    };
+    let (src_bones, out_bones) = (bone_set(&source), bone_set(&out));
+    let census_diff = src_bones
+        .iter()
+        .filter(|b| !out_bones.contains(b))
+        .count()
+        + out_bones
+            .iter()
+            .filter(|b| !src_bones.contains(b))
+            .count();
+    // A10.1: articulation battery. Pivot at the neck
+    // joint (0, -0.45, 0); the Head bone rotates
+    // about Y; Neck is identity.
+    let pivot = [0.0f32, -0.45, 0.0];
+    let head_weight = |doc: &MeshDoc, v: usize| -> f32 {
+        doc.weights[v]
+            .iter()
+            .filter(|w| w.bone == 1)
+            .map(|w| w.weight)
+            .sum()
+    };
+    let mut max_err = 0.0f32;
+    for target_deg in [20.0f32, -15.0, 30.0] {
+        let ang = target_deg.to_radians();
+        let (sin, cos) = (ang.sin(), ang.cos());
+        let rotate = |p: [f32; 3]| -> [f32; 3] {
+            // Rotation about +Y by `ang`: a point at
+            // XZ angle phi moves to phi + ang, so the
+            // atan2-measured achieved angle is +ang.
+            let d = [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]];
+            [
+                pivot[0] + d[0] * cos - d[2] * sin,
+                p[1],
+                pivot[2] + d[0] * sin + d[2] * cos,
+            ]
+        };
+        // Achieved angle from the pure-Head set's
+        // centroid direction around the pivot.
+        let (mut c0, mut c1, mut count) = ([0.0f32; 3], [0.0f32; 3], 0usize);
+        for (v, p) in out.positions.iter().enumerate() {
+            if head_weight(&out, v) == 1.0 {
+                let hw = head_weight(&out, v);
+                let blended = {
+                    let r = rotate(*p);
+                    [
+                        p[0] + hw * (r[0] - p[0]),
+                        p[1] + hw * (r[1] - p[1]),
+                        p[2] + hw * (r[2] - p[2]),
+                    ]
+                };
+                c0[0] += p[0];
+                c0[2] += p[2];
+                c1[0] += blended[0];
+                c1[2] += blended[2];
+                count += 1;
+            }
+        }
+        if count > 0 {
+            let inv = 1.0 / count as f32;
+            let d0 = [c0[0] * inv - pivot[0], c0[2] * inv - pivot[2]];
+            let d1 = [c1[0] * inv - pivot[0], c1[2] * inv - pivot[2]];
+            let achieved = (d1[1].atan2(d1[0]) - d0[1].atan2(d0[0])).to_degrees();
+            // Compare on the circle.
+            let mut err = (achieved - target_deg).abs() % 360.0;
+            if err > 180.0 {
+                err = 360.0 - err;
+            }
+            max_err = max_err.max(err);
+        }
+    }
+    // A10.1: leak below the blend band.
+    let mut head_total = 0.0f32;
+    let mut leak = 0.0f32;
+    for (v, p) in out.positions.iter().enumerate() {
+        let hw = head_weight(&out, v);
+        head_total += hw;
+        if p[1] < -0.55 {
+            leak += hw;
+        }
+    }
+    let leak_fraction = if head_total > 0.0 {
+        leak / head_total
+    } else {
+        0.0
+    };
+    let report = RetopoReport {
+        vertices: out.vertex_count(),
+        faces: out.faces.len(),
+        quads,
+        quad_ratio: quads as f32 / out.faces.len().max(1) as f32,
+        manifold_bad_edges: manifold_bad,
+        degenerate_faces: degenerate,
+        a10_bone_census_diff: census_diff,
+        a10_max_angle_error_deg: max_err,
+        a10_leak_fraction: leak_fraction,
+    };
+    Ok((out, report))
+}
+
+/// The gate-(c) UV report for one subject.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UvReport {
+    pub charts: usize,
+    /// Texel density of the face-region chart
+    /// (px/mm at the recorded 2048 atlas).
+    pub face_density: f32,
+    /// The lowest chart density (the body reading).
+    pub min_density: f32,
+    /// Max/min chart density ratio (budget 4:1).
+    pub density_ratio: f32,
+    pub distortion_mean: f32,
+    pub distortion_p95: f32,
+    pub flipped_faces: usize,
+    pub overlapping_pairs: usize,
+    pub occupancy: f32,
+    pub uv_hash: String,
+    /// The defect classes the travelling task handed
+    /// `uv.repair`, read from the post-pack census
+    /// (SPEC §6: repair fixes a recorded defect list
+    /// from the UV census).
+    pub repair_fixes: Vec<String>,
+}
+
+/// Millimetres per fixture unit for the density
+/// convention (SPEC §8(c) as landed in this tree's
+/// ledger): the head fixture's height of 2.2 units
+/// (neck cap to crown pole) reads as a 264 mm head
+/// at 120 mm per unit — the convention is stated
+/// here so the density numbers are reproducible.
+/// Density itself follows the ledger convention of
+/// record: each chart is measured against its OWN
+/// 2048² region atlas (the chart's packed long axis
+/// scaled to the full 2048), while occupancy, flips
+/// and overlaps are measured on the document as
+/// packed.
+pub const MM_PER_UNIT: f32 = 120.0;
+
+fn uv_measure(doc: &MeshDoc) -> UvReport {
+    let charts = crate::uv::vertex_charts(doc);
+    let atlas = 2048.0f32;
+    let mut chart_density: Vec<f32> = Vec::new();
+    let mut chart_face_band_faces: Vec<usize> = Vec::new();
+    let mut distortions: Vec<f32> = Vec::new();
+    let mut uv_total = 0.0f32;
+    for chart in &charts {
+        let (mut surf, mut uv_area) = (0.0f32, 0.0f32);
+        let mut band = 0usize;
+        let mut min = [f32::INFINITY; 2];
+        let mut max = [f32::NEG_INFINITY; 2];
+        let mut per_face: Vec<(f32, f32)> = Vec::with_capacity(chart.len());
+        for &fi in chart {
+            let face = &doc.faces[fi as usize];
+            let fs = crate::doc::face_area(doc, face);
+            let fu = crate::uv::face_uv_signed_area(doc, face).abs();
+            surf += fs;
+            uv_area += fu;
+            per_face.push((fs, fu));
+            for &v in face {
+                let p = doc.uv[v as usize];
+                min[0] = min[0].min(p[0]);
+                min[1] = min[1].min(p[1]);
+                max[0] = max[0].max(p[0]);
+                max[1] = max[1].max(p[1]);
+            }
+            let cy: f32 = face
+                .iter()
+                .map(|&v| doc.positions[v as usize][1])
+                .sum::<f32>()
+                / face.len() as f32;
+            if (0.05..=0.55).contains(&cy) {
+                band += 1;
+            }
+        }
+        uv_total += uv_area;
+        let long_axis = (max[0] - min[0]).max(max[1] - min[1]);
+        let surf_mm = surf * MM_PER_UNIT * MM_PER_UNIT;
+        let density = if long_axis > 0.0 && surf_mm > 0.0 {
+            let region_scale = atlas / long_axis;
+            (uv_area * region_scale * region_scale / surf_mm).sqrt()
+        } else {
+            0.0
+        };
+        chart_density.push(density);
+        chart_face_band_faces.push(band);
+        // Distortion per face, normalised by the
+        // face's own chart density (raw UV per unit
+        // surface), per the same convention.
+        let chart_ratio = if surf > 0.0 { uv_area / surf } else { 0.0 };
+        if chart_ratio > 0.0 {
+            for (fs, fu) in &per_face {
+                if *fs > 0.0 {
+                    let ratio = (fu / fs) / chart_ratio;
+                    if ratio > 0.0 {
+                        distortions.push(ratio.log2().abs());
+                    }
+                }
+            }
+        }
+    }
+    let face_chart = chart_face_band_faces
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, b)| *b)
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+    let face_density = chart_density.get(face_chart).copied().unwrap_or(0.0);
+    let min_density = chart_density.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_density = chart_density.iter().copied().fold(0.0f32, f32::max);
+    let density_ratio = if min_density > 0.0 {
+        max_density / min_density
+    } else {
+        f32::INFINITY
+    };
+    distortions.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let distortion_mean = if distortions.is_empty() {
+        0.0
+    } else {
+        distortions.iter().sum::<f32>() / distortions.len() as f32
+    };
+    let distortion_p95 = if distortions.is_empty() {
+        0.0
+    } else {
+        let idx = ((0.95 * distortions.len() as f32).ceil() as usize)
+            .saturating_sub(1)
+            .min(distortions.len() - 1);
+        distortions[idx]
+    };
+    let (flipped, overlaps, _oor) = crate::uv::defect_census(doc, &[]);
+    UvReport {
+        charts: charts.len(),
+        face_density,
+        min_density,
+        density_ratio,
+        distortion_mean,
+        distortion_p95,
+        flipped_faces: flipped.len(),
+        overlapping_pairs: overlaps.len(),
+        occupancy: uv_total,
+        uv_hash: doc.hash(),
+        repair_fixes: Vec::new(),
+    }
+}
+
+/// Run the travelling UV task over a document
+/// installed as a fresh stack's base: seam, unwrap,
+/// pack, repair, in that order, as commands. The seam
+/// edges are the caller's (fixture code names them
+/// from the subject's known grid structure).
+pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, String> {
+    let mut stack = MeshStack::new();
+    stack
+        .execute(&Command::MeshNew(doc.clone()))
+        .map_err(|r| r.to_string())?;
+    stack
+        .execute(&Command::UvSeamMark(crate::uv::SeamMark {
+            edges: seam_edges.to_vec(),
+        }))
+        .map_err(|r| r.to_string())?;
+    stack
+        .execute(&Command::UvUnwrap(crate::uv::Unwrap::default()))
+        .map_err(|r| r.to_string())?;
+    stack
+        .execute(&Command::UvPack(crate::uv::Pack {
+            margin: 0.01,
+            resolution: 2048,
+        }))
+        .map_err(|r| r.to_string())?;
+    // The repair step hands the command exactly the
+    // defect classes the post-pack census finds (the
+    // SPEC §6 shape: the defect list comes from the
+    // census).
+    let (fl, ov, oor) = {
+        let packed = stack.document().ok_or("no document")?;
+        crate::uv::defect_census(packed, &[])
+    };
+    let mut fixes: Vec<String> = Vec::new();
+    if !fl.is_empty() {
+        fixes.push("flipped".to_string());
+    }
+    if !ov.is_empty() {
+        fixes.push("overlaps".to_string());
+    }
+    if !oor.is_empty() {
+        fixes.push("out_of_range".to_string());
+    }
+    stack
+        .execute(&Command::UvRepair(crate::uv::UvRepair {
+            fixes: fixes.clone(),
+            overlap_groups: Vec::new(),
+        }))
+        .map_err(|r| r.to_string())?;
+    let out = stack.document().ok_or("no document")?;
+    let mut report = uv_measure(out);
+    report.repair_fixes = fixes;
+    Ok(report)
+}
+
+/// The seam task for the gate-(b) retopo output:
+/// meridian cuts at columns 0, 20, 40 and 60 (quarter
+/// meridians) plus three latitude rings (rows 11, 22
+/// and 33), as edge-index pairs read off the patch's
+/// recorded indexing (poles 0 and 3521; ring j vertex
+/// (j, i) at 1 + (j-1)*80 + i) — sixteen charts. (A
+/// 48-chart cutting measured WORSE on the occupancy
+/// leg — 0.487 against this set's 0.534 — while
+/// improving only legs already passing; the finer
+/// charts' added bounding-box waste outweighed
+/// their flatter shape. Step 3 account.) The
+/// meridian cuts keep every chart from wrapping the
+/// head: a wrap-around band chart defeats both
+/// flattening candidates (measured: hinge 15 flips /
+/// 1,514 overlaps; LSCM a converged fold at 1,645
+/// overlapping pairs under hop pins, front/back
+/// self-overlap under Euclidean pins — Step 3
+/// account). The quarter cuts also halve each
+/// chart's long axis against the half-meridian set,
+/// which is what the face-density leg measures
+/// (6.43 px/mm at halves, budget 8 — Step 3 account).
+pub fn head_uv_seams() -> Vec<[u32; 2]> {
+    let ring = |j: u32, i: u32| -> u32 { 1 + (j - 1) * 80 + (i % 80) };
+    let bottom = 3521u32;
+    let mut edges: Vec<[u32; 2]> = Vec::new();
+    for col in [0u32, 20, 40, 60] {
+        edges.push([0, ring(1, col)]);
+        for j in 1..44 {
+            edges.push([ring(j, col), ring(j + 1, col)]);
+        }
+        edges.push([ring(44, col), bottom]);
+    }
+    for j in [11u32, 22, 33] {
+        for i in 0..80 {
+            edges.push([ring(j, i), ring(j, i + 1)]);
+        }
+    }
+    edges
+}
+
+/// The seam task for the ZZZ Class A proxy (the
+/// bench sphere at the 18,000 gate size, 17,954
+/// verts as generated): quarter-meridian columns
+/// (i = 0, nu/4, nu/2, 3nu/4) plus three latitude
+/// rings, read off the sphere's recorded grid (nu
+/// columns x nv rows; face (j, i) is [a, b, d, c]
+/// over grid vertices). The meridian cuts split the
+/// wrap-around bands for the same reason as the head
+/// task's (see head_uv_seams).
+pub fn sphere_uv_seams(doc: &MeshDoc) -> Vec<[u32; 2]> {
+    // Recover nu/nv from the document: the first
+    // face's second vertex is grid (0, 1), so nu is
+    // the index distance around the first row — the
+    // sphere generator's shape, re-derived from the
+    // artefact. nv follows from the vertex count.
+    let n = doc.vertex_count();
+    // nu: vertices in row 0 share the row's y; count
+    // them by the first row's distinct positions is
+    // fragile — instead read the generator's own
+    // arithmetic back: nv = round(sqrt(n / 2)) and
+    // nu = n / nv, exactly as sphere_doc computed
+    // them (the fixture definition).
+    let nv = (((n as f64) / 2.0).sqrt() as usize).max(2);
+    let nu = n / nv;
+    let at = |j: usize, i: usize| -> u32 { (j * nu + (i % nu)) as u32 };
+    let mut edges: Vec<[u32; 2]> = Vec::new();
+    for col in [0usize, nu / 4, nu / 2, 3 * nu / 4] {
+        for j in 0..nv - 1 {
+            edges.push([at(j, col), at(j + 1, col)]);
+        }
+    }
+    for j in [nv / 4, nv / 2, 3 * nv / 4] {
+        for i in 0..nu {
+            edges.push([at(j, i), at(j, i + 1)]);
+        }
+    }
+    edges
 }

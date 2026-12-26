@@ -1,0 +1,57 @@
+{
+  "gate_a_head": {
+    "cage_faces": 2150,
+    "cage_hash": "eeb671d5e14255b9dd95a3274876507bc8eb948febda9c9c123d4e077b416751",
+    "cage_vertices": 2102,
+    "degenerate_faces": 0,
+    "head_width": 1.5954309701919556,
+    "manifold_bad_edges": 0,
+    "replay_identical": 5,
+    "replays": 5,
+    "sculpt_hash": "4b20bdc44564b7428668134056c2e84e26e8c2d78228fe34d9b30b5666111ce0",
+    "strokes": 40,
+    "symmetry_budget_abs": 0.0015954310074448586,
+    "symmetry_max_divergence": 0.0004108687280677259,
+    "symmetry_pass": true,
+    "vertex_count_unchanged": true,
+    "working_faces": 34400,
+    "working_vertices": 34102
+  },
+  "gate_b_retopo": {
+    "a10_bone_census_diff": 0,
+    "a10_leak_fraction": 0.011662522330880165,
+    "a10_max_angle_error_deg": 0.00040435791015625,
+    "degenerate_faces": 0,
+    "faces": 3600,
+    "manifold_bad_edges": 0,
+    "quad_ratio": 0.9555555582046509,
+    "quads": 3440,
+    "vertices": 3522
+  },
+  "gate_c_uv_head": {
+    "charts": 16,
+    "density_ratio": 1.944913625717163,
+    "distortion_mean": 0.07539664208889008,
+    "distortion_p95": 0.22827811539173126,
+    "face_density_px_per_mm": 12.554871559143066,
+    "flipped_faces": 0,
+    "min_density_px_per_mm": 12.554871559143066,
+    "occupancy": 0.5275192856788635,
+    "overlapping_pairs": 0,
+    "repair_fixes_handed": [],
+    "uv_hash": "68610b45447223d345d24faa79992806e5145378608f18c20bc53138e9b502b7"
+  },
+  "gate_c_uv_proxy": {
+    "charts": 16,
+    "density_ratio": 1.6680786609649658,
+    "distortion_mean": 0.11703290045261383,
+    "distortion_p95": 0.3942753076553345,
+    "face_density_px_per_mm": 10.577296257019043,
+    "flipped_faces": 0,
+    "min_density_px_per_mm": 10.577284812927246,
+    "occupancy": 0.5253897905349731,
+    "overlapping_pairs": 0,
+    "repair_fixes_handed": [],
+    "uv_hash": "182f4fa15fdcd6856bb72362fa6c5e2090e60984621be8f41526f257cd8f6085"
+  }
+}

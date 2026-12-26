@@ -1,10 +1,12 @@
-//! torogao Phase 3 Steps 1–2 — the mesh command core
-//! and the multiresolution stack (NTRanch tree).
+//! torogao Phase 3 Steps 1–3 — the mesh command core,
+//! the multiresolution stack, retopo, UV and the
+//! bounded repair set (NTRanch tree).
 //! Behaviour spec: SPEC §2 (mesh command core), §3
 //! (stroke data model and the seven brushes), §4
-//! (multiresolution), §9 steps 1–2 (this landing's
-//! scope; retopo, UV and the rasterised viewport are
-//! Steps 3–4 and are not claimed here).
+//! (multiresolution), §5 (retopo), §6 (UV + bounded
+//! repair), §9 steps 1–3 (this landing's scope; the
+//! rasterised viewport is Step 4 and is not claimed
+//! here).
 //!
 //! Step 2: the document carries a base mesh (level 0)
 //! and subdivision levels above it, built by the named
@@ -56,8 +58,11 @@ pub mod bench;
 pub mod brush;
 pub mod core;
 pub mod doc;
+pub mod repair;
+pub mod retopo;
 pub mod script;
 pub mod stroke;
+pub mod uv;
 
 pub use audit::{AuditConfig, CoplanarPair, FloatingIsland, MeshAudit, audit_mesh};
 pub use core::{CAPABILITIES, Command, MeshStack, Outcome};
