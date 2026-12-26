@@ -1116,6 +1116,14 @@ pub struct UvReport {
     /// (SPEC §6: repair fixes a recorded defect list
     /// from the UV census).
     pub repair_fixes: Vec<String>,
+    /// Seam feedback (gap item 9 follow-on): the unwrap
+    /// leg ran through the feedback loop; these are its
+    /// rounds, its split count, and the charts still
+    /// defective at its final census.
+    pub feedback_rounds: usize,
+    pub feedback_splits: usize,
+    pub feedback_defective_charts: usize,
+    pub feedback_returned_round: usize,
 }
 
 /// Millimetres per fixture unit for the density
@@ -1288,6 +1296,10 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
         occupancy: uv_total,
         uv_hash: doc.hash(),
         repair_fixes: Vec::new(),
+        feedback_rounds: 0,
+        feedback_splits: 0,
+        feedback_defective_charts: 0,
+        feedback_returned_round: 0,
     }
 }
 
@@ -1306,8 +1318,26 @@ pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, S
             edges: seam_edges.to_vec(),
         }))
         .map_err(|r| r.to_string())?;
+    // Seam feedback (gap item 9 follow-on, the
+    // Owner-ruled cure of 2026-12-26): the unwrap runs
+    // through the feedback loop — census the unwrapped
+    // charts, split the defective ones along new seams
+    // bracketing their defects, re-unwrap, until the
+    // packed gate legs pass or the round bound is hit.
+    // The loop's document is re-seated as the stack's
+    // base (mesh.new replaces the stack) and the task
+    // continues with pack as before.
+    let (fb_doc, fb) = {
+        let base = stack.document().ok_or("no document")?;
+        crate::uv::unwrap_seam_feedback(
+            base,
+            &crate::uv::Unwrap::default(),
+            crate::uv::SEAM_FEEDBACK_MAX_ROUNDS,
+        )
+        .map_err(|r| r.to_string())?
+    };
     stack
-        .execute(&Command::UvUnwrap(crate::uv::Unwrap::default()))
+        .execute(&Command::MeshNew(fb_doc))
         .map_err(|r| r.to_string())?;
     stack
         .execute(&Command::UvPack(crate::uv::Pack {
@@ -1342,6 +1372,10 @@ pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, S
     let out = stack.document().ok_or("no document")?;
     let mut report = uv_measure(out);
     report.repair_fixes = fixes;
+    report.feedback_rounds = fb.rounds;
+    report.feedback_splits = fb.splits;
+    report.feedback_defective_charts = fb.defective_charts;
+    report.feedback_returned_round = fb.returned_round;
     Ok(report)
 }
 

@@ -94,6 +94,10 @@ fn step3() {
             "occupancy": u.occupancy,
             "uv_hash": u.uv_hash,
             "repair_fixes_handed": u.repair_fixes,
+            "feedback_rounds": u.feedback_rounds,
+            "feedback_splits": u.feedback_splits,
+            "feedback_defective_charts": u.feedback_defective_charts,
+            "feedback_returned_round": u.feedback_returned_round,
         })
     };
     let report = serde_json::json!({
