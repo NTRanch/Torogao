@@ -1342,23 +1342,39 @@ fn naga_validate(source: &str) -> ClipResult<(naga::Module, naga::valid::ModuleI
     Ok((module, info))
 }
 
+/// The SPIR-V writer options for the freeze hash: the
+/// writer's defaults with `WriterFlags::DEBUG` removed in
+/// every build profile. Naga 30.0.2's `Options::default()`
+/// adds `DEBUG` only under `cfg!(debug_assertions)`, so an
+/// unpinned emission is profile-dependent — a debug build
+/// emits the `OpName`-carrying stream and a release build
+/// the plain stream, and the freeze hash differs between
+/// them. The golden of record (FORMATS.md) is the plain
+/// stream, so the pin removes the flag unconditionally:
+/// the emitted stream, and therefore the hash, is a
+/// cross-profile contract again.
+fn spirv_options() -> naga::back::spv::Options<'static> {
+    let mut options = naga::back::spv::Options::default();
+    options.flags.remove(naga::back::spv::WriterFlags::DEBUG);
+    options
+}
+
 /// The SPIR-V hash of one shader module's source: Naga parse
 /// and validation, SPIR-V emission by the pinned writer
-/// (naga 30.0.2, default options), and the SHA-256 of the
-/// emitted words as a little-endian u32 byte stream. The
-/// hash is defined only across that pinned writer version;
-/// a Naga upgrade is a format event (FORMATS.md,
-/// torogao-motion-clip/2).
+/// (naga 30.0.2, options pinned by `spirv_options`), and the
+/// SHA-256 of the emitted words as a little-endian u32 byte
+/// stream. The hash is defined only across that pinned
+/// writer version; a Naga upgrade is a format event
+/// (FORMATS.md, torogao-motion-clip/2).
 pub fn shader_spirv_sha256(source: &str) -> ClipResult<String> {
     let (module, info) = naga_validate(source)?;
     let words =
-        naga::back::spv::write_vec(&module, &info, &naga::back::spv::Options::default(), None)
-            .map_err(|error| {
-                ClipError::new(
-                    "TG-CLIP-SHADER-NAGA",
-                    format!("SPIR-V emission failed: {error}"),
-                )
-            })?;
+        naga::back::spv::write_vec(&module, &info, &spirv_options(), None).map_err(|error| {
+            ClipError::new(
+                "TG-CLIP-SHADER-NAGA",
+                format!("SPIR-V emission failed: {error}"),
+            )
+        })?;
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in words {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -1829,6 +1845,38 @@ mod tests {
         assert_eq!(
             wgsl_uniform_identifiers(source),
             vec!["tick".to_string(), "param_Desire".to_string()]
+        );
+    }
+    #[test]
+    fn spirv_emission_is_pinned_to_the_golden_stream_in_every_profile() {
+        // The regression test for the profile twin: naga's
+        // default SPIR-V options carry WriterFlags::DEBUG
+        // only under debug_assertions, so the unpinned
+        // emission hashed differently per build profile and
+        // a debug-built freeze refused the recorded golden.
+        // The pin removes the flag in every profile; this
+        // test runs in the release gate as well as the debug
+        // gate and would have failed pre-cure in the debug
+        // profile on the hash leg.
+        assert!(
+            !spirv_options()
+                .flags
+                .contains(naga::back::spv::WriterFlags::DEBUG),
+            "the pinned options never carry the DEBUG flag"
+        );
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/golden/motion-clip-2/shader.clip.json"
+        ))
+        .expect("the shader golden reads");
+        let golden: Value = serde_json::from_str(&text).expect("the shader golden parses");
+        let source = golden["shaders"][0]["source"]
+            .as_str()
+            .expect("the golden carries its WGSL source");
+        assert_eq!(
+            shader_spirv_sha256(source).expect("the golden module emits"),
+            "d030b3aebc8f8f8d42b19cef61d0a13d998c8837951a9cae2dc2cb4e5225797f",
+            "the golden module reproduces its recorded SPIR-V hash in every profile"
         );
     }
 }
