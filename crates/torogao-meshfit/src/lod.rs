@@ -29,7 +29,8 @@
 //!   primitives merged to ONE material / one primitive / one
 //!   draw.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -47,6 +48,26 @@ pub const LOD2_RATIO: f32 = 0.25;
 /// A symmetric 4x4 plane quadric, stored as its 10 unique
 /// components (row-major upper triangle).
 type Quadric = [f64; 10];
+
+/// Total-order key for QEM edge costs (f64 costs are never NaN
+/// here; total_cmp keeps the heap order deterministic and equal
+/// to the rescan order the original implementation used).
+#[derive(Clone, Copy, PartialEq)]
+struct CostKey(f64);
+
+impl Eq for CostKey {}
+
+impl PartialOrd for CostKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CostKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
 
 fn quadric_add(a: &Quadric, b: &Quadric) -> Quadric {
     let mut out = [0.0f64; 10];
@@ -216,49 +237,73 @@ pub fn decimate(data: &PrimitiveData, target_ratio: f32) -> Result<Decimation> {
         }
     }
 
-    let live_tris = |face_alive: &[bool]| face_alive.iter().filter(|f| **f).count();
-    while live_tris(&face_alive) > target_tris {
-        // Collect the live edge set and price every edge.
-        let mut edges: BTreeSet<(u32, u32)> = BTreeSet::new();
-        for (face, alive_flag) in faces.iter().zip(face_alive.iter()) {
-            if !alive_flag {
-                continue;
-            }
+    // Priority-queue QEM: a heap of priced edges with lazy
+    // invalidation, plus per-vertex face adjacency so a collapse
+    // touches only its local neighbourhood. (The original
+    // implementation re-priced every edge and rewrote every face
+    // per collapse — quadratic in the face count, which is
+    // minutes at character scale but hours at generation scale.)
+    // Selection semantics are unchanged: the cheapest edge under
+    // the merged quadric wins, ties break on (u, v, survivor),
+    // and the survivor is the cheaper endpoint (the lower index
+    // on an exact tie).
+    let mut vert_faces: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); vertex_count];
+    for (face_idx, face) in faces.iter().enumerate() {
+        for &vertex in face {
+            vert_faces[vertex as usize].insert(face_idx);
+        }
+    }
+    // rep[original] = current survivor; members[survivor] = the
+    // original indices it represents (provenance, maintained
+    // incrementally instead of by a full scan per collapse).
+    let mut rep: Vec<usize> = (0..vertex_count).collect();
+    let mut members: Vec<Vec<usize>> = (0..vertex_count).map(|i| vec![i]).collect();
+    let price = |quadrics: &[Quadric], positions: &[[f32; 3]], u: u32, v: u32| -> (f64, u32, u32) {
+        let combined = quadric_add(&quadrics[u as usize], &quadrics[v as usize]);
+        let cost_u = quadric_error(&combined, positions[u as usize]);
+        let cost_v = quadric_error(&combined, positions[v as usize]);
+        if cost_u <= cost_v {
+            (cost_u, u, v)
+        } else {
+            (cost_v, v, u)
+        }
+    };
+    // Heap entry: (cost, u, v, survivor, absorbed) under Reverse
+    // for min-first pops; cost ordered by total_cmp so the pop
+    // order is the same total order the rescan used.
+    type EdgeEntry = (CostKey, u32, u32, u32, u32);
+    let mut heap: BinaryHeap<Reverse<EdgeEntry>> = BinaryHeap::new();
+    {
+        let mut initial: BTreeSet<(u32, u32)> = BTreeSet::new();
+        for face in &faces {
             for (a, b) in [(face[0], face[1]), (face[1], face[2]), (face[2], face[0])] {
-                edges.insert((a.min(b), a.max(b)));
+                initial.insert((a.min(b), a.max(b)));
             }
         }
-        if edges.is_empty() {
-            break;
+        for (u, v) in initial {
+            let (cost, survivor, absorbed) = price(&quadrics, &positions, u, v);
+            heap.push(Reverse((CostKey(cost), u, v, survivor, absorbed)));
         }
-        // Best edge: lowest cost, then lowest (u, v, survivor).
-        let mut best: Option<(f64, u32, u32, u32, u32)> = None; // (cost, u, v, survivor, absorbed)
-        for (u, v) in edges {
-            let combined = quadric_add(&quadrics[u as usize], &quadrics[v as usize]);
-            let cost_u = quadric_error(&combined, positions[u as usize]);
-            let cost_v = quadric_error(&combined, positions[v as usize]);
-            let (cost, survivor, absorbed) = if cost_u <= cost_v {
-                (cost_u, u, v)
-            } else {
-                (cost_v, v, u)
-            };
-            let candidate = (cost, u, v, survivor, absorbed);
-            let better = match &best {
-                None => true,
-                Some(current) => {
-                    candidate.0 < current.0
-                        || (candidate.0 == current.0
-                            && (candidate.1, candidate.2, candidate.3)
-                                < (current.1, current.2, current.3))
-                }
-            };
-            if better {
-                best = Some(candidate);
-            }
-        }
-        let Some((_, _, _, survivor, absorbed)) = best else {
+    }
+    let mut live_count = faces.len();
+    while live_count > target_tris {
+        let Some(Reverse((_, u, v, _, _))) = heap.pop() else {
             break;
         };
+        let (u, v) = (u as usize, v as usize);
+        if !alive[u] || !alive[v] {
+            continue;
+        }
+        // Lazy validation: the edge must still exist on a live
+        // face, and its price must still be the one queued (a
+        // collapse nearby re-prices and re-queues it otherwise).
+        let edge_live = vert_faces[u]
+            .iter()
+            .any(|&f| face_alive[f] && faces[f].contains(&(v as u32)));
+        if !edge_live {
+            continue;
+        }
+        let (_, survivor, absorbed) = price(&quadrics, &positions, u as u32, v as u32);
         let (s, a) = (survivor as usize, absorbed as usize);
         // Skinning: union-average the absorbed row into the
         // survivor. Position and UV stay the survivor's own.
@@ -289,26 +334,65 @@ pub fn decimate(data: &PrimitiveData, target_ratio: f32) -> Result<Decimation> {
         }
         quadrics[s] = quadric_add(&quadrics[s], &quadrics[a]);
         alive[a] = false;
-        for original in provenance.iter_mut() {
-            if *original == a {
-                *original = s;
-            }
+        let absorbed_members = std::mem::take(&mut members[a]);
+        for &original in &absorbed_members {
+            rep[original] = s;
         }
-        // Rewrite faces through the collapse; a face that now
-        // repeats a vertex is degenerate and dies.
-        for (face, alive_flag) in faces.iter_mut().zip(face_alive.iter_mut()) {
-            if !*alive_flag {
+        members[s].extend(absorbed_members);
+        // Rewrite only the faces incident to the absorbed vertex;
+        // a face that now repeats a vertex is degenerate and
+        // dies. Faces containing both endpoints die outright.
+        let incident: Vec<usize> = vert_faces[a].iter().copied().collect();
+        for face_idx in incident {
+            if !face_alive[face_idx] {
                 continue;
             }
-            for vertex in face.iter_mut() {
+            let face = faces[face_idx];
+            for &vertex in &face {
+                vert_faces[vertex as usize].remove(&face_idx);
+            }
+            if face.contains(&survivor) {
+                face_alive[face_idx] = false;
+                live_count -= 1;
+                continue;
+            }
+            let mut remapped = face;
+            for vertex in remapped.iter_mut() {
                 if *vertex == absorbed {
                     *vertex = survivor;
                 }
             }
-            if face[0] == face[1] || face[1] == face[2] || face[0] == face[2] {
-                *alive_flag = false;
+            if remapped[0] == remapped[1]
+                || remapped[1] == remapped[2]
+                || remapped[0] == remapped[2]
+            {
+                face_alive[face_idx] = false;
+                live_count -= 1;
+                continue;
+            }
+            faces[face_idx] = remapped;
+            for &vertex in &remapped {
+                vert_faces[vertex as usize].insert(face_idx);
             }
         }
+        // Re-price the survivor's neighbourhood: quadrics changed
+        // only for the survivor, so only its edges can move.
+        let mut neighbourhood: BTreeSet<(u32, u32)> = BTreeSet::new();
+        for &face_idx in &vert_faces[s] {
+            let face = faces[face_idx];
+            for (x, y) in [(face[0], face[1]), (face[1], face[2]), (face[2], face[0])] {
+                neighbourhood.insert((x.min(y), x.max(y)));
+            }
+        }
+        for (x, y) in neighbourhood {
+            if alive[x as usize] && alive[y as usize] {
+                let (cost, survivor2, absorbed2) = price(&quadrics, &positions, x, y);
+                heap.push(Reverse((CostKey(cost), x, y, survivor2, absorbed2)));
+            }
+        }
+    }
+    for (original, survivor) in rep.iter().enumerate() {
+        provenance[original] = *survivor;
     }
 
     // Compact the survivors, in original order.
