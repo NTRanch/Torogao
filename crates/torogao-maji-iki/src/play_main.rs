@@ -1340,6 +1340,12 @@ struct Player {
     last_phase: Phase,
     /// Last still name handed to the renderer (diagnostic log).
     last_still: Option<String>,
+    /// Last still name that resolved in the texture store
+    /// (the held still — see `still_display`).
+    held_still: Option<String>,
+    /// Still name the missing-texture warning was last
+    /// printed for (the original warns once per page).
+    still_warned: Option<String>,
     /// Last composed-part count handed to the renderer.
     last_parts_len: usize,
     /// Part count the fitted view was computed from.
@@ -1737,6 +1743,39 @@ fn draw_centered(text: &Text, fb: &mut Fb, s: &str, y: f32, size: f32, colour: [
     text.draw_line(fb, s, (CANVAS_W as f32 - w) / 2.0, y, size, colour);
 }
 
+/// Which still the renderer displays for the frame's still
+/// name, and whether to log the missing-texture warning —
+/// the original's missing-texture behaviour, recovered from
+/// the 0.551 decompile (`AdvFadvClip.Draw()`): when the
+/// frame's texture page does not exist, the original logs
+/// "[AdvFadvClip] texture not found", leaves the quad's
+/// current texture in place, and still advances its
+/// loaded-page marker, so it warns once per missing name
+/// and holds the previous texture. (The shipped case of
+/// record is `EroSurv_2_2`: a page neither original ships
+/// and no shipped FADV row requests — parity-of-absence;
+/// hatch `~/workspace/maji-iki-parity-close-20261227/LANE-C-ROW8.md`.)
+/// Returns the name to display: the frame's own name when
+/// it resolves, else the held name.
+fn still_display(
+    current: &str,
+    resolves: bool,
+    held: &mut Option<String>,
+    warned: &mut Option<String>,
+) -> (Option<String>, bool) {
+    if resolves {
+        *held = Some(current.to_string());
+        *warned = None;
+        (Some(current.to_string()), false)
+    } else {
+        let warn = warned.as_deref() != Some(current);
+        if warn {
+            *warned = Some(current.to_string());
+        }
+        (held.clone(), warn)
+    }
+}
+
 fn render(
     player: &mut Player,
     store: &mut TextureStore,
@@ -1804,29 +1843,40 @@ fn render(
     // Stills backdrop (cover-fit — the CameraCoverFit policy,
     // MAP B-6, realised as placement, as the MAP rules it).
     if let Some(name) = &frame.still_texture {
-        if let Some(tex) = store.get(name) {
-            let (src, mut dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
-            // Letter effects (MAP B-9 shake / B-10 breathe):
-            // the current still frame's AdvEffectUtil suffix,
-            // evaluated with the source's ComputeShake tables
-            // in the core, moves/scales the placement. No
-            // re-render: shake is a placement oscillation, and
-            // breathe rides the same dst-rect scale.
-            if !frame.still_effects.is_empty() {
-                let fx = parse_letter_effects(&frame.still_effects);
-                if !fx.is_empty() {
-                    let m = letter_motion(&fx, player.ticks as f64, player.ticks as f64);
-                    let (cx, cy) = (dst.0 + dst.2 / 2.0, dst.1 + dst.3 / 2.0);
-                    let (nw, nh) = (dst.2 * m.scale_x, dst.3 * m.scale_y);
-                    dst = (
-                        cx - nw / 2.0 + m.offset_x * fb.h as f64,
-                        cy - nh / 2.0 + m.offset_y * fb.h as f64,
-                        nw,
-                        nh,
-                    );
+        let (display, warn) = still_display(
+            name,
+            store.resolve_key(name).is_some(),
+            &mut player.held_still,
+            &mut player.still_warned,
+        );
+        if warn {
+            println!("maji-iki-play: still texture not found: {name} (holding previous still)");
+        }
+        if let Some(display) = display {
+            if let Some(tex) = store.get(&display) {
+                let (src, mut dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
+                // Letter effects (MAP B-9 shake / B-10 breathe):
+                // the current still frame's AdvEffectUtil suffix,
+                // evaluated with the source's ComputeShake tables
+                // in the core, moves/scales the placement. No
+                // re-render: shake is a placement oscillation, and
+                // breathe rides the same dst-rect scale.
+                if !frame.still_effects.is_empty() {
+                    let fx = parse_letter_effects(&frame.still_effects);
+                    if !fx.is_empty() {
+                        let m = letter_motion(&fx, player.ticks as f64, player.ticks as f64);
+                        let (cx, cy) = (dst.0 + dst.2 / 2.0, dst.1 + dst.3 / 2.0);
+                        let (nw, nh) = (dst.2 * m.scale_x, dst.3 * m.scale_y);
+                        dst = (
+                            cx - nw / 2.0 + m.offset_x * fb.h as f64,
+                            cy - nh / 2.0 + m.offset_y * fb.h as f64,
+                            nw,
+                            nh,
+                        );
+                    }
                 }
+                fb.blit(tex, src, dst);
             }
-            fb.blit(tex, src, dst);
         }
     }
 
@@ -2943,6 +2993,8 @@ fn run() -> Result<(), String> {
         line_present: false,
         last_phase: Phase::Title,
         last_still: None,
+        held_still: None,
+        still_warned: None,
         last_parts_len: 0,
         view_parts_len: 0,
         fx_phase: None,
@@ -3027,6 +3079,38 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn still_display_holds_previous_on_missing_texture() {
+        let mut held = None;
+        let mut warned = None;
+        // A resolving frame displays itself and becomes held.
+        let (d, w) = still_display("EroSurv_2_1", true, &mut held, &mut warned);
+        assert_eq!(d.as_deref(), Some("EroSurv_2_1"));
+        assert!(!w);
+        // The missing page (EroSurv_2_2: shipped by neither
+        // original, requested by no shipped FADV row) holds
+        // the previous still and warns exactly once.
+        let (d, w) = still_display("EroSurv_2_2", false, &mut held, &mut warned);
+        assert_eq!(d.as_deref(), Some("EroSurv_2_1"));
+        assert!(w);
+        let (d, w) = still_display("EroSurv_2_2", false, &mut held, &mut warned);
+        assert_eq!(d.as_deref(), Some("EroSurv_2_1"));
+        assert!(!w);
+        // A later resolving frame replaces the held still.
+        let (d, w) = still_display("EroSurv_2_3", true, &mut held, &mut warned);
+        assert_eq!(d.as_deref(), Some("EroSurv_2_3"));
+        assert!(!w);
+    }
+
+    #[test]
+    fn still_display_missing_first_still_displays_nothing_but_warns() {
+        let mut held = None;
+        let mut warned = None;
+        let (d, w) = still_display("EroSurv_2_2", false, &mut held, &mut warned);
+        assert_eq!(d, None);
+        assert!(w);
+    }
 
     #[test]
     fn cover_fit_covers_and_crops() {
