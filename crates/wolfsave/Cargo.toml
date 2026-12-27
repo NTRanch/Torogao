@@ -1,0 +1,19 @@
+[package]
+name = "wolfsave"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Parser for WOLF RPG Editor Pro v3.5 save files (Lanhua GAP-4)"
+license = "MIT"
+
+[lib]
+name = "wolfsave"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wolfsave"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

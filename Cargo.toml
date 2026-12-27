@@ -103,6 +103,7 @@ members = [
     "crates/torogao-vmc",
     "crates/torogao-voice",
     "crates/torogao-vrm",
+    "crates/wolfsave",
     "crates/visual-evaluator-core",
 ]
 # torogao-accel is a standalone-gated crate: it keeps its own
