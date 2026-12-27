@@ -1,0 +1,10 @@
+[package]
+name = "godot-player"
+version = "0.1.0"
+edition = "2024"
+
+# G-T16 landing (2026-12-27): standalone workspace, following the
+# tools/bakin-player / G-T15 precedent in this tree. Zero
+# dependencies by design: the formats (PCK, ECFG, RSRC, .tscn) are
+# parsed by hand and MD5 is implemented in-crate.
+[workspace]
