@@ -13,6 +13,7 @@ members = [
     "crates/lanhua-runtime",
     "crates/motion-scene-core",
     "crates/posed-envelope3",
+    "crates/wolfparse",
     "crates/torogao-alsp-oracle",
     "crates/torogao-app",
     "crates/torogao-atlas",

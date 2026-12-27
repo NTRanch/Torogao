@@ -1,0 +1,25 @@
+[package]
+name = "wolfparse"
+version = "0.1.0"
+edition = "2024"
+description = "Structural parser for WOLF RPG Editor Pro v3.5 data files (Lanhua GAP-2)"
+license = "MIT"
+publish = false
+
+[lib]
+name = "wolfparse"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wolfparse"
+path = "src/main.rs"
+
+[dependencies]
+lz4_flex = "0.11"
+serde = { version = "1.0", features = ["derive"] }
+sha2 = "0.10"
+serde_json = "1.0"
+encoding_rs = "0.8"
+
+[profile.release]
+debug = false
