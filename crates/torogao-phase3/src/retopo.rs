@@ -549,7 +549,166 @@ pub fn project_target(source: &MeshDoc, target: &MeshDoc) -> Result<MeshDoc, Mes
         out.weights[i] = source.weights[v as usize].clone();
         out.donors[i] = v;
     }
+    collapse_degenerates(&mut out)?;
     Ok(out)
+}
+
+/// Merge vertex `drop` into vertex `keep`: faces are
+/// re-indexed, a face's repeated indices dedupe in
+/// order, faces falling below 3 indices drop, and the
+/// dropped vertex leaves every per-vertex buffer.
+fn collapse_edge(doc: &mut MeshDoc, keep: u32, drop: u32) {
+    let mut faces: Vec<Vec<u32>> = Vec::with_capacity(doc.faces.len());
+    for f in &doc.faces {
+        let mut nf: Vec<u32> = Vec::with_capacity(f.len());
+        for &v in f {
+            let m = if v == drop { keep } else { v };
+            if !nf.contains(&m) { nf.push(m); }
+        }
+        if nf.len() >= 3 { faces.push(nf); }
+    }
+    let remap = |v: u32| if v < drop { v } else { v - 1 };
+    for f in &mut faces { for v in f.iter_mut() { *v = remap(*v); } }
+    doc.positions.remove(drop as usize);
+    doc.uv.remove(drop as usize);
+    doc.mask.remove(drop as usize);
+    doc.weights.remove(drop as usize);
+    if !doc.donors.is_empty() {
+        doc.donors.remove(drop as usize);
+    }
+    doc.faces = faces;
+}
+
+/// Post-projection cleanup. The closest-point
+/// projection is many-to-one wherever a patch cell
+/// covers a source feature smaller than the cell — a
+/// convex vertex, a fingertip — so whole cells land on
+/// one point and read as zero-area faces at commit
+/// (180 of 20,480 on the full-body form). Contract
+/// those faces away: take the first zero-area face in
+/// index order and collapse one of its edges into the
+/// lower vertex index — cluster-internal edges first,
+/// then the shortest — until no zero-area face
+/// remains. The collapses are
+/// index-topological: two sheets that merely share a
+/// position never merge — a position weld does merge
+/// them and manufactures non-manifold edges instead
+/// (measured: 627 on this body). Fails closed if a
+/// zero-area face has no collapsible edge.
+fn collapse_degenerates(doc: &mut MeshDoc) -> Result<(), MeshRefusal> {
+    let dist = |a: [f32; 3], b: [f32; 3]| -> f32 {
+        ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+    };
+    let mut collapses = 0usize;
+    let max_collapses = doc.positions.len();
+    loop {
+        // Rebuilt every round: a collapse re-indexes
+        // the whole document.
+        let ef = edge_faces(doc);
+        let degen: Vec<bool> = doc.faces.iter().map(|f| face_area(doc, f) == 0.0).collect();
+        if !degen.iter().any(|&d| d) { break; }
+        // Vertex neighbours (share a face), for the
+        // link condition; and vertex -> incident faces,
+        // for the cascade check.
+        let mut nb: Vec<std::collections::BTreeSet<u32>> =
+            (0..doc.positions.len()).map(|_| std::collections::BTreeSet::new()).collect();
+        let mut vf: Vec<Vec<usize>> = vec![Vec::new(); doc.positions.len()];
+        for (fi, f) in doc.faces.iter().enumerate() {
+            for &v in f {
+                vf[v as usize].push(fi);
+                for &u in f {
+                    if u != v { nb[v as usize].insert(u); }
+                }
+            }
+        }
+        // First zero-area face (index order) with an
+        // edge that passes the link condition; the
+        // face's edges are tried in preference order —
+        // cluster-internal first, then shortest, ties
+        // by the lowest vertex pair.
+        let mut target: Option<(u32, u32)> = None;
+        'faces: for (fi, f) in doc.faces.iter().enumerate() {
+            if !degen[fi] { continue; }
+            let mut cands: Vec<(bool, bool, u32, u32, u32)> = Vec::new();
+            for k in 0..f.len() {
+                let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                if a == b { continue; }
+                let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+                let internal = ef.get(&(lo, hi)).map_or(false, |fs| {
+                    fs.iter().any(|&g| (g as usize) != fi && degen[g as usize])
+                });
+                // Cascade check: would merging hi into
+                // lo make any OTHER face of hi zero-area
+                // (or drop it)? Prefer collapses that do
+                // not — each cascade costs another vertex.
+                let cascades = vf[hi as usize].iter().any(|&g| {
+                    if g == fi || degen[g] { return false; }
+                    let gf = &doc.faces[g];
+                    let mut nf: Vec<u32> = Vec::with_capacity(gf.len());
+                    for &v in gf {
+                        let m = if v == hi { lo } else { v };
+                        if !nf.contains(&m) { nf.push(m); }
+                    }
+                    if nf.len() < 3 { return true; }
+                    face_area(doc, &nf) == 0.0
+                });
+                let d = dist(doc.positions[lo as usize], doc.positions[hi as usize]);
+                cands.push((!internal, cascades, d.to_bits(), lo, hi));
+            }
+            cands.sort_unstable();
+            cands.dedup();
+            for &(_, _, _, lo, hi) in &cands {
+                // Link condition: every common neighbour
+                // of the endpoints must already share a
+                // face with the edge itself; collapsing
+                // past an outside common neighbour welds
+                // two distinct edges into one and
+                // manufactures a non-manifold edge.
+                let mut mates: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+                if let Some(fs) = ef.get(&(lo, hi)) {
+                    for &g in fs {
+                        for &v in &doc.faces[g as usize] {
+                            if v != lo && v != hi { mates.insert(v); }
+                        }
+                    }
+                }
+                let common = &nb[lo as usize] & &nb[hi as usize];
+                if common.is_subset(&mates) {
+                    target = Some((lo, hi));
+                    break 'faces;
+                }
+            }
+        }
+        let Some((keep, drop)) = target else {
+            return Err(MeshRefusal::new(
+                "ProjectionUnclean",
+                "no zero-area face has a link-safe collapsible edge".to_string(),
+            ));
+        };
+        collapse_edge(doc, keep, drop);
+        collapses += 1;
+        if collapses > max_collapses {
+            return Err(MeshRefusal::new(
+                "ProjectionUnclean",
+                "zero-area cleanup did not converge".to_string(),
+            ));
+        }
+    }
+    if collapses > 0 {
+        doc.seams.clear();
+        // Fail closed rather than emit a target with a
+        // manufactured non-manifold edge.
+        let ef = edge_faces(doc);
+        let nonmanifold = ef.values().filter(|fs| fs.len() > 2).count();
+        let degen = doc.faces.iter().filter(|f| face_area(doc, f) == 0.0).count();
+        if degen > 0 || nonmanifold > 0 {
+            return Err(MeshRefusal::new(
+                "ProjectionUnclean",
+                format!("cleanup left {degen} zero-area faces / {nonmanifold} non-manifold edges"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `mesh.retopo.quad_patch` (SPEC §5): a lat-long
@@ -930,18 +1089,18 @@ pub fn relax_target(
         ));
     }
     let mut out = target.clone();
-    let (neighbours, _) = out.adjacency();
-    let boundary: Vec<bool> = {
-        let mut flags = vec![false; out.positions.len()];
-        for ((a, b), faces) in edge_faces(&out) {
-            if faces.len() == 1 {
-                flags[a as usize] = true;
-                flags[b as usize] = true;
-            }
-        }
-        flags
-    };
     for _ in 0..payload.iterations {
+        let (neighbours, _) = out.adjacency();
+        let boundary: Vec<bool> = {
+            let mut flags = vec![false; out.positions.len()];
+            for ((a, b), faces) in edge_faces(&out) {
+                if faces.len() == 1 {
+                    flags[a as usize] = true;
+                    flags[b as usize] = true;
+                }
+            }
+            flags
+        };
         let pre = out.positions.clone();
         for v in 0..out.positions.len() {
             if boundary[v] || neighbours[v].is_empty() {
@@ -970,6 +1129,11 @@ pub fn relax_target(
             out.positions[i] = q;
         }
     }
+    // The inline re-projection above can land cells on
+    // sub-cell features exactly as project_target's
+    // can; the bench chain runs relax last before
+    // commit, so the cleanup runs here too.
+    collapse_degenerates(&mut out)?;
     Ok(out)
 }
 

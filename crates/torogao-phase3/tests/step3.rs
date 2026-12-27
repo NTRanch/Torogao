@@ -930,3 +930,103 @@ fn region_density_is_invariant_under_common_rescaling() {
     let d2 = torogao_phase3::bench::region_density(0.013 * 6.25, 51_200.0, 0.31 * 6.25);
     assert!((d - d2).abs() <= d * 1e-6, "rescaled {d} vs {d2}");
 }
+
+// ---------- projection cleanup (2026-12-26) ----------
+
+/// A sharp cone (apex at the origin, opening downward)
+/// as a retopo source, and a target already lying on
+/// it in the post-projection state the cleanup exists
+/// for: two grid rows collapsed onto the apex point
+/// (the many-to-one landing a patch cell makes on a
+/// convex vertex), over two healthy flank rows.
+fn spike_source() -> MeshDoc {
+    let mut positions = vec![[0.0, 0.0, 0.0]];
+    let mut faces = Vec::new();
+    let n = 8usize;
+    for i in 0..n {
+        let th = 2.0 * std::f32::consts::PI * i as f32 / n as f32;
+        positions.push([0.72 * th.cos(), -1.0, 0.72 * th.sin()]);
+    }
+    for i in 0..n {
+        let a = 1 + i as u32;
+        let b = 1 + ((i + 1) % n) as u32;
+        faces.push(vec![0, b, a]);
+    }
+    // Base fan (normal -Y) so the source is closed.
+    positions.push([0.0, -1.0, 0.0]);
+    let c = positions.len() as u32 - 1;
+    for i in 0..n {
+        let a = 1 + i as u32;
+        let b = 1 + ((i + 1) % n) as u32;
+        faces.push(vec![c, a, b]);
+    }
+    doc("spike", positions, faces)
+}
+
+/// Blocker 1 (torogao form): the target's apex rows
+/// are zero-area faces as they stand; the flank bands
+/// are healthy. Pre-cure commit_checks listed
+/// DegenerateFaces on such a target; the projection
+/// cleanup contracts the collapsed rows away and
+/// keeps the healthy bands, deterministically.
+#[test]
+fn retopo_projection_cleanup_contracts_spike_collapse() {
+    let source = spike_source();
+    // 4 rows x 8: rows 0-1 at the apex, row 2 on the
+    // flank at y=-0.5 (radius 0.36), row 3 at y=-0.9
+    // (radius 0.648) — the cone's own surface points.
+    let mut positions = Vec::new();
+    for _ in 0..16 {
+        positions.push([0.0, 0.0, 0.0]);
+    }
+    for (y, r) in [(-0.5f32, 0.36f32), (-0.9, 0.648)] {
+        for i in 0..8 {
+            let th = 2.0 * std::f32::consts::PI * i as f32 / 8.0;
+            positions.push([r * th.cos(), y, r * th.sin()]);
+        }
+    }
+    let mut faces = Vec::new();
+    for band in 0..3u32 {
+        for i in 0..8u32 {
+            let a = band * 8 + i;
+            let b = band * 8 + (i + 1) % 8;
+            faces.push(vec![a, b, b + 8, a + 8]);
+        }
+    }
+    let target = doc("grid", positions, faces);
+    let out = retopo::project_target(&source, &target).expect("project");
+    assert!(!out.faces.is_empty(), "cleanup dropped every face");
+    for f in &out.faces {
+        assert!(torogao_phase3::doc::face_area(&out, f) > 0.0,
+            "zero-area face survived projection cleanup: {f:?}");
+    }
+    let failing = retopo::commit_checks(&out, &retopo::Commit {
+        max_verts: None, min_quad_ratio: None,
+    });
+    assert!(!failing.iter().any(|e| e.starts_with("DegenerateFaces")),
+        "commit still refuses on degenerates: {failing:?}");
+    // Deterministic: the same projection cleans to the
+    // same document.
+    let out2 = retopo::project_target(&source, &target).expect("project again");
+    assert_eq!(out.positions, out2.positions);
+    assert_eq!(out.faces, out2.faces);
+}
+
+/// The head-cage chain at bench density carries no
+/// DegenerateFaces refusal after the cleanup (the
+/// full-body form of this chain refused with 180).
+#[test]
+fn retopo_head_cage_chain_has_no_degenerate_refusal() {
+    let source = torogao_phase3::bench::head_cage();
+    let patched = retopo::quad_patch(&source, "t", &retopo::QuadPatch {
+        cols: 64, rows: 48, open: false,
+    }).expect("quad patch");
+    let relaxed = retopo::relax_target(&source, &patched, &retopo::Relax {
+        iterations: 2, strength: 1.0,
+    }).expect("relax");
+    let failing = retopo::commit_checks(&relaxed, &retopo::Commit {
+        max_verts: Some(34_000), min_quad_ratio: None,
+    });
+    assert!(!failing.iter().any(|e| e.starts_with("DegenerateFaces")),
+        "degenerate refusal on the head-cage chain: {failing:?}");
+}
