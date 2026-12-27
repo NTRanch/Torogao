@@ -501,12 +501,163 @@ impl AnimationPlayback {
     }
 }
 
+// ------------------------------------------------------------------
+// Expression recipes (B6, 2026-12-27)
+//
+// Corpus evidence (MINING G-3; FUEL-REPORT §2.2): Mia Milk
+// Ranch applies its 19 expression recipes as a timed
+// sequence — reset (0.1 s) → pause (0.1 s) → apply. A recipe
+// is a named set of channel weights; applying one first
+// resets every target it names, holds a beat, then writes
+// the weights through each entry's own merge mode, so a
+// recipe composes with the player's standing merge-mode
+// semantics instead of bypassing them.
+
+/// One channel weight in an expression recipe.
+#[derive(Debug, Clone, Copy)]
+pub struct RecipeWeight {
+    /// The target parameter's uuid.
+    pub param_uuid: u32,
+    /// The target axis.
+    pub axis: i32,
+    /// The weight to apply.
+    pub value: f32,
+    /// How the weight merges at apply time.
+    pub merge_mode: MergeMode,
+}
+
+/// A named expression recipe: a channel weight set plus
+/// the reset → pause → apply timing that applies it.
+#[derive(Debug, Clone)]
+pub struct ExpressionRecipe {
+    /// The recipe's name.
+    pub name: String,
+    /// The channel weights, in application order.
+    pub weights: Vec<RecipeWeight>,
+    /// Reset phase duration, seconds (>= 0).
+    pub reset_s: f32,
+    /// Pause phase duration, seconds (>= 0).
+    pub pause_s: f32,
+}
+
+impl ExpressionRecipe {
+    /// A recipe with the Mia Milk Ranch timing of record:
+    /// reset 0.1 s → pause 0.1 s → apply.
+    pub fn mia(name: &str, weights: Vec<RecipeWeight>) -> ExpressionRecipe {
+        ExpressionRecipe {
+            name: name.to_string(),
+            weights,
+            reset_s: 0.1,
+            pause_s: 0.1,
+        }
+    }
+}
+
+/// The applicator's phase in the reset → pause → apply
+/// sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecipePhase {
+    /// Writing neutral (0.0, Forced) to every named target.
+    Reset,
+    /// Holding; nothing is pushed.
+    Pause,
+    /// Writing the recipe's weights, once, through their
+    /// merge modes; the applicator then finishes.
+    Apply,
+    /// The sequence has completed.
+    Done,
+}
+
+/// A recipe application in flight. One update advances
+/// the phase clock by `delta`, renders the current
+/// phase's pushes, and advances to the next phase when
+/// the phase's duration has elapsed — so the sequence a
+/// caller observes is a pure function of the recipe and
+/// the delta sequence.
+#[derive(Debug, Clone)]
+pub struct RecipeApplicator {
+    recipe: ExpressionRecipe,
+    phase: RecipePhase,
+    elapsed: f32,
+}
+
+impl RecipeApplicator {
+    /// Starts applying `recipe` (in the Reset phase).
+    pub fn new(recipe: ExpressionRecipe) -> RecipeApplicator {
+        RecipeApplicator {
+            recipe,
+            phase: RecipePhase::Reset,
+            elapsed: 0.0,
+        }
+    }
+
+    /// The recipe being applied.
+    pub fn recipe(&self) -> &ExpressionRecipe {
+        &self.recipe
+    }
+
+    /// The current phase.
+    pub fn phase(&self) -> RecipePhase {
+        self.phase
+    }
+
+    /// Advances the sequence by `delta` seconds and
+    /// renders this step's pushes into the puppet.
+    pub fn update(&mut self, delta: f32, puppet: &mut Puppet) {
+        if self.phase == RecipePhase::Done {
+            return;
+        }
+        self.elapsed += delta.max(0.0);
+        match self.phase {
+            RecipePhase::Reset => {
+                for weight in &self.recipe.weights {
+                    push_recipe_value(puppet, weight, 0.0, MergeMode::Forced);
+                }
+                if self.elapsed >= self.recipe.reset_s {
+                    self.phase = RecipePhase::Pause;
+                    self.elapsed = 0.0;
+                }
+            }
+            RecipePhase::Pause => {
+                if self.elapsed >= self.recipe.pause_s {
+                    self.phase = RecipePhase::Apply;
+                    self.elapsed = 0.0;
+                }
+            }
+            RecipePhase::Apply => {
+                for weight in &self.recipe.weights {
+                    push_recipe_value(puppet, weight, weight.value, weight.merge_mode);
+                }
+                self.phase = RecipePhase::Done;
+                self.elapsed = 0.0;
+            }
+            RecipePhase::Done => {}
+        }
+    }
+}
+
+/// Pushes one recipe value into its parameter through the
+/// player's standing push path; a uuid that does not
+/// resolve is skipped, exactly as an unresolvable lane is
+/// skipped at render time.
+fn push_recipe_value(puppet: &mut Puppet, weight: &RecipeWeight, value: f32, mode: MergeMode) {
+    let Some(index) = puppet
+        .params
+        .iter()
+        .position(|param| param.uuid == weight.param_uuid)
+    else {
+        return;
+    };
+    puppet.params[index].push_offset_axis(weight.axis, value, mode, 1.0);
+}
+
 /// The player: owns the playbacks of one puppet (the
 /// reference `AnimationPlayer`). The puppet is passed per
 /// call, as the reference's player holds it by reference.
 #[derive(Debug, Clone, Default)]
 pub struct AnimationPlayer {
     playbacks: Vec<AnimationPlayback>,
+    recipe: Option<RecipeApplicator>,
     /// Whether lane sampling snaps to whole frames.
     pub snap_to_framerate: bool,
 }
@@ -574,7 +725,10 @@ impl AnimationPlayer {
         Some(index)
     }
 
-    /// Advances every valid playback by `delta` seconds.
+    /// Advances every valid playback by `delta` seconds,
+    /// then advances any in-flight expression recipe by
+    /// the same delta (recipes render after lanes, so an
+    /// applying recipe wins the frame it lands on).
     pub fn update(&mut self, delta: f32, puppet: &mut Puppet) {
         let snap = self.snap_to_framerate;
         for index in 0..self.playbacks.len() {
@@ -582,6 +736,26 @@ impl AnimationPlayer {
                 self.playbacks[index].update(delta, puppet, snap);
             }
         }
+        if let Some(applicator) = &mut self.recipe {
+            applicator.update(delta, puppet);
+            if applicator.phase() == RecipePhase::Done {
+                self.recipe = None;
+            }
+        }
+    }
+
+    /// Starts applying an expression recipe (B6): the
+    /// reset → pause → apply sequence runs over the
+    /// following `update` calls. Starting a recipe
+    /// replaces any application still in flight.
+    pub fn apply_recipe(&mut self, recipe: ExpressionRecipe) {
+        self.recipe = Some(RecipeApplicator::new(recipe));
+    }
+
+    /// The in-flight recipe's phase, or None when no
+    /// application is running.
+    pub fn recipe_phase(&self) -> Option<RecipePhase> {
+        self.recipe.as_ref().map(|applicator| applicator.phase())
     }
 
     /// Renders every playback's current frame without
@@ -785,6 +959,82 @@ mod tests {
         // reproduces the linear ramp.
         let lane = lane(InterpolateMode::Bezier, &[(0, 0.0), (10, 2.0)]);
         assert!((lane.sample(5.0, false) - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn recipe_applies_reset_pause_apply_with_mia_timing() {
+        // B6 (MINING G-3 / FUEL-REPORT §2.2): Mia Milk
+        // Ranch's 19 expression recipes apply as reset
+        // 0.1 s → pause 0.1 s → apply.
+        use super::{ExpressionRecipe, RecipePhase, RecipeWeight};
+        use crate::param::MergeMode;
+        let mut puppet = rich_puppet();
+        let angle = puppet.param_index("Angle").expect("Angle param");
+        let uuid = puppet.params[angle].uuid;
+        puppet.params[angle].value.x = 0.3;
+        let mut player = AnimationPlayer::new();
+        player.apply_recipe(ExpressionRecipe::mia(
+            "smile",
+            vec![RecipeWeight {
+                param_uuid: uuid,
+                axis: 0,
+                value: 0.7,
+                merge_mode: MergeMode::Forced,
+            }],
+        ));
+        // Reset step: the target is neutralised, the
+        // sequence moves to Pause.
+        player.update(0.1, &mut puppet);
+        assert_eq!(player.recipe_phase(), Some(RecipePhase::Pause));
+        assert_eq!(puppet.params[angle].value.x, 0.0, "reset wrote neutral");
+        // Pause step: nothing is pushed.
+        player.update(0.1, &mut puppet);
+        assert_eq!(player.recipe_phase(), Some(RecipePhase::Apply));
+        assert_eq!(puppet.params[angle].value.x, 0.0, "pause pushed nothing");
+        // Apply step: the weight lands through its merge
+        // mode and the application completes.
+        player.update(0.1, &mut puppet);
+        assert_eq!(player.recipe_phase(), None, "application finished");
+        assert_eq!(puppet.params[angle].value.x, 0.7, "recipe weight applied");
+    }
+
+    #[test]
+    fn recipe_weights_compose_through_their_merge_modes() {
+        // An Additive recipe weight must NOT overwrite the
+        // standing value the way a Forced one does: it
+        // lands in the additive combinator and the puppet's
+        // own evaluation sums it in.
+        use super::{ExpressionRecipe, RecipeWeight};
+        use crate::param::MergeMode;
+        let mut puppet = rich_puppet();
+        let angle = puppet.param_index("Angle").expect("Angle param");
+        let uuid = puppet.params[angle].uuid;
+        puppet.params[angle].value.x = 0.5;
+        let mut player = AnimationPlayer::new();
+        player.apply_recipe(ExpressionRecipe::mia(
+            "brow",
+            vec![RecipeWeight {
+                param_uuid: uuid,
+                axis: 0,
+                value: 0.25,
+                merge_mode: MergeMode::Additive,
+            }],
+        ));
+        player.update(0.1, &mut puppet);
+        player.update(0.1, &mut puppet);
+        player.update(0.1, &mut puppet);
+        assert_eq!(player.recipe_phase(), None);
+        // Reset forced the value to 0; the additive weight
+        // did not write the value directly.
+        assert_eq!(puppet.params[angle].value.x, 0.0);
+        puppet.clock.now += 1.0 / 60.0;
+        puppet.clock.tick();
+        puppet.update().expect("update");
+        assert!(
+            (puppet.params[angle].last_internal.x - 0.25).abs() < 1e-4,
+            "additive weight summed in at evaluation, got {}",
+            puppet.params[angle].last_internal.x
+        );
     }
 
     #[test]

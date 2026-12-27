@@ -141,6 +141,8 @@ pub struct RawLayer {
     pub weight: Option<f64>,
     /// Declared scope; absent means an empty scope.
     pub scope: Option<RawScope>,
+    /// Per-layer bone mask; absent means unmasked.
+    pub bone_mask: Option<Vec<String>>,
     /// Layer tracks (delta keys); may be empty.
     pub tracks: Vec<RawLayerTrack>,
 }

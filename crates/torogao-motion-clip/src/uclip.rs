@@ -219,6 +219,10 @@ pub struct ULayer {
     pub name: Option<String>,
     /// Layer weight, resolved (default 1).
     pub weight: f64,
+    /// Per-layer bone mask; absent in the document means
+    /// unmasked (see [`crate::model::Layer::bone_mask`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bone_mask: Option<Vec<String>>,
     /// Declared scope.
     pub scope: UScope,
     /// Layer tracks.
@@ -486,6 +490,9 @@ impl UClip {
         for layer in &mut self.layers {
             layer.scope.bones.sort();
             layer.scope.channels.sort();
+            if let Some(mask) = &mut layer.bone_mask {
+                mask.sort();
+            }
             for track in &mut layer.tracks {
                 sort_layer_track_keys(track);
             }
@@ -623,6 +630,7 @@ impl ULayer {
             id: raw.id,
             name: raw.name,
             weight: raw.weight.unwrap_or(1.0),
+            bone_mask: raw.bone_mask,
             scope: raw.scope.map(UScope::from_raw).unwrap_or(UScope {
                 bones: Vec::new(),
                 channels: Vec::new(),

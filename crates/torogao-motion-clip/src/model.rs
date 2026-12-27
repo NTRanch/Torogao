@@ -309,6 +309,16 @@ pub struct Layer {
     /// targets in its scope, and every track target must be
     /// in scope.
     pub scope: Scope,
+    /// The per-layer bone mask (B6): when present, only
+    /// the listed bones' tracks compose; channel tracks
+    /// are unmasked. Absent means unmasked — every bone in
+    /// scope composes, exactly the pre-mask behaviour. A
+    /// mask listing every scoped bone evaluates
+    /// bit-identically to no mask, and a masked-out bone
+    /// evaluates bit-identically to that layer at weight 0
+    /// for that bone (SPEC.md section 7.3's law). Mask
+    /// entries must be in the scope's bone list.
+    pub bone_mask: Option<Vec<String>>,
     /// Layer tracks. May be empty: a zero-track layer is a
     /// named, weighted placeholder and evaluates to exactly
     /// no change.
@@ -613,6 +623,7 @@ fn layer_to_uclip(layer: &Layer) -> ULayer {
         id: layer.id.clone(),
         name: layer.name.clone(),
         weight: layer.weight,
+        bone_mask: layer.bone_mask.clone(),
         scope: UScope {
             bones: layer.scope.bones.clone(),
             channels: layer.scope.channels.clone(),

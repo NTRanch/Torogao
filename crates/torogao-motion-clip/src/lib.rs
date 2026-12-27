@@ -43,6 +43,7 @@ pub mod eval;
 pub mod facescript;
 pub mod facesolve;
 pub mod facetrack;
+pub mod facial;
 pub mod ground;
 pub mod limits;
 pub mod matclip2;
@@ -79,6 +80,10 @@ pub use facetrack::{
     MATERIAL_CHANNELS, MaterialChannel, PhaseLock, SaccadeAmplitudeClass, SaccadeProfile,
     SaccadeRateClass, classify_face_channel, validate_face_blocks, validate_material_value,
     validate_pattern_sum,
+};
+pub use facial::{
+    BLINK_MACHINE_CHANNEL, BlinkMachineSpec, DOUBLE_BLINK_GAP_S, FacialError, VISEMES,
+    VisemeDriver, VisemeRule, drive_visemes, generate_blink_machine, viseme_channel,
 };
 pub use ground::{
     AFTER_TOLERANCE_MM, ClipQa, CorpusClip, FrameQa, GroundError, render_corpus_table, run_corpus,

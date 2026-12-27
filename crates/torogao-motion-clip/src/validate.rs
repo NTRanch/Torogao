@@ -754,6 +754,7 @@ fn check_layers(clip: &UClip) -> Result<(), ClipError> {
     }
     for layer in &clip.layers {
         check_scope_shape(layer)?;
+        check_bone_mask(layer)?;
     }
     for layer in &clip.layers {
         for track in &layer.tracks {
@@ -833,6 +834,43 @@ fn check_scope_shape(layer: &ULayer) -> Result<(), ClipError> {
                     what: "scope lists",
                 });
             }
+        }
+    }
+    Ok(())
+}
+
+/// The bone mask's shape (duplicates TMC-202, canonical
+/// order TMC-205 — the scope-list laws) and membership:
+/// every mask entry names a bone in the layer's scope
+/// (TMC-601, the scope-violation code: a mask entry is a
+/// claim about which scoped bones compose).
+fn check_bone_mask(layer: &ULayer) -> Result<(), ClipError> {
+    let Some(mask) = &layer.bone_mask else {
+        return Ok(());
+    };
+    let mut seen: Vec<&str> = Vec::new();
+    for name in mask {
+        if seen.contains(&name.as_str()) {
+            return Err(ClipError::Duplicate {
+                collection: "layer bone mask",
+                id: bounded_quote(name),
+            });
+        }
+        seen.push(name);
+    }
+    for pair in mask.windows(2) {
+        if pair[0] > pair[1] {
+            return Err(ClipError::CanonicalOrder {
+                what: "layer bone mask",
+            });
+        }
+    }
+    for name in mask {
+        if !layer.scope.bones.iter().any(|bone| bone == name) {
+            return Err(ClipError::ScopeViolation {
+                layer: bounded_quote(&layer.id),
+                target: bounded_quote(name),
+            });
         }
     }
     Ok(())
@@ -1262,6 +1300,7 @@ fn build_layer(layer: ULayer) -> Result<Layer, ClipError> {
         id: layer.id,
         name: layer.name,
         weight: layer.weight,
+        bone_mask: layer.bone_mask,
         scope: Scope {
             bones: layer.scope.bones,
             channels: layer.scope.channels,

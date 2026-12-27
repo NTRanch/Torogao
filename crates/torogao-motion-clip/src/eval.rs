@@ -160,6 +160,19 @@ impl BoundClip<'_> {
             }
         }
         for layer in &self.clip.layers {
+            // The bone mask (B6): a masked-out bone skips
+            // this layer's bone track. The skip is exact,
+            // not approximate: section 7.3's weight-0 law
+            // makes composing this layer at weight 0 for
+            // this bone bit-identical to not composing it,
+            // so a masked-out bone's pose is the pose the
+            // format already defines for it. Channel
+            // tracks are unmasked and never reach here.
+            if let Some(mask) = &layer.bone_mask {
+                if !mask.iter().any(|masked| masked == name) {
+                    continue;
+                }
+            }
             let Some(LayerTrack::Bone(track)) = layer
                 .tracks
                 .iter()

@@ -19,7 +19,10 @@ pub mod puppet;
 pub mod scene_spec;
 pub mod transform;
 
-pub use animation::{Animation, AnimationLane, AnimationPlayback, AnimationPlayer, Keyframe};
+pub use animation::{
+    Animation, AnimationLane, AnimationPlayback, AnimationPlayer, ExpressionRecipe, Keyframe,
+    RecipeApplicator, RecipePhase, RecipeWeight,
+};
 pub use automation::Automation;
 pub use math::{Mat3, Mat4, Vec2, Vec3, Vec4};
 pub use node::{MeshData, Node, NodeArena, SimplePhysicsState};

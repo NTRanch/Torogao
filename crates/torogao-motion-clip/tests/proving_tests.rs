@@ -362,6 +362,7 @@ fn pt6_zero_track_layers_are_inert() {
         name: Some("held for a later pass".to_string()),
         weight: 1.0,
         scope: Scope::default(),
+        bone_mask: None,
         tracks: Vec::new(),
     });
     let skeleton = TestSkeleton::new();
