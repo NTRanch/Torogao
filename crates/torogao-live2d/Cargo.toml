@@ -1,0 +1,16 @@
+[package]
+name = "torogao-live2d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Live2D Cubism (moc3 v5) runtime and editing for Torogao: reader, parameter evaluator, CPU rasterizer, and the flat-rig spec writer. Torogao's own clean-room implementation of the estate's recovered format map; no code shared with any other engine tree."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = { workspace = true }
