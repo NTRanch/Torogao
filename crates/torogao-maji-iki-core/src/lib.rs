@@ -14,9 +14,11 @@ pub mod audio;
 pub mod battle;
 pub mod campaign;
 pub mod characters;
+pub mod config0551;
 pub mod data;
 pub mod delta0551;
 pub mod formats0551;
+pub mod harness0551;
 pub mod mesh_parts;
 pub mod nrbf0551;
 pub mod part_rig;
@@ -28,9 +30,11 @@ pub mod replay;
 pub mod rng;
 pub mod save;
 pub mod save0551;
+pub mod share0551;
 pub mod stills;
 pub mod time_loop;
 pub mod version;
+pub mod walk0551;
 
 /// The fixed shell line the S0 smoke binary prints. Deterministic
 /// by construction: a constant, with no clock, RNG, or I/O input.
