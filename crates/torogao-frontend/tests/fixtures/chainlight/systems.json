@@ -1,0 +1,45 @@
+{
+  "galleries": [
+    {
+      "entries": [
+        {
+          "conditions": [
+            {
+              "field": "lamp_lit",
+              "op": "is_true"
+            }
+          ],
+          "id": "first_light"
+        },
+        {
+          "conditions": [
+            {
+              "field": "waved",
+              "op": "is_true"
+            }
+          ],
+          "id": "quiet_morning"
+        }
+      ],
+      "id": "harbour_gallery"
+    }
+  ],
+  "unlock_chains": [
+    {
+      "id": "harbour_chain",
+      "lock_key": "lamp_lit",
+      "stages": [
+        {
+          "destination": "morning",
+          "id": "stage_lit",
+          "unlock_key": "lamp_lit"
+        },
+        {
+          "destination": "epilogue",
+          "id": "stage_waved",
+          "unlock_key": "waved"
+        }
+      ]
+    }
+  ]
+}

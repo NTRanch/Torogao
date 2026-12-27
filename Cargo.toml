@@ -38,6 +38,7 @@ members = [
     "crates/torogao-env-factory",
     "crates/torogao-expression",
     "crates/torogao-format",
+    "crates/torogao-frontend",
     "crates/torogao-frameparts",
     "crates/torogao-garment",
     "crates/torogao-garment-build",

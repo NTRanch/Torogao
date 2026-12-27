@@ -1152,6 +1152,13 @@ pub struct ChoiceOptionInput {
     /// Content id of the label text (a `content.ron` key,
     /// C-7/D-547).
     pub label_ref: String,
+    /// The label's prose, when this op authors it: recorded in
+    /// the content sidecar at apply, exactly as a character's
+    /// `name_text` and a line's `text` already are. Absent, the
+    /// label ref must already name a sidecar entry (decide
+    /// refuses otherwise).
+    #[serde(default)]
+    pub label_text: Option<String>,
     /// Condition id gating visibility.
     #[serde(default)]
     pub visible_if: Option<String>,

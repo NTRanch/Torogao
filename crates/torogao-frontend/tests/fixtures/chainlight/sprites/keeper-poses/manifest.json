@@ -1,0 +1,74 @@
+{
+  "cell": {
+    "height": 32,
+    "width": 32
+  },
+  "colour_set_digest": "c1785aa2bb1100c4f09d9d3a4e3e26bb8c159018fd42a1a9f678ca9e51efbd44",
+  "frames": [
+    {
+      "cell_x": 0,
+      "cell_y": 0,
+      "id": "wren_idle_0",
+      "index": 0,
+      "origin_px": [
+        16,
+        32
+      ],
+      "role": "wren",
+      "sha256": "7f25de5e5bccc4c47c3fa64acb79dea36c60533eb677e1233ae6a80c4d821ec3",
+      "state": "idle"
+    },
+    {
+      "cell_x": 1,
+      "cell_y": 0,
+      "id": "wren_idle_1",
+      "index": 1,
+      "origin_px": [
+        16,
+        32
+      ],
+      "role": "wren",
+      "sha256": "f7cfad75e18ee10ec85e29af11e05a67dba4bf7833a427f35e7976d3bf4ba9cc",
+      "state": "idle"
+    },
+    {
+      "cell_x": 0,
+      "cell_y": 1,
+      "id": "wren_wave_0",
+      "index": 2,
+      "origin_px": [
+        16,
+        32
+      ],
+      "role": "wren",
+      "sha256": "e7d89d9b26e80bea8cdcfb819a80f4900ce2eee55f84fc19bc5a5cda90b1c4a0",
+      "state": "wave"
+    },
+    {
+      "cell_x": 1,
+      "cell_y": 1,
+      "id": "wren_wave_1",
+      "index": 3,
+      "origin_px": [
+        16,
+        32
+      ],
+      "role": "wren",
+      "sha256": "209e75a7d63f8463380201b499b13b8ce264930fd25bba0741b2e3c398361853",
+      "state": "wave"
+    }
+  ],
+  "grid": {
+    "columns": 2,
+    "rows": 2
+  },
+  "padding_px": 0,
+  "sheet": {
+    "file": "keeper-sheet.png",
+    "height": 64,
+    "sha256": "f24151eb66eddc301a2c5fbf9cd2f439ad077a3e38a14582cc5d8328f2479105",
+    "width": 64
+  },
+  "spec_id": "keeper-poses",
+  "spec_sha256": "82c90e773fd1c0d798db702f82cd1afe186202f7d3d75898eaa26ad3dacd0ef2"
+}

@@ -1,0 +1,53 @@
+{
+  "format": "ardor-sprite-registry/1",
+  "sets": {
+    "keeper-poses": {
+      "animations": [
+        {
+          "fps": 2,
+          "frames": 2,
+          "loop": true,
+          "name": "idle"
+        },
+        {
+          "fps": 4,
+          "frames": 2,
+          "loop": true,
+          "name": "wave"
+        }
+      ],
+      "files": [
+        "keeper-sheet.png",
+        "manifest.json"
+      ],
+      "frames": [
+        {
+          "id": "wren_idle_0",
+          "sha256": "7f25de5e5bccc4c47c3fa64acb79dea36c60533eb677e1233ae6a80c4d821ec3"
+        },
+        {
+          "id": "wren_idle_1",
+          "sha256": "f7cfad75e18ee10ec85e29af11e05a67dba4bf7833a427f35e7976d3bf4ba9cc"
+        },
+        {
+          "id": "wren_wave_0",
+          "sha256": "e7d89d9b26e80bea8cdcfb819a80f4900ce2eee55f84fc19bc5a5cda90b1c4a0"
+        },
+        {
+          "id": "wren_wave_1",
+          "sha256": "209e75a7d63f8463380201b499b13b8ce264930fd25bba0741b2e3c398361853"
+        }
+      ],
+      "manifest_sha256": "27bfa730ff75cf787984f6e7a01c3b4d9600e1b29188646f9b45d9bc8c8ac383",
+      "sheet": {
+        "file": "keeper-sheet.png",
+        "height": 64,
+        "sha256": "f24151eb66eddc301a2c5fbf9cd2f439ad077a3e38a14582cc5d8328f2479105",
+        "width": 64
+      },
+      "source_dir": "sprite-src",
+      "spec_id": "keeper-poses",
+      "spec_sha256": "82c90e773fd1c0d798db702f82cd1afe186202f7d3d75898eaa26ad3dacd0ef2"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "age_gate": "",
+  "channel_targets": [],
+  "content_tags": [
+    "vignette",
+    "chain-proof"
+  ],
+  "engine": "torogao",
+  "name": "Chainlight",
+  "rating": "all_ages",
+  "slug": "chainlight",
+  "start_node": "pier"
+}

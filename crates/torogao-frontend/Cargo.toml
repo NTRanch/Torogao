@@ -1,0 +1,13 @@
+[package]
+name = "torogao-frontend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The reusable front-end for AUTH-G games hosted by torogao-runtime: title menu, settings, save/load picker, and gallery, plus the ardor-import converter that authors the hosted project from an ardor project directory (G-T11/G-T12)."
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+torogao-author = { path = "../torogao-author", version = "0.7.0" }
+torogao-runtime = { path = "../torogao-runtime", version = "0.7.0" }

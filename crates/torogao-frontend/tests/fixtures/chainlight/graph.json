@@ -1,0 +1,179 @@
+{
+  "flags": [
+    {
+      "kind": "system",
+      "name": "lamp_lit"
+    },
+    {
+      "kind": "story",
+      "name": "waved"
+    }
+  ],
+  "nodes": [
+    {
+      "effects": {
+        "set_flags": [
+          "lamp_lit"
+        ]
+      },
+      "id": "lamp_words",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "wren",
+          "text": "There. The chain pulls, the mantle catches -"
+        },
+        {
+          "speaker": "sol",
+          "text": "It is lit. The whole strait can see it."
+        }
+      ],
+      "next": "END",
+      "participants": [
+        "wren",
+        "sol"
+      ]
+    },
+    {
+      "id": "dark_words",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "wren",
+          "text": "Not tonight. The dark keeps its own counsel."
+        }
+      ],
+      "next": "END",
+      "participants": [
+        "wren"
+      ]
+    },
+    {
+      "effects": {
+        "set_flags": [
+          "waved"
+        ]
+      },
+      "id": "wave_words",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "wren",
+          "text": "Over here! Safe water, friends!"
+        }
+      ],
+      "next": "END",
+      "participants": [
+        "wren"
+      ]
+    },
+    {
+      "id": "quiet_words",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "wren",
+          "text": "Some mornings are for watching only."
+        }
+      ],
+      "next": "END",
+      "participants": [
+        "wren"
+      ]
+    },
+    {
+      "id": "epilogue_words",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "sol",
+          "text": "Safe water, then. We will tell the harbour."
+        }
+      ],
+      "next": "END",
+      "participants": [
+        "sol"
+      ]
+    },
+    {
+      "id": "morning",
+      "kind": "scene",
+      "next": "morning_talk"
+    },
+    {
+      "backdrop": "keeper-poses",
+      "id": "pier",
+      "kind": "scene",
+      "next": "pier_talk"
+    },
+    {
+      "ending": {
+        "flag": "waved",
+        "priority": 0
+      },
+      "id": "epilogue",
+      "kind": "scene",
+      "next": "epilogue_words"
+    },
+    {
+      "choices": [
+        {
+          "label": "Wave to the boat",
+          "next": "wave_words"
+        },
+        {
+          "label": "Stay quiet",
+          "next": "quiet_words"
+        }
+      ],
+      "id": "morning_talk",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "sol",
+          "text": "A boat is rounding the point, keeper."
+        }
+      ],
+      "participants": [
+        "wren",
+        "sol"
+      ]
+    },
+    {
+      "choices": [
+        {
+          "label": "Light the lamp",
+          "next": "lamp_words"
+        },
+        {
+          "label": "Leave it dark",
+          "next": "dark_words"
+        },
+        {
+          "label": "Sleep until morning",
+          "next": "morning"
+        }
+      ],
+      "id": "pier_talk",
+      "kind": "dialogue",
+      "lines": [
+        {
+          "speaker": "sol",
+          "text": "The light has been dark for a week, keeper."
+        },
+        {
+          "speaker": "wren",
+          "text": "One more night, and the strait will have its star back."
+        },
+        {
+          "speaker": "sol",
+          "text": "Then show me. Light it, or leave it dark - the tide will not wait."
+        }
+      ],
+      "participants": [
+        "wren",
+        "sol"
+      ]
+    }
+  ]
+}

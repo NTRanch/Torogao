@@ -902,6 +902,11 @@ pub fn apply_game(project: &mut Project, op: &GameOp) -> Result<(), Refusal> {
             let record = choice_record(inputs)?;
             let game = game_mut(project);
             upsert(&mut game.choices, record, |c| &c.id);
+            for option in &inputs.options {
+                if let Some(text) = &option.label_text {
+                    record_prose(project, &option.label_ref, text);
+                }
+            }
         }
         GameOp::EndingDefine(inputs) => {
             let record = ending_record(inputs);
@@ -1103,6 +1108,7 @@ pub(crate) fn choice_input_of(record: &ChoiceDef) -> ChoiceDefineInput {
             .map(|option| ChoiceOptionInput {
                 id: option.id.clone(),
                 label_ref: option.label_ref.clone(),
+                label_text: None,
                 visible_if: option.visible_if.clone(),
                 enabled_if: option.enabled_if.clone(),
                 sort: option.sort.as_ref().map(super::expr::expr_to_input),

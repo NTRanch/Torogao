@@ -1590,10 +1590,15 @@ fn decide_choice(project: &Project, inputs: &ChoiceDefineInput) -> Result<Verdic
             );
         }
         seen.push(&option.id);
-        if !project
-            .content
-            .iter()
-            .any(|entry| entry.id == option.label_ref)
+        if let Some(text) = &option.label_text {
+            check_prose(text, "option label")?;
+            check_prose_upsert(project, &option.label_ref, text)?;
+        }
+        if option.label_text.is_none()
+            && !project
+                .content
+                .iter()
+                .any(|entry| entry.id == option.label_ref)
         {
             return refuse(
                 RefusalClass::Dangling,

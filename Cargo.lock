@@ -10691,6 +10691,16 @@ name = "torogao-frameparts"
 version = "0.7.0"
 
 [[package]]
+name = "torogao-frontend"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "torogao-author",
+ "torogao-runtime",
+]
+
+[[package]]
 name = "torogao-garment"
 version = "0.7.0"
 dependencies = [

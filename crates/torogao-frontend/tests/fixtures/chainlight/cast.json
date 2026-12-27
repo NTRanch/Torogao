@@ -1,0 +1,14 @@
+{
+  "characters": [
+    {
+      "id": "wren",
+      "name": "Wren",
+      "version": 1
+    },
+    {
+      "id": "sol",
+      "name": "Sol",
+      "version": 1
+    }
+  ]
+}
