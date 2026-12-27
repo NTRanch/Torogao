@@ -50,6 +50,7 @@ members = [
     "crates/torogao-jam-laws",
     "crates/torogao-layersplit",
     "crates/torogao-live2d",
+    "crates/torogao-game3d",
     "crates/torogao-l2d-intake",
     "crates/torogao-loops",
     "crates/torogao-maji-iki-core",

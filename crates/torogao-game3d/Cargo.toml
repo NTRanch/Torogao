@@ -1,0 +1,22 @@
+[package]
+name = "torogao-game3d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The game3d/1 layer (G-T2): scene/world simulation over torogao-render3d — data profiles, phase-segment animation over torogao-motion-clip, staging timelines (hit timing lives there, never in clips), collision, game camera, and hash-chained savestates. Torogao's own implementation of the shared spec (c6 schema game3d-1); no code shared with any other engine tree."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+torogao-motion-clip = { path = "../torogao-motion-clip" }
+torogao-render3d = { path = "../torogao-render3d" }
+
+[lib]
+name = "torogao_game3d"
+path = "src/lib.rs"
+
+[[bin]]
+name = "game3d-slice"
+path = "src/bin/game3d_slice.rs"
