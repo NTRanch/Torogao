@@ -1,0 +1,63 @@
+# Dominant Tale play gate: clear the Prologue, save mid-Chapter-1,
+# diverge, load, and clear Chapter 1. Tuned against seed 20261223.
+status
+move Aldric 4 3
+attack Aldric Hobb
+move Berta 6 3
+attack Berta Hobb
+move Cato 4 2
+move Dain 7 4
+end
+status
+move Aldric 5 1
+attack Aldric Ghor
+move Berta 4 0
+attack Berta Ghor
+move Cato 6 1
+attack Cato Ghor
+assert-dead Ghor
+assert-chapter 2
+status
+save
+move Aldric 6 7
+move Berta 6 8
+move Cato 3 5
+move Dain 3 6
+end
+status
+load
+assert-turn 1
+assert-hp Aldric 28
+move Aldric 6 7
+move Berta 6 8
+move Cato 3 5
+move Dain 3 6
+end
+status
+item Aldric
+move Berta 7 8
+attack Berta Odo
+move Cato 6 5
+attack Cato Sella
+move Dain 5 6
+attack Dain Sella
+end
+status
+attack Berta Corv
+attack Cato Hexa
+move Aldric 10 7
+move Dain 8 6
+end
+status
+move Aldric 11 3
+move Berta 11 5
+move Cato 9 3
+move Dain 10 4
+end
+move Cato 11 1
+attack Cato Vex
+move Dain 12 2
+attack Dain Vex
+assert-dead Vex
+assert-clear
+status
