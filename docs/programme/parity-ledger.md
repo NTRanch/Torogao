@@ -254,6 +254,21 @@ lands, these entries stand on the pre-tail state of record:
   torogao gate-(c) re-run — PROVISIONAL on the seam-feedback
   lane (both trees).** Current state: lumen NOT PASS
   (figures above); the torogao re-run not yet run.
+  **Cleared 2026-12-27 by the reconciliation addendum
+  (below):** the seam-feedback lane landed — lumen
+  `3c195b1`, torogao `e6a20985`, both verified ancestors
+  of the current GitHub mains. On the true Class A
+  reference the four defect legs are cured (flipped 0,
+  overlaps 0, distortion mean 0.1900, p95 0.9858, repair
+  OK) and the head gate stays PASS; torogao's loop is a
+  byte-exact no-op on its fixtures. The occupancy leg
+  stands as the lane's named residual: 0.4054 against
+  the 0.4138 one-pass reading (a miss of 0.0084, no
+  budget moved); torogao's occupancy legs stand against
+  its fixtures' measured ceiling. The later gate-(c)
+  landings (density re-derivation, per-region packing,
+  collapsed-chart cure) carry their own entries and the
+  gap item 9 record.
 - **Torogao gate (b) leak leg, 0.011663 vs 0.0 —
   PROVISIONAL on the A10 leak-cure lane.** The named
   deviation stands until that lane's cure and re-run
@@ -279,11 +294,41 @@ lands, these entries stand on the pre-tail state of record:
   the leg for real heads). The residual stands at 0.085696
   against the leg as written; the bar stands as written
   until that lane lands.
+  **Cleared 2026-12-27 by the reconciliation addendum
+  (below):** the re-derivation landed — lumen
+  `f1f6bd0`, verified ancestor of the current GitHub
+  main. The real-head leg now stands at ≤ 0.107 of head
+  width (measured floor 0.0857 + 25% margin); the cured
+  reading 0.085696 passes it, and the planted pre-cure
+  defect fails it at 0.457026. The ≤0.1% leg stands
+  unchanged for mirror-true fixtures. Full derivation
+  in lumen's ledger (item-10 follow-on amendment
+  section) and the item-10 record.
 - **Full-body A10.1 legs in both trees (elbow / knee / hip
   / shoulder / spine angles, the arm→belly leak form) —
   PROVISIONAL on the full-body battery lane.** Both trees'
   entries record these as not run on a head fixture; that
   remains true at this pass.
+  **Cleared 2026-12-27 by the reconciliation addendum
+  (below):** the battery ran (record of record: the
+  Phase 3 hatch record `fullbody-a10-battery-20261226.md`)
+  and its follow-on commissions landed — the
+  articulation leg re-derived source-relative (lumen
+  `365e653`, torogao `c7317402`), both charged
+  articulation defects cured (lumen `e504ead`, torogao
+  `ce741ab1`), and the three full-body commit blockers
+  cured (lumen `c569c19`, torogao `4f525bc8`; all
+  verified ancestors of the current GitHub mains). On
+  the cured trees the battery re-run reads: both trees
+  COMMIT, degenerate faces 0, census diff 0 in both
+  trees (lumen 54/54), quad ratios 0.9710 / 0.9646,
+  verts in band, replay 5/5, planted controls pass.
+  One charge is NOT cleared by this addendum: the
+  merged-main re-read of the articulation leg shows
+  lumen spine +30 at excess +1.052 against the 1.000
+  floor margin (was +0.923 before the blockers cure),
+  pinned with its reason in lumen's battery — it
+  stands for the Owner's ruling (grill item 4c).
 
 ### Intended asymmetries (parity is equivalent tooling, not identical trees)
 
@@ -428,3 +473,106 @@ Commission: gap item 9 follow-on (Phase 3 closing-grill item 6 tail). Record of 
 **Measured (measure step3 on the cured tree).** Head subject: face density (region) 5.035 → **5.150**, min 4.917 → **5.150**, ratio 1.169 → **1.0000008** — the subject's charts now sit at one uniform scale, its isometric level; still under the 8 px/mm bar, which is atlas size vs subject area, not machinery. Proxy subject: face 4.608 → **4.815**, min 4.530 → 4.815, ratio 1.202 → **1.0000012**. Battery pins re-pinned to the new readings with the reason in the test comment. Occupancy moved against on the proxy (0.5254 → 0.3783; head subject 0.5275 → 0.5284): the same true-scale pack-fill effect lumen's ledger records — occupancy at world scale is a packing-efficiency question, named as the follow-on, not folded into this cure. In-tree `measure-step3.json` regenerated.
 
 **Residual line.** The collapse class is cured here as in lumen. This tree's gate-(c) residuals stand as recorded: face densities at their subjects' isometric levels under the 8 bar, occupancy partial on both subjects (fixture-class ceiling plus the true-scale fill question). No budget moved.
+
+## Phase 3 — closing reconciliation addendum (2026-12-27)
+
+Commission: the addendum the closing reconciliation
+(above) owed — its residual line named it: the four
+provisional entries awaited their tail lanes, and a
+short addendum would clear them when the last landed.
+Every tail lane has now landed. Method: the GitHub
+mains were read back by ls-remote at this pass —
+lumen `c569c190…`, torogao `4f525bc8…` — and every
+commit cited below was verified an ancestor of its
+tree's main (merge-base check in fresh worktree seats
+reset to those tips). Docs only; no bar, budget, or
+leg definition was moved by this addendum.
+
+### The four provisional entries — cleared
+
+- **Gate (c) / seam-feedback lane — CLEARED.**
+  Landed lumen `3c195b1`, torogao `e6a20985`. True
+  Class A reference defect legs cured (flipped 0,
+  overlaps 0, distortion mean 0.1900, p95 0.9858);
+  head gate PASS; the occupancy residual 0.4054 vs
+  0.4138 stands named.
+- **Gate (b) leak / A10 leak-cure lane — CLEARED.**
+  The Owner's ruling replaced the rule cure with
+  provenance machinery (grill item 2, option 3):
+  landed torogao `4f2e2e7a`, lumen `6d8c0b9`;
+  transfer-introduced reads exactly 0.0 on the gate
+  (b) chain. Torogao's ledger carried the provenance
+  lane's own clearance note from its landing; this
+  addendum clears the same bullet in lumen's ledger.
+- **§8(a) / re-derivation lane — CLEARED.** Landed
+  lumen `f1f6bd0`. The real-head leg re-derived to
+  ≤ 0.107 of head width; the cured reading 0.085696
+  passes; the planted pre-cure defect fails at
+  0.457026; the ≤0.1% leg stands for mirror-true
+  fixtures.
+- **Full-body A10.1 / battery lane — CLEARED.**
+  The battery ran; its follow-ons landed
+  (articulation re-derivation lumen `365e653` /
+  torogao `c7317402`; articulation cures lumen
+  `e504ead` / torogao `ce741ab1`; commit blockers
+  lumen `c569c19` / torogao `4f525bc8`). The
+  cured-tree re-run: both trees COMMIT, degenerate
+  faces 0, census diff 0 in both trees, replay 5/5.
+
+No provisional entry remains in this ledger. The one
+charge the tail produced that this addendum does NOT
+clear: lumen spine +30, excess +1.052 against the
+1.000 floor margin on the merged-main re-read of the
+source-relative articulation leg — pinned with its
+reason in lumen's `tests/battery.rs`; accepting it or
+commissioning the groove-fold follow-on is the
+Owner's ruling (grill item 4c).
+
+### Named spec question for the Owner — census naming
+
+Still unresolved, and recorded here by name so the
+closure record carries it as a question, not a
+footnote: **should the shared core's brush commands
+be unified to one prefix — lumen's
+`mesh.sculpt.{brushes}` or torogao's
+`mesh.{brushes}`?** Seven of the 27 shared names
+differ by that prefix (both trees keep
+`mesh.sculpt.` on `set_level`). Capability parity
+holds either way, and the census counts (27 vs 30)
+differ by torogao's three editor-lineage surface
+commands — a separate, already-explained divergence.
+Nothing was renamed by this addendum; unification is
+a spec decision for the Owner.
+
+### Also verified in the window
+
+The Charakuru fold cure (torogao `fae56898`) and the
+genstudio landings (torogao `33cd0ae6`, lumen
+`44195f64`) are ancestors of the mains above. Neither
+carries a provisional entry in this ledger, so there
+was nothing to clear for them; they are named here so
+the window's landings reconcile completely.
+
+### Residual line (addendum)
+
+NOT DONE by this addendum, by name: Phase 3 closure
+itself is the Owner's ruling (closing-grill item 6,
+walk ruling 7) — this addendum prepares it and does
+not declare it. Carried into closure, named: the
+§8(a) keeper verdicts (the Owner's eye); /opt deploys
+of the Phase 3 builds (separate act); the lumen spine
++1.052 charge (the Owner's ruling, above); the gate
+(c) atlas-size question (body/garment and head
+densities sit at their regions' isometric levels
+under the 8 px/mm bar at 2048² per region — atlas
+size vs region area, not machinery); the occupancy
+restatements (the per-region baseline of the packing
+landing, and occupancy at true scale as a
+packing-fill follow-on); the SPIR-V golden split
+(lumen's 301-word DEBUG stream `0ce49337…` vs
+torogao's 262-word plain stream `d030b3ae…` — profile
+independence holds in both trees; unification is a
+re-freeze decision); the census naming question
+(above); theodolite zero-error readings remain
+UNTESTED across the phase (no same-session planted
+controls).
