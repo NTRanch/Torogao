@@ -1278,12 +1278,20 @@ fn a10_fullbody_articulation_source_relative_leg() {
     }
 
     // (c) The honest verdict is pinned as measured:
-    // PINNED_FAILURES
+    // PINNED_FAILURES -- none. The one genuine failure
+    // this block originally pinned (spine @ -15,
+    // excess +2.844 against margin 1.379, charged by
+    // the 2026-12-26 re-derivation) was cured the same
+    // day: relax now carries weights and donors
+    // instead of re-deriving them from drifted
+    // positions at every iteration (see relax_target),
+    // and the spine reads excess -3.373 at -15 with
+    // every leg-target inside its margin. The teeth
+    // are the planted controls above and the
+    // exact-copy control, which stand as designed.
     assert_eq!(
         failures.len(),
-        1,
-        "expected exactly the spine @ -15 leg-target to fail the source-relative leg; failures: {failures:?}; margins: {margins:?}"
+        0,
+        "expected no leg-target to fail the source-relative leg; failures: {failures:?}; margins: {margins:?}"
     );
-    assert_eq!(failures[0].0, "spine");
-    assert_eq!(failures[0].1, -15.0);
 }

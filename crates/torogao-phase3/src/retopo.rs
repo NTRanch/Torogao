@@ -880,12 +880,32 @@ pub fn quad_extend(
 
 /// `mesh.retopo.relax` (SPEC §5): each iteration
 /// moves every interior vertex toward its topological
-/// neighbours' centroid by `strength · 0.5 ·
-/// (centroid − pos)` (the §3.5 form at w = 1, read
+/// neighbours' centroid by strength · 0.5 ·
+/// (centroid − pos) (the §3.5 form at w = 1, read
 /// from the pre-iteration state), then re-projects
-/// the whole target. Boundary vertices are pinned
-/// during the centroid step (they define the patch's
-/// extent) and still re-projected.
+/// every vertex's POSITION onto the source surface.
+/// Boundary vertices are pinned during the centroid
+/// step (they define the patch's extent) and still
+/// re-projected.
+///
+/// Weights and donors are CARRIED through relax, not
+/// re-derived: the weight correspondence is defined by
+/// the projection commands (quad_patch, quad_extend,
+/// project), and smoothing only redistributes vertices
+/// on the surface. (Cure, 2026-12-26: re-deriving the
+/// donor of every vertex from its drifted position at
+/// every iteration churned the correspondence — around
+/// a fast-varying weight band the closest-vertex rule
+/// re-rolled its quantisation per iteration and the
+/// transferred set's composition drifted off the
+/// source's, which the source-relative A10.1
+/// articulation leg charged at the spine (excess
+/// +2.844 deg at -15 deg on the full-body chain; the
+/// same chain with donors carried reads the patch
+/// projection's own composition). A caller who wants
+/// the correspondence re-derived after relaxing
+/// issues `mesh.retopo.project`, which does exactly
+/// that.
 pub fn relax_target(
     source: &MeshDoc,
     target: &MeshDoc,
@@ -942,7 +962,13 @@ pub fn relax_target(
                 p[2] + payload.strength * 0.5 * (centroid[2] * inv - p[2]),
             ];
         }
-        out = project_target(source, &out)?;
+        // Re-project positions only; weights and
+        // donors are carried (see the doc comment).
+        let mut projector = Projector::new(source)?;
+        for i in 0..out.positions.len() {
+            let (q, _) = projector.project(source, out.positions[i]);
+            out.positions[i] = q;
+        }
     }
     Ok(out)
 }

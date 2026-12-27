@@ -47,7 +47,13 @@ fn gate_chain_leak_is_wholly_source_carried() {
     let (out, report) = run_retopo(&mut stack).unwrap();
 
     // The positional reading is the pinned artefact's.
-    assert_eq!(report.a10_leak_fraction, 0.011662522330880165f32);
+    // (Regenerated 2026-12-26: the relax donor-carry
+    // cure moved it 0.011662522330880165 -> 0.011544575.
+    // The chain's paint is the same transfer with the
+    // correspondence carried through relax instead of
+    // re-derived per iteration; the transfer-introduced
+    // reading below still stands at exactly 0.0.)
+    assert_eq!(report.a10_leak_fraction, 0.011544575f32);
     // The bar in provenance form: the transfer
     // introduced nothing.
     assert_eq!(report.a10_leak_transfer_introduced, 0.0);
