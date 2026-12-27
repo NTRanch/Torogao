@@ -10789,6 +10789,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-layersplit"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-lookview"
 version = "0.7.0"
 dependencies = [

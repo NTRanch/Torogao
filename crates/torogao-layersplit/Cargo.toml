@@ -1,0 +1,18 @@
+[package]
+name = "torogao-layersplit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "layersplit/1 format for Torogao: flat-image to rig-ready layer split manifests, validation, and the exposure audit. Torogao's own implementation of the sumus C1 stage; no code shared with any other engine tree."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = { workspace = true }
+sha2 = "0.10"
