@@ -1,0 +1,11 @@
+[package]
+name = "ue-player"
+version = "0.1.0"
+edition = "2024"
+
+# G-T13 landing (2026-12-27): standalone workspace, following the
+# tools/mv-event-player precedent in this tree. Zero dependencies:
+# SHA-1, BLAKE3 and DEFLATE are hand-rolled in-crate (the tools/
+# form); Oodle blocks go through an operator-configured external
+# ooz decoder, fathom's route, never faked.
+[workspace]
