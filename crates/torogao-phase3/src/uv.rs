@@ -929,7 +929,7 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
                 chosen = lscm;
             }
         }
-        let chosen_map: std::collections::HashMap<u32, [f32; 2]> =
+        let mut chosen_map: std::collections::HashMap<u32, [f32; 2]> =
             chosen.iter().copied().collect();
         // Chart vertices ascending; append in that
         // order.
@@ -941,6 +941,65 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
         }
         chart_verts.sort_unstable();
         chart_verts.dedup();
+        // World-scale restoration (gap item 9
+        // follow-on — the collapsed-chart cure, this
+        // tree's own form). The comparator above is
+        // invariant under a uniform rescale of the
+        // chart: flips and overlapping pairs are
+        // scale-free and the distortion term is
+        // density-normalised. The LSCM candidate's
+        // scale, though, is set by its pin pair alone:
+        // the Euclidean-diameter pair is intrinsically
+        // short on folded and seam-duplicated charts
+        // (a cut tube's diameter pair spans the ring,
+        // not the circumference), so an LSCM win can
+        // leave a chart well off world scale — the
+        // planted tube leaves at q = 0.69 beside a
+        // grid at q = 1 — and the pack's common scale
+        // prices the difference into the density
+        // legs. Restore world scale per chart,
+        // whatever candidate won: rescale the chosen
+        // map about its centroid by sqrt(world / uv)
+        // so the chart leaves at q = 1. A winner at
+        // zero UV area over real world area falls
+        // back to the hinge candidate (rigid,
+        // world-scale by construction).
+        {
+            let map_area = |m: &std::collections::HashMap<u32, [f32; 2]>| -> f32 {
+                let mut a = 0.0f32;
+                for &fi in chart {
+                    let f = &doc.faces[fi as usize];
+                    let at = |v: u32| m.get(&v).copied().unwrap_or(doc.uv[v as usize]);
+                    for k in 1..f.len() - 1 {
+                        a += tri_signed_area(at(f[0]), at(f[k]), at(f[k + 1])).abs();
+                    }
+                }
+                a
+            };
+            let sw: f32 = chart
+                .iter()
+                .map(|&fi| crate::doc::face_area(doc, &doc.faces[fi as usize]))
+                .sum();
+            let mut su = map_area(&chosen_map);
+            if sw > 0.0 && su <= 0.0 {
+                chosen_map = hinge_map.clone();
+                su = map_area(&chosen_map);
+            }
+            if sw > 0.0 && su > 0.0 {
+                let sc = (sw / su).sqrt();
+                if (sc - 1.0).abs() > 1e-6 {
+                    let mut cen = [0.0f32; 2];
+                    for &v in &chart_verts {
+                        let p = chosen_map[&v];
+                        cen[0] += p[0] / chart_verts.len() as f32;
+                        cen[1] += p[1] / chart_verts.len() as f32;
+                    }
+                    for p in chosen_map.values_mut() {
+                        *p = [cen[0] + (p[0] - cen[0]) * sc, cen[1] + (p[1] - cen[1]) * sc];
+                    }
+                }
+            }
+        }
         let base = out.positions.len() as u32;
         let mut remap: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
         for (k, &v) in chart_verts.iter().enumerate() {

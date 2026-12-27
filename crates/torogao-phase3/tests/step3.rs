@@ -864,19 +864,27 @@ fn gate_fixtures_run_clean() {
     // leg (Owner ruling 2026-12-26) are verdicts of
     // record in the parity ledger, not pins here: on
     // this single-region head subject the face leg
-    // reads 5.04 px/mm against the 8 px/mm budget —
+    // reads 5.15 px/mm against the 8 px/mm budget —
     // NOT PASS, recorded in the ledger with its
     // dated strike of the own-atlas convention. This
     // test pins the measured region readings (the
     // coded own-atlas fields are retained in the
     // report for continuity of record).
+    // Readings re-pinned 2026-12-26 (gap item 9
+    // follow-on, the collapsed-chart cure): the
+    // unwrap now restores world scale per chart, so
+    // the subject's charts sit at one uniform scale
+    // and the face and minimum readings coincide at
+    // the subject's isometric level, 5.1498 (ratio
+    // 1.0000008); before the cure they read 5.0351 /
+    // 4.9165 (ratio 1.169) on LSCM pin-scale spread.
     assert!(
-        (uv.face_density_region - 5.0351).abs() < 0.01,
+        (uv.face_density_region - 5.1498).abs() < 0.01,
         "face region density {}",
         uv.face_density_region
     );
     assert!(
-        (uv.min_density_region - 4.9165).abs() < 0.01,
+        (uv.min_density_region - 5.1498).abs() < 0.01,
         "min region density {}",
         uv.min_density_region
     );
