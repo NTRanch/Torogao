@@ -1,0 +1,11 @@
+[package]
+name = "agtk-player"
+version = "0.1.0"
+edition = "2024"
+
+[profile.release]
+opt-level = 2
+
+# G-T14 (2026-12-27): standalone workspace, following the
+# mv-event-player / pgmmv-player precedent in this tree.
+[workspace]
