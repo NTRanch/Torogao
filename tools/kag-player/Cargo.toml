@@ -1,0 +1,8 @@
+[package]
+name = "kag-player"
+version = "0.1.0"
+edition = "2024"
+
+# G-T7 landing (2026-12-27): standalone workspace, following the
+# tools/mv-event-player precedent in this tree.
+[workspace]
