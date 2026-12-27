@@ -81,6 +81,7 @@ members = [
     "crates/torogao-phase3",
     "crates/torogao-lookview",
     "crates/torogao-plastic",
+    "crates/torogao-postfx",
     "crates/torogao-prop",
     "crates/torogao-reactions",
     "crates/torogao-rig",

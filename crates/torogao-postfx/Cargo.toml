@@ -1,0 +1,7 @@
+[package]
+name = "torogao-postfx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "General post/filter effects for torogao: a cue document of named effects with scalar parameters and frozen seeds, applied as an ordered stack to a packed 0x00RRGGBB frame buffer. Founding set lifted from torogao-maji-iki-core's presentation mechanisms (MAP B) plus the Agnietta PGMMV objectFilterEffect channels. Deterministic: twin runs byte-identical."
