@@ -1,0 +1,9 @@
+[package]
+name = "torogao-event-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "FMOD Studio event-graph audio for Torogao: strings-bank directory decode, bank object-store census, event graph resolution, and a deterministic parameter-driven playback planner. Torogao's own clean-room implementation of the estate's recovered FMOD bank format map; no code shared with any other engine tree."
+
+[dependencies]

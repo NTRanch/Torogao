@@ -10651,6 +10651,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-event-audio"
+version = "0.7.0"
+
+[[package]]
 name = "torogao-expression"
 version = "0.7.0"
 dependencies = [
@@ -11185,6 +11189,9 @@ dependencies = [
 [[package]]
 name = "torogao-succubus-core"
 version = "0.7.0"
+dependencies = [
+ "torogao-event-audio",
+]
 
 [[package]]
 name = "torogao-terrain"

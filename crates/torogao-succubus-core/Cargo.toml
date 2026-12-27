@@ -11,3 +11,6 @@ description = "Clean-room core for the Succubus Successor build in torogao: the 
 [[bin]]
 name = "succubus-successor-demo"
 path = "src/main.rs"
+
+[dev-dependencies]
+torogao-event-audio = { path = "../torogao-event-audio" }

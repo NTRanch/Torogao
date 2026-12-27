@@ -58,6 +58,7 @@ members = [
     "crates/torogao-hypnosis-core",
     "crates/torogao-hypnosis",
     "crates/torogao-dialogue",
+    "crates/torogao-event-audio",
     "crates/torogao-meshfit",
     "crates/torogao-model",
     "crates/torogao-mobile-core",
