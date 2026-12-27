@@ -166,6 +166,16 @@ pub struct SexRoomSession {
     love_mark: bool,
     drop_seishi_count: u32,
     completed_reactions: u32,
+    /// The KaikanMoji UI-text surface (MAP B-12), fired by
+    /// the session's Kakimoji / KaikanReaction pose events.
+    moji: MojiSurface,
+    /// The DropSeishi drip (MAP B-12), driven while the
+    /// session tank drains.
+    drop: DropDrip,
+    /// Ticks the tank drain has been running (the source's
+    /// SeishiDropAnime counter shape: drain starts after
+    /// 100, rate 1 + age/200).
+    drain_age: u32,
 }
 
 impl SexRoomSession {
@@ -179,6 +189,9 @@ impl SexRoomSession {
             love_mark: false,
             drop_seishi_count: 0,
             completed_reactions: 0,
+            moji: MojiSurface::new(),
+            drop: DropDrip::new(),
+            drain_age: 0,
         }
     }
 
@@ -240,6 +253,55 @@ impl SexRoomSession {
             {
                 let _ = self.runtime.start_clip(&event.param);
             }
+            // MAP B-12 session events (the source's
+            // FireSexPoseEvent routing): a Kakimoji event
+            // fires a KaikanMoji from the table its param
+            // names (フェラ -> FeraMes, オホ -> OhoMes, else
+            // AegiMes); a KaikanReaction fires one too
+            // (kaikanActionADV: AegiMes2 on the high band,
+            // AegiMes below it); a KaikanGain fills the
+            // seieki tank the DropSeishi drain runs on.
+            let band = (self.completed_reactions as i64).min(3);
+            match event.kind {
+                crate::part_rig::EVENT_KIND_KAKIMOJI => {
+                    let table = match event.param.as_str() {
+                        "フェラ" => &FERA_MES,
+                        "オホ" => &OHO_MES,
+                        _ => &AEGI_MES,
+                    };
+                    self.moji.fire_from_table(table, band, false);
+                }
+                crate::part_rig::EVENT_KIND_KAIKAN_REACTION => {
+                    let table = if band >= 2 { &AEGI_MES2 } else { &AEGI_MES };
+                    self.moji.fire_from_table(table, band, false);
+                }
+                crate::part_rig::EVENT_KIND_KAIKAN_GAIN => {
+                    let amount: f64 = event.param.parse().unwrap_or(4.0);
+                    self.tank_milli += (amount * 100.0) as i64;
+                }
+                _ => {}
+            }
+        }
+        self.moji.tick();
+        // The tank drain (Adv.UpdateSeishiTankDrain's
+        // condition, the DropSeishi mechanism's driver):
+        // while the tank is non-empty the drip runs and,
+        // after 100 ticks, the tank drains at
+        // (1 + age/200) units per tick (x10 in milli).
+        if self.tank_milli > 0 {
+            self.drop.view(true);
+            self.drop.tick();
+            self.drain_age += 1;
+            if self.drain_age > 100 {
+                let rate = (1 + self.drain_age as i64 / 200) * 10;
+                self.tank_milli = (self.tank_milli - rate).max(0);
+                if self.tank_milli == 0 {
+                    self.drop_seishi_count += 1;
+                }
+            }
+        } else {
+            self.drop.view(false);
+            self.drain_age = 0;
         }
         let after = self.runtime.active_clips();
         for name in &before {
@@ -257,6 +319,16 @@ impl SexRoomSession {
     /// binding for the view context.
     pub fn evaluate(&self) -> BTreeMap<i64, ComposedPart> {
         self.runtime.evaluate()
+    }
+
+    /// The active KaikanMoji instances (MAP B-12).
+    pub fn moji_views(&self) -> Vec<MojiView> {
+        self.moji.views()
+    }
+
+    /// The DropSeishi drip state (MAP B-12).
+    pub fn drop_view(&self) -> DropView {
+        self.drop.view_state()
     }
 }
 
@@ -323,6 +395,16 @@ impl FxRng {
         x ^= x << 5;
         self.0 = x;
         x
+    }
+
+    /// Integer range, `lo..hi` (hi exclusive — the shape of
+    /// Unity's `Random.Range(int, int)`, which the source's
+    /// effect code uses throughout).
+    fn range(&mut self, lo: i64, hi: i64) -> i64 {
+        if hi <= lo {
+            return lo;
+        }
+        lo + (self.next() as i64).rem_euclid(hi - lo)
     }
 }
 
@@ -522,6 +604,734 @@ pub fn apply_presentation_effect(
     }
 }
 
+// ---------------------------------------------------------------------------
+// Session event surface — MAP B-12 (LoveMark / DropSeishi /
+// KaikanMoji), realised 2026-12-27 (row-18 close lane)
+// ---------------------------------------------------------------------------
+//
+// Original-side evidence (0.551 decompile, primo seat
+// `coder14b-title-work-20261220/maji/recovered-0551/`):
+//
+// - KaikanMoji (`KaikanMoji.cs`): a vertical glyph stack —
+//   up to 12 characters (MAX_CHARS), each drawn as one main
+//   TextMesh plus 8 outline copies at the class's Offset
+//   table, `moji_scale = 5`, per-character advance 1.0x
+//   (0.7x for the 18 small kana in KoMoji), `…`/`ー` rotated
+//   90 degrees. Text colour is the caller's: `C_purple2`
+//   (255, 122, 210), or `C_yellow` (255, 255, 80) when the
+//   call is an iku call. Two firing surfaces: the UI surface
+//   (`UI.ActionKakimoji`, 3 slots, counter 30 ticks, scale
+//   from `KakimojiAnimScale`) and the ADV menu surface
+//   (6 slots, counter 300). The text itself is state-driven:
+//   pose event keys of type Kakimoji and KaikanReaction
+//   reactions pick from the BigChara tables AegiMes /
+//   AegiMes2 / OhoMes / FeraMes (24 entries each, verbatim
+//   below) at index `Random(0..6) + 6 * min(3, AcmeLv)`
+//   (`Adv.ShowSexPoseEventKakimoji`, `Adv.kaikanActionADV`,
+//   `BigChara.KaikanAction`).
+// - LoveMark (`LoveMark.cs`): a pool of 40 heart marks.
+//   `LoveStart(view_num, colour)` caps view_num at 6 and
+//   activates idle marks at x = Random(-5..5)*12,
+//   y = -20 - Random(0..4)*-10, scale 640*(4+min(view,4))/6,
+//   speed Random(-10..10). `Loop()` rises each mark by
+//   speed/100 per tick while speed itself increments by 1
+//   per tick, brightness 1.3 + 0.3*sin(pi*(speed%100)/50)
+//   times the base colour, retiring at y > 320. Callers:
+//   `BigChara.KaikanAction` (kaikan hits) and `Chara` (an
+//   enemy surviving a battle hit, colour C_red).
+// - DropSeishi (`DropSeishi.cs`): a drip with the phase
+//   machine Waiting -> Scaling -> Falling. View(true) sets
+//   scale 0.3 and speed 300 + GameRng(0..30), wait
+//   id*10 + floor(id/5)*100. Scaling relaxes scale toward
+//   1.6x default by (scale*(speed-1) + 1.6*default)/speed
+//   until scale >= 1.49x default; Falling drops pos by
+//   0.01/tick to -3, then re-waits (unless the mode is
+//   "end"). NOTE, from the same decompile: the DropSeishi
+//   component itself has no caller in the shipped code
+//   (a lone field declaration in Adv.cs) — the in-play drip
+//   is Adv's seieki tank drain (`UpdateSeishiTankDrain`),
+//   which runs while a tank is non-empty and no boy slot is
+//   busy. The estate realises the class's own mechanism
+//   (it is the named B-12 artefact) driven by the tank
+//   drain's condition, and says so here rather than
+//   silently substituting one for the other.
+//
+// Estate adaptations, named: the source's UnityEngine.Random
+// and GameRng calls become the deterministic FxRng (the MAP
+// B-4 rule: runtime-random is excluded); the session has no
+// AcmeLv, so the moji table band rides the completed-
+// reaction count capped at 3 (the source caps the AcmeLv
+// factor at 3 for this index); KaikanGain event amounts
+// fill the session tank at 100 milli per unit (the tank's
+// own scale is estate session data, as S4 carried it).
+
+/// KaikanMoji text colour for a normal call (`Cal.C_purple2`).
+pub const MOJI_COLOUR_PURPLE2: [u8; 3] = [255, 122, 210];
+/// KaikanMoji text colour for an iku call (`Cal.C_yellow`).
+pub const MOJI_COLOUR_YELLOW: [u8; 3] = [255, 255, 80];
+/// LoveMark base colour (`LoveMark.C_base` default).
+pub const LOVE_COLOUR_BASE: [u8; 3] = [220, 160, 255];
+/// LoveMark colour of the battle-hit caller (`Cal.C_red`).
+pub const LOVE_COLOUR_RED: [u8; 3] = [248, 189, 208];
+
+/// The BigChara moji tables, verbatim (BigChara.cs:552-580).
+/// Index rule: `Random(0..6) + 6 * min(3, level)`.
+pub const AEGI_MES: [&str; 24] = [
+    "あっ♡",
+    "んぁっ♡",
+    "んっ♡",
+    "アン♡",
+    "ン♡",
+    "ンッ♡",
+    "あっ♡",
+    "んぁっ♡",
+    "んっ♡",
+    "アン♡",
+    "ン♡",
+    "ンッ♡",
+    "あっ♡",
+    "んぁっ♡",
+    "んっ♡",
+    "アン♡",
+    "ン♡",
+    "ンッ♡",
+    "あっ♡",
+    "んぁっ♡",
+    "んっ♡",
+    "アン♡",
+    "ン♡",
+    "ンッ♡",
+];
+/// The iku-side table (BigChara.cs, `AegiMes2`).
+pub const AEGI_MES2: [&str; 24] = [
+    "イク♡",
+    "イクッ♡",
+    "イク♡",
+    "イクッ♡",
+    "イク♡",
+    "イクッ♡",
+    "イイ♡",
+    "イクッ♡",
+    "いくぅ♡",
+    "イック♡",
+    "イクイク♡",
+    "クッ♡",
+    "ダメ♡",
+    "イック♡",
+    "やめ♡",
+    "だめッ♡",
+    "もぉ♡",
+    "いやぁッ♡",
+    "またイク♡",
+    "もうッ♡",
+    "やめぇ♡",
+    "だめぇッ♡",
+    "んあぁ♡",
+    "イクッ♡",
+];
+/// The oho table (BigChara.cs, `OhoMes`).
+pub const OHO_MES: [&str; 24] = [
+    "オッ♡",
+    "オホ♡",
+    "オォ♡",
+    "ンオッ♡",
+    "オホォ♡",
+    "ォホ♡",
+    "オホッ♡",
+    "オォォ♡",
+    "ンオホ♡",
+    "オッオッ♡",
+    "ォオォ♡",
+    "オホォッ♡",
+    "オホォォ♡",
+    "ンオォォ♡",
+    "オッホ♡",
+    "ォホォォ♡",
+    "オホオホ♡",
+    "ンォホッ♡",
+    "オホォォォ♡",
+    "ンッオォォ♡",
+    "オホッホ♡",
+    "ォオォォォ♡",
+    "オホオホォ♡",
+    "ンォホォッ♡",
+];
+/// The fera table (BigChara.cs, `FeraMes`).
+pub const FERA_MES: [&str; 24] = [
+    "んっ♡",
+    "んむ♡",
+    "んふ♡",
+    "んっ♡",
+    "んぅ♡",
+    "んぐ♡",
+    "んぐっ♡",
+    "んじゅ♡",
+    "んぷ♡",
+    "じゅる♡",
+    "んむっ♡",
+    "んぐぅ♡",
+    "んぐぐ♡",
+    "じゅぽ♡",
+    "んぼっ♡",
+    "ぐぽ♡",
+    "じゅるっ♡",
+    "んぐぅっ♡",
+    "んぐぐぅ♡",
+    "じゅぽっ♡",
+    "んぼぼ♡",
+    "ぐぽぐぽ♡",
+    "じゅるるっ♡",
+    "んぐううっ♡",
+];
+
+/// One active KaikanMoji instance, as the surface draws it:
+/// the text, its colour, and the animation state the player
+/// needs (slot, position in source units, scale in milli
+/// from `KakimojiAnimScale`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MojiView {
+    pub text: String,
+    pub colour: [u8; 3],
+    pub slot: usize,
+    pub x: i64,
+    pub y: i64,
+    pub scale_milli: i64,
+}
+
+/// `UI.KakimojiAnimScale(counter)`: (800 + (counter > 10 ?
+/// sin(pi*(counter-10)/100)*200 : 0)) / 200, in milli.
+fn kakimoji_anim_scale_milli(counter: u32) -> i64 {
+    let extra = if counter > 10 {
+        ((counter - 10) as f64 * std::f64::consts::PI / 100.0).sin() * 200.0
+    } else {
+        0.0
+    };
+    ((800.0 + extra) / 200.0 * 1000.0) as i64
+}
+
+struct ActiveMoji {
+    text: String,
+    iku: bool,
+    counter: u32,
+    x: i64,
+    y: i64,
+}
+
+/// The UI-side KaikanMoji surface (3 slots, 30-tick life —
+/// `UI.ActionKakimoji` / `UI.Loop`). Deterministic: the
+/// source's Random slot/position/index picks ride FxRng.
+pub struct MojiSurface {
+    slots: [Option<ActiveMoji>; 3],
+    rng: FxRng,
+}
+
+impl Default for MojiSurface {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl MojiSurface {
+    pub fn new() -> MojiSurface {
+        MojiSurface {
+            slots: [None, None, None],
+            rng: FxRng(0x4b41_4b49),
+        }
+    }
+
+    /// Fire one moji (the source picks a free slot at
+    /// random, retrying; the estate takes the first free
+    /// slot in the same random start order). `band` is the
+    /// level band 0..=3 of the source's index rule.
+    pub fn fire(&mut self, text: &str, iku: bool) {
+        let start = self.rng.range(0, 3) as usize;
+        for k in 0..3 {
+            let slot = (start + k) % 3;
+            if self.slots[slot].is_none() {
+                let sign = self.rng.range(0, 2) * 2 - 1;
+                let x = (self.rng.range(0, 2) * 20 + 10) * sign;
+                let y = 100 + self.rng.range(-5, 5) * 3;
+                self.slots[slot] = Some(ActiveMoji {
+                    text: text.to_string(),
+                    iku,
+                    counter: 30,
+                    x,
+                    y,
+                });
+                return;
+            }
+        }
+    }
+
+    /// Pick a table entry by the source's index rule and
+    /// fire it: `Random(0..6) + 6 * min(3, band)`.
+    pub fn fire_from_table(&mut self, table: &[&str; 24], band: i64, iku: bool) {
+        let idx = (self.rng.range(0, 6) + 6 * band.clamp(0, 3)) as usize;
+        let text = table[idx.min(23)];
+        self.fire(text, iku);
+    }
+
+    pub fn tick(&mut self) {
+        for slot in self.slots.iter_mut() {
+            if let Some(m) = slot {
+                m.counter = m.counter.saturating_sub(1);
+                if m.counter == 0 {
+                    *slot = None;
+                }
+            }
+        }
+    }
+
+    pub fn views(&self) -> Vec<MojiView> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, m)| {
+                m.as_ref().map(|m| MojiView {
+                    text: m.text.clone(),
+                    colour: if m.iku {
+                        MOJI_COLOUR_YELLOW
+                    } else {
+                        MOJI_COLOUR_PURPLE2
+                    },
+                    slot,
+                    x: m.x,
+                    y: m.y,
+                    scale_milli: kakimoji_anim_scale_milli(m.counter),
+                })
+            })
+            .collect()
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.slots.iter().filter(|s| s.is_some()).count()
+    }
+}
+
+/// One active LoveMark, as the surface draws it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoveMarkView {
+    pub x: i64,
+    pub y_milli: i64,
+    pub scale_milli: i64,
+    pub brightness_milli: i64,
+    pub colour: [u8; 3],
+}
+
+struct LoveMark {
+    active: bool,
+    x: i64,
+    y_milli: i64,
+    speed: i64,
+    scale_milli: i64,
+    colour: [u8; 3],
+}
+
+/// The LoveMark pool (40 marks, `LoveMark.cs`). UI-level
+/// state, as in the source (`UI.LoveMark`).
+pub struct LoveMarks {
+    marks: Vec<LoveMark>,
+    rng: FxRng,
+}
+
+impl Default for LoveMarks {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LoveMarks {
+    pub fn new() -> LoveMarks {
+        LoveMarks {
+            marks: (0..40)
+                .map(|_| LoveMark {
+                    active: false,
+                    x: 0,
+                    y_milli: 0,
+                    speed: 0,
+                    scale_milli: 0,
+                    colour: LOVE_COLOUR_BASE,
+                })
+                .collect(),
+            rng: FxRng(0x10FE),
+        }
+    }
+
+    /// `LoveStart(view_num, colour)`: view_num caps at 6
+    /// (LOVE_VIEW_MAX); the size factor caps at 4
+    /// (LOVE_SIZE_CAP).
+    pub fn love_start(&mut self, view_num: i64, colour: [u8; 3]) {
+        let mut view = view_num.min(6);
+        // The source's scale factor (4 + min(view, 4)) / 6
+        // over the 640-unit prefab, in milli.
+        let scale_milli = (4 + view_num.min(4)) * 1000 / 6;
+        for i in 0..self.marks.len() {
+            if view <= 0 {
+                break;
+            }
+            if !self.marks[i].active {
+                let x = self.rng.range(-5, 5) * 12;
+                let y = -20 - self.rng.range(0, 4) * -10;
+                let speed = self.rng.range(-10, 10);
+                self.marks[i] = LoveMark {
+                    active: true,
+                    x,
+                    y_milli: y * 1000,
+                    speed,
+                    scale_milli,
+                    colour,
+                };
+                view -= 1;
+            }
+        }
+    }
+
+    /// `LoveMark.Loop()`: rise by speed/100, speed += 1 per
+    /// tick, retire above y = 320.
+    pub fn tick(&mut self) {
+        for m in self.marks.iter_mut() {
+            if m.active {
+                m.y_milli += m.speed * 10;
+                m.speed += 1;
+                if m.y_milli > 320_000 {
+                    m.active = false;
+                }
+            }
+        }
+    }
+
+    pub fn views(&self) -> Vec<LoveMarkView> {
+        self.marks
+            .iter()
+            .filter(|m| m.active)
+            .map(|m| LoveMarkView {
+                x: m.x,
+                y_milli: m.y_milli,
+                scale_milli: m.scale_milli,
+                brightness_milli: (1300.0
+                    + 300.0 * ((m.speed % 100) as f64 * std::f64::consts::PI / 50.0).sin())
+                    as i64,
+                colour: m.colour,
+            })
+            .collect()
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.marks.iter().filter(|m| m.active).count()
+    }
+}
+
+/// The DropSeishi drip, as the surface draws it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DropView {
+    pub visible: bool,
+    pub scale_milli: i64,
+    pub fall_milli: i64,
+}
+
+/// The drip's internal scale unit: micro (1e-6 of the
+/// source's unit scale). The source's relaxation is float
+/// math; at milli resolution the integer step
+/// (1600 - scale) / speed truncates to zero below the
+/// 1.49 gate and the drip would never fall — micro
+/// resolution keeps the step alive, as the float does.
+const DROP_SCALE_MICRO: i64 = 1000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DropPhase {
+    Idle,
+    Waiting,
+    Scaling,
+    Falling,
+}
+
+/// The DropSeishi phase machine (`DropSeishi.cs`, id 0:
+/// wait = 0*10 + floor(0/5)*100 = 0). Speed and re-wait
+/// ride FxRng where the source uses GameRng.
+pub struct DropDrip {
+    phase: DropPhase,
+    scale_micro: i64,
+    pos_milli: i64,
+    speed: i64,
+    wait: i64,
+    rng: FxRng,
+}
+
+impl Default for DropDrip {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DropDrip {
+    pub fn new() -> DropDrip {
+        DropDrip {
+            phase: DropPhase::Idle,
+            scale_micro: 1000 * DROP_SCALE_MICRO,
+            pos_milli: 0,
+            speed: 300,
+            wait: 0,
+            rng: FxRng(0xD210),
+        }
+    }
+
+    /// `View(view)`: turning on enters Waiting at scale 0.3
+    /// with speed 300 + Range(0..30); turning off idles.
+    pub fn view(&mut self, on: bool) {
+        if on && self.phase == DropPhase::Idle {
+            self.phase = DropPhase::Waiting;
+            self.scale_micro = 300 * DROP_SCALE_MICRO;
+            self.pos_milli = 0;
+            self.speed = 300 + self.rng.range(0, 30);
+            self.wait = 0;
+        } else if !on {
+            self.phase = DropPhase::Idle;
+        }
+    }
+
+    /// `Loop("start", ..)` — the estate drives the drip in
+    /// start mode while its tank condition holds.
+    pub fn tick(&mut self) {
+        match self.phase {
+            DropPhase::Idle => {}
+            DropPhase::Waiting => {
+                self.wait -= 1;
+                if self.wait <= 0 {
+                    self.phase = DropPhase::Scaling;
+                }
+            }
+            DropPhase::Scaling => {
+                self.scale_micro =
+                    (self.scale_micro * (self.speed - 1) + 1600 * DROP_SCALE_MICRO) / self.speed;
+                if self.scale_micro >= 1490 * DROP_SCALE_MICRO {
+                    self.phase = DropPhase::Falling;
+                }
+            }
+            DropPhase::Falling => {
+                if self.pos_milli < -3000 {
+                    self.scale_micro = 0;
+                    self.pos_milli = 0;
+                    self.speed = 300 + self.rng.range(0, 30);
+                    self.wait = self.rng.range(0, 30);
+                    self.phase = DropPhase::Waiting;
+                } else {
+                    self.pos_milli -= 10;
+                }
+            }
+        }
+    }
+
+    pub fn view_state(&self) -> DropView {
+        DropView {
+            visible: matches!(self.phase, DropPhase::Scaling | DropPhase::Falling),
+            scale_milli: self.scale_micro / DROP_SCALE_MICRO,
+            fall_milli: self.pos_milli,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Blur / Glitch cue data (row-18 close lane, 2026-12-27)
+// ---------------------------------------------------------------------------
+//
+// Where the original cues them (0.551 decompile evidence):
+//
+// - Blur, ADV surface: `Adv.BgBlur` (`AdvBgBlur.cs`) drives
+//   a camera `BlurEffect` (blurSize 0..12, downsample 1,
+//   iterations 2). Every ADV tick it steps `now` toward the
+//   target by STEP 0.1 (`BgBlur.Tick`, Adv.cs:5917). The
+//   target is the playing row's own `#N` suffix in the Adv
+//   row's FADV-clip cell (`AdvFadvClip.SplitRowCell`, col 8)
+//   when present, else the active FADV clip's stage value
+//   (`AdvFadvClip.StageBgBlur` = `Cal.GetFadvBgBlur`, the
+//   Fadv_csv 背景ボカシ column 69, clamped 0..12).
+// - Blur, menu surface: `UI.SetSchoolBlur` ramps the school
+//   backdrop's `_BlurSize` to 1 on menu targets (title,
+//   setup, common menu, ...) at 0.03/tick — a second,
+//   independent cue of the same effect class.
+// - Glitch: `UI.SetCharaCameraEffectOn` enables the camera
+//   GlitchEffect (with Scanline and VignetteNoise, the trio
+//   is switched together) at intensity defaults 0.3 /
+//   frequency 0.15 (`GlitchEffect.cs`). Its caller is
+//   `MenuSubChara`'s FADV presentation: when the current
+//   FADV row's ノイズ column (Fadv_csv col 15) is 1 and the
+//   scene stage level is below the cursor cloth threshold
+//   (`Cal.GetCursorClothThreshold`, default 99), unless
+//   lightweight mode is on; `Inmon_Lv >= 5` forces the trio
+//   off (`UI.Loop`). 453 of the 772 FADV data rows carry
+//   noise = 1, including every row of scenes 9108/9109/9110.
+//
+// The cue data of record ships as `data/fadv_effects.csv`
+// (extracted from the decoded Fadv_csv / Adv_csv TextAssets
+// in Bank 1, the SoundData pattern): per-row noise flags,
+// per-row stage blur, the ADV scenes' linked FADV scenes,
+// and the ADV rows' own `#N` blur cues.
+
+/// The parsed FADV/ADV effect cue data of record.
+pub struct FadvEffectData {
+    /// Total FADV data rows in the source table (772).
+    pub fadv_data_rows: usize,
+    /// Data-row indices whose noise column is 1.
+    pub noise_rows: std::collections::BTreeSet<usize>,
+    /// (scene, data row) -> stage bg-blur value (0..12).
+    pub stage_blur: std::collections::BTreeMap<(String, usize), i64>,
+    /// FADV scenes whose every row carries noise = 1.
+    pub all_noise_scenes: Vec<String>,
+    /// ADV scene -> its linked FADV scene (from the row
+    /// cells' `9109:` / `9110:` prefixes).
+    pub adv_link: std::collections::BTreeMap<String, String>,
+    /// (ADV scene, line ordinal) -> row bg-blur (`#N`).
+    pub adv_row_blur: std::collections::BTreeMap<(String, usize), i64>,
+}
+
+fn parse_fadv_effect_data(text: &str) -> Result<FadvEffectData, String> {
+    let mut data = FadvEffectData {
+        fadv_data_rows: 0,
+        noise_rows: std::collections::BTreeSet::new(),
+        stage_blur: std::collections::BTreeMap::new(),
+        all_noise_scenes: Vec::new(),
+        adv_link: std::collections::BTreeMap::new(),
+        adv_row_blur: std::collections::BTreeMap::new(),
+    };
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line
+            .split_once('=')
+            .ok_or_else(|| format!("fadv effect data line has no '=': {line}"))?;
+        match key {
+            "fadv_data_rows" => {
+                data.fadv_data_rows = value.parse().map_err(|_| "bad fadv_data_rows")?;
+            }
+            "fadv_noise_count" => {
+                let want: usize = value.parse().map_err(|_| "bad fadv_noise_count")?;
+                let _ = want;
+            }
+            "fadv_noise_rows" => {
+                for part in value.split(',').filter(|s| !s.is_empty()) {
+                    data.noise_rows
+                        .insert(part.parse().map_err(|_| "bad noise row")?);
+                }
+            }
+            "stage_blur" => {
+                let parts: Vec<&str> = value.split(',').collect();
+                if parts.len() != 3 {
+                    return Err(format!("bad stage_blur line: {line}"));
+                }
+                data.stage_blur.insert(
+                    (
+                        parts[0].to_string(),
+                        parts[1].parse().map_err(|_| "bad stage_blur row")?,
+                    ),
+                    parts[2].parse().map_err(|_| "bad stage_blur value")?,
+                );
+            }
+            "all_noise_scenes" => {
+                data.all_noise_scenes = value
+                    .split(',')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect();
+            }
+            "adv_link" => {
+                let (scene, fadv) = value
+                    .split_once(',')
+                    .ok_or_else(|| "bad adv_link".to_string())?;
+                data.adv_link.insert(scene.to_string(), fadv.to_string());
+            }
+            "adv_row_blur" => {
+                let parts: Vec<&str> = value.split(',').collect();
+                if parts.len() != 3 {
+                    return Err(format!("bad adv_row_blur line: {line}"));
+                }
+                data.adv_row_blur.insert(
+                    (
+                        parts[0].to_string(),
+                        parts[1].parse().map_err(|_| "bad adv_row_blur ordinal")?,
+                    ),
+                    parts[2].parse().map_err(|_| "bad adv_row_blur value")?,
+                );
+            }
+            other => return Err(format!("unknown fadv effect data key {other}")),
+        }
+    }
+    Ok(data)
+}
+
+/// The cue data of record, parsed once.
+pub fn fadv_effect_data() -> &'static FadvEffectData {
+    static DATA: std::sync::OnceLock<FadvEffectData> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        parse_fadv_effect_data(include_str!("../data/fadv_effects.csv"))
+            .expect("fadv_effects.csv is a tracked data file and must parse")
+    })
+}
+
+/// The ADV row's own bg-blur cue for (scene, line ordinal),
+/// 0 when the row carries no `#N` suffix.
+pub fn adv_row_blur(scene: &str, line_ordinal: usize) -> i64 {
+    fadv_effect_data()
+        .adv_row_blur
+        .get(&(scene.to_string(), line_ordinal))
+        .copied()
+        .unwrap_or(0)
+}
+
+/// Whether the chara-camera effect trio (Glitch + Scanline +
+/// VignetteNoise) is on for an ADV scene: the scene's linked
+/// FADV scene is an all-noise scene, and the source's gates
+/// pass (stage level below the cloth threshold — the
+/// estate's scenes carry no menu cursor, so the threshold
+/// takes its source default 99 — and Inmon_Lv below 5).
+pub fn adv_chara_camera_fx(scene: &str, inmon_lv: i64) -> bool {
+    if inmon_lv >= 5 {
+        return false;
+    }
+    let data = fadv_effect_data();
+    match data.adv_link.get(scene) {
+        Some(fadv) => data.all_noise_scenes.iter().any(|s| s == fadv),
+        None => false,
+    }
+}
+
+/// The ADV background-blur ramp (`AdvBgBlur.cs`): STEP 0.1
+/// per tick toward the target, clamped 0..12 (milli here).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BgBlur {
+    now_milli: i64,
+    target_milli: i64,
+}
+
+impl BgBlur {
+    pub fn new() -> BgBlur {
+        BgBlur::default()
+    }
+
+    pub fn tick(&mut self, new_target: i64) {
+        self.target_milli = new_target.clamp(0, 12) * 1000;
+        if self.now_milli < self.target_milli {
+            self.now_milli = (self.now_milli + 100).min(self.target_milli);
+        } else if self.now_milli > self.target_milli {
+            self.now_milli = (self.now_milli - 100).max(self.target_milli);
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.target_milli = 0;
+        self.now_milli = 0;
+    }
+
+    pub fn now_milli(&self) -> i64 {
+        self.now_milli
+    }
+
+    pub fn target_milli(&self) -> i64 {
+        self.target_milli
+    }
+}
+
 /// The anonymous player id (CLaboId): a SHA-256 of the seed,
 /// as the census describes the source's construction. Uses
 /// the save module's verified SHA-256.
@@ -544,8 +1354,13 @@ pub enum Step {
     /// Replace the ADV phase's script (campaign cure: the
     /// player sequences the full adopted script set, not the
     /// single scene the engine was constructed with). The
-    /// new script starts at its first line.
-    LoadAdvScript(Vec<Line>),
+    /// new script starts at its first line. The scene id
+    /// rides along: the ADV effect cues (row bg-blur, the
+    /// chara-camera trio) are keyed by scene.
+    LoadAdvScript {
+        id: String,
+        lines: Vec<Line>,
+    },
     /// Replace the classroom phase's script (same cure).
     LoadClassroomScript(Vec<Line>),
     Tick(u32),
@@ -596,6 +1411,22 @@ pub struct PresentationFrame {
     pub audio_cues: Vec<AudioCue>,
     pub events: Vec<FiredEvent>,
     pub phase_complete: bool,
+    /// The current ADV line's ordinal within its scene
+    /// (the bg-blur cue key), when in the ADV phase.
+    pub line_index: Option<usize>,
+    /// Active KaikanMoji UI-text instances (MAP B-12),
+    /// from the sex-room session.
+    pub moji: Vec<MojiView>,
+    /// Active LoveMark hearts (MAP B-12), UI-level.
+    pub love_marks: Vec<LoveMarkView>,
+    /// The DropSeishi drip state (MAP B-12), when a
+    /// sex-room session exists.
+    pub drop: Option<DropView>,
+    /// The ADV background-blur level, milli (0..12000).
+    pub bg_blur_milli: i64,
+    /// The chara-camera effect trio (Glitch + Scanline +
+    /// VignetteNoise) is cued for the current ADV scene.
+    pub chara_camera_fx: bool,
 }
 
 /// The presentation engine: one owner for the phase machine,
@@ -616,6 +1447,13 @@ pub struct PresentationEngine {
     completed: BTreeSet<u8>,
     pending_cues: Vec<AudioCue>,
     pending_events: Vec<FiredEvent>,
+    /// The LoveMark pool (MAP B-12): UI-level in the
+    /// source, engine-level here.
+    love: LoveMarks,
+    /// The ADV scene currently loaded (the cue key).
+    adv_scene_id: String,
+    /// The ADV background-blur ramp (AdvBgBlur).
+    bg_blur: BgBlur,
 }
 
 impl PresentationEngine {
@@ -635,7 +1473,18 @@ impl PresentationEngine {
             completed: BTreeSet::new(),
             pending_cues: Vec::new(),
             pending_events: Vec::new(),
+            love: LoveMarks::new(),
+            adv_scene_id: String::new(),
+            bg_blur: BgBlur::new(),
         }
+    }
+
+    /// Fire LoveMarks (MAP B-12): the battle-hit caller of
+    /// record is `Chara` (an enemy surviving a hit, colour
+    /// C_red); the player calls this on a fired hand while
+    /// its battle is not over.
+    pub fn love_start(&mut self, view_num: i64, colour: [u8; 3]) {
+        self.love.love_start(view_num, colour);
     }
 
     pub fn current_phase(&self) -> Phase {
@@ -710,8 +1559,10 @@ impl PresentationEngine {
                 }
                 _ => return Err("AdvanceLine outside a dialogue phase".to_string()),
             },
-            Step::LoadAdvScript(lines) => {
+            Step::LoadAdvScript { id, lines } => {
                 self.adv = ScriptPlayer::new(lines);
+                self.adv_scene_id = id;
+                self.bg_blur.reset();
             }
             Step::LoadClassroomScript(lines) => {
                 self.classroom = ScriptPlayer::new(lines);
@@ -720,6 +1571,13 @@ impl PresentationEngine {
                 for _ in 0..n {
                     self.ticks_in_phase += 1;
                     self.audio.tick();
+                    self.love.tick();
+                    if self.phase.current() == Phase::Adv {
+                        let target = adv_row_blur(&self.adv_scene_id, self.adv.lines_seen());
+                        self.bg_blur.tick(target);
+                    } else if self.bg_blur.now_milli() != 0 {
+                        self.bg_blur.reset();
+                    }
                     if let Some(player) = &mut self.still {
                         player.tick();
                     }
@@ -826,6 +1684,20 @@ impl PresentationEngine {
             audio_cues: std::mem::take(&mut self.pending_cues),
             events: std::mem::take(&mut self.pending_events),
             phase_complete: self.phase_complete(phase),
+            line_index: if phase == Phase::Adv {
+                Some(self.adv.lines_seen())
+            } else {
+                None
+            },
+            moji: self
+                .sex_room
+                .as_ref()
+                .map(|s| s.moji_views())
+                .unwrap_or_default(),
+            love_marks: self.love.views(),
+            drop: self.sex_room.as_ref().map(|s| s.drop_view()),
+            bg_blur_milli: self.bg_blur.now_milli(),
+            chara_camera_fx: phase == Phase::Adv && adv_chara_camera_fx(&self.adv_scene_id, 0),
         }
     }
 }
@@ -949,6 +1821,165 @@ mod tests {
         fx_flash_to_white(&mut flash, 1000);
         assert!(flash.iter().all(|&px| px == 0x00ff_ffff));
         let _ = (w, h);
+    }
+
+    // -- B-12 session-event gates (row-18 close lane) ----------------------
+
+    #[test]
+    fn b12_moji_tables_are_the_source_tables() {
+        assert_eq!(AEGI_MES.len(), 24);
+        assert_eq!(AEGI_MES2.len(), 24);
+        assert_eq!(OHO_MES.len(), 24);
+        assert_eq!(FERA_MES.len(), 24);
+        assert_eq!(AEGI_MES[0], "あっ♡");
+        assert_eq!(AEGI_MES2[10], "イクイク♡");
+        assert_eq!(OHO_MES[17], "ンォホッ♡");
+        assert_eq!(FERA_MES[23], "んぐううっ♡");
+        assert_eq!(MOJI_COLOUR_PURPLE2, [255, 122, 210]);
+        assert_eq!(MOJI_COLOUR_YELLOW, [255, 255, 80]);
+    }
+
+    #[test]
+    fn b12_moji_surface_fires_lives_and_retires() {
+        let mut surface = MojiSurface::new();
+        surface.fire_from_table(&AEGI_MES, 0, false);
+        assert_eq!(surface.active_count(), 1);
+        let views = surface.views();
+        assert_eq!(views.len(), 1);
+        assert!(AEGI_MES[..6].contains(&views[0].text.as_str()));
+        assert_eq!(views[0].colour, MOJI_COLOUR_PURPLE2);
+        // KakimojiAnimScale at counter 29 (one tick in):
+        // (800 + sin(pi*19/100)*200)/200 in milli.
+        surface.tick();
+        let v = surface.views();
+        assert_eq!(v[0].scale_milli, kakimoji_anim_scale_milli(29));
+        // Deterministic: a twin surface fires identically.
+        let mut twin = MojiSurface::new();
+        twin.fire_from_table(&AEGI_MES, 0, false);
+        twin.tick();
+        assert_eq!(twin.views(), v);
+        // Life is 30 ticks: after 29 more the slot is free.
+        for _ in 0..29 {
+            surface.tick();
+        }
+        assert_eq!(surface.active_count(), 0);
+        // Band rule: band 3 picks from entries 18..24.
+        let mut high = MojiSurface::new();
+        high.fire_from_table(&FERA_MES, 3, true);
+        let hv = high.views();
+        assert!(FERA_MES[18..].contains(&hv[0].text.as_str()));
+        assert_eq!(hv[0].colour, MOJI_COLOUR_YELLOW);
+    }
+
+    #[test]
+    fn b12_love_marks_cap_rise_and_retire() {
+        let mut love = LoveMarks::new();
+        love.love_start(40, LOVE_COLOUR_RED);
+        // LOVE_VIEW_MAX caps the burst at 6.
+        assert_eq!(love.active_count(), 6);
+        let first = love.views();
+        assert!(first.iter().all(|v| v.colour == LOVE_COLOUR_RED));
+        // Scale: (4 + min(40, 4)) / 6 in milli = 1333.
+        assert!(first.iter().all(|v| v.scale_milli == 1333));
+        let y0: i64 = first.iter().map(|v| v.y_milli).sum();
+        for _ in 0..50 {
+            love.tick();
+        }
+        let later = love.views();
+        let y1: i64 = later.iter().map(|v| v.y_milli).sum();
+        assert!(y1 > y0, "marks rise: {y0} -> {y1}");
+        // Every mark retires once it passes y = 320.
+        for _ in 0..4000 {
+            love.tick();
+        }
+        assert_eq!(love.active_count(), 0);
+    }
+
+    #[test]
+    fn b12_drop_drip_exact_constants() {
+        let mut drip = DropDrip::new();
+        assert!(!drip.view_state().visible);
+        drip.view(true);
+        // Waiting with wait = 0 (id 0) steps to Scaling.
+        drip.tick();
+        assert_eq!(drip.view_state().scale_milli, 300);
+        // First Scaling tick: (300*(speed-1) + 1600)/speed
+        // with speed in 300..330 — recompute from the
+        // state: scale must strictly relax toward 1600.
+        drip.tick();
+        let s1 = drip.view_state().scale_milli;
+        assert!(s1 > 300 && s1 < 320, "first scaling step {s1}");
+        assert!(drip.view_state().visible);
+        // Scale reaches the 1.49x gate and falls to -3.
+        let mut saw_fall = false;
+        for _ in 0..200_000 {
+            drip.tick();
+            let v = drip.view_state();
+            if v.fall_milli < 0 {
+                saw_fall = true;
+            }
+            if saw_fall && v.fall_milli == 0 && !v.visible {
+                break;
+            }
+        }
+        assert!(saw_fall, "the drip must reach its Falling phase");
+        drip.view(false);
+        assert!(!drip.view_state().visible);
+    }
+
+    #[test]
+    fn b12_fadv_cue_data_reconciles_with_the_source_tables() {
+        let data = fadv_effect_data();
+        assert_eq!(data.fadv_data_rows, 772);
+        assert_eq!(data.noise_rows.len(), 453);
+        assert!(data.noise_rows.contains(&0));
+        assert_eq!(data.stage_blur.len(), 17);
+        assert!(data.stage_blur.values().all(|v| (2..=4).contains(v)));
+        assert_eq!(data.stage_blur[&("9109".to_string(), 535)], 4);
+        assert_eq!(data.adv_row_blur.len(), 4);
+        assert!(data.adv_row_blur.values().all(|v| *v == 4));
+        assert_eq!(adv_row_blur("ADV 2400", 6), 4);
+        assert_eq!(adv_row_blur("ADV 2400", 7), 4);
+        assert_eq!(adv_row_blur("ADV 2400", 5), 0);
+        assert_eq!(adv_row_blur("ADV 2450", 6), 4);
+        assert!(adv_chara_camera_fx("ADV 2400", 0));
+        assert!(adv_chara_camera_fx("ADV 2450", 0));
+        assert!(!adv_chara_camera_fx("ADV 2400", 5));
+        assert!(!adv_chara_camera_fx("ADV 9000", 0));
+    }
+
+    #[test]
+    fn b12_bg_blur_ramps_at_the_source_step() {
+        let mut engine = PresentationEngine::new(vec![line("x"); 36], vec![line("y")]);
+        let lines: Vec<Line> = (0..36).map(|i| line(&format!("l{i}"))).collect();
+        engine
+            .apply(Step::LoadAdvScript {
+                id: "ADV 2400".to_string(),
+                lines,
+            })
+            .unwrap();
+        engine.apply(Step::EnterPhase(Phase::Home)).unwrap();
+        engine.apply(Step::EnterPhase(Phase::Adv)).unwrap();
+        // Lines 0..6 carry no cue: the ramp stays at 0.
+        for _ in 0..5 {
+            engine.apply(Step::AdvanceLine).unwrap();
+            engine.apply(Step::Tick(1)).unwrap();
+        }
+        engine.apply(Step::Tick(5)).unwrap();
+        assert_eq!(engine.frame().bg_blur_milli, 0);
+        assert!(engine.frame().chara_camera_fx);
+        // Line 6 carries #4: target 4000, STEP 100/tick.
+        engine.apply(Step::AdvanceLine).unwrap();
+        engine.apply(Step::Tick(10)).unwrap();
+        assert_eq!(engine.frame().bg_blur_milli, 1000);
+        engine.apply(Step::Tick(30)).unwrap();
+        assert_eq!(engine.frame().bg_blur_milli, 4000);
+        // Line 8 carries no cue: the ramp falls at the
+        // same step.
+        engine.apply(Step::AdvanceLine).unwrap();
+        engine.apply(Step::AdvanceLine).unwrap();
+        engine.apply(Step::Tick(10)).unwrap();
+        assert_eq!(engine.frame().bg_blur_milli, 3000);
     }
 
     #[test]

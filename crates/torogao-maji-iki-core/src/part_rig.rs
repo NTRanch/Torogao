@@ -1115,6 +1115,9 @@ pub const EVENT_KIND_SE: i64 = 4;
 pub const EVENT_KIND_IMPACT: i64 = 6;
 /// SexEventType kind KaikanGain (author-gated inside clips).
 pub const EVENT_KIND_KAIKAN_GAIN: i64 = 7;
+/// SexEventType kind Kakimoji (the KaikanMoji UI-text event;
+/// `Adv.FireSexPoseEvent` routes it to `ActionKakimoji`).
+pub const EVENT_KIND_KAKIMOJI: i64 = 2;
 
 /// Female loop fallback length (MAJI-RE §3.1: L=628 when the
 /// serialized value is <= 1; 1000 in the shipped data is data,

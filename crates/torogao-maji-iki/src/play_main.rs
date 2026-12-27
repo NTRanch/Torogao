@@ -136,8 +136,8 @@ use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
 use torogao_maji_iki_core::phase::Phase;
 use torogao_maji_iki_core::presentation::{
-    PresentationEngine, Step, adv_scene, apply_presentation_effect, effects_for_phase,
-    fx_fade_to_black, fx_flash_to_white, sadv_scene,
+    LOVE_COLOUR_RED, PresentationEngine, Step, adv_scene, apply_presentation_effect,
+    effects_for_phase, fx_blur, fx_fade_to_black, fx_flash_to_white, sadv_scene,
 };
 use torogao_maji_iki_core::stills::{
     StillFamily, letter_motion, parse_fadv_sequence, parse_letter_effects,
@@ -1445,7 +1445,7 @@ impl Player {
                 let lines = adv_scene(&self.tables, self.lang, &id);
                 println!("[campaign] ADV {id} ({} lines)", lines.len());
                 self.status = format!("ADV {id}");
-                self.act(Step::LoadAdvScript(lines));
+                self.act(Step::LoadAdvScript { id, lines });
                 self.goto_phase(Phase::Adv);
             }
             CampaignEvent::PlaySadv { id } => {
@@ -1582,7 +1582,21 @@ impl Player {
             for i in 0..battle.hands().len() {
                 let _ = battle.deploy_hand(i);
             }
+            let fired_before = battle.hands_fired();
             battle.tick();
+            // LoveMark (MAP B-12): the source's battle caller
+            // (Chara) fires LoveStart((1 + atk/10) * mult,
+            // C_red) when an enemy survives a hit. The estate
+            // battle exposes fired-hand counts, not per-hit
+            // atk, at this surface: one burst per newly fired
+            // hand while the battle is undecided, sized by
+            // the same (1 + fired/10) shape.
+            if !battle.is_over() {
+                for fired in fired_before..battle.hands_fired() {
+                    self.engine
+                        .love_start(1 + (fired / 10) as i64, LOVE_COLOUR_RED);
+                }
+            }
             if battle.is_over() {
                 let victory = battle.is_victory();
                 let hp = battle.player_hp();
@@ -1736,6 +1750,22 @@ fn pack_id_label(pack: &PosePack) -> String {
 fn measure(text: &Text, s: &str, size: f32) -> f32 {
     let scale = PxScale::from(size);
     s.chars().map(|c| text.advance(c, scale)).sum()
+}
+
+/// The DropSeishi droplet (MAP B-12): stacked rows widening
+/// then narrowing, `scale_milli` over the default size
+/// (18 px wide, 46 px tall at 1000). Pure framebuffer work,
+/// so the raster is unit-gated without a font.
+fn draw_drop(fb: &mut Fb, cx: i32, top: i32, scale_milli: i64) {
+    let h = (46 * scale_milli / 1000).max(1) as i32;
+    let w_max = (18 * scale_milli / 1000).max(1) as i32;
+    for row in 0..h {
+        let t = row as f32 / h as f32;
+        // Teardrop profile: pointed top, round bottom.
+        let frac = (t * std::f32::consts::PI * 0.82).sin().max(0.04);
+        let w = (w_max as f32 * frac) as i32;
+        fb.fill_rect_alpha(cx - w / 2, top + row, w.max(1), 1, [208, 226, 255], 205);
+    }
 }
 
 fn draw_centered(text: &Text, fb: &mut Fb, s: &str, y: f32, size: f32, colour: [u8; 3]) {
@@ -1983,6 +2013,35 @@ fn render(
             0x5eed_u32.wrapping_add(player.ticks as u32),
         );
     }
+    // Blur (MAP B-1, row-18 cue wiring): the ADV row's own
+    // #N cue, ramped by the core's AdvBgBlur at the source's
+    // STEP 0.1/tick toward 0..12. The estate mapping from
+    // the shader's tap spacing to the box radius is thirds
+    // of the range: radius 1 below 4, 2 below 8, 3 above.
+    if frame.bg_blur_milli >= 500 {
+        let radius = (frame.bg_blur_milli / 4000 + 1).clamp(1, 3) as usize;
+        fx_blur(&mut fb.buf, fb.w as usize, fb.h as usize, radius);
+    }
+    // Glitch (MAP B-2, row-18 cue wiring): the chara-camera
+    // trio the source switches together
+    // (UI.SetCharaCameraEffectOn: Glitch + Scanline +
+    // VignetteNoise) for an ADV scene whose linked FADV
+    // scene is all-noise, gated in the core.
+    if frame.chara_camera_fx {
+        for effect in [
+            torogao_maji_iki_core::presentation::PresentationEffect::Glitch,
+            torogao_maji_iki_core::presentation::PresentationEffect::Scanline,
+            torogao_maji_iki_core::presentation::PresentationEffect::VignetteNoise,
+        ] {
+            apply_presentation_effect(
+                effect,
+                &mut fb.buf,
+                fb.w as usize,
+                fb.h as usize,
+                0x5eed_u32.wrapping_add(player.ticks as u32),
+            );
+        }
+    }
     if phase == Phase::Title {
         // EyeCatch flash: 600 milli decaying over 12 renders.
         if player.fx_renders <= 12 {
@@ -1997,6 +2056,69 @@ fn render(
     let Some(text) = text else {
         return;
     };
+
+    // Session event surface (MAP B-12, row-18 frame
+    // contract): the effects layer draws UI text here, over
+    // the composed frame and under the HUD. Placement is
+    // the estate's mapping of the source's UI units onto
+    // the canvas, named at each draw.
+    // KaikanMoji: a vertical glyph stack — each character
+    // drawn as 8 outline copies (the class's Offset table
+    // shape, at +/-2 px) under the main glyph, advancing
+    // downward at moji_scale spacing (small kana at 0.7x).
+    for moji in &frame.moji {
+        let size = 15.0 * moji.scale_milli as f32 / 1000.0;
+        let cx = CANVAS_W as f32 / 2.0 + moji.x as f32 * 3.0;
+        let mut cy = 150.0 + moji.y as f32;
+        for c in moji.text.chars() {
+            let s = c.to_string();
+            for (ox, oy) in [
+                (-2.0, 0.0),
+                (2.0, 0.0),
+                (0.0, -2.0),
+                (0.0, 2.0),
+                (-2.0, -2.0),
+                (2.0, -2.0),
+                (-2.0, 2.0),
+                (2.0, 2.0),
+            ] {
+                text.draw_line(fb, &s, cx + ox, cy + oy, size, [43, 16, 54]);
+            }
+            // The source rotates `…`/`ー` glyphs 90 degrees;
+            // the estate font route has no per-glyph
+            // rotation, so they draw upright — a named
+            // reduction of this surface.
+            text.draw_line(fb, &s, cx, cy, size, moji.colour);
+            let small = "っゃゅょぁぃぅぇぉッャュョァィゥェォ".contains(c);
+            cy += size * if small { 0.7 } else { 1.0 };
+        }
+    }
+    // LoveMark: heart glyphs rising over the frame; the
+    // view's brightness scales the base colour.
+    for mark in &frame.love_marks {
+        let size = 34.0 * mark.scale_milli as f32 / 1000.0;
+        let colour = [
+            (mark.colour[0] as i64 * mark.brightness_milli / 1000).min(255) as u8,
+            (mark.colour[1] as i64 * mark.brightness_milli / 1000).min(255) as u8,
+            (mark.colour[2] as i64 * mark.brightness_milli / 1000).min(255) as u8,
+        ];
+        let x = CANVAS_W as f32 / 2.0 + mark.x as f32 * 6.0;
+        let y = CANVAS_H as f32 * 0.62 - mark.y_milli as f32 / 1000.0 * 1.1;
+        text.draw_line(fb, "♡", x, y, size, colour);
+    }
+    // DropSeishi: the drip, drawn as a droplet of stacked
+    // rows at the stage's lower centre, scaled and fallen
+    // by the core's phase machine.
+    if let Some(drop) = &frame.drop {
+        if drop.visible {
+            draw_drop(
+                fb,
+                CANVAS_W as i32 / 2,
+                CANVAS_H as i32 - 260 - (drop.fall_milli / 10) as i32,
+                drop.scale_milli,
+            );
+        }
+    }
     let ink = [238, 236, 228];
     let accent = [255, 212, 121];
     let muted = [154, 163, 178];
@@ -3110,6 +3232,28 @@ mod tests {
         let (d, w) = still_display("EroSurv_2_2", false, &mut held, &mut warned);
         assert_eq!(d, None);
         assert!(w);
+    }
+
+    #[test]
+    fn drop_droplet_rasterises_and_scales() {
+        // The B-12 DropSeishi droplet: drawn pixels form a
+        // bounded droplet, and the source's 1.49x gate scale
+        // draws measurably more than the 0.3 entry scale.
+        let mut small = Fb::new(64, 64);
+        draw_drop(&mut small, 32, 4, 300);
+        let n_small = small.buf.iter().filter(|&&px| px != 0).count();
+        let mut big = Fb::new(64, 64);
+        draw_drop(&mut big, 32, 4, 1490);
+        let n_big = big.buf.iter().filter(|&&px| px != 0).count();
+        assert!(n_small > 10, "droplet at entry scale: {n_small} px");
+        assert!(
+            n_big > n_small * 3,
+            "droplet grows with scale: {n_small} -> {n_big}"
+        );
+        // Twin renders are byte-identical.
+        let mut twin = Fb::new(64, 64);
+        draw_drop(&mut twin, 32, 4, 1490);
+        assert_eq!(twin.buf, big.buf);
     }
 
     #[test]
