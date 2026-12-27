@@ -27,6 +27,22 @@
 //! dispositioned, never executed), and Plugin Command (356). A
 //! `--drive` corpus mode exercises every occurrence in the pack,
 //! in context and targeted, and emits a JSONL execution record.
+//!
+//! G-T4 fleet extension (2026-12-27): the interpreter is now the
+//! fleet RPG Maker player for both dialects — MV (as before) and
+//! MZ, selected by the pack's `"dialect"` field (convert.py emits
+//! it; absent means MV). MZ deltas: plugin commands arrive as code
+//! 357 with structured parameters and are dispositioned through the
+//! same machinery as 356; Show Text (101) carries an optional
+//! speaker-name parameter. A `--script` mode plays a pack from a
+//! verb script (move / interact / choose / save / load / assert),
+//! giving scripted play to a checkpoint with a save/load round-trip
+//! and a deterministic transcript; save files cover the event-VM
+//! progress state (map, position, switches, variables,
+//! self-switches, gold, items, party, pictures) — character route
+//! state and video state are presentation runtime and are not
+//! saved. Unhandled event codes are now recorded per code in
+//! `stats.unhandled` instead of falling silently through.
 
 mod json;
 use json::Value;
@@ -78,8 +94,19 @@ pub struct CommonEvent {
     list: Vec<Cmd>,
 }
 
+/// RPG Maker data dialect. MV and MZ share the event-command
+/// record format; the differences are the plugin-command code
+/// (356 string form in MV, 357 structured form in MZ) and MZ's
+/// extra Show Text speaker-name parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dialect {
+    Mv,
+    Mz,
+}
+
 pub struct Game {
     title: String,
+    dialect: Dialect,
     switches: Vec<bool>,
     switch_names: Vec<String>,
     variables: Vec<i64>,
@@ -164,6 +191,10 @@ pub struct Stats {
     pub scripts_executed: u64,
     pub scripts_dispositioned: u64,
     pub scripts_unhandled: u64,
+    /// Event codes with no interpreter arm, counted per code
+    /// (G-T4: the silent-drop path is closed; every unhandled code
+    /// is named here).
+    pub unhandled: BTreeMap<i64, u64>,
 }
 
 fn cmds_of(v: &Value) -> Vec<Cmd> {
@@ -271,6 +302,11 @@ impl Game {
                 .and_then(|x| x.as_str())
                 .unwrap_or("")
                 .to_string(),
+            dialect: if pack.get("dialect").and_then(|x| x.as_str()) == Some("mz") {
+                Dialect::Mz
+            } else {
+                Dialect::Mv
+            },
             switches: vec![false; 5001],
             switch_names: names("switches"),
             variables: vec![0; 10001],
@@ -456,6 +492,16 @@ struct Frame {
 }
 
 /// Run one event/common-event command list to completion.
+/// Every event code with an explicit arm in `run_list`'s dispatch.
+/// Codes not listed here land in `stats.unhandled`, counted by code.
+/// The Sakurako (MZ) coverage gate in tests.rs pins the worked
+/// title's measured histogram against this list.
+pub const HANDLED_CODES: &[i64] = &[
+    0, 101, 102, 105, 111, 112, 113, 115, 117, 118, 119, 121, 122, 123, 125, 126, 127, 128, 201,
+    205, 221, 222, 230, 231, 235, 241, 245, 246, 249, 250, 251, 355, 356, 357, 401, 402, 403, 404,
+    411, 412, 413, 655,
+];
+
 pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, list: Vec<Cmd>) {
     game.run_depth += 1;
     if game.run_depth > 64 {
@@ -499,7 +545,35 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
             game.root_executed.insert(idx);
         }
         match code {
-            0 | 401 | 402 | 403 | 404 | 412 | 413 => {}
+            0 | 401 | 404 | 412 | 413 => {}
+            402 | 403 => {
+                // A choice branch header reached by falling through
+                // the previous branch's body (the 102 arm jumps
+                // directly into the chosen branch): skip the
+                // remaining branches to just after the matching 404
+                // at the same indent. The 411 arm below is the same
+                // cure for conditional branches. Found by the luna
+                // MZ play gate (G-T4, 2026-12-27): without the skip,
+                // every branch body after the taken one executed —
+                // the intro event looped on its own No branches and
+                // its transfer never ran.
+                let frame = stack.last_mut().unwrap();
+                let mut j = frame.pc;
+                while j < frame.list.len() {
+                    if frame.list[j].code == 404 && frame.list[j].indent == indent {
+                        frame.pc = j + 1;
+                        break;
+                    }
+                    if frame.list[j].indent < indent {
+                        frame.pc = j;
+                        break;
+                    }
+                    j += 1;
+                }
+                if j >= frame.list.len() {
+                    frame.pc = j;
+                }
+            }
             411 => {
                 // Else reached by falling through the true branch:
                 // skip to after the matching 412 at the same indent.
@@ -521,6 +595,13 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 }
             }
             101 => {
+                // MZ speaker name (params[4]); captured before the
+                // frame borrow below (borrow order).
+                let speaker = if game.dialect == Dialect::Mz {
+                    ps(4)
+                } else {
+                    String::new()
+                };
                 // collect following 401 lines at any indent in this frame
                 let mut lines = Vec::new();
                 let frame = stack.last_mut().unwrap();
@@ -538,6 +619,11 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 }
                 frame.pc = j;
                 game.stats.messages += 1;
+                // MZ Show Text carries a speaker name in params[4];
+                // surface it as a prefix on the first line.
+                if !speaker.is_empty() && !lines.is_empty() {
+                    lines[0] = format!("{speaker}: {}", lines[0]);
+                }
                 for l in &lines {
                     io.say(l);
                 }
@@ -699,17 +785,28 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 game.self_switches.insert((m, e, ch), on);
             }
             125 => {
-                let d = if pi(0) == 0 { pi(1) } else { game.var(pi(1)) };
-                game.gold += if pi(2) == 0 { d } else { -d };
+                // Change Gold: [operation (0=increase, 1=decrease),
+                // operandType (0=constant, 1=variable), operand].
+                // G-T4 cure: the arm previously read the fields
+                // shifted by one, so gold never moved on real data;
+                // proven against the luna MZ corpus (item/gold
+                // gains in its start-map autorun) and pinned by the
+                // gold_and_item_ops unit gate.
+                let d = if pi(1) == 0 { pi(2) } else { game.var(pi(2)) };
+                game.gold += if pi(0) == 0 { d } else { -d };
             }
             126..=128 => {
+                // Change Items/Weapons/Armor: [id, operation
+                // (0=increase, 1=decrease), operandType, operand].
+                // Same G-T4 cure as 125. Only items (126) are
+                // modelled; weapons/armor stay counted-only.
                 let id = pi(0);
-                let d = if pi(1) == 0 { pi(2) } else { game.var(pi(2)) };
-                let delta = if pi(3) == 0 { d } else { -d };
+                let d = if pi(2) == 0 { pi(3) } else { game.var(pi(3)) };
+                let delta = if pi(1) == 0 { d } else { -d };
                 if code == 126 {
                     if delta > 0 {
                         game.items.insert(id);
-                    } else {
+                    } else if delta < 0 {
                         game.items.remove(&id);
                     }
                 }
@@ -807,7 +904,18 @@ pub fn run_list(game: &mut Game, io: &mut dyn Io, map_id: i64, event_id: i64, li
                 let raw = ps(0);
                 exec_plugin_cmd(game, &raw);
             }
-            _ => {}
+            357 => {
+                // Plugin Command (MZ form): params are
+                // [pluginName, commandName, "", {args}]. Disposition
+                // through the MV machinery on the joined name; the
+                // structured args are traced, never executed.
+                game.stats.script_calls += 1;
+                let raw = format!("{} {}", ps(0), ps(1));
+                exec_plugin_cmd(game, raw.trim());
+            }
+            _ => {
+                *game.stats.unhandled.entry(code).or_insert(0) += 1;
+            }
         }
         // loop-back: a 413 at current position jumps to its 112
         if let Some(top) = stack.last()
@@ -1684,6 +1792,340 @@ fn drive(
     }
 }
 
+// ---------- movement / interaction core (terminal + script) ----------
+
+/// One player step: set facing, move (clamped to the map), then run
+/// any player-touch / event-touch pages on the entered tile.
+fn do_move(game: &mut Game, io: &mut dyn Io, dx: i64, dy: i64) {
+    game.facing = (dx, dy);
+    let (nx, ny) = (game.px + dx, game.py + dy);
+    let mid = game.map_id;
+    game.px = nx.clamp(0, game.map().w - 1);
+    game.py = ny.clamp(0, game.map().h - 1);
+    // player-touch (1) / event-touch (2) pages on the entered tile
+    let mut jobs = Vec::new();
+    if let Some(m) = game.maps.get(&mid) {
+        for ev in &m.events {
+            if ev.x == game.px
+                && ev.y == game.py
+                && let Some((_, page)) = game.active_page(mid, ev)
+                && (page.trigger == 1 || page.trigger == 2)
+            {
+                jobs.push((ev.id, page.list.clone_shallow()));
+            }
+        }
+    }
+    for (eid, list) in jobs {
+        run_list(game, io, mid, eid, list);
+        if game.map_id != mid {
+            break;
+        }
+    }
+}
+
+/// Interact with the faced tile (or the player's own tile).
+fn do_interact(game: &mut Game, io: &mut dyn Io) {
+    let (fx, fy) = (game.px + game.facing.0, game.py + game.facing.1);
+    let mid = game.map_id;
+    let mut jobs = Vec::new();
+    if let Some(m) = game.maps.get(&mid) {
+        for ev in &m.events {
+            if ((ev.x == fx && ev.y == fy) || (ev.x == game.px && ev.y == game.py))
+                && let Some((_, page)) = game.active_page(mid, ev)
+                && page.trigger == 0
+            {
+                jobs.push((ev.id, page.list.clone_shallow()));
+            }
+        }
+    }
+    if jobs.is_empty() {
+        io.say("(nothing here)");
+    }
+    for (eid, list) in jobs {
+        run_list(game, io, mid, eid, list);
+        if game.map_id != mid {
+            break;
+        }
+    }
+}
+
+fn print_state(game: &Game, io: &mut dyn Io) {
+    io.say(&format!(
+        "map={} pos={},{} gold={} stats={:?}",
+        game.map_id, game.px, game.py, game.gold, game.stats
+    ));
+    for (id, name) in game.switch_names.iter().enumerate().skip(1) {
+        if !name.is_empty() && game.sw(id as i64) {
+            io.say(&format!("  switch {id} {name} = ON"));
+        }
+    }
+    for (id, name) in game.variable_names.iter().enumerate().skip(1) {
+        if !name.is_empty() && game.var(id as i64) != 0 {
+            io.say(&format!("  var {id} {name} = {}", game.var(id as i64)));
+        }
+    }
+}
+
+// ---------- save / load (event-VM progress state) ----------
+
+/// Serialise the progress state as deterministic JSON (fixed field
+/// order, sorted collections). Scope: map/position/facing, switches,
+/// variables, self-switches, gold, items, party, pictures.
+/// Character route state and video state are presentation runtime
+/// and are deliberately not saved (see the header note).
+pub fn save_state(game: &Game) -> String {
+    let mut out = String::from("{");
+    out += &format!("\"mapId\":{}", game.map_id);
+    out += &format!(",\"x\":{},\"y\":{}", game.px, game.py);
+    out += &format!(",\"facing\":[{},{}]", game.facing.0, game.facing.1);
+    out += &format!(",\"gold\":{}", game.gold);
+    let on: Vec<String> = (1..game.switches.len() as i64)
+        .filter(|&id| game.sw(id))
+        .map(|id| id.to_string())
+        .collect();
+    out += &format!(",\"switchesOn\":[{}]", on.join(","));
+    let vars: Vec<String> = (1..game.variables.len() as i64)
+        .filter(|&id| game.var(id) != 0)
+        .map(|id| format!("[{id},{}]", game.var(id)))
+        .collect();
+    out += &format!(",\"variables\":[{}]", vars.join(","));
+    let mut ss: Vec<(&(i64, i64, char), &bool)> = game.self_switches.iter().collect();
+    ss.sort_by(|a, b| a.0.cmp(b.0));
+    let ss: Vec<String> = ss
+        .iter()
+        .map(|((m, e, c), v)| format!("[{m},{e},\"{c}\",{v}]"))
+        .collect();
+    out += &format!(",\"selfSwitches\":[{}]", ss.join(","));
+    let items: Vec<String> = game.items.iter().map(|i| i.to_string()).collect();
+    out += &format!(",\"items\":[{}]", items.join(","));
+    let party: Vec<String> = game.party.iter().map(|i| i.to_string()).collect();
+    out += &format!(",\"party\":[{}]", party.join(","));
+    let pics: Vec<String> = game
+        .pictures
+        .iter()
+        .map(|(n, name)| format!("[{n},\"{}\"]", jesc(name)))
+        .collect();
+    out += &format!(",\"pictures\":[{}]", pics.join(","));
+    out += "}";
+    out
+}
+
+/// Restore a state written by `save_state` into a loaded game.
+pub fn load_state(game: &mut Game, text: &str) -> Result<(), String> {
+    let v = json::parse(text)?;
+    game.map_id = v.get("mapId").map(|x| x.as_i64()).unwrap_or(game.map_id);
+    game.px = v.get("x").map(|x| x.as_i64()).unwrap_or(game.px);
+    game.py = v.get("y").map(|x| x.as_i64()).unwrap_or(game.py);
+    if let Some(f) = v.get("facing") {
+        game.facing = (
+            f.idx(0).map(|x| x.as_i64()).unwrap_or(0),
+            f.idx(1).map(|x| x.as_i64()).unwrap_or(1),
+        );
+    }
+    game.gold = v.get("gold").map(|x| x.as_i64()).unwrap_or(0);
+    for s in game.switches.iter_mut() {
+        *s = false;
+    }
+    if let Some(arr) = v.get("switchesOn") {
+        for id in arr.as_arr() {
+            game.set_sw(id.as_i64(), true);
+        }
+    }
+    for var in game.variables.iter_mut() {
+        *var = 0;
+    }
+    if let Some(arr) = v.get("variables") {
+        for pair in arr.as_arr() {
+            if let (Some(id), Some(val)) = (pair.idx(0), pair.idx(1)) {
+                game.set_var(id.as_i64(), val.as_i64());
+            }
+        }
+    }
+    game.self_switches.clear();
+    if let Some(arr) = v.get("selfSwitches") {
+        for row in arr.as_arr() {
+            if let (Some(m), Some(e), Some(c), Some(on)) =
+                (row.idx(0), row.idx(1), row.idx(2), row.idx(3))
+            {
+                let ch = c.as_str().and_then(|s| s.chars().next()).unwrap_or('A');
+                game.self_switches
+                    .insert((m.as_i64(), e.as_i64(), ch), on.as_bool());
+            }
+        }
+    }
+    game.items.clear();
+    if let Some(arr) = v.get("items") {
+        for id in arr.as_arr() {
+            game.items.insert(id.as_i64());
+        }
+    }
+    if let Some(arr) = v.get("party") {
+        game.party = arr.as_arr().iter().map(|x| x.as_i64()).collect();
+    }
+    game.pictures.clear();
+    if let Some(arr) = v.get("pictures") {
+        for row in arr.as_arr() {
+            if let (Some(n), Some(name)) = (row.idx(0), row.idx(1)) {
+                game.pictures
+                    .insert(n.as_i64(), name.as_str().unwrap_or("").to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+// ---------- scripted play (--script) ----------
+
+/// Scripted Io: collects the transcript; text advance is a no-op;
+/// choices come from the script's `choose` queue (default 0).
+struct ScriptIo {
+    lines: Vec<String>,
+    choices: std::collections::VecDeque<usize>,
+}
+
+impl Io for ScriptIo {
+    fn say(&mut self, text: &str) {
+        self.lines.push(text.to_string());
+    }
+    fn advance(&mut self) {}
+    fn choose(&mut self, _options: &[String]) -> usize {
+        self.choices.pop_front().unwrap_or(0)
+    }
+}
+
+/// Play a pack from a verb script. Verbs, one per line (`#` starts
+/// a comment): `w`/`a`/`s`/`d` move, `e` interact, `state`,
+/// `autorun`, `choose <n>` (queue a 0-based choice answer),
+/// `save <path>`, `load <path>`, `assert-map <id>`,
+/// `assert-pos <x> <y>`, `assert-switch <id> on|off`,
+/// `assert-var <id> <n>`, `assert-gold <n>`, `assert-item <id>`,
+/// `quit`. Returns the transcript lines and the run's result; a
+/// failed assert or an unknown verb is an Err naming the line.
+pub fn run_script(
+    pack: &Value,
+    assets: Option<std::path::PathBuf>,
+    movies: Option<std::path::PathBuf>,
+    script: &str,
+) -> (Vec<String>, Result<(), String>) {
+    let mut game = Game::load(pack, assets);
+    game.movies_dir = movies;
+    let mut io = ScriptIo {
+        lines: Vec::new(),
+        choices: std::collections::VecDeque::new(),
+    };
+    io.lines.push(format!("=== {} ===", game.title));
+    run_autorun(&mut game, &mut io);
+    let mut result = Ok(());
+    'verbs: for (ln, raw) in script.lines().enumerate() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let arg = |i: usize| parts.get(i).copied().unwrap_or("");
+        let num = |i: usize| arg(i).parse::<i64>().unwrap_or(0);
+        let fail =
+            |msg: String| -> Result<(), String> { Err(format!("script line {}: {msg}", ln + 1)) };
+        match parts[0] {
+            "w" => do_move(&mut game, &mut io, 0, -1),
+            "s" => do_move(&mut game, &mut io, 0, 1),
+            "a" => do_move(&mut game, &mut io, -1, 0),
+            "d" => do_move(&mut game, &mut io, 1, 0),
+            "e" => do_interact(&mut game, &mut io),
+            "state" => print_state(&game, &mut io),
+            "autorun" => run_autorun(&mut game, &mut io),
+            "choose" => io.choices.push_back(num(1).max(0) as usize),
+            "save" => {
+                let text = save_state(&game);
+                if let Err(e) = std::fs::write(arg(1), text) {
+                    result = fail(format!("save {}: {e}", arg(1)));
+                    break 'verbs;
+                }
+                io.lines.push(format!("[saved: {}]", arg(1)));
+            }
+            "load" => {
+                match std::fs::read_to_string(arg(1))
+                    .map_err(|e| e.to_string())
+                    .and_then(|t| load_state(&mut game, &t))
+                {
+                    Ok(()) => io.lines.push(format!("[loaded: {}]", arg(1))),
+                    Err(e) => {
+                        result = fail(format!("load {}: {e}", arg(1)));
+                        break 'verbs;
+                    }
+                }
+            }
+            "assert-map" => {
+                if game.map_id != num(1) {
+                    result = fail(format!(
+                        "assert-map {} — actual map {}",
+                        num(1),
+                        game.map_id
+                    ));
+                    break 'verbs;
+                }
+            }
+            "assert-pos" => {
+                if (game.px, game.py) != (num(1), num(2)) {
+                    result = fail(format!(
+                        "assert-pos {} {} — actual {},{}",
+                        num(1),
+                        num(2),
+                        game.px,
+                        game.py
+                    ));
+                    break 'verbs;
+                }
+            }
+            "assert-switch" => {
+                let want = arg(2) == "on";
+                if game.sw(num(1)) != want {
+                    result = fail(format!(
+                        "assert-switch {} {} — actual {}",
+                        num(1),
+                        arg(2),
+                        if game.sw(num(1)) { "on" } else { "off" }
+                    ));
+                    break 'verbs;
+                }
+            }
+            "assert-var" => {
+                if game.var(num(1)) != num(2) {
+                    result = fail(format!(
+                        "assert-var {} {} — actual {}",
+                        num(1),
+                        num(2),
+                        game.var(num(1))
+                    ));
+                    break 'verbs;
+                }
+            }
+            "assert-gold" => {
+                if game.gold != num(1) {
+                    result = fail(format!("assert-gold {} — actual {}", num(1), game.gold));
+                    break 'verbs;
+                }
+            }
+            "assert-item" => {
+                if !game.items.contains(&num(1)) {
+                    result = fail(format!("assert-item {} — not held", num(1)));
+                    break 'verbs;
+                }
+            }
+            "quit" => break 'verbs,
+            other => {
+                result = fail(format!("unknown verb {other}"));
+                break 'verbs;
+            }
+        }
+    }
+    io.lines.push(format!("final stats: {:?}", game.stats));
+    if result.is_ok() {
+        io.lines.push("SCRIPT OK".to_string());
+    }
+    (io.lines, result)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut content = "content.json".to_string();
@@ -1691,6 +2133,7 @@ fn main() {
     let mut movies: Option<std::path::PathBuf> = None;
     let mut drive_mode = false;
     let mut drive_out = "drive-results.jsonl".to_string();
+    let mut script_path: Option<String> = None;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -1714,6 +2157,10 @@ fn main() {
                 drive_out = args.get(i + 1).cloned().unwrap_or_default();
                 i += 2;
             }
+            "--script" => {
+                script_path = args.get(i + 1).cloned();
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -1721,6 +2168,18 @@ fn main() {
     let pack = json::parse(&text).expect("content.json parses");
     if drive_mode {
         drive(&pack, assets, movies, &drive_out);
+        return;
+    }
+    if let Some(path) = &script_path {
+        let script = std::fs::read_to_string(path).expect("script readable");
+        let (lines, result) = run_script(&pack, assets, movies, &script);
+        for l in &lines {
+            println!("{l}");
+        }
+        if let Err(e) = result {
+            eprintln!("SCRIPT FAIL: {e}");
+            std::process::exit(1);
+        }
         return;
     }
     let mut game = Game::load(&pack, assets);
@@ -1752,68 +2211,11 @@ fn main() {
             _ => (0, 0),
         };
         if dx != 0 || dy != 0 {
-            game.facing = (dx, dy);
-            let (nx, ny) = (game.px + dx, game.py + dy);
-            let mid = game.map_id;
-            game.px = nx.clamp(0, game.map().w - 1);
-            game.py = ny.clamp(0, game.map().h - 1);
-            // player-touch (1) / event-touch (2) pages on the entered tile
-            let mut jobs = Vec::new();
-            if let Some(m) = game.maps.get(&mid) {
-                for ev in &m.events {
-                    if ev.x == game.px
-                        && ev.y == game.py
-                        && let Some((_, page)) = game.active_page(mid, ev)
-                        && (page.trigger == 1 || page.trigger == 2)
-                    {
-                        jobs.push((ev.id, page.list.clone_shallow()));
-                    }
-                }
-            }
-            for (eid, list) in jobs {
-                run_list(&mut game, &mut io, mid, eid, list);
-                if game.map_id != mid {
-                    break;
-                }
-            }
+            do_move(&mut game, &mut io, dx, dy);
         } else if c == "e" {
-            let (fx, fy) = (game.px + game.facing.0, game.py + game.facing.1);
-            let mid = game.map_id;
-            let mut jobs = Vec::new();
-            if let Some(m) = game.maps.get(&mid) {
-                for ev in &m.events {
-                    if ((ev.x == fx && ev.y == fy) || (ev.x == game.px && ev.y == game.py))
-                        && let Some((_, page)) = game.active_page(mid, ev)
-                        && page.trigger == 0
-                    {
-                        jobs.push((ev.id, page.list.clone_shallow()));
-                    }
-                }
-            }
-            if jobs.is_empty() {
-                io.say("(nothing here)");
-            }
-            for (eid, list) in jobs {
-                run_list(&mut game, &mut io, mid, eid, list);
-                if game.map_id != mid {
-                    break;
-                }
-            }
+            do_interact(&mut game, &mut io);
         } else if c == "state" {
-            io.say(&format!(
-                "map={} pos={},{} gold={} stats={:?}",
-                game.map_id, game.px, game.py, game.gold, game.stats
-            ));
-            for (id, name) in game.switch_names.iter().enumerate().skip(1) {
-                if !name.is_empty() && game.sw(id as i64) {
-                    io.say(&format!("  switch {id} {name} = ON"));
-                }
-            }
-            for (id, name) in game.variable_names.iter().enumerate().skip(1) {
-                if !name.is_empty() && game.var(id as i64) != 0 {
-                    io.say(&format!("  var {id} {name} = {}", game.var(id as i64)));
-                }
-            }
+            print_state(&game, &mut io);
         } else if c == "quit" {
             break;
         } else if !c.is_empty() {
