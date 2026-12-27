@@ -10535,6 +10535,15 @@ name = "torogao-avatar-transfer"
 version = "0.7.0"
 
 [[package]]
+name = "torogao-avatar-transfer-glb"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "torogao-avatar-transfer",
+ "torogao-vrm",
+]
+
+[[package]]
 name = "torogao-batch-sampler"
 version = "0.7.0"
 

@@ -1,0 +1,12 @@
+[package]
+name = "torogao-avatar-transfer-glb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "GLB/VRM binding for torogao-avatar-transfer: import a GLB avatar pair into the core scene model, transfer, and export the target back to GLB — materials shared by name across the pair, animations presented as one flat controller, VRM humanoid autofix through the torogao-vrm crosswalk. Ported from the seat-era coupled crate (branch pax/avatar-transfer-adapter-20261219) onto the clean-room core (192a2be7), which it adapts to and never modifies."
+
+[dependencies]
+torogao-avatar-transfer = { path = "../torogao-avatar-transfer" }
+torogao-vrm = { path = "../torogao-vrm" }
+serde_json = { workspace = true }
