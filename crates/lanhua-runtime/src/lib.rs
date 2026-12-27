@@ -20,6 +20,10 @@
 //! - [`walk`] — the headless corpus walk: every common event plus
 //!   a representative map-event set, executed against the leg-1
 //!   bundle, producing the coverage report the leg gates on.
+//! - [`host`] — the hosted-core adapter: the interpreter behind
+//!   torogao-runtime's `GameCore` contract (G-T1), so session
+//!   discipline, the save envelope, and replay come from the
+//!   runtime instead of being re-derived here.
 //!
 //! Everything is bounded (per-instance step fuel, call-depth cap),
 //! checked, and panic-free on corpus input.
@@ -28,6 +32,7 @@
 
 pub mod dict;
 pub mod error;
+pub mod host;
 pub mod interp;
 pub mod program;
 pub mod state;
@@ -35,6 +40,7 @@ pub mod text;
 pub mod walk;
 
 pub use error::{RuntimeError, RuntimeResult};
+pub use host::LanhuaCore;
 pub use interp::{ChoiceRecord, Coverage, Invocation, Machine, RunOutcome};
 pub use state::State;
 pub use walk::{WalkConfig, WalkOutcome, WalkReport, walk};
