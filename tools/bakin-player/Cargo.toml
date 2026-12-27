@@ -1,0 +1,8 @@
+[package]
+name = "bakin-player"
+version = "0.1.0"
+edition = "2024"
+
+# G-T15 landing (2026-12-27): standalone workspace, following the
+# tools/kag-player / G-T7 precedent in this tree.
+[workspace]
