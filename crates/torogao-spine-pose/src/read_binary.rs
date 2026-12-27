@@ -45,10 +45,11 @@
 //! - `sequences_partial`: attachment sequences; the model carries
 //!   (count, start) — the stream's digits and setupIndex fields have
 //!   no model home.
-//! - `physics_fields_partial`: physics constraints whose wind value,
-//!   global flags or mix have no model home. Physics is carried, not
-//!   applied, by this model (see the crate header's loss ledger);
-//!   the fields the model does hold are carried in full.
+//! - `physics_fields_partial`: physics constraints whose six
+//!   global flags have no model home. Wind and mix gained a model
+//!   home in B2 (2026-12-27); the fields the model holds are
+//!   carried in full, and the evaluator applies them (see
+//!   `pose::Evaluator::evaluate_physics`).
 //! - `curve_degenerate_intervals`: Bézier intervals with a zero
 //!   time span, where the unit-space conversion would divide by
 //!   zero; the time components fall back to the interval endpoints
@@ -686,12 +687,12 @@ fn parse_skeleton(r: &mut R, carriage: &mut BinaryCarriage) -> Result<SkeletonDa
         let strength = r.f32()?;
         let damping = r.f32()?;
         let mass_inverse = if f1 & 128 != 0 { r.f32()? } else { 1.0 };
-        let _wind = r.f32()?;
+        let wind = r.f32()?;
         let gravity = r.f32()?;
         let f2 = r.u8()?;
-        let _mix = if f2 & 128 != 0 { r.f32()? } else { 1.0 };
-        // The model has no home for the wind value, the six global
-        // flags, or the mix (see the carriage ledger).
+        let mix = if f2 & 128 != 0 { r.f32()? } else { 1.0 };
+        // The model has no home for the six global flags (see the
+        // carriage ledger); wind and mix are carried since B2.
         carriage.physics_fields_partial += 1;
         skel.physics.push(PhysicsData {
             name,
@@ -710,6 +711,8 @@ fn parse_skeleton(r: &mut R, carriage: &mut BinaryCarriage) -> Result<SkeletonDa
             gravity: Some(gravity),
             wind_global: None,
             fps: Some(step_byte as f32),
+            wind: Some(wind),
+            mix: Some(mix),
         });
     }
 

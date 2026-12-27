@@ -344,14 +344,35 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
             });
         }
     }
-    // physics constraints (4.2)
+    // physics constraints (4.2): the full field set, as the 4.3
+    // unified-list reader below carries it (before B2 this path
+    // carried name/order/bone only, leaving JSON-carried
+    // constraints with no parameters for the evaluator to apply).
     if let Some(phs) = arr(&root, "physics") {
         for pj in phs {
-            skel.physics.push(PhysicsData::basic(
-                s(pj, "name").unwrap_or("").to_string(),
-                pj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-                s(pj, "bone").and_then(|n| skel.bone_index(n)).unwrap_or(0),
-            ));
+            let opt = |key: &str| -> Option<f32> {
+                pj.get(key).and_then(|x| x.as_f64()).map(|x| x as f32)
+            };
+            skel.physics.push(PhysicsData {
+                name: s(pj, "name").unwrap_or("").to_string(),
+                order: pj.get("order").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                bone: s(pj, "bone").and_then(|n| skel.bone_index(n)).unwrap_or(0),
+                x: opt("x"),
+                y: opt("y"),
+                rotate: opt("rotate"),
+                scale_x: opt("scaleX"),
+                shear_x: opt("shearX"),
+                limit: opt("limit"),
+                inertia: opt("inertia"),
+                strength: opt("strength"),
+                damping: opt("damping"),
+                mass: opt("mass"),
+                gravity: opt("gravity"),
+                wind_global: opt("windGlobal"),
+                fps: opt("fps"),
+                wind: opt("wind"),
+                mix: opt("mix"),
+            });
         }
     }
     // Unified constraints list (4.3 only, F-DEFORM-1): root `constraints`
@@ -492,6 +513,8 @@ pub fn read_json(text: &str) -> Result<SkeletonData, String> {
                             gravity: opt("gravity"),
                             wind_global: opt("windGlobal"),
                             fps: opt("fps"),
+                            wind: opt("wind"),
+                            mix: opt("mix"),
                         });
                     }
                     "slider" => {

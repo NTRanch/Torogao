@@ -17,9 +17,13 @@
 //! [`read_binary::read_binary`], then evaluate an animation at a time with
 //! [`pose::Evaluator::evaluate`], producing per-bone world
 //! transforms. Known limits, inherited from the mechanism's own
-//! loss ledger: physics is carried in the model but NOT applied
-//! by the evaluator (stateful; bake-time sim only, in the
-//! transcoder). Path constraints ARE applied (consumer-coverage
+//! loss ledger: physics is carried in the model; since B2
+//! (2026-12-27) the evaluator applies it deterministically via
+//! [`pose::Evaluator::evaluate_physics`] (fixed-step replay from
+//! t=0), while [`pose::Evaluator::evaluate`] remains the
+//! carried-only baseline. The bake still refuses physics by
+//! name (bake-time sim lives in the transcoder). Path
+//! constraints ARE applied (consumer-coverage
 //! flagship slice 2, 2026-12-08).
 //!
 //! Commissioned by the consumer-coverage programme

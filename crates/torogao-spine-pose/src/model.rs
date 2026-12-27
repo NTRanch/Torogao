@@ -150,8 +150,10 @@ pub struct PhysicsData {
     pub order: u32,
     pub bone: usize,
     /// Full 4.3 field set (F-DEFORM-1): carried losslessly into the
-    /// rig emit; physics remains refused at bake by name. `None`
-    /// means the source did not carry the field.
+    /// rig emit; physics remains refused at bake by name. The pose
+    /// evaluator applies these fields at run time via
+    /// `pose::Evaluator::evaluate_physics` (B2, 2026-12-27).
+    /// `None` means the source did not carry the field.
     pub x: Option<f32>,
     pub y: Option<f32>,
     pub rotate: Option<f32>,
@@ -165,6 +167,13 @@ pub struct PhysicsData {
     pub gravity: Option<f32>,
     pub wind_global: Option<f32>,
     pub fps: Option<f32>,
+    /// Wind force (world X). The binary reader always read this
+    /// value and dropped it; carried since B2 (2026-12-27) so the
+    /// evaluator can apply it.
+    pub wind: Option<f32>,
+    /// Global mix (0..1) scaling every channel's applied offset.
+    /// Likewise read-and-dropped by the binary reader until B2.
+    pub mix: Option<f32>,
 }
 
 impl PhysicsData {
@@ -186,6 +195,8 @@ impl PhysicsData {
             gravity: None,
             wind_global: None,
             fps: None,
+            wind: None,
+            mix: None,
         }
     }
 }

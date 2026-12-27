@@ -480,8 +480,8 @@ impl<'a> Evaluator<'a> {
     }
 
     /// Full pose at time t: FK, then IK + transform + path constraints
-    /// in constraint order. Physics is NOT applied (stateful; the
-    /// bake-time sim lives in the transcoder, not the pose mechanism).
+    /// in constraint order. Physics is NOT applied here (this is the
+    /// carried-only baseline); see `evaluate_physics`.
     pub fn evaluate(&self, anim: &Animation, t: f32) -> PoseFrame {
         let skel = self.skel;
         let (mut local, modes) = self.fk_local(anim, t);
@@ -513,6 +513,181 @@ impl<'a> Evaluator<'a> {
             world,
             shear_residual: vec![0.0; skel.bones.len()],
         }
+    }
+
+    /// Full pose at time t with physics constraints applied
+    /// (B2, 2026-12-27). Deterministic by construction: the sim
+    /// replays from t=0 at each constraint's fixed step, the
+    /// same law as the Spine editor's Deterministic mode, so
+    /// twin runs are bit-identical and no state is kept between
+    /// calls. [`Evaluator::evaluate`] remains the carried-only
+    /// baseline. Semantics follow Esoteric's published
+    /// physics-constraint user guide; the integrator is the
+    /// estate law documented on `physics_offsets`.
+    pub fn evaluate_physics(&self, anim: &Animation, t: f32) -> PoseFrame {
+        let mut frame = self.evaluate(anim, t);
+        if self.skel.physics.is_empty() || t <= 0.0 {
+            return frame;
+        }
+        let offsets = self.physics_offsets(anim, t);
+        if offsets.is_empty() {
+            return frame;
+        }
+        let skel = self.skel;
+        for (idx, off) in &offsets {
+            let c = &skel.physics[*idx];
+            let gmix = c.mix.unwrap_or(1.0);
+            if gmix == 0.0 {
+                continue;
+            }
+            let ch = [
+                c.x.unwrap_or(0.0),
+                c.y.unwrap_or(0.0),
+                c.rotate.unwrap_or(0.0),
+                c.scale_x.unwrap_or(0.0),
+                c.shear_x.unwrap_or(0.0),
+            ];
+            let p = &mut frame.local[c.bone];
+            p.x += off[0] * ch[0] * gmix;
+            p.y += off[1] * ch[1] * gmix;
+            p.rotation += off[2] * ch[2] * gmix;
+            p.scale_x += off[3] * ch[3] * gmix;
+            p.shear_x += off[4] * ch[4] * gmix;
+        }
+        let (_, modes) = self.fk_local(anim, t);
+        frame.world = Self::compose(skel, &frame.local, &modes);
+        frame
+    }
+
+    /// Per-constraint physics offsets at time t, in channel order
+    /// [x, y, rotate, scaleX, shearX], in the constrained bone's
+    /// local units (degrees for rotate/shearX). Estate law:
+    /// semi-implicit Euler at the constraint's fixed step
+    /// (1/fps). Movement of the bone's unconstrained world pose
+    /// transfers into the offset scaled by inertia (the bone
+    /// lags behind the action); a spring of `strength` pulls
+    /// the offset back to zero; `wind`/`gravity` add constant
+    /// force on the X/Y channels; forces scale by mass-inverse
+    /// (the model's `mass` field); velocity is damped by
+    /// exp(-damping*dt) per step; translation speed is clamped
+    /// to `limit`. Animation physics timelines override the
+    /// setup values with their first carried key — the readers'
+    /// carriage limit (see `model::PhysicsKey`); the `reset`
+    /// timeline is not modelled. Scale/shear channels transfer
+    /// from local deltas only (a named simplification of the
+    /// guide's tip-position description).
+    fn physics_offsets(&self, anim: &Animation, t: f32) -> Vec<(usize, [f32; 5])> {
+        let skel = self.skel;
+        let mut out = Vec::new();
+        for (idx, c) in skel.physics.iter().enumerate() {
+            let mut inertia = c.inertia.unwrap_or(1.0);
+            let mut strength = c.strength.unwrap_or(100.0);
+            let mut damping = c.damping.unwrap_or(1.0);
+            let mut mass_inv = c.mass.unwrap_or(1.0);
+            let mut wind = c.wind.unwrap_or(0.0);
+            let mut gravity = c.gravity.unwrap_or(0.0);
+            let mut gmix = c.mix.unwrap_or(1.0);
+            for (ci, props) in &anim.physics {
+                if *ci != idx {
+                    continue;
+                }
+                for (_, name, value) in props {
+                    match name.as_str() {
+                        "inertia" => inertia = *value,
+                        "strength" => strength = *value,
+                        "damping" => damping = *value,
+                        "mass" => mass_inv = *value,
+                        "wind" => wind = *value,
+                        "gravity" => gravity = *value,
+                        "mix" => gmix = *value,
+                        _ => {}
+                    }
+                }
+            }
+            let ch = [
+                c.x.unwrap_or(0.0),
+                c.y.unwrap_or(0.0),
+                c.rotate.unwrap_or(0.0),
+                c.scale_x.unwrap_or(0.0),
+                c.shear_x.unwrap_or(0.0),
+            ];
+            if gmix == 0.0 || ch.iter().all(|m| *m == 0.0) {
+                continue;
+            }
+            let fps = c.fps.filter(|f| *f > 0.0).unwrap_or(60.0);
+            let dt = 1.0 / fps;
+            let limit = c.limit.unwrap_or(5000.0);
+            let bone = c.bone;
+            let mut off = [0.0f32; 5];
+            let mut vel = [0.0f32; 5];
+            let start = self.evaluate(anim, 0.0);
+            let (mut ptx, mut pty, mut prot) = (
+                start.world[bone].tx,
+                start.world[bone].ty,
+                start.world[bone].rotation(),
+            );
+            let (mut psx, mut pshx) = (start.local[bone].scale_x, start.local[bone].shear_x);
+            let steps = (t / dt).ceil() as u32;
+            for k in 1..=steps {
+                let tk = (k as f32 * dt).min(t);
+                let f = self.evaluate(anim, tk);
+                let w = f.world[bone];
+                // World translation delta, expressed in the
+                // parent's basis so the offset lives in local
+                // channel units.
+                let (dx, dy) = match skel.bones[bone].parent {
+                    Some(p) => {
+                        let pw = f.world[p];
+                        let det = pw.det();
+                        if det != 0.0 {
+                            let (wx, wy) = (w.tx - ptx, w.ty - pty);
+                            (
+                                (pw.d * wx - pw.b * wy) / det,
+                                (-pw.c * wx + pw.a * wy) / det,
+                            )
+                        } else {
+                            (0.0, 0.0)
+                        }
+                    }
+                    None => (w.tx - ptx, w.ty - pty),
+                };
+                off[0] -= dx * inertia;
+                off[1] -= dy * inertia;
+                off[2] -= wrap_deg(w.rotation() - prot) * inertia;
+                off[3] -= (f.local[bone].scale_x - psx) * inertia;
+                off[4] -= (f.local[bone].shear_x - pshx) * inertia;
+                for (i, o) in off.iter().enumerate() {
+                    let mut acc = -strength * o;
+                    if i == 0 {
+                        acc += wind;
+                    }
+                    if i == 1 {
+                        acc += gravity;
+                    }
+                    vel[i] += acc * mass_inv * dt;
+                }
+                let damp = (-damping * dt).exp();
+                for v in vel.iter_mut() {
+                    *v *= damp;
+                }
+                let speed = (vel[0] * vel[0] + vel[1] * vel[1]).sqrt();
+                if speed > limit && speed > 0.0 {
+                    let s = limit / speed;
+                    vel[0] *= s;
+                    vel[1] *= s;
+                }
+                for i in 0..5 {
+                    off[i] += vel[i] * dt;
+                }
+                ptx = w.tx;
+                pty = w.ty;
+                prot = w.rotation();
+                psx = f.local[bone].scale_x;
+                pshx = f.local[bone].shear_x;
+            }
+            out.push((idx, off));
+        }
+        out
     }
 
     fn path_params(
