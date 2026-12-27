@@ -878,13 +878,24 @@ fn gate_fixtures_run_clean() {
     // the subject's isometric level, 5.1498 (ratio
     // 1.0000008); before the cure they read 5.0351 /
     // 4.9165 (ratio 1.169) on LSCM pin-scale spread.
+    // Readings re-pinned 2026-12-27 (multi-atlas per
+    // region, Owner ruling 2026-12-27): the bench
+    // route now allocates the subject's region the
+    // atlases its surface requires at the 8 px/mm
+    // target — ceil((8/5.1498)^2) = 3 — and the
+    // extended measure reads the isometric level
+    // against the total allocated texels:
+    // 5.1498 x sqrt(3) = 8.9197, at or past the
+    // budget for the first time on this subject.
+    // The one-atlas level stands above as the
+    // record of what the capacity cost.
     assert!(
-        (uv.face_density_region - 5.1498).abs() < 0.01,
+        (uv.face_density_region - 8.9197).abs() < 0.01,
         "face region density {}",
         uv.face_density_region
     );
     assert!(
-        (uv.min_density_region - 5.1498).abs() < 0.01,
+        (uv.min_density_region - 8.9197).abs() < 0.01,
         "min region density {}",
         uv.min_density_region
     );

@@ -1389,6 +1389,117 @@ pub fn pack_regions(doc: &MeshDoc, payload: &PackRegions) -> Result<MeshDoc, Mes
     }
     Ok(out)
 }
+
+/// `mesh.uv.pack_regions` with a multi-atlas
+/// allocation (Owner ruling 2026-12-27, gate (c)):
+/// a region handed more than one atlas in
+/// `atlas_counts` has its charts packed across that
+/// many square atlases. Layouts are dealt to atlases
+/// deterministically (descending layout area, each
+/// to the atlas carrying the least layout area so
+/// far, ties to the lowest atlas); each atlas is
+/// placed by place_layouts, and the whole region is
+/// written at ONE common scale — the minimum of its
+/// atlases' placement scales (placements and swaps
+/// are scale-free in this tree, so the common scale
+/// is exact). A region handed one atlas (or no
+/// count) takes exactly the pack_regions path, and
+/// when every present region does, the output is
+/// pack_regions' output byte-for-byte.
+pub fn pack_regions_multi(
+    doc: &MeshDoc,
+    payload: &PackRegions,
+    atlas_counts: &std::collections::BTreeMap<usize, u32>,
+) -> Result<MeshDoc, MeshRefusal> {
+    validate_pack(payload.margin, payload.resolution)?;
+    if payload.face_regions.len() != doc.faces.len() {
+        return Err(MeshRefusal::new(
+            "InvalidFaceRegions",
+            format!(
+                "pack_regions_multi handed {} region ids for {} faces",
+                payload.face_regions.len(),
+                doc.faces.len()
+            ),
+        ));
+    }
+    let charts = vertex_charts(doc);
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (ci, ch) in charts.iter().enumerate() {
+        groups
+            .entry(chart_region_of(ch, &payload.face_regions))
+            .or_default()
+            .push(ci);
+    }
+    if groups
+        .keys()
+        .all(|r| atlas_counts.get(r).copied().unwrap_or(1) <= 1)
+    {
+        return pack_regions(doc, payload);
+    }
+    let margin = payload.margin as f64;
+    let width = 1.0 - 2.0 * margin;
+    let mut out = doc.clone();
+    out.uv_atlas = vec![0; doc.positions.len()];
+    let mut base = 0u32;
+    for (region, cis) in &groups {
+        let sub: Vec<Vec<u32>> = cis.iter().map(|&ci| charts[ci].clone()).collect();
+        let mut layouts = chart_layouts(doc, &sub);
+        let want = atlas_counts.get(region).copied().unwrap_or(1).max(1);
+        if want <= 1 {
+            let scale = place_layouts(&mut layouts, width);
+            write_layouts(&mut out, &layouts, margin, scale, Some(base));
+            base += 1;
+            continue;
+        }
+        // Deal the layouts to atlases: descending
+        // layout area, each to the least-loaded atlas.
+        let mut order: Vec<usize> = (0..layouts.len()).collect();
+        order.sort_by(|&a, &b| {
+            let (la, lb) = (&layouts[a], &layouts[b]);
+            (lb.size[0] * lb.size[1])
+                .partial_cmp(&(la.size[0] * la.size[1]))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        let mut bins: Vec<Vec<usize>> = vec![Vec::new(); want as usize];
+        let mut loads = vec![0.0f64; want as usize];
+        for li in order {
+            let area = layouts[li].size[0] * layouts[li].size[1];
+            let mut target = 0usize;
+            for k in 1..loads.len() {
+                if loads[k] < loads[target] {
+                    target = k;
+                }
+            }
+            bins[target].push(li);
+            loads[target] += area;
+        }
+        // Place each non-empty atlas; the region is
+        // written at the minimum of their scales.
+        let mut slots: Vec<Option<ChartLayout>> =
+            layouts.into_iter().map(Some).collect();
+        let mut placed_bins: Vec<Vec<ChartLayout>> = Vec::new();
+        let mut region_scale = f64::INFINITY;
+        for bin in &bins {
+            if bin.is_empty() {
+                continue;
+            }
+            let mut bin_layouts: Vec<ChartLayout> = bin
+                .iter()
+                .map(|&li| slots[li].take().expect("layout dealt once"))
+                .collect();
+            let scale = place_layouts(&mut bin_layouts, width);
+            region_scale = region_scale.min(scale);
+            placed_bins.push(bin_layouts);
+        }
+        for bin_layouts in &placed_bins {
+            write_layouts(&mut out, bin_layouts, margin, region_scale, Some(base));
+            base += 1;
+        }
+    }
+    Ok(out)
+}
 // ----------------------------------------------------------------
 // Repair.
 

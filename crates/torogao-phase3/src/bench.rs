@@ -1237,6 +1237,11 @@ pub struct UvReport {
     pub distortion_p95: f32,
     pub flipped_faces: usize,
     pub overlapping_pairs: usize,
+    /// Mean occupied fraction per atlas (the
+    /// multi-atlas restatement, Owner ruling
+    /// 2026-12-27): the packed UV total over the
+    /// document's atlases. Identical to the packed
+    /// total for the single-atlas form.
     pub occupancy: f32,
     /// Occupied fraction of each atlas present on
     /// the measured document (atlas index, fraction),
@@ -1301,6 +1306,66 @@ pub fn region_density(uv_area: f32, surf_mm: f32, region_uv_total: f32) -> f32 {
         2048.0 * (uv_area / surf_mm).sqrt() / region_uv_total.sqrt()
     } else {
         0.0
+    }
+}
+
+/// The multi-atlas extension of region_density
+/// (Owner ruling 2026-12-27): the density read
+/// against the region's total allocated texels —
+/// with K atlases allocated to the region, the
+/// one-atlas figure scales by sqrt(K). K = 0 reads
+/// zero (no allocation, no density). Depends only
+/// on areas and the allocation, so it keeps
+/// region_density's invariances.
+pub fn region_density_multi(uv_area: f32, surf_mm: f32, region_uv_total: f32, atlases: u32) -> f32 {
+    if atlases == 0 {
+        0.0
+    } else {
+        region_density(uv_area, surf_mm, region_uv_total) * (atlases as f32).sqrt()
+    }
+}
+
+/// The gate's density target (the SPEC SS8(c)
+/// floor): the allocation rule hands a subject's
+/// region as many atlases as its surface requires
+/// at this density.
+pub const REGION_DENSITY_TARGET_PX_PER_MM: f32 = 8.0;
+
+/// The highest atlas count the allocation rule will
+/// hand a region (a guard, not a target).
+pub const REGION_ATLAS_MAX: u32 = 4096;
+
+/// The multi-atlas allocation for this tree's
+/// single-region subjects (Owner ruling 2026-12-27):
+/// the smallest N with d_min(N) = d_min(1) * sqrt(N)
+/// at or past the target, read from the document as
+/// handed in (charts at their embedded scale). A
+/// subject with no positive-area chart is allocated
+/// 1: no finite count lifts a zero-area chart, and
+/// the leg reads it as it lies.
+pub fn region_atlas_count(doc: &MeshDoc, target_px_per_mm: f32) -> u32 {
+    let charts = crate::uv::vertex_charts(doc);
+    let mut uv_total = 0.0f32;
+    let mut areas: Vec<(f32, f32)> = Vec::new();
+    for chart in &charts {
+        let (mut surf, mut uv_area) = (0.0f32, 0.0f32);
+        for &fi in chart {
+            let face = &doc.faces[fi as usize];
+            surf += crate::doc::face_area(doc, face);
+            uv_area += crate::uv::face_uv_signed_area(doc, face).abs();
+        }
+        uv_total += uv_area;
+        areas.push((surf * MM_PER_UNIT * MM_PER_UNIT, uv_area));
+    }
+    let d_min = areas
+        .iter()
+        .map(|&(surf_mm, uv_area)| region_density(uv_area, surf_mm, uv_total))
+        .filter(|d| *d > 0.0)
+        .fold(f32::INFINITY, f32::min);
+    if d_min.is_finite() && d_min > 0.0 {
+        ((target_px_per_mm / d_min).powi(2).ceil() as u32).clamp(1, REGION_ATLAS_MAX)
+    } else {
+        1
     }
 }
 
@@ -1409,9 +1474,17 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
     // this tree): areas only, so the reading is
     // invariant under re-placement, re-ordering,
     // rotation and common rescaling of the pack.
+    // Multi-atlas extension (Owner ruling
+    // 2026-12-27): the subject's single region reads
+    // against its total allocated texels — K is the
+    // number of distinct atlases the measured
+    // document allocates its charts (atlas_areas
+    // above; one for the single-atlas pack, which
+    // reproduces the one-atlas figure exactly).
+    let region_atlases = if atlas_areas.is_empty() { 1 } else { atlas_areas.len() as u32 };
     let chart_density_region: Vec<f32> = chart_areas
         .iter()
-        .map(|&(surf_mm, uv_area)| region_density(uv_area, surf_mm, uv_total))
+        .map(|&(surf_mm, uv_area)| region_density_multi(uv_area, surf_mm, uv_total, region_atlases))
         .collect();
     let face_density_region = chart_density_region.get(face_chart).copied().unwrap_or(0.0);
     let min_density_region = chart_density_region
@@ -1452,7 +1525,7 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
         distortion_p95,
         flipped_faces: flipped.len(),
         overlapping_pairs: overlaps.len(),
-        occupancy: uv_total,
+        occupancy: if atlas_areas.is_empty() { uv_total } else { uv_total / atlas_areas.len() as f32 },
         occupancy_by_region: atlas_areas.iter().map(|(&a, &t)| (a as usize, t)).collect(),
         atlases: if atlas_areas.is_empty() { 1 } else { atlas_areas.len() },
         uv_hash: doc.hash(),
@@ -1500,11 +1573,29 @@ pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, S
     stack
         .execute(&Command::MeshNew(fb_doc))
         .map_err(|r| r.to_string())?;
+    // Multi-atlas pack (Owner ruling 2026-12-27):
+    // the subject's single region is allocated as
+    // many atlases as its surface requires at the
+    // gate's density target, and the packed document
+    // is re-seated as the stack's base (the re-seat
+    // the feedback document took above).
+    let multi_doc = {
+        let base = stack.document().ok_or("no document")?;
+        let mut counts = std::collections::BTreeMap::new();
+        counts.insert(0usize, region_atlas_count(base, REGION_DENSITY_TARGET_PX_PER_MM));
+        crate::uv::pack_regions_multi(
+            base,
+            &crate::uv::PackRegions {
+                margin: 0.01,
+                resolution: 2048,
+                face_regions: vec![0; base.faces.len()],
+            },
+            &counts,
+        )
+        .map_err(|r| r.to_string())?
+    };
     stack
-        .execute(&Command::UvPack(crate::uv::Pack {
-            margin: 0.01,
-            resolution: 2048,
-        }))
+        .execute(&Command::MeshNew(multi_doc))
         .map_err(|r| r.to_string())?;
     // The repair step hands the command exactly the
     // defect classes the post-pack census finds (the

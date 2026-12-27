@@ -19,71 +19,87 @@
   },
   "gate_b_retopo": {
     "a10_bone_census_diff": 0,
-    "a10_leak_carried_donor_above": 0.0021222387440502644,
-    "a10_leak_carried_donor_below": 0.009540284052491188,
-    "a10_leak_fraction": 0.011662522330880163,
-    "a10_leak_source_carried": 0.011662522330880163,
+    "a10_leak_carried_donor_above": 0.0021611815318465233,
+    "a10_leak_carried_donor_below": 0.009383393451571465,
+    "a10_leak_fraction": 0.011544574983417988,
+    "a10_leak_source_carried": 0.011544574983417988,
     "a10_leak_transfer_introduced": 0.0,
     "a10_max_angle_error_deg": 0.00040435791015625,
     "degenerate_faces": 0,
     "faces": 3600,
     "manifold_bad_edges": 0,
-    "quad_ratio": 0.9555555582046508,
+    "quad_ratio": 0.9555555582046509,
     "quads": 3440,
     "vertices": 3522
   },
   "gate_c_uv_head": {
-    "atlases": 1,
+    "atlases": 3,
     "charts": 16,
-    "density_ratio": 1.9449138641357424,
-    "density_ratio_region": 1.0000008344650269,
-    "distortion_mean": 0.07539662718772888,
-    "distortion_p95": 0.2282935380935669,
-    "face_density_px_per_mm": 12.5548677444458,
-    "face_density_region_px_per_mm": 5.149783134460449,
+    "density_ratio": 1.94491446018219,
+    "density_ratio_region": 1.0000007152557373,
+    "distortion_mean": 0.07539664953947067,
+    "distortion_p95": 0.22827953100204468,
+    "face_density_px_per_mm": 12.554865837097168,
+    "face_density_region_px_per_mm": 8.919686317443848,
     "feedback_defective_charts": 0,
     "feedback_returned_round": 1,
     "feedback_rounds": 1,
     "feedback_splits": 0,
     "flipped_faces": 0,
-    "min_density_px_per_mm": 12.5548677444458,
-    "min_density_region_px_per_mm": 5.149779796600342,
-    "occupancy": 0.5284056663513184,
+    "min_density_px_per_mm": 12.554865837097168,
+    "min_density_region_px_per_mm": 8.91968059539795,
+    "occupancy": 0.4756826162338257,
     "occupancy_by_region": [
       [
         0,
-        0.5284056663513184
+        0.4854719638824463
+      ],
+      [
+        1,
+        0.45756134390830994
+      ],
+      [
+        2,
+        0.4840145409107208
       ]
     ],
     "overlapping_pairs": 0,
     "repair_fixes_handed": [],
-    "uv_hash": "e0f7e6611201e5dbce94fca6445d89c6015d8221daab7aee136f2dd98cccae8a"
+    "uv_hash": "8d3395d9bfb5192d04b7d71fbccf6fbe8e15ad2801b0941bc8f0801bb7ff9518"
   },
   "gate_c_uv_proxy": {
-    "atlases": 1,
+    "atlases": 3,
     "charts": 16,
-    "density_ratio": 1.6680806875228882,
+    "density_ratio": 1.6680797338485718,
     "density_ratio_region": 1.0000011920928955,
-    "distortion_mean": 0.11703307926654816,
-    "distortion_p95": 0.3942877650260926,
-    "face_density_px_per_mm": 10.577295303344728,
-    "face_density_region_px_per_mm": 4.815306663513184,
+    "distortion_mean": 0.11703299731016159,
+    "distortion_p95": 0.39429140090942383,
+    "face_density_px_per_mm": 10.57729434967041,
+    "face_density_region_px_per_mm": 8.340353965759277,
     "feedback_defective_charts": 4,
     "feedback_returned_round": 1,
     "feedback_rounds": 1,
     "feedback_splits": 0,
     "flipped_faces": 0,
-    "min_density_px_per_mm": 10.57728099822998,
-    "min_density_region_px_per_mm": 4.815301895141602,
-    "occupancy": 0.3782828450202942,
+    "min_density_px_per_mm": 10.577281951904297,
+    "min_density_region_px_per_mm": 8.340348243713379,
+    "occupancy": 0.5043771862983704,
     "occupancy_by_region": [
       [
         0,
-        0.3782828450202942
+        0.508816123008728
+      ],
+      [
+        1,
+        0.5103908777236938
+      ],
+      [
+        2,
+        0.49392446875572205
       ]
     ],
     "overlapping_pairs": 0,
     "repair_fixes_handed": [],
-    "uv_hash": "0fe0f9ddba4f74e19bff87cbdeb1eeefcdefbd10938e9abdc2aed609a1d58c95"
+    "uv_hash": "e34980fe658166798a7ef91a5d4f77383f249c8658e878328a1531d594551aa3"
   }
 }

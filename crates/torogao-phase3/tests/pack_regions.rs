@@ -159,3 +159,114 @@ fn seam_feedback_regions_single_region_matches_the_plain_loop() {
     assert_eq!(report.occupancy_by_region.len(), 1);
     assert_eq!(report.occupancy_by_region[0].0, 0);
 }
+
+// ---------- multi-atlas per region (Owner ruling 2026-12-27) ----------
+//
+// Gate (c) follow-on, this tree's own form: a region
+// spans as many atlases as its surface requires at
+// the budget density; layouts are dealt to atlases
+// and the region is written at one common scale
+// (the minimum of its atlases' placement scales).
+
+/// Four disjoint unit quads (world area 1 each, UV
+/// identical to position, stretch 1) in one region.
+fn four_quad_doc() -> MeshDoc {
+    let proto = sphere_doc(8, "fmt");
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut faces: Vec<Vec<u32>> = Vec::new();
+    for k in 0..4u32 {
+        let x = 2.0 * k as f32;
+        let base = positions.len() as u32;
+        positions.extend([[x, 0.0, 0.0], [x + 1.0, 0.0, 0.0], [x + 1.0, 1.0, 0.0], [x, 1.0, 0.0]]);
+        faces.push(vec![base, base + 1, base + 2, base + 3]);
+    }
+    let n = positions.len();
+    let uv: Vec<[f32; 2]> = positions.iter().map(|p| [p[0], p[1]]).collect();
+    MeshDoc {
+        format: proto.format.clone(),
+        name: "multi-quads".to_string(),
+        level: 0,
+        positions,
+        faces,
+        uv,
+        donors: Vec::new(),
+        uv_atlas: Vec::new(),
+        mask: vec![0.0; n],
+        weights: (0..n).map(|_| Vec::new()).collect(),
+        seams: Vec::new(),
+    }
+}
+
+#[test]
+fn pack_regions_multi_spans_a_region_across_atlases() {
+    let doc = four_quad_doc();
+    let face_regions = vec![0; 4];
+    let mut counts = std::collections::BTreeMap::new();
+    counts.insert(0usize, 4u32);
+    let out = uv::pack_regions_multi(
+        &doc,
+        &uv::PackRegions { margin: 0.01, resolution: 2048, face_regions },
+        &counts,
+    )
+    .unwrap();
+    // Each chart carries its own atlas stamp.
+    let mut stamps: Vec<u32> = out.uv_atlas.clone();
+    stamps.sort_unstable();
+    stamps.dedup();
+    assert_eq!(stamps, vec![0, 1, 2, 3]);
+    for u in &out.uv {
+        assert!((0.0..=1.0).contains(&u[0]) && (0.0..=1.0).contains(&u[1]), "uv {u:?} outside its atlas");
+    }
+    // One common scale: every chart's packed area is
+    // the same (identical charts, one scale).
+    let areas: Vec<f32> = uv::vertex_charts(&out)
+        .iter()
+        .map(|ch| ch.iter().map(|&fi| uv::face_uv_signed_area(&out, &out.faces[fi as usize]).abs()).sum())
+        .collect();
+    assert!(areas.iter().all(|a| (a - areas[0]).abs() < 1e-6), "chart areas {areas:?}");
+    let (_, overlaps, _) = uv::defect_census(&out, &[]);
+    assert!(overlaps.is_empty(), "overlaps {overlaps:?}");
+}
+
+#[test]
+fn pack_regions_multi_with_single_counts_is_pack_regions() {
+    let (doc, face_regions) = two_spheres();
+    let mut counts = std::collections::BTreeMap::new();
+    counts.insert(0usize, 1u32);
+    counts.insert(1usize, 1u32);
+    let multi = uv::pack_regions_multi(
+        &doc,
+        &uv::PackRegions { margin: 0.01, resolution: 2048, face_regions: face_regions.clone() },
+        &counts,
+    )
+    .unwrap();
+    let single = uv::pack_regions(
+        &doc,
+        &uv::PackRegions { margin: 0.01, resolution: 2048, face_regions },
+    )
+    .unwrap();
+    assert_eq!(multi.uv, single.uv);
+    assert_eq!(multi.uv_atlas, single.uv_atlas);
+    assert_eq!(multi.hash(), single.hash());
+}
+
+#[test]
+fn region_density_multi_scales_by_root_atlases() {
+    // The derivation test's chart (uv 0.01 of a
+    // region totalling 0.04, 20,736 mm^2 world):
+    // one atlas reads 7.1111 px/mm; four allocated
+    // atlases read exactly twice that; one atlas is
+    // region_density itself; zero reads zero.
+    let one = torogao_phase3::bench::region_density_multi(0.01, 20_736.0, 0.04, 1);
+    assert!((one - 7.1111).abs() < 0.01, "one-atlas {one}");
+    let four = torogao_phase3::bench::region_density_multi(0.01, 20_736.0, 0.04, 4);
+    assert!((four - 14.2222).abs() < 0.01, "four-atlas {four}");
+    assert_eq!(torogao_phase3::bench::region_density_multi(0.01, 20_736.0, 0.04, 0), 0.0);
+    // The allocation rule on the four-quad subject:
+    // its level is 2048 * sqrt(1/14400) / sqrt(4) =
+    // 8.5333 px/mm, so the 17 px/mm target allocates
+    // ceil((17/8.5333)^2) = 4 and the 8 target 1.
+    let doc = four_quad_doc();
+    assert_eq!(torogao_phase3::bench::region_atlas_count(&doc, 17.0), 4);
+    assert_eq!(torogao_phase3::bench::region_atlas_count(&doc, 8.0), 1);
+}
