@@ -94,6 +94,17 @@ pub struct BudgetOutcome {
 }
 
 /// Vertex/face census of a GLB, through the S0 census surface.
+/// Timestamped stage marker on stderr (the stage timings are
+/// part of the pipeline's operating record: generation-density
+/// inputs make individual stages cost minutes, and a run must
+/// show where its time went).
+fn stage_mark(label: &str, started: std::time::Instant) {
+    eprintln!(
+        "[genstudio] {label} at {:.1}s",
+        started.elapsed().as_secs_f32()
+    );
+}
+
 fn census_counts(glb_bytes: &[u8], name: &str) -> Result<(usize, usize)> {
     let frozen = census::intake(glb_bytes, name, "genstudio pipeline census")?;
     let record = serde_json::to_value(&frozen.record).unwrap_or(Value::Null);
@@ -110,8 +121,11 @@ pub fn apply_face_budget(
     glb_bytes: &[u8],
     target_faces: usize,
 ) -> Result<(Vec<u8>, BudgetOutcome)> {
+    let budget_started = std::time::Instant::now();
     let doc = GlbDocument::parse(glb_bytes)?;
+    stage_mark("budget parse done", budget_started);
     let (vertices_before, faces_before) = census_counts(glb_bytes, "genstudio-budget-input")?;
+    stage_mark("budget input census done", budget_started);
     let _ = vertices_before;
     if target_faces == 0 || faces_before <= target_faces {
         return Ok((
@@ -132,6 +146,7 @@ pub fn apply_face_budget(
     // generated mesh costs hours, the cluster pass is linear.
     let (doc, clustered_faces) = if faces_before > target_faces.saturating_mul(4) {
         let (clustered, faces) = lod::cluster_document(&doc, target_faces)?;
+        stage_mark("budget cluster done", budget_started);
         (clustered, Some(faces))
     } else {
         (doc, None)
@@ -158,6 +173,7 @@ pub fn apply_face_budget(
     }
     let ratio = target_faces as f32 / current_faces as f32;
     let (doc, _tris, mean_error, max_error) = lod::decimate_document(&doc, ratio)?;
+    stage_mark("budget decimate done", budget_started);
     let bytes = doc.to_bytes();
     let (vertices_after, faces_after) = census_counts(&bytes, "genstudio-budget-output")?;
     Ok((
@@ -178,6 +194,8 @@ pub fn apply_face_budget(
 /// runner path, interpreter, and conditioning source are the
 /// `generate` surface's own concerns).
 pub fn run(client: &RunnerClient, request: &GenstudioRequest) -> Result<GenstudioOutput> {
+    let started = std::time::Instant::now();
+    stage_mark("pipeline start", started);
     // Stage 1 — generate (matte + centre inside the runner).
     let generated = crate::generate::generate(
         client,
@@ -188,11 +206,14 @@ pub fn run(client: &RunnerClient, request: &GenstudioRequest) -> Result<Genstudi
             output_prefix: request.output_prefix.clone(),
         },
     )?;
+    stage_mark("generate done", started);
     let (generated_vertices, generated_faces) =
         census_counts(&generated.glb_bytes, "genstudio-generated")?;
+    stage_mark("generate census done", started);
 
     // Stage 2 — face budget.
     let (budgeted_bytes, budget) = apply_face_budget(&generated.glb_bytes, request.target_faces)?;
+    stage_mark("budget done", started);
 
     // Stage 3 — texture (box unwrap + projection bake of the
     // conditioning image as the front view).
@@ -210,6 +231,7 @@ pub fn run(client: &RunnerClient, request: &GenstudioRequest) -> Result<Genstudi
         ..TextureParams::default()
     };
     let (glb_bytes, texture_report) = crate::texture::run(&budgeted_bytes, &[view], &params)?;
+    stage_mark("texture done", started);
     let (out_vertices, out_faces) = census_counts(&glb_bytes, "genstudio-output")?;
 
     let report = json!({
