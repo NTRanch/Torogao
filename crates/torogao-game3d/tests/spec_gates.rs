@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use torogao_game3d::anim::parse_clip_document;
-use torogao_game3d::spec::{AnimDoc, ProfileDoc, Savestate, Scene, StagingDoc};
+use torogao_game3d::spec::{AnimDoc, ProfileDoc, Savestate, Scene, StagingDoc, StepDo};
 use torogao_game3d::world::Docs;
 use torogao_game3d::{Game3dError, World};
 
@@ -53,6 +53,20 @@ fn unknown_verb_is_refused_by_name() {
     match StagingDoc::parse(doc.as_bytes()) {
         Err(Game3dError::UnknownVerb { found, .. }) => assert_eq!(found, "explode"),
         other => panic!("expected UnknownVerb, got {other:?}"),
+    }
+}
+
+#[test]
+fn hitstop_verb_parses_and_requires_its_ticks_field() {
+    let doc = r#"{"format":"game3d/1","kind":"staging","id":"s","duration_ticks":10,
+    "steps":[{"at":3,"do":"hitstop","ticks":6}]}"#;
+    let parsed = StagingDoc::parse(doc.as_bytes()).expect("hitstop staging parses");
+    assert_eq!(parsed.steps[0].action, StepDo::Hitstop { ticks: 6 });
+    let no_ticks = r#"{"format":"game3d/1","kind":"staging","id":"s","duration_ticks":10,
+    "steps":[{"at":3,"do":"hitstop"}]}"#;
+    match StagingDoc::parse(no_ticks.as_bytes()) {
+        Err(Game3dError::MissingField { field, .. }) => assert_eq!(field, "ticks"),
+        other => panic!("expected MissingField(ticks), got {other:?}"),
     }
 }
 
@@ -145,6 +159,7 @@ fn savestate_round_trip_is_byte_stable() {
         entities,
         flags,
         camera_mode: "follow".into(),
+        hitstop_ticks: 3,
     };
     let doc = save.to_document();
     let back = Savestate::parse(doc.as_bytes()).expect("own document parses and verifies");

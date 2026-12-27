@@ -8,7 +8,10 @@
 //! load), kinematic collision, a game camera, and savestates
 //! whose per-tick SHA-256 hash chain is the determinism
 //! contract. The spec is the shared c6 schema `game3d-1.md`;
-//! this crate is torogao's implementation of it.
+//! this crate is torogao's implementation of it, including
+//! the §10 addendum's `hitstop` time control (freeze
+//! windows over animation + staging advance, carried in
+//! savestates).
 //!
 //! Simulation is a pure function of (scene, documents, input
 //! log): f64 math, sorted-key iteration, a fixed seven-step

@@ -90,6 +90,10 @@ pub struct World<'a> {
     pub(crate) camera: CameraState,
     pub(crate) player: usize,
     pub(crate) last_hash: String,
+    /// Remaining hitstop freeze ticks (addendum §10):
+    /// while > 0, steps 3 (staging) and 4 (animation) do
+    /// not advance; the world tick and hash chain do.
+    pub(crate) hitstop_left: u32,
 }
 
 fn missing(doc: &str, kind: &str, id: &str) -> Game3dError {
@@ -332,6 +336,7 @@ impl<'a> World<'a> {
             camera,
             player: player_idx,
             last_hash: String::new(),
+            hitstop_left: 0,
         };
         world.last_hash = world.state_hash();
         Ok(world)
@@ -430,6 +435,17 @@ impl<'a> World<'a> {
         self.stagings.len()
     }
 
+    /// Hitstop freeze ticks remaining (addendum §10).
+    pub fn hitstop_left(&self) -> u32 {
+        self.hitstop_left
+    }
+
+    /// The named entity's anim state tick, if it has an
+    /// anim machine.
+    pub fn anim_tick_of(&self, idx: usize) -> Option<u32> {
+        self.ents[idx].anim.as_ref().map(|m| m.tick())
+    }
+
     pub fn save_armed(&self) -> bool {
         // Standing in a save point's trigger volume arms
         // saving (spec §2).
@@ -471,6 +487,7 @@ impl<'a> World<'a> {
 
     pub(crate) fn restore(&mut self, save: &Savestate) {
         self.tick = save.tick;
+        self.hitstop_left = save.hitstop_ticks;
         self.flags = save.flags.clone();
         self.stagings.clear();
         self.pending_hits.clear();
@@ -649,6 +666,12 @@ impl<'a> World<'a> {
     /// order). Returns the tick's events in contract order.
     pub fn step(&mut self, input: &Input) -> Result<Vec<Event>> {
         let tick = self.tick;
+        // Hitstop (addendum §10): a tick that starts with
+        // freeze ticks remaining is a frozen tick — steps
+        // 3 and 4 do not advance; the remaining count is
+        // spent at the hash step. Input, profiles,
+        // movement, overlaps and camera run as usual.
+        let frozen = self.hitstop_left > 0;
         let mut events: Vec<Event> = Vec::new();
         for e in &mut self.ents {
             e.triggers.clear();
@@ -813,111 +836,122 @@ impl<'a> World<'a> {
         }
 
         // -- Step 3: stagings advance; due steps fire in
-        // document order.
-        let mut staging_ids: Vec<usize> = (0..self.stagings.len()).collect();
-        staging_ids.sort_by_key(|&si| self.stagings[si].owner);
-        for si in staging_ids {
-            let (doc_id, owner, local) = {
-                let s = &self.stagings[si];
-                (s.doc_id.clone(), s.owner, s.local_tick)
-            };
-            let doc = match self.docs.stagings.get(&doc_id) {
-                Some(d) => d,
-                None => continue,
-            };
-            for step in &doc.steps {
-                if step.at != local {
-                    continue;
-                }
-                match &step.action {
-                    StepDo::Play { target, state } => {
-                        let t = if target == "self" {
-                            owner
-                        } else {
-                            self.entity_index(target).unwrap_or(owner)
-                        };
-                        let changed = self.ents[t]
-                            .anim
-                            .as_ref()
-                            .map(|m| m.state() != state.as_str())
-                            .unwrap_or(false);
-                        if changed {
-                            self.enter_anim_state(t, state);
-                        }
+        // document order. Frozen under hitstop (§10).
+        if !frozen {
+            let mut staging_ids: Vec<usize> = (0..self.stagings.len()).collect();
+            staging_ids.sort_by_key(|&si| self.stagings[si].owner);
+            for si in staging_ids {
+                let (doc_id, owner, local) = {
+                    let s = &self.stagings[si];
+                    (s.doc_id.clone(), s.owner, s.local_tick)
+                };
+                let doc = match self.docs.stagings.get(&doc_id) {
+                    Some(d) => d,
+                    None => continue,
+                };
+                for step in &doc.steps {
+                    if step.at != local {
+                        continue;
                     }
-                    StepDo::HitboxOn {
-                        collider, damage, ..
-                    } => {
-                        if let Some(hb) = self.entity_index(collider) {
-                            let s = &mut self.stagings[si];
-                            if !s.hitboxes.iter().any(|(e, _)| *e == hb) {
-                                s.hitboxes.push((hb, *damage));
+                    match &step.action {
+                        StepDo::Play { target, state } => {
+                            let t = if target == "self" {
+                                owner
+                            } else {
+                                self.entity_index(target).unwrap_or(owner)
+                            };
+                            let changed = self.ents[t]
+                                .anim
+                                .as_ref()
+                                .map(|m| m.state() != state.as_str())
+                                .unwrap_or(false);
+                            if changed {
+                                self.enter_anim_state(t, state);
                             }
                         }
-                    }
-                    StepDo::HitboxOff { collider, .. } => {
-                        if let Some(hb) = self.entity_index(collider) {
-                            self.stagings[si].hitboxes.retain(|(e, _)| *e != hb);
+                        StepDo::HitboxOn {
+                            collider, damage, ..
+                        } => {
+                            if let Some(hb) = self.entity_index(collider) {
+                                let s = &mut self.stagings[si];
+                                if !s.hitboxes.iter().any(|(e, _)| *e == hb) {
+                                    s.hitboxes.push((hb, *damage));
+                                }
+                            }
                         }
-                    }
-                    StepDo::Camera { keys } => {
-                        self.stagings[si].camera_keys = Some(keys.clone());
-                    }
-                    StepDo::Spawn { target } => {
-                        if let Some(t) = self.entity_index(target) {
-                            self.ents[t].active = true;
+                        StepDo::HitboxOff { collider, .. } => {
+                            if let Some(hb) = self.entity_index(collider) {
+                                self.stagings[si].hitboxes.retain(|(e, _)| *e != hb);
+                            }
                         }
-                    }
-                    StepDo::Despawn { target } => {
-                        if let Some(t) = self.entity_index(target) {
-                            self.ents[t].active = false;
+                        StepDo::Camera { keys } => {
+                            self.stagings[si].camera_keys = Some(keys.clone());
                         }
-                    }
-                    StepDo::Event { name } => {
-                        events.push(Event::Named {
-                            tick,
-                            name: name.clone(),
-                        });
-                    }
-                    StepDo::Flag { name } => {
-                        self.flags.insert(name.clone(), FlagVal::Bool(true));
-                    }
-                    StepDo::Unflag { name } => {
-                        self.flags.remove(name);
+                        StepDo::Spawn { target } => {
+                            if let Some(t) = self.entity_index(target) {
+                                self.ents[t].active = true;
+                            }
+                        }
+                        StepDo::Despawn { target } => {
+                            if let Some(t) = self.entity_index(target) {
+                                self.ents[t].active = false;
+                            }
+                        }
+                        StepDo::Event { name } => {
+                            events.push(Event::Named {
+                                tick,
+                                name: name.clone(),
+                            });
+                        }
+                        StepDo::Flag { name } => {
+                            self.flags.insert(name.clone(), FlagVal::Bool(true));
+                        }
+                        StepDo::Unflag { name } => {
+                            self.flags.remove(name);
+                        }
+                        StepDo::Hitstop { ticks } => {
+                            // The freeze starts next tick (this
+                            // tick's steps still fire in order);
+                            // overlapping windows keep the
+                            // longer remainder.
+                            self.hitstop_left = self.hitstop_left.max(*ticks);
+                        }
                     }
                 }
+                self.stagings[si].local_tick += 1;
             }
-            self.stagings[si].local_tick += 1;
+            // Retire finished stagings (their hitboxes go off
+            // with them).
+            let docs = self.docs;
+            self.stagings.retain(|s| {
+                docs.stagings
+                    .get(&s.doc_id)
+                    .map(|d| s.local_tick <= d.duration_ticks)
+                    .unwrap_or(false)
+            });
         }
-        // Retire finished stagings (their hitboxes go off
-        // with them).
-        let docs = self.docs;
-        self.stagings.retain(|s| {
-            docs.stagings
-                .get(&s.doc_id)
-                .map(|d| s.local_tick <= d.duration_ticks)
-                .unwrap_or(false)
-        });
 
-        // -- Step 4: animation.
-        for i in 0..self.ents.len() {
-            if !self.ents[i].active {
-                continue;
-            }
-            let triggers = self.ents[i].triggers.clone();
-            let speed = self.ents[i].speed;
-            let flags = self.flags.clone();
-            let entered = match &mut self.ents[i].anim {
-                Some(m) => m.step(&triggers, speed, &flags),
-                None => None,
-            };
-            if let Some(state) = entered {
-                let staging = self
-                    .anim_doc_of(i)
-                    .and_then(|d| d.state(&state))
-                    .and_then(|s| s.staging.clone());
-                if let Some(s) = staging {
-                    self.start_staging(i, &s);
+        // -- Step 4: animation. Frozen under hitstop (§10).
+        if !frozen {
+            for i in 0..self.ents.len() {
+                if !self.ents[i].active {
+                    continue;
+                }
+                let triggers = self.ents[i].triggers.clone();
+                let speed = self.ents[i].speed;
+                let flags = self.flags.clone();
+                let entered = match &mut self.ents[i].anim {
+                    Some(m) => m.step(&triggers, speed, &flags),
+                    None => None,
+                };
+                if let Some(state) = entered {
+                    let staging = self
+                        .anim_doc_of(i)
+                        .and_then(|d| d.state(&state))
+                        .and_then(|s| s.staging.clone());
+                    if let Some(s) = staging {
+                        self.start_staging(i, &s);
+                    }
                 }
             }
         }
@@ -1152,7 +1186,12 @@ impl<'a> World<'a> {
             self.camera.step(&self.scene.camera, tp);
         }
 
-        // -- Step 8: hash.
+        // -- Step 8: hash. A frozen tick spends one freeze
+        // tick here, so the savestate hashed this tick
+        // carries the remainder after this tick (§10).
+        if frozen {
+            self.hitstop_left -= 1;
+        }
         self.tick += 1;
         self.last_hash = self.state_hash();
         Ok(events)

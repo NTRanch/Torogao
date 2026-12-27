@@ -1254,6 +1254,12 @@ pub enum StepDo {
     Unflag {
         name: String,
     },
+    /// Runtime time control (addendum §10): freeze
+    /// animation + staging advance for `ticks` world
+    /// ticks, starting the tick after this step fires.
+    Hitstop {
+        ticks: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1367,6 +1373,12 @@ impl StagingDoc {
                         name: str_field(s, doc, "name")?,
                     }
                 }
+                "hitstop" => {
+                    strict(s, doc, &["at", "do", "ticks"])?;
+                    StepDo::Hitstop {
+                        ticks: u32_field(s, doc, "ticks")?,
+                    }
+                }
                 other => {
                     return Err(Game3dError::UnknownVerb {
                         doc: doc.into(),
@@ -1425,6 +1437,9 @@ pub struct Savestate {
     pub entities: BTreeMap<String, EntitySave>,
     pub flags: BTreeMap<String, FlagVal>,
     pub camera_mode: String,
+    /// Remaining hitstop freeze ticks (addendum §10);
+    /// 0 = no freeze in progress.
+    pub hitstop_ticks: u32,
 }
 
 impl Savestate {
@@ -1464,6 +1479,7 @@ impl Savestate {
             "camera_mode".into(),
             Value::String(self.camera_mode.clone()),
         );
+        root.insert("hitstop_ticks".into(), Value::from(self.hitstop_ticks));
         Value::Object(root)
     }
 
@@ -1496,6 +1512,7 @@ impl Savestate {
                 "entities",
                 "flags",
                 "camera_mode",
+                "hitstop_ticks",
                 "hash",
             ],
         )?;
@@ -1574,6 +1591,7 @@ impl Savestate {
             entities,
             flags,
             camera_mode: str_field(o, doc, "camera_mode")?,
+            hitstop_ticks: u32_field(o, doc, "hitstop_ticks")?,
         };
         if save.hash() != stated {
             return Err(Game3dError::SaveRefused {

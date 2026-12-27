@@ -33,6 +33,7 @@ pub fn build(world: &World) -> Savestate {
         entities,
         flags: world.flags().clone(),
         camera_mode: world.camera_mode_name(),
+        hitstop_ticks: world.hitstop_left(),
     }
 }
 

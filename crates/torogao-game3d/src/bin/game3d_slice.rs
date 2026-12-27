@@ -908,6 +908,271 @@ fn run_replay(fx: &Fixture) -> (Vec<String>, Checker) {
     (chain, ck)
 }
 
+// ---------- hitstop gate (addendum §10, B5) ----------
+//
+// Delilah's HitStop FSM waits 0.1 s on a normal hit
+// (MINING-C1 §4.6) = 6 ticks at this layer's 1/60 clock.
+// The scenario: a passive grunt, the hero walks up and
+// attacks once; the hero staging turns its hitbox on at
+// local tick 30 and (in the hitstop variant) fires
+// `hitstop 6` on the same tick, after the hitbox step in
+// document order, so the hit lands on the firing tick and
+// the freeze covers the six ticks after it.
+
+const HITSTOP_TICKS: u32 = 6;
+
+fn time_control_docs(fx: &Fixture, hitstop: bool) -> Docs {
+    // A passive grunt: no transitions, so nothing on the
+    // grunt side moves, attacks, or runs a staging — the
+    // only staging in the scenario is the hero's.
+    let profile = json!({
+        "format": "game3d/1", "kind": "profile", "id": "grunt", "hp": 20,
+        "states": [{"name": "idle", "anim": "idle"}],
+        "transitions": [],
+        "initial": "idle"
+    });
+    let mut steps = vec![
+        json!({"at": 0, "do": "play", "target": "self", "state": "attack"}),
+        json!({"at": 30, "do": "hitbox_on", "target": "self", "collider": "hero-strike", "damage": 10}),
+    ];
+    if hitstop {
+        steps.push(json!({"at": 30, "do": "hitstop", "ticks": HITSTOP_TICKS}));
+    }
+    steps.push(json!({"at": 48, "do": "hitbox_off", "target": "self", "collider": "hero-strike"}));
+    steps.push(json!({"at": 50, "do": "event", "name": "window_end"}));
+    let staging = json!({
+        "format": "game3d/1", "kind": "staging", "id": "hero-attack",
+        "duration_ticks": 86, "steps": steps
+    });
+    let mut docs = Docs {
+        anims: fx.docs.anims.clone(),
+        profiles: fx.docs.profiles.clone(),
+        stagings: fx.docs.stagings.clone(),
+        clips: fx.docs.clips.clone(),
+    };
+    docs.profiles.insert(
+        "grunt".into(),
+        ProfileDoc::parse(serde_json::to_string(&profile).expect("json").as_bytes())
+            .expect("passive profile parses"),
+    );
+    docs.stagings.insert(
+        "hero-attack".into(),
+        StagingDoc::parse(serde_json::to_string(&staging).expect("json").as_bytes())
+            .expect("hitstop staging parses"),
+    );
+    docs
+}
+
+struct TcRun {
+    chain: Vec<String>,
+    hero_anim_tick: Vec<u32>,
+    hero_state: Vec<String>,
+    hitstop: Vec<u32>,
+    named: Vec<(u64, String)>,
+    hits: Vec<u64>,
+}
+
+/// Walk to the grunt, attack once, then stand for 140
+/// ticks. Returns the recorded run, with the world left
+/// at the final tick (the save gate drives its own).
+fn tc_script(world: &mut World) -> TcRun {
+    let hero = world.entity_index("hero").expect("hero");
+    let grunt = world.entity_index("grunt").expect("grunt");
+    let mut run = TcRun {
+        chain: Vec::new(),
+        hero_anim_tick: Vec::new(),
+        hero_state: Vec::new(),
+        hitstop: Vec::new(),
+        named: Vec::new(),
+        hits: Vec::new(),
+    };
+    let record = |world: &mut World, run: &mut TcRun, input: &Input| {
+        let evs = world.step(input).expect("step runs");
+        run.chain.push(world.last_hash().to_string());
+        run.hero_anim_tick
+            .push(world.anim_tick_of(hero).unwrap_or(0));
+        run.hero_state
+            .push(world.anim_state_of(hero).unwrap_or("").to_string());
+        run.hitstop.push(world.hitstop_left());
+        for e in evs {
+            match e {
+                Event::Named { tick, name } => run.named.push((tick, name)),
+                Event::Hit { tick, .. } => run.hits.push(tick),
+                _ => {}
+            }
+        }
+    };
+    for _ in 0..400 {
+        if dist(world, hero, grunt) <= 1.15 {
+            break;
+        }
+        let a = world.entity_position(hero);
+        let b = world.entity_position(grunt);
+        let d = [b.x - a.x, b.z - a.z];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+        record(
+            world,
+            &mut run,
+            &Input {
+                move_: [d[0] / l, d[1] / l],
+                ..Default::default()
+            },
+        );
+    }
+    record(
+        world,
+        &mut run,
+        &Input {
+            attack: true,
+            ..Default::default()
+        },
+    );
+    for _ in 0..140 {
+        record(world, &mut run, &Input::default());
+    }
+    run
+}
+
+fn run_time_control_gate(fx: &Fixture) -> Checker {
+    let mut ck = Checker {
+        failures: Vec::new(),
+    };
+    let docs_h = time_control_docs(fx, true);
+    let docs_c = time_control_docs(fx, false);
+    let mut w = World::load(&fx.scene, &docs_h, &fx.skeletons).expect("world loads");
+    let h1 = tc_script(&mut w);
+    let mut w = World::load(&fx.scene, &docs_h, &fx.skeletons).expect("world loads");
+    let h2 = tc_script(&mut w);
+    let mut w = World::load(&fx.scene, &docs_c, &fx.skeletons).expect("world loads");
+    let c = tc_script(&mut w);
+
+    ck.check(
+        h1.chain == h2.chain,
+        "hitstop run: twin-run hash chains identical",
+    );
+    ck.check(
+        h1.hits.len() == 1 && c.hits.len() == 1 && h1.hits == c.hits,
+        "the staging hit lands once, on the same tick, in both runs",
+    );
+    // T = the firing tick: first recorded tick whose
+    // post-step hitstop remainder is the full window.
+    let t = h1
+        .hitstop
+        .iter()
+        .position(|&x| x == HITSTOP_TICKS)
+        .expect("hitstop fired");
+    ck.check(
+        h1.chain[..t] == c.chain[..t],
+        "chains identical before the hitstop window",
+    );
+    ck.check(
+        (t..=t + HITSTOP_TICKS as usize).all(|i| h1.chain[i] != c.chain[i]),
+        "chains diverge on the firing tick and every frozen tick",
+    );
+    ck.check(
+        (t..=t + HITSTOP_TICKS as usize).all(|i| h1.hero_anim_tick[i] == h1.hero_anim_tick[t]),
+        "anim tick frozen across the whole window",
+    );
+    ck.check(
+        (t..t + HITSTOP_TICKS as usize).all(|i| c.hero_anim_tick[i + 1] == c.hero_anim_tick[i] + 1),
+        "control anim tick advances every tick across the window",
+    );
+    // After the window the anim trajectory is the control
+    // trajectory delayed by exactly the window length.
+    let n = HITSTOP_TICKS as usize;
+    ck.check(
+        (0..(h1.hero_anim_tick.len() - t - n)).all(|i| {
+            h1.hero_anim_tick[t + n + i] == c.hero_anim_tick[t + i]
+                && h1.hero_state[t + n + i] == c.hero_state[t + i]
+        }),
+        "post-window anim state equals the control's, delayed by exactly the window",
+    );
+    let ev_h = h1
+        .named
+        .iter()
+        .find(|(_, nm)| nm == "window_end")
+        .map(|(tk, _)| *tk);
+    let ev_c = c
+        .named
+        .iter()
+        .find(|(_, nm)| nm == "window_end")
+        .map(|(tk, _)| *tk);
+    ck.check(
+        ev_h.is_some() && ev_c.is_some() && ev_h.unwrap() == ev_c.unwrap() + HITSTOP_TICKS as u64,
+        "the post-window staging event fires exactly one window later",
+    );
+    ck.check(
+        h1.hero_state.last() == c.hero_state.last()
+            && h1.hero_state.last().map(String::as_str) == Some("idle"),
+        "both runs re-converge in the idle anim state",
+    );
+
+    // Save → load inside the window.
+    let mut w = World::load(&fx.scene, &docs_h, &fx.skeletons).expect("world loads");
+    let hero = w.entity_index("hero").expect("hero");
+    let grunt = w.entity_index("grunt").expect("grunt");
+    for _ in 0..400 {
+        if dist(&w, hero, grunt) <= 1.15 {
+            break;
+        }
+        let a = w.entity_position(hero);
+        let b = w.entity_position(grunt);
+        let d = [b.x - a.x, b.z - a.z];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+        w.step(&Input {
+            move_: [d[0] / l, d[1] / l],
+            ..Default::default()
+        })
+        .expect("step runs");
+    }
+    w.step(&Input {
+        attack: true,
+        ..Default::default()
+    })
+    .expect("step runs");
+    // Advance into the window until 3 freeze ticks remain.
+    let mut guard = 0;
+    while w.hitstop_left() != 3 {
+        w.step(&Input::default()).expect("step runs");
+        guard += 1;
+        assert!(guard < 200, "hitstop window reached");
+    }
+    let save = w.save();
+    ck.check(
+        save.hitstop_ticks == 3,
+        "savestate captures the mid-window hitstop remainder",
+    );
+    let parsed = Savestate::parse(save.to_document().as_bytes()).expect("own savestate verifies");
+    ck.check(
+        parsed == save,
+        "mid-window savestate survives document round-trip",
+    );
+    let mut chain_a: Vec<String> = Vec::new();
+    for _ in 0..50 {
+        w.step(&Input::default()).expect("step runs");
+        chain_a.push(w.last_hash().to_string());
+    }
+    w.apply_save(&parsed).expect("load restores");
+    ck.check(
+        w.tick() == save.tick && w.hitstop_left() == 3,
+        "load restores the tick and the hitstop remainder",
+    );
+    ck.check(
+        w.state_hash() == save.hash(),
+        "load restores the exact mid-window state hash",
+    );
+    let mut chain_b: Vec<String> = Vec::new();
+    for _ in 0..50 {
+        w.step(&Input::default()).expect("step runs");
+        chain_b.push(w.last_hash().to_string());
+    }
+    ck.check(
+        chain_a == chain_b,
+        "save → load inside the window reproduces the uninterrupted hash chain",
+    );
+    ck
+}
+
 fn headless_gate() -> i32 {
     let fx = build_fixture();
     println!("run 1:");
@@ -926,6 +1191,9 @@ fn headless_gate() -> i32 {
     }
     println!("chain head: {}", chain1.last().cloned().unwrap_or_default());
     println!("ticks: {}", chain1.len());
+    println!("hitstop gate:");
+    let ck3 = run_time_control_gate(&fx);
+    failures += ck3.failures.len();
     if failures == 0 {
         println!("SLICE GATE: PASS");
         0
