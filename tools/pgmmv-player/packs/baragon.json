@@ -1,0 +1,767 @@
+{
+ "_provenance": "Census-reconstructed PGMMV project for the G-T4 fleet player proof (2026-12-27). NOT the worked title's extracted project.json, which does not survive. Structure, fighter object ids (Carol 1, Boragon 60), HP 256 tuning and the attackChange damage classes (5 lights / 10 heavies / 15-30 projectile class / 100 supers / fatality class) are from the title's closure of record (hatch ~/workspace/pixel-art-re-20261220/baragon-doll/CLOSURE.md); the choreography verbs are from the rebuild record (light auto-combo, heavy +1 SP, guard with guard-cancel, burst, super, teleport, fatality -> KO).",
+ "sceneList": [
+  {
+   "name": "stage",
+   "partList": [
+    {
+     "name": "carol",
+     "objectId": 1
+    },
+    {
+     "name": "boragon",
+     "objectId": 60
+    }
+   ]
+  }
+ ],
+ "objectList": [
+  {
+   "id": 1,
+   "name": "Carol",
+   "actionList": [
+    {
+     "name": "neutral",
+     "objCommandList": []
+    },
+    {
+     "name": "light",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "light",
+        "range": 70
+       }
+      },
+      {
+       "attackChange": {
+        "value": 5
+       }
+      }
+     ]
+    },
+    {
+     "name": "heavy",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "heavy",
+        "range": 75
+       }
+      },
+      {
+       "attackChange": {
+        "value": 10
+       }
+      },
+      {
+       "switchVariableChange": {
+        "variableId": 5,
+        "addValue": 1
+       }
+      }
+     ]
+    },
+    {
+     "name": "guard",
+     "objCommandList": []
+    },
+    {
+     "name": "burst",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "burst",
+        "range": 90
+       }
+      },
+      {
+       "attackChange": {
+        "value": 15
+       }
+      },
+      {
+       "switchVariableChange": {
+        "variableId": 5,
+        "addValue": -50
+       }
+      }
+     ]
+    },
+    {
+     "name": "super",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "super",
+        "range": 110
+       }
+      },
+      {
+       "attackChange": {
+        "value": 100
+       }
+      }
+     ]
+    },
+    {
+     "name": "teleport",
+     "objCommandList": [
+      {
+       "objectMove": {
+        "behindOpponent": true
+       }
+      }
+     ]
+    },
+    {
+     "name": "projectile",
+     "objCommandList": [
+      {
+       "objectCreate": {
+        "objectId": 100
+       }
+      }
+     ]
+    },
+    {
+     "name": "ko",
+     "objCommandList": []
+    }
+   ],
+   "actionLinkList": [
+    {
+     "fromAction": 0,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 2,
+     "linkCondition": {
+      "inputKey": {
+       "key": "heavy"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 3,
+     "linkCondition": {
+      "inputKey": {
+       "key": "guard"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 4,
+     "linkCondition": {
+      "inputKey": {
+       "key": "burst"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 5,
+     "linkCondition": {
+      "inputKey": {
+       "key": "super"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 6,
+     "linkCondition": {
+      "inputKey": {
+       "key": "teleport"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 7,
+     "linkCondition": {
+      "inputKey": {
+       "key": "projectile"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 12
+      }
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 2,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 24
+      }
+     }
+    },
+    {
+     "fromAction": 2,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 2,
+     "linkCondition": {
+      "inputKey": {
+       "key": "heavy"
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 10
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 4,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 30
+      }
+     }
+    },
+    {
+     "fromAction": 4,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 5,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 40
+      }
+     }
+    },
+    {
+     "fromAction": 5,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 6,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 6
+      }
+     }
+    },
+    {
+     "fromAction": 6,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 7,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 20
+      }
+     }
+    },
+    {
+     "fromAction": 7,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    }
+   ]
+  },
+  {
+   "id": 60,
+   "name": "Boragon",
+   "actionList": [
+    {
+     "name": "neutral",
+     "objCommandList": []
+    },
+    {
+     "name": "light",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "light",
+        "range": 70
+       }
+      },
+      {
+       "attackChange": {
+        "value": 5
+       }
+      }
+     ]
+    },
+    {
+     "name": "heavy",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "heavy",
+        "range": 75
+       }
+      },
+      {
+       "attackChange": {
+        "value": 10
+       }
+      },
+      {
+       "switchVariableChange": {
+        "variableId": 6,
+        "addValue": 1
+       }
+      }
+     ]
+    },
+    {
+     "name": "guard",
+     "objCommandList": []
+    },
+    {
+     "name": "burst",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "burst",
+        "range": 90
+       }
+      },
+      {
+       "attackChange": {
+        "value": 15
+       }
+      },
+      {
+       "switchVariableChange": {
+        "variableId": 6,
+        "addValue": -50
+       }
+      }
+     ]
+    },
+    {
+     "name": "super",
+     "objCommandList": [
+      {
+       "attackSetting": {
+        "name": "super",
+        "range": 110
+       }
+      },
+      {
+       "attackChange": {
+        "value": 100
+       }
+      }
+     ]
+    },
+    {
+     "name": "teleport",
+     "objCommandList": [
+      {
+       "objectMove": {
+        "behindOpponent": true
+       }
+      }
+     ]
+    },
+    {
+     "name": "projectile",
+     "objCommandList": [
+      {
+       "objectCreate": {
+        "objectId": 100
+       }
+      }
+     ]
+    },
+    {
+     "name": "ko",
+     "objCommandList": []
+    }
+   ],
+   "actionLinkList": [
+    {
+     "fromAction": 0,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 2,
+     "linkCondition": {
+      "inputKey": {
+       "key": "heavy"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 3,
+     "linkCondition": {
+      "inputKey": {
+       "key": "guard"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 4,
+     "linkCondition": {
+      "inputKey": {
+       "key": "burst"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 5,
+     "linkCondition": {
+      "inputKey": {
+       "key": "super"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 6,
+     "linkCondition": {
+      "inputKey": {
+       "key": "teleport"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 7,
+     "linkCondition": {
+      "inputKey": {
+       "key": "projectile"
+      }
+     }
+    },
+    {
+     "fromAction": 0,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 12
+      }
+     }
+    },
+    {
+     "fromAction": 1,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 2,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 24
+      }
+     }
+    },
+    {
+     "fromAction": 2,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 1,
+     "linkCondition": {
+      "inputKey": {
+       "key": "light"
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 2,
+     "linkCondition": {
+      "inputKey": {
+       "key": "heavy"
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 10
+      }
+     }
+    },
+    {
+     "fromAction": 3,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 4,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 30
+      }
+     }
+    },
+    {
+     "fromAction": 4,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 5,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 40
+      }
+     }
+    },
+    {
+     "fromAction": 5,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 6,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 6
+      }
+     }
+    },
+    {
+     "fromAction": 6,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    },
+    {
+     "fromAction": 7,
+     "toAction": 0,
+     "linkCondition": {
+      "waitTime": {
+       "frames": 20
+      }
+     }
+    },
+    {
+     "fromAction": 7,
+     "toAction": 8,
+     "linkCondition": {
+      "hpZero": {}
+     }
+    }
+   ]
+  },
+  {
+   "id": 100,
+   "name": "fireball",
+   "actionList": [
+    {
+     "name": "fly",
+     "objCommandList": [
+      {
+       "attackChange": {
+        "value": 20
+       }
+      }
+     ]
+    }
+   ],
+   "actionLinkList": []
+  }
+ ],
+ "animationList": [
+  {
+   "folder": true,
+   "children": [
+    {
+     "name": "idle"
+    },
+    {
+     "name": "light"
+    },
+    {
+     "name": "heavy"
+    }
+   ]
+  }
+ ],
+ "textList": [
+  {
+   "name": "intro",
+   "en_US": "The doll fighter stirs.",
+   "ja_JP": "人形の闘士が目覚める。"
+  },
+  {
+   "name": "ko",
+   "en_US": "K.O.",
+   "ja_JP": "K.O."
+  }
+ ],
+ "variableList": [
+  {
+   "id": 1,
+   "name": "P1_HP",
+   "value": 256
+  },
+  {
+   "id": 2,
+   "name": "P1_HP_MAX",
+   "value": 256
+  },
+  {
+   "id": 3,
+   "name": "P2_HP",
+   "value": 256
+  },
+  {
+   "id": 4,
+   "name": "P2_HP_MAX",
+   "value": 256
+  },
+  {
+   "id": 5,
+   "name": "P1_SP",
+   "value": 0
+  },
+  {
+   "id": 6,
+   "name": "P2_SP",
+   "value": 0
+  },
+  {
+   "id": 7,
+   "name": "DIFFICULTY",
+   "value": 1
+  }
+ ],
+ "switchList": [
+  {
+   "id": 1,
+   "name": "ROUND_ACTIVE",
+   "value": true
+  }
+ ],
+ "playerCharacter": [
+  [
+   1
+  ],
+  [
+   60
+  ]
+ ]
+}

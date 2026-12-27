@@ -1,0 +1,55 @@
+# Baragon pack play gate (G-T4): Carol (A) vs Boragon (B) on the
+# census-reconstructed pack. HP vars: A=1 (256), B=3 (256); SP: A=5.
+# Choreography follows the rebuild record: light 5, heavy 10 (+1 SP),
+# guard chip 0, guard cancel, projectile 20, teleport, super 100,
+# burst 15, fatality by light combo.
+step 170 right -
+assert-x A 540
+step 1 light -
+step 1 light -
+step 1 light -
+assert-hp B 241
+step 12 - -
+step 1 heavy -
+assert-hp B 231
+assert-var 5 1
+step 24 - -
+step 1 - light
+assert-hp A 251
+step 1 guard light
+assert-hp A 251
+step 12 guard -
+step 12 - -
+step 1 light -
+assert-hp B 226
+step 12 - -
+step 1 projectile -
+step 10 - -
+assert-hp B 206
+step 10 - -
+step 1 teleport -
+assert-x A 640
+step 6 - -
+save baragon-save.json
+step 1 super -
+assert-hp B 106
+step 40 - -
+step 1 burst -
+assert-hp B 91
+step 30 - -
+load baragon-save.json
+assert-hp B 206
+assert-hp A 251
+assert-var 5 1
+assert-x A 640
+step 1 super -
+assert-hp B 106
+step 40 - -
+step 1 super -
+assert-hp B 6
+step 40 - -
+step 1 light -
+assert-hp B 1
+step 1 light -
+assert-var 3 -4
+state
