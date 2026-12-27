@@ -528,6 +528,31 @@ reason in lumen's `tests/battery.rs`; accepting it or
 commissioning the groove-fold follow-on is the
 Owner's ruling (grill item 4c).
 
+**Groove-fold follow-on — torogao half closed
+(2026-12-27).** The Owner ruled COMMISSION on the
+charge above (2026-12-27 03:46 PT); the lumen cure
+landed as lumen `08cc99b` and is recorded in lumen's
+ledger. The follow-on's torogao half — the
+planted-control check on this tree's own projection
+cleanup, which the groove-fold lane did not run —
+ran the same day under the Owner's plain-words
+confirmation to process the seat: replay-attribution
+on the full-body battery subject at both cleanup
+sites (`project_target` and the end of
+`relax_target`), each site's collapse log replayed
+against the rigged pre-cleanup document, survivors
+reproduced bit-identically at both sites. The
+coincidence signature exists in raw form at site 1
+(weights-identical dominant-set drops in the knee
+and hip sets), but the measured movement is at most
++0.0008 at any leg-target (site 2: +0.0003) —
+against lumen's +0.129 charge and this leg's
+margins (1.000 floor, spine 1.379), the class does
+not manifest here. No cure was built; this tree's
+code is untouched by the follow-on. Account: the
+battery record's groove-fold torogao section
+(hatch `~/workspace/engine-programme-phase3-20261225/fullbody-a10-battery-20261226.md`).
+
 ### Named spec question for the Owner — census naming
 
 Still unresolved, and recorded here by name so the
