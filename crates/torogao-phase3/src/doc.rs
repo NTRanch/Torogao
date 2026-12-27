@@ -138,6 +138,18 @@ pub struct MeshDoc {
     /// op-log and hash is unchanged (the `seams` rule).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub donors: Vec<u32>,
+    /// Per-region packing (Owner ruling 2026-12-26, gate
+    /// (c)): atlas index per vertex, written by
+    /// `pack_regions` — each region's charts homed to
+    /// that region's own atlas. Documents the
+    /// single-atlas pack produced carry no `uv_atlas`
+    /// key; the field defaults to empty and serialises
+    /// only when non-empty, so every pre-existing
+    /// payload, op-log and hash is unchanged (the
+    /// `seams` discipline above). Readers treat a
+    /// missing entry as atlas 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uv_atlas: Vec<u32>,
 }
 
 impl MeshDoc {
@@ -698,6 +710,7 @@ impl MeshDoc {
             positions,
             faces,
             uv,
+            uv_atlas: Vec::new(),
             mask,
             weights,
             seams,

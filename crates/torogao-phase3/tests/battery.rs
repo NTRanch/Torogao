@@ -924,6 +924,7 @@ mod fb {
             positions: b.positions,
             faces: b.faces,
             uv: vec![[0.0, 0.0]; n],
+            uv_atlas: Vec::new(),
             mask: vec![0.0; n],
             weights: b.weights,
             seams: Vec::new(),

@@ -41,6 +41,7 @@ fn cube_doc() -> MeshDoc {
         name: "cube".to_string(),
         level: 0,
         uv: vec![[0.25, 0.75]; n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n)
             .map(|_| {

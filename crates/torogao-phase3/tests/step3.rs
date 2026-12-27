@@ -19,6 +19,7 @@ fn doc(name: &str, positions: Vec<[f32; 3]>, faces: Vec<Vec<u32>>) -> MeshDoc {
         name: name.to_string(),
         level: 0,
         uv: vec![[0.0, 0.0]; n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n)
             .map(|_| {

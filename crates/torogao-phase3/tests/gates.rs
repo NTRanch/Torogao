@@ -37,6 +37,7 @@ fn cube_doc() -> MeshDoc {
         name: "cube".to_string(),
         level: 0,
         uv: vec![[0.0, 0.0]; n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n)
             .map(|_| {
@@ -249,6 +250,7 @@ fn symmetry_mirrorx_is_exact_on_a_symmetric_mesh() {
         positions,
         faces: vec![vec![0, 1, 4, 3], vec![1, 2, 5, 4]],
         uv: vec![[0.0, 0.0]; n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n).map(|_| Vec::new()).collect(),
         seams: Vec::new(),

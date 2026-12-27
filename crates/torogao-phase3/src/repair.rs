@@ -176,6 +176,11 @@ fn merge_core(
         mask.push(doc.mask[s]);
         weights.push(doc.weights[s].clone());
     }
+    let uv_atlas: Vec<u32> = if doc.uv_atlas.len() == doc.positions.len() {
+        survivors.iter().map(|&s| doc.uv_atlas[s as usize]).collect()
+    } else {
+        Vec::new()
+    };
     let mut faces: Vec<Vec<u32>> = Vec::with_capacity(doc.faces.len());
     let mut dropped_faces = 0usize;
     let mut duplicate_faces = 0usize;
@@ -234,6 +239,7 @@ fn merge_core(
         positions,
         faces,
         uv,
+        uv_atlas,
         mask,
         weights,
         seams,

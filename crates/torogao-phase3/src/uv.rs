@@ -75,6 +75,20 @@ fn default_pack_margin() -> f32 {
     0.01
 }
 
+/// `mesh.uv.pack_regions` payload (Owner ruling
+/// 2026-12-26, gate (c)): the pack settings plus one
+/// region id per face. Face count and identity are
+/// invariant under seam splits, so the assignment
+/// stays valid across a feedback run.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PackRegions {
+    #[serde(default = "default_pack_margin")]
+    pub margin: f32,
+    #[serde(default = "default_pack_resolution")]
+    pub resolution: u32,
+    pub face_regions: Vec<usize>,
+}
+
 fn default_pack_resolution() -> u32 {
     2048
 }
@@ -891,6 +905,7 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
         positions: Vec::new(),
         faces: Vec::new(),
         uv: Vec::new(),
+        uv_atlas: Vec::new(),
         mask: Vec::new(),
         weights: Vec::new(),
         seams: Vec::new(),
@@ -959,54 +974,20 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
 // ----------------------------------------------------------------
 // Pack.
 
-/// `mesh.uv.pack` (SPEC §6): pack the charts (vertex
-/// components) into the unit square. Each chart is
-/// rotated onto its principal axis (2D PCA of its UV
-/// points; a 180° flip keeps the chart's lowest vertex
-/// on the centroid's left, deterministically), all
-/// charts share ONE common scale (so relative texel
-/// density is preserved by construction), and charts
-/// are placed by maximal rectangles (descending
-/// area, best-area fit, optional 90-degree swap)
-/// inside the margin-inset square. The
-/// strip width is chosen from a fixed candidate list
-/// (multiples of the widest chart) by best fill — the
-/// candidate whose skyline layout gives the largest
-/// common scale wins, ties to the earliest candidate.
-/// (A single strip at the inset width column-stacks
-/// every chart wider than the strip and wastes the
-/// atlas: measured occupancy 0.284 on the head gate
-/// before the candidate search, Step 3 account.)
-pub fn pack(doc: &MeshDoc, payload: &Pack) -> Result<MeshDoc, MeshRefusal> {
-    if !payload.margin.is_finite() || !(0.0..0.5).contains(&payload.margin) {
-        return Err(MeshRefusal::new(
-            "InvalidMargin",
-            format!("pack margin {} is outside [0, 0.5)", payload.margin),
-        ));
-    }
-    if !(128..=16384).contains(&payload.resolution) {
-        return Err(MeshRefusal::new(
-            "InvalidResolution",
-            format!(
-                "pack resolution {} is outside 128..=16384",
-                payload.resolution
-            ),
-        ));
-    }
-    let margin = payload.margin as f64;
-    let width = 1.0 - 2.0 * margin;
-    let charts = vertex_charts(doc);
-    // Per chart: rotated points per vertex and bbox.
-    struct ChartLayout {
-        verts: Vec<u32>,
-        rotated: Vec<[f64; 2]>,
-        min: [f64; 2],
-        size: [f64; 2],
-        place: [f64; 2],
-        swap: bool,
-    }
+/// Per-chart rotated layouts for the charts in
+/// `charts` (face-index lists, in the caller's order).
+struct ChartLayout {
+    verts: Vec<u32>,
+    rotated: Vec<[f64; 2]>,
+    min: [f64; 2],
+    size: [f64; 2],
+    place: [f64; 2],
+    swap: bool,
+}
+
+fn chart_layouts(doc: &MeshDoc, charts: &[Vec<u32>]) -> Vec<ChartLayout> {
     let mut layouts: Vec<ChartLayout> = Vec::new();
-    for chart in &charts {
+    for chart in charts {
         let mut verts: Vec<u32> = Vec::new();
         for &fi in chart {
             for &v in &doc.faces[fi as usize] {
@@ -1073,102 +1054,109 @@ pub fn pack(doc: &MeshDoc, payload: &Pack) -> Result<MeshDoc, MeshRefusal> {
             swap: false,
         });
     }
-    // Maximal-rectangles placement in a strip of the
-    // given width at scale 1: charts in
-    // descending-area order (chart index breaks
-    // ties), each at the best-area-fit free rectangle
-    // (the smallest free rectangle that fits; ties to
-    // the earliest free rectangle; the plain
-    // orientation is tried before the 90-degree
-    // swap), free rectangles split right/top and
-    // pruned when contained. Returns each chart's
-    // placement and swap flag in chart order, and the
-    // strip's total height. A chart that fits no free
-    // rectangle stacks above the current height (the
-    // strip is taller than any real layout by
-    // construction, so this is a guard, not a path).
-    fn maxrects_place(
-        sizes: &[[f64; 2]],
-        strip: f64,
-    ) -> (Vec<([f64; 2], bool)>, f64) {
-        let height_bound: f64 = sizes.iter().map(|s| s[1]).sum::<f64>() + strip;
-        let mut free: Vec<[f64; 4]> = vec![[0.0, 0.0, strip, height_bound]];
-        let mut order: Vec<usize> = (0..sizes.len()).collect();
-        order.sort_by(|&a, &b| {
-            (sizes[b][0] * sizes[b][1])
-                .partial_cmp(&(sizes[a][0] * sizes[a][1]))
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then(a.cmp(&b))
-        });
-        let mut placed: Vec<([f64; 2], bool)> =
-            vec![([0.0, 0.0], false); sizes.len()];
-        let mut total_height = 0.0f64;
-        for &ci in &order {
-            let (w, h) = (sizes[ci][0], sizes[ci][1]);
-            // (free area, free index, swap)
-            let mut best: Option<(f64, usize, bool)> = None;
-            for (fi, f) in free.iter().enumerate() {
-                let area = f[2] * f[3];
-                if w <= f[2] && h <= f[3] {
-                    let cand = (area, fi, false);
-                    if best.map(|b| cand < b).unwrap_or(true) {
-                        best = Some(cand);
-                    }
-                }
-                if h <= f[2] && w <= f[3] {
-                    let cand = (area, fi, true);
-                    if best.map(|b| cand < b).unwrap_or(true) {
-                        best = Some(cand);
-                    }
+    layouts
+}
+
+/// Maximal-rectangles placement in a strip of the
+/// given width at scale 1: charts in
+/// descending-area order (chart index breaks
+/// ties), each at the best-area-fit free rectangle
+/// (the smallest free rectangle that fits; ties to
+/// the earliest free rectangle; the plain
+/// orientation is tried before the 90-degree
+/// swap), free rectangles split right/top and
+/// pruned when contained. Returns each chart's
+/// placement and swap flag in chart order, and the
+/// strip's total height. A chart that fits no free
+/// rectangle stacks above the current height (the
+/// strip is taller than any real layout by
+/// construction, so this is a guard, not a path).
+fn maxrects_place(
+    sizes: &[[f64; 2]],
+    strip: f64,
+) -> (Vec<([f64; 2], bool)>, f64) {
+    let height_bound: f64 = sizes.iter().map(|s| s[1]).sum::<f64>() + strip;
+    let mut free: Vec<[f64; 4]> = vec![[0.0, 0.0, strip, height_bound]];
+    let mut order: Vec<usize> = (0..sizes.len()).collect();
+    order.sort_by(|&a, &b| {
+        (sizes[b][0] * sizes[b][1])
+            .partial_cmp(&(sizes[a][0] * sizes[a][1]))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let mut placed: Vec<([f64; 2], bool)> =
+        vec![([0.0, 0.0], false); sizes.len()];
+    let mut total_height = 0.0f64;
+    for &ci in &order {
+        let (w, h) = (sizes[ci][0], sizes[ci][1]);
+        // (free area, free index, swap)
+        let mut best: Option<(f64, usize, bool)> = None;
+        for (fi, f) in free.iter().enumerate() {
+            let area = f[2] * f[3];
+            if w <= f[2] && h <= f[3] {
+                let cand = (area, fi, false);
+                if best.map(|b| cand < b).unwrap_or(true) {
+                    best = Some(cand);
                 }
             }
-            let (px, py, swap) = match best {
-                Some((_, fi, swap)) => {
-                    let f = free.remove(fi);
-                    let (pw, ph) = if swap { (h, w) } else { (w, h) };
-                    let right = [f[0] + pw, f[1], f[2] - pw, ph];
-                    let top = [f[0], f[1] + ph, f[2], f[3] - ph];
-                    for r in [right, top] {
-                        if r[2] > 0.0 && r[3] > 0.0 {
-                            free.push(r);
-                        }
-                    }
-                    // Prune free rectangles contained
-                    // in another (identical rectangles
-                    // keep the earliest).
-                    let mut keep: Vec<[f64; 4]> = Vec::with_capacity(free.len());
-                    for (i, a) in free.iter().enumerate() {
-                        let contained = free.iter().enumerate().any(|(j, b)| {
-                            i != j
-                                && a[0] >= b[0]
-                                && a[1] >= b[1]
-                                && a[0] + a[2] <= b[0] + b[2]
-                                && a[1] + a[3] <= b[1] + b[3]
-                                && (a != b || j < i)
-                        });
-                        if !contained {
-                            keep.push(*a);
-                        }
-                    }
-                    free = keep;
-                    (f[0], f[1], swap)
+            if h <= f[2] && w <= f[3] {
+                let cand = (area, fi, true);
+                if best.map(|b| cand < b).unwrap_or(true) {
+                    best = Some(cand);
                 }
-                None => (0.0, total_height, false),
-            };
-            let ph = if swap { w } else { h };
-            total_height = total_height.max(py + ph);
-            placed[ci] = ([px, py], swap);
+            }
         }
-        (placed, total_height)
+        let (px, py, swap) = match best {
+            Some((_, fi, swap)) => {
+                let f = free.remove(fi);
+                let (pw, ph) = if swap { (h, w) } else { (w, h) };
+                let right = [f[0] + pw, f[1], f[2] - pw, ph];
+                let top = [f[0], f[1] + ph, f[2], f[3] - ph];
+                for r in [right, top] {
+                    if r[2] > 0.0 && r[3] > 0.0 {
+                        free.push(r);
+                    }
+                }
+                // Prune free rectangles contained
+                // in another (identical rectangles
+                // keep the earliest).
+                let mut keep: Vec<[f64; 4]> = Vec::with_capacity(free.len());
+                for (i, a) in free.iter().enumerate() {
+                    let contained = free.iter().enumerate().any(|(j, b)| {
+                        i != j
+                            && a[0] >= b[0]
+                            && a[1] >= b[1]
+                            && a[0] + a[2] <= b[0] + b[2]
+                            && a[1] + a[3] <= b[1] + b[3]
+                            && (a != b || j < i)
+                    });
+                    if !contained {
+                        keep.push(*a);
+                    }
+                }
+                free = keep;
+                (f[0], f[1], swap)
+            }
+            None => (0.0, total_height, false),
+        };
+        let ph = if swap { w } else { h };
+        total_height = total_height.max(py + ph);
+        placed[ci] = ([px, py], swap);
     }
-    // Candidate strip widths (multiples of the widest
-    // chart, fixed list): the winner maximises the
-    // common scale — equivalently, minimises
-    // max(strip width, total height). Ties keep the
-    // earliest candidate. (The earlier skyline packer
-    // tiled the head's 48 charts at 0.68 efficiency;
-    // maximal-rectangles with the swap option is the
-    // stronger deterministic packer. Step 3 account.)
+    (placed, total_height)
+}
+
+/// Place one atlas's layouts: candidate strip widths
+/// (multiples of the widest chart, fixed list); the
+/// winner maximises the common scale — equivalently,
+/// minimises max(strip width, total height). Ties
+/// keep the earliest candidate. (The earlier skyline
+/// packer tiled the head's 48 charts at 0.68
+/// efficiency; maximal-rectangles with the swap
+/// option is the stronger deterministic packer.
+/// Step 3 account.) Sets each layout's place/swap
+/// and returns the common scale (capped at 1).
+fn place_layouts(layouts: &mut [ChartLayout], width: f64) -> f64 {
     let sizes: Vec<[f64; 2]> = layouts.iter().map(|l| l.size).collect();
     let max_chart_width = sizes.iter().map(|s| s[0]).fold(0.0f64, f64::max);
     let mut best: Option<(f64, Vec<([f64; 2], bool)>)> = None; // (scale, placements)
@@ -1193,8 +1181,15 @@ pub fn pack(doc: &MeshDoc, payload: &Pack) -> Result<MeshDoc, MeshRefusal> {
         layout.place = *place;
         layout.swap = *swap;
     }
-    let mut out = doc.clone();
-    for layout in &layouts {
+    scale
+}
+
+/// Write one atlas's layouts into `out` at the
+/// common scale; when `stamp` is given, every placed
+/// vertex also takes that atlas index (out.uv_atlas
+/// must already be sized by the caller).
+fn write_layouts(out: &mut MeshDoc, layouts: &[ChartLayout], margin: f64, scale: f64, stamp: Option<u32>) {
+    for layout in layouts {
         // A swapped chart is written through a true
         // 90-degree rotation, (x, y) -> (-y, x) — a
         // coordinate EXCHANGE would be a reflection
@@ -1214,11 +1209,127 @@ pub fn pack(doc: &MeshDoc, payload: &Pack) -> Result<MeshDoc, MeshRefusal> {
                 (margin + scale * (layout.place[0] + (eff[0] - eff_min[0]))) as f32,
                 (margin + scale * (layout.place[1] + (eff[1] - eff_min[1]))) as f32,
             ];
+            if let Some(a) = stamp {
+                if (v as usize) < out.uv_atlas.len() {
+                    out.uv_atlas[v as usize] = a;
+                }
+            }
         }
     }
+}
+
+fn validate_pack(margin: f32, resolution: u32) -> Result<(), MeshRefusal> {
+    if !margin.is_finite() || !(0.0..0.5).contains(&margin) {
+        return Err(MeshRefusal::new(
+            "InvalidMargin",
+            format!("pack margin {} is outside [0, 0.5)", margin),
+        ));
+    }
+    if !(128..=16384).contains(&resolution) {
+        return Err(MeshRefusal::new(
+            "InvalidResolution",
+            format!(
+                "pack resolution {} is outside 128..=16384",
+                resolution
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// `mesh.uv.pack`: charts share ONE common scale (so
+/// relative texel density is preserved by
+/// construction), and charts are placed by maximal
+/// rectangles (descending area, best-area fit,
+/// optional 90-degree swap) inside the margin-inset
+/// square. The strip width is chosen from a fixed
+/// candidate list (multiples of the widest chart) by
+/// best fill — the candidate whose layout gives the
+/// largest common scale wins, ties to the earliest
+/// candidate. (A single strip at the inset width
+/// column-stacks every chart wider than the strip and
+/// wastes the atlas: measured occupancy 0.284 on the
+/// head gate before the candidate search, Step 3
+/// account.) The output carries no atlas assignment:
+/// every chart lives in the one atlas.
+pub fn pack(doc: &MeshDoc, payload: &Pack) -> Result<MeshDoc, MeshRefusal> {
+    validate_pack(payload.margin, payload.resolution)?;
+    let margin = payload.margin as f64;
+    let width = 1.0 - 2.0 * margin;
+    let charts = vertex_charts(doc);
+    let mut layouts = chart_layouts(doc, &charts);
+    let scale = place_layouts(&mut layouts, width);
+    let mut out = doc.clone();
+    out.uv_atlas.clear();
+    write_layouts(&mut out, &layouts, margin, scale, None);
     Ok(out)
 }
 
+/// A chart's region under per-region packing: the
+/// majority face region among its faces, ties to the
+/// lowest region id — total and deterministic.
+pub fn chart_region_of(chart: &[u32], face_regions: &[usize]) -> usize {
+    let mut counts: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
+    for &fi in chart {
+        if let Some(&r) = face_regions.get(fi as usize) {
+            *counts.entry(r).or_default() += 1;
+        }
+    }
+    counts
+        .iter()
+        .max_by_key(|&(_, &n)| n)
+        .map(|(&r, _)| r)
+        .unwrap_or(0)
+}
+
+/// `mesh.uv.pack_regions` (Owner ruling 2026-12-26,
+/// gate (c)): home each region's charts to that
+/// region's own square atlas — the form the SPEC
+/// SS8(c) budgets were derived from (one 2048^2
+/// atlas per region). Charts are grouped by majority
+/// face region (region ids ascending take atlas
+/// indices 0, 1, 2, ...); each group is placed with
+/// its own common scale into its own margin-inset
+/// square, and every placed vertex is stamped with
+/// its atlas in `uv_atlas`. With a single region
+/// present this is exactly `pack` (same layouts, same
+/// placement, no atlas key written).
+pub fn pack_regions(doc: &MeshDoc, payload: &PackRegions) -> Result<MeshDoc, MeshRefusal> {
+    validate_pack(payload.margin, payload.resolution)?;
+    if payload.face_regions.len() != doc.faces.len() {
+        return Err(MeshRefusal::new(
+            "InvalidFaceRegions",
+            format!(
+                "pack_regions handed {} region ids for {} faces",
+                payload.face_regions.len(),
+                doc.faces.len()
+            ),
+        ));
+    }
+    let charts = vertex_charts(doc);
+    let mut groups: std::collections::BTreeMap<usize, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (ci, ch) in charts.iter().enumerate() {
+        groups
+            .entry(chart_region_of(ch, &payload.face_regions))
+            .or_default()
+            .push(ci);
+    }
+    if groups.len() <= 1 {
+        return pack(doc, &Pack { margin: payload.margin, resolution: payload.resolution });
+    }
+    let margin = payload.margin as f64;
+    let width = 1.0 - 2.0 * margin;
+    let mut out = doc.clone();
+    out.uv_atlas = vec![0; doc.positions.len()];
+    for (atlas, cis) in groups.values().enumerate() {
+        let sub: Vec<Vec<u32>> = cis.iter().map(|&ci| charts[ci].clone()).collect();
+        let mut layouts = chart_layouts(doc, &sub);
+        let scale = place_layouts(&mut layouts, width);
+        write_layouts(&mut out, &layouts, margin, scale, Some(atlas as u32));
+    }
+    Ok(out)
+}
 // ----------------------------------------------------------------
 // Repair.
 
@@ -1258,10 +1369,25 @@ pub fn defect_census(
             (min, max)
         })
         .collect();
+    // Face atlases (per-region packing): faces in
+    // different atlases share the unit square
+    // legitimately and are never an overlap pair.
+    let face_atlas: Vec<u32> = doc
+        .faces
+        .iter()
+        .map(|f| {
+            f.first()
+                .map(|&v| doc.uv_atlas.get(v as usize).copied().unwrap_or(0))
+                .unwrap_or(0)
+        })
+        .collect();
     let mut overlaps: Vec<(u32, u32)> = Vec::new();
     for i in 0..doc.faces.len() {
         for j in (i + 1)..doc.faces.len() {
             if excused(i as u32, j as u32) {
+                continue;
+            }
+            if face_atlas[i] != face_atlas[j] {
                 continue;
             }
             let (amin, amax) = bboxes[i];
@@ -1342,6 +1468,10 @@ pub fn repair(doc: &MeshDoc, payload: &UvRepair) -> Result<(MeshDoc, RepairRepor
             for (k, &v) in face.iter().enumerate() {
                 let src_uv = out.uv[face[len - 1 - k] as usize];
                 let dup = out.positions.len() as u32;
+                if out.uv_atlas.len() == out.positions.len() {
+                    let a = out.uv_atlas[v as usize];
+                    out.uv_atlas.push(a);
+                }
                 out.positions.push(out.positions[v as usize]);
                 out.uv.push(src_uv);
                 out.mask.push(out.mask[v as usize]);
@@ -1368,6 +1498,10 @@ pub fn repair(doc: &MeshDoc, payload: &UvRepair) -> Result<(MeshDoc, RepairRepor
             let mut dup_face: Vec<u32> = Vec::with_capacity(gface.len());
             for &v in &gface {
                 let dup = out.positions.len() as u32;
+                if out.uv_atlas.len() == out.positions.len() {
+                    let a = out.uv_atlas[v as usize];
+                    out.uv_atlas.push(a);
+                }
                 out.positions.push(out.positions[v as usize]);
                 out.uv.push(out.uv[v as usize]);
                 out.mask.push(out.mask[v as usize]);
@@ -1766,6 +1900,111 @@ fn chart_split_seams(doc: &MeshDoc, chart_faces: &[u32], bad_faces: &[u32]) -> V
 /// their bars, occupancy, flipped faces, overlapping
 /// pairs) — the bench's reading convention, used as
 /// the loop's stopping signal.
+/// packed_gate_legs in the per-region form: pack
+/// per region, repair and census the same way, and
+/// restate occupancy per region atlas (the returned
+/// occupancy is the per-region mean — the loop's
+/// ranking figure in this form).
+fn packed_gate_legs_regions(
+    doc: &MeshDoc,
+    face_regions: &[usize],
+) -> (bool, f32, usize, usize, Vec<(usize, f32)>) {
+    let packed = match pack_regions(
+        doc,
+        &PackRegions { margin: 0.01, resolution: 2048, face_regions: face_regions.to_vec() },
+    ) {
+        Ok(p) => p,
+        Err(_) => return (false, 0.0, usize::MAX, usize::MAX, Vec::new()),
+    };
+    let (fl0, ov0, oor0) = defect_census(&packed, &[]);
+    let mut fixes: Vec<String> = Vec::new();
+    if !fl0.is_empty() {
+        fixes.push("flipped".to_string());
+    }
+    if !ov0.is_empty() {
+        fixes.push("overlaps".to_string());
+    }
+    if !oor0.is_empty() {
+        fixes.push("out_of_range".to_string());
+    }
+    let packed = if fixes.is_empty() {
+        packed
+    } else {
+        match repair(&packed, &UvRepair { fixes, overlap_groups: Vec::new() }) {
+            Ok((d, _)) => d,
+            Err(_) => return (false, 0.0, usize::MAX, usize::MAX, Vec::new()),
+        }
+    };
+    let (flipped, overlaps, _oor) = defect_census(&packed, &[]);
+    let mut distortions: Vec<f32> = Vec::new();
+    let mut region_uv: std::collections::BTreeMap<usize, f32> =
+        std::collections::BTreeMap::new();
+    // Region ids in atlas order (atlas = rank of the
+    // region id among the chart-majority regions).
+    let charts0 = vertex_charts(doc);
+    let mut region_ids: Vec<usize> = charts0
+        .iter()
+        .map(|ch| chart_region_of(ch, face_regions))
+        .collect();
+    region_ids.sort_unstable();
+    region_ids.dedup();
+    for chart in &vertex_charts(&packed) {
+        let (mut surf, mut uv_area) = (0.0f32, 0.0f32);
+        let mut per_face: Vec<(f32, f32)> = Vec::with_capacity(chart.len());
+        for &fi in chart {
+            let face = &packed.faces[fi as usize];
+            let fs = crate::doc::face_area(&packed, face);
+            let fu = face_uv_signed_area(&packed, face).abs();
+            surf += fs;
+            uv_area += fu;
+            per_face.push((fs, fu));
+        }
+        let atlas = chart
+            .first()
+            .and_then(|&fi| packed.faces[fi as usize].first())
+            .map(|&v| packed.uv_atlas.get(v as usize).copied().unwrap_or(0))
+            .unwrap_or(0);
+        let region = region_ids.get(atlas as usize).copied().unwrap_or(atlas as usize);
+        *region_uv.entry(region).or_default() += uv_area;
+        let chart_ratio = if surf > 0.0 { uv_area / surf } else { 0.0 };
+        if chart_ratio > 0.0 {
+            for (fs, fu) in &per_face {
+                if *fs > 0.0 {
+                    let ratio = (fu / fs) / chart_ratio;
+                    if ratio > 0.0 {
+                        distortions.push(ratio.log2().abs());
+                    }
+                }
+            }
+        }
+    }
+    distortions.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mean = if distortions.is_empty() {
+        0.0
+    } else {
+        distortions.iter().sum::<f32>() / distortions.len() as f32
+    };
+    let p95 = if distortions.is_empty() {
+        0.0
+    } else {
+        let idx = ((0.95 * distortions.len() as f32).ceil() as usize)
+            .saturating_sub(1)
+            .min(distortions.len() - 1);
+        distortions[idx]
+    };
+    let pass = flipped.is_empty() && overlaps.is_empty()
+        && mean <= CHART_DISTORTION_MEAN_BAR && p95 <= CHART_DISTORTION_P95_BAR;
+    let occupancy_by_region: Vec<(usize, f32)> =
+        region_uv.iter().map(|(&r, &a)| (r, a)).collect();
+    let occupancy = if occupancy_by_region.is_empty() {
+        0.0
+    } else {
+        occupancy_by_region.iter().map(|&(_, a)| a).sum::<f32>()
+            / occupancy_by_region.len() as f32
+    };
+    (pass, occupancy, flipped.len(), overlaps.len(), occupancy_by_region)
+}
+
 fn packed_gate_legs(doc: &MeshDoc) -> (bool, f32, usize, usize) {
     let packed = match pack(doc, &Pack { margin: 0.01, resolution: 2048 }) {
         Ok(p) => p,
@@ -1862,8 +2101,16 @@ pub struct SeamFeedbackReport {
     /// all four defect legs inside their bars.
     pub legs_pass: bool,
     /// The final round's packed occupancy (post-pack,
-    /// pre-repair reading).
+    /// pre-repair reading). In the per-region form
+    /// (unwrap_seam_feedback_regions) this is the mean
+    /// of `occupancy_by_region`; in the single-atlas
+    /// form the plain packed sum.
     pub occupancy: f32,
+    /// Per-region packed occupancy of the final round
+    /// (region id, occupied fraction of that region's
+    /// own atlas), region-id order. A single region-0
+    /// entry in the single-atlas form.
+    pub occupancy_by_region: Vec<(usize, f32)>,
     /// The round whose document the loop returned
     /// (1-based unwrap count). Equals rounds unless the
     /// bound ran out with the legs still failing, in
@@ -1919,6 +2166,36 @@ pub fn unwrap_seam_feedback(
     payload: &Unwrap,
     max_rounds: usize,
 ) -> Result<(MeshDoc, SeamFeedbackReport), MeshRefusal> {
+    unwrap_seam_feedback_impl(doc, payload, max_rounds, None)
+}
+
+/// unwrap_seam_feedback with per-region packing
+/// (Owner ruling 2026-12-26): when `face_regions` is
+/// given (one region id per face — face count and
+/// identity are invariant under seam splits, so the
+/// assignment stays valid across rounds), each
+/// round's packed legs are read on a per-region pack
+/// (charts homed to their majority region's own
+/// atlas, splits re-pack per region) and the
+/// occupancy the loop ranks fold-free rounds by is
+/// the mean of the per-region occupancies, stated on
+/// the report beside the per-region figures. Without
+/// it, the loop is exactly the single-atlas form.
+pub fn unwrap_seam_feedback_regions(
+    doc: &MeshDoc,
+    payload: &Unwrap,
+    max_rounds: usize,
+    face_regions: &[usize],
+) -> Result<(MeshDoc, SeamFeedbackReport), MeshRefusal> {
+    unwrap_seam_feedback_impl(doc, payload, max_rounds, Some(face_regions))
+}
+
+fn unwrap_seam_feedback_impl(
+    doc: &MeshDoc,
+    payload: &Unwrap,
+    max_rounds: usize,
+    face_regions: Option<&[usize]>,
+) -> Result<(MeshDoc, SeamFeedbackReport), MeshRefusal> {
     let mut cur = doc.clone();
     let mut splits = 0usize;
     let mut charts_before = 0usize;
@@ -1953,9 +2230,17 @@ pub fn unwrap_seam_feedback(
                 defective.push((ch, bad, p95));
             }
         }
-        let (legs_pass, occupancy, p_flips, p_overlaps) = packed_gate_legs(&out);
+        let (legs_pass, occupancy, p_flips, p_overlaps, occupancy_by_region) =
+            match face_regions {
+                Some(fr) => packed_gate_legs_regions(&out, fr),
+                None => {
+                    let (a, b, c, d) = packed_gate_legs(&out);
+                    (a, b, c, d, vec![(0, b)])
+                }
+            };
         report.legs_pass = legs_pass;
         report.occupancy = occupancy;
+        report.occupancy_by_region = occupancy_by_region;
         rounds_detail.push(SeamFeedbackRound {
             charts: report.charts_after,
             flipped: report.flipped,

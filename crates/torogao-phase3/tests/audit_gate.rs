@@ -19,6 +19,7 @@ fn doc(positions: Vec<[f32; 3]>, faces: Vec<Vec<u32>>) -> MeshDoc {
         positions,
         faces,
         uv: vec![[0.0, 0.0]; n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: vec![Vec::new(); n],
         seams: Vec::new(),

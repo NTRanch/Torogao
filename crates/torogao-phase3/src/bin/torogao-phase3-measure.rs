@@ -92,6 +92,8 @@ fn step3() {
             "flipped_faces": u.flipped_faces,
             "overlapping_pairs": u.overlapping_pairs,
             "occupancy": u.occupancy,
+            "occupancy_by_region": u.occupancy_by_region,
+            "atlases": u.atlases,
             "uv_hash": u.uv_hash,
             "repair_fixes_handed": u.repair_fixes,
             "feedback_rounds": u.feedback_rounds,

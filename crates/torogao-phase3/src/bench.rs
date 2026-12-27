@@ -61,6 +61,7 @@ pub fn sphere_doc(target: usize, name: &str) -> MeshDoc {
         positions,
         faces,
         uv,
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n)
             .map(|_| {
@@ -602,6 +603,7 @@ pub fn head_cage() -> MeshDoc {
         positions,
         faces,
         uv,
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights,
         seams: Vec::new(),
@@ -1236,6 +1238,14 @@ pub struct UvReport {
     pub flipped_faces: usize,
     pub overlapping_pairs: usize,
     pub occupancy: f32,
+    /// Occupied fraction of each atlas present on
+    /// the measured document (atlas index, fraction),
+    /// atlas order. A single atlas-0 entry for the
+    /// single-atlas pack this bench's subjects use.
+    pub occupancy_by_region: Vec<(usize, f32)>,
+    /// Distinct atlas indices present on the
+    /// measured document's faces (1 single-atlas).
+    pub atlases: usize,
     pub uv_hash: String,
     /// The defect classes the travelling task handed
     /// `uv.repair`, read from the post-pack census
@@ -1302,6 +1312,8 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
     let mut chart_face_band_faces: Vec<usize> = Vec::new();
     let mut distortions: Vec<f32> = Vec::new();
     let mut uv_total = 0.0f32;
+    let mut atlas_areas: std::collections::BTreeMap<u32, f32> =
+        std::collections::BTreeMap::new();
     for chart in &charts {
         let (mut surf, mut uv_area) = (0.0f32, 0.0f32);
         let mut band = 0usize;
@@ -1332,6 +1344,27 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
             }
         }
         uv_total += uv_area;
+        // The chart's atlas: majority atlas among its
+        // faces (a chart lives in one atlas by
+        // construction after a per-region pack; the
+        // single-atlas pack leaves every face atlas 0).
+        {
+            let mut counts: std::collections::BTreeMap<u32, usize> =
+                std::collections::BTreeMap::new();
+            for &fi in chart {
+                if let Some(&v) = doc.faces[fi as usize].first() {
+                    *counts
+                        .entry(doc.uv_atlas.get(v as usize).copied().unwrap_or(0))
+                        .or_default() += 1;
+                }
+            }
+            let at = counts
+                .iter()
+                .max_by_key(|&(_, &n)| n)
+                .map(|(&a, _)| a)
+                .unwrap_or(0);
+            *atlas_areas.entry(at).or_default() += uv_area;
+        }
         let long_axis = (max[0] - min[0]).max(max[1] - min[1]);
         let surf_mm = surf * MM_PER_UNIT * MM_PER_UNIT;
         let density = if long_axis > 0.0 && surf_mm > 0.0 {
@@ -1420,6 +1453,8 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
         flipped_faces: flipped.len(),
         overlapping_pairs: overlaps.len(),
         occupancy: uv_total,
+        occupancy_by_region: atlas_areas.iter().map(|(&a, &t)| (a as usize, t)).collect(),
+        atlases: if atlas_areas.is_empty() { 1 } else { atlas_areas.len() },
         uv_hash: doc.hash(),
         repair_fixes: Vec::new(),
         feedback_rounds: 0,
@@ -1696,6 +1731,7 @@ pub fn run_viewport_report(
         positions: quad_positions,
         faces: vec![vec![0, 1, 2, 3]],
         uv: vec![[0.0, 0.0]; quad_n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; quad_n],
         weights: (0..quad_n)
             .map(|_| {
