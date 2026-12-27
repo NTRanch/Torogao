@@ -59,6 +59,7 @@ pub mod viseme;
 pub mod walk;
 pub mod wav;
 pub mod waves;
+pub mod webbuild;
 pub mod writer;
 pub mod writerlane;
 

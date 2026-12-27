@@ -57,6 +57,10 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     if args.first().map(String::as_str) == Some("a2a") {
         return run_a2a_command(args, err);
     }
+    if args.first().map(String::as_str) == Some("web") {
+        return crate::webbuild::run_web(&args[1..], out, err);
+    }
+    // The web build family (G-T10) intercepts next.
     // The P5 subcommand family intercepts next.
     if let Some(code) = crate::specials::run_p5_cli(args, out, err) {
         return code;
