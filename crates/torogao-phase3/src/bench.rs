@@ -71,6 +71,7 @@ pub fn sphere_doc(target: usize, name: &str) -> MeshDoc {
             })
             .collect(),
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -604,6 +605,7 @@ pub fn head_cage() -> MeshDoc {
         mask: vec![0.0; n],
         weights,
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -955,6 +957,122 @@ pub struct RetopoReport {
     /// (y < -0.55), as a fraction of total Head mass.
     /// Budget: 0.0.
     pub a10_leak_fraction: f32,
+    /// A10.1 provenance form (Owner ruling 2026-12-26):
+    /// the leak decomposed by donor fidelity against
+    /// the committed output's provenance record.
+    /// `source_carried` is the share of the positional
+    /// reading the transfer copied verbatim from its
+    /// recorded donors; `transfer_introduced` is the
+    /// share no donor supplied — the part the transfer
+    /// itself created. The two sum to
+    /// `a10_leak_fraction` exactly. Budget:
+    /// transfer-introduced 0.0.
+    pub a10_leak_source_carried: f32,
+    pub a10_leak_transfer_introduced: f32,
+    /// Diagnostic split of the carried share by the
+    /// donor's own position: from donors below the
+    /// line (the investigation's class B) and from
+    /// donors above it (class A).
+    pub a10_leak_carried_donor_below: f32,
+    pub a10_leak_carried_donor_above: f32,
+}
+
+/// The A10.1 leak in provenance form: the positional
+/// reading decomposed against the output's donor
+/// record. For every output vertex below the line,
+/// its bone-`bone` weight is split at its recorded
+/// donor's own weight for that bone: the part the
+/// donor supplied (`min`) is source-carried — the
+/// transfer copied it verbatim, whatever the sculpt
+/// did to the donor's position — and the excess
+/// (`weight - donor weight`, floored at 0) is
+/// transfer-introduced, paint no donor supplied. A
+/// vertex with no recorded donor (`NO_DONOR`, or a
+/// donor outside the source) supplies 0, so all of
+/// its below-line paint is introduced: unattributed
+/// paint is never silently carried. The split is an
+/// identity — carried + introduced == positional,
+/// term by term — not an estimate. Fractions are of
+/// the output's total mass for `bone` (the positional
+/// leg's own denominator); `source_reading` is the
+/// positional formula applied to the source itself,
+/// on the source's own total, for reference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeakDecomposition {
+    pub positional: f32,
+    pub source_carried: f32,
+    pub transfer_introduced: f32,
+    pub carried_donor_below: f32,
+    pub carried_donor_above: f32,
+    pub source_reading: f32,
+}
+
+pub fn leak_decomposition(output: &MeshDoc, source: &MeshDoc, bone: u32, line: f32) -> LeakDecomposition {
+    let bone_mass = |doc: &MeshDoc, v: usize| -> f32 {
+        doc.weights[v]
+            .iter()
+            .filter(|w| w.bone == bone)
+            .map(|w| w.weight)
+            .sum()
+    };
+    let mut total = 0.0f32;
+    let mut leak = 0.0f32;
+    let mut carried = 0.0f32;
+    let mut introduced = 0.0f32;
+    let mut carried_below = 0.0f32;
+    let mut carried_above = 0.0f32;
+    for (v, p) in output.positions.iter().enumerate() {
+        let hw = bone_mass(output, v);
+        total += hw;
+        if p[1] >= line || hw == 0.0 {
+            continue;
+        }
+        leak += hw;
+        let donor = output
+            .donors
+            .get(v)
+            .copied()
+            .unwrap_or(crate::doc::NO_DONOR);
+        let donor_mass = if donor == crate::doc::NO_DONOR
+            || donor as usize >= source.positions.len()
+        {
+            0.0
+        } else {
+            bone_mass(source, donor as usize)
+        };
+        let c = hw.min(donor_mass);
+        carried += c;
+        introduced += hw - c;
+        if donor != crate::doc::NO_DONOR && (donor as usize) < source.positions.len() {
+            if source.positions[donor as usize][1] < line {
+                carried_below += c;
+            } else {
+                carried_above += c;
+            }
+        }
+    }
+    let frac = |m: f32| if total > 0.0 { m / total } else { 0.0 };
+    let mut src_total = 0.0f32;
+    let mut src_leak = 0.0f32;
+    for (v, p) in source.positions.iter().enumerate() {
+        let hw = bone_mass(source, v);
+        src_total += hw;
+        if p[1] < line {
+            src_leak += hw;
+        }
+    }
+    LeakDecomposition {
+        positional: frac(leak),
+        source_carried: frac(carried),
+        transfer_introduced: frac(introduced),
+        carried_donor_below: frac(carried_below),
+        carried_donor_above: frac(carried_above),
+        source_reading: if src_total > 0.0 {
+            src_leak / src_total
+        } else {
+            0.0
+        },
+    }
 }
 
 /// Run the gate-(b) chain on the gate-(a) stack:
@@ -1074,6 +1192,10 @@ pub fn run_retopo(stack: &mut MeshStack) -> Result<(MeshDoc, RetopoReport), Stri
     } else {
         0.0
     };
+    // A10.1 provenance form: the same reading
+    // decomposed against the committed output's
+    // donor record (bone 1, the -0.55 line).
+    let decomp = leak_decomposition(&out, &source, 1, -0.55);
     let report = RetopoReport {
         vertices: out.vertex_count(),
         faces: out.faces.len(),
@@ -1084,6 +1206,10 @@ pub fn run_retopo(stack: &mut MeshStack) -> Result<(MeshDoc, RetopoReport), Stri
         a10_bone_census_diff: census_diff,
         a10_max_angle_error_deg: max_err,
         a10_leak_fraction: leak_fraction,
+        a10_leak_source_carried: decomp.source_carried,
+        a10_leak_transfer_introduced: decomp.transfer_introduced,
+        a10_leak_carried_donor_below: decomp.carried_donor_below,
+        a10_leak_carried_donor_above: decomp.carried_donor_above,
     };
     Ok((out, report))
 }
@@ -1580,6 +1706,7 @@ pub fn run_viewport_report(
             })
             .collect(),
         seams: Vec::new(),
+        donors: Vec::new(),
     };
     let quad_bmp = viewport::render_bmp(&quad, 64).map_err(|r| r.to_string())?;
     let quad_coverage_measured = count_covered(&quad_bmp, 64);

@@ -31,6 +31,7 @@ fn doc(name: &str, positions: Vec<[f32; 3]>, faces: Vec<Vec<u32>>) -> MeshDoc {
         positions,
         faces,
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 

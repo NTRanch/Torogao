@@ -101,7 +101,7 @@ type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 use crate::brush::apply_stroke;
 use crate::doc::{
-    DirtySections, MeshDoc, MeshRefusal, SECTION_HEADER, SECTION_MASK,
+    DirtySections, MeshDoc, MeshRefusal, SECTION_DONORS, SECTION_HEADER, SECTION_MASK,
     SECTION_POSITIONS, SECTION_SEAMS, SECTION_TOPOLOGY, SECTION_UV, SECTION_WEIGHTS,
 };
 use crate::stroke::{MAX_TOUCHED, Stroke, Symmetry, Tool};
@@ -507,15 +507,16 @@ struct HistoryEntry {
 /// whole sections through `section_fragment`).
 #[derive(Debug, Clone)]
 struct MeshDigest {
-    /// Fragments in sorted-key order: faces, format,
-    /// level, mask, name, positions, seams, uv,
-    /// weights. The seams slot (Step 3) feeds its
-    /// fragment only when the seam list is non-empty
-    /// and feeds nothing otherwise — exactly the
-    /// canonical bytes' rule — so a seam-free
-    /// document's digest stream is the Step 1–2
-    /// stream byte for byte.
-    frag: [Vec<u8>; 9],
+    /// Fragments in sorted-key order: donors, faces,
+    /// format, level, mask, name, positions, seams,
+    /// uv, weights. The donors slot (A10 provenance)
+    /// and the seams slot (Step 3) feed their
+    /// fragments only when their lists are non-empty
+    /// and feed nothing otherwise — exactly the
+    /// canonical bytes' rule — so a document carrying
+    /// neither list has the Step 1–2 digest stream
+    /// byte for byte.
+    frag: [Vec<u8>; 10],
     /// Per-vertex cached fragments for the mask,
     /// positions, uv and weights sections.
     mask_parts: Vec<Vec<u8>>,
@@ -526,7 +527,7 @@ struct MeshDigest {
     /// state after feeding `{` + fragments 0..=i with
     /// their `,` separators (no trailing separator).
     /// A refresh that dirties fragment k resumes from
-    /// `prefix[k-1]` and re-feeds only fragments k..=8
+    /// `prefix[k-1]` and re-feeds only fragments k..=9
     /// plus the closing `}` — the hashed byte stream
     /// is the canonical bytes exactly, so the digest
     /// definition is unchanged; only the re-fed suffix
@@ -591,18 +592,24 @@ impl MeshDigest {
         let uv_parts: Vec<Vec<u8>> = doc.uv.iter().map(part_bytes).collect();
         let weight_parts: Vec<Vec<u8>> = doc.weights.iter().map(part_bytes).collect();
         let mut digest = MeshDigest {
-            // Fragments 3/5 (mask / positions) are fed
+            // Fragments 4/6 (mask / positions) are fed
             // from their per-vertex parts at recompose
             // time and are not materialised here.
-            // Fragments 7/8 (uv / weights) are
+            // Fragments 8/9 (uv / weights) are
             // materialised once per level build: no
             // stroke command dirties them, so feeding
             // the assembled fragment avoids 270k tiny
             // hasher updates per stroke recompose.
-            // Fragment 6 (seams) is materialised when
-            // the seam list is non-empty and left empty
-            // otherwise (the recompose skips it then).
+            // Fragments 0/7 (donors / seams) are
+            // materialised when their lists are
+            // non-empty and left empty otherwise (the
+            // recompose skips them then).
             frag: [
+                if doc.donors.is_empty() {
+                    Vec::new()
+                } else {
+                    doc.section_fragment("donors")
+                },
                 doc.section_fragment("faces"),
                 doc.section_fragment("format"),
                 doc.section_fragment("level"),
@@ -636,32 +643,44 @@ impl MeshDigest {
         // The lowest fragment index any dirtied section
         // feeds; recomposition resumes there.
         let mut from = usize::MAX;
+        if dirty & SECTION_DONORS != 0 {
+            // The donors section is a whole-list
+            // fragment (whole-document commands hand
+            // whole lists); an empty list emits no
+            // fragment at all.
+            self.frag[0] = if doc.donors.is_empty() {
+                Vec::new()
+            } else {
+                doc.section_fragment("donors")
+            };
+            from = 0;
+        }
         if dirty & SECTION_HEADER != 0 {
-            self.frag[1] = doc.section_fragment("format");
-            self.frag[2] = doc.section_fragment("level");
-            self.frag[4] = doc.section_fragment("name");
-            from = from.min(1);
+            self.frag[2] = doc.section_fragment("format");
+            self.frag[3] = doc.section_fragment("level");
+            self.frag[5] = doc.section_fragment("name");
+            from = from.min(2);
         }
         if dirty & SECTION_POSITIONS != 0 {
             for &idx in touched {
                 self.pos_parts[idx as usize] = part_bytes(&doc.positions[idx as usize]);
             }
-            from = from.min(5);
+            from = from.min(6);
         }
         if dirty & SECTION_TOPOLOGY != 0 {
-            self.frag[0] = doc.section_fragment("faces");
-            from = 0;
+            self.frag[1] = doc.section_fragment("faces");
+            from = from.min(1);
         }
         if dirty & SECTION_SEAMS != 0 {
             // The seams section is a whole-list
             // fragment (seam commands hand whole lists);
             // an empty list emits no fragment at all.
-            self.frag[6] = if doc.seams.is_empty() {
+            self.frag[7] = if doc.seams.is_empty() {
                 Vec::new()
             } else {
                 doc.section_fragment("seams")
             };
-            from = from.min(6);
+            from = from.min(7);
         }
         if dirty & SECTION_UV != 0 {
             for &idx in touched {
@@ -670,25 +689,25 @@ impl MeshDigest {
             // No stroke command dirties UV; keep the
             // materialised fragment exact for any
             // future caller (cold path, cost irrelevant).
-            self.frag[7] = assemble_section("uv", &self.uv_parts);
-            from = from.min(7);
+            self.frag[8] = assemble_section("uv", &self.uv_parts);
+            from = from.min(8);
         }
         if dirty & SECTION_MASK != 0 {
             for &idx in touched {
                 self.mask_parts[idx as usize] = part_bytes(&doc.mask[idx as usize]);
             }
-            from = from.min(3);
+            from = from.min(4);
         }
         if dirty & SECTION_WEIGHTS != 0 {
             for &idx in touched {
                 self.weight_parts[idx as usize] =
                     part_bytes(&doc.weights[idx as usize]);
             }
-            self.frag[8] = assemble_section("weights", &self.weight_parts);
-            from = from.min(8);
+            self.frag[9] = assemble_section("weights", &self.weight_parts);
+            from = from.min(9);
         }
         if from == usize::MAX {
-            from = 8;
+            from = 9;
         }
         self.recompose_from(from);
     }
@@ -696,15 +715,15 @@ impl MeshDigest {
     /// Recompose the document hash, resuming the
     /// SHA-256 stream from the cached prefix state
     /// before fragment `from` and re-feeding only
-    /// fragments `from..=8` (recording their new prefix
+    /// fragments `from..=9` (recording their new prefix
     /// states) plus the closing `}`. The hashed byte
     /// stream is the canonical bytes exactly (`{` frag
     /// `,` frag ... `}`) — the same stream
     /// `MeshDoc::hash` hashes — so the digest equals
-    /// the cold definition by construction. The seams
-    /// slot emits only when its fragment is non-empty;
-    /// its prefix state is the unchanged stream state
-    /// when it does not emit.
+    /// the cold definition by construction. The donors
+    /// and seams slots emit only when their fragments
+    /// are non-empty; a non-emitting slot's prefix
+    /// state is the unchanged stream state.
     fn recompose_from(&mut self, from: usize) {
         use sha2::Digest;
         let mut hasher = if from == 0 {
@@ -714,15 +733,19 @@ impl MeshDigest {
         } else {
             self.prefix[from - 1].clone()
         };
-        if self.prefix.len() < 9 {
-            self.prefix = vec![sha2::Sha256::new(); 9];
+        if self.prefix.len() < 10 {
+            self.prefix = vec![sha2::Sha256::new(); 10];
         }
-        // Whether any earlier slot has emitted bytes
-        // (slot 0 always emits, so resuming from a
-        // prefix state means something precedes).
-        let mut emitted = from > 0;
-        for i in from..9 {
-            let emits = i != 6 || !self.frag[6].is_empty();
+        // Whether any earlier slot has emitted bytes:
+        // slot 1 (faces) always emits, so a resume at
+        // slot 2 or later always has a predecessor; a
+        // resume at slot 1 has one exactly when the
+        // donors slot emitted; a resume at slot 0 has
+        // none (the hasher holds only the `{`).
+        let mut emitted = from >= 2 || (from == 1 && !self.frag[0].is_empty());
+        for i in from..10 {
+            let emits = (i != 0 || !self.frag[0].is_empty())
+                && (i != 7 || !self.frag[7].is_empty());
             if emits {
                 if emitted {
                     hasher.update(b",");
@@ -733,8 +756,8 @@ impl MeshDigest {
                 // section fragment, without materialising
                 // a section-sized copy per command.
                 match i {
-                    3 => feed_section(&mut hasher, "mask", &self.mask_parts),
-                    5 => feed_section(&mut hasher, "positions", &self.pos_parts),
+                    4 => feed_section(&mut hasher, "mask", &self.mask_parts),
+                    6 => feed_section(&mut hasher, "positions", &self.pos_parts),
                     _ => hasher.update(&self.frag[i]),
                 }
                 emitted = true;

@@ -53,6 +53,7 @@ fn cube_doc() -> MeshDoc {
         positions,
         faces,
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 

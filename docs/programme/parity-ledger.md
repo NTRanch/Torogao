@@ -258,6 +258,22 @@ lands, these entries stand on the pre-tail state of record:
   PROVISIONAL on the A10 leak-cure lane.** The named
   deviation stands until that lane's cure and re-run
   replace it.
+  **Cleared 2026-12-26 by the provenance lane (Owner
+  ruling, closing-grill item 2, option 3):** the
+  transfer now records per-vertex provenance
+  (`MeshDoc.donors`, a document section under the
+  seams rule), and the leg runs in provenance form —
+  transfer-introduced reads exactly 0.0 on the gate
+  (b) chain, the whole positional 0.011663 is
+  source-carried (donor-below 0.009540, donor-above
+  0.002122), and the output paint is verbatim donor
+  paint (mass census: nothing stripped). The
+  positional reading stands as recorded; the leg's
+  0.0 bar now binds the transfer-introduced part.
+  Planted controls both ways in
+  `crates/torogao-phase3/tests/provenance.rs`;
+  account in the Phase 3 record
+  `a10-leak-investigation-20261226.md`.
 - **Lumen §8(a) leg — PROVISIONAL on the §8(a)
   re-derivation lane** (Owner ruling 2026-12-26: re-derive
   the leg for real heads). The residual stands at 0.085696

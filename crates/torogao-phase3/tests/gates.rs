@@ -49,6 +49,7 @@ fn cube_doc() -> MeshDoc {
         positions,
         faces,
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -251,6 +252,7 @@ fn symmetry_mirrorx_is_exact_on_a_symmetric_mesh() {
         mask: vec![0.0; n],
         weights: (0..n).map(|_| Vec::new()).collect(),
         seams: Vec::new(),
+        donors: Vec::new(),
     };
     let mut stack = stack_with(doc);
     let mut s = stroke(Tool::Draw, [0.0, 0.5, 0.0]);

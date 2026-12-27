@@ -894,6 +894,7 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
         mask: Vec::new(),
         weights: Vec::new(),
         seams: Vec::new(),
+        donors: Vec::new(),
     };
     for chart in &charts {
         let hinge = hinge_flatten(doc, chart);
@@ -938,6 +939,12 @@ pub fn unwrap(doc: &MeshDoc, payload: &Unwrap) -> Result<MeshDoc, MeshRefusal> {
             );
             out.mask.push(doc.mask[v as usize]);
             out.weights.push(doc.weights[v as usize].clone());
+            if !doc.donors.is_empty() {
+                // The chart vertex IS source vertex v
+                // (a split copy carrying v's weights),
+                // so it keeps v's donor.
+                out.donors.push(doc.donors[v as usize]);
+            }
         }
         for &fi in chart {
             let face = &doc.faces[fi as usize];
