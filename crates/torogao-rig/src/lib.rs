@@ -85,6 +85,14 @@
 //!   are queued by profile name. Models without the section
 //!   evaluate on the identical code path as before.
 //!
+//! - Grid cloth (`cloth`, gap B9): a verlet particle grid
+//!   with structural constraints, pin sets, and world-space
+//!   sphere/capsule collider response, stepped at the softbody
+//!   fixed step with a SHA-256 state hash as the twin-run
+//!   determinism gate. This is the corpus-proven MagicaCloth
+//!   subset; self-collision, wind fields, and surface-based
+//!   push are named residuals, not built.
+//!
 //! - The IK-pose seam gate (`ik_seam`, GAP-09): constant poses
 //!   drive a vec2 IK-target parameter to its extremes and every
 //!   named seam window over an arm-chain junction is measured
@@ -127,6 +135,7 @@
 #![forbid(unsafe_code)]
 
 pub mod automesh;
+pub mod cloth;
 pub mod contract;
 pub mod error;
 pub mod eval;
