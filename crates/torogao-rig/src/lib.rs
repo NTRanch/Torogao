@@ -157,7 +157,8 @@ pub use model::{
     SpriteBinding, SwapGroup,
 };
 pub use render::{
-    Canvas, Placement, SpriteAtlases, render_frame, render_frame_with_sprites, render_onto,
+    Canvas, FalloffCurve, Light2d, LightScene, Placement, SpotCone, SpriteAtlases,
+    apply_light_scene, render_frame, render_frame_lit, render_frame_with_sprites, render_onto,
     render_onto_with_sprites,
 };
 pub use sprite::{CellRect, SpriteSelection, cell_rect, select_cell};

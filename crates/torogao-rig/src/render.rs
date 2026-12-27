@@ -639,3 +639,244 @@ fn blend_into(canvas: &mut Canvas, index: usize, src: [f32; 4], mode: BlendMode)
     }
     canvas.set_pixel_f32(index, out);
 }
+
+// ---------------------------------------------------------------------------
+// 2D light volumes (B10, corpus subset from the Yusha Light2D census:
+// 906 instances — Point 759, Global 64, Freeform 47, Parametric 36,
+// Sprite 0). Point and spot (cone) lights are scene data over the
+// rasterised frame; global lights are the scene's ambient floor.
+// Named residuals: freeform/parametric shape lights, sprite-cookie
+// lights, and shadow casting (m_ShadowIntensity / shadow volumes).
+//
+// Accumulation is multiplicative with an ambient floor: per pixel and
+// channel, factor = ambient + sum over lights of
+// colour * intensity * attenuation, then rgb *= factor, quantized
+// once through the canvas's RGBA8 store. Alpha is untouched.
+// Iteration is pixels row-major, lights in slice order — the same
+// fixed-order f32 discipline the rasterizer uses — so twin renders
+// are byte-identical. An empty light list with ambient [1,1,1] is an
+// exact no-op, so the unlit route is byte-identical to before.
+
+/// The falloff shape between a light's inner and outer radius (and,
+/// for spots, between its inner and outer angle). `Power` carries
+/// the Yusha `m_FalloffIntensity` exponent (census range 0.25–1.0,
+/// modal 0.5): attenuation = (1 - t)^exponent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FalloffCurve {
+    /// attenuation = 1 - t.
+    Linear,
+    /// Smoothstep of (1 - t).
+    Smooth,
+    /// attenuation = (1 - t)^exponent.
+    Power(f32),
+}
+
+impl FalloffCurve {
+    /// Evaluate at t in [0, 1] (0 = inner edge, 1 = outer edge).
+    fn eval(self, t: f32) -> f32 {
+        let base = (1.0 - t.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        match self {
+            FalloffCurve::Linear => base,
+            FalloffCurve::Smooth => base * base * (3.0 - 2.0 * base),
+            FalloffCurve::Power(e) => base.powf(e.max(0.0)),
+        }
+    }
+}
+
+/// One 2D light volume, in model units (the space drawables are
+/// authored in; the scene placement and render scale apply to lights
+/// exactly as they apply to vertices).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Light2d {
+    /// Centre, in model units.
+    pub position: Vec2,
+    /// Radius of full intensity, model units (Yusha
+    /// `m_PointLightInnerRadius`).
+    pub inner_radius: f32,
+    /// Radius where light reaches zero (Yusha
+    /// `m_PointLightOuterRadius`).
+    pub outer_radius: f32,
+    /// RGB tint, channels nominally in [0, 1] (Yusha `m_Color`).
+    pub color: [f32; 3],
+    /// Scalar multiplier (Yusha `m_Intensity`, census 0–7.5).
+    pub intensity: f32,
+    /// Radial (and angular) falloff shape.
+    pub falloff: FalloffCurve,
+    /// Spot cone, or `None` for an omnidirectional point light.
+    pub spot: Option<SpotCone>,
+    /// Layer mask: the light affects only pixels whose layer bits
+    /// intersect this mask. `u32::MAX` (the census's common case of
+    /// broad targeting) affects every pixel when no layer buffer is
+    /// supplied. Mirrors Yusha `m_ApplyToSortingLayers` as a bitmask
+    /// over layer indices 0–31.
+    pub layers: u32,
+}
+
+/// A spot cone: direction plus inner/outer half-angles in degrees
+/// (Yusha `m_PointLightInnerAngle` / `m_PointLightOuterAngle`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpotCone {
+    /// Facing direction in model space (normalized at use).
+    pub direction: Vec2,
+    /// Half-angle of full intensity, degrees.
+    pub inner_angle_deg: f32,
+    /// Half-angle where light reaches zero, degrees.
+    pub outer_angle_deg: f32,
+}
+
+/// A 2D light scene: an ambient floor plus light volumes in
+/// declaration order. The ambient floor is where Yusha's Global
+/// lights land (census: 64 instances, ~2 per scene, the ambient
+/// pattern) — a global light is an ambient colour × intensity, not
+/// a volume.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LightScene {
+    /// Per-channel ambient floor, multiplied into every pixel
+    /// before any light adds. [1,1,1] = unlit.
+    pub ambient: [f32; 3],
+    /// Point/spot volumes, accumulated in slice order.
+    pub lights: Vec<Light2d>,
+}
+
+impl Default for LightScene {
+    /// The unlit scene: ambient [1,1,1], no lights. Applying it is
+    /// byte-identical to not applying it.
+    fn default() -> Self {
+        LightScene {
+            ambient: [1.0, 1.0, 1.0],
+            lights: Vec::new(),
+        }
+    }
+}
+
+/// Render the evaluator's current frame, then apply a light scene.
+pub fn render_frame_lit(
+    evaluator: &Evaluator,
+    width: usize,
+    height: usize,
+    scale: f32,
+    scene: &LightScene,
+) -> Canvas {
+    let mut canvas = render_frame(evaluator, width, height, scale);
+    apply_light_scene(&mut canvas, scene, scale, Placement::identity(), None);
+    canvas
+}
+
+/// Apply a light scene to a finished canvas. `scale` and `placement`
+/// are the values the canvas was rendered with, so light positions
+/// (model units) land where the corresponding geometry landed.
+/// `layer_bits`, when supplied, is one layer-bit word per pixel
+/// (row-major, canvas order); a light then affects only pixels whose
+/// bits intersect its `layers` mask. When `None`, every light with a
+/// nonzero mask affects every pixel.
+pub fn apply_light_scene(
+    canvas: &mut Canvas,
+    scene: &LightScene,
+    scale: f32,
+    placement: Placement,
+    layer_bits: Option<&[u32]>,
+) {
+    if scene.lights.is_empty() && scene.ambient == [1.0, 1.0, 1.0] {
+        return; // unlit control: byte-identical by construction
+    }
+    if let Some(bits) = layer_bits {
+        assert_eq!(
+            bits.len(),
+            canvas.width * canvas.height,
+            "layer buffer size"
+        );
+    }
+    // Place each light once: position through the placement matrix,
+    // spot direction rotated by the placement's rotation.
+    let placed: Vec<(Vec2, Option<Vec2>)> = scene
+        .lights
+        .iter()
+        .map(|light| {
+            let pos = placement.apply(light.position);
+            let dir = light.spot.map(|spot| {
+                let (s, c) = placement.rotation.sin_cos();
+                Vec2::new(
+                    spot.direction.x * c - spot.direction.y * s,
+                    spot.direction.x * s + spot.direction.y * c,
+                )
+            });
+            (pos, dir)
+        })
+        .collect();
+    let center = Vec2::new(canvas.width as f32 * 0.5, canvas.height as f32 * 0.5);
+    for py in 0..canvas.height {
+        for px in 0..canvas.width {
+            let index = py * canvas.width + px;
+            // Pixel centre, back through scale+centre into placed
+            // model space (the inverse of Rasterizer::to_screen).
+            let model = Vec2::new(
+                (px as f32 + 0.5 - center.x) / scale,
+                (py as f32 + 0.5 - center.y) / scale,
+            );
+            let pixel_layers = layer_bits.map(|bits| bits[index]).unwrap_or(u32::MAX);
+            let mut factor = scene.ambient;
+            for (light, (pos, dir)) in scene.lights.iter().zip(placed.iter()) {
+                if light.layers == 0 || light.layers & pixel_layers == 0 {
+                    continue;
+                }
+                let atten = light_attenuation(light, *dir, model - *pos);
+                if atten == 0.0 {
+                    continue;
+                }
+                for c in 0..3 {
+                    factor[c] += light.color[c] * light.intensity * atten;
+                }
+            }
+            if factor == [1.0, 1.0, 1.0] {
+                continue;
+            }
+            let mut value = canvas.pixel_f32(index);
+            for c in 0..3 {
+                value[c] *= factor[c];
+            }
+            canvas.set_pixel_f32(index, value);
+        }
+    }
+}
+
+/// Radial (and, for spots, angular) attenuation of one light at a
+/// placed-model-space offset from its centre, in [0, 1].
+fn light_attenuation(light: &Light2d, dir: Option<Vec2>, offset: Vec2) -> f32 {
+    let dist = offset.length();
+    let outer = light.outer_radius.max(light.inner_radius).max(0.0);
+    if dist > outer || outer == 0.0 {
+        return 0.0;
+    }
+    let span = (outer - light.inner_radius.max(0.0)).max(f32::EPSILON);
+    let mut atten = light
+        .falloff
+        .eval((dist - light.inner_radius.max(0.0)) / span);
+    if let (Some(spot), Some(dir)) = (light.spot, dir) {
+        if dist == 0.0 {
+            return atten; // at the apex every direction is inside the cone
+        }
+        let dir_len = dir.length();
+        let spot_len = spot.direction.length();
+        if dir_len == 0.0 || spot_len == 0.0 {
+            return 0.0;
+        }
+        // cos of the angle between the offset and the cone axis.
+        let cos_ang = (offset.x * dir.x + offset.y * dir.y) / (dist * dir_len);
+        let inner = spot
+            .inner_angle_deg
+            .min(spot.outer_angle_deg)
+            .to_radians()
+            .cos();
+        let outer_c = spot.outer_angle_deg.to_radians().cos();
+        if cos_ang <= outer_c {
+            return 0.0;
+        }
+        let t = if (inner - outer_c).abs() <= f32::EPSILON {
+            0.0
+        } else {
+            (inner - cos_ang) / (inner - outer_c)
+        };
+        atten *= light.falloff.eval(t.clamp(0.0, 1.0));
+    }
+    atten.clamp(0.0, 1.0)
+}
