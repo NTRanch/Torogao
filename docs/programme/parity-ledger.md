@@ -258,6 +258,22 @@ lands, these entries stand on the pre-tail state of record:
   PROVISIONAL on the A10 leak-cure lane.** The named
   deviation stands until that lane's cure and re-run
   replace it.
+  **Cleared 2026-12-26 by the provenance lane (Owner
+  ruling, closing-grill item 2, option 3):** the
+  transfer now records per-vertex provenance
+  (`MeshDoc.donors`, a document section under the
+  seams rule), and the leg runs in provenance form —
+  transfer-introduced reads exactly 0.0 on the gate
+  (b) chain, the whole positional 0.011663 is
+  source-carried (donor-below 0.009540, donor-above
+  0.002122), and the output paint is verbatim donor
+  paint (mass census: nothing stripped). The
+  positional reading stands as recorded; the leg's
+  0.0 bar now binds the transfer-introduced part.
+  Planted controls both ways in
+  `crates/torogao-phase3/tests/provenance.rs`;
+  account in the Phase 3 record
+  `a10-leak-investigation-20261226.md`.
 - **Lumen §8(a) leg — PROVISIONAL on the §8(a)
   re-derivation lane** (Owner ruling 2026-12-26: re-derive
   the leg for real heads). The residual stands at 0.085696
@@ -295,3 +311,110 @@ the Owner, not settled; theodolite zero-error readings
 remain UNTESTED across the Phase 3 landings (no same-session
 planted controls), as the grill pack already states.
 
+
+### Density leg re-derived per-region — Owner ruling 2026-12-26 (addendum)
+
+The density-convention question this reconciliation flagged
+for the Owner is settled by the Owner ruling of 2026-12-26
+(Phase 3 closing grill, density item): the budgets are
+untouched; the leg is re-derived to measure what the budgets'
+own derivation specifies. **[Rule-13 strike, dated
+2026-12-26: the Step 3 row's convention sentence — "each
+chart is measured against its own 2048² region atlas" — is
+STRUCK as the gate leg. The coded figure is approximately
+2048 / (chart long axis) times the chart's area stretch: it
+prices chart size, not texel density, and it moved when only
+the pack order changed. The coded fields stay in the measure
+output for continuity of record.]**
+
+The re-derived measure (this tree's own implementation in
+`crates/torogao-phase3/src/bench.rs`, `region_density` +
+`UvReport::{face_density_region, min_density_region,
+density_ratio_region}`): d_i = 2048 × sqrt(uv_area_i /
+surf_mm_i) / sqrt(region uv area total) — a chart's texel
+density if its region's charts were re-homed to their own
+2048² atlas, relative sizes preserved; the SPEC budgets
+derive from the ZZZ Class A per-region painting convention
+(one 2048² atlas per region). This tree's subjects carry no
+material regions, so each subject forms a single region —
+named, not hidden. The measure depends only on areas, so it
+is invariant under re-placement, re-ordering, rotation and
+common rescaling of the pack; the battery carries the
+derivation hand-check and the rescaling-invariance test
+(tests/step3.rs, 30/30).
+
+Re-run on the current tree (29a1718d + this change; the
+commit was then rebased onto 58e4293e, the meshfit-only
+Charakuru G2 landing, which does not touch the phase3
+readings; every coded density and every non-density leg
+reproduces the record exactly):
+
+- UV head subject (bars: face ≥ 8, min ≥ 2, ratio ≤ 4):
+  face density coded 12.555 → region **5.035 — FAIL**;
+  min coded 12.555 → region 4.917 ✓; ratio coded 1.945 →
+  region 1.169 ✓. Occupancy 0.5275 partial stands as
+  recorded. Gate (c) head is 6 of 8 legs under the
+  re-derived leg; the face-density PASS under the struck
+  convention was a convention artefact — a whole head
+  surface on one 2048² atlas is area-bound below the face
+  budget, which is exactly why the budgets' derivation
+  paints per region.
+- ZZZ Class A proxy subject: face coded 10.577 → region
+  **4.608 — FAIL**; min coded 10.577 → region 4.530 ✓;
+  ratio coded 1.668 → region 1.202 ✓; occupancy 0.5254
+  partial stands. 6 of 8 legs.
+
+The battery's `gate_fixtures_run_clean` no longer asserts
+the struck convention's budgets; it pins the measured region
+readings (face 5.0351, min 4.9165, ratio ≤ 4) with the
+verdict of record carried here. Lumen's tree carries the
+same re-derived leg as its own implementation, with its
+matching strike and addendum (its reference's face-region
+minimum reads 7.97 against the same budget — the same
+honest shape).
+
+Broker full-workspace gate (this addendum): primo heavy
+broker, job-id `gap09-density-torogao-20261226`, 12 GiB
+floor. First attempt failed before any test ran: the gate
+script's environment lacked the CUDA paths and the cudarc
+build script refused (the estate's known trap); cured by
+adding /opt/cuda/bin, CUDA_HOME=/opt/cuda and
+CUDARC_CUDA_VERSION=13040 to the script env and resubmitting
+under the same job-id (final script 519 B, sha256
+03a43df27fba1b323e11fda673638ef433864e9dab560b4f57d02f17846a6658).
+`cargo test --release --workspace --no-fail-fast` on the
+landed (rebased) tree: **567 suites, 4,494 passed / 0
+failed / 35 ignored**, exit 0 (the pre-rebase run read
+4,487; the G2 landing's tests account for the difference).
+Clippy: no diagnostics on any added line. Sequencing
+deviation, named: the gate ran against a lane-private
+CARGO_TARGET_DIR after the shared per-repo target was shown
+to mix artefacts between concurrent lanes; the deviation
+changes no source or test content.
+
+Residual line (density re-derivation, torogao): NOT DONE,
+by name — gate (c)'s face-density legs do not pass under
+the re-derived leg on this tree's single-region subjects,
+and the per-region PACKING question (whether the pack
+itself should home each region to its own atlas, as the
+painting convention the budgets assume) remains an Owner
+question for the closing grill; this addendum re-derived
+the MEASURE only. The torogao gate-(c) re-run under the
+seam-feedback cure remains the seam lane's scope, as the
+reconciliation recorded.
+
+## Phase 3 — A10.1 articulation leg re-derived source-relative (2026-12-26)
+
+Commission: Phase 3 closing-grill item 4b / addendum ruling 8 (Owner ruling 2026-12-26). Record of record: hatch `~/workspace/engine-programme-phase3-20261225/fullbody-a10-battery-20261226.md` (articulation appendix). The original ±2° leg text carries a dated Rule-13 strike in SPEC §5 pointing at this ruling — changed openly, never silently. The absolute ±2° readings stay reported alongside the relative verdicts.
+
+**Why.** The battery's attribution control showed the absolute leg measures, in part, a property the sources never had: under LBS a segment under-rotates by roughly the share of its weight outside the joint's subtree, and torogao's source spine weights fail 3/3 on their own source measure. The re-derived leg charges a transfer only for the error it adds.
+
+**The re-derived leg.** Per joint j and target t: excess = err_out − err_src (dominant-child centroid measure, both documents). Budget: excess ≤ margin(j), **margin(j) = max(1.0°, 2 × A(j))**, where A(j) is the measure's set-composition amplitude at j: the dominant sets of both documents are split into halves ranked by polar angle about the joint axis and the centroid measure is re-read on each half; A(j) is the largest half-vs-full deviation across both documents. (Document-order halves were rejected on evidence during derivation: they read the centroid's near-axis degeneracy on ring-ordered geometry — torogao spine read 79.33° — not composition noise.) Pinned as `a10_fullbody_articulation_source_relative_leg` in `crates/torogao-phase3/tests/battery.rs`, derivation in the comment.
+
+**Measured (seat at torogao main `e6a20985`).** A(j) ≤ 0.015° at the limb joints; spine A = 0.690°, so the spine margin is 1.379° and the rest sit at the 1.0° floor. **Exactly one failure: spine at −15°, excess +2.844°** (2.06× its margin; 4.1× A — a genuine small backward-spine degradation, not set noise). The spine forward targets pass with the output better than the source (excess −2.180° / −4.488°); every limb excess is negative. The absolute ±2° readings reproduce the battery of record exactly (spine 10.292 / 12.509 / 12.669) and stay reported. Instrument note carried forward, not a leg result: the source's pure-centroid spine reading (75–160°) is degenerate — a ring-symmetric centroid sitting on the rotation axis — which is why the leg's measure is the dominant-child centroid on both documents.
+
+**Teeth.** (a) A genuine failure stands charged — the spine −15° excess above; a leg that passed everything would have failed this re-derivation's terms. (b) Planted degrading transfer (0.75 of every non-root bone's weight smeared to Hips, the one bone outside every joint subtree; a parent-smear plant is absorbed by this fixture's Foot→Leg chain, measured 0.073 → 0.406 only, and is recorded as such): every planted dominant set collapses — elbow 1089 → 0, knee 2121 → 0, spine 220 → 0 vertices. (c) Exact-copy control (the source rigged onto itself by nearest vertex = identity, asserted in the test): excess exactly 0.0° at every joint and target.
+
+**Gate.** Brokered, primo (job `a10-artic-torogao-gate-20261226`, admitted 2026-12-26, exit 0): `cargo test --release -p torogao-phase3` 82 passed / 0 failed; `cargo test --release --workspace` 4,497 passed / 0 failed, no non-ok test results. Release is this suite's gate of record (the replay/rate gate's own header: the 60 commands/s bar is a release bar; a debug run reads ~4× slow on `interactive_rate_on_34k_fixture` — 63.6–66.0 ms/command against the 16.667 ms bar — and that debug-mode reading, not a code failure, is what the lane's two earlier debug gate runs recorded; every other test in both suites passed in those runs too). Changed file rustfmt-clean; clippy clean on the changed code.
+
+**Residual line.** The re-derived leg closes the articulation question of attribution for torogao: its transfer adds no limb error anywhere, and one genuine, small spine degradation at −15° (+2.844° over a source that itself reads 9.825° there) stands charged. Curing that degradation is separate work, not this re-derivation, and no bar was moved to hide it.

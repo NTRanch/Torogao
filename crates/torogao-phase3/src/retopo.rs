@@ -17,7 +17,12 @@
 //! Weight transfer is by the stated rule: a projected
 //! vertex copies the skin weights of the source
 //! vertex closest to its projected point (ties to the
-//! lowest vertex index).
+//! lowest vertex index). Every transfer also records
+//! provenance (`MeshDoc::donors`): the source vertex
+//! each target vertex's weights were copied from, so
+//! the committed document carries the transfer's
+//! origin record and the A10.1 leak leg can judge the
+//! transfer by origin rather than by position.
 
 use crate::doc::{
     MESH_FORMAT, MeshDoc, MeshRefusal, boundary_loops, cross, edge_faces, face_area,
@@ -128,9 +133,11 @@ pub fn empty_target(name: &str) -> MeshDoc {
         positions: Vec::new(),
         faces: Vec::new(),
         uv: Vec::new(),
+        uv_atlas: Vec::new(),
         mask: Vec::new(),
         weights: Vec::new(),
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -527,14 +534,20 @@ impl Projector {
 /// vertex moves to the closest point on the source
 /// surface and copies the weights of the source
 /// vertex closest to that point. Mask and UV are the
-/// target's own and are not touched.
+/// target's own and are not touched. Provenance: the
+/// donor list is (re)built whole by this command —
+/// projection defines the weight correspondence for
+/// every target vertex, so every entry is the vertex
+/// its weights were just copied from.
 pub fn project_target(source: &MeshDoc, target: &MeshDoc) -> Result<MeshDoc, MeshRefusal> {
     let mut projector = Projector::new(source)?;
     let mut out = target.clone();
+    out.donors = vec![crate::doc::NO_DONOR; out.positions.len()];
     for i in 0..out.positions.len() {
         let (q, v) = projector.project(source, out.positions[i]);
         out.positions[i] = q;
         out.weights[i] = source.weights[v as usize].clone();
+        out.donors[i] = v;
     }
     Ok(out)
 }
@@ -612,9 +625,11 @@ pub fn quad_patch(
             positions,
             faces,
             uv,
+            uv_atlas: Vec::new(),
             mask: vec![0.0; n],
             weights: vec![Vec::new(); n],
             seams: Vec::new(),
+            donors: Vec::new(),
         };
         return project_target(source, &doc);
     }
@@ -710,9 +725,11 @@ pub fn quad_patch(
         positions,
         faces,
         uv,
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: vec![Vec::new(); n],
         seams: Vec::new(),
+        donors: Vec::new(),
     };
     project_target(source, &doc)
 }
@@ -835,6 +852,9 @@ pub fn quad_extend(
             let (q, sv) = projector.project(source, raw);
             out.positions.push(q);
             out.weights.push(source.weights[sv as usize].clone());
+            if !out.donors.is_empty() {
+                out.donors.push(sv);
+            }
             out.mask.push(out.mask[v as usize]);
             let uv_prev = out.uv[prev as usize];
             let uv_here = out.uv[v as usize];

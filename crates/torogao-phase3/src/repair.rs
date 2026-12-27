@@ -176,6 +176,11 @@ fn merge_core(
         mask.push(doc.mask[s]);
         weights.push(doc.weights[s].clone());
     }
+    let uv_atlas: Vec<u32> = if doc.uv_atlas.len() == doc.positions.len() {
+        survivors.iter().map(|&s| doc.uv_atlas[s as usize]).collect()
+    } else {
+        Vec::new()
+    };
     let mut faces: Vec<Vec<u32>> = Vec::with_capacity(doc.faces.len());
     let mut dropped_faces = 0usize;
     let mut duplicate_faces = 0usize;
@@ -218,6 +223,15 @@ fn merge_core(
     }
     seams.sort_unstable();
     seams.dedup();
+    // Provenance remaps through the merge like the
+    // seams: an output vertex IS its survivor and
+    // carries its survivor's weights, so it keeps
+    // its survivor's donor.
+    let donors: Vec<u32> = if doc.donors.is_empty() {
+        Vec::new()
+    } else {
+        survivors.iter().map(|&s| doc.donors[s as usize]).collect()
+    };
     let out = MeshDoc {
         format: doc.format.clone(),
         name: doc.name.clone(),
@@ -225,9 +239,11 @@ fn merge_core(
         positions,
         faces,
         uv,
+        uv_atlas,
         mask,
         weights,
         seams,
+        donors,
     };
     out.validate()?;
     Ok((
@@ -317,6 +333,11 @@ pub fn fill_holes(
         let parents: Vec<&Vec<crate::doc::SkinWeight>> =
             lp.iter().map(|&v| &doc.weights[v as usize]).collect();
         out.weights.push(averaged_weights(&parents));
+        if !out.donors.is_empty() {
+            // The centroid's weights are the loop's
+            // average — no single donor.
+            out.donors.push(crate::doc::NO_DONOR);
+        }
         // The loop is walked in the direction its
         // edges are traversed by their one face, so
         // the fan triangle for boundary edge
@@ -453,11 +474,19 @@ pub fn make_manifold(doc: &MeshDoc) -> Result<MeshDoc, MeshRefusal> {
                 out.uv.push(out.uv[a as usize]);
                 out.mask.push(out.mask[a as usize]);
                 out.weights.push(out.weights[a as usize].clone());
+                if !out.donors.is_empty() {
+                    let d = out.donors[a as usize];
+                    out.donors.push(d);
+                }
                 let dup_b = out.positions.len() as u32;
                 out.positions.push(out.positions[b as usize]);
                 out.uv.push(out.uv[b as usize]);
                 out.mask.push(out.mask[b as usize]);
                 out.weights.push(out.weights[b as usize].clone());
+                if !out.donors.is_empty() {
+                    let d = out.donors[b as usize];
+                    out.donors.push(d);
+                }
                 for &fi in group {
                     let face = &mut out.faces[fi as usize];
                     for idx in face.iter_mut() {
@@ -528,6 +557,10 @@ pub fn make_manifold(doc: &MeshDoc) -> Result<MeshDoc, MeshRefusal> {
                 out.uv.push(out.uv[v]);
                 out.mask.push(out.mask[v]);
                 out.weights.push(out.weights[v].clone());
+                if !out.donors.is_empty() {
+                    let d = out.donors[v];
+                    out.donors.push(d);
+                }
                 for &fi in component {
                     let face = &mut out.faces[fi as usize];
                     for idx in face.iter_mut() {

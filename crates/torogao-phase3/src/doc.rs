@@ -37,13 +37,28 @@ pub const SECTION_WEIGHTS: DirtySections = 1 << 5;
 /// with its own digest section, so a seam command
 /// dirties only it.
 pub const SECTION_SEAMS: DirtySections = 1 << 6;
+/// A10 provenance (2026-12-26): the per-vertex donor
+/// list is document data with its own digest section,
+/// a whole-list fragment like the seams section.
+pub const SECTION_DONORS: DirtySections = 1 << 7;
 pub const SECTION_ALL: DirtySections = SECTION_HEADER
     | SECTION_POSITIONS
     | SECTION_TOPOLOGY
     | SECTION_UV
     | SECTION_MASK
     | SECTION_WEIGHTS
-    | SECTION_SEAMS;
+    | SECTION_SEAMS
+    | SECTION_DONORS;
+
+/// The provenance sentinel: a vertex with no single
+/// donor — minted by a mixing rule (subdivision
+/// midpoints and centres, hole-fill centroids) or
+/// never produced by a weight transfer at all. A
+/// donor entry of `NO_DONOR` claims nothing about
+/// where the vertex's weights came from, and the
+/// provenance leak leg treats its paint as
+/// unexplained by any donor.
+pub const NO_DONOR: u32 = u32::MAX;
 
 /// One skin-weight entry: a bone index and its weight.
 /// Weights are data carried by the document; no Phase 3
@@ -104,6 +119,37 @@ pub struct MeshDoc {
     /// and hash is unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seams: Vec<[u32; 2]>,
+    /// Per-vertex weight-transfer provenance (A10
+    /// provenance machinery, Owner ruling 2026-12-26):
+    /// when non-empty, one entry per vertex — the
+    /// index, in the retopo session's source document,
+    /// of the source vertex this vertex's skin weights
+    /// were copied from by the transfer rule, or
+    /// `NO_DONOR` where the vertex has no single donor
+    /// (minted by a mixing rule after the transfer, or
+    /// never transferred). The record is what lets the
+    /// A10.1 leak leg judge the transfer by origin
+    /// rather than by position: paint copied verbatim
+    /// from its recorded donor is source-carried,
+    /// whatever the sculpt did to the donor's position.
+    /// Documents that never passed through a transfer
+    /// carry no list; the field serialises only when
+    /// non-empty, so every pre-provenance payload,
+    /// op-log and hash is unchanged (the `seams` rule).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub donors: Vec<u32>,
+    /// Per-region packing (Owner ruling 2026-12-26, gate
+    /// (c)): atlas index per vertex, written by
+    /// `pack_regions` — each region's charts homed to
+    /// that region's own atlas. Documents the
+    /// single-atlas pack produced carry no `uv_atlas`
+    /// key; the field defaults to empty and serialises
+    /// only when non-empty, so every pre-existing
+    /// payload, op-log and hash is unchanged (the
+    /// `seams` discipline above). Readers treat a
+    /// missing entry as atlas 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uv_atlas: Vec<u32>,
 }
 
 impl MeshDoc {
@@ -151,6 +197,15 @@ impl MeshDoc {
                     self.uv.len(),
                     self.mask.len(),
                     self.weights.len()
+                ),
+            ));
+        }
+        if !self.donors.is_empty() && self.donors.len() != n {
+            return Err(MeshRefusal::new(
+                "SectionLengthMismatch",
+                format!(
+                    "the provenance list is empty or matches the vertex count {n}: donors {}",
+                    self.donors.len()
                 ),
             ));
         }
@@ -242,17 +297,22 @@ impl MeshDoc {
     /// stated here as the definition of record.)
     pub fn canonical_bytes(&self) -> Vec<u8> {
         // Sorted-key order; the Step 3 `seams` key
-        // sorts between `positions` and `uv` and is
-        // emitted only when the seam list is non-empty
-        // (the serde skip rule), so a seam-free
-        // document's canonical bytes — and therefore
-        // every Step 1–2 hash — are unchanged.
+        // sorts between `positions` and `uv` and the
+        // A10 `donors` key sorts before `faces`; both
+        // are emitted only when non-empty (the serde
+        // skip rule), so a document carrying neither
+        // list keeps the Step 1–2 canonical bytes —
+        // and therefore every Step 1–2 hash — unchanged.
         const BASE_KEYS: [&str; 8] = [
             "faces", "format", "level", "mask", "name", "positions", "uv", "weights",
         ];
         let mut out = Vec::new();
         out.push(b'{');
         let mut first = true;
+        if !self.donors.is_empty() {
+            out.extend_from_slice(&self.section_fragment("donors"));
+            first = false;
+        }
         for key in BASE_KEYS {
             if !first {
                 out.push(b',');
@@ -295,6 +355,7 @@ impl MeshDoc {
         let mut out = Vec::new();
         out.extend_from_slice(format!("\"{key}\":").as_bytes());
         let written = match key {
+            "donors" => serde_json::to_writer(&mut out, &self.donors),
             "faces" => serde_json::to_writer(&mut out, &self.faces),
             "format" => serde_json::to_writer(&mut out, &self.format),
             "level" => serde_json::to_writer(&mut out, &self.level),
@@ -628,6 +689,20 @@ impl MeshDoc {
         }
         seams.sort_unstable();
         seams.dedup();
+        // Provenance through subdivision: original
+        // vertices keep their donor (their weights are
+        // carried across unchanged, so the claim stays
+        // true); midpoints and centres average two or
+        // more parents' weights and have no single
+        // donor — they record NO_DONOR. A document with
+        // no provenance list keeps none.
+        let donors: Vec<u32> = if self.donors.is_empty() {
+            Vec::new()
+        } else {
+            let mut d = self.donors.clone();
+            d.resize(total, NO_DONOR);
+            d
+        };
         let doc = MeshDoc {
             format: self.format.clone(),
             name: self.name.clone(),
@@ -635,9 +710,11 @@ impl MeshDoc {
             positions,
             faces,
             uv,
+            uv_atlas: Vec::new(),
             mask,
             weights,
             seams,
+            donors,
         };
         doc.validate()?;
         Ok(doc)

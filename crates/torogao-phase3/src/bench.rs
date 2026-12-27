@@ -61,6 +61,7 @@ pub fn sphere_doc(target: usize, name: &str) -> MeshDoc {
         positions,
         faces,
         uv,
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights: (0..n)
             .map(|_| {
@@ -71,6 +72,7 @@ pub fn sphere_doc(target: usize, name: &str) -> MeshDoc {
             })
             .collect(),
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -601,9 +603,11 @@ pub fn head_cage() -> MeshDoc {
         positions,
         faces,
         uv,
+        uv_atlas: Vec::new(),
         mask: vec![0.0; n],
         weights,
         seams: Vec::new(),
+        donors: Vec::new(),
     }
 }
 
@@ -955,6 +959,122 @@ pub struct RetopoReport {
     /// (y < -0.55), as a fraction of total Head mass.
     /// Budget: 0.0.
     pub a10_leak_fraction: f32,
+    /// A10.1 provenance form (Owner ruling 2026-12-26):
+    /// the leak decomposed by donor fidelity against
+    /// the committed output's provenance record.
+    /// `source_carried` is the share of the positional
+    /// reading the transfer copied verbatim from its
+    /// recorded donors; `transfer_introduced` is the
+    /// share no donor supplied — the part the transfer
+    /// itself created. The two sum to
+    /// `a10_leak_fraction` exactly. Budget:
+    /// transfer-introduced 0.0.
+    pub a10_leak_source_carried: f32,
+    pub a10_leak_transfer_introduced: f32,
+    /// Diagnostic split of the carried share by the
+    /// donor's own position: from donors below the
+    /// line (the investigation's class B) and from
+    /// donors above it (class A).
+    pub a10_leak_carried_donor_below: f32,
+    pub a10_leak_carried_donor_above: f32,
+}
+
+/// The A10.1 leak in provenance form: the positional
+/// reading decomposed against the output's donor
+/// record. For every output vertex below the line,
+/// its bone-`bone` weight is split at its recorded
+/// donor's own weight for that bone: the part the
+/// donor supplied (`min`) is source-carried — the
+/// transfer copied it verbatim, whatever the sculpt
+/// did to the donor's position — and the excess
+/// (`weight - donor weight`, floored at 0) is
+/// transfer-introduced, paint no donor supplied. A
+/// vertex with no recorded donor (`NO_DONOR`, or a
+/// donor outside the source) supplies 0, so all of
+/// its below-line paint is introduced: unattributed
+/// paint is never silently carried. The split is an
+/// identity — carried + introduced == positional,
+/// term by term — not an estimate. Fractions are of
+/// the output's total mass for `bone` (the positional
+/// leg's own denominator); `source_reading` is the
+/// positional formula applied to the source itself,
+/// on the source's own total, for reference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeakDecomposition {
+    pub positional: f32,
+    pub source_carried: f32,
+    pub transfer_introduced: f32,
+    pub carried_donor_below: f32,
+    pub carried_donor_above: f32,
+    pub source_reading: f32,
+}
+
+pub fn leak_decomposition(output: &MeshDoc, source: &MeshDoc, bone: u32, line: f32) -> LeakDecomposition {
+    let bone_mass = |doc: &MeshDoc, v: usize| -> f32 {
+        doc.weights[v]
+            .iter()
+            .filter(|w| w.bone == bone)
+            .map(|w| w.weight)
+            .sum()
+    };
+    let mut total = 0.0f32;
+    let mut leak = 0.0f32;
+    let mut carried = 0.0f32;
+    let mut introduced = 0.0f32;
+    let mut carried_below = 0.0f32;
+    let mut carried_above = 0.0f32;
+    for (v, p) in output.positions.iter().enumerate() {
+        let hw = bone_mass(output, v);
+        total += hw;
+        if p[1] >= line || hw == 0.0 {
+            continue;
+        }
+        leak += hw;
+        let donor = output
+            .donors
+            .get(v)
+            .copied()
+            .unwrap_or(crate::doc::NO_DONOR);
+        let donor_mass = if donor == crate::doc::NO_DONOR
+            || donor as usize >= source.positions.len()
+        {
+            0.0
+        } else {
+            bone_mass(source, donor as usize)
+        };
+        let c = hw.min(donor_mass);
+        carried += c;
+        introduced += hw - c;
+        if donor != crate::doc::NO_DONOR && (donor as usize) < source.positions.len() {
+            if source.positions[donor as usize][1] < line {
+                carried_below += c;
+            } else {
+                carried_above += c;
+            }
+        }
+    }
+    let frac = |m: f32| if total > 0.0 { m / total } else { 0.0 };
+    let mut src_total = 0.0f32;
+    let mut src_leak = 0.0f32;
+    for (v, p) in source.positions.iter().enumerate() {
+        let hw = bone_mass(source, v);
+        src_total += hw;
+        if p[1] < line {
+            src_leak += hw;
+        }
+    }
+    LeakDecomposition {
+        positional: frac(leak),
+        source_carried: frac(carried),
+        transfer_introduced: frac(introduced),
+        carried_donor_below: frac(carried_below),
+        carried_donor_above: frac(carried_above),
+        source_reading: if src_total > 0.0 {
+            src_leak / src_total
+        } else {
+            0.0
+        },
+    }
 }
 
 /// Run the gate-(b) chain on the gate-(a) stack:
@@ -1074,6 +1194,10 @@ pub fn run_retopo(stack: &mut MeshStack) -> Result<(MeshDoc, RetopoReport), Stri
     } else {
         0.0
     };
+    // A10.1 provenance form: the same reading
+    // decomposed against the committed output's
+    // donor record (bone 1, the -0.55 line).
+    let decomp = leak_decomposition(&out, &source, 1, -0.55);
     let report = RetopoReport {
         vertices: out.vertex_count(),
         faces: out.faces.len(),
@@ -1084,6 +1208,10 @@ pub fn run_retopo(stack: &mut MeshStack) -> Result<(MeshDoc, RetopoReport), Stri
         a10_bone_census_diff: census_diff,
         a10_max_angle_error_deg: max_err,
         a10_leak_fraction: leak_fraction,
+        a10_leak_source_carried: decomp.source_carried,
+        a10_leak_transfer_introduced: decomp.transfer_introduced,
+        a10_leak_carried_donor_below: decomp.carried_donor_below,
+        a10_leak_carried_donor_above: decomp.carried_donor_above,
     };
     Ok((out, report))
 }
@@ -1099,17 +1227,39 @@ pub struct UvReport {
     pub min_density: f32,
     /// Max/min chart density ratio (budget 4:1).
     pub density_ratio: f32,
+    /// The same three readings under the per-region
+    /// convention (the gate leg since the Owner ruling
+    /// of 2026-12-26; see uv_measure).
+    pub face_density_region: f32,
+    pub min_density_region: f32,
+    pub density_ratio_region: f32,
     pub distortion_mean: f32,
     pub distortion_p95: f32,
     pub flipped_faces: usize,
     pub overlapping_pairs: usize,
     pub occupancy: f32,
+    /// Occupied fraction of each atlas present on
+    /// the measured document (atlas index, fraction),
+    /// atlas order. A single atlas-0 entry for the
+    /// single-atlas pack this bench's subjects use.
+    pub occupancy_by_region: Vec<(usize, f32)>,
+    /// Distinct atlas indices present on the
+    /// measured document's faces (1 single-atlas).
+    pub atlases: usize,
     pub uv_hash: String,
     /// The defect classes the travelling task handed
     /// `uv.repair`, read from the post-pack census
     /// (SPEC §6: repair fixes a recorded defect list
     /// from the UV census).
     pub repair_fixes: Vec<String>,
+    /// Seam feedback (gap item 9 follow-on): the unwrap
+    /// leg ran through the feedback loop; these are its
+    /// rounds, its split count, and the charts still
+    /// defective at its final census.
+    pub feedback_rounds: usize,
+    pub feedback_splits: usize,
+    pub feedback_defective_charts: usize,
+    pub feedback_returned_round: usize,
 }
 
 /// Millimetres per fixture unit for the density
@@ -1118,21 +1268,52 @@ pub struct UvReport {
 /// (neck cap to crown pole) reads as a 264 mm head
 /// at 120 mm per unit — the convention is stated
 /// here so the density numbers are reproducible.
-/// Density itself follows the ledger convention of
-/// record: each chart is measured against its OWN
-/// 2048² region atlas (the chart's packed long axis
-/// scaled to the full 2048), while occupancy, flips
-/// and overlaps are measured on the document as
-/// packed.
+/// Density is reported under two conventions. The
+/// coded figure follows the ledger convention of
+/// record at Step 3: each chart measured against its
+/// OWN 2048² atlas (the chart's packed long axis
+/// scaled to the full 2048) — approximately
+/// 2048 / (chart long axis) times the chart's area
+/// stretch, so it prices chart size, not texel
+/// density. Since the Owner ruling of 2026-12-26 the
+/// gate leg is the per-region density (the measure
+/// the SPEC budgets were derived from: one 2048²
+/// atlas per region): a chart's texel density if its
+/// region's charts were re-homed to their own 2048²
+/// atlas, relative sizes preserved —
+/// d_i = 2048 * sqrt(uv_area_i / surf_mm_i) /
+/// sqrt(region uv area total). This tree's subjects
+/// carry no material regions, so each subject forms
+/// a single region (named, not hidden). The coded
+/// figure is retained for continuity of record.
+/// Occupancy, flips and overlaps are measured on
+/// the document as packed.
 pub const MM_PER_UNIT: f32 = 120.0;
+
+/// Per-region texel density of one chart (px/mm):
+/// the chart's density if its region's charts were
+/// re-homed to their own 2048² atlas, relative sizes
+/// preserved. Depends only on areas, so it is
+/// invariant under re-placement, re-ordering,
+/// rotation and common rescaling of the pack.
+pub fn region_density(uv_area: f32, surf_mm: f32, region_uv_total: f32) -> f32 {
+    if region_uv_total > 0.0 && surf_mm > 0.0 {
+        2048.0 * (uv_area / surf_mm).sqrt() / region_uv_total.sqrt()
+    } else {
+        0.0
+    }
+}
 
 fn uv_measure(doc: &MeshDoc) -> UvReport {
     let charts = crate::uv::vertex_charts(doc);
     let atlas = 2048.0f32;
     let mut chart_density: Vec<f32> = Vec::new();
+    let mut chart_areas: Vec<(f32, f32)> = Vec::new();
     let mut chart_face_band_faces: Vec<usize> = Vec::new();
     let mut distortions: Vec<f32> = Vec::new();
     let mut uv_total = 0.0f32;
+    let mut atlas_areas: std::collections::BTreeMap<u32, f32> =
+        std::collections::BTreeMap::new();
     for chart in &charts {
         let (mut surf, mut uv_area) = (0.0f32, 0.0f32);
         let mut band = 0usize;
@@ -1163,6 +1344,27 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
             }
         }
         uv_total += uv_area;
+        // The chart's atlas: majority atlas among its
+        // faces (a chart lives in one atlas by
+        // construction after a per-region pack; the
+        // single-atlas pack leaves every face atlas 0).
+        {
+            let mut counts: std::collections::BTreeMap<u32, usize> =
+                std::collections::BTreeMap::new();
+            for &fi in chart {
+                if let Some(&v) = doc.faces[fi as usize].first() {
+                    *counts
+                        .entry(doc.uv_atlas.get(v as usize).copied().unwrap_or(0))
+                        .or_default() += 1;
+                }
+            }
+            let at = counts
+                .iter()
+                .max_by_key(|&(_, &n)| n)
+                .map(|(&a, _)| a)
+                .unwrap_or(0);
+            *atlas_areas.entry(at).or_default() += uv_area;
+        }
         let long_axis = (max[0] - min[0]).max(max[1] - min[1]);
         let surf_mm = surf * MM_PER_UNIT * MM_PER_UNIT;
         let density = if long_axis > 0.0 && surf_mm > 0.0 {
@@ -1172,6 +1374,7 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
             0.0
         };
         chart_density.push(density);
+        chart_areas.push((surf_mm, uv_area));
         chart_face_band_faces.push(band);
         // Distortion per face, normalised by the
         // face's own chart density (raw UV per unit
@@ -1202,6 +1405,26 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
     } else {
         f32::INFINITY
     };
+    // Per-region density (single region per subject in
+    // this tree): areas only, so the reading is
+    // invariant under re-placement, re-ordering,
+    // rotation and common rescaling of the pack.
+    let chart_density_region: Vec<f32> = chart_areas
+        .iter()
+        .map(|&(surf_mm, uv_area)| region_density(uv_area, surf_mm, uv_total))
+        .collect();
+    let face_density_region = chart_density_region.get(face_chart).copied().unwrap_or(0.0);
+    let min_density_region = chart_density_region
+        .iter()
+        .copied()
+        .filter(|d| *d > 0.0)
+        .fold(f32::INFINITY, f32::min);
+    let max_density_region = chart_density_region.iter().copied().fold(0.0f32, f32::max);
+    let density_ratio_region = if min_density_region > 0.0 && min_density_region.is_finite() {
+        max_density_region / min_density_region
+    } else {
+        f32::INFINITY
+    };
     distortions.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let distortion_mean = if distortions.is_empty() {
         0.0
@@ -1222,13 +1445,22 @@ fn uv_measure(doc: &MeshDoc) -> UvReport {
         face_density,
         min_density,
         density_ratio,
+        face_density_region,
+        min_density_region,
+        density_ratio_region,
         distortion_mean,
         distortion_p95,
         flipped_faces: flipped.len(),
         overlapping_pairs: overlaps.len(),
         occupancy: uv_total,
+        occupancy_by_region: atlas_areas.iter().map(|(&a, &t)| (a as usize, t)).collect(),
+        atlases: if atlas_areas.is_empty() { 1 } else { atlas_areas.len() },
         uv_hash: doc.hash(),
         repair_fixes: Vec::new(),
+        feedback_rounds: 0,
+        feedback_splits: 0,
+        feedback_defective_charts: 0,
+        feedback_returned_round: 0,
     }
 }
 
@@ -1247,8 +1479,26 @@ pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, S
             edges: seam_edges.to_vec(),
         }))
         .map_err(|r| r.to_string())?;
+    // Seam feedback (gap item 9 follow-on, the
+    // Owner-ruled cure of 2026-12-26): the unwrap runs
+    // through the feedback loop — census the unwrapped
+    // charts, split the defective ones along new seams
+    // bracketing their defects, re-unwrap, until the
+    // packed gate legs pass or the round bound is hit.
+    // The loop's document is re-seated as the stack's
+    // base (mesh.new replaces the stack) and the task
+    // continues with pack as before.
+    let (fb_doc, fb) = {
+        let base = stack.document().ok_or("no document")?;
+        crate::uv::unwrap_seam_feedback(
+            base,
+            &crate::uv::Unwrap::default(),
+            crate::uv::SEAM_FEEDBACK_MAX_ROUNDS,
+        )
+        .map_err(|r| r.to_string())?
+    };
     stack
-        .execute(&Command::UvUnwrap(crate::uv::Unwrap::default()))
+        .execute(&Command::MeshNew(fb_doc))
         .map_err(|r| r.to_string())?;
     stack
         .execute(&Command::UvPack(crate::uv::Pack {
@@ -1283,6 +1533,10 @@ pub fn run_uv_task(doc: &MeshDoc, seam_edges: &[[u32; 2]]) -> Result<UvReport, S
     let out = stack.document().ok_or("no document")?;
     let mut report = uv_measure(out);
     report.repair_fixes = fixes;
+    report.feedback_rounds = fb.rounds;
+    report.feedback_splits = fb.splits;
+    report.feedback_defective_charts = fb.defective_charts;
+    report.feedback_returned_round = fb.returned_round;
     Ok(report)
 }
 
@@ -1477,6 +1731,7 @@ pub fn run_viewport_report(
         positions: quad_positions,
         faces: vec![vec![0, 1, 2, 3]],
         uv: vec![[0.0, 0.0]; quad_n],
+        uv_atlas: Vec::new(),
         mask: vec![0.0; quad_n],
         weights: (0..quad_n)
             .map(|_| {
@@ -1487,6 +1742,7 @@ pub fn run_viewport_report(
             })
             .collect(),
         seams: Vec::new(),
+        donors: Vec::new(),
     };
     let quad_bmp = viewport::render_bmp(&quad, 64).map_err(|r| r.to_string())?;
     let quad_coverage_measured = count_covered(&quad_bmp, 64);
