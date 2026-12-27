@@ -72,6 +72,7 @@ members = [
     "crates/torogao-render3d",
     "crates/torogao-osc",
     "crates/torogao-panelgen",
+    "crates/torogao-particles",
     "crates/torogao-paint",
     "crates/torogao-pbd-deform",
     "crates/torogao-part-assembly",

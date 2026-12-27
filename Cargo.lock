@@ -11004,6 +11004,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-particles"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-spine-compositor",
+]
+
+[[package]]
 name = "torogao-pbd-deform"
 version = "0.7.0"
 
