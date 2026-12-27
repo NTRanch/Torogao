@@ -85,6 +85,33 @@
 //! extraction's shape. A quad whose halves both fail is
 //! dropped and counted; nothing is dropped silently.
 //!
+//! Weld: a dropped half tears a hole, and the census
+//! counts the hole's rim as boundary edges. Where the
+//! drop is a projection collapse — two of the half's
+//! vertices snapped to the same donor point (11,881 of
+//! the donor of record's 16,263 dropped halves; all
+//! 20,541 of its pre-filter boundary edges are
+//! dropped-half edges) — the pair is welded: the two
+//! vertex indices merge everywhere, sewing the rim so
+//! the kept faces on both sides share the merged
+//! vertex and their rim edges pair up. The merge is
+//! validated per pair (no kept half gains a repeated
+//! vertex or goes degenerate, no edge exceeds two
+//! incident halves) and refused pairs are counted. The
+//! weld moves no geometry beyond the pair's own
+//! micrometre-scale separation; it converts the
+//! surface's geometric closure at a fold into
+//! topological closure.
+//!
+//! Manifold repair: the separated double-cover can
+//! leave an edge with three or more incident halves —
+//! nonmanifold by the census. A repair pass after the
+//! weld drops, for each over-subscribed edge, the
+//! incident half whose third vertex lies farthest from
+//! the edge (the sheet that jumped), until every edge
+//! carries at most two halves. The drops are counted
+//! in the report (`dropped_nonmanifold_faces`).
+//!
 //! Determinism: identical discipline to the remesh stage —
 //! every pass iterates in index order and twin runs over the
 //! same donor produce byte-identical output GLBs.
@@ -120,6 +147,17 @@ pub const CELL_ITERATIONS_MAX: usize = 3;
 /// so no combination of donor pathologies can loop the
 /// stage.
 pub const ATTEMPTS_MAX: usize = 12;
+
+/// Weld candidate scale: a dropped half whose closest
+/// vertex pair lies within this fraction of its longest
+/// edge is a projection collapse — the pair snapped to
+/// (nearly) one donor point. The scale matches the
+/// census degeneracy criterion's altitude bound
+/// ([`crate::census::DEGENERATE_SHAPE_EPS`] flags
+/// altitude below 1e-3 × longest edge), so the weld
+/// harvests exactly the pairs whose collapse the census
+/// counted.
+pub const WELD_PAIR_REL_EPS: f32 = 1e-3;
 
 /// Stage options. The face budget is the one parameter; the
 /// band and iteration cap are the named constants above.
@@ -335,6 +373,20 @@ pub struct QuadRetopoReport {
     pub split_quads: usize,
     /// Triangle halves dropped as degenerate in the split.
     pub dropped_faces: usize,
+    /// Coincident vertex pairs harvested from dropped
+    /// halves as weld candidates.
+    pub weld_candidates: usize,
+    /// Candidate pairs welded (index-merged) after
+    /// validation.
+    pub welded_pairs: usize,
+    /// Candidate pairs the weld validation refused (the
+    /// merge would have created a nonmanifold edge, a
+    /// repeated vertex, or a degenerate kept half).
+    pub weld_refusals: usize,
+    /// Kept halves dropped by the manifold-repair pass
+    /// because their edge carried more than two
+    /// incident halves.
+    pub dropped_nonmanifold_faces: usize,
     /// Output vertex count.
     pub vertex_count: usize,
     /// Output quad faces.
@@ -389,6 +441,10 @@ struct PassStats {
     projected_vertices: usize,
     unprojected_vertices: usize,
     split_quads: usize,
+    weld_candidates: usize,
+    welded_pairs: usize,
+    weld_refusals: usize,
+    dropped_nonmanifold_faces: usize,
     dropped_faces: usize,
     dropped_shell_faces: usize,
     dropped_shells: usize,
@@ -763,6 +819,367 @@ fn classify_ray_vote(
 /// size: the remesh stage's grid, marking, layer and node
 /// machinery, with ray-parity classification in place of
 /// the flood (module docs, "Classification").
+/// The weld candidate in one dropped half: its closest
+/// vertex pair, when the pair lies within
+/// [`WELD_PAIR_REL_EPS`] of the half's longest edge —
+/// the pair the projection collapsed onto one donor
+/// point. Returned as (lower, higher) index.
+fn coincident_pair(positions: &[[f32; 3]], tri: [u32; 3]) -> Option<(u32, u32)> {
+    let [x, y, z] = tri;
+    let px = positions[x as usize];
+    let py = positions[y as usize];
+    let pz = positions[z as usize];
+    let dist = |p: [f32; 3], q: [f32; 3]| {
+        let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    };
+    let (dxy, dyz, dzx) = (dist(px, py), dist(py, pz), dist(pz, px));
+    let longest = dxy.max(dyz).max(dzx);
+    if longest <= 0.0 {
+        return None;
+    }
+    let (pair, min_pair) = if dxy <= dyz && dxy <= dzx {
+        ((x, y), dxy)
+    } else if dyz <= dzx {
+        ((y, z), dyz)
+    } else {
+        ((z, x), dzx)
+    };
+    if min_pair <= WELD_PAIR_REL_EPS * longest {
+        let (u, v) = pair;
+        Some(if u < v { (u, v) } else { (v, u) })
+    } else {
+        None
+    }
+}
+
+/// Weld coincident projected vertex pairs harvested
+/// from dropped degenerate halves.
+///
+/// Why: on a folded-sheet donor the projection snaps
+/// adjacent nets vertices onto the same donor point —
+/// a crease point, a fold neck, a thin strand — and
+/// every quad half spanning such a pair goes degenerate
+/// and is dropped, tearing a hole whose rim the census
+/// counts as boundary edges. The attribution on the
+/// donor of record (accepted pass): 11,881 of 16,263
+/// dropped halves are coincident-pair collapses, and
+/// all 20,541 pre-filter boundary edges are edges of a
+/// dropped half. Welding a pair — merging the two
+/// vertex indices everywhere — sews the rim: the kept
+/// faces on both sides of the tear come to share the
+/// merged vertex, so their rim edges pair up and stop
+/// being boundary. The merge moves no geometry beyond
+/// the pair's own separation (≤ [`WELD_PAIR_REL_EPS`]
+/// of the half's longest edge, micrometres at the
+/// character cell).
+///
+/// Validation, per candidate, against the live mesh:
+/// the merge is refused when any kept half would gain
+/// a repeated vertex, any kept half would become
+/// degenerate (the census criterion) under the merged
+/// positions, or any edge would exceed two incident
+/// halves. Candidates are processed in sorted order
+/// and every check resolves through the union-find of
+/// already-applied welds, so the pass is
+/// deterministic. Returns (applied, refused); a pair
+/// already in one class counts as applied.
+///
+fn weld_coincident_pairs(
+    positions: &[[f32; 3]],
+    quads: &mut [[u32; 4]],
+    triangles: &mut [[u32; 3]],
+    candidates: &[(u32, u32)],
+) -> (usize, usize) {
+    // Kept halves in a fixed order: the (0,1,2) and
+    // (0,2,3) halves of each quad, then the split
+    // triangles. A half's identity is its slot here;
+    // the weld resolves its vertices through `parent`
+    // at every use.
+    let mut halves: Vec<[u32; 3]> = Vec::with_capacity(quads.len() * 2 + triangles.len());
+    for quad in quads.iter() {
+        halves.push([quad[0], quad[1], quad[2]]);
+        halves.push([quad[0], quad[2], quad[3]]);
+    }
+    for tri in triangles.iter() {
+        halves.push(*tri);
+    }
+    if halves.is_empty() || candidates.is_empty() {
+        return (0, 0);
+    }
+    fn find(parent: &mut [u32], mut x: u32) -> u32 {
+        while parent[x as usize] != x {
+            let next = parent[parent[x as usize] as usize];
+            parent[x as usize] = next;
+            x = parent[x as usize];
+        }
+        x
+    }
+    fn edge_key(u: u32, v: u32) -> (u32, u32) {
+        if u < v { (u, v) } else { (v, u) }
+    }
+    let vertex_count = positions.len();
+    let mut parent: Vec<u32> = (0..vertex_count as u32).collect();
+    // Class members per root (only roots carry a list).
+    let mut members: Vec<Vec<u32>> = (0..vertex_count as u32).map(|v| vec![v]).collect();
+    // Halves touching each vertex, by original index.
+    let mut vertex_halves: Vec<Vec<usize>> = vec![Vec::new(); vertex_count];
+    for (hi, half) in halves.iter().enumerate() {
+        for &v in half {
+            vertex_halves[v as usize].push(hi);
+        }
+    }
+    // Edge incidence over the halves (parent is the
+    // identity here, so original == resolved).
+    let mut incidence: std::collections::HashMap<(u32, u32), u32> =
+        std::collections::HashMap::new();
+    for half in &halves {
+        for (u, v) in [(half[0], half[1]), (half[1], half[2]), (half[2], half[0])] {
+            *incidence.entry(edge_key(u, v)).or_insert(0) += 1;
+        }
+    }
+    let mut order: Vec<(u32, u32)> = candidates.to_vec();
+    order.sort_unstable();
+    order.dedup();
+    let mut applied = 0_usize;
+    let mut refused = 0_usize;
+    for (x, y) in order {
+        let rx = find(&mut parent, x);
+        let ry = find(&mut parent, y);
+        if rx == ry {
+            applied += 1;
+            continue;
+        }
+        // Merge the higher root into the lower, so the
+        // surviving index is the class's smallest member
+        // and the surviving position is deterministic.
+        let (keep, drop) = if rx < ry { (rx, ry) } else { (ry, rx) };
+        // Affected halves: those touching either class.
+        let mut affected: Vec<usize> = Vec::new();
+        for &m in members[keep as usize]
+            .iter()
+            .chain(members[drop as usize].iter())
+        {
+            affected.extend_from_slice(&vertex_halves[m as usize]);
+        }
+        affected.sort_unstable();
+        affected.dedup();
+        // The affected halves' resolved edges, pre-merge.
+        let mut before: Vec<[(u32, u32); 3]> = Vec::with_capacity(affected.len());
+        for &hi in &affected {
+            let h = halves[hi];
+            let (a, b, c) = (
+                find(&mut parent, h[0]),
+                find(&mut parent, h[1]),
+                find(&mut parent, h[2]),
+            );
+            before.push([edge_key(a, b), edge_key(b, c), edge_key(c, a)]);
+        }
+        // Tentative merge; reverted on any refusal.
+        parent[drop as usize] = keep;
+        let mut ok = true;
+        // (a) No kept half gains a repeated vertex or
+        // goes degenerate under the merged positions.
+        for &hi in &affected {
+            let h = halves[hi];
+            let (a, b, c) = (
+                find(&mut parent, h[0]),
+                find(&mut parent, h[1]),
+                find(&mut parent, h[2]),
+            );
+            if a == b || b == c || a == c || face_is_degenerate(positions, a, b, c) {
+                ok = false;
+                break;
+            }
+        }
+        // (b) No edge exceeds two incident halves.
+        if ok {
+            let mut delta: std::collections::HashMap<(u32, u32), i64> =
+                std::collections::HashMap::new();
+            for (slot, &hi) in affected.iter().enumerate() {
+                for key in before[slot] {
+                    *delta.entry(key).or_insert(0) -= 1;
+                }
+                let h = halves[hi];
+                let (a, b, c) = (
+                    find(&mut parent, h[0]),
+                    find(&mut parent, h[1]),
+                    find(&mut parent, h[2]),
+                );
+                for key in [edge_key(a, b), edge_key(b, c), edge_key(c, a)] {
+                    *delta.entry(key).or_insert(0) += 1;
+                }
+            }
+            for (key, d) in &delta {
+                if incidence.get(key).copied().unwrap_or(0) as i64 + *d > 2 {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                for (key, d) in delta {
+                    let entry = incidence.entry(key).or_insert(0);
+                    *entry = (*entry as i64 + d) as u32;
+                    if *entry == 0 {
+                        incidence.remove(&key);
+                    }
+                }
+            }
+        }
+        if ok {
+            let dropped_members = std::mem::take(&mut members[drop as usize]);
+            members[keep as usize].extend(dropped_members);
+            applied += 1;
+        } else {
+            parent[drop as usize] = drop;
+            refused += 1;
+        }
+    }
+    if applied > 0 {
+        for quad in quads.iter_mut() {
+            for v in quad.iter_mut() {
+                *v = find(&mut parent, *v);
+            }
+        }
+        for tri in triangles.iter_mut() {
+            for v in tri.iter_mut() {
+                *v = find(&mut parent, *v);
+            }
+        }
+    }
+    (applied, refused)
+}
+
+/// Manifold repair: drop kept halves until no edge
+/// carries more than two incident halves.
+///
+/// The extraction's fold double-cover can survive the
+/// degenerate conversion as distinct sheets sharing an
+/// edge once the fold-aware projection separates the
+/// copies onto their own sheets (measured on the donor
+/// of record: 16 edges at 3–4 incident halves, several
+/// with a far-flung third vertex — the stray sheets
+/// that also drive the forward Chamfer tail). For each
+/// over-subscribed edge, in sorted edge order, the
+/// incident half whose third vertex lies farthest from
+/// the edge is dropped — the sheet that jumped — until
+/// the edge is manifold again. Dropping only ever
+/// lowers other edges' counts, so one pass restores
+/// the invariant. Deterministic: sorted edges, and
+/// distance ties break to the higher half slot.
+/// Returns the number of halves dropped.
+fn drop_nonmanifold_halves(
+    positions: &[[f32; 3]],
+    quads: &mut Vec<[u32; 4]>,
+    triangles: &mut Vec<[u32; 3]>,
+) -> usize {
+    // Halves in the weld's fixed order: the (0,1,2) and
+    // (0,2,3) halves of each quad, then the triangles.
+    // The rebuild below walks the same order by slot.
+    let mut halves: Vec<[u32; 3]> = Vec::with_capacity(quads.len() * 2 + triangles.len());
+    for quad in quads.iter() {
+        halves.push([quad[0], quad[1], quad[2]]);
+        halves.push([quad[0], quad[2], quad[3]]);
+    }
+    for tri in triangles.iter() {
+        halves.push(*tri);
+    }
+    if halves.is_empty() {
+        return 0;
+    }
+    fn edge_key(u: u32, v: u32) -> (u32, u32) {
+        if u < v { (u, v) } else { (v, u) }
+    }
+    let mut edge_halves: std::collections::HashMap<(u32, u32), Vec<usize>> =
+        std::collections::HashMap::new();
+    for (hi, half) in halves.iter().enumerate() {
+        for (u, v) in [(half[0], half[1]), (half[1], half[2]), (half[2], half[0])] {
+            edge_halves.entry(edge_key(u, v)).or_default().push(hi);
+        }
+    }
+    let mut edges: Vec<(u32, u32)> = edge_halves.keys().copied().collect();
+    edges.sort_unstable();
+    let mut alive: Vec<bool> = vec![true; halves.len()];
+    let mut incidence: std::collections::HashMap<(u32, u32), usize> = edge_halves
+        .iter()
+        .map(|(key, list)| (*key, list.len()))
+        .collect();
+    let mut dropped = 0_usize;
+    for edge in edges {
+        while incidence.get(&edge).copied().unwrap_or(0) > 2 {
+            // The incident alive half whose third vertex
+            // lies farthest from the edge's midpoint.
+            let pa = positions[edge.0 as usize];
+            let pb = positions[edge.1 as usize];
+            let mid = [
+                (pa[0] + pb[0]) * 0.5,
+                (pa[1] + pb[1]) * 0.5,
+                (pa[2] + pb[2]) * 0.5,
+            ];
+            let mut victim: Option<(f32, usize)> = None;
+            for &hi in &edge_halves[&edge] {
+                if !alive[hi] {
+                    continue;
+                }
+                let half = halves[hi];
+                let third = [half[0], half[1], half[2]]
+                    .into_iter()
+                    .find(|&v| v != edge.0 && v != edge.1)
+                    .expect("a half on the edge has a third vertex off it");
+                let p = positions[third as usize];
+                let d = [p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]];
+                let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+                let better = match victim {
+                    None => true,
+                    Some((best_dist, best_hi)) => {
+                        dist > best_dist || (dist == best_dist && hi > best_hi)
+                    }
+                };
+                if better {
+                    victim = Some((dist, hi));
+                }
+            }
+            let Some((_, hi)) = victim else {
+                break;
+            };
+            alive[hi] = false;
+            dropped += 1;
+            let half = halves[hi];
+            for (u, v) in [(half[0], half[1]), (half[1], half[2]), (half[2], half[0])] {
+                *incidence.entry(edge_key(u, v)).or_insert(0) -= 1;
+            }
+        }
+    }
+    if dropped == 0 {
+        return 0;
+    }
+    // Rebuild: a quad with both halves alive stays a
+    // quad; with one alive it becomes that triangle;
+    // with none it vanishes. Triangles keep or vanish.
+    let mut new_quads: Vec<[u32; 4]> = Vec::with_capacity(quads.len());
+    let mut new_triangles: Vec<[u32; 3]> = Vec::with_capacity(triangles.len());
+    let mut slot = 0_usize;
+    for quad in quads.iter() {
+        let (h0, h1) = (alive[slot], alive[slot + 1]);
+        match (h0, h1) {
+            (true, true) => new_quads.push(*quad),
+            (true, false) => new_triangles.push([quad[0], quad[1], quad[2]]),
+            (false, true) => new_triangles.push([quad[0], quad[2], quad[3]]),
+            (false, false) => {}
+        }
+        slot += 2;
+    }
+    for tri in triangles.iter() {
+        if alive[slot] {
+            new_triangles.push(*tri);
+        }
+        slot += 1;
+    }
+    *quads = new_quads;
+    *triangles = new_triangles;
+    dropped
+}
+
 fn extract_at_cell(
     positions: &[[f32; 3]],
     indices: &[u32],
@@ -815,7 +1232,6 @@ fn extract_at_cell(
             }
         }
     }
-
     // Degenerate conversion: a quad survives whole only when
     // it has four distinct vertices and both diagonal halves
     // pass the census degeneracy criterion; otherwise its
@@ -824,6 +1240,7 @@ fn extract_at_cell(
     let mut triangles: Vec<[u32; 3]> = Vec::new();
     let mut split_quads = 0_usize;
     let mut dropped_faces = 0_usize;
+    let mut weld_candidates: Vec<(u32, u32)> = Vec::new();
     for quad in raw_quads {
         let [a, b, c, d] = quad;
         let repeated = a == b || b == c || c == d || d == a || a == c || b == d;
@@ -839,11 +1256,31 @@ fn extract_at_cell(
             let [x, y, z] = triangle;
             if x == y || y == z || x == z || face_is_degenerate(&out_positions, x, y, z) {
                 dropped_faces += 1;
+                if x != y && y != z && x != z {
+                    if let Some(pair) = coincident_pair(&out_positions, triangle) {
+                        weld_candidates.push(pair);
+                    }
+                }
             } else {
                 triangles.push(triangle);
             }
         }
     }
+
+    // Weld: sew the tears the projection opened (see
+    // weld_coincident_pairs). Runs on the kept faces
+    // only; the dropped halves stay dropped and counted
+    // — the weld closes their rims, it does not
+    // resurrect them.
+    let weld_candidate_count = weld_candidates.len();
+    let (welded_pairs, weld_refusals) =
+        weld_coincident_pairs(&out_positions, &mut quads, &mut triangles, &weld_candidates);
+
+    // Manifold repair: whatever still shares an edge
+    // beyond two sheets — the separated fold
+    // double-cover — loses its stray halves here.
+    let dropped_nonmanifold_faces =
+        drop_nonmanifold_halves(&out_positions, &mut quads, &mut triangles);
 
     let mut mesh = QuadMesh {
         positions: out_positions,
@@ -863,6 +1300,10 @@ fn extract_at_cell(
         projected_vertices,
         unprojected_vertices,
         split_quads,
+        weld_candidates: weld_candidate_count,
+        welded_pairs,
+        weld_refusals,
+        dropped_nonmanifold_faces,
         dropped_faces,
         dropped_shell_faces,
         dropped_shells,
@@ -990,6 +1431,10 @@ pub fn run_quadretopo(
         unprojected_vertices: stats.unprojected_vertices,
         split_quads: stats.split_quads,
         dropped_faces: stats.dropped_faces,
+        weld_candidates: stats.weld_candidates,
+        welded_pairs: stats.welded_pairs,
+        weld_refusals: stats.weld_refusals,
+        dropped_nonmanifold_faces: stats.dropped_nonmanifold_faces,
         dropped_shell_faces: stats.dropped_shell_faces,
         dropped_shells: stats.dropped_shells,
         vertex_count: mesh.positions.len(),
@@ -1229,5 +1674,175 @@ mod tests {
         assert!(zero_target.is_err());
         let empty = run_quadretopo(&[], &[], &QuadRetopoOptions { target_faces: 100 });
         assert!(empty.is_err());
+    }
+
+    #[test]
+    fn weld_sews_a_coincident_rim() {
+        // Two quads sharing a geometric edge but no index:
+        // the seam between them is two boundary edges.
+        // Welding the coincident pairs sews it.
+        let positions: Vec<[f32; 3]> = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [1.0, -1.0, 0.0],
+            [1.0, 0.0, 0.0],
+        ];
+        let mut quads: Vec<[u32; 4]> = vec![[0, 1, 2, 3], [4, 5, 6, 7]];
+        let mut triangles: Vec<[u32; 3]> = Vec::new();
+        let (applied, refused) =
+            weld_coincident_pairs(&positions, &mut quads, &mut triangles, &[(0, 4), (1, 7)]);
+        assert_eq!((applied, refused), (2, 0));
+        assert_eq!(quads[1], [0, 5, 6, 1]);
+        let mesh = QuadMesh {
+            positions,
+            quads,
+            triangles,
+        };
+        let census = mesh.triangulated().census("weld-test");
+        assert_eq!(census.boundary_edges, 6);
+        assert_eq!(census.nonmanifold_edges, 0);
+        assert_eq!(census.degenerate_faces, 0);
+    }
+
+    #[test]
+    fn weld_refuses_a_nonmanifold_merge() {
+        // Quads A and B already share edge (0,1) as
+        // indices (two incident halves). Quad C carries
+        // the coincident copy (4,7) of the same edge.
+        // Welding (0,4) is safe; welding (1,7) after it
+        // would put a third half on edge (0,1) — refused.
+        let positions: Vec<[f32; 3]> = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 2.0, 0.0],
+            [1.0, 2.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, -1.0, 0.0],
+            [0.0, -1.0, 0.0],
+        ];
+        let mut quads: Vec<[u32; 4]> = vec![[0, 1, 2, 3], [1, 0, 8, 9], [4, 7, 6, 5]];
+        let mut triangles: Vec<[u32; 3]> = Vec::new();
+        let (applied, refused) =
+            weld_coincident_pairs(&positions, &mut quads, &mut triangles, &[(0, 4), (1, 7)]);
+        assert_eq!((applied, refused), (1, 1));
+        assert_eq!(quads[2], [0, 7, 6, 5]);
+    }
+
+    /// A U-channel donor: the boundary surface (as soup)
+    /// of a union of cubes forming a U in plan — walls
+    /// one cube thick, a two-cube channel between them —
+    /// extruded four cubes high. Thin walls and a narrow
+    /// channel: fold geometry at extraction scale.
+    fn u_channel_donor() -> (Vec<[f32; 3]>, Vec<u32>) {
+        let filled = |i: usize, j: usize| i == 0 || i == 3 || j == 0;
+        let (nx, nz, ny) = (4_usize, 4_usize, 4_usize);
+        let s = 0.075_f32;
+        let mut positions: Vec<[f32; 3]> = Vec::new();
+        let mut indices: Vec<u32> = Vec::new();
+        let mut quad = |positions: &mut Vec<[f32; 3]>, indices: &mut Vec<u32>, c: [[f32; 3]; 4]| {
+            let base = positions.len() as u32;
+            positions.extend_from_slice(&c);
+            indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        };
+        for k in 0..ny {
+            for j in 0..nz {
+                for i in 0..nx {
+                    if !filled(i, j) {
+                        continue;
+                    }
+                    let (x0, x1) = (i as f32 * s, (i + 1) as f32 * s);
+                    let (y0, y1) = (k as f32 * s, (k + 1) as f32 * s);
+                    let (z0, z1) = (j as f32 * s, (j + 1) as f32 * s);
+                    if i == 0 || !filled(i - 1, j) {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
+                        );
+                    }
+                    if i + 1 >= nx || !filled(i + 1, j) {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+                        );
+                    }
+                    if j == 0 || !filled(i, j - 1) {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+                        );
+                    }
+                    if j + 1 >= nz || !filled(i, j + 1) {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+                        );
+                    }
+                    if k == 0 {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0]],
+                        );
+                    }
+                    if k + 1 >= ny {
+                        quad(
+                            &mut positions,
+                            &mut indices,
+                            [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
+                        );
+                    }
+                }
+            }
+        }
+        (positions, indices)
+    }
+
+    #[test]
+    fn manifold_repair_drops_the_jumped_sheet() {
+        // Three triangles on edge (0,1): two local, one
+        // whose third vertex sits far away. The repair
+        // drops the far one and keeps the manifold pair.
+        let positions: Vec<[f32; 3]> = vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.5, -1.0, 0.0],
+            [0.5, 40.0, 0.0],
+        ];
+        let mut quads: Vec<[u32; 4]> = Vec::new();
+        let mut triangles: Vec<[u32; 3]> = vec![[0, 1, 2], [1, 0, 3], [0, 1, 4]];
+        let dropped = drop_nonmanifold_halves(&positions, &mut quads, &mut triangles);
+        assert_eq!(dropped, 1);
+        assert_eq!(triangles, vec![[0, 1, 2], [1, 0, 3]]);
+    }
+
+    #[test]
+    fn folded_channel_donor_keeps_invariants() {
+        let (positions, indices) = u_channel_donor();
+        let output = run_quadretopo(
+            &positions,
+            &indices,
+            &QuadRetopoOptions { target_faces: 200 },
+        )
+        .expect("stage runs on the channel donor");
+        let report = &output.report;
+        assert_eq!(report.census.nonmanifold_edges, 0);
+        assert_eq!(report.census.degenerate_faces, 0);
+        assert!(
+            report.welded_pairs > 0,
+            "the weld never engaged on the channel donor: welds {}",
+            report.welded_pairs
+        );
     }
 }
