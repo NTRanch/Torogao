@@ -1,10 +1,10 @@
 //! The `torogao web build` drive-through (G-T10): the real
 //! binary against a stub packager. The stub stands in for the
-//! estate-webgpu-kit's package-game.mjs — what is under test
-//! here is torogao's hook: in-tree validation, the drive, the
-//! manifest relay, and the exit-code contract. The packager
-//! itself is gated in the kit (verify/game-proof.mjs against a
-//! real bundle).
+//! in-tree packager (web/kit/package-game.mjs) — what is under
+//! test here is torogao's hook: in-tree validation, the drive,
+//! the manifest relay, and the exit-code contract. The
+//! packager itself is gated by web/kit/verify/game-proof.mjs
+//! against a real bundle.
 
 use std::fs;
 use std::path::PathBuf;

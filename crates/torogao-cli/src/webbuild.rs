@@ -2,15 +2,20 @@
 //! a title's GLB export and game module into an
 //! estate-web-bundle/1 for the estate WebGPU runtime.
 //!
-//! The packager itself lives in the estate-webgpu-kit
-//! (`package-game.mjs`): the binding is the GLB export form,
-//! which is tree-agnostic (measured — lumen's factory export
-//! is the same form, bounds and root name included), so the
-//! packaging is built once in the kit and this verb is
-//! torogao's hook into it. The verb validates in-tree, drives
-//! the packager, and relays its manifest as the result
-//! document. The bundle it produces is self-contained: no
-//! node, no kit, and no torogao needed to play it.
+//! The packager itself (package-game.mjs) and the runtime
+//! closure it bundles live in this tree at `web/kit/` — the
+//! estate WebGPU kit folded into the tree (Owner ruling
+//! 2026-12-27); each engine tree carries its own copy. The
+//! binding is the GLB export form, which is tree-agnostic
+//! (measured — lumen's factory export is the same form,
+//! bounds and root name included), so the packaging logic is
+//! the same in each tree's copy and this verb is torogao's
+//! hook into its own. `--kit` overrides the in-tree default
+//! for development against another kit copy. The verb
+//! validates in-tree, drives the packager, and relays its
+//! manifest as the result document. The bundle it produces
+//! is self-contained: no node, no kit, and no torogao needed
+//! to play it.
 //!
 //! Exit codes follow the CLI convention (see app.rs): 0
 //! success, 2 the build could not be carried out (a named
@@ -25,7 +30,7 @@ pub const TG_WEB_NODE_MISSING: &str = "TG-WEB-NODE-MISSING";
 pub const TG_WEB_GAME_INCOMPLETE: &str = "TG-WEB-GAME-INCOMPLETE";
 pub const TG_WEB_PACKAGE_FAILED: &str = "TG-WEB-PACKAGE-FAILED";
 
-const USAGE: &str = "usage: torogao web build --glb <path> --game <dir> --kit <dir> \
+const USAGE: &str = "usage: torogao web build --glb <path> --game <dir> [--kit <dir>] \
                      --out <dir> [--title <t>] [--force]";
 
 /// One validated `web build` invocation.
@@ -74,14 +79,28 @@ fn parse_args(args: &[String]) -> Result<Plan, String> {
     for (name, v) in [
         ("--glb", &plan.glb),
         ("--game", &plan.game_dir),
-        ("--kit", &plan.kit_dir),
         ("--out", &plan.out),
     ] {
         if v.is_empty() {
             return Err(format!("{USAGE}\n{name} is required"));
         }
     }
+    if plan.kit_dir.is_empty() {
+        plan.kit_dir = default_kit_dir();
+    }
     Ok(plan)
+}
+
+/// The in-tree kit directory: `web/kit` at the tree root,
+/// resolved from this crate's manifest directory
+/// (crates/torogao-cli — the root is two levels up). The verb
+/// is built from the tree it serves, so the build tree is the
+/// anchor; `--kit` overrides it.
+fn default_kit_dir() -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../web/kit")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// The packager invocation for a plan, as an argv vector (the
@@ -229,6 +248,21 @@ mod tests {
             .is_err()
         );
         assert!(parse_args(&argv(&["--glb"])).is_err());
+    }
+
+    #[test]
+    fn parse_defaults_to_in_tree_kit() {
+        let plan = parse_args(&argv(&[
+            "--glb", "hero.glb", "--game", "game", "--out", "bundle",
+        ]))
+        .expect("invocation without --kit parses");
+        assert!(
+            plan.kit_dir.ends_with("web/kit"),
+            "default kit is the in-tree web/kit, got {}",
+            plan.kit_dir
+        );
+        let argv = packager_args(&plan);
+        assert!(argv[0].ends_with("web/kit/package-game.mjs"));
     }
 
     #[test]
