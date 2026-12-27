@@ -96,6 +96,7 @@ members = [
     "crates/torogao-session",
     "crates/torogao-succubus-core",
     "crates/torogao-succubus",
+    "crates/torogao-succubus-android",
     "crates/torogao-springs",
     "crates/torogao-spine-pose",
     "crates/torogao-spine-compositor",

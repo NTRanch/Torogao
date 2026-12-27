@@ -11231,6 +11231,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-succubus-android"
+version = "0.7.0"
+dependencies = [
+ "ab_glyph",
+ "android-activity 0.6.1",
+ "android_logger",
+ "cpal",
+ "log",
+ "ndk 0.9.0",
+ "serde_json",
+ "softbuffer",
+ "torogao-succubus",
+ "torogao-succubus-core",
+ "winit",
+]
+
+[[package]]
 name = "torogao-succubus-core"
 version = "0.7.0"
 dependencies = [

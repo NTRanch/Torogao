@@ -304,9 +304,21 @@ impl Text {
             "/usr/share/fonts/TTF/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ];
+        // SUCCUBUS_FONT_DIR (the Android shell's port hook):
+        // a directory holding files of the chain's names —
+        // its copies are tried first, in chain order.
+        let mut paths: Vec<std::path::PathBuf> = Vec::new();
+        if let Ok(dir) = std::env::var("SUCCUBUS_FONT_DIR") {
+            for p in candidates {
+                if let Some(name) = std::path::Path::new(p).file_name() {
+                    paths.push(std::path::Path::new(&dir).join(name));
+                }
+            }
+        }
+        paths.extend(candidates.iter().map(std::path::PathBuf::from));
         let mut fonts = Vec::new();
-        for p in candidates {
-            if let Ok(bytes) = std::fs::read(p) {
+        for p in paths {
+            if let Ok(bytes) = std::fs::read(&p) {
                 let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
                 if let Ok(f) = FontRef::try_from_slice(leaked) {
                     fonts.push(f);
@@ -535,7 +547,10 @@ impl Mixer {
 struct AudioEngine {
     root: Option<PathBuf>,
     cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>>,
+    #[cfg(not(target_os = "android"))]
     _stream: Option<cpal::Stream>,
+    #[cfg(target_os = "android")]
+    _stream: Option<()>,
     device_ok: bool,
     bgm_name: Option<&'static str>,
     warned: std::collections::HashSet<String>,
@@ -543,11 +558,20 @@ struct AudioEngine {
 
 impl AudioEngine {
     fn new(root: Option<PathBuf>) -> AudioEngine {
+        #[cfg(not(target_os = "android"))]
         use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
         let cmds: std::sync::Arc<std::sync::Mutex<Vec<AudioCmd>>> =
             std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        #[cfg(not(target_os = "android"))]
         let mut stream: Option<cpal::Stream> = None;
+        #[cfg(target_os = "android")]
+        let stream: Option<()> = None;
         let mut device_ok = false;
+        #[cfg(target_os = "android")]
+        eprintln!(
+            "AUDIO modelled only: the Android shell carries no cpal device backend; cues logged, not sounded"
+        );
+        #[cfg(not(target_os = "android"))]
         match cpal::default_host().default_output_device() {
             Some(device) => match device.default_output_config() {
                 Ok(config) => {
@@ -1882,7 +1906,7 @@ impl ApplicationHandler for App {
     }
 }
 
-fn main() {
+fn run() {
     let seat = std::env::var("SUCCUBUS_SETTINGS_JSON")
         .ok()
         .and_then(|p| load_seat_texts(&p));
@@ -1972,9 +1996,54 @@ fn main() {
         settings_path,
         settings_dirty: false,
     };
-    let event_loop = EventLoop::new().expect("event loop");
+    let event_loop = build_event_loop();
     let mut app = app;
     event_loop.run_app(&mut app).expect("run");
+}
+
+/// Event-loop construction. Desktop is exactly the stock
+/// `EventLoop::new()`. Android (the torogao-succubus-android
+/// shell crate's port) must hand winit the `AndroidApp` the
+/// android-activity runtime gave `android_main`; the shell
+/// stashes it in `SUCCUBUS_ANDROID_APP` and enters through
+/// `android_run`. Both Android items are cfg-gated out of
+/// every desktop build.
+#[cfg(not(target_os = "android"))]
+fn build_event_loop() -> EventLoop<()> {
+    EventLoop::new().expect("event loop")
+}
+
+#[cfg(target_os = "android")]
+fn build_event_loop() -> EventLoop<()> {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    let app = SUCCUBUS_ANDROID_APP
+        .lock()
+        .expect("android app slot poisoned")
+        .take()
+        .expect("android_main did not stash an AndroidApp");
+    EventLoop::builder()
+        .with_android_app(app)
+        .build()
+        .expect("event loop")
+}
+
+/// The AndroidApp slot the hosting shell crate fills before
+/// calling `android_run` (see build_event_loop).
+#[cfg(target_os = "android")]
+pub static SUCCUBUS_ANDROID_APP: std::sync::Mutex<
+    Option<winit::platform::android::activity::AndroidApp>,
+> = std::sync::Mutex::new(None);
+
+/// Entry for the Android shell crate: identical to `main`
+/// minus the process exit (the activity owns the process).
+#[cfg(target_os = "android")]
+pub fn android_run() {
+    run()
+}
+
+#[cfg(not(target_os = "android"))]
+fn main() {
+    run()
 }
 
 #[cfg(test)]
