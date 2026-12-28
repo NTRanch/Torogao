@@ -54,12 +54,12 @@
 //!   measurement.
 //! - **Physics and motion playback** run in their own
 //!   modules (`physics`, `motion`): physics3 strands
-//!   simulate under this crate's documented reading of the
-//!   format (bit-parity with the commercial runtime's
-//!   physics is not claimed — no specimen pairs a physics3
-//!   document with recorded runtime output), and motion3
-//!   clips play with fade ramps; PartOpacity and Model
-//!   curves are counted unapplied with reasons.
+//!   simulate as a faithful port of the Cubism SDK
+//!   Framework's physics evaluation, bit-identical to
+//!   the recorded SDK specimen (atomholly, 600 steps,
+//!   full parameter table) gated in `tests/gate.rs`, and
+//!   motion3 clips play with fade ramps; PartOpacity and
+//!   Model curves are counted unapplied with reasons.
 //! - **Commercial-runtime loadability** of emitted files is
 //!   unverified estate-wide (no Live2D runtime exists on the
 //!   estate); the gate of record is round-trip through

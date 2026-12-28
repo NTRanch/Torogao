@@ -29,7 +29,7 @@ use std::process::ExitCode;
 
 use torogao_live2d::eval::evaluate;
 use torogao_live2d::render::{Texture, render};
-use torogao_live2d::{Model, MotionClip, MotionPlayer, PhysicsRig, PhysicsSim, Spec};
+use torogao_live2d::{Model, MotionClip, MotionPlayer, PhysicsSim, Spec};
 
 fn main() -> ExitCode {
     match run() {
@@ -181,9 +181,9 @@ fn run() -> torogao_live2d::Result<String> {
     default_frame.save_png(&default_png)?;
     posed_frame.save_png(&posed_png)?;
 
-    let physics_report = match (physics_steps, &model.physics) {
-        (Some(steps), Some(document)) => {
-            let rig = PhysicsRig::from_json(document)?;
+    let physics_report = match (physics_steps, model.physics_rig()) {
+        (Some(steps), Some(rig)) => {
+            let rig = rig?;
             let mut values: BTreeMap<String, f32> = model
                 .moc3
                 .parameters
@@ -193,8 +193,8 @@ fn run() -> torogao_live2d::Result<String> {
             for (id, value) in &overrides {
                 values.insert(id.clone(), *value);
             }
-            let mut sim = PhysicsSim::new(rig.clone());
-            let mut twin = PhysicsSim::new(rig);
+            let mut sim = PhysicsSim::new(rig.clone(), &model.moc3.parameters);
+            let mut twin = PhysicsSim::new(rig, &model.moc3.parameters);
             let mut twin_identical = true;
             let mut ranges: BTreeMap<String, (f32, f32, f32)> = BTreeMap::new();
             for _ in 0..steps {

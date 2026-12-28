@@ -336,7 +336,10 @@ impl Drive {
         let min = required_num(data, "min")?;
         let max = required_num(data, "max")?;
         let default = required_num(data, "defaultValue")?;
-        if !(min < max) || default < min || default > max {
+        if !matches!(min.partial_cmp(&max), Some(std::cmp::Ordering::Less))
+            || default < min
+            || default > max
+        {
             return Err((
                 "parameter_invalid",
                 "min < max and defaultValue inside the range are required".to_string(),

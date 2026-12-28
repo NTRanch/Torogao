@@ -855,42 +855,66 @@ fn synthetic_physics_json() -> Value {
     })
 }
 
+/// The synthetic rig's parameter table: physics
+/// normalization and output clamping read the moc
+/// parameter ranges, so the sim needs them.
+fn synthetic_physics_parameters() -> Vec<torogao_live2d::moc3::Parameter> {
+    vec![
+        torogao_live2d::moc3::Parameter {
+            id: "ParamRoot".to_string(),
+            min: -10.0,
+            max: 10.0,
+            default: 0.0,
+        },
+        torogao_live2d::moc3::Parameter {
+            id: "ParamSwing".to_string(),
+            min: -30.0,
+            max: 30.0,
+            default: 0.0,
+        },
+    ]
+}
+
 #[test]
 fn synthetic_physics_strand_falls_and_settles() {
     let rig = PhysicsRig::from_json(&synthetic_physics_json()).expect("physics rig parses");
     assert_eq!(rig.settings.len(), 1);
-    let mut sim = PhysicsSim::new(rig.clone());
-    let mut twin = PhysicsSim::new(rig);
+    let parameters = synthetic_physics_parameters();
+    let mut sim = PhysicsSim::new(rig.clone(), &parameters);
+    let mut twin = PhysicsSim::new(rig, &parameters);
 
-    // One step from rest: particle 1 falls one unit and
-    // the constraint pass pulls it back onto its unit
-    // circle, so the first segment sits at exactly -45
-    // degrees and the Angle output is (-45 / 20) * 40.
+    // SDK initialization: the strand starts as a
+    // vertical chain of authored radii above the root —
+    // (0,0), (0,1), (0,2) — not at the authored
+    // positions, and at zero angle input the gravity
+    // direction runs along the chain, so one step from
+    // rest leaves the strand vertical and the Angle
+    // output at (numerically) zero.
     let out = sim.step(&BTreeMap::new());
     twin.step(&BTreeMap::new());
     let swing = out["ParamSwing"];
     assert!(
-        (swing - -90.0).abs() < 1.0e-3,
-        "one-step swing must be -90, got {swing}"
+        swing.abs() < 1.0e-3,
+        "one-step swing must be ~0 under SDK semantics, got {swing}"
     );
     let first = sim.positions(0)[1];
     assert!(
-        (first.0 - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-5
-            && (first.1 + std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-5,
-        "particle 1 must sit at (1/sqrt(2), -1/sqrt(2)), got {first:?}"
+        first.0.abs() < 1.0e-5 && (first.1 - 1.0).abs() < 1.0e-5,
+        "particle 1 must sit at ~(0, 1), got {first:?}"
     );
 
-    // The X input at its maximum pins the root one
-    // half-span (10) to the right.
+    // The X input at its maximum pins the root at
+    // exactly -10: the SDK's normalization negates
+    // non-reflected inputs.
     let mut driven = BTreeMap::new();
     driven.insert("ParamRoot".to_string(), 10.0_f32);
     sim.step(&driven);
     twin.step(&driven);
-    assert_eq!(sim.positions(0)[0], (10.0, 0.0));
+    assert_eq!(sim.positions(0)[0], (-10.0, 0.0));
 
-    // Twin runs agree at every step; the strand settles
-    // hanging straight down (segment angle -90 degrees,
-    // output -180).
+    // Twin runs agree at every step; with the input
+    // released the strand settles back to vertical and
+    // the Angle output settles to ~0.
     let mut last = 0.0_f32;
     for _ in 0..600 {
         let out = sim.step(&BTreeMap::new());
@@ -901,8 +925,8 @@ fn synthetic_physics_strand_falls_and_settles() {
     }
     eprintln!("synthetic physics settled swing: {last}");
     assert!(
-        (last - -180.0).abs() < 18.0,
-        "the strand must settle hanging down, swing {last}"
+        last.abs() < 1.0,
+        "the strand must settle vertical, swing {last}"
     );
 }
 
@@ -916,11 +940,13 @@ fn atomholly_physics_simulates_deterministically() {
         return;
     };
     let model = Model::load_dir(std::path::Path::new(&dir)).expect("atomholly loads");
-    let document = model.physics.as_ref().expect("atomholly carries physics");
-    let rig = PhysicsRig::from_json(document).expect("atomholly physics parses");
+    let rig = model
+        .physics_rig()
+        .expect("atomholly carries physics")
+        .expect("atomholly physics parses");
     assert_eq!(rig.settings.len(), 12);
-    let mut sim = PhysicsSim::new(rig.clone());
-    let mut twin = PhysicsSim::new(rig);
+    let mut sim = PhysicsSim::new(rig.clone(), &model.moc3.parameters);
+    let mut twin = PhysicsSim::new(rig, &model.moc3.parameters);
 
     let mut values: BTreeMap<String, f32> = model
         .moc3
@@ -931,11 +957,16 @@ fn atomholly_physics_simulates_deterministically() {
     let mut ranges: BTreeMap<String, (f32, f32)> = BTreeMap::new();
     for step in 0..600 {
         if step == 60 {
-            values.insert("ParamEyeROpen".to_string(), 1.0);
+            values.insert("ParamEyeROpen".to_string(), 0.0);
         }
         let out = sim.step(&values);
         twin.step(&values);
         assert_eq!(sim.state_hash(), twin.state_hash(), "twin sims must agree");
+        // Runtime flow: physics outputs persist in the
+        // model's parameter state.
+        for (id, value) in &out {
+            values.insert(id.clone(), *value);
+        }
         for (id, value) in &out {
             assert!(value.is_finite(), "output {id} must stay finite");
             let entry = ranges.entry(id.clone()).or_insert((*value, *value));
@@ -955,6 +986,155 @@ fn atomholly_physics_simulates_deterministically() {
         max_range > 0.01,
         "stepping ParamEyeROpen must move a physics output, max range {max_range}"
     );
+}
+
+/// Bit-parity gate of record for physics3: atomholly
+/// driven through the real Cubism SDK runtime (Framework
+/// `CubismPhysics` from SDK for Native 5-r.3 on Core)
+/// under a recorded input sequence, compared bit-for-bit
+/// against this crate's simulation over the full moc
+/// parameter table at every step. Runs only when
+/// TOROGAO_LIVE2D_PHYSICS_SPECIMEN_DIR names the specimen
+/// home (inputs.txt + core-outputs.txt, see the B3M
+/// leg-3 account); TOROGAO_LIVE2D_REQUIRE_SPECIMENS turns
+/// a missing specimen into a failure.
+#[test]
+fn atomholly_physics_matches_sdk_specimen() {
+    let (Some(dir), Some(specimen_dir)) = (
+        std::env::var_os("TOROGAO_LIVE2D_ATOMHOLLY_DIR"),
+        std::env::var_os("TOROGAO_LIVE2D_PHYSICS_SPECIMEN_DIR"),
+    ) else {
+        assert!(
+            std::env::var_os("TOROGAO_LIVE2D_REQUIRE_SPECIMENS").is_none(),
+            "TOROGAO_LIVE2D_REQUIRE_SPECIMENS is set but the atomholly or physics specimen env is not"
+        );
+        return;
+    };
+    let specimen_dir = std::path::PathBuf::from(specimen_dir);
+    let model = Model::load_dir(std::path::Path::new(&dir)).expect("atomholly loads");
+    let rig = model
+        .physics_rig()
+        .expect("atomholly carries physics")
+        .expect("atomholly physics parses");
+
+    // Specimen inputs: "steps N" then "<step> <Id> <value>".
+    let inputs_text =
+        std::fs::read_to_string(specimen_dir.join("inputs.txt")).expect("specimen inputs read");
+    let mut input_lines = inputs_text.lines();
+    let steps: usize = input_lines
+        .next()
+        .and_then(|line| line.strip_prefix("steps "))
+        .and_then(|n| n.parse().ok())
+        .expect("specimen inputs header");
+    let mut assignments: BTreeMap<usize, Vec<(String, f32)>> = BTreeMap::new();
+    for line in input_lines {
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let step: usize = parts
+            .next()
+            .and_then(|p| p.parse().ok())
+            .expect("input step");
+        let id = parts.next().expect("input id").to_string();
+        let value: f32 = parts
+            .next()
+            .and_then(|p| p.parse().ok())
+            .expect("input value");
+        assignments.entry(step).or_default().push((id, value));
+    }
+
+    // Recorded SDK outputs: a parameter table (id, min,
+    // max, default as %.9g text) then one "step" line per
+    // step with every parameter's f32 bits in hex.
+    let core_text = std::fs::read_to_string(specimen_dir.join("core-outputs.txt"))
+        .expect("specimen core outputs read");
+    let mut core_steps: Vec<Vec<u32>> = Vec::new();
+    for line in core_text.lines() {
+        let mut parts = line.split_whitespace();
+        match parts.next() {
+            Some("param") => {
+                let _index: usize = parts
+                    .next()
+                    .and_then(|p| p.parse().ok())
+                    .expect("param index");
+                let id = parts.next().expect("param id");
+                let expected = model
+                    .moc3
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == id)
+                    .expect("core param exists in moc");
+                // %.9g round-trips f32 exactly.
+                let mut fields = parts;
+                assert_eq!(fields.next(), Some("min"));
+                let min: f32 = fields
+                    .next()
+                    .and_then(|p| p.parse().ok())
+                    .expect("param min");
+                assert_eq!(fields.next(), Some("max"));
+                let max: f32 = fields
+                    .next()
+                    .and_then(|p| p.parse().ok())
+                    .expect("param max");
+                assert_eq!(fields.next(), Some("default"));
+                let default: f32 = fields
+                    .next()
+                    .and_then(|p| p.parse().ok())
+                    .expect("param default");
+                assert_eq!(
+                    (min, max, default),
+                    (expected.min, expected.max, expected.default),
+                    "core parameter table disagrees with the moc for {id}"
+                );
+            }
+            Some("step") => {
+                let _step: usize = parts
+                    .next()
+                    .and_then(|p| p.parse().ok())
+                    .expect("step index");
+                core_steps.push(
+                    parts
+                        .map(|p| u32::from_str_radix(p, 16).expect("step bits"))
+                        .collect(),
+                );
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(core_steps.len(), steps, "specimen step count");
+
+    let mut values: BTreeMap<String, f32> = model
+        .moc3
+        .parameters
+        .iter()
+        .map(|parameter| (parameter.id.clone(), parameter.default))
+        .collect();
+    let mut sim = PhysicsSim::new(rig, &model.moc3.parameters);
+    let mut compared = 0_usize;
+    for (step, core_row) in core_steps.iter().enumerate() {
+        if let Some(list) = assignments.get(&step) {
+            for (id, value) in list {
+                values.insert(id.clone(), *value);
+            }
+        }
+        let driven = sim.step(&values);
+        for (id, value) in &driven {
+            values.insert(id.clone(), *value);
+        }
+        for (index, parameter) in model.moc3.parameters.iter().enumerate() {
+            let estate = values[&parameter.id].to_bits();
+            let core = core_row[index];
+            assert_eq!(
+                estate, core,
+                "step {step} parameter {}: estate {estate:08x} != SDK {core:08x}",
+                parameter.id
+            );
+            compared += 1;
+        }
+    }
+    eprintln!("atomholly physics specimen: {compared} values bit-identical");
+    assert_eq!(compared, steps * model.moc3.parameters.len());
 }
 
 /// A five-curve clip exercising every segment kind plus a

@@ -41,6 +41,12 @@ pub struct Model {
     pub textures: Vec<String>,
     /// The physics3 document, when the model references one.
     pub physics: Option<Value>,
+    /// The physics3 document's raw text, kept because the
+    /// Cubism runtime's numeric parser does not round the
+    /// way standard JSON parsers do — bit-parity physics
+    /// parses the text (see `physics::PhysicsRig::
+    /// from_json_text`).
+    pub physics_text: Option<String>,
     pub motions: Vec<Motion>,
     pub expressions: Vec<Expression>,
     pub eye_blink: Vec<String>,
@@ -123,9 +129,19 @@ impl Model {
                 .collect::<Result<Vec<_>>>()?,
             None => Vec::new(),
         };
-        let physics = match refs.get("Physics").and_then(Value::as_str) {
-            Some(file) => Some(read_json(&dir.join(file), "physics3.json")?),
-            None => None,
+        let (physics, physics_text) = match refs.get("Physics").and_then(Value::as_str) {
+            Some(file) => {
+                let path = dir.join(file);
+                let text = std::fs::read_to_string(&path).map_err(|error| {
+                    Live2dError::new(
+                        "io",
+                        format!("cannot read physics3.json {}: {error}", path.display()),
+                    )
+                })?;
+                let document = serde_json::from_str(&text)?;
+                (Some(document), Some(text))
+            }
+            None => (None, None),
         };
         let mut motions = Vec::new();
         if let Some(groups) = refs.get("Motions").and_then(Value::as_object) {
@@ -193,11 +209,24 @@ impl Model {
             moc3,
             textures,
             physics,
+            physics_text,
             motions,
             expressions,
             eye_blink,
             lip_sync,
         })
+    }
+
+    /// The model's physics rig, parsed from the raw
+    /// document text so its constants carry the Cubism
+    /// runtime's parsed bits; `None` when the model
+    /// references no physics3 document.
+    pub fn physics_rig(&self) -> Option<Result<crate::physics::PhysicsRig>> {
+        match (&self.physics_text, &self.physics) {
+            (Some(text), _) => Some(crate::physics::PhysicsRig::from_json_text(text)),
+            (None, Some(document)) => Some(crate::physics::PhysicsRig::from_json(document)),
+            (None, None) => None,
+        }
     }
 
     /// Supply binding keys from the model set's authoring
