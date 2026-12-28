@@ -8,7 +8,15 @@
 //! Usage:
 //!   torogao-live2d-run <model_dir> [--param Id=value]...
 //!       [--keys-from spec.json] [--size N]
+//!       [--physics STEPS] [--motion INDEX [--time SECONDS]]
 //!       [--out-prefix PATH]
+//!
+//! `--physics` runs the model's physics3 simulation for
+//! STEPS authored frames at the (possibly overridden)
+//! parameter values and reports per-output ranges and the
+//! twin-run state hash. `--motion` plays the model's
+//! motion INDEX to `--time` seconds (default: the clip's
+//! duration) and reports the sampled overrides.
 //!
 //! Writes `<prefix>-default.png`, `<prefix>-posed.png`, and
 //! `<prefix>-report.json` (default prefix: `live2d-run` in
@@ -21,7 +29,7 @@ use std::process::ExitCode;
 
 use torogao_live2d::eval::evaluate;
 use torogao_live2d::render::{Texture, render};
-use torogao_live2d::{Model, Spec};
+use torogao_live2d::{Model, MotionClip, MotionPlayer, PhysicsRig, PhysicsSim, Spec};
 
 fn main() -> ExitCode {
     match run() {
@@ -41,6 +49,9 @@ fn run() -> torogao_live2d::Result<String> {
     let mut model_dir: Option<PathBuf> = None;
     let mut overrides = BTreeMap::new();
     let mut keys_from: Option<PathBuf> = None;
+    let mut physics_steps: Option<usize> = None;
+    let mut motion_index: Option<usize> = None;
+    let mut motion_time: Option<f32> = None;
     let mut size = 512_usize;
     let mut prefix = PathBuf::from("live2d-run");
     let mut at = 0;
@@ -70,6 +81,47 @@ fn run() -> torogao_live2d::Result<String> {
                 keys_from = Some(PathBuf::from(args.get(at).ok_or_else(|| {
                     torogao_live2d::Live2dError::new("usage", "--keys-from needs a spec path")
                 })?));
+            }
+            "--physics" => {
+                at += 1;
+                physics_steps = Some(
+                    args.get(at)
+                        .and_then(|value| value.parse().ok())
+                        .filter(|value| *value > 0)
+                        .ok_or_else(|| {
+                            torogao_live2d::Live2dError::new(
+                                "usage",
+                                "--physics needs a positive integer",
+                            )
+                        })?,
+                );
+            }
+            "--motion" => {
+                at += 1;
+                motion_index = Some(
+                    args.get(at)
+                        .and_then(|value| value.parse().ok())
+                        .ok_or_else(|| {
+                            torogao_live2d::Live2dError::new(
+                                "usage",
+                                "--motion needs a motion index",
+                            )
+                        })?,
+                );
+            }
+            "--time" => {
+                at += 1;
+                motion_time = Some(
+                    args.get(at)
+                        .and_then(|value| value.parse().ok())
+                        .filter(|value| *value >= 0.0)
+                        .ok_or_else(|| {
+                            torogao_live2d::Live2dError::new(
+                                "usage",
+                                "--time needs a non-negative number",
+                            )
+                        })?,
+                );
             }
             "--size" => {
                 at += 1;
@@ -129,6 +181,100 @@ fn run() -> torogao_live2d::Result<String> {
     default_frame.save_png(&default_png)?;
     posed_frame.save_png(&posed_png)?;
 
+    let physics_report = match (physics_steps, &model.physics) {
+        (Some(steps), Some(document)) => {
+            let rig = PhysicsRig::from_json(document)?;
+            let mut values: BTreeMap<String, f32> = model
+                .moc3
+                .parameters
+                .iter()
+                .map(|parameter| (parameter.id.clone(), parameter.default))
+                .collect();
+            for (id, value) in &overrides {
+                values.insert(id.clone(), *value);
+            }
+            let mut sim = PhysicsSim::new(rig.clone());
+            let mut twin = PhysicsSim::new(rig);
+            let mut twin_identical = true;
+            let mut ranges: BTreeMap<String, (f32, f32, f32)> = BTreeMap::new();
+            for _ in 0..steps {
+                let out = sim.step(&values);
+                let twin_out = twin.step(&values);
+                if sim.state_hash() != twin.state_hash() || out != twin_out {
+                    twin_identical = false;
+                }
+                for (id, value) in &out {
+                    let entry = ranges.entry(id.clone()).or_insert((*value, *value, *value));
+                    entry.0 = entry.0.min(*value);
+                    entry.1 = entry.1.max(*value);
+                    entry.2 = *value;
+                }
+            }
+            Some(serde_json::json!({
+                "steps": steps,
+                "settings": sim.rig().settings.len(),
+                "state_hash": sim.state_hash(),
+                "twin_identical": twin_identical,
+                "outputs": ranges
+                    .iter()
+                    .map(|(id, (min, max, last))| {
+                        serde_json::json!({"parameter": id, "min": min, "max": max, "final": last})
+                    })
+                    .collect::<Vec<_>>(),
+            }))
+        }
+        (Some(_), None) => {
+            return Err(torogao_live2d::Live2dError::new(
+                "usage",
+                "--physics given but the model references no physics3 document",
+            ));
+        }
+        (None, _) => None,
+    };
+    let motion_report = match motion_index {
+        Some(index) => {
+            let motion = model.motions.get(index).ok_or_else(|| {
+                torogao_live2d::Live2dError::new(
+                    "usage",
+                    format!("--motion index {index} is outside the model's motions"),
+                )
+            })?;
+            let clip = MotionClip::from_json(&motion.document)?;
+            let start: BTreeMap<String, f32> = model
+                .moc3
+                .parameters
+                .iter()
+                .map(|parameter| (parameter.id.clone(), parameter.default))
+                .collect();
+            let mut player = MotionPlayer::new(
+                clip,
+                start,
+                motion.fade_in.unwrap_or(1.0),
+                motion.fade_out.unwrap_or(1.0),
+            );
+            let target = motion_time.unwrap_or(player.clip.duration);
+            let steps = (target / (1.0 / 30.0)).ceil() as usize;
+            for _ in 0..steps {
+                player.advance(1.0 / 30.0);
+            }
+            let sample = player.sample();
+            Some(serde_json::json!({
+                "index": index,
+                "file": motion.file,
+                "time": player.time,
+                "finished": player.finished,
+                "driven_parameters": sample.len(),
+                "unapplied": player
+                    .unapplied
+                    .iter()
+                    .map(|(reason, count)| (reason.to_string(), serde_json::json!(count)))
+                    .collect::<serde_json::Map<String, serde_json::Value>>(),
+                "sample": sample,
+            }))
+        }
+        None => None,
+    };
+
     let unapplied: serde_json::Map<String, serde_json::Value> = defaults
         .unapplied_bindings
         .iter()
@@ -179,6 +325,8 @@ fn run() -> torogao_live2d::Result<String> {
             },
             "twin_identical": twin_frame.pixels == default_frame.pixels,
         },
+        "physics": physics_report,
+        "motion": motion_report,
     });
     let text = serde_json::to_string_pretty(&report)?;
     std::fs::write(&report_path, format!("{text}\n"))?;

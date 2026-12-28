@@ -791,3 +791,272 @@ fn atomholly_matches_cubism_core_truth() {
         );
     }
 }
+
+// ---------- B3b: physics3 + motion3 ----------
+
+use torogao_live2d::{MotionClip, MotionPlayer, PhysicsRig, PhysicsSim};
+
+/// A one-strand physics rig: three particles on the +X
+/// axis under gravity (0, -1), one X input driving the
+/// root, one Angle output reading the first segment.
+fn synthetic_physics_json() -> Value {
+    json!({
+        "Version": 3,
+        "Meta": {
+            "PhysicsSettingCount": 1,
+            "TotalInputCount": 1,
+            "TotalOutputCount": 1,
+            "VertexCount": 3,
+            "Fps": 60,
+            "EffectiveForces": {
+                "Gravity": {"X": 0, "Y": -1},
+                "Wind": {"X": 0, "Y": 0}
+            }
+        },
+        "PhysicsSettings": [{
+            "Id": "PhysicsSetting1",
+            "Input": [{
+                "Source": {"Target": "Parameter", "Id": "ParamRoot"},
+                "Weight": 100,
+                "Type": "X",
+                "Reflect": false
+            }],
+            "Output": [{
+                "Destination": {"Target": "Parameter", "Id": "ParamSwing"},
+                "VertexIndex": 1,
+                "Scale": 40,
+                "Weight": 100,
+                "Type": "Angle",
+                "Reflect": false
+            }],
+            "Vertices": [
+                {"Position": {"X": 0, "Y": 0}, "Mobility": 1, "Delay": 0.9, "Acceleration": 1, "Radius": 0},
+                {"Position": {"X": 1, "Y": 0}, "Mobility": 1, "Delay": 0.9, "Acceleration": 1, "Radius": 1},
+                {"Position": {"X": 2, "Y": 0}, "Mobility": 1, "Delay": 0.9, "Acceleration": 1, "Radius": 1}
+            ],
+            "Normalization": {
+                "Position": {"Minimum": -10, "Default": 0, "Maximum": 10},
+                "Angle": {"Minimum": -10, "Default": 0, "Maximum": 10}
+            }
+        }]
+    })
+}
+
+#[test]
+fn synthetic_physics_strand_falls_and_settles() {
+    let rig = PhysicsRig::from_json(&synthetic_physics_json()).expect("physics rig parses");
+    assert_eq!(rig.settings.len(), 1);
+    let mut sim = PhysicsSim::new(rig.clone());
+    let mut twin = PhysicsSim::new(rig);
+
+    // One step from rest: particle 1 falls one unit and
+    // the constraint pass pulls it back onto its unit
+    // circle, so the first segment sits at exactly -45
+    // degrees and the Angle output is (-45 / 20) * 40.
+    let out = sim.step(&BTreeMap::new());
+    twin.step(&BTreeMap::new());
+    let swing = out["ParamSwing"];
+    assert!(
+        (swing - -90.0).abs() < 1.0e-3,
+        "one-step swing must be -90, got {swing}"
+    );
+    let first = sim.positions(0)[1];
+    assert!(
+        (first.0 - std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-5
+            && (first.1 + std::f32::consts::FRAC_1_SQRT_2).abs() < 1.0e-5,
+        "particle 1 must sit at (1/sqrt(2), -1/sqrt(2)), got {first:?}"
+    );
+
+    // The X input at its maximum pins the root one
+    // half-span (10) to the right.
+    let mut driven = BTreeMap::new();
+    driven.insert("ParamRoot".to_string(), 10.0_f32);
+    sim.step(&driven);
+    twin.step(&driven);
+    assert_eq!(sim.positions(0)[0], (10.0, 0.0));
+
+    // Twin runs agree at every step; the strand settles
+    // hanging straight down (segment angle -90 degrees,
+    // output -180).
+    let mut last = 0.0_f32;
+    for _ in 0..600 {
+        let out = sim.step(&BTreeMap::new());
+        twin.step(&BTreeMap::new());
+        assert_eq!(sim.state_hash(), twin.state_hash(), "twin sims must agree");
+        last = out["ParamSwing"];
+        assert!(last.is_finite(), "outputs stay finite");
+    }
+    eprintln!("synthetic physics settled swing: {last}");
+    assert!(
+        (last - -180.0).abs() < 18.0,
+        "the strand must settle hanging down, swing {last}"
+    );
+}
+
+#[test]
+fn atomholly_physics_simulates_deterministically() {
+    let Some(dir) = std::env::var_os("TOROGAO_LIVE2D_ATOMHOLLY_DIR") else {
+        assert!(
+            std::env::var_os("TOROGAO_LIVE2D_REQUIRE_SPECIMENS").is_none(),
+            "TOROGAO_LIVE2D_REQUIRE_SPECIMENS is set but TOROGAO_LIVE2D_ATOMHOLLY_DIR is not"
+        );
+        return;
+    };
+    let model = Model::load_dir(std::path::Path::new(&dir)).expect("atomholly loads");
+    let document = model.physics.as_ref().expect("atomholly carries physics");
+    let rig = PhysicsRig::from_json(document).expect("atomholly physics parses");
+    assert_eq!(rig.settings.len(), 12);
+    let mut sim = PhysicsSim::new(rig.clone());
+    let mut twin = PhysicsSim::new(rig);
+
+    let mut values: BTreeMap<String, f32> = model
+        .moc3
+        .parameters
+        .iter()
+        .map(|parameter| (parameter.id.clone(), parameter.default))
+        .collect();
+    let mut ranges: BTreeMap<String, (f32, f32)> = BTreeMap::new();
+    for step in 0..600 {
+        if step == 60 {
+            values.insert("ParamEyeROpen".to_string(), 1.0);
+        }
+        let out = sim.step(&values);
+        twin.step(&values);
+        assert_eq!(sim.state_hash(), twin.state_hash(), "twin sims must agree");
+        for (id, value) in &out {
+            assert!(value.is_finite(), "output {id} must stay finite");
+            let entry = ranges.entry(id.clone()).or_insert((*value, *value));
+            entry.0 = entry.0.min(*value);
+            entry.1 = entry.1.max(*value);
+        }
+    }
+    let max_range = ranges
+        .values()
+        .map(|(min, max)| max - min)
+        .fold(0.0_f32, f32::max);
+    eprintln!(
+        "atomholly physics: {} driven parameters, max output range {max_range}",
+        ranges.len()
+    );
+    assert!(
+        max_range > 0.01,
+        "stepping ParamEyeROpen must move a physics output, max range {max_range}"
+    );
+}
+
+/// A five-curve clip exercising every segment kind plus a
+/// PartOpacity curve.
+fn synthetic_motion_json(looping: bool) -> Value {
+    json!({
+        "Meta": {
+            "Duration": 1.0,
+            "Fps": 30.0,
+            "Loop": looping,
+            "CurveCount": 5,
+            "TotalSegmentCount": 5,
+            "TotalPointCount": 12
+        },
+        "Curves": [
+            {"Target": "Parameter", "Id": "PLinear", "Segments": [0, 0, 0, 1, 2]},
+            {"Target": "Parameter", "Id": "PBezier", "Segments": [0, 0, 1, 0.25, 0, 0.75, 2, 1, 2]},
+            {"Target": "Parameter", "Id": "PStepped", "Segments": [0, 3, 2, 1, 7]},
+            {"Target": "Parameter", "Id": "PInverse", "Segments": [0, 3, 3, 1, 7]},
+            {"Target": "PartOpacity", "Id": "Part1", "Segments": [0, 1, 0, 1, 0]}
+        ]
+    })
+}
+
+#[test]
+fn synthetic_motion_segments_and_player() {
+    let clip = MotionClip::from_json(&synthetic_motion_json(false)).expect("motion clip parses");
+    assert_eq!(clip.curves.len(), 5);
+    let value = |id: &str, t: f32| {
+        clip.curves
+            .iter()
+            .find(|curve| curve.id == id)
+            .expect("curve exists")
+            .value_at(t)
+    };
+    assert!((value("PLinear", 0.5) - 1.0).abs() < 1.0e-6);
+    assert!((value("PBezier", 0.5) - 1.0).abs() < 1.0e-4);
+    assert_eq!(value("PStepped", 0.999), 3.0);
+    assert_eq!(value("PStepped", 1.0), 7.0);
+    assert_eq!(value("PInverse", 0.0), 3.0);
+    assert_eq!(value("PInverse", 0.001), 7.0);
+    assert_eq!(value("PInverse", 1.0), 7.0);
+
+    // Fade-in: at half the ramp the sample sits halfway
+    // between the start value and the curve value.
+    let mut start = BTreeMap::new();
+    start.insert("PLinear".to_string(), 0.0_f32);
+    let mut player = MotionPlayer::new(clip.clone(), start, 0.5, 0.0);
+    assert_eq!(
+        player
+            .unapplied
+            .get("part opacity has no evaluation surface"),
+        Some(&1)
+    );
+    player.advance(0.25);
+    let sample = player.sample();
+    assert!(
+        (sample["PLinear"] - 0.25).abs() < 1.0e-6,
+        "half-faded sample must be 0.25, got {}",
+        sample["PLinear"]
+    );
+    // One-shot: advancing past the end finishes, clamped.
+    player.advance(10.0);
+    assert!(player.finished);
+    assert_eq!(player.time, 1.0);
+
+    // Looping: the playhead wraps modulo the duration.
+    let looping = MotionClip::from_json(&synthetic_motion_json(true)).expect("looping clip parses");
+    let mut player = MotionPlayer::new(looping, BTreeMap::new(), 0.0, 0.0);
+    player.advance(1.25);
+    assert!(!player.finished);
+    assert!((player.time - 0.25).abs() < 1.0e-6);
+}
+
+#[test]
+fn specimen_motion_clips_play() {
+    let Some(dir) = std::env::var_os("TOROGAO_LIVE2D_T0158_DIR") else {
+        assert!(
+            std::env::var_os("TOROGAO_LIVE2D_REQUIRE_SPECIMENS").is_none(),
+            "TOROGAO_LIVE2D_REQUIRE_SPECIMENS is set but TOROGAO_LIVE2D_T0158_DIR is not"
+        );
+        return;
+    };
+    let dir = std::path::Path::new(&dir);
+    let cross_text = std::fs::read_to_string(dir.join("cross/motion/cross_1-0181.motion3.json"))
+        .expect("cross motion reads");
+    let cross_doc: Value = serde_json::from_str(&cross_text).expect("cross motion parses");
+    let clip = MotionClip::from_json(&cross_doc).expect("cross clip decodes");
+    eprintln!(
+        "cross clip: {} curves, duration {}",
+        clip.curves.len(),
+        clip.duration
+    );
+    assert!(clip.curves.len() >= 39, "the cross clip is a rich specimen");
+
+    let mut player = MotionPlayer::new(clip.clone(), BTreeMap::new(), 0.0, 0.0);
+    let mut twin = MotionPlayer::new(clip, BTreeMap::new(), 0.0, 0.0);
+    let at_start = player.sample();
+    for _ in 0..150 {
+        player.advance(1.0 / 30.0);
+        twin.advance(1.0 / 30.0);
+    }
+    let at_five = player.sample();
+    assert_eq!(at_five, twin.sample(), "twin players must agree");
+    let changed = at_start
+        .iter()
+        .filter(|(id, value)| (at_five[*id] - *value).abs() > 1.0e-6)
+        .count();
+    eprintln!("cross clip: {changed} parameters moved by t=5s");
+    assert!(changed > 0, "the cross clip must move parameters over time");
+
+    // The choose model loads with its motions carried.
+    let choose = Model::load_dir(&dir.join("choose")).expect("choose_yukie loads");
+    assert!(!choose.motions.is_empty(), "choose_yukie carries motions");
+    for motion in &choose.motions {
+        MotionClip::from_json(&motion.document).expect("choose motion decodes");
+    }
+}

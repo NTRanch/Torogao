@@ -44,9 +44,14 @@
 //! - **Clipping masks** apply in the rasterizer (see
 //!   `render`); `RenderOptions` can switch them off for
 //!   measurement.
-//! - **Physics and motion playback** are not simulated in v1:
-//!   companions are parsed and carried, parameters are set
-//!   directly. Named follow-ons.
+//! - **Physics and motion playback** run in their own
+//!   modules (`physics`, `motion`): physics3 strands
+//!   simulate under this crate's documented reading of the
+//!   format (bit-parity with the commercial runtime's
+//!   physics is not claimed — no specimen pairs a physics3
+//!   document with recorded runtime output), and motion3
+//!   clips play with fade ramps; PartOpacity and Model
+//!   curves are counted unapplied with reasons.
 //! - **Commercial-runtime loadability** of emitted files is
 //!   unverified estate-wide (no Live2D runtime exists on the
 //!   estate); the gate of record is round-trip through
@@ -58,6 +63,8 @@ pub mod error;
 pub mod eval;
 pub mod moc3;
 pub mod model;
+pub mod motion;
+pub mod physics;
 pub mod render;
 pub mod spec;
 pub mod write;
@@ -66,5 +73,7 @@ pub use error::{Live2dError, Result};
 pub use eval::{EvaluatedDrawable, Evaluation, evaluate, evaluate_with};
 pub use moc3::Moc3;
 pub use model::Model;
+pub use motion::{MotionClip, MotionPlayer};
+pub use physics::{PhysicsRig, PhysicsSim};
 pub use render::{Canvas, RenderOptions, Texture, render_with_options};
 pub use spec::Spec;

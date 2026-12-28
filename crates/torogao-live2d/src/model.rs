@@ -17,6 +17,10 @@ pub struct Motion {
     pub group: String,
     pub file: String,
     pub document: Value,
+    /// The model3 entry's FadeInTime, when it carries one.
+    pub fade_in: Option<f32>,
+    /// The model3 entry's FadeOutTime, when it carries one.
+    pub fade_out: Option<f32>,
 }
 
 /// One loaded expression companion.
@@ -133,10 +137,18 @@ impl Model {
                     let file = entry.get("File").and_then(Value::as_str).ok_or_else(|| {
                         Live2dError::invalid_model("model3.json motion entry names no File")
                     })?;
+                    let fade = |key: &str| {
+                        entry
+                            .get(key)
+                            .and_then(Value::as_f64)
+                            .map(|value| value as f32)
+                    };
                     motions.push(Motion {
                         group: group.clone(),
                         file: file.to_string(),
                         document: read_json(&dir.join(file), "motion3.json")?,
+                        fade_in: fade("FadeInTime"),
+                        fade_out: fade("FadeOutTime"),
                     });
                 }
             }
