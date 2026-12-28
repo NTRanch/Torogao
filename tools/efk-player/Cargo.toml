@@ -1,0 +1,10 @@
+[package]
+name = "efk-player"
+version = "0.1.0"
+edition = "2024"
+
+# E1 landing (2026-12-27): standalone workspace, following the
+# tools/godot-player precedent in this tree. Zero dependencies by
+# design: the EFKE container, INFO/BIN_ (SKFE) resource tables and
+# dynamic inputs are parsed by hand; FNV-1a is implemented in-crate.
+[workspace]

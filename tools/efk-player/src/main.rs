@@ -1,0 +1,169 @@
+//! efk-player CLI: the by-hand surface of the E1 Effekseer route
+//! (the library in `lib.rs` is the through-code surface).
+//!
+//!   efk-player census <file-or-dir>...
+//!   efk-player play [--frames N] <file>
+//!
+//! `census` parses each `.efkefc` (directories walk recursively)
+//! and reports versions, resource tables, dynamic inputs and the
+//! node payload, or the refusal reason by name. `play` steps one
+//! effect deterministically and prints the trace + state hash.
+#![forbid(unsafe_code)]
+
+use efk_player::play::{self, DEFAULT_FRAME_BUDGET};
+use efk_player::{RESOURCE_KINDS, parse};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        eprintln!("usage: efk-player <census|play> [--frames N] <file-or-dir>...");
+        return ExitCode::from(2);
+    }
+    let verb = args[0].as_str();
+    let mut frames = DEFAULT_FRAME_BUDGET;
+    let mut inputs: Vec<String> = Vec::new();
+    let mut i = 1usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--frames" => {
+                i += 1;
+                match args.get(i).and_then(|s| s.parse::<u32>().ok()) {
+                    Some(n) => frames = n,
+                    None => {
+                        eprintln!("--frames needs a number");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            other => inputs.push(other.to_string()),
+        }
+        i += 1;
+    }
+    if inputs.is_empty() {
+        eprintln!("no input files");
+        return ExitCode::from(2);
+    }
+    match verb {
+        "census" => census(&inputs),
+        "play" => run_play(&inputs, frames),
+        other => {
+            eprintln!("unknown verb {other:?} (want census|play)");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn collect(inputs: &[String]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for input in inputs {
+        let p = Path::new(input);
+        if p.is_dir() {
+            let mut stack = vec![p.to_path_buf()];
+            let mut found = Vec::new();
+            while let Some(dir) = stack.pop() {
+                if let Ok(entries) = std::fs::read_dir(&dir) {
+                    for e in entries.flatten() {
+                        let path = e.path();
+                        if path.is_dir() {
+                            stack.push(path);
+                        } else if path
+                            .extension()
+                            .is_some_and(|x| x.eq_ignore_ascii_case("efkefc"))
+                        {
+                            found.push(path);
+                        }
+                    }
+                }
+            }
+            found.sort();
+            out.extend(found);
+        } else {
+            out.push(p.to_path_buf());
+        }
+    }
+    out
+}
+
+fn census(inputs: &[String]) -> ExitCode {
+    let files = collect(inputs);
+    let mut parsed = 0usize;
+    let mut refused = 0usize;
+    for f in &files {
+        let label = f.display().to_string();
+        match std::fs::read(f) {
+            Err(e) => {
+                println!("REFUSED {label}: cannot read: {e}");
+                refused += 1;
+            }
+            Ok(bytes) => match parse(&bytes) {
+                Ok(fx) => {
+                    parsed += 1;
+                    let mut parts = Vec::new();
+                    for (kind, list) in RESOURCE_KINDS.iter().zip(fx.resources.iter()) {
+                        if !list.is_empty() {
+                            parts.push(format!("{kind}={}", list.len()));
+                        }
+                    }
+                    println!(
+                        "OK {label}: info={} skfe={} fallback={} resources[{}] dyn={} payload={}B payload_hash={} edit={}B",
+                        fx.info_version,
+                        fx.skfe_version,
+                        fx.fallback_skfe_version
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "-".to_string()),
+                        parts.join(" "),
+                        fx.dynamic_inputs.len(),
+                        fx.node_payload.len(),
+                        efk_player::hash_hex(&fx.node_payload),
+                        fx.edit_size,
+                    );
+                }
+                Err(reason) => {
+                    println!("REFUSED {label}: {reason}");
+                    refused += 1;
+                }
+            },
+        }
+    }
+    println!(
+        "census: {} parsed, {} refused, {} total",
+        parsed,
+        refused,
+        files.len()
+    );
+    if refused > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn run_play(inputs: &[String], frames: u32) -> ExitCode {
+    if inputs.len() != 1 {
+        eprintln!("play takes exactly one file");
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(&inputs[0]) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", inputs[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    match parse(&bytes) {
+        Ok(fx) => {
+            let out = play::play(&fx, frames);
+            for line in &out.trace {
+                println!("{line}");
+            }
+            println!("state_hash {}", out.state_hash);
+            ExitCode::SUCCESS
+        }
+        Err(reason) => {
+            eprintln!("REFUSED {}: {reason}", inputs[0]);
+            ExitCode::FAILURE
+        }
+    }
+}
