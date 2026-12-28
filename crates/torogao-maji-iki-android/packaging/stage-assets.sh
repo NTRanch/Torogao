@@ -18,6 +18,10 @@ mkdir -p "$STAGE/maji-data/tex"
 cp -r "$DATA/csv" "$STAGE/maji-data/csv"
 cp -r "$DATA/s1" "$STAGE/maji-data/s1"
 cp -r "$DATA/mesh-bounds" "$STAGE/maji-data/mesh-bounds"
+# The bank is read-only (E-22 hardening) and cp -r carries those
+# modes into the stage; make the staged copies writable so the
+# next run can clean the stage up. The bank itself is untouched.
+chmod -R u+w "$STAGE/maji-data/csv" "$STAGE/maji-data/s1" "$STAGE/maji-data/mesh-bounds"
 (cd "$TEX" && find . -name '*.png' -print0) | while IFS= read -r -d '' f; do
     mkdir -p "$STAGE/maji-data/tex/$(dirname "$f")"
     cp "$TEX/$f" "$STAGE/maji-data/tex/$f"
