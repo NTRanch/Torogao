@@ -3,14 +3,19 @@
 //!
 //!   efk-player census <file-or-dir>...
 //!   efk-player play [--frames N] <file>
+//!   efk-player render [--frames N] <file-or-dir>...
 //!
 //! `census` parses each `.efkefc` (directories walk recursively)
 //! and reports versions, resource tables, dynamic inputs and the
 //! node payload, or the refusal reason by name. `play` steps one
 //! effect deterministically and prints the trace + state hash.
+//! `render` decodes the node tree, simulates particles and prints
+//! per-frame hashes over a fixed camera (the stage-1 renderer).
 #![forbid(unsafe_code)]
 
+use efk_player::nodes::{bin_bodies, decode_file};
 use efk_player::play::{self, DEFAULT_FRAME_BUDGET};
+use efk_player::render;
 use efk_player::{RESOURCE_KINDS, parse};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -18,7 +23,7 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: efk-player <census|play> [--frames N] <file-or-dir>...");
+        eprintln!("usage: efk-player <census|play|render> [--frames N] <file-or-dir>...");
         return ExitCode::from(2);
     }
     let verb = args[0].as_str();
@@ -48,8 +53,9 @@ fn main() -> ExitCode {
     match verb {
         "census" => census(&inputs),
         "play" => run_play(&inputs, frames),
+        "render" => run_render(&inputs, frames),
         other => {
-            eprintln!("unknown verb {other:?} (want census|play)");
+            eprintln!("unknown verb {other:?} (want census|play|render)");
             ExitCode::from(2)
         }
     }
@@ -165,5 +171,56 @@ fn run_play(inputs: &[String], frames: u32) -> ExitCode {
             eprintln!("REFUSED {}: {reason}", inputs[0]);
             ExitCode::FAILURE
         }
+    }
+}
+
+fn run_render(inputs: &[String], frames: u32) -> ExitCode {
+    let files = collect(inputs);
+    let single = files.len() == 1;
+    let mut rendered = 0usize;
+    let mut refused = 0usize;
+    for f in &files {
+        let label = f.display().to_string();
+        let bytes = match std::fs::read(f) {
+            Ok(b) => b,
+            Err(e) => {
+                println!("REFUSED {label}: cannot read: {e}");
+                refused += 1;
+                continue;
+            }
+        };
+        match decode_file(&bytes) {
+            Ok(fx) => {
+                let bodies = bin_bodies(&bytes).expect("decode_file already walked the container");
+                let out = render::render_effect(&fx, bodies[0], frames);
+                rendered += 1;
+                println!(
+                    "RENDERED {label}: skfe={} frames={} chain={} max_particles={} spawned={}",
+                    fx.version, frames, out.chain_hash, out.max_particles, out.total_spawned
+                );
+                if single {
+                    for (i, h) in out.frame_hashes.iter().enumerate() {
+                        if (i + 1) % 64 == 0 || i + 1 == out.frame_hashes.len() {
+                            println!("frame {} hash {}", i + 1, h);
+                        }
+                    }
+                }
+            }
+            Err(reason) => {
+                println!("REFUSED {label}: {reason}");
+                refused += 1;
+            }
+        }
+    }
+    println!(
+        "render: {} rendered, {} refused, {} total",
+        rendered,
+        refused,
+        files.len()
+    );
+    if refused > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }

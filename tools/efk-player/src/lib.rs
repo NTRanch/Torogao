@@ -7,7 +7,10 @@
 //! the exact cause.
 #![forbid(unsafe_code)]
 
+pub mod nodes;
 pub mod play;
+pub mod render;
+pub mod sim;
 
 pub const SUPPORTED_INFO_VERSIONS: [i32; 2] = [1500, 1610];
 pub const SUPPORTED_SKFE_VERSIONS: [i32; 3] = [15, 1500, 1610];
