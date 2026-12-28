@@ -5,7 +5,8 @@
 //!   efk-player play [--frames N] <file>
 //!   efk-player render [--frames N] <file-or-dir>...
 //!
-//! `census` parses each `.efkefc` (directories walk recursively)
+//! `census` parses each `.efkefc`, `.efkmodel` or `.efkmat`
+//! (directories walk recursively, dispatch is by extension)
 //! and reports versions, resource tables, dynamic inputs and the
 //! node payload, or the refusal reason by name. `play` steps one
 //! effect deterministically and prints the trace + state hash.
@@ -13,6 +14,8 @@
 //! per-frame hashes over a fixed camera (the stage-1 renderer).
 #![forbid(unsafe_code)]
 
+use efk_player::mat::parse_mat;
+use efk_player::model::parse_model;
 use efk_player::nodes::{bin_bodies, decode_file};
 use efk_player::play::{self, DEFAULT_FRAME_BUDGET};
 use efk_player::render;
@@ -74,10 +77,11 @@ fn collect(inputs: &[String]) -> Vec<PathBuf> {
                         let path = e.path();
                         if path.is_dir() {
                             stack.push(path);
-                        } else if path
-                            .extension()
-                            .is_some_and(|x| x.eq_ignore_ascii_case("efkefc"))
-                        {
+                        } else if path.extension().is_some_and(|x| {
+                            x.eq_ignore_ascii_case("efkefc")
+                                || x.eq_ignore_ascii_case("efkmodel")
+                                || x.eq_ignore_ascii_case("efkmat")
+                        }) {
                             found.push(path);
                         }
                     }
@@ -103,34 +107,80 @@ fn census(inputs: &[String]) -> ExitCode {
                 println!("REFUSED {label}: cannot read: {e}");
                 refused += 1;
             }
-            Ok(bytes) => match parse(&bytes) {
-                Ok(fx) => {
-                    parsed += 1;
-                    let mut parts = Vec::new();
-                    for (kind, list) in RESOURCE_KINDS.iter().zip(fx.resources.iter()) {
-                        if !list.is_empty() {
-                            parts.push(format!("{kind}={}", list.len()));
+            Ok(bytes) => {
+                let ext = f
+                    .extension()
+                    .map(|x| x.to_string_lossy().to_lowercase())
+                    .unwrap_or_default();
+                let result: Result<String, String> = match ext.as_str() {
+                    "efkmodel" => parse_model(&bytes).map(|m| {
+                        let hashes: Vec<String> = m
+                            .models
+                            .iter()
+                            .map(|s| format!("{}/{}", s.vertex_hash, s.face_hash))
+                            .collect();
+                        format!(
+                            "model version={} magnification={} models={} vertices={} faces={} hashes[{}]",
+                            m.version,
+                            m.magnification,
+                            m.models.len(),
+                            m.vertex_total(),
+                            m.face_total(),
+                            hashes.join(" ")
+                        )
+                    }),
+                    "efkmat" => parse_mat(&bytes).map(|m| {
+                        let tex: Vec<String> = m
+                            .textures
+                            .iter()
+                            .map(|t| format!("{}={}", t.name, t.path))
+                            .collect();
+                        let uni: Vec<String> =
+                            m.uniforms.iter().map(|u| u.name.clone()).collect();
+                        format!(
+                            "material version={} textures[{}] uniforms[{}] gene_lines={} gene_hash={} data={}B data_hash={}",
+                            m.version,
+                            tex.join(" "),
+                            uni.join(" "),
+                            m.gene_code.lines().count(),
+                            m.gene_hash,
+                            m.data_size,
+                            m.data_hash
+                        )
+                    }),
+                    _ => parse(&bytes).map(|fx| {
+                        let mut parts = Vec::new();
+                        for (kind, list) in RESOURCE_KINDS.iter().zip(fx.resources.iter()) {
+                            if !list.is_empty() {
+                                parts.push(format!("{kind}={}", list.len()));
+                            }
                         }
+                        format!(
+                            "info={} skfe={} fallback={} resources[{}] dyn={} payload={}B payload_hash={} edit={}B",
+                            fx.info_version,
+                            fx.skfe_version,
+                            fx.fallback_skfe_version
+                                .map(|v| v.to_string())
+                                .unwrap_or_else(|| "-".to_string()),
+                            parts.join(" "),
+                            fx.dynamic_inputs.len(),
+                            fx.node_payload.len(),
+                            efk_player::hash_hex(&fx.node_payload),
+                            fx.edit_size,
+                        )
+                    }),
+                };
+                match result {
+                    Ok(line) => {
+                        parsed += 1;
+                        println!("OK {label}: {line}");
                     }
-                    println!(
-                        "OK {label}: info={} skfe={} fallback={} resources[{}] dyn={} payload={}B payload_hash={} edit={}B",
-                        fx.info_version,
-                        fx.skfe_version,
-                        fx.fallback_skfe_version
-                            .map(|v| v.to_string())
-                            .unwrap_or_else(|| "-".to_string()),
-                        parts.join(" "),
-                        fx.dynamic_inputs.len(),
-                        fx.node_payload.len(),
-                        efk_player::hash_hex(&fx.node_payload),
-                        fx.edit_size,
-                    );
+                    Err(reason) => {
+                        println!("REFUSED {label}: {reason}");
+                        refused += 1;
+                    }
                 }
-                Err(reason) => {
-                    println!("REFUSED {label}: {reason}");
-                    refused += 1;
-                }
-            },
+            }
         }
     }
     println!(

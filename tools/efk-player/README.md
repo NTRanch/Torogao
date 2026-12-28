@@ -29,8 +29,29 @@ Standalone zero-dependency player for Effekseer compiled effects
   over the compiled node payload, checkpoints every 64 frames.
   Twin runs are byte-identical.
 
+## Companion formats (Stage 2, 2026-12-28)
+
+`census` also dispatches `.efkmodel` and `.efkmat` by extension.
+
+- `.efkmodel`: i32 version (3 or 5; no magic — the version word is
+  the check). Version 5 carries an f32 magnification and an extra
+  header word up front; version 3 carries the magnification as a
+  trailing f32. Per model: i32 vertex count, 60-byte vertices
+  (position / normal / binormal / tangent 3 x f32, UV 2 x f32,
+  color 4 bytes), i32 face count, faces of 3 x i32 indices
+  (validated in range). Corpus: 87 files, 8 distinct.
+- `.efkmat`: magic `EFKM`, i32 version (1610), 8-byte GUID, then
+  chunks to exactly EOF: DESC (8 raw i32 words), PRM_ (texture
+  parameters — name / internal / path strings + 5 x i32 trailer —
+  then uniform parameters — name / internal strings + 3 x i32 and
+  a vec4 f32 default), PRM2 and E_CD (sized + hashed, not decoded),
+  GENE (generated shader code text), DATA (material-graph JSON;
+  shape-validated, sized + hashed, not JSON-parsed). Corpus:
+  2 files, 2 distinct, both in the Hypnosis Night Princess zip.
+
 ## Not built (named follow-ons)
 
 Renderer hook-up; decoding of node-internal semantics inside the
 payload (per-node generation/life/renderer blocks); EDIT decoding;
-`.efkmodel` / `.efkmat` parsers; an `.efkefc` writer.
+PRM2 / E_CD internal decoding; DATA JSON parsing; an `.efkefc`
+writer.

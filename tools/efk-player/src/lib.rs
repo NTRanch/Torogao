@@ -7,6 +7,8 @@
 //! the exact cause.
 #![forbid(unsafe_code)]
 
+pub mod mat;
+pub mod model;
 pub mod nodes;
 pub mod play;
 pub mod render;
