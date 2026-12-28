@@ -295,6 +295,69 @@ pub struct Material {
     pub roughness: f64,
     pub emission: [f64; 3],
     pub emission_strength: f64,
+    /// Toon finish binding (E4); absent keeps the material's
+    /// pieces on the legacy shading path, bit-identical.
+    pub toon: Option<MaterialToon>,
+}
+
+/// A material's toon binding: the same shape the env-set
+/// loader already authors (`render3d::envset` —
+/// `{material_id, ao, spec, metal}`), validated by the same
+/// registry rule, so a game3d scene and an env-set scene
+/// name the ramp identically.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MaterialToon {
+    /// Ramp row in render3d's shared material-ID registry.
+    pub material_id: u8,
+    /// Ambient-occlusion constant (packed R role, per piece).
+    pub ao: f64,
+    /// Specular mask constant (packed G).
+    pub spec: f64,
+    /// Metalness constant (packed B).
+    pub metal: f64,
+}
+
+impl MaterialToon {
+    pub fn parse(v: &Value, doc: &str) -> Result<MaterialToon> {
+        let o = obj(v, doc, "toon")?;
+        strict(o, doc, &["material_id", "ao", "spec", "metal"])?;
+        let id = req(o, doc, "material_id")?
+            .as_u64()
+            .ok_or_else(|| Game3dError::BadType {
+                doc: doc.into(),
+                field: "material_id".into(),
+                want: "a non-negative integer".into(),
+            })?;
+        let material_id = u8::try_from(id).map_err(|_| Game3dError::BadType {
+            doc: doc.into(),
+            field: "material_id".into(),
+            want: "an integer in u8 range".into(),
+        })?;
+        if !torogao_render3d::envset::registry_allows_set_piece(material_id) {
+            return Err(Game3dError::BadType {
+                doc: doc.into(),
+                field: "material_id".into(),
+                want: "a set-piece ramp row (0..=15, not the character-only rows 1 and 2)".into(),
+            });
+        }
+        let unit = |field: &str| -> Result<f64> {
+            let x = f64_field(o, doc, field)?;
+            if !(0.0..=1.0).contains(&x) {
+                return Err(Game3dError::BadType {
+                    doc: doc.into(),
+                    field: field.into(),
+                    want: "a number in [0, 1]".into(),
+                });
+            }
+            Ok(x)
+        };
+        Ok(MaterialToon {
+            material_id,
+            ao: unit("ao")?,
+            spec: unit("spec")?,
+            metal: unit("metal")?,
+        })
+    }
 }
 
 impl Material {
@@ -303,7 +366,13 @@ impl Material {
         strict(
             o,
             doc,
-            &["albedo", "roughness", "emission", "emission_strength"],
+            &[
+                "albedo",
+                "roughness",
+                "emission",
+                "emission_strength",
+                "toon",
+            ],
         )?;
         Ok(Material {
             albedo: vec3(req(o, doc, "albedo")?, doc, "albedo")?,
@@ -313,6 +382,10 @@ impl Material {
                 Some(x) => vec3(x, doc, "emission")?,
             },
             emission_strength: opt_f64(o, doc, "emission_strength", 0.0)?,
+            toon: match o.get("toon") {
+                None | Some(Value::Null) => None,
+                Some(x) => Some(MaterialToon::parse(x, doc)?),
+            },
         })
     }
 }

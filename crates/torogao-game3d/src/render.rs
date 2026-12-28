@@ -152,7 +152,15 @@ fn set_piece(
         },
         model,
         is_toy: false,
-        toon: None,
+        // The material's toon binding, when the scene
+        // authored one (E4): the piece shades by render3d's
+        // shared ramp in the set pass. Absent = legacy path.
+        toon: material.toon.map(|t| torogao_render3d::setscene::SetToon {
+            material_id: t.material_id,
+            ao: t.ao as f32,
+            spec: t.spec as f32,
+            metal: t.metal as f32,
+        }),
         visible_from: 0,
         visible_until: u32::MAX,
     }
@@ -303,6 +311,7 @@ pub fn render_world(
                                 roughness: f64::from(mat.roughness),
                                 emission: [0.0; 3],
                                 emission_strength: 0.0,
+                                toon: None,
                             },
                         ));
                         slot += 1;

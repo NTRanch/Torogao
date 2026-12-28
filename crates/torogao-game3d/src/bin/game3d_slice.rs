@@ -560,7 +560,22 @@ fn staging_doc(id: &str, strike: &str, with_camera: bool) -> StagingDoc {
 }
 
 fn scene_doc() -> Scene {
-    let mat = |albedo: [f64; 3]| json!({"albedo": albedo, "roughness": 0.9});
+    scene_doc_impl(false)
+}
+
+fn scene_doc_toon() -> Scene {
+    scene_doc_impl(true)
+}
+
+fn scene_doc_impl(toon: bool) -> Scene {
+    let mat = |albedo: [f64; 3]| {
+        if toon {
+            json!({"albedo": albedo, "roughness": 0.9,
+                   "toon": {"material_id": 3, "ao": 0.92, "spec": 0.0, "metal": 0.0}})
+        } else {
+            json!({"albedo": albedo, "roughness": 0.9})
+        }
+    };
     let piece = |name: &str, size: [f64; 3], t: [f64; 3], albedo: [f64; 3]| {
         json!({"name": name, "geometry": {"box": size}, "transform": {"t": t},
                "material": mat(albedo), "collider": "box"})
@@ -621,6 +636,10 @@ struct Fixture {
 }
 
 fn build_fixture() -> Fixture {
+    build_fixture_with(scene_doc())
+}
+
+fn build_fixture_with(scene: Scene) -> Fixture {
     let glb = build_glb();
     let model = load_model(&glb).expect("fixture GLB loads");
     let skeleton = ModelSkeleton::new(&model, DEF_TOKEN);
@@ -645,7 +664,7 @@ fn build_fixture() -> Fixture {
     let mut skeletons = BTreeMap::new();
     skeletons.insert("hero.glb".into(), skeleton);
     Fixture {
-        scene: scene_doc(),
+        scene,
         docs,
         skeletons,
         model,
@@ -1323,9 +1342,125 @@ fn render_gate(out_dir: &str) -> i32 {
     }
 }
 
+// ---------- toon finish gate (E4) ----------
+
+/// Render a 12-tick moving sequence through the toon finish
+/// layer (the fixture's room pieces carry a `toon` material
+/// binding) and through the legacy path (same scene, no
+/// binding), twin-rendering every toon frame. Proxies:
+/// twin byte-identity per frame, and band consistency —
+/// the toon frames' distinct-colour count must be strictly
+/// below the legacy frames' on the same world states.
+/// Fixture-class gate: box-room geometry, evidencing the
+/// layer's binding, banding and determinism, not artwork.
+fn render_toon_gate(out_dir: &str) -> i32 {
+    use torogao_game3d::render::render_world;
+    use torogao_render3d::backend::RenderBackend;
+    use torogao_render3d::backend::vulkan::VulkanBackend;
+    use torogao_render3d::compare::{Image, sha256_hex, write_png};
+
+    let fx_toon = build_fixture_with(scene_doc_toon());
+    let fx_legacy = build_fixture();
+    let mut models = BTreeMap::new();
+    models.insert("hero.glb".to_string(), fx_toon.model);
+    let mut backend = match VulkanBackend::new() {
+        Ok(b) => b,
+        Err(e) => {
+            println!("TOON RENDER GATE: backend unavailable: {e}");
+            return 1;
+        }
+    };
+    println!("backend: {}", backend.describe());
+    std::fs::create_dir_all(out_dir).expect("out dir");
+
+    let mut world_toon =
+        World::load(&fx_toon.scene, &fx_toon.docs, &fx_toon.skeletons).expect("toon world loads");
+    let mut world_legacy = World::load(&fx_legacy.scene, &fx_legacy.docs, &fx_legacy.skeletons)
+        .expect("legacy world loads");
+    let input = Input {
+        move_: [1.0, 0.0],
+        ..Default::default()
+    };
+    let mut failures = 0usize;
+    let mut prev: Option<Vec<u8>> = None;
+    for tick in 0..12 {
+        world_toon.step(&input).expect("toon step runs");
+        world_legacy.step(&input).expect("legacy step runs");
+        let mut twin: Vec<String> = Vec::new();
+        let mut frame_rgba: Vec<u8> = Vec::new();
+        for _ in 0..2 {
+            let frame =
+                render_world(&world_toon, &models, &mut backend, 480, 360).expect("toon render");
+            twin.push(sha256_hex(&frame.rgba));
+            frame_rgba = frame.rgba;
+        }
+        if twin[0] != twin[1] {
+            println!("tick {tick}: FAIL twin render hashes differ");
+            failures += 1;
+        }
+        let legacy =
+            render_world(&world_legacy, &models, &mut backend, 480, 360).expect("legacy render");
+        let colours = |rgba: &[u8]| -> usize {
+            rgba.chunks_exact(4)
+                .map(|px| [px[0], px[1], px[2]])
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+        };
+        let (ct, cl) = (colours(&frame_rgba), colours(&legacy.rgba));
+        // Adjacent-frame change fraction (temporal proxy,
+        // reported, not gated: the camera follows the hero).
+        let change = match &prev {
+            Some(p) => {
+                let diff = frame_rgba
+                    .chunks_exact(4)
+                    .zip(p.chunks_exact(4))
+                    .filter(|(a, b)| a[..3] != b[..3])
+                    .count();
+                diff as f64 / (frame_rgba.len() / 4) as f64
+            }
+            None => 0.0,
+        };
+        println!(
+            "tick {tick}: toon colours={ct} legacy colours={cl} change={change:.3} hash={}",
+            &twin[0][..16]
+        );
+        if ct >= cl {
+            println!("tick {tick}: FAIL banded colours {ct} !< legacy {cl}");
+            failures += 1;
+        }
+        if tick == 11 {
+            let img = Image {
+                width: 480,
+                height: 360,
+                rgba: frame_rgba.clone(),
+            };
+            write_png(
+                &std::path::PathBuf::from(format!("{out_dir}/toon-tick11.png")),
+                &img,
+            )
+            .expect("png writes");
+        }
+        prev = Some(frame_rgba);
+    }
+    if failures == 0 {
+        println!("TOON RENDER GATE: PASS");
+        0
+    } else {
+        println!("TOON RENDER GATE: FAIL ({failures} failures)");
+        1
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--render") {
+    if args.iter().any(|a| a == "--render-toon") {
+        let out = args
+            .windows(2)
+            .find(|w| w[0] == "--out")
+            .map(|w| w[1].clone())
+            .unwrap_or_else(|| "game3d-toon-evidence".to_string());
+        ExitCode::from(render_toon_gate(&out) as u8)
+    } else if args.iter().any(|a| a == "--render") {
         let out = args
             .windows(2)
             .find(|w| w[0] == "--out")

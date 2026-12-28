@@ -31,7 +31,7 @@ pub mod world;
 
 pub use error::Game3dError;
 pub use spec::{
-    AnimDoc, CameraSpec, Component, Entity, FlagVal, Geometry, Input, Material, Piece, ProfileDoc,
-    Savestate, Scene, Shape, StagingDoc, Transform,
+    AnimDoc, CameraSpec, Component, Entity, FlagVal, Geometry, Input, Material, MaterialToon,
+    Piece, ProfileDoc, Savestate, Scene, Shape, StagingDoc, Transform,
 };
 pub use world::{Event, World};
