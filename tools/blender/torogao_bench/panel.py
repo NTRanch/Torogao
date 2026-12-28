@@ -4,31 +4,66 @@ The bench is the animator's surface for the round-trip
 converter: pick the rig (armature + body), its hierarchy
 definition (the rig identity) and its GLB of record (the rest
 binding), then convert, freeze, and census without leaving
-Blender. Freezing and validation belong to the estate gate
-tool; the panel shells to it and reports its verdict, it does
-not reimplement it.
+Blender.
+
+All conversion semantics are native: the panel marshals
+Blender state through the package's bridge module (the
+torogao-blend-anim/1 neutral document) and shells to the
+estate's `blendanim` tool (crates/torogao-blendanim) for
+every conversion, evaluation and census; build documents
+come back and are applied verbatim. Freezing and validation
+belong to the estate gate tool; the panel shells to it and
+reports its verdict, it does not reimplement it.
+
+The blendanim binary is found on PATH, or at the path in
+the TOROGAO_BLENDANIM_BIN environment variable.
 """
 
+import json
 import os
+import shutil
 import subprocess
+import tempfile
 
 import bpy
 
-from . import census, clipdoc, converter
+from . import bridge, clipdoc
 
 
-def _binding(context):
+class BenchError(Exception):
+    """A bench refusal, reported to the animator as-is."""
+
+
+def _blendanim():
+    binary = os.environ.get("TOROGAO_BLENDANIM_BIN") \
+        or shutil.which("blendanim")
+    if not binary:
+        raise BenchError(
+            "blendanim not found: put it on PATH or set "
+            "TOROGAO_BLENDANIM_BIN")
+    return binary
+
+
+def _run_blendanim(args):
+    proc = subprocess.run([_blendanim()] + args,
+                          capture_output=True)
+    if proc.returncode != 0:
+        raise BenchError(proc.stderr.decode(
+            "utf-8", "replace").strip()[:400])
+    return proc.stdout.decode("utf-8", "replace")
+
+
+def _glb_path(context):
     scene = context.scene
     if not scene.torogao_glb_path:
-        raise converter.ClipError("set the rig's GLB of record first")
-    return converter.RigBinding(
-        bpy.path.abspath(scene.torogao_glb_path))
+        raise BenchError("set the rig's GLB of record first")
+    return bpy.path.abspath(scene.torogao_glb_path)
 
 
 def _rig(context):
     scene = context.scene
     if not scene.torogao_hierarchy_path:
-        raise converter.ClipError("set the hierarchy definition first")
+        raise BenchError("set the hierarchy definition first")
     return clipdoc.rig_identity(
         bpy.path.abspath(scene.torogao_hierarchy_path))
 
@@ -36,13 +71,105 @@ def _rig(context):
 def _armature(context):
     arm = context.scene.torogao_armature
     if arm is None or arm.type != "ARMATURE":
-        raise converter.ClipError("set the rig armature first")
+        raise BenchError("set the rig armature first")
     return arm
 
 
 def _body(context):
-    body = context.scene.torogao_body
-    return body
+    return context.scene.torogao_body
+
+
+def _temp_json(value, suffix):
+    handle, path = tempfile.mkstemp(
+        suffix=suffix, prefix="torogao-bench-")
+    with os.fdopen(handle, "w") as fh:
+        json.dump(value, fh)
+    return path
+
+
+def _export_scene(context):
+    """The neutral scene document for the live scene."""
+    return _temp_json(
+        bridge.export_doc(_armature(context), _body(context)),
+        "-scene.json")
+
+
+def _apply_build(build):
+    """Apply a blendanim build document to the live scene:
+    construct the actions (points and handles arrive
+    computed; they are inserted verbatim), set the stash,
+    assign the actions, set quaternion modes, mark assets.
+    The same construction the bridge's import mode performs
+    headlessly."""
+    created = {}
+    for baction in build["actions"]:
+        action, slot, bag = bridge.new_slotted_action(
+            baction["name"], baction["id_type"],
+            baction["slot_name"])
+        for curve in baction["fcurves"]:
+            bridge.write_build_curve(bag, curve)
+        if baction.get("stash") is not None:
+            action[bridge.STASH_PROP] = baction["stash"]
+        created[baction["name"]] = (action, slot)
+    # The armature/body of record come from the caller's
+    # scene; find them through the build's object names.
+    arm_obj = bpy.data.objects.get(build["armature_object"])
+    body_obj = bpy.data.objects.get(build["body_object"]) \
+        if build.get("body_object") else None
+    for name in build.get("quaternion_bones", []):
+        if arm_obj is not None and name in arm_obj.pose.bones:
+            arm_obj.pose.bones[name].rotation_mode = "QUATERNION"
+    for baction in build["actions"]:
+        action, slot = created[baction["name"]]
+        if baction["id_type"] == "OBJECT" and arm_obj is not None:
+            adt = arm_obj.animation_data \
+                or arm_obj.animation_data_create()
+            adt.action = action
+            try:
+                adt.action_slot = slot
+            except (TypeError, AttributeError):
+                pass
+        elif baction["id_type"] == "KEY" and body_obj is not None:
+            keys_id = body_obj.data.shape_keys
+            kdt = keys_id.animation_data \
+                or keys_id.animation_data_create()
+            kdt.action = action
+            try:
+                kdt.action_slot = action.slots[0]
+            except (TypeError, AttributeError, IndexError):
+                pass
+    for name, description in build.get("mark_assets", []):
+        action = bpy.data.actions[name]
+        action.asset_mark()
+        if action.asset_data:
+            action.asset_data.description = description
+    return arm
+
+
+def _import_clip(context, filepath, pose=False):
+    scene = context.scene
+    doc = clipdoc.load_document(bpy.path.abspath(filepath))
+    if doc["rig"] != _rig(context):
+        raise BenchError(
+            "clip is bound to rig {}, this bench is set "
+            "to rig {}".format(doc["rig"], _rig(context)))
+    scene_path = _export_scene(context)
+    build_path = scene_path.replace("-scene.json", "-build.json")
+    try:
+        _run_blendanim([
+            "clip-to-pose" if pose else "clip-to-action",
+            "--clip", bpy.path.abspath(filepath),
+            "--scene", scene_path,
+            "--glb", _glb_path(context),
+            "--out", build_path])
+        with open(build_path) as handle:
+            build = json.load(handle)
+    finally:
+        for path in (scene_path, build_path):
+            if os.path.exists(path):
+                os.unlink(path)
+    _apply_build(build)
+    return doc
 
 
 class _FileOp:
@@ -57,18 +184,32 @@ class TOROGAO_OT_action_to_clip(bpy.types.Operator, _FileOp):
     def execute(self, context):
         scene = context.scene
         try:
-            doc, notes = converter.action_to_clip(
-                _armature(context), _body(context), _binding(context),
-                scene.torogao_clip_name, _rig(context),
-                scene.torogao_session,
-                loop=(scene.frame_start, scene.frame_end)
-                if scene.torogao_loop else None)
-        except converter.ClipError as error:
+            scene_path = _export_scene(context)
+            try:
+                args = [
+                    "action-to-clip",
+                    "--scene", scene_path,
+                    "--glb", _glb_path(context),
+                    "--name", scene.torogao_clip_name,
+                    "--rig", _rig(context),
+                    "--session", scene.torogao_session,
+                    "--actor", "converter",
+                    "--out", bpy.path.abspath(self.filepath)]
+                if scene.torogao_loop:
+                    args += ["--loop", "{},{}".format(
+                        int(scene.frame_start),
+                        int(scene.frame_end))]
+                out = _run_blendanim(args)
+            finally:
+                os.unlink(scene_path)
+        except (BenchError, OSError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
-        clipdoc.write_document(doc, bpy.path.abspath(self.filepath))
+        notes = json.loads(out).get("notes", []) \
+            if out.strip() else []
         for note in notes:
             self.report({"INFO"}, note)
+        doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
         self.report({"INFO"}, "wrote {} ({} channels)".format(
             self.filepath, len(doc["channels"])))
         return {"FINISHED"}
@@ -84,17 +225,9 @@ class TOROGAO_OT_clip_to_action(bpy.types.Operator, _FileOp):
     bl_description = "Import a torogao-motion-clip/2 document as Blender actions on the rig"
 
     def execute(self, context):
-        scene = context.scene
         try:
-            doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
-            if doc["rig"] != _rig(context):
-                raise converter.ClipError(
-                    "clip is bound to rig {}, this bench is set "
-                    "to rig {}".format(doc["rig"], _rig(context)))
-            converter.clip_to_action(
-                doc, _armature(context), _body(context),
-                _binding(context), scene.torogao_session)
-        except converter.ClipError as error:
+            doc = _import_clip(context, self.filepath)
+        except (BenchError, OSError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
         self.report({"INFO"}, "imported clip {!r}".format(doc["name"]))
@@ -113,17 +246,33 @@ class TOROGAO_OT_flatten_to_clip(bpy.types.Operator, _FileOp):
     def execute(self, context):
         scene = context.scene
         try:
-            doc = converter.flatten_evaluated(
-                _armature(context), _body(context), _binding(context),
-                scene.torogao_clip_name, _rig(context),
-                scene.torogao_session,
-                int(scene.frame_start), int(scene.frame_end),
-                loop=(int(scene.frame_start), int(scene.frame_end))
-                if scene.torogao_loop else None)
-        except converter.ClipError as error:
+            arm = _armature(context)
+            body = _body(context)
+            start, end = int(scene.frame_start), int(scene.frame_end)
+            samples = bridge.sample_frames(arm, body, start, end)
+            scene_path = _export_scene(context)
+            samples_path = _temp_json(samples, "-samples.json")
+            try:
+                args = [
+                    "flatten-samples",
+                    "--scene", scene_path,
+                    "--samples", samples_path,
+                    "--glb", _glb_path(context),
+                    "--name", scene.torogao_clip_name,
+                    "--rig", _rig(context),
+                    "--session", scene.torogao_session,
+                    "--actor", "converter",
+                    "--out", bpy.path.abspath(self.filepath)]
+                if scene.torogao_loop:
+                    args += ["--loop", "{},{}".format(start, end)]
+                _run_blendanim(args)
+            finally:
+                os.unlink(scene_path)
+                os.unlink(samples_path)
+        except (BenchError, OSError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
-        clipdoc.write_document(doc, bpy.path.abspath(self.filepath))
+        doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
         self.report({"INFO"}, "wrote flattened clip ({} channels)"
                     .format(len(doc["channels"])))
         return {"FINISHED"}
@@ -139,13 +288,9 @@ class TOROGAO_OT_clip_to_pose(bpy.types.Operator, _FileOp):
     bl_description = "Import a one-frame clip as a pose asset on the rig"
 
     def execute(self, context):
-        scene = context.scene
         try:
-            doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
-            converter.clip_to_pose_asset(
-                doc, _armature(context), _body(context),
-                _binding(context), scene.torogao_session)
-        except converter.ClipError as error:
+            doc = _import_clip(context, self.filepath, pose=True)
+        except (BenchError, OSError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
         self.report({"INFO"}, "pose asset from {!r}".format(doc["name"]))
@@ -206,8 +351,12 @@ class TOROGAO_OT_export_glb_census(bpy.types.Operator, _FileOp):
             export_animations=True,
             export_animation_mode="ACTIVE_ACTIONS",
             export_frame_step=1)
-        result = census.census_glb(path)
-        import json
+        try:
+            out = _run_blendanim(["census", "--glb", path])
+        except (BenchError, OSError) as error:
+            self.report({"ERROR"}, str(error))
+            return {"CANCELLED"}
+        result = json.loads(out)
         with open(path + ".census.json", "w") as handle:
             json.dump(result, handle, indent=2)
         anim = result["animations"][0] if result["animations"] else {}

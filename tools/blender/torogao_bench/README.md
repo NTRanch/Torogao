@@ -22,25 +22,38 @@ format and no evaluation semantics of its own.
 
 ## Layout
 
-- `converter.py` — the converter (below) and the evaluated read.
-- `clipmath.py` — Appendix C evaluation replicated operation for
-  operation from `crates/torogao-runtime/src/clip_eval.rs`,
-  including the Tier 2 digest; pure Python, no Blender imports.
-  The H2 gate pins it against the Rust evaluator's golden
-  digests before trusting it as an instrument.
-- `clipdoc.py` — document discipline: rig identity (SHA-256 of
-  the hierarchy definition's bytes), the op log, channel
-  assembly rules the validator will re-check at freeze time.
-- `census.py` — a plain-Python GLB census in the fleet A10.2
-  instrument's shape: joints, morph targets, and per-animation
-  sampler key counts and time spans.
+The bench's conversion semantics are native (Rust, crate
+`torogao-blendanim`); what remains in Python is the Blender-side
+surface with no semantics of its own:
+
+- `bridge.py` — the semantics-free bridge: dumps the
+  `torogao-blend-anim/1` neutral document (actions, NLA stacks,
+  armature rest data), evaluated pose samples, and Blender
+  oracle evaluations for the native side; constructs actions
+  from native build documents verbatim. Every conversion,
+  F-Curve/NLA evaluation and gate decision lives in
+  `crates/torogao-blendanim` (the `blendanim` tool).
+- `panel.py` — the bench panel and file operators: marshal
+  state through the bridge and shell to `blendanim` (found on
+  PATH or at `TOROGAO_BLENDANIM_BIN`).
 - `nla_front.py` — the strip list: add / select / mute / solo /
   reorder (track order and strip-to-adjacent-track), blend mode
   and influence editing, all write-through to native strips.
-- `panel.py` — the bench panel and file operators.
-- `gates/` — the rung gates (headless): `h2_gate.py` (the H2
-  gate suite) and `h2_render.py` (the twin-render spot check),
-  with the H2 golden clip and gate report under `gates/golden/`.
+- `clipdoc.py` — document discipline: rig identity (SHA-256 of
+  the hierarchy definition's bytes), the op log, channel
+  assembly rules the validator will re-check at freeze time.
+  (The native converter carries the same discipline in
+  `torogao-blendanim`'s doc module; clipdoc remains the
+  document utility for the panel and the class-3 tools.)
+- `clipmath.py` — Appendix C evaluation replicated operation for
+  operation from `crates/torogao-runtime/src/clip_eval.rs`,
+  including the Tier 2 digest; pure Python, no Blender imports.
+- `census.py` — a plain-Python GLB census in the fleet A10.2
+  instrument's shape: joints, morph targets, and per-animation
+  sampler key counts and time spans. (The native census is
+  `blendanim census`.)
+- `gates/golden/` — the H2 golden clip and gate report. The
+  gate itself is native: `blendanim gate-h2` (below).
 
 ## Binding law
 
@@ -114,20 +127,23 @@ export.
 
 ## Running the H2 gate
 
+The gate is native (`blendanim gate-h2`); it drives Blender
+only through `bridge.py` for witness authoring, pose sampling
+and renders, and writes the same `gate_report.json` shape as
+the retired Python gate (G0–G7 plus the twin-render check):
+
 ```sh
-# on primo, official Blender build (the Arch build segfaults
-# on IK-carrying files), from the torogao worktree:
-cargo build -p torogao-format --bin motion-clip-check
-~/.cache/azoth/blender-official/blender-5.3.0-linux-x64/blender \
-  -b -Y --offline-mode -noaudio \
-  -P tools/blender/torogao_bench/gates/h2_gate.py -- \
-  <lana.glb> <lana-reaction-hierarchy.json> \
-  crates/torogao-format/tests/golden/motion-clip-2 \
-  <workdir> target/debug/motion-clip-check
-~/.cache/azoth/blender-official/blender-5.3.0-linux-x64/blender \
-  -b -Y --offline-mode -noaudio \
-  -P tools/blender/torogao_bench/gates/h2_render.py -- \
-  <workdir>/h2_witness.glb <workdir>/render
+# on primo, from the torogao worktree:
+cargo build -p torogao-blendanim --bin blendanim \
+            -p torogao-format --bin motion-clip-check
+target/debug/blendanim gate-h2 \
+  --lana <lana.glb> \
+  --hierarchy <lana-reaction-hierarchy.json> \
+  --format-golden crates/torogao-format/tests/golden/motion-clip-2 \
+  --workdir <workdir> \
+  --blender /opt/Blender/bin/blender \
+  --motion-clip-check target/debug/motion-clip-check \
+  --bench-dir tools/blender/torogao_bench
 ```
 
 Witness rig: Lana's rung-1 cured rig (`lana.glb`,

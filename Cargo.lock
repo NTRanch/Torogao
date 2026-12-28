@@ -10613,6 +10613,17 @@ name = "torogao-behaviour"
 version = "0.1.0"
 
 [[package]]
+name = "torogao-blendanim"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-format",
+ "torogao-runtime",
+]
+
+[[package]]
 name = "torogao-canon-gap"
 version = "0.7.0"
 dependencies = [

@@ -1,0 +1,18 @@
+[package]
+name = "torogao-blendanim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native Blender-animation data model for the torogao bench: the torogao-blend-anim/1 neutral document, an F-Curve evaluator at Blender's semantics, the Action <-> torogao-motion-clip/2 converter, NLA strip/track evaluation, and the H2 rung gate — the native successor of tools/blender/torogao_bench's converter and gates."
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
+torogao-format = { path = "../torogao-format", version = "0.7.0" }
+torogao-runtime = { path = "../torogao-runtime", version = "0.7.0" }
+
+[[bin]]
+name = "blendanim"
+path = "src/bin/blendanim.rs"
