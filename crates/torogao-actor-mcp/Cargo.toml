@@ -21,3 +21,7 @@ path = "src/main.rs"
 [[bin]]
 name = "actor-mcp-probe"
 path = "src/bin/actor-mcp-probe.rs"
+
+[[bin]]
+name = "gate-actor-surface"
+path = "src/bin/gate-actor-surface.rs"

@@ -16,7 +16,7 @@ the same text the CLI prints.
 
 - Build: `cargo build --release` (rmcp =3.8.0, modern era only,
   stdio transport — the fleet pattern, cf. `../b1-seg-mcp`).
-- Gates: `python3 gate_actor_surface.py` (contract diff vs
+- Gates: the `gate-actor-surface` bin (contract diff vs
   `server.json`, three-face parity against the frozen fixture set
   in `../torogao-actor-machine/fixtures/`, refusal parity,
   twin-runs, trace-mode honesty). Probe harness:

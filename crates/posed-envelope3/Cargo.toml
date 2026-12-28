@@ -16,5 +16,13 @@ path = "src/lib.rs"
 name = "pen3-eval"
 path = "src/main.rs"
 
+[[bin]]
+name = "make-fixture"
+path = "src/bin/make_fixture.rs"
+
+[[bin]]
+name = "sabotage"
+path = "src/bin/sabotage.rs"
+
 [profile.release]
 opt-level = 3

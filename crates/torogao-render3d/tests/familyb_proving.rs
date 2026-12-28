@@ -12,7 +12,7 @@
 //! Ignored like the other proving tests: it needs a
 //! Vulkan device and the fixture directory in
 //! TOROGAO_RENDER3D_FAMILYB_FIXTURE (generator:
-//! make_fixture.py in that directory).
+//! the make-fixture bin of the posed-envelope3 crate).
 
 use std::path::PathBuf;
 

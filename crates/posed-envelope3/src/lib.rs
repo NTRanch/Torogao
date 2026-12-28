@@ -14,6 +14,7 @@
 //! bias terms, so weights at the rest pose are exactly zero
 //! and the evaluated field is exactly zero.
 
+pub mod pyjson;
 pub mod sha256;
 
 use std::fs;

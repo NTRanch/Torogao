@@ -13,5 +13,9 @@ path = "src/main.rs"
 name = "deform-train"
 path = "src/bin/deform-train.rs"
 
+[[bin]]
+name = "make-fixtures"
+path = "src/bin/make-fixtures.rs"
+
 [profile.release]
 opt-level = 3
