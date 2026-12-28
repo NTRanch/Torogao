@@ -45,7 +45,37 @@
 //! its rest grid (the grid at parameter defaults),
 //! composed outermost-first. Deformer opacity (warp
 //! entry 59, rotation entry 61) multiplies down the
-//! chain. Deformers that cannot apply are counted in the
+//! chain.
+//!
+//! One warp-stage refinement is part of the verified
+//! model (the B3 mechanism programme, leg 2). When a
+//! drawable's chain reaches a warp whose nearest
+//! rotation descendant is connected to it only through
+//! warps that sit at their rest grid in the current
+//! state, the runtime does not read the warp's current
+//! grid bilinearly at the incoming point. It transports
+//! the rotation's frame through the warp: with O the
+//! rotation's interpolated origin pushed up through the
+//! intervening warps' rest stages, the stage is the
+//! affine map p -> B(O) + A * R * (p - O), where B is
+//! the plain bilinear read of the current grid, A is
+//! the warp's rest lattice fit, and R is a rotation in
+//! the segment metric: R = [[c, s], [-k * s, c]] with
+//! k the squared axis ratio of the composed rest fits
+//! of the warp segment above the stage (the stage's own
+//! warp up to the first rotation ancestor), s = a / A_x
+//! with a the anchor shear defined below, and
+//! c = sqrt(1 - k * s^2). The anchor shear a is a fixed
+//! three-cell weighted average of the current grid's
+//! x-displacement slopes (displacement against the rest
+//! grid, per unit grid fraction in y) over the anchor's
+//! own cell row and the two rows above it, the weights
+//! a function of the anchor's in-cell fraction v:
+//! (5/6) v on the anchor's cell, 5/6 - (5/6) max(0,
+//! v - 1/5) on the row above, and 1/6 - (5/6) min(v,
+//! 1/5) on the row above that. Every other warp stage
+//! (no rotation descendant, or a transport path that is
+//! itself posed) keeps the plain bilinear read. Deformers that cannot apply are counted in the
 //! report with their reason.
 //!
 //! After every drawable's chain, the glue layer applies
@@ -62,12 +92,17 @@
 //! vertices at target weight 1.0), and with glue applied
 //! the defaults comparator is exact on all 128 drawables.
 //!
-//! One residual is named, not hidden. At posed
-//! (off-default) parameter values a small discrepancy
-//! appears in deformer-bearing chains, bounded by 0.056
-//! model units across the posed states the gate
-//! exercises; its mechanism is not identified. The gate
-//! holds that bound.
+//! One residual is named, not hidden. The posed
+//! (off-default) discrepancy the earlier model showed in
+//! deformer-bearing chains (bounded by 0.056 model
+//! units) is the anchor transport above: identified
+//! against the commercial runtime and cured wherever
+//! the transport configuration is the verified one.
+//! What remains posed is confined to chains the
+//! transport does not cover — a warp with no rotation
+//! descendant, or one whose transport path is itself
+//! posed — where the plain stage stands; the gate holds
+//! that bound (the head-chain posed state).
 
 use std::collections::BTreeMap;
 
@@ -817,6 +852,10 @@ fn apply_chain(
 ) -> ChainOutcome {
     let mut deformer = parent;
     let mut steps = 0_usize;
+    // Deformers already applied in this chain,
+    // innermost first: the warp anchor computation
+    // reads the chain below the stage it applies to.
+    let mut walked: Vec<usize> = Vec::new();
     while deformer >= 0 {
         if steps > moc3.deformers.len() {
             return ChainOutcome::Cycle;
@@ -830,8 +869,12 @@ fn apply_chain(
                 opacity: warp_opacity,
                 ..
             } => {
+                let anchor = warp_anchor(moc3, states, &walked, index);
                 for pair in positions.chunks_exact_mut(2) {
-                    let (x, y) = warp_point(current, *rows, *cols, pair[0], pair[1]);
+                    let (x, y) = match &anchor {
+                        Some(anchor) => anchor_warp_point(anchor, pair[0], pair[1]),
+                        None => warp_point(current, *rows, *cols, pair[0], pair[1]),
+                    };
                     pair[0] = x;
                     pair[1] = y;
                 }
@@ -864,6 +907,7 @@ fn apply_chain(
             }
             DeformerState::Unapplied(_) => break,
         }
+        walked.push(index);
         deformer = moc3.deformers[index].parent_deformer;
         steps += 1;
     }
@@ -894,6 +938,194 @@ fn warp_point(current: &[f32], rows: usize, cols: usize, x: f32, y: f32) -> (f32
         grid_point(base + stride),
     ];
     bilinear(quad, u, v)
+}
+
+/// The anchor-affine transport of one warp stage (see
+/// the module note): the stage reads
+/// `base + matrix * (p - origin)`, where `origin` is the
+/// anchor (the nearest rotation descendant's origin,
+/// transported up through the intervening warps' rest
+/// stages), `base` is the plain bilinear read of the
+/// current grid at the anchor, and `matrix` is the
+/// warp's rest lattice fit composed with the segment
+/// metric rotation the anchor shear drives.
+struct WarpAnchor {
+    origin: (f32, f32),
+    base: (f32, f32),
+    matrix: [f32; 4],
+}
+
+/// Compute the anchor transport for the warp at
+/// `index`, or None when the verified configuration
+/// does not hold for this chain: no rotation among the
+/// deformers already applied below the stage (`walked`,
+/// innermost first), or a warp on the transport path
+/// (between that rotation and this stage) whose grid is
+/// not at rest in the current state, or a degenerate
+/// rest fit / segment chart along the way.
+fn warp_anchor(
+    moc3: &Moc3,
+    states: &[DeformerState],
+    walked: &[usize],
+    index: usize,
+) -> Option<WarpAnchor> {
+    let (rows, cols, current, rest) = match &states[index] {
+        DeformerState::Warp {
+            rows,
+            cols,
+            current,
+            rest,
+            ..
+        } => (*rows, *cols, current, rest),
+        _ => return None,
+    };
+    // The nearest rotation descendant is the last
+    // rotation among the deformers below this stage.
+    let mut rotation_at = None;
+    for (position, &below) in walked.iter().enumerate() {
+        if matches!(states[below], DeformerState::Rotation { .. }) {
+            rotation_at = Some(position);
+        }
+    }
+    let rotation_at = rotation_at?;
+    let (mut origin_x, mut origin_y) = match &states[walked[rotation_at]] {
+        DeformerState::Rotation {
+            origin_x, origin_y, ..
+        } => (*origin_x, *origin_y),
+        _ => return None,
+    };
+    // Transport the origin up through the intervening
+    // warps' rest stages; the configuration is verified
+    // only when every one of them is at its rest grid.
+    for &between in &walked[rotation_at + 1..] {
+        match &states[between] {
+            DeformerState::Warp {
+                rows: rest_rows,
+                cols: rest_cols,
+                current: between_current,
+                rest: between_rest,
+                ..
+            } => {
+                if between_current != between_rest {
+                    return None;
+                }
+                let pushed = warp_point(between_rest, *rest_rows, *rest_cols, origin_x, origin_y);
+                origin_x = pushed.0;
+                origin_y = pushed.1;
+            }
+            _ => return None,
+        }
+    }
+    // The segment metric: the composed rest lattice
+    // fits of the warps from this stage up to (but not
+    // past) the first rotation ancestor, composed
+    // outermost-first — the same walk the rotation
+    // chart performs.
+    let mut segment: Vec<usize> = Vec::new();
+    let mut at = index as i32;
+    let mut steps = 0_usize;
+    while at >= 0 {
+        if steps > moc3.deformers.len() {
+            return None;
+        }
+        let ancestor = &moc3.deformers[at as usize];
+        if ancestor.kind != 0 {
+            break;
+        }
+        segment.push(at as usize);
+        at = ancestor.parent_deformer;
+        steps += 1;
+    }
+    let mut chart = [1.0_f32, 0.0, 0.0, 1.0];
+    for &warp_index in segment.iter().rev() {
+        match &states[warp_index] {
+            DeformerState::Warp {
+                rows: fit_rows,
+                cols: fit_cols,
+                rest: fit_rest,
+                ..
+            } => {
+                chart = mat_mul(chart, lattice_linear(fit_rest, *fit_rows, *fit_cols));
+            }
+            _ => return None,
+        }
+    }
+    if chart[3] == 0.0 {
+        return None;
+    }
+    let ratio = chart[0] / chart[3];
+    let kappa = ratio * ratio;
+    let rest_fit = lattice_linear(rest, rows, cols);
+    if rest_fit[0] == 0.0 {
+        return None;
+    }
+    let shear = anchor_shear(current, rest, rows, cols, (origin_x, origin_y));
+    let s = shear / rest_fit[0];
+    let c = (1.0 - kappa * s * s).max(0.0).sqrt();
+    let matrix = mat_mul(rest_fit, [c, s, -kappa * s, c]);
+    let base = warp_point(current, rows, cols, origin_x, origin_y);
+    Some(WarpAnchor {
+        origin: (origin_x, origin_y),
+        base,
+        matrix,
+    })
+}
+
+/// The anchor shear of a warp stage: the weighted
+/// average of the current grid's x-displacement slopes
+/// (displacement against the rest grid, per unit grid
+/// fraction in y) over the anchor's cell row and the
+/// two rows above it, sampled at the anchor's x. The
+/// weights are the verified kernel of the module note:
+/// with v the anchor's in-cell fraction in y, (5/6) v
+/// on the anchor's cell, 5/6 - (5/6) max(0, v - 1/5)
+/// on the row above, 1/6 - (5/6) min(v, 1/5) on the
+/// row above that; rows outside the grid contribute
+/// nothing.
+fn anchor_shear(
+    current: &[f32],
+    rest: &[f32],
+    rows: usize,
+    cols: usize,
+    origin: (f32, f32),
+) -> f32 {
+    let stride = cols + 1;
+    let fx = origin.0 * cols as f32;
+    let col = (fx.floor() as i64).clamp(0, cols as i64 - 1) as usize;
+    let u = fx - col as f32;
+    let dx_at = |row: usize| {
+        let at = (row * stride + col) * 2;
+        let low = current[at] - rest[at];
+        let high = current[at + 2] - rest[at + 2];
+        low + (high - low) * u
+    };
+    let t = (origin.1 * rows as f32).clamp(0.0, rows as f32);
+    let cell = (t.floor() as i64).clamp(0, rows as i64 - 1);
+    let v = (t - cell as f32).min(1.0);
+    let taps = [
+        (cell, (5.0 / 6.0) * v),
+        (cell - 1, 5.0 / 6.0 - (5.0 / 6.0) * (v - 0.2).max(0.0)),
+        (cell - 2, 1.0 / 6.0 - (5.0 / 6.0) * v.min(0.2)),
+    ];
+    let mut shear = 0.0_f32;
+    for (at, weight) in taps {
+        if at >= 0 && (at as usize) < rows {
+            let at = at as usize;
+            shear += weight * (dx_at(at + 1) - dx_at(at)) * rows as f32;
+        }
+    }
+    shear
+}
+
+/// Map one point through a warp stage's anchor
+/// transport: the affine map about the anchor.
+fn anchor_warp_point(anchor: &WarpAnchor, x: f32, y: f32) -> (f32, f32) {
+    let dx = x - anchor.origin.0;
+    let dy = y - anchor.origin.1;
+    (
+        anchor.base.0 + anchor.matrix[0] * dx + anchor.matrix[1] * dy,
+        anchor.base.1 + anchor.matrix[2] * dx + anchor.matrix[3] * dy,
+    )
 }
 
 /// Bilinear interpolation over a quad ordered
