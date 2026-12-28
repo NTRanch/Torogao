@@ -10,6 +10,7 @@ description = "Live2D Cubism (moc3 v5) runtime and editing for Torogao: reader, 
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tungstenite = "0.28"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }

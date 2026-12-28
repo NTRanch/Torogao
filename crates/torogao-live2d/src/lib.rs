@@ -59,6 +59,7 @@
 //! - **`.cmo3`** (Cubism Editor project form) is not read or
 //!   emitted: no recovered evidence exists for it.
 
+pub mod drive;
 pub mod error;
 pub mod eval;
 pub mod moc3;
@@ -69,6 +70,7 @@ pub mod render;
 pub mod spec;
 pub mod write;
 
+pub use drive::{Drive, Session};
 pub use error::{Live2dError, Result};
 pub use eval::{EvaluatedDrawable, Evaluation, evaluate, evaluate_with};
 pub use moc3::Moc3;
