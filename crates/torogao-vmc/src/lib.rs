@@ -19,6 +19,7 @@
 
 pub mod arkit;
 pub mod net;
+pub mod opensee;
 pub mod osc;
 pub mod tracker;
 pub mod vmc;
