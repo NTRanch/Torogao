@@ -1,0 +1,39 @@
+[package]
+name = "torogao-cliplib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Rust ports of the former pure-Python shipped tools built on tools/glbkit.py: author-clips, inject-glb, playback-proof (tools/cliplib), contact-census, contact-solve (tools/), and generate-panels-native (tools/manga-panels). Differentially gated against the Python originals (KC8 discipline, class-3 cliplib/contact/misc leg)."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_cliplib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "author-clips"
+path = "src/bin/author_clips.rs"
+
+[[bin]]
+name = "inject-glb"
+path = "src/bin/inject_glb.rs"
+
+[[bin]]
+name = "playback-proof"
+path = "src/bin/playback_proof.rs"
+
+[[bin]]
+name = "contact-census"
+path = "src/bin/contact_census.rs"
+
+[[bin]]
+name = "contact-solve"
+path = "src/bin/contact_solve.rs"
+
+[[bin]]
+name = "generate-panels-native"
+path = "src/bin/generate_panels_native.rs"

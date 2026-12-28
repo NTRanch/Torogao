@@ -28,6 +28,7 @@ members = [
     "crates/torogao-canon-gap",
     "crates/torogao-cine-vocab",
     "crates/torogao-cli",
+    "crates/torogao-cliplib",
     "crates/torogao-combat",
     "crates/torogao-comfy",
     "crates/torogao-coin",

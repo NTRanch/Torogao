@@ -1,6 +1,7 @@
 # manga-panels — torogao-native panel generation (R-3, Lane B)
 
-`generate_panels_native.py` is the torogao-native replacement for the
+`generate-panels-native` (the torogao-cliplib bin, a Rust port of the
+retired `generate_panels_native.py`) is the torogao-native replacement for the
 local-manga-pages skill's `generate_panels.py`: identical caller
 contract (page SPEC in; panel PNGs + gen-log.json out, same record
 shape), executed through torogao-gen instead of a ComfyUI instance.

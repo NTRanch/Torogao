@@ -10637,6 +10637,14 @@ name = "torogao-cine-vocab"
 version = "0.7.0"
 
 [[package]]
+name = "torogao-cliplib"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-coin"
 version = "0.7.0"
 dependencies = [

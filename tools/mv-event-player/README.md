@@ -14,7 +14,8 @@ dialect, `--script` scripted play, save/load).
 
 ## Pieces
 
-- `convert.py` — stdlib-Python converter. Reads a title's data tree
+- `convert` (this crate's `convert` bin) — Rust converter, a port
+  of the retired stdlib-Python `convert.py`. Reads a title's data tree
   read-only (System, MapInfos, every MapNNN, CommonEvents) and
   emits one content pack: system block, every map with
   events/pages/conditions/full command lists, and common events,
@@ -56,8 +57,8 @@ dialect, `--script` scripted play, save/load).
 
 ## Run
 
-    python3 convert.py                       # EI defaults (MV)
-    python3 convert.py <game_root> pack.json # MV or MZ, auto-detected
+    cargo run --bin convert                  # EI defaults (MV)
+    cargo run --bin convert -- <game_root> pack.json # MV or MZ, auto-detected
     cargo build --release
     ./target/release/exploited-innocence --content content.json --assets <decrypted tree>
     ./target/release/exploited-innocence --content pack.json --script play.txt
