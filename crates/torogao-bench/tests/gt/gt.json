@@ -1,0 +1,889 @@
+{
+ "census1": {
+  "path": "census1.glb",
+  "joints": [
+   "hips",
+   "spine"
+  ],
+  "morph_targets": [
+   "Fac_Smile",
+   "Cor_Brow",
+   "Body_X"
+  ],
+  "animations": [
+   {
+    "name": "wave",
+    "channels": 1,
+    "samplers": [
+     {
+      "keys": 4,
+      "t_min": 0.0,
+      "t_max": 2.25,
+      "interpolation": "LINEAR"
+     }
+    ]
+   },
+   {
+    "name": "nod",
+    "channels": 1,
+    "samplers": [
+     {
+      "keys": 2,
+      "t_min": 0.25,
+      "t_max": 0.75,
+      "interpolation": "LINEAR"
+     }
+    ]
+   }
+  ]
+ },
+ "census2": {
+  "path": "census2.glb",
+  "joints": [
+   "hips",
+   "spine"
+  ],
+  "morph_targets": [],
+  "animations": []
+ },
+ "eval_all": {
+  "-3": [
+   [
+    "joint:hips:translation",
+    [
+     0.0,
+     1.0,
+     0.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.0
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "0": [
+   [
+    "joint:hips:translation",
+    [
+     0.0,
+     1.0,
+     0.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.0
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "1": [
+   [
+    "joint:hips:translation",
+    [
+     0.5,
+     1.125,
+     -0.25
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.9876883405951378,
+     0.15643446504023087,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.38657407407407407
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.9995162667043306,
+     0.03110036323642279,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "2": [
+   [
+    "joint:hips:translation",
+    [
+     1.0,
+     1.25,
+     -0.5
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.9510565162951536,
+     0.3090169943749474,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.5925925925925926
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.9928155740428786,
+     0.11965465280510171,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "3": [
+   [
+    "joint:hips:translation",
+    [
+     1.5,
+     1.375,
+     -0.75
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.891006524188368,
+     0.4539904997395468,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.6875
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.9660827030919225,
+     0.25823286155445885,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "4": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.8090169943749476,
+     0.5877852522924731,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.7407407407407407
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.9053087160052081,
+     0.4247541980075081,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "5": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     -0.7071067811865476,
+     -0.7071067811865475,
+     -0.0,
+     -0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.8217592592592592
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.8160973698874036,
+     0.5779144252074543,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "6": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     -0.8088507127797118,
+     -0.5880140512230573,
+     -0.0,
+     -0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     1.0
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.7316582862044947,
+     0.681671586783769,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     2.5
+    ]
+   ]
+  ],
+  "7": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     -0.8907495682105723,
+     -0.4544944518172682,
+     -0.0,
+     -0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.4609375
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.6888859339459827,
+     0.7248697607235186,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     -1.5
+    ]
+   ]
+  ],
+  "8": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     -0.9507939667639511,
+     -0.30982387378197745,
+     -0.0,
+     -0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.0
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.7071067811865476,
+     0.7071067811865475,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     -1.5
+    ]
+   ]
+  ],
+  "9": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     1.5,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     -0.9875107247683171,
+     -0.15755179614194473,
+     -0.0,
+     -0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     -0.1484375
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.7071067811865476,
+     0.7071067811865475,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     -1.5
+    ]
+   ]
+  ],
+  "10": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     3.0,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.999999,
+     0.0014142,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.25
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.7071067811865476,
+     0.7071067811865475,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     -1.5
+    ]
+   ]
+  ],
+  "42": [
+   [
+    "joint:hips:translation",
+    [
+     2.0,
+     3.0,
+     -1.0
+    ]
+   ],
+   [
+    "joint:spine:rotation",
+    [
+     0.999999,
+     0.0014142,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "morph:face:weight",
+    [
+     0.25
+    ]
+   ],
+   [
+    "joint:arm:rotation",
+    [
+     0.7071067811865476,
+     0.7071067811865475,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    "shader:glow:weight",
+    [
+     -1.5
+    ]
+   ]
+  ]
+ },
+ "digest_loop": "de6008a5d9156ce3b3836917503f38fc31ee41c260b205353ea1f47732b0d28c",
+ "digest_offset": "b73ae52715c6b56c100ffac73ce8cfc576c5e0ab2095c4ebda9c57b445b133cd",
+ "loop_closure": [
+  [
+   "joint:hips:translation",
+   1.0
+  ],
+  [
+   "joint:spine:rotation",
+   0.2789970568481099
+  ],
+  [
+   "morph:face:weight",
+   0.40740740740740744
+  ],
+  [
+   "joint:arm:rotation",
+   0.5620169339786674
+  ],
+  [
+   "shader:glow:weight",
+   0.0
+  ]
+ ],
+ "loop_closure_none": null,
+ "digest_noloop": "f463e6d6a0f97a3ca5472c4f764768a31293f5aa4c4c52a67587591372c1d239",
+ "frame_at_loop": [
+  2,
+  3,
+  4,
+  5,
+  6,
+  2,
+  3,
+  4,
+  5,
+  6,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "frame_at_noloop": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  10,
+  10,
+  10,
+  10
+ ],
+ "bezier": {
+  "out": 0.25,
+  "in": 0.25,
+  "hr": [
+   4.0,
+   1.25
+  ],
+  "hl": [
+   6.0,
+   0.5
+  ]
+ },
+ "rig_identity": "a92e63eb89fba971c775717c651c2e4c59b9569bd4d19b615fda080e4fb994dd",
+ "new_document": {
+  "format": "torogao-motion-clip/2",
+  "name": "walk",
+  "rig": "abababababababababababababababababababababababababababababababab",
+  "rate": {
+   "num": 30,
+   "den": 1
+  },
+  "range": {
+   "start": 0,
+   "end": 48
+  },
+  "loop": {
+   "start": 4,
+   "end": 44
+  },
+  "channels": [],
+  "shaders": [],
+  "op_log": []
+ },
+ "op_log": [
+  {
+   "seq": 0,
+   "actor": "human",
+   "session": "sess-1",
+   "op": "created"
+  },
+  {
+   "seq": 1,
+   "actor": "agent",
+   "session": "sess-1",
+   "op": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+  },
+  {
+   "seq": 2,
+   "actor": "converter",
+   "session": "sess-2",
+   "op": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9..."
+  }
+ ],
+ "add_channel_ok": [
+  {
+   "target": {
+    "kind": "joint",
+    "name": "hips",
+    "property": "translation"
+   },
+   "keys": [
+    {
+     "frame": 0,
+     "value": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "interp": "cubic",
+     "out_tangent": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "frame": 5,
+     "value": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "interp": "linear",
+     "in_tangent": [
+      0.1,
+      0.2,
+      0.3
+     ],
+     "key_type": "breakdown"
+    },
+    {
+     "frame": 10,
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "interp": "step"
+    }
+   ]
+  }
+ ],
+ "add_channel_errors": {
+  "dup": "duplicate channel target joint:hips:translation",
+  "nonincr": "channel joint:hips:translation has non-increasing key frames",
+  "no_out": "channel joint:hips:translation key 0 opens a cubic segment without an out_tangent",
+  "no_in": "channel joint:hips:translation key 5 closes a cubic segment without an in_tangent",
+  "bad_keytype": "channel joint:hips:translation key 0 has unknown key_type 'weird'"
+ },
+ "write_document_bytes": "{\n  \"format\": \"torogao-motion-clip/2\",\n  \"name\": \"c\",\n  \"rig\": \"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\n  \"rate\": {\n    \"num\": 24,\n    \"den\": 1\n  },\n  \"range\": {\n    \"start\": 0,\n    \"end\": 10\n  },\n  \"loop\": null,\n  \"channels\": [\n    {\n      \"target\": {\n        \"kind\": \"joint\",\n        \"name\": \"hips\",\n        \"property\": \"translation\"\n      },\n      \"keys\": [\n        {\n          \"frame\": 0,\n          \"value\": [\n            1.0,\n            2.0,\n            3.0\n          ],\n          \"interp\": \"cubic\",\n          \"out_tangent\": [\n            0.0,\n            0.0,\n            0.0\n          ]\n        },\n        {\n          \"frame\": 5,\n          \"value\": [\n            0.5,\n            0.5,\n            0.5\n          ],\n          \"interp\": \"linear\",\n          \"in_tangent\": [\n            0.1,\n            0.2,\n            0.3\n          ],\n          \"key_type\": \"breakdown\"\n        },\n        {\n          \"frame\": 10,\n          \"value\": [\n            0.0,\n            0.0,\n            0.0\n          ],\n          \"interp\": \"step\"\n        }\n      ]\n    }\n  ],\n  \"shaders\": [],\n  \"op_log\": []\n}\n",
+ "load_roundtrip_equal": true,
+ "channels_equal": true,
+ "document_equal_diff": false,
+ "load_bad_error": "/home/phaedrus/.local/share/pax/kc8-bench-bake-20261228/gt/bad.json is not a torogao-motion-clip/2 document",
+ "bake_bake_good": {
+  "exit": 0,
+  "stdout": "{\n \"checks\": [\n  {\n   \"detail\": \"1 joints\",\n   \"name\": \"skin-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Fac_ 2, Cor_ 1\",\n   \"name\": \"morphs:face-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Body_ targets 0\",\n   \"name\": \"morphs:body-baked-away\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"\",\n   \"name\": \"extras:creator-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251 vs 4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251\",\n   \"name\": \"extras:record-hash\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"hair #a33 vs record #a33\",\n   \"name\": \"extras:hair-colour\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"routes ['a', 'b', 'c', 'd']\",\n   \"name\": \"extras:retopo-routes\",\n   \"ok\": true\n  }\n ],\n \"glb\": \"/home/phaedrus/.local/share/pax/kc8-bench-bake-20261228/gt/bake_good.glb\",\n \"glb_sha256\": \"7f2d3999298a74fede60838ecc3e5401469f57dccb36d553a733da50dc66bc2c\",\n \"joints\": 1,\n \"morphs\": {\n  \"Body_\": 0,\n  \"Cor_\": 1,\n  \"Fac_\": 2,\n  \"other\": 0\n },\n \"ok\": true\n}\n",
+  "report": {
+   "checks": [
+    {
+     "detail": "1 joints",
+     "name": "skin-present",
+     "ok": true
+    },
+    {
+     "detail": "Fac_ 2, Cor_ 1",
+     "name": "morphs:face-present",
+     "ok": true
+    },
+    {
+     "detail": "Body_ targets 0",
+     "name": "morphs:body-baked-away",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "name": "extras:creator-present",
+     "ok": true
+    },
+    {
+     "detail": "4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251 vs 4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251",
+     "name": "extras:record-hash",
+     "ok": true
+    },
+    {
+     "detail": "hair #a33 vs record #a33",
+     "name": "extras:hair-colour",
+     "ok": true
+    },
+    {
+     "detail": "routes ['a', 'b', 'c', 'd']",
+     "name": "extras:retopo-routes",
+     "ok": true
+    }
+   ],
+   "glb": "bake_good.glb",
+   "glb_sha256": "7f2d3999298a74fede60838ecc3e5401469f57dccb36d553a733da50dc66bc2c",
+   "joints": 1,
+   "morphs": {
+    "Body_": 0,
+    "Cor_": 1,
+    "Fac_": 2,
+    "other": 0
+   },
+   "ok": true
+  }
+ },
+ "bake_bake_bad": {
+  "exit": 1,
+  "stdout": "{\n \"checks\": [\n  {\n   \"detail\": \"1 joints\",\n   \"name\": \"skin-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Fac_ 1, Cor_ 1\",\n   \"name\": \"morphs:face-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Body_ targets 1\",\n   \"name\": \"morphs:body-baked-away\",\n   \"ok\": false\n  },\n  {\n   \"detail\": \"\",\n   \"name\": \"extras:creator-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251 vs 4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251\",\n   \"name\": \"extras:record-hash\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"hair None vs record #a33\",\n   \"name\": \"extras:hair-colour\",\n   \"ok\": false\n  },\n  {\n   \"detail\": \"routes ['a', 'b', 'c', 'd']\",\n   \"name\": \"extras:retopo-routes\",\n   \"ok\": true\n  }\n ],\n \"glb\": \"/home/phaedrus/.local/share/pax/kc8-bench-bake-20261228/gt/bake_bad.glb\",\n \"glb_sha256\": \"88a0ce7ed0ee2d56a8303b82a7fe8a404a7374f6fa44d6004accbab033738b8b\",\n \"joints\": 1,\n \"morphs\": {\n  \"Body_\": 1,\n  \"Cor_\": 1,\n  \"Fac_\": 1,\n  \"other\": 0\n },\n \"ok\": false\n}\n",
+  "report": {
+   "checks": [
+    {
+     "detail": "1 joints",
+     "name": "skin-present",
+     "ok": true
+    },
+    {
+     "detail": "Fac_ 1, Cor_ 1",
+     "name": "morphs:face-present",
+     "ok": true
+    },
+    {
+     "detail": "Body_ targets 1",
+     "name": "morphs:body-baked-away",
+     "ok": false
+    },
+    {
+     "detail": "",
+     "name": "extras:creator-present",
+     "ok": true
+    },
+    {
+     "detail": "4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251 vs 4c6956f9b3343ceb4875116a3904d9e51124f627ade2ddbcbbd79e9101bbd251",
+     "name": "extras:record-hash",
+     "ok": true
+    },
+    {
+     "detail": "hair None vs record #a33",
+     "name": "extras:hair-colour",
+     "ok": false
+    },
+    {
+     "detail": "routes ['a', 'b', 'c', 'd']",
+     "name": "extras:retopo-routes",
+     "ok": true
+    }
+   ],
+   "glb": "bake_bad.glb",
+   "glb_sha256": "88a0ce7ed0ee2d56a8303b82a7fe8a404a7374f6fa44d6004accbab033738b8b",
+   "joints": 1,
+   "morphs": {
+    "Body_": 1,
+    "Cor_": 1,
+    "Fac_": 1,
+    "other": 0
+   },
+   "ok": false
+  }
+ },
+ "bake_bake_nocreator": {
+  "exit": 1,
+  "stdout": "{\n \"checks\": [\n  {\n   \"detail\": \"1 joints\",\n   \"name\": \"skin-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Fac_ 2, Cor_ 1\",\n   \"name\": \"morphs:face-present\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"Body_ targets 0\",\n   \"name\": \"morphs:body-baked-away\",\n   \"ok\": true\n  },\n  {\n   \"detail\": \"\",\n   \"name\": \"extras:creator-present\",\n   \"ok\": false\n  }\n ],\n \"glb\": \"/home/phaedrus/.local/share/pax/kc8-bench-bake-20261228/gt/bake_nocreator.glb\",\n \"glb_sha256\": \"2b6afc09fc13b1b0864f849bd91d4e2dbaf1f4b1a4db9e4dc28c8fd096c9ff64\",\n \"joints\": 1,\n \"morphs\": {\n  \"Body_\": 0,\n  \"Cor_\": 1,\n  \"Fac_\": 2,\n  \"other\": 0\n },\n \"ok\": false\n}\n",
+  "report": {
+   "checks": [
+    {
+     "detail": "1 joints",
+     "name": "skin-present",
+     "ok": true
+    },
+    {
+     "detail": "Fac_ 2, Cor_ 1",
+     "name": "morphs:face-present",
+     "ok": true
+    },
+    {
+     "detail": "Body_ targets 0",
+     "name": "morphs:body-baked-away",
+     "ok": true
+    },
+    {
+     "detail": "",
+     "name": "extras:creator-present",
+     "ok": false
+    }
+   ],
+   "glb": "bake_nocreator.glb",
+   "glb_sha256": "2b6afc09fc13b1b0864f849bd91d4e2dbaf1f4b1a4db9e4dc28c8fd096c9ff64",
+   "joints": 1,
+   "morphs": {
+    "Body_": 0,
+    "Cor_": 1,
+    "Fac_": 2,
+    "other": 0
+   },
+   "ok": false
+  }
+ }
+}

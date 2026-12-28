@@ -1,0 +1,23 @@
+[package]
+name = "torogao-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Rust conversion of the torogao bench's pure-Python tools (clipmath, clipdoc, census) and the E1 bake gate (bake_gate): Appendix C clip evaluation + Tier 2 digest, torogao-motion-clip/2 document discipline, GLB census, and the bake GLB census gate. Behaviour is gated by differentials against the Python originals captured before conversion."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_bench"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-bench"
+path = "src/bin/torogao-bench.rs"
+
+[[bin]]
+name = "bake-gate"
+path = "src/bin/bake-gate.rs"

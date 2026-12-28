@@ -27,7 +27,7 @@ import tempfile
 
 import bpy
 
-from . import bridge, clipdoc
+from . import bridge
 
 
 class BenchError(Exception):
@@ -42,6 +42,41 @@ def _blendanim():
             "blendanim not found: put it on PATH or set "
             "TOROGAO_BLENDANIM_BIN")
     return binary
+
+
+def _torogao_bench():
+    binary = os.environ.get("TOROGAO_BENCH_BIN") \
+        or shutil.which("torogao-bench")
+    if not binary:
+        raise BenchError(
+            "torogao-bench not found: put it on PATH or set "
+            "TOROGAO_BENCH_BIN")
+    return binary
+
+
+def _rig_identity(hierarchy_path):
+    """The clip `rig` value: lowercase hex SHA-256 of the
+    hierarchy definition's bytes, from the native
+    torogao-bench tool (KC8 class 3)."""
+    proc = subprocess.run([_torogao_bench(), "rig-identity",
+                           hierarchy_path],
+                          capture_output=True)
+    if proc.returncode != 0:
+        raise BenchError(proc.stderr.decode(
+            "utf-8", "replace").strip()[:400])
+    return proc.stdout.decode("utf-8", "replace").strip()
+
+
+def _load_document(path):
+    """Read a torogao-motion-clip/2 document (the former
+    Python module's format check, verbatim message)."""
+    with open(path, "r", encoding="utf-8") as handle:
+        doc = json.load(handle)
+    if doc.get("format") != "torogao-motion-clip/2":
+        raise BenchError(
+            "{} is not a torogao-motion-clip/2 "
+            "document".format(path))
+    return doc
 
 
 def _run_blendanim(args):
@@ -64,7 +99,7 @@ def _rig(context):
     scene = context.scene
     if not scene.torogao_hierarchy_path:
         raise BenchError("set the hierarchy definition first")
-    return clipdoc.rig_identity(
+    return _rig_identity(
         bpy.path.abspath(scene.torogao_hierarchy_path))
 
 
@@ -148,7 +183,7 @@ def _apply_build(build):
 
 def _import_clip(context, filepath, pose=False):
     scene = context.scene
-    doc = clipdoc.load_document(bpy.path.abspath(filepath))
+    doc = _load_document(bpy.path.abspath(filepath))
     if doc["rig"] != _rig(context):
         raise BenchError(
             "clip is bound to rig {}, this bench is set "
@@ -209,7 +244,7 @@ class TOROGAO_OT_action_to_clip(bpy.types.Operator, _FileOp):
             if out.strip() else []
         for note in notes:
             self.report({"INFO"}, note)
-        doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
+        doc = _load_document(bpy.path.abspath(self.filepath))
         self.report({"INFO"}, "wrote {} ({} channels)".format(
             self.filepath, len(doc["channels"])))
         return {"FINISHED"}
@@ -272,7 +307,7 @@ class TOROGAO_OT_flatten_to_clip(bpy.types.Operator, _FileOp):
         except (BenchError, OSError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
-        doc = clipdoc.load_document(bpy.path.abspath(self.filepath))
+        doc = _load_document(bpy.path.abspath(self.filepath))
         self.report({"INFO"}, "wrote flattened clip ({} channels)"
                     .format(len(doc["channels"])))
         return {"FINISHED"}

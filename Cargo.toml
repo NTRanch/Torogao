@@ -23,6 +23,7 @@ members = [
     "crates/torogao-avatar-transfer-glb",
     "crates/torogao-avatar-shell",
     "crates/torogao-batch-sampler",
+    "crates/torogao-bench",
     "crates/torogao-build-spec",
     "crates/torogao-author",
     "crates/torogao-behaviour",

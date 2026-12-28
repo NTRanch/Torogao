@@ -13,7 +13,7 @@
 # route saved is not emitted (its only GLB-visible content,
 # the channel colours, lands in the GLB extras table).
 # Environment overrides: CREATOR_BAKE, CANONICAL_BASE,
-# CHASSIS_GLB, CENSUS.
+# CHASSIS_GLB, CENSUS, BAKE_GATE.
 set -euo pipefail
 RECORD=$1
 OUT=$2
@@ -25,5 +25,5 @@ TOOLS=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 "$BAKE" "$CHASSIS" "$CENSUS" "$RECORD" "$TOOLS/retopo_routes.json" \
   "$OUT/bake.glb" "$OUT/sidecar.json"
-python3 "$TOOLS/bake_gate.py" "$OUT/bake.glb" "$RECORD" > "$OUT/gate.json"
+"${BAKE_GATE:-bake-gate}" "$OUT/bake.glb" "$RECORD" > "$OUT/gate.json"
 echo "BAKE_OK $OUT"

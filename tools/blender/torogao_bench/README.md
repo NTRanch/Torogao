@@ -39,19 +39,14 @@ surface with no semantics of its own:
 - `nla_front.py` — the strip list: add / select / mute / solo /
   reorder (track order and strip-to-adjacent-track), blend mode
   and influence editing, all write-through to native strips.
-- `clipdoc.py` — document discipline: rig identity (SHA-256 of
-  the hierarchy definition's bytes), the op log, channel
-  assembly rules the validator will re-check at freeze time.
-  (The native converter carries the same discipline in
-  `torogao-blendanim`'s doc module; clipdoc remains the
-  document utility for the panel and the class-3 tools.)
-- `clipmath.py` — Appendix C evaluation replicated operation for
-  operation from `crates/torogao-runtime/src/clip_eval.rs`,
-  including the Tier 2 digest; pure Python, no Blender imports.
-- `census.py` — a plain-Python GLB census in the fleet A10.2
-  instrument's shape: joints, morph targets, and per-animation
-  sampler key counts and time spans. (The native census is
-  `blendanim census`.)
+- clip document discipline, Appendix C evaluation (including
+  the Tier 2 digest) and the GLB census are native: crate
+  `torogao-bench` (the `torogao-bench` tool: `census`,
+  `digest`, `loop-closure`, `evaluate`, `rig-identity`), the
+  KC8 class-3 conversion of the former `clipdoc.py` /
+  `clipmath.py` / `census.py`. The panel shells to it for the
+  rig identity and reads clip documents with the same format
+  check.
 - `gates/golden/` — the H2 golden clip and gate report. The
   gate itself is native: `blendanim gate-h2` (below).
 

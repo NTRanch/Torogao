@@ -31,8 +31,8 @@ record-driven bake over the canonical-base chassis.
   `canonical-preserve`; the intake routes govern
   generated parts when the intake gate lands (named
   follow-on).
-- `bake_gate.py` — the GLB-level census gate (pure
-  stdlib): skin/joints, morph census (no `Body_` target
+- `bake-gate` — the GLB-level census gate (native Rust,
+  `crates/torogao-bench`, KC8 class 3): skin/joints, morph census (no `Body_` target
   survives; `Fac_`/`Cor_` present), and the
   `asset.extras.creator` provenance (record hash, channel
   colour table, retopo table hash). Run against a bake
