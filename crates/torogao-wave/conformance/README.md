@@ -4,7 +4,7 @@ The B3 lane's gate set, re-expressed against the crate's CLI
 surface (`wave1 check | census | roundtrip`) so the surface —
 not just the library — carries the verdicts:
 
-- `gate_wave_surface.py` — the harness. Re-runs all 11 B3 lane
+- `gate-wave-surface` (Rust bin in `torogao-wave`) — the harness. Re-runs all 11 B3 lane
   gates through the binary: golden round-trip byte-identity on
   the 4 fixtures, census determinism (twin-run), the simulation
   shape assertions from the B3 record (spawn counts, trace
@@ -19,13 +19,13 @@ not just the library — carries the verdicts:
   harness from the fixtures on each run (same replacements as
   `tests/gates.rs`).
 
-Run: `python3 conformance/gate_wave_surface.py` (expects the
-release binary at `../target/release/wave1`).
+Run: `../target/release/gate-wave-surface` (expects the
+release binaries built in `../target/release/`).
 
 
 ## MCP face (T7 tranche 3, 2026-12-04)
 
-- `gate_wave_mcp_surface.py` — the same pack re-run THROUGH THE
+- `gate-wave-mcp-surface` (Rust bin in `torogao-wave`) — the same pack re-run THROUGH THE
   WIRE against `wave-mcp` (seat `../b3-wave-mcp/`), via the
   `wave-mcp-probe` rmcp client: Part A re-expresses the 12
   checks above against the MCP face (each wire result also
@@ -33,5 +33,5 @@ release binary at `../target/release/wave1`).
   adds the wire/contract checks (tools/list shape, structured
   hashes, twin-run determinism, seed-pin and tamper controls,
   the input bound, dispatch controls). Run:
-  `python3 conformance/gate_wave_mcp_surface.py` (expects both
+  `../target/release/gate-wave-mcp-surface` (expects both
   release binaries built).

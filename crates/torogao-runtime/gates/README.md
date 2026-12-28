@@ -20,7 +20,7 @@ Per witness (interpreter + Loop Service):
    genesis, per-tick hash chain, checkpoint save hash, and
    replay verdict admit no tolerance.
 3. **Tier 2 inside the recorded band across targets** —
-   `compare_twin.py` measures every gauge's numeric distance
+   `compare-twin` (the Rust bin in `torogao-runtime`) measures every gauge's numeric distance
    and prints it; the digest mismatches are reported as
    information, never as the verdict.
 4. **Cross-target save gate** — every target's checkpoint

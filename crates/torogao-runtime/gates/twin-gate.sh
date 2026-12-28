@@ -18,7 +18,7 @@
 #   2. Tier 1 identity lines are byte-identical across all
 #      three targets (no tolerance, ever);
 #   3. Tier 2 gauge values sit inside the recorded band
-#      across targets (compare_twin.py prints the measured
+#      across targets (compare-twin prints the measured
 #      max distances — those numbers are the gate record);
 #   4. the cross-target save gate: every target's checkpoint
 #      save is byte-identical, and every producer/consumer
@@ -87,6 +87,7 @@ build_tree() {
 }
 
 build_tree "$WS_ROOT" torogao-runtime runtime-twin
+(cd "$WS_ROOT" && cargo build --release -p torogao-runtime --bin compare-twin 2>/dev/null)
 build_tree "$WS_ROOT" torogao-runtime runtime-clip-twin
 build_tree "$LOOP_TREE" torogao-loop-host loop-twin
 
@@ -129,9 +130,9 @@ for witness in interpreter loop clip; do
         cmp "$OUT/$witness.$target.1.txt" "$OUT/$witness.$target.2.txt"
         echo "  twin-run byte-identical: $target"
     done
-    python3 "$SCRIPT_DIR/compare_twin.py" tier1 \
+    "$WS_ROOT/target/release/compare-twin" tier1 \
         "$OUT/$witness.native.1.txt" "$OUT/$witness.gnu.1.txt" "$OUT/$witness.android.1.txt"
-    python3 "$SCRIPT_DIR/compare_twin.py" band "$BAND_ABS" "$BAND_REL" \
+    "$WS_ROOT/target/release/compare-twin" band "$BAND_ABS" "$BAND_REL" \
         "$OUT/$witness.native.1.txt" "$OUT/$witness.gnu.1.txt" "$OUT/$witness.android.1.txt"
     # Cross-target save gate: 3 producers x 3 consumers.
     for producer in $TARGETS; do

@@ -23,8 +23,10 @@
 //! scanner must name the tokens it bans, so it cannot scan
 //! itself. The Tier 2 modules — the presentation module
 //! (present.rs), its measurement instrument (tier2.rs,
-//! Rung R2), and the clip evaluator (clip_eval.rs,
-//! hand-animation programme Rung H1) — are excluded from the
+//! Rung R2), the clip evaluator (clip_eval.rs,
+//! hand-animation programme Rung H1), and the twin gate's
+//! comparison instrument (bin/compare-twin.rs, the Rust port
+//! of gates/compare_twin.py) — are excluded from the
 //! float rules only; the ordering/time/thread/platform rules
 //! bind them too.
 
@@ -106,12 +108,18 @@ fn contains_token(line: &str, token: &str) -> bool {
 
 fn is_present_module(path: &Path) -> bool {
     // The Tier 2 modules: present.rs (the view), tier2.rs
-    // (its measurement instrument, Rung R2), and clip_eval.rs
+    // (its measurement instrument, Rung R2), clip_eval.rs
     // (the clip evaluator, hand-animation programme Rung H1 —
-    // it reads authored curve data into Tier 2 gauges). All
+    // it reads authored curve data into Tier 2 gauges), and
+    // compare-twin.rs (the twin gate's comparison instrument —
+    // it measures gauge distances across emit reports). All
     // read floats; none feeds a sim.
-    path.file_name()
-        .is_some_and(|name| name == "present.rs" || name == "tier2.rs" || name == "clip_eval.rs")
+    path.file_name().is_some_and(|name| {
+        name == "present.rs"
+            || name == "tier2.rs"
+            || name == "clip_eval.rs"
+            || name == "compare-twin.rs"
+    })
 }
 
 fn is_scanner(path: &Path) -> bool {

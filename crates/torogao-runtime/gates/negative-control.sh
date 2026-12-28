@@ -52,10 +52,10 @@ trap cleanup EXIT
 "$WS_ROOT/target/release/runtime-twin" emit "$CORPUS" > "$PERTURBED"
 
 echo "negative-control: Tier 1 must PASS against the perturbed build"
-python3 "$SCRIPT_DIR/compare_twin.py" tier1 "$REFERENCE" "$PERTURBED"
+"$WS_ROOT/target/release/compare-twin" tier1 "$REFERENCE" "$PERTURBED"
 
 echo "negative-control: Tier 2 band must FAIL against the perturbed build"
-if python3 "$SCRIPT_DIR/compare_twin.py" band 1e-6 1e-6 "$REFERENCE" "$PERTURBED"; then
+if "$WS_ROOT/target/release/compare-twin" band 1e-6 1e-6 "$REFERENCE" "$PERTURBED"; then
     echo "negative-control: FAILED — the band did not catch a 1.25e-3 perturbation"
     exit 1
 fi
