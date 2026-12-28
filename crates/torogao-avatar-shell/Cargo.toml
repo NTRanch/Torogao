@@ -1,0 +1,15 @@
+[package]
+name = "torogao-avatar-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao's avatar shell (VTuber grill item 9, AIRI mechanism re-derived natively): one character core over swappable avatar-driver backends (Live2D, Spine), and a staged hearing -> thinking -> speaking turn pipeline as a typed event stream. No dependency on the AIRI repo; no code shared with any other engine tree."
+
+[dependencies]
+torogao-live2d = { path = "../torogao-live2d" }
+torogao-spine-pose = { path = "../torogao-spine-pose" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png"] }
