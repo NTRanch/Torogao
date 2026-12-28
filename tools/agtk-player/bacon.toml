@@ -1,0 +1,9 @@
+# Theodolite/bacon-ls job for this standalone-workspace tool:
+# without it, bacon climbs to the enclosing checkout and checks
+# that workspace instead (the root workspace does not contain
+# this crate).
+default_job = "check"
+
+[jobs.check]
+command = ["cargo", "check", "--all-targets"]
+need_stdout = false

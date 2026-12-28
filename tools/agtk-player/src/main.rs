@@ -19,8 +19,11 @@
 //! The interpreter core (json / project / interp / save) is ported
 //! from the estate's Agnietta cleanroom build — estate-authored
 //! clean-room code over the same project format; provenance and
-//! residuals are in the README. Plugin JavaScript is not executed:
-//! plugin commands and conditions are counted by name.
+//! residuals are in the README. Plugin JavaScript executes in a
+//! sandboxed Boa realm (G-T21, 2026-12-28; src/js.rs): plugins
+//! load in title order, their commands, conditions, script
+//! commands and per-frame updates run against the bridge, and
+//! anything outside the censused AGTK surface is refused by name.
 
 // The ported format model (json / project / interp / save) and the
 // plugin state seam carry the full AGTK format: fields and helpers
@@ -30,6 +33,7 @@
 mod interp;
 #[allow(dead_code)]
 mod json;
+mod js;
 mod pgmmv;
 #[allow(dead_code)]
 mod plugins;
@@ -101,9 +105,12 @@ fn read_capped(path: &Path, cap: u64) -> Result<Vec<u8>, String> {
 /// Load a title directory (the folder holding `Resources/`, or a
 /// `Resources/` folder itself, or a folder holding `data/`):
 /// unwrap the key, decrypt project.json, parse the project model.
-/// Returns the project and the operative key length (the key itself
-/// is never printed or stored).
-fn load_project(dir: &Path) -> Result<(project::Project, usize), String> {
+/// Returns the project, the operative key length (the key itself
+/// is never printed or stored), and the title's decrypted plugin
+/// scripts (prepare/init/numbered, in file order).
+fn load_project(
+    dir: &Path,
+) -> Result<(project::Project, usize, Vec<js::PluginSource>), String> {
     let res = find_resources(dir)?;
     let info_raw = read_capped(&res.join("data/info.json"), MAX_INFO_BYTES)?;
     let info = json::parse(&info_raw)?;
@@ -116,7 +123,32 @@ fn load_project(dir: &Path) -> Result<(project::Project, usize), String> {
     let raw = read_capped(&res.join("data/project.json"), MAX_PROJECT_BYTES)?;
     let plain = pgmmv::decrypt_resource(&opkey, &raw).map_err(|e| e.to_string())?;
     let proj = project::load(&plain)?;
-    Ok((proj, opkey.len()))
+    let mut sources: Vec<js::PluginSource> = Vec::new();
+    let plugins_dir = res.join("plugins");
+    if let Ok(rd) = std::fs::read_dir(&plugins_dir) {
+        let mut ps: Vec<PathBuf> = rd
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                p.extension()
+                    .map(|x| x.to_string_lossy().eq_ignore_ascii_case("js"))
+                    .unwrap_or(false)
+            })
+            .collect();
+        ps.sort();
+        for p in ps {
+            let raw = read_capped(&p, MAX_PROJECT_BYTES)?;
+            let plain = pgmmv::decrypt_resource(&opkey, &raw).map_err(|e| e.to_string())?;
+            let file = p
+                .file_name()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            sources.push(js::PluginSource {
+                file,
+                source: String::from_utf8_lossy(&plain).into_owned(),
+            });
+        }
+    }
+    Ok((proj, opkey.len(), sources))
 }
 
 fn find_resources(dir: &Path) -> Result<PathBuf, String> {
@@ -136,7 +168,7 @@ fn find_resources(dir: &Path) -> Result<PathBuf, String> {
 }
 
 fn cmd_census(dir: &Path) -> Result<(), String> {
-    let (proj, key_len) = load_project(dir)?;
+    let (proj, key_len, _sources) = load_project(dir)?;
     let c = project::census(&proj);
     let leaf = |k: &str| proj.leaf_counts.get(k).copied().unwrap_or(0);
     println!("operative-key-len {key_len}");
@@ -200,7 +232,12 @@ fn fnv1a(data: &[u8]) -> u64 {
 
 /// Deterministic state hash: FNV-1a over the canonical save
 /// snapshot (sorted stores, scene, live instances).
-fn state_hash(w: &World) -> u64 {
+fn state_hash(w: &mut World) -> u64 {
+    // Internals are read at hash time — the engine reads them
+    // when it saves, and getInfo is plugin code with its own
+    // side effects, so the read cadence is defined here, once
+    // per hash, identically for every run.
+    js::sync_internals(w);
     fnv1a(json::stringify(&save::snapshot(w)).as_bytes())
 }
 
@@ -212,12 +249,16 @@ struct Run {
 
 fn boot_and_run(
     proj: &'static project::Project,
+    sources: &[js::PluginSource],
     boot: i64,
     title: i64,
     budget: usize,
     settle: usize,
 ) -> Run {
     let mut w = World::new(proj, 0xA67C_2026_1227);
+    // Plugins load and initialise before the boot scene, as in
+    // the engine.
+    js::attach(&mut w, sources.to_vec());
     w.load_scene(boot);
     let mut reached = None;
     for f in 1..=budget {
@@ -231,7 +272,7 @@ fn boot_and_run(
     if reached.is_some() {
         for _ in 0..settle {
             w.frame();
-            chain.push(state_hash(&w));
+            chain.push(state_hash(&mut w));
         }
     }
     // The caller leaks the project for the process lifetime, so
@@ -257,7 +298,7 @@ fn cmd_play(
     budget: usize,
     settle: usize,
 ) -> Result<i32, String> {
-    let (proj, key_len) = load_project(dir)?;
+    let (proj, key_len, sources) = load_project(dir)?;
     // The worlds borrow the project; leak it for the process
     // lifetime (a short-lived CLI) so runs can own their worlds.
     let proj: &'static project::Project = Box::leak(Box::new(proj));
@@ -266,8 +307,8 @@ fn cmd_play(
         "boot scene {boot}, title scene {title}, budget {budget} frames, settle {settle} frames"
     );
 
-    let mut a = boot_and_run(proj, boot, title, budget, settle);
-    let b = boot_and_run(proj, boot, title, budget, settle);
+    let mut a = boot_and_run(proj, &sources, boot, title, budget, settle);
+    let b = boot_and_run(proj, &sources, boot, title, budget, settle);
     let mut rc = 0;
     match a.reached_frame {
         Some(f) => println!("checkpoint: title scene {title} reached at frame {f}"),
@@ -296,23 +337,43 @@ fn cmd_play(
     cond.sort();
     let cond_str: Vec<String> = cond.iter().map(|(t, n)| format!("{t}:{n}")).collect();
     println!("cond-census {}", cond_str.join(" "));
+    let loaded = js::loaded_ids(&a.world);
+    println!(
+        "plugin-js-loaded {} [{}]",
+        loaded.len(),
+        loaded
+            .iter()
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    for (id, why) in js::load_refusals(&a.world) {
+        println!("plugin-js-refused {id}: {why}");
+    }
 
     if a.reached_frame.is_some() {
         // ---- save/load (a): snapshot at settle end, restore into a
         // fresh world, resumed hash chain must match the
         // uninterrupted continuation's suffix.
+        js::sync_internals(&mut a.world);
         let snap = save::snapshot(&a.world);
         let mut cont: Vec<u64> = Vec::with_capacity(300);
         for _ in 0..300 {
             a.world.frame();
-            cont.push(state_hash(&a.world));
+            cont.push(state_hash(&mut a.world));
         }
         let mut c = World::new(proj, 0xA67C_2026_1227);
+        // Engine order: plugins initialise at game start (from
+        // project internals); the restore then applies the
+        // snapshot, and its plugin internals go in through
+        // setInternal — a load never re-runs initialize.
+        js::attach(&mut c, sources.clone());
         save::restore(&mut c, &snap);
+        js::push_internals(&mut c);
         let mut resumed: Vec<u64> = Vec::with_capacity(300);
         for _ in 0..300 {
             c.frame();
-            resumed.push(state_hash(&c));
+            resumed.push(state_hash(&mut c));
         }
         if cont == resumed {
             println!("save-load-snapshot: PASS (300-frame suffix identical)");
@@ -330,6 +391,7 @@ fn cmd_play(
         // the title scene; the title object's initial action runs
         // loadFile, applying the saved stores.
         let mut d = World::new(proj, 0xA67C_2026_1227);
+        js::attach(&mut d, sources.clone());
         d.save_data = Some(snap.clone());
         d.load_scene(title);
         for _ in 0..30 {

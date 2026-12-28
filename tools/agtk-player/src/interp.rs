@@ -149,6 +149,9 @@ pub struct Instance {
     pub uid: u64,
     pub object_id: i64,
     pub part_id: i64,
+    /// Scene-part layer index at spawn (the plugin API reads it;
+    /// the interpreter's own movement does not use layers).
+    pub layer_index: i64,
     pub x: f64,
     pub y: f64,
     pub vx: f64,
@@ -250,6 +253,8 @@ pub struct World<'p> {
     pub input: InputState,
     pub prev_input: InputState,
     pub plugins: crate::plugins::PluginState,
+    /// The plugin JavaScript host (G-T21), when attached.
+    pub js: Option<crate::js::JsHost>,
     pub timers: Vec<Timer>,
     pub current_bgm: Option<i64>,
     pub game_speed: f64,
@@ -290,6 +295,7 @@ impl<'p> World<'p> {
             input: InputState::default(),
             prev_input: InputState::default(),
             plugins: crate::plugins::PluginState::default(),
+            js: None,
             timers: Vec::new(),
             current_bgm: None,
             game_speed: 100.0,
@@ -577,6 +583,7 @@ impl<'p> World<'p> {
             uid,
             object_id: part.object_id,
             part_id: part.id,
+            layer_index: part.layer_index,
             x: part.x,
             y: part.y,
             vx: 0.0,

@@ -213,8 +213,12 @@ pub fn snapshot(w: &World) -> Json {
         .collect();
     internals.sort_by(|a, b| a.0.cmp(&b.0));
     // plugin runtime state that the engine persists via plugin
-    // internals: minimap visited scenes + shown flag.
-    internals.push((
+    // internals: minimap visited scenes + shown flag. With a
+    // JS host attached, plugin 3's real internal (synced from
+    // the realm after every entry) already carries this state;
+    // the synthetic entry is the no-engine seam's stand-in.
+    if w.js.is_none() {
+        internals.push((
         "minimap".into(),
         json::obj(vec![
             (
@@ -229,7 +233,8 @@ pub fn snapshot(w: &World) -> Json {
             ),
             ("shown", Json::Bool(w.plugins.minimap_shown)),
         ]),
-    ));
+        ));
+    }
     json::obj(vec![
         (
             "sceneData",

@@ -55,9 +55,28 @@ a `Resources/` folder, or a folder holding `data/` directly.
   in Gladman's public implementation), pinned by the published
   zero-key vectors and by byte-identity against fathom's golden
   outputs on a real title. Fathom's code is not copied.
-- `plugins.rs` is a state-only seam: plugin state the save format
-  persists is held verbatim; plugin commands/conditions/scripts are
-  counted by name, never silently dropped. No JS engine.
+- `plugins.rs` is the plugin seam: plugin state the save format
+  persists is held verbatim; since G-T21 (2026-12-28) `js.rs`
+  executes the plugins' JavaScript in a sandboxed Boa realm (see
+  below) and the seam dispatches to it. Worlds without a host
+  keep the counted behaviour: plugin commands/conditions/scripts
+  are counted by name, never silently dropped.
+- `js.rs` (G-T21) is the plugin JavaScript host: Boa 0.22 (pure
+  Rust, Unlicense OR MIT; default features off — the Temporal/ICU
+  stack is not carried; annex-b legacy semantics on). The realm
+  has no filesystem, network, timer or process access: the only
+  natives are the bridge functions into the interpreter's own
+  stores, `Date` is pinned to the world's virtual clock, and
+  `Math.random` draws from the world's SplitMix stream. Resource
+  bounds are deterministic (a per-loop iteration limit; a breach
+  is refused by name). The composite `Agtk.*` API and the `cc.*`
+  presentation layer are estate-authored bootstrap over those
+  natives, covering exactly the surface the G-T21 corpus census
+  evidenced (72 `Agtk.*` chains); anything outside it is refused
+  by name at runtime. Plugin internals are read at the points
+  the engine reads them (attach, load, state hash / snapshot) —
+  getInfo is plugin code and the read cadence is part of the
+  determinism contract.
 
 ## The proof checkpoint (revenge_of_yagiri-1.0)
 
@@ -77,9 +96,22 @@ in the G-T14 account (hatch corpus-build-gaps workspace).
 
 - Presentation is a state hash + transcript, not a window (the
   fleet's headless-player precedent).
-- Plugin JavaScript is not executed (counted by name). A title
-  whose checkpoint path needs plugin state changes commissions the
-  JS engine as a follow-on.
+- Plugin JavaScript executes (G-T21); the residuals are inside
+  the route: the engine-reserved variable ids (`MouseXId`,
+  `MouseYId`, `_1PInstanceId`) are not determinable from project
+  data and are served as unset; the font and tileset tables are
+  not carried by the project model, so `Agtk.fonts` /
+  `Agtk.tilesets` answer with id-echo stubs under a named
+  refusal; camera accessors serve the origin (no camera model in
+  the headless player); `jsb.fileUtils` reads are served from
+  the world's own save data or refused by name — the sandbox
+  has no filesystem. One shipped plugin defect is reproduced
+  faithfully: yagiri's minimap plugin (003) increments a counter
+  inside getInfo and its setInternal writes the datetime string
+  into that counter, so after a save load the counter is NaN
+  (JSON null) where an uninterrupted run keeps counting — the
+  save/load snapshot suffix differs in exactly that one field
+  (see the G-T21 account).
 - Flow successors that depend on switch state at termination are
   refused by name (the title scene's exits are of that kind); only
   the unique termination-only successor is followed.
