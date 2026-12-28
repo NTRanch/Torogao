@@ -115,7 +115,14 @@
 //! carry all three); MAJI_IKI_AUDIO_DIR (the decoded audio
 //! holding: `cue-map.json` + the decoded WAV set; unset
 //! means cues are logged, not sounded);
-//! MAJI_IKI_BOUNDS_DIR (the mesh-bounds
+//! MAJI_IKI_SPRITE_DIR (the sprite-record holding;
+//! default MAJI_IKI_TEX_DIR — the records drive still
+//! resolution by rect/texture, parity row 7);
+//! MAJI_IKI_MESH_DIR (the mesh catalog holding; default
+//! the `meshes-0551` sibling of the sprite holding, row 9);
+//! MAJI_IKI_SCENE_DIR (a level0 extractor payload root;
+//! when set, the recovered scene graph is loaded and its
+//! phase roots checked, row 5); MAJI_IKI_BOUNDS_DIR (the mesh-bounds
 //! sidecar home, consulted only as the fallback for a pose
 //! frozen before the mesh-geometry amendment; default the
 //! `mesh-bounds` sibling of the S1 dir); MAJI_IKI_SAVE_DIR
@@ -133,12 +140,15 @@ use torogao_maji_iki_core::battle::Battle;
 use torogao_maji_iki_core::campaign::{Activity, Campaign, CampaignEvent};
 use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
+use torogao_maji_iki_core::mesh_catalog::MeshCatalog;
 use torogao_maji_iki_core::part_rig::{ComposedPart, Json, Pose, parse_json};
 use torogao_maji_iki_core::phase::Phase;
 use torogao_maji_iki_core::presentation::{
     LOVE_COLOUR_RED, PresentationEngine, Step, adv_scene, apply_presentation_effect,
     effects_for_phase, fx_blur, fx_fade_to_black, fx_flash_to_white, sadv_scene,
 };
+use torogao_maji_iki_core::scene_graph::SceneGraph;
+use torogao_maji_iki_core::sprite_records::SpriteCatalog;
 use torogao_maji_iki_core::stills::{
     StillFamily, letter_motion, parse_fadv_sequence, parse_letter_effects,
 };
@@ -293,6 +303,53 @@ impl TextureStore {
     /// stalling every frame on the same failure).
     fn get(&mut self, name: &str) -> Option<&Texture> {
         let key = self.resolve_key(name)?;
+        let slot = self.map.get_mut(&key)?;
+        if slot.tex.is_none() {
+            slot.tex = Some(decode_texture(&slot.path).unwrap_or(Texture {
+                w: 1,
+                h: 1,
+                px: vec![0, 0, 0, 0],
+            }));
+        }
+        slot.tex.as_ref()
+    }
+
+    /// The texture for a Unity path id: decoded files carry
+    /// the id as their `_<path_id>` stem suffix. The
+    /// sharedassets0 payload wins on a tie (the payload of
+    /// record, as in `resolve_key`); a still-ambiguous id
+    /// refuses rather than guesses.
+    /// The file stem a Unity path id resolves to, under the
+    /// same preference rules as `get_by_path_id`.
+    fn path_id_key(&self, path_id: i64) -> Option<String> {
+        let suffix = format!("_{path_id}");
+        let mut shared: Option<String> = None;
+        let mut other: Option<String> = None;
+        let mut ambiguous = false;
+        for (stem, slot) in &self.map {
+            if !stem.ends_with(&suffix) {
+                continue;
+            }
+            if slot.path.to_string_lossy().contains("sharedassets0.assets") {
+                if shared.is_some() {
+                    return None;
+                }
+                shared = Some(stem.clone());
+            } else if other.is_none() {
+                other = Some(stem.clone());
+            } else {
+                ambiguous = true;
+            }
+        }
+        match (shared, other, ambiguous) {
+            (Some(s), _, _) => Some(s),
+            (None, Some(o), false) => Some(o),
+            _ => None,
+        }
+    }
+
+    fn get_by_path_id(&mut self, path_id: i64) -> Option<&Texture> {
+        let key = self.path_id_key(path_id)?;
         let slot = self.map.get_mut(&key)?;
         if slot.tex.is_none() {
             slot.tex = Some(decode_texture(&slot.path).unwrap_or(Texture {
@@ -1806,9 +1863,39 @@ fn still_display(
     }
 }
 
+/// Draw one still: cover-fit blit with the letter-effect
+/// placement (MAP B-9 shake / B-10 breathe) applied to the
+/// destination rect. No re-render: shake is a placement
+/// oscillation, and breathe rides the same dst-rect scale.
+fn blit_still(
+    fb: &mut Fb,
+    tex: &Texture,
+    src: Rect,
+    mut dst: Rect,
+    still_effects: &str,
+    ticks: u64,
+) {
+    if !still_effects.is_empty() {
+        let fx = parse_letter_effects(still_effects);
+        if !fx.is_empty() {
+            let m = letter_motion(&fx, ticks as f64, ticks as f64);
+            let (cx, cy) = (dst.0 + dst.2 / 2.0, dst.1 + dst.3 / 2.0);
+            let (nw, nh) = (dst.2 * m.scale_x, dst.3 * m.scale_y);
+            dst = (
+                cx - nw / 2.0 + m.offset_x * fb.h as f64,
+                cy - nh / 2.0 + m.offset_y * fb.h as f64,
+                nw,
+                nh,
+            );
+        }
+    }
+    fb.blit(tex, src, dst);
+}
+
 fn render(
     player: &mut Player,
     store: &mut TextureStore,
+    sprites: Option<&SpriteCatalog>,
     text: Option<&Text>,
     fb: &mut Fb,
     audio: &mut SoundBackend,
@@ -1873,9 +1960,22 @@ fn render(
     // Stills backdrop (cover-fit — the CameraCoverFit policy,
     // MAP B-6, realised as placement, as the MAP rules it).
     if let Some(name) = &frame.still_texture {
+        // Row 8 (parity-of-absence) decides WHICH still is
+        // displayed: a name that resolves neither by texture
+        // name nor by sprite record warns once and holds the
+        // previous still. Row 7 then drives the displayed
+        // still's draw from its sprite record when one
+        // resolves (texture by path id, texture_rect crop);
+        // where the record covers the whole texture the draw
+        // is identical to the name path, and where it does
+        // not, the record corrects it.
+        let record_resolves = sprites.is_some_and(|cat| {
+            cat.resolve(name, Some("sharedassets0"))
+                .is_some_and(|rec| store.path_id_key(rec.texture_path_id).is_some())
+        });
         let (display, warn) = still_display(
             name,
-            store.resolve_key(name).is_some(),
+            record_resolves || store.resolve_key(name).is_some(),
             &mut player.held_still,
             &mut player.still_warned,
         );
@@ -1883,29 +1983,33 @@ fn render(
             println!("maji-iki-play: still texture not found: {name} (holding previous still)");
         }
         if let Some(display) = display {
-            if let Some(tex) = store.get(&display) {
-                let (src, mut dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
-                // Letter effects (MAP B-9 shake / B-10 breathe):
-                // the current still frame's AdvEffectUtil suffix,
-                // evaluated with the source's ComputeShake tables
-                // in the core, moves/scales the placement. No
-                // re-render: shake is a placement oscillation, and
-                // breathe rides the same dst-rect scale.
-                if !frame.still_effects.is_empty() {
-                    let fx = parse_letter_effects(&frame.still_effects);
-                    if !fx.is_empty() {
-                        let m = letter_motion(&fx, player.ticks as f64, player.ticks as f64);
-                        let (cx, cy) = (dst.0 + dst.2 / 2.0, dst.1 + dst.3 / 2.0);
-                        let (nw, nh) = (dst.2 * m.scale_x, dst.3 * m.scale_y);
-                        dst = (
-                            cx - nw / 2.0 + m.offset_x * fb.h as f64,
-                            cy - nh / 2.0 + m.offset_y * fb.h as f64,
-                            nw,
-                            nh,
-                        );
+            let record_draw = sprites.and_then(|cat| {
+                let rec = cat.resolve(&display, Some("sharedassets0"))?;
+                let crop = {
+                    let tex = store.get_by_path_id(rec.texture_path_id)?;
+                    rec.crop_px(tex.w, tex.h)
+                };
+                Some((rec.texture_path_id, crop))
+            });
+            let drawn = match record_draw {
+                Some((tex_id, crop)) => match store.get_by_path_id(tex_id) {
+                    Some(tex) => {
+                        let (rel, dst) = cover_fit(crop[2], crop[3], fb.w, fb.h);
+                        Some((
+                            tex,
+                            (rel.0 + crop[0] as f64, rel.1 + crop[1] as f64, rel.2, rel.3),
+                            dst,
+                        ))
                     }
-                }
-                fb.blit(tex, src, dst);
+                    None => None,
+                },
+                None => None,
+            };
+            if let Some((tex, src, dst)) = drawn {
+                blit_still(fb, tex, src, dst, &frame.still_effects, player.ticks);
+            } else if let Some(tex) = store.get(&display) {
+                let (src, dst) = cover_fit(tex.w, tex.h, fb.w, fb.h);
+                blit_still(fb, tex, src, dst, &frame.still_effects, player.ticks);
             }
         }
     }
@@ -2292,6 +2396,7 @@ struct App {
     player: Player,
     audio: SoundBackend,
     store: TextureStore,
+    sprites: Option<SpriteCatalog>,
     text: Option<Text>,
     window: Option<Rc<Window>>,
     context: Option<softbuffer::Context<Rc<Window>>>,
@@ -2419,6 +2524,7 @@ impl ApplicationHandler for App {
                 render(
                     &mut self.player,
                     &mut self.store,
+                    self.sprites.as_ref(),
                     self.text.as_ref(),
                     &mut self.fb,
                     &mut self.audio,
@@ -3066,6 +3172,77 @@ fn run() -> Result<(), String> {
         poses.push(load_pose_pack(&s1_dir, &bounds_dir, id)?);
     }
     let store = TextureStore::load(&tex_dir);
+    // Rows 7/9/5 consumption (Lane D): the sprite records,
+    // the full mesh catalog, and the recovered scene graphs
+    // load at startup; failures are logged by name and the
+    // player falls back to the name path, never silently.
+    let sprite_dir = std::env::var("MAJI_IKI_SPRITE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| tex_dir.clone());
+    let sprites = match SpriteCatalog::load(&sprite_dir) {
+        Ok(cat) => {
+            println!(
+                "maji-iki-play: sprite records: {} loaded from {}",
+                cat.len(),
+                sprite_dir.display()
+            );
+            Some(cat)
+        }
+        Err(e) => {
+            eprintln!("maji-iki-play: sprite records unavailable: {e}");
+            None
+        }
+    };
+    let mesh_dir = std::env::var("MAJI_IKI_MESH_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| {
+            sprite_dir
+                .parent()
+                .map(|p| p.join("meshes-0551"))
+                .unwrap_or_else(|| PathBuf::from("meshes-0551"))
+        });
+    let mut scene_mesh_refs: Vec<i64> = Vec::new();
+    for payload in ["payloads-resources", "payloads-sharedassets0"] {
+        match SceneGraph::load(&sprite_dir.join(payload)) {
+            Ok(graph) => {
+                scene_mesh_refs.extend(graph.mesh_refs());
+                println!(
+                    "maji-iki-play: scene graph {payload}: {} nodes, {} mesh refs",
+                    graph.len(),
+                    graph.mesh_refs().len()
+                );
+            }
+            Err(e) => eprintln!("maji-iki-play: scene graph {payload}: {e}"),
+        }
+    }
+    if let Ok(scene_dir) = std::env::var("MAJI_IKI_SCENE_DIR") {
+        match SceneGraph::load(&PathBuf::from(&scene_dir)) {
+            Ok(graph) => {
+                let roots: Vec<&str> = graph.roots().iter().map(|n| n.name.as_str()).collect();
+                scene_mesh_refs.extend(graph.mesh_refs());
+                println!(
+                    "maji-iki-play: level0 scene: {} nodes, roots {roots:?}, {} mesh refs",
+                    graph.len(),
+                    graph.mesh_refs().len()
+                );
+            }
+            Err(e) => eprintln!("maji-iki-play: level0 scene: {e}"),
+        }
+    }
+    match MeshCatalog::load(&mesh_dir) {
+        Ok(catalog) => {
+            scene_mesh_refs.sort_unstable();
+            scene_mesh_refs.dedup();
+            let resolved = catalog.referenced(&scene_mesh_refs).len();
+            println!(
+                "maji-iki-play: mesh catalog: {} meshes from {}; scene-referenced {resolved}/{}",
+                catalog.len(),
+                mesh_dir.display(),
+                scene_mesh_refs.len()
+            );
+        }
+        Err(e) => eprintln!("maji-iki-play: mesh catalog unavailable: {e}"),
+    }
     let (text, font_name) = match Text::load() {
         Some((t, path)) => (Some(t), path),
         None => (None, "none (text layer off)"),
@@ -3135,6 +3312,7 @@ fn run() -> Result<(), String> {
         player,
         audio,
         store,
+        sprites,
         text,
         window: None,
         context: None,
