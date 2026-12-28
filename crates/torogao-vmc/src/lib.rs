@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 pub mod arkit;
+pub mod modes;
 pub mod net;
 pub mod opensee;
 pub mod osc;
