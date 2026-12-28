@@ -44,6 +44,7 @@ pub mod playroom;
 pub mod preview;
 pub mod registry;
 pub mod registry_data;
+pub mod rigdrive;
 pub mod rigestate;
 pub mod rigexport;
 pub mod scenes;
