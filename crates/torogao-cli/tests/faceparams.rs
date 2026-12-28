@@ -104,7 +104,7 @@ fn adversarial_refusals_by_name_no_panic() {
     ));
     assert!(c.contains(&TG_FP_UNKNOWN_CHANNEL.to_string()), "{c:?}");
     let c = codes(&take_with(
-        json!({"i":0,"t":0.0,"g":{"pose":{"Nose_X":1.5}}}),
+        json!({"i":0,"t":0.0,"g":{"pose":{"Nose_Y":6.5}}}),
     ));
     assert!(c.contains(&TG_FP_RANGE.to_string()), "{c:?}");
     let c = codes(&take_with(
