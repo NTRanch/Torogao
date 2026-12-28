@@ -64,6 +64,7 @@ members = [
     "crates/torogao-dialogue",
     "crates/torogao-event-audio",
     "crates/torogao-meshfit",
+    "crates/torogao-meshrig",
     "crates/torogao-model",
     "crates/torogao-mobile-core",
     "crates/torogao-mobile-slint",

@@ -1,0 +1,18 @@
+[package]
+name = "torogao-meshrig"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Analytic single-image mesh rig: mesh-avatar-studio rig.json (MIT) re-derived natively — layered mesh decomposition over one uncut image, closed-form deformation under estate-faceparams/1, lossless parameter interop with estate-rig/1. No learned inference in the rig or the evaluator."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lib]
+name = "torogao_meshrig"
+path = "src/lib.rs"
+
+[lints.rust]
+unsafe_code = "forbid"

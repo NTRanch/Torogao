@@ -10918,6 +10918,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-meshrig"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "torogao-mobile-core"
 version = "0.7.0"
 dependencies = [
