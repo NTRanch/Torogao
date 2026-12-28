@@ -374,6 +374,7 @@ impl RigSession {
             visible_meshes: vec![true; self.model.meshes.len()],
             include_set: false,
             toy_model: Mat4::IDENTITY,
+            jiggle_offsets: None,
         }
     }
 

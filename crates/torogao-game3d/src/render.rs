@@ -402,6 +402,7 @@ pub fn render_world(
         visible_meshes: default_visible_meshes(player_model),
         include_set: true,
         toy_model: Mat4::IDENTITY,
+        jiggle_offsets: None,
     };
     backend
         .upload_scene(&packed, width, height)
