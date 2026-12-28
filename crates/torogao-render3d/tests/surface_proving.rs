@@ -172,6 +172,7 @@ fn build_rig() -> Rig {
     let scene = plate_rig_scene(camera_world());
     let base = pack_scene(&model, &scene);
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity().to_f32_cols())

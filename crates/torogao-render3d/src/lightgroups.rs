@@ -625,6 +625,7 @@ mod tests {
 
     fn packet() -> PackedScene {
         PackedScene {
+            jiggle: None,
             meshes: Vec::new(),
             materials: Vec::new(),
             set_pieces: Vec::new(),

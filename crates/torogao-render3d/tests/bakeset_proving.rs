@@ -344,6 +344,7 @@ mod gpu {
 
     fn draw_frame() -> DrawFrame {
         DrawFrame {
+            jiggle_offsets: None,
             frame: 0,
             joint_matrices: vec![identity().to_f32_cols()],
             mesh_weights: vec![Vec::new()],

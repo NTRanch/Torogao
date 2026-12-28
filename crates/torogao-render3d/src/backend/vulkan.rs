@@ -226,6 +226,15 @@ struct Uniforms {
     cel2: [f32; 4],
     /// xyz: outline ink colour (linear), w: reserved.
     cel3: [f32; 4],
+    // Jiggle extension (V3): appended after the cel
+    // fields, identically in character.frag and
+    // character.vert; prefix-declaring shaders stay
+    // legal, as with every extension above.
+    /// x: stage active (0/1) — the character vertex
+    /// stage reads the jiggle dispatch's displaced
+    /// positions (binding 39) instead of its own skinned
+    /// positions; yzw: reserved.
+    jiggle0: [f32; 4],
 }
 
 #[repr(C)]
@@ -239,6 +248,15 @@ struct CharPush {
     /// push-block offset 24 in the shaders' Push block.
     overlay: f32,
     _pad: f32,
+}
+
+/// Push block of `jiggle.comp` (paramblocks.json,
+/// program jiggle.comp): vertex count + region count.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct JigglePush {
+    vertex_count: u32,
+    region_count: u32,
 }
 
 /// Draw-data entry for one set piece (std430 layout of the
@@ -338,6 +356,19 @@ struct MeshGpu {
     /// not touched.
     ao_positions: Option<Buffer>,
     ao_indices: Option<Buffer>,
+    /// Jiggle stage (V3): the mesh's region-weights SSBO
+    /// (jiggle set binding 1) and its descriptor set.
+    /// Both exist only when the packed scene carries
+    /// jiggle data.
+    jiggle_weights: Option<Buffer>,
+    jiggle_set: Option<vk::DescriptorSet>,
+    /// Jiggle stage (V3): the displaced positions the
+    /// jiggle dispatch writes (jiggle set binding 3),
+    /// read by the character vertex stage at char
+    /// binding 39. Always allocated (a dummy when the
+    /// scene carries no jiggle data — the stage flag
+    /// is 0 then and the buffer is never read).
+    jiggle_out: Buffer,
 }
 
 struct PieceGpu {
@@ -419,6 +450,17 @@ struct SceneGpu {
     /// per-frame draw data: `render_frame` reads it to
     /// decide and prepare the AO pass.
     ao: crate::contactao::AoSettings,
+    /// Jiggle stage (V3): the dispatch's layout, pipeline
+    /// and layout, the shared per-frame region-offsets
+    /// buffer (host-visible, GPU_MAX_REGIONS vec4s), and
+    /// the packed region count (0 = the stage is not
+    /// packed; a frame carrying offsets then refuses by
+    /// name in `render_frame`).
+    jiggle_layout: vk::DescriptorSetLayout,
+    jiggle_pipeline: vk::Pipeline,
+    jiggle_pipeline_layout: vk::PipelineLayout,
+    jiggle_offsets: Buffer,
+    jiggle_regions: usize,
     set_set: vk::DescriptorSet,
     width: u32,
     height: u32,
@@ -1326,6 +1368,11 @@ impl RenderBackend for VulkanBackend {
             binding(36, cis, f),
             binding(37, cis, v | f),
             binding(38, ssbo, v),
+            // Jiggle stage (V3): the displaced positions
+            // written by the jiggle dispatch, read by the
+            // character vertex stage when the jiggle
+            // block is active (jiggle0.x = 1).
+            binding(39, ssbo, v),
         ];
         let set_bindings = [
             binding(0, ubo, v | f),
@@ -1362,6 +1409,17 @@ impl RenderBackend for VulkanBackend {
             )
         }
         .map_err(vk_err("compute layout"))?;
+        // Jiggle stage (V3): the jiggle.comp set —
+        // bindings per paramblocks.json (in positions,
+        // region weights, region offsets, out positions).
+        let jiggle_bindings: Vec<_> = (0..4).map(|i| binding(i, ssbo, c)).collect();
+        let jiggle_layout = unsafe {
+            device.create_descriptor_set_layout(
+                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&jiggle_bindings),
+                None,
+            )
+        }
+        .map_err(vk_err("jiggle layout"))?;
 
         // Pool sizes scale with the mesh count: per mesh
         // the char set carries 18 SSBOs + 20 samplers and
@@ -1375,7 +1433,7 @@ impl RenderBackend for VulkanBackend {
                 .descriptor_count(16),
             vk::DescriptorPoolSize::default()
                 .ty(ssbo)
-                .descriptor_count(mesh_count * 31 + 16),
+                .descriptor_count(mesh_count * 35 + 16),
             vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
                 .descriptor_count(mesh_count * 20 + 8),
@@ -1383,7 +1441,7 @@ impl RenderBackend for VulkanBackend {
         let pool = unsafe {
             device.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(mesh_count * 2 + 8)
+                    .max_sets(mesh_count * 3 + 8)
                     .pool_sizes(&pool_sizes),
                 None,
             )
@@ -1613,6 +1671,18 @@ impl RenderBackend for VulkanBackend {
             cel1,
             cel2,
             cel3,
+            // Jiggle stage (V3): active exactly when the
+            // packed scene carries jiggle data; the frame
+            // path then runs the dispatch every frame
+            // (zero offsets when the frame carries none),
+            // so the displaced buffer the vertex stage
+            // reads is always this frame's.
+            jiggle0: [
+                if scene.jiggle.is_some() { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+                0.0,
+            ],
             // The C-3 bake gate: on exactly when the scene
             // carries a resolved bake-set.
             bake0: [
@@ -1702,6 +1772,30 @@ impl RenderBackend for VulkanBackend {
             }
             .map_err(vk_err("allocate compute sets"))?
         };
+        // Jiggle stage (V3): the shared region-offsets
+        // buffer (host-visible; written per frame before
+        // the dispatch) and, when the scene carries
+        // jiggle data, one jiggle descriptor set per mesh.
+        let jiggle_offsets_buffer = self.create_buffer(
+            (crate::jiggle::GPU_MAX_REGIONS * 16) as u64,
+            vk::BufferUsageFlags::STORAGE_BUFFER,
+            host,
+            true,
+        )?;
+        jiggle_offsets_buffer.write(&[[0.0_f32; 4]; crate::jiggle::GPU_MAX_REGIONS]);
+        let jiggle_sets: Vec<vk::DescriptorSet> = if scene.jiggle.is_some() {
+            let layouts: Vec<_> = scene.meshes.iter().map(|_| jiggle_layout).collect();
+            unsafe {
+                device.allocate_descriptor_sets(
+                    &vk::DescriptorSetAllocateInfo::default()
+                        .descriptor_pool(pool)
+                        .set_layouts(&layouts),
+                )
+            }
+            .map_err(vk_err("allocate jiggle sets"))?
+        } else {
+            Vec::new()
+        };
         for (mi, mesh) in scene.meshes.iter().enumerate() {
             let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::INDEX_BUFFER;
             let sbuf = |data: &[u8]| self.upload_buffer(data, vk::BufferUsageFlags::STORAGE_BUFFER);
@@ -1789,6 +1883,26 @@ impl RenderBackend for VulkanBackend {
                 &vec![0_u8; (mesh.vertex_count as usize) * 4],
                 vk::BufferUsageFlags::STORAGE_BUFFER,
             )?;
+            // Jiggle stage (V3): the region-weights SSBO
+            // (from the packed jiggle data) and the
+            // displaced-positions buffer the dispatch
+            // writes. The out buffer is always created so
+            // char binding 39 stays valid; without jiggle
+            // data it is a dummy the shader never reads
+            // (jiggle0.x = 0).
+            let jiggle_weights = match &scene.jiggle {
+                Some(jiggle) => Some(self.upload_buffer(
+                    bytemuck::cast_slice(&jiggle.mesh_weights[mi]),
+                    vk::BufferUsageFlags::STORAGE_BUFFER,
+                )?),
+                None => None,
+            };
+            let jiggle_out = self.create_buffer(
+                (mesh.vertex_count as u64) * 16,
+                vk::BufferUsageFlags::STORAGE_BUFFER,
+                vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                false,
+            )?;
             let as_input = vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS
                 | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
             let (ao_positions, ao_indices) = if self.rt_supported {
@@ -1829,6 +1943,7 @@ impl RenderBackend for VulkanBackend {
             let planar_info = info(&planar_b);
             let toon_nrm_info = info(&toon_nrm_b);
             let occ_info = info(&occlusion);
+            let jiggle_out_info = info(&jiggle_out);
             let control_info = info(&control_b);
             // The bake-set samplers are scene-level: the
             // same eleven views for every mesh, in
@@ -1903,6 +2018,7 @@ impl RenderBackend for VulkanBackend {
                 write(25, cis).image_info(&thickness_info),
                 write(26, ssbo).buffer_info(&occ_info),
                 write(38, ssbo).buffer_info(&control_info),
+                write(39, ssbo).buffer_info(&jiggle_out_info),
                 write(27, cis).image_info(&bake_infos[0]),
                 write(28, cis).image_info(&bake_infos[1]),
                 write(29, cis).image_info(&bake_infos[2]),
@@ -1945,6 +2061,31 @@ impl RenderBackend for VulkanBackend {
             ];
             unsafe { device.update_descriptor_sets(&cwrites, &[]) };
 
+            // Jiggle set (bindings per jiggle.comp).
+            let jiggle_set =
+                if let (Some(weights), Some(&set)) = (&jiggle_weights, jiggle_sets.get(mi)) {
+                    let wts_info = info(weights);
+                    let off_info = info(&jiggle_offsets_buffer);
+                    let jwrite = |binding: u32| {
+                        vk::WriteDescriptorSet::default()
+                            .dst_set(set)
+                            .dst_binding(binding)
+                            .descriptor_type(ssbo)
+                    };
+                    let jwrites = [
+                        jwrite(0).buffer_info(&op_info),
+                        jwrite(1).buffer_info(&wts_info),
+                        jwrite(2).buffer_info(&off_info),
+                        jwrite(3).buffer_info(&jiggle_out_info),
+                    ];
+                    // SAFETY: all referenced buffers are live
+                    // and owned by this scene.
+                    unsafe { device.update_descriptor_sets(&jwrites, &[]) };
+                    Some(set)
+                } else {
+                    None
+                };
+
             meshes_gpu.push(MeshGpu {
                 set,
                 compute_set: cset,
@@ -1962,6 +2103,9 @@ impl RenderBackend for VulkanBackend {
                 occlusion,
                 ao_positions,
                 ao_indices,
+                jiggle_weights,
+                jiggle_set,
+                jiggle_out,
             });
         }
 
@@ -2095,6 +2239,8 @@ impl RenderBackend for VulkanBackend {
         )))?;
         let skin_comp =
             self.shader_module(include_bytes!(concat!(env!("OUT_DIR"), "/skin.comp.spv")))?;
+        let jiggle_comp =
+            self.shader_module(include_bytes!(concat!(env!("OUT_DIR"), "/jiggle.comp.spv")))?;
         let outline_vert = self.shader_module(include_bytes!(concat!(
             env!("OUT_DIR"),
             "/outline.vert.spv"
@@ -2137,6 +2283,18 @@ impl RenderBackend for VulkanBackend {
             )
         }
         .map_err(vk_err("compute pipeline layout"))?;
+        let jiggle_push = vk::PushConstantRange::default()
+            .stage_flags(c)
+            .size(std::mem::size_of::<JigglePush>() as u32);
+        let jiggle_pipeline_layout = unsafe {
+            device.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default()
+                    .set_layouts(&[jiggle_layout])
+                    .push_constant_ranges(&[jiggle_push]),
+                None,
+            )
+        }
+        .map_err(vk_err("jiggle pipeline layout"))?;
 
         let stage = |module: vk::ShaderModule, stage_flags: vk::ShaderStageFlags| {
             vk::PipelineShaderStageCreateInfo::default()
@@ -2327,6 +2485,22 @@ impl RenderBackend for VulkanBackend {
                 .next()
                 .ok_or_else(|| be("compute pipeline creation returned none"))
         }?;
+        // SAFETY: jiggle compute pipeline from this
+        // crate's module, as with the skin pipeline.
+        let jiggle_pipeline = unsafe {
+            device
+                .create_compute_pipelines(
+                    vk::PipelineCache::null(),
+                    &[vk::ComputePipelineCreateInfo::default()
+                        .stage(stage(jiggle_comp, c))
+                        .layout(jiggle_pipeline_layout)],
+                    None,
+                )
+                .map_err(|(_, result)| vk_err("create_compute_pipelines")(result))?
+                .into_iter()
+                .next()
+                .ok_or_else(|| be("jiggle pipeline creation returned none"))
+        }?;
 
         // Shader modules can go now that pipelines exist.
         // SAFETY: no pipeline references the modules after
@@ -2341,6 +2515,7 @@ impl RenderBackend for VulkanBackend {
                 set_frag,
                 setdepth_vert,
                 skin_comp,
+                jiggle_comp,
                 outline_vert,
                 outline_frag,
             ] {
@@ -2399,6 +2574,15 @@ impl RenderBackend for VulkanBackend {
             pieces: pieces_gpu,
             piece_meta: scene.set_pieces.clone(),
             ao: scene.ao,
+            jiggle_layout,
+            jiggle_pipeline,
+            jiggle_pipeline_layout,
+            jiggle_offsets: jiggle_offsets_buffer,
+            jiggle_regions: scene
+                .jiggle
+                .as_ref()
+                .map(|jiggle| jiggle.region_count)
+                .unwrap_or(0),
             set_set,
             width,
             height,
@@ -2445,6 +2629,34 @@ impl RenderBackend for VulkanBackend {
                 scene.weight_buffers[i].write(weights);
             }
         }
+        // Jiggle stage (V3): write this frame's region
+        // offsets before submission. Offsets against a
+        // scene with no jiggle data, or a count that
+        // disagrees with the packed region count, refuse
+        // by name — the stage is never silently dropped.
+        // A jiggle scene rendered without offsets writes
+        // zeros: the dispatch still runs (the vertex
+        // stage reads its output), at zero displacement.
+        if let Some(offsets) = &draw.jiggle_offsets {
+            if scene.jiggle_regions == 0 {
+                return Err(be(
+                    "jiggle offsets supplied but the scene carries no jiggle \
+                     data (pack the scene with pack_jiggle)",
+                ));
+            }
+            if offsets.len() != scene.jiggle_regions {
+                return Err(be(format!(
+                    "jiggle offsets: expected {} regions, got {}",
+                    scene.jiggle_regions,
+                    offsets.len()
+                )));
+            }
+            scene.jiggle_offsets.write(offsets);
+        } else if scene.jiggle_regions > 0 {
+            scene
+                .jiggle_offsets
+                .write(&vec![[0.0_f32; 4]; scene.jiggle_regions]);
+        }
         // Toy draw-data entry.
         for (i, piece) in scene.piece_meta.iter().enumerate() {
             if piece.is_toy {
@@ -2486,6 +2698,7 @@ impl RenderBackend for VulkanBackend {
         }
 
         let device = &self.device;
+        let jiggle_regions = scene.jiggle_regions as u32;
         let frame = draw.frame;
         let include_set = draw.include_set;
         let visible_meshes = &draw.visible_meshes;
@@ -2496,6 +2709,95 @@ impl RenderBackend for VulkanBackend {
         // scene resources; the submission is waited on
         // before any of them is reused or read.
         self.submit_and_wait(|cmd| unsafe {
+            // Jiggle stage (V3): when the scene packs
+            // jiggle data, skin every mesh into the out
+            // buffers (the same compute path the
+            // cross-check reads), then dispatch the
+            // jiggle application over them; the character
+            // vertex stage reads the displaced positions
+            // at binding 39 (jiggle0.x = 1). The stage is
+            // a pure translation: normals stay the
+            // vertex stage's own skinned normals.
+            if jiggle_regions > 0 {
+                for mesh in scene.meshes.iter() {
+                    device.cmd_bind_pipeline(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.compute_pipeline,
+                    );
+                    device.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.compute_pipeline_layout,
+                        0,
+                        &[mesh.compute_set],
+                        &[],
+                    );
+                    device.cmd_push_constants(
+                        cmd,
+                        scene.compute_pipeline_layout,
+                        vk::ShaderStageFlags::COMPUTE,
+                        0,
+                        bytemuck::bytes_of(&mesh.vertex_count),
+                    );
+                    device.cmd_dispatch(cmd, mesh.vertex_count.div_ceil(256), 1, 1);
+                }
+                let skin_barrier = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::SHADER_READ);
+                device.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[skin_barrier],
+                    &[],
+                    &[],
+                );
+                for mesh in scene.meshes.iter() {
+                    let Some(jiggle_set) = mesh.jiggle_set else {
+                        continue;
+                    };
+                    device.cmd_bind_pipeline(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.jiggle_pipeline,
+                    );
+                    device.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::COMPUTE,
+                        scene.jiggle_pipeline_layout,
+                        0,
+                        &[jiggle_set],
+                        &[],
+                    );
+                    let push = JigglePush {
+                        vertex_count: mesh.vertex_count,
+                        region_count: jiggle_regions,
+                    };
+                    device.cmd_push_constants(
+                        cmd,
+                        scene.jiggle_pipeline_layout,
+                        vk::ShaderStageFlags::COMPUTE,
+                        0,
+                        bytemuck::bytes_of(&push),
+                    );
+                    device.cmd_dispatch(cmd, mesh.vertex_count.div_ceil(256), 1, 1);
+                }
+                let jiggle_barrier = vk::MemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::SHADER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::SHADER_READ);
+                device.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::COMPUTE_SHADER,
+                    vk::PipelineStageFlags::VERTEX_SHADER,
+                    vk::DependencyFlags::empty(),
+                    &[jiggle_barrier],
+                    &[],
+                    &[],
+                );
+            }
+
             // Contact AO (B1): skin every mesh into the
             // out buffers (the same compute path the
             // cross-check reads — the render itself
@@ -3851,6 +4153,10 @@ impl Drop for VulkanBackend {
                     mesh.stage_positions.destroy(device);
                     mesh.stage_normals.destroy(device);
                     mesh.occlusion.destroy(device);
+                    mesh.jiggle_out.destroy(device);
+                    if let Some(buffer) = mesh.jiggle_weights {
+                        buffer.destroy(device);
+                    }
                     if let Some(buffer) = mesh.ao_positions {
                         buffer.destroy(device);
                     }
@@ -3875,6 +4181,7 @@ impl Drop for VulkanBackend {
                 }
                 scene.draw_data.destroy(device);
                 scene.readback.destroy(device);
+                scene.jiggle_offsets.destroy(device);
                 for pipeline in [
                     scene.char_pipeline,
                     scene.char_depth_pipeline,
@@ -3883,6 +4190,7 @@ impl Drop for VulkanBackend {
                     scene.set_pipeline,
                     scene.set_depth_pipeline,
                     scene.compute_pipeline,
+                    scene.jiggle_pipeline,
                 ] {
                     device.destroy_pipeline(pipeline, None);
                 }
@@ -3902,6 +4210,7 @@ impl Drop for VulkanBackend {
                     scene.char_pipeline_layout,
                     scene.set_pipeline_layout,
                     scene.compute_pipeline_layout,
+                    scene.jiggle_pipeline_layout,
                 ] {
                     device.destroy_pipeline_layout(layout, None);
                 }
@@ -3910,7 +4219,12 @@ impl Drop for VulkanBackend {
                 device.destroy_render_pass(scene.render_pass, None);
                 device.destroy_render_pass(scene.shadow_pass, None);
                 device.destroy_descriptor_pool(scene.pool, None);
-                for layout in [scene.char_layout, scene.set_layout, scene.compute_layout] {
+                for layout in [
+                    scene.char_layout,
+                    scene.set_layout,
+                    scene.compute_layout,
+                    scene.jiggle_layout,
+                ] {
                     device.destroy_descriptor_set_layout(layout, None);
                 }
                 device.destroy_sampler(scene.shadow_sampler, None);

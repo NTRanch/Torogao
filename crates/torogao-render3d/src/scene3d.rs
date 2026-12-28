@@ -221,6 +221,7 @@ impl StagedCharacter {
     /// carry their own world matrices).
     pub fn draw_frame(&self) -> DrawFrame {
         DrawFrame {
+            jiggle_offsets: None,
             frame: 0,
             joint_matrices: self.joint_matrices.clone(),
             mesh_weights: self.mesh_weights.clone(),
@@ -277,6 +278,7 @@ impl Scene3d {
         match &self.character {
             Some(character) => character.draw_frame(),
             None => DrawFrame {
+                jiggle_offsets: None,
                 frame: 0,
                 joint_matrices: Vec::new(),
                 mesh_weights: Vec::new(),

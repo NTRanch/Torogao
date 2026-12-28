@@ -131,6 +131,14 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
                // w: shadow hue shift (degrees)
     vec4 cel3; // xyz: outline ink colour (linear),
                // w: reserved
+    // Jiggle extension (V3), appended after the cel
+    // fields, identically in vulkan.rs and
+    // character.vert: x: stage active (0/1) — the
+    // vertex stage reads the jiggle dispatch's
+    // displaced positions; yzw: reserved. Declared
+    // here so this block stays the full block of
+    // record; the fragment stage reads no jiggle term.
+    vec4 jiggle0;
 } u;
 layout(set = 0, binding = 13) uniform sampler2D shadow_map;
 // The joint matrices ride along in the fragment stage:

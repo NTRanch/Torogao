@@ -571,6 +571,7 @@ fn render_once(
     packed.toon = Some(fixture_toon(file, outline_width_m)?);
     packed.cel = Some(file.cel.clone());
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: vec![identity().to_f32_cols()],
         mesh_weights: model

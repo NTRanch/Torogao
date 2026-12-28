@@ -203,6 +203,7 @@ fn film_overlay_composites_over_the_face() {
     let mut packed = pack_scene(&model, &scene);
     packed.toon = Some(toon);
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity().to_f32_cols())

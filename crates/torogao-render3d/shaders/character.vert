@@ -86,6 +86,21 @@ layout(std140, set = 0, binding = 0) uniform Uniforms {
     vec4 ao0;   // x: enabled (0/1), y: strength,
                 // z: radius (m), w: bias (m)
     vec4 bake0; // x: bake-set gate (1 = bake-set bound)
+    // The fields past bake0 (local lights, cel rows)
+    // are declared in character.frag's full block; this
+    // stage declares through the jiggle extension
+    // (V3), appended last in the block: x: stage
+    // active (0/1), yzw: reserved.
+    vec4 local_pos[16];
+    vec4 local_col[16];
+    vec4 local_dir[16];
+    vec4 local_misc[16];
+    vec4 local_meta;
+    vec4 cel0;
+    vec4 cel1;
+    vec4 cel2;
+    vec4 cel3;
+    vec4 jiggle0; // x: stage active (0/1)
 } u;
 
 layout(std430, set = 0, binding = 1) readonly buffer JointMatrices {
@@ -155,6 +170,13 @@ layout(std430, set = 0, binding = 16) readonly buffer OutlineData {
 layout(std430, set = 0, binding = 38) readonly buffer Control {
     vec4 in_control[];
 };
+// Binding 39: the jiggle stage's displaced positions
+// (V3), written by the jiggle.comp dispatch before the
+// draw; read only when u.jiggle0.x = 1 (the scene packs
+// jiggle data), so pre-stage frames stay bit-identical.
+layout(std430, set = 0, binding = 39) readonly buffer JigglePositions {
+    vec4 in_jiggle_positions[];
+};
 
 layout(push_constant) uniform Push {
     vec4 base_color;
@@ -186,6 +208,13 @@ void main() {
     vec3 pos;
     vec3 nrm;
     skin_vertex(v, pos, nrm);
+    // Jiggle stage (V3): the dispatch's displaced
+    // position replaces the skinned one when the stage
+    // is active. The stage is a pure translation, so
+    // the skinned normal stands unchanged.
+    if (u.jiggle0.x > 0.5) {
+        pos = in_jiggle_positions[v].xyz;
+    }
     v_ao_occ = in_ao_occlusion[v];
     v_planar = in_planar[v].xyz;
     // The shading normal skins by the same joint weights

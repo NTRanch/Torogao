@@ -115,6 +115,7 @@ fn toon_model_renders_and_is_deterministic() {
     let scene = plate_rig_scene(camera_world());
     let mut packed = pack_scene(&model, &scene);
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity().to_f32_cols())

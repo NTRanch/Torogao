@@ -263,6 +263,7 @@ fn run_fixture(
         [0.0, 0.0, 0.0, 1.0],
     ]);
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity.to_f32_cols())

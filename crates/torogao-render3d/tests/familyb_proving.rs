@@ -70,6 +70,7 @@ fn render(glb: &std::path::Path) -> (Vec<u8>, torogao_render3d::model::Model) {
     let scene = plate_rig_scene(camera_world());
     let packed = pack_scene(&model, &scene);
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity().to_f32_cols())

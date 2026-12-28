@@ -72,6 +72,7 @@ fn camera_world() -> Mat4 {
 
 fn draw_for(model: &Model) -> DrawFrame {
     DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..model.skin.joints.len())
             .map(|_| identity().to_f32_cols())

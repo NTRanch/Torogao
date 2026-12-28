@@ -366,6 +366,7 @@ impl CastInputs {
             .map(|matrix| matrix.to_f32_cols())
             .collect();
         Ok(DrawFrame {
+            jiggle_offsets: None,
             frame,
             joint_matrices,
             mesh_weights: self.frame_weights(bound, frame)?,

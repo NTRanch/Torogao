@@ -20,6 +20,7 @@ pub mod video;
 pub mod vulkan;
 
 use crate::error::RenderError;
+use crate::jiggle::JiggleSet;
 use crate::math::{Mat4, V3};
 use crate::model::Model;
 use crate::morph::PackedMorphs;
@@ -174,6 +175,19 @@ pub enum OutputMode {
     Linear,
 }
 
+/// The jiggle stage's static packet (V3): region
+/// weights per packed mesh, in packed-mesh order,
+/// vec4-packed in region order. Built by
+/// [`pack_jiggle`] from a `torogao-jiggle/1` set.
+#[derive(Debug, Clone)]
+pub struct PackedJiggle {
+    /// Region count (1..= `crate::jiggle::GPU_MAX_REGIONS`).
+    pub region_count: usize,
+    /// `mesh_weights[mesh][vertex]` = the vertex's region
+    /// weights (slots past the region count are zero).
+    pub mesh_weights: Vec<Vec<[f32; 4]>>,
+}
+
 /// The whole scene as packets.
 #[derive(Debug, Clone)]
 pub struct PackedScene {
@@ -215,6 +229,14 @@ pub struct PackedScene {
     /// refuses the render by name rather than silently
     /// dropping the effect.
     pub ao: crate::contactao::AoSettings,
+    /// Jiggle extension (V3): the `torogao-jiggle/1`
+    /// stage's static data (`crate::jiggle`). `pack_scene`
+    /// leaves this `None` — no jiggle work runs and the
+    /// frame is bit-identical to the pre-extension frame;
+    /// a jiggle-aware caller fills it via [`pack_jiggle`].
+    /// Per-frame region offsets ride
+    /// [`DrawFrame::jiggle_offsets`].
+    pub jiggle: Option<PackedJiggle>,
     /// Thickness map for the skin transmission term
     /// (UV1 space, R = thickness), read when
     /// `skin.thickness_source` is Map; `None` uploads a
@@ -292,6 +314,14 @@ pub struct DrawFrame {
     pub include_set: bool,
     /// The Toy's model matrix this frame (glTF space).
     pub toy_model: Mat4,
+    /// Per-frame jiggle region offsets (V3): this frame's
+    /// applied (post-cap) offsets from
+    /// `crate::jiggle::simulate`, one `[x, y, z, 0]` per
+    /// region, in region order. `None` = zero offsets.
+    /// A scene packed without jiggle data refuses a
+    /// frame carrying offsets, by name — the stage is
+    /// never silently dropped.
+    pub jiggle_offsets: Option<Vec<[f32; 4]>>,
 }
 
 /// One rendered frame, read back: RGBA8, top row first.
@@ -541,6 +571,7 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         // no AO block; the neutral default (disabled)
         // is the pre-extension behaviour.
         ao: crate::contactao::AoSettings::default(),
+        jiggle: None,
         skin_thickness_map: None,
         bake_set: None,
         albedos: model.albedos.clone(),
@@ -595,6 +626,57 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
         clear_rgba: [clear[0], clear[1], clear[2], 1.0],
         joint_count: model.skin.joints.len(),
     }
+}
+
+/// Build the jiggle packet for a model from a
+/// `torogao-jiggle/1` set: per-mesh region weights by
+/// the one convention in `crate::jiggle::region_weights`.
+/// Refuses by name when the set is invalid, empty, or
+/// past the GPU application's region bound
+/// (`crate::jiggle::GPU_MAX_REGIONS` — the CPU path is
+/// unbounded, the dispatched shader consumes vec4
+/// weights).
+pub fn pack_jiggle(model: &Model, set: &JiggleSet) -> Result<PackedJiggle, RenderError> {
+    set.validate()
+        .map_err(|e| RenderError::Backend(e.to_string()))?;
+    if set.regions.is_empty() {
+        return Err(RenderError::Backend(
+            "jiggle: the set carries no regions".to_string(),
+        ));
+    }
+    if set.regions.len() > crate::jiggle::GPU_MAX_REGIONS {
+        return Err(RenderError::Backend(format!(
+            "jiggle: {} regions exceeds the GPU application's bound of {}",
+            set.regions.len(),
+            crate::jiggle::GPU_MAX_REGIONS
+        )));
+    }
+    let joint_bone_names: Vec<String> = model
+        .skin
+        .joints
+        .iter()
+        .map(|&node| model.nodes[node].name.clone())
+        .collect();
+    let mesh_weights = model
+        .meshes
+        .iter()
+        .map(|mesh| {
+            crate::jiggle::region_weights(set, &joint_bone_names, &mesh.joints, &mesh.weights)
+                .iter()
+                .map(|ws| {
+                    let mut row = [0.0_f32; 4];
+                    for (slot, w) in ws.iter().enumerate() {
+                        row[slot] = *w;
+                    }
+                    row
+                })
+                .collect()
+        })
+        .collect();
+    Ok(PackedJiggle {
+        region_count: set.regions.len(),
+        mesh_weights,
+    })
 }
 
 /// Directional-light view-projection for the shadow pass:

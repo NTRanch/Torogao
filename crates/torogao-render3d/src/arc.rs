@@ -135,6 +135,7 @@ impl ArcInputs {
         include_set: bool,
     ) -> Result<DrawFrame, RenderError> {
         Ok(DrawFrame {
+            jiggle_offsets: None,
             frame,
             joint_matrices: self.joint_matrices_f32(bound, frame)?,
             mesh_weights: self.frame_weights(bound, frame)?,

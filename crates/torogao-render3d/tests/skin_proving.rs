@@ -208,6 +208,7 @@ fn render(rig: &Rig, skin: SkinSettings) -> (String, f64, f64) {
     packed.toon = Some(rig.toon.clone());
     packed.skin = skin;
     let draw = DrawFrame {
+        jiggle_offsets: None,
         frame: 0,
         joint_matrices: (0..rig.model.skin.joints.len())
             .map(|_| identity().to_f32_cols())
