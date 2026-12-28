@@ -20,25 +20,30 @@
 //!
 //! Honesty contract — what this crate does NOT do, and why:
 //!
-//! - **Deformers are refused by name in editing and not applied
-//!   in the runtime.** The deformer keyform *data* sections are
-//!   not identified by the recovered evidence (the warp/rotation
-//!   keyform begin arrays are known; the arrays they index are
-//!   not). The reader censuses shipped files' deformer tables;
-//!   drawables parented to a deformer evaluate at their art-mesh
-//!   keyform positions with the deformer transform not applied,
-//!   and the evaluation report counts them.
-//! - **Shipped-file binding targets** follow the commercial
-//!   editor's target space, which the recovered evidence does
-//!   not fully identify (in atomholly the targets are not
-//!   drawable indices — the product test fails on every
-//!   target). Bindings apply under the estate convention
-//!   (target = drawable, keyform begin = the drawable's own,
-//!   key values present); the rest are recovered and reported
-//!   as unapplied, never silently dropped.
-//! - **Clipping masks** are parsed; the v1 rasterizer does not
-//!   apply them (affected drawables render unmasked and are
-//!   counted in the evaluation report).
+//! - **Deformers are refused by name in editing** (the spec
+//!   form stays flat-rig), but the runtime applies them:
+//!   warp + rotation deformer keyforms and the shipped
+//!   keyform-binding layer are recovered under fathom's
+//!   G-T5/deformer identification and evaluated through
+//!   each drawable's parent chain (see `eval`). Files whose
+//!   deformer sections do not reconcile — and estate-writer
+//!   files, which carry no deformer layer — evaluate with
+//!   deformers counted as unapplied in the report, never
+//!   silently dropped. The new-generation entry-60 records
+//!   and entry-70 tail slots are counted, not interpreted.
+//! - **Shipped-file drawable binding targets** follow the
+//!   commercial editor's target space, which the recovered
+//!   evidence does not fully identify (in atomholly the
+//!   targets are not drawable indices — the product test
+//!   fails on every target). Drawable bindings apply under
+//!   the estate convention (target = drawable, keyform
+//!   begin = the drawable's own, key values present); the
+//!   rest are recovered and reported as unapplied. (The
+//!   keyform-binding layer the deformer stage reads is a
+//!   different, fully identified table — see `moc3`.)
+//! - **Clipping masks** apply in the rasterizer (see
+//!   `render`); `RenderOptions` can switch them off for
+//!   measurement.
 //! - **Physics and motion playback** are not simulated in v1:
 //!   companions are parsed and carried, parameters are set
 //!   directly. Named follow-ons.
@@ -58,8 +63,8 @@ pub mod spec;
 pub mod write;
 
 pub use error::{Live2dError, Result};
-pub use eval::{EvaluatedDrawable, Evaluation, evaluate};
+pub use eval::{EvaluatedDrawable, Evaluation, evaluate, evaluate_with};
 pub use moc3::Moc3;
 pub use model::Model;
-pub use render::{Canvas, Texture};
+pub use render::{Canvas, RenderOptions, Texture, render_with_options};
 pub use spec::Spec;

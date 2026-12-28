@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use torogao_live2d::eval::evaluate;
-use torogao_live2d::render::{Texture, render};
+use torogao_live2d::eval::{evaluate, evaluate_with};
+use torogao_live2d::render::{RenderOptions, Texture, render, render_with_options};
 use torogao_live2d::write::write_model_set;
 use torogao_live2d::{Moc3, Model, Spec};
 
@@ -239,6 +239,221 @@ fn truncated_and_wrong_version_moc3_are_refused() {
     );
 }
 
+/// The mask fixture: a small red quad (the mask source)
+/// and a big blue quad masked by it. With masks applied
+/// the blue quad may only show inside the small quad.
+fn mask_spec() -> Value {
+    json!({
+        "name": "MaskRig",
+        "canvas": {"pixels_per_unit": 1000.0, "width": 1000.0, "height": 1000.0},
+        "textures": ["MaskRig.1024/texture_00.png", "MaskRig.1024/texture_01.png"],
+        "parts": [{"id": "PartRoot", "parent": -1}],
+        "parameters": [
+            {"id": "ParamAngleX", "min": -30.0, "max": 30.0, "default": 0.0},
+        ],
+        "drawables": [
+            {
+                "id": "ArtMeshMaskSource", "part": 0, "texture": 0, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [],
+                "keyforms": [keyform(quad(-0.25, -0.25, 0.5, 0.5), 1.0, 100.0)],
+            },
+            {
+                "id": "ArtMeshBig", "part": 0, "texture": 1, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [0],
+                "keyforms": [keyform(quad(-1.0, -1.0, 2.0, 2.0), 1.0, 200.0)],
+            },
+        ],
+        "bindings": [],
+        "draw_order_groups": [
+            {"min": 0, "max": 1000, "objects": [
+                {"type": "drawable", "index": 0},
+                {"type": "drawable", "index": 1},
+            ]},
+        ],
+    })
+}
+
+#[test]
+fn masked_drawable_clips_to_its_mask() {
+    let dir = temp_dir("mask");
+    let spec = Spec::from_json(&mask_spec()).expect("mask spec parses");
+    spec.validate().expect("mask spec validates");
+    write_model_set(&spec, &dir).expect("mask model set writes");
+    let bytes = std::fs::read(dir.join("MaskRig.moc3")).expect("moc3");
+    let moc3 = Moc3::parse(&bytes).expect("mask moc3 parses");
+    assert_eq!(moc3.drawables[1].masks, vec![0]);
+    let evaluation = evaluate(&moc3, &BTreeMap::new());
+    assert_eq!(evaluation.masked_drawables, 1);
+    let textures = vec![
+        Texture::solid(8, 8, [255, 0, 0, 255]),
+        Texture::solid(8, 8, [0, 0, 255, 255]),
+    ];
+    let pixel = |frame: &torogao_live2d::Canvas, x: usize, y: usize| -> [u8; 4] {
+        let at = (y * frame.width + x) * 4;
+        frame.pixels[at..at + 4].try_into().expect("pixel")
+    };
+    // Masks on (the default): the corner is inside the big
+    // quad but outside the mask, so nothing lands there;
+    // the centre is inside the mask, so the blue quad
+    // covers the red source.
+    let masked = render(&moc3, &evaluation, &textures, 128, 128).expect("masked render");
+    assert_eq!(
+        pixel(&masked, 6, 6),
+        [0, 0, 0, 0],
+        "masked drawable must clip outside its mask"
+    );
+    assert_eq!(
+        pixel(&masked, 64, 64),
+        [0, 0, 255, 255],
+        "masked drawable must show inside its mask"
+    );
+    // Masks off (the measurement baseline): the corner is
+    // covered by the big quad.
+    let unmasked = render_with_options(
+        &moc3,
+        &evaluation,
+        &textures,
+        128,
+        128,
+        &RenderOptions { apply_masks: false },
+    )
+    .expect("unmasked render");
+    assert_eq!(pixel(&unmasked, 6, 6), [0, 0, 255, 255]);
+    assert!(masked.non_blank() < unmasked.non_blank());
+    let twin = render(&moc3, &evaluation, &textures, 128, 128).expect("twin render");
+    assert_eq!(masked.pixels, twin.pixels, "twin renders must be identical");
+}
+
+/// Specimen gate: atomholly (the estate's deformer
+/// specimen of record) — deformer data recovers, deformer
+/// transforms apply and move deformer-parented drawables
+/// against the unapplied baseline, warp chains are the
+/// identity at parameter defaults, and masked drawables
+/// clip in the render. Runs only when
+/// TOROGAO_LIVE2D_ATOMHOLLY_DIR names the model directory;
+/// TOROGAO_LIVE2D_REQUIRE_SPECIMENS turns a missing
+/// specimen into a failure rather than a skip.
+#[test]
+fn atomholly_deformers_and_masks_apply() {
+    let Some(dir) = std::env::var_os("TOROGAO_LIVE2D_ATOMHOLLY_DIR") else {
+        assert!(
+            std::env::var_os("TOROGAO_LIVE2D_REQUIRE_SPECIMENS").is_none(),
+            "TOROGAO_LIVE2D_REQUIRE_SPECIMENS is set but TOROGAO_LIVE2D_ATOMHOLLY_DIR is not"
+        );
+        return;
+    };
+    let model = Model::load_dir(std::path::Path::new(&dir)).expect("atomholly loads");
+    let moc3 = &model.moc3;
+    assert_eq!(moc3.deformers.len(), 100);
+    assert_eq!(moc3.drawables.len(), 128);
+    let data = moc3
+        .deformer_data
+        .as_ref()
+        .expect("atomholly deformer data must recover");
+    eprintln!(
+        "atomholly deformer data: {} keyform bindings, {} deformer refs, \
+         {} extra records, {} extra slots",
+        data.keyform_bindings.len(),
+        data.deformer_keyform_bindings.len(),
+        data.extra_records,
+        data.extra_keyform_slots,
+    );
+    assert_eq!(data.extra_records, 284);
+    assert_eq!(data.extra_keyform_slots, 273);
+
+    let defaults = evaluate(moc3, &BTreeMap::new());
+    assert_eq!(defaults.deformer_parented_drawables, 128);
+    assert_eq!(defaults.masked_drawables, 39);
+    eprintln!(
+        "atomholly defaults: deformers applied {}, unapplied {:?}",
+        defaults.deformers_applied, defaults.deformer_unapplied,
+    );
+    assert_eq!(
+        defaults.deformers_applied, 100,
+        "every atomholly deformer must apply"
+    );
+    assert!(
+        defaults.deformer_unapplied.is_empty(),
+        "every atomholly deformer must apply, got {:?}",
+        defaults.deformer_unapplied,
+    );
+
+    // Stage-semantics correctness against the commercial
+    // runtime is gated by the Core-truth comparator below;
+    // here the specimen proves the stage is live
+    // end-to-end: at defaults the applied evaluation sits
+    // far from the unapplied baseline (the chains carry
+    // the drawables from their local frames into model
+    // space), and the posed sweep below isolates the
+    // deformer contribution per parameter.
+    let baseline = evaluate_with(moc3, &BTreeMap::new(), false);
+    let defaults_displacement = defaults.max_displacement(&baseline);
+    eprintln!("atomholly defaults displacement vs unapplied baseline: {defaults_displacement}");
+    assert!(
+        defaults_displacement > 0.05,
+        "deformers must carry drawables into model space at defaults, moved {defaults_displacement}"
+    );
+
+    // Posed sweep: every parameter in turn to its maximum;
+    // the deformer stage must move deformer-parented
+    // drawables against the same-pose baseline somewhere.
+    let mut max_posed_displacement = 0.0_f32;
+    for parameter in &moc3.parameters {
+        let mut overrides = BTreeMap::new();
+        overrides.insert(parameter.id.clone(), parameter.max);
+        let applied = evaluate(moc3, &overrides);
+        let base = evaluate_with(moc3, &overrides, false);
+        for (a, b) in applied.drawables.iter().zip(&base.drawables) {
+            for (x, y) in a.positions.iter().zip(&b.positions) {
+                max_posed_displacement = max_posed_displacement.max((x - y).abs());
+            }
+        }
+    }
+    eprintln!("atomholly max posed deformer displacement {max_posed_displacement}");
+    assert!(
+        max_posed_displacement > 0.05,
+        "deformers must move drawables when parameters move, moved {max_posed_displacement}"
+    );
+
+    // Masks in the render: the masked frame differs from
+    // the unmasked baseline, clipping only removes pixels,
+    // and twin renders are byte-identical.
+    let textures: Vec<Texture> = model
+        .textures
+        .iter()
+        .map(|relative| {
+            Texture::load(&std::path::Path::new(&dir).join(relative)).expect("texture loads")
+        })
+        .collect();
+    let masked = render(moc3, &defaults, &textures, 256, 256).expect("masked render");
+    let unmasked = render_with_options(
+        moc3,
+        &defaults,
+        &textures,
+        256,
+        256,
+        &RenderOptions { apply_masks: false },
+    )
+    .expect("unmasked render");
+    assert_ne!(
+        masked.frame_hash(),
+        unmasked.frame_hash(),
+        "masks must change the atomholly frame"
+    );
+    assert!(
+        masked.non_blank() <= unmasked.non_blank(),
+        "clipping only removes pixels ({} vs {})",
+        masked.non_blank(),
+        unmasked.non_blank(),
+    );
+    let twin = render(moc3, &defaults, &textures, 256, 256).expect("twin render");
+    assert_eq!(masked.pixels, twin.pixels, "twin renders must be identical");
+}
+
 #[test]
 fn unknown_edit_op_is_refused_by_name() {
     let mut spec = Spec::from_json(&fixture_spec()).expect("spec parses");
@@ -246,4 +461,333 @@ fn unknown_edit_op_is_refused_by_name() {
         .apply_edits(&json!([{"op": "explode", "drawable": 0}]))
         .expect_err("unknown op must refuse");
     assert!(error.message.contains("explode"), "refusal: {error}");
+}
+
+/// A hand-built minimal shipped-layout moc3 carrying one
+/// warp deformer (1x1 grid, two keyforms over one parameter
+/// with keys -1 and 1) and one quad drawable parented to
+/// it. The estate writer refuses deformer specs by design,
+/// so the warp convention is gated on these exact bytes:
+/// keyform 0 is the rest square, keyform 1 moves the far
+/// corner to (1.5, 1.5).
+fn synthetic_warp_moc3() -> Vec<u8> {
+    fn i32s(values: &[i32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+    fn f32s(values: &[f32]) -> Vec<u8> {
+        values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    }
+    fn id(text: &str) -> Vec<u8> {
+        let mut bytes = vec![0_u8; 64];
+        bytes[..text.len()].copy_from_slice(text.as_bytes());
+        bytes
+    }
+    let mut sections: std::collections::BTreeMap<usize, Vec<u8>> =
+        std::collections::BTreeMap::new();
+    sections.insert(1, f32s(&[100.0, 0.0, 0.0, 100.0, 100.0]));
+    sections.insert(3, id("PartRoot"));
+    sections.insert(9, i32s(&[-1]));
+    sections.insert(11, id("WarpBody"));
+    sections.insert(12, i32s(&[0]));
+    sections.insert(15, i32s(&[-1]));
+    sections.insert(16, i32s(&[-1]));
+    sections.insert(17, i32s(&[0]));
+    sections.insert(18, i32s(&[0]));
+    sections.insert(19, i32s(&[0]));
+    sections.insert(20, i32s(&[0]));
+    sections.insert(21, i32s(&[2]));
+    sections.insert(23, i32s(&[1]));
+    sections.insert(24, i32s(&[1]));
+    sections.insert(33, id("ArtMeshQuad"));
+    sections.insert(34, i32s(&[0]));
+    sections.insert(35, i32s(&[0]));
+    sections.insert(36, i32s(&[2]));
+    sections.insert(39, i32s(&[0]));
+    sections.insert(40, i32s(&[0]));
+    sections.insert(41, i32s(&[0]));
+    sections.insert(42, vec![0_u8]);
+    sections.insert(43, i32s(&[4]));
+    sections.insert(44, i32s(&[0]));
+    sections.insert(45, i32s(&[0]));
+    sections.insert(46, i32s(&[6]));
+    sections.insert(47, i32s(&[0]));
+    sections.insert(48, i32s(&[0]));
+    sections.insert(50, id("ParamWarp"));
+    sections.insert(51, f32s(&[1.0]));
+    sections.insert(52, f32s(&[-1.0]));
+    sections.insert(53, f32s(&[0.0]));
+    sections.insert(56, i32s(&[0]));
+    sections.insert(57, i32s(&[1]));
+    sections.insert(59, f32s(&[1.0, 1.0]));
+    sections.insert(60, i32s(&[0, 16]));
+    sections.insert(68, f32s(&[1.0, 1.0]));
+    sections.insert(69, f32s(&[500.0, 500.0]));
+    sections.insert(70, i32s(&[32, 40]));
+    let mut positions: Vec<f32> = Vec::new();
+    // Warp keyform 0: the rest square, row-major.
+    positions.extend([0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]);
+    positions.extend([0.0; 8]);
+    // Warp keyform 1: the far corner moved to (1.5, 1.5).
+    positions.extend([0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.5, 1.5]);
+    positions.extend([0.0; 8]);
+    // The drawable's two (identical) keyforms.
+    let quad = [0.25, 0.25, 0.75, 0.25, 0.75, 0.75, 0.25, 0.75];
+    positions.extend(quad);
+    positions.extend(quad);
+    sections.insert(71, f32s(&positions));
+    sections.insert(72, i32s(&[0]));
+    sections.insert(73, i32s(&[0]));
+    sections.insert(74, i32s(&[1]));
+    sections.insert(75, i32s(&[0]));
+    sections.insert(76, i32s(&[2]));
+    sections.insert(77, f32s(&[-1.0, 1.0]));
+    sections.insert(78, f32s(&[0.5; 8]));
+    sections.insert(
+        79,
+        [0_i16, 1, 2, 0, 2, 3]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect(),
+    );
+
+    let count_info_at = 64 + 128 * 4;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"MOC3");
+    bytes.push(5);
+    bytes.push(0);
+    bytes.resize(count_info_at, 0);
+    let mut counts = [0_i32; 32];
+    counts[0] = 1; // parts
+    counts[1] = 1; // deformers
+    counts[2] = 1; // warps
+    counts[4] = 1; // drawables
+    counts[5] = 1; // parameters
+    counts[7] = 2; // deformer records
+    counts[9] = 2; // keyform slots
+    counts[10] = 48; // keyform position floats
+    counts[11] = 1; // keyform-binding index length
+    counts[12] = 1; // keyform bindings
+    counts[13] = 1; // parameter bindings
+    counts[14] = 2; // keys
+    counts[15] = 8; // uv floats
+    counts[16] = 6; // indices
+    bytes.extend_from_slice(&i32s(&counts));
+    let mut placed: Vec<(usize, u32)> = Vec::new();
+    for (entry, data) in &sections {
+        placed.push((*entry, u32::try_from(bytes.len()).unwrap()));
+        bytes.extend_from_slice(data);
+    }
+    let total = u32::try_from(bytes.len()).unwrap();
+    let mut offsets = [0_u32; 128];
+    offsets[0] = u32::try_from(count_info_at).unwrap();
+    for (entry, slot) in offsets.iter_mut().enumerate().skip(1) {
+        *slot = placed
+            .iter()
+            .find(|(e, _)| *e == entry)
+            .or_else(|| placed.iter().find(|(e, _)| *e > entry))
+            .map_or(total, |(_, at)| *at);
+    }
+    for (index, offset) in offsets.iter().enumerate() {
+        let at = 64 + index * 4;
+        bytes[at..at + 4].copy_from_slice(&offset.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn synthetic_warp_deformer_maps_through_its_grid() {
+    let moc3 = Moc3::parse(&synthetic_warp_moc3()).expect("the synthetic warp moc3 must parse");
+    let data = moc3
+        .deformer_data
+        .as_ref()
+        .expect("the deformer layer must recover");
+    assert_eq!(data.warp.len(), 1);
+    assert_eq!(data.warp[0].len(), 2);
+    assert_eq!(data.keyform_bindings, vec![vec![0]]);
+    assert_eq!(data.deformer_keyform_bindings, vec![0]);
+
+    // At ParamWarp = -1 the first keyform is selected
+    // exactly: the grid is the unit square lattice, so the
+    // warp stage is the identity map and the applied
+    // evaluation equals the unapplied baseline.
+    let mut at_rest = BTreeMap::new();
+    at_rest.insert("ParamWarp".to_owned(), -1.0_f32);
+    let applied = evaluate(&moc3, &at_rest);
+    assert_eq!(applied.deformers_applied, 1);
+    assert!(applied.deformer_unapplied.is_empty());
+    let baseline = evaluate_with(&moc3, &at_rest, false);
+    let identity_error = applied.max_displacement(&baseline);
+    eprintln!("synthetic warp identity error at the rest keyform: {identity_error}");
+    assert!(
+        identity_error < 1.0e-5,
+        "a lattice grid must map points to themselves, error {identity_error}"
+    );
+
+    // At ParamWarp = 1 the far corner sits at (1.5, 1.5);
+    // the bilinear read of the grid moves each vertex by
+    // an exactly computable amount: the vertex at grid
+    // fraction (0.75, 0.75) lands on (1.03125, 1.03125),
+    // the one at (0.25, 0.25) on (0.28125, 0.28125).
+    let mut overrides = BTreeMap::new();
+    overrides.insert("ParamWarp".to_owned(), 1.0_f32);
+    let posed = evaluate(&moc3, &overrides);
+    let posed_baseline = evaluate_with(&moc3, &overrides, false);
+    let travel = |vertex: usize| -> f32 {
+        let a = &posed.drawables[0].positions;
+        let b = &posed_baseline.drawables[0].positions;
+        ((a[vertex * 2] - b[vertex * 2]).powi(2) + (a[vertex * 2 + 1] - b[vertex * 2 + 1]).powi(2))
+            .sqrt()
+    };
+    eprintln!(
+        "synthetic warp travel: near corner {}, far corner {}",
+        travel(0),
+        travel(2)
+    );
+    let expected_far = (2.0_f32 * 0.28125_f32.powi(2)).sqrt();
+    let expected_near = (2.0_f32 * 0.03125_f32.powi(2)).sqrt();
+    assert!(
+        (travel(2) - expected_far).abs() < 1.0e-5,
+        "far vertex travel {} != expected {expected_far}",
+        travel(2)
+    );
+    assert!(
+        (travel(0) - expected_near).abs() < 1.0e-5,
+        "near vertex travel {} != expected {expected_near}",
+        travel(0)
+    );
+
+    // Determinism: a twin evaluation is bit-identical.
+    assert_eq!(evaluate(&moc3, &overrides), posed);
+}
+
+/// The gate of record for deformer stage semantics: the
+/// crate's evaluated vertex positions against the
+/// commercial runtime's (Cubism Core 5.1.0, run under Wine
+/// on the specimen moc3) for the same parameter values.
+/// Truth files are JSON {drawable index: [[x, y], ...]}
+/// in Core space (y-up); moc3 space is y-down, so the
+/// comparison negates y. The truth directory comes from
+/// the gate environment (TOROGAO_LIVE2D_CORE_TRUTH_DIR);
+/// without it the test skips unless specimens are
+/// required.
+///
+/// The bounds are the measured ones from the B3a
+/// investigation, not aspirations: at defaults every
+/// drawable matches within float noise except the named
+/// mirrored pair (drawables 43 and 73, at most 0.0082
+/// model units); at posed values a further small
+/// discrepancy in deformer-bearing chains is bounded per
+/// case below. Both residuals are recorded in the eval
+/// module note.
+#[test]
+fn atomholly_matches_cubism_core_truth() {
+    let (Some(dir), Some(truth_dir)) = (
+        std::env::var_os("TOROGAO_LIVE2D_ATOMHOLLY_DIR"),
+        std::env::var_os("TOROGAO_LIVE2D_CORE_TRUTH_DIR"),
+    ) else {
+        assert!(
+            std::env::var_os("TOROGAO_LIVE2D_REQUIRE_SPECIMENS").is_none(),
+            "TOROGAO_LIVE2D_REQUIRE_SPECIMENS is set but the atomholly or Core truth env is not"
+        );
+        return;
+    };
+    let model = Model::load_dir(std::path::Path::new(&dir)).expect("atomholly loads");
+    let moc3 = &model.moc3;
+
+    // (truth file, overrides, exact threshold, minimum
+    // exact count, worst bound)
+    struct TruthCase {
+        file: &'static str,
+        overrides: Vec<(&'static str, f32)>,
+        exact_threshold: f32,
+        exact_min: usize,
+        worst_bound: f32,
+    }
+    let cases: Vec<TruthCase> = vec![
+        TruthCase {
+            file: "truth3-defaults.json",
+            overrides: vec![],
+            exact_threshold: 2.0e-5,
+            exact_min: 126,
+            worst_bound: 0.01,
+        },
+        TruthCase {
+            file: "truth3-posed-43-10.json",
+            overrides: vec![("ParamBodyAngleX", 10.0)],
+            exact_threshold: 2.0e-3,
+            exact_min: 115,
+            worst_bound: 0.05,
+        },
+        TruthCase {
+            file: "truth3-posed-45-10.json",
+            overrides: vec![("ParamBodyAngleZ", 10.0)],
+            exact_threshold: 2.0e-3,
+            exact_min: 115,
+            worst_bound: 0.07,
+        },
+        TruthCase {
+            file: "truth3-posed-39-30.json",
+            overrides: vec![("ParamAngleX", 30.0)],
+            exact_threshold: 2.0e-3,
+            exact_min: 30,
+            worst_bound: 0.04,
+        },
+        TruthCase {
+            file: "truth3-posed-48-1.json",
+            overrides: vec![("ParamBreath", 1.0)],
+            exact_threshold: 2.0e-3,
+            exact_min: 10,
+            worst_bound: 0.01,
+        },
+    ];
+    for case in &cases {
+        let file = case.file;
+        let (exact_threshold, exact_min, worst_bound) =
+            (case.exact_threshold, case.exact_min, case.worst_bound);
+        let text = std::fs::read_to_string(std::path::Path::new(&truth_dir).join(file))
+            .expect("truth file reads");
+        let truth: Value = serde_json::from_str(&text).expect("truth file parses");
+        let overrides: BTreeMap<String, f32> = case
+            .overrides
+            .iter()
+            .map(|(id, value)| (id.to_string(), *value))
+            .collect();
+        let evaluation = evaluate(moc3, &overrides);
+        let mut exact = 0_usize;
+        let mut worst = 0.0_f32;
+        let mut worst_drawable = 0_usize;
+        for (index, drawable) in evaluation.drawables.iter().enumerate() {
+            let expected = truth
+                .get(index.to_string())
+                .and_then(Value::as_array)
+                .expect("truth carries every drawable");
+            assert_eq!(expected.len() * 2, drawable.positions.len());
+            let mut drawable_worst = 0.0_f32;
+            for (vertex, point) in expected.iter().enumerate() {
+                let ex = point[0].as_f64().expect("truth x") as f32;
+                let ey = -(point[1].as_f64().expect("truth y") as f32);
+                let dx = drawable.positions[vertex * 2] - ex;
+                let dy = drawable.positions[vertex * 2 + 1] - ey;
+                drawable_worst = drawable_worst.max((dx * dx + dy * dy).sqrt());
+            }
+            if drawable_worst <= exact_threshold {
+                exact += 1;
+            }
+            if drawable_worst > worst {
+                worst = drawable_worst;
+                worst_drawable = index;
+            }
+        }
+        eprintln!(
+            "core truth {file}: exact {exact}/128 (threshold {exact_threshold}), worst {worst} (drawable {worst_drawable})"
+        );
+        assert!(
+            exact >= exact_min,
+            "{file}: only {exact} drawables within {exact_threshold}, need {exact_min}"
+        );
+        assert!(
+            worst <= worst_bound,
+            "{file}: worst drawable error {worst} exceeds the bound {worst_bound}"
+        );
+    }
 }

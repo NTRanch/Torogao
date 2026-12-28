@@ -134,6 +134,11 @@ fn run() -> torogao_live2d::Result<String> {
         .iter()
         .map(|(reason, count)| (reason.to_string(), serde_json::json!(count)))
         .collect();
+    let deformer_unapplied: serde_json::Map<String, serde_json::Value> = defaults
+        .deformer_unapplied
+        .iter()
+        .map(|(reason, count)| (reason.to_string(), serde_json::json!(count)))
+        .collect();
     let report = serde_json::json!({
         "model_dir": model_dir.display().to_string(),
         "counts": {
@@ -155,6 +160,8 @@ fn run() -> torogao_live2d::Result<String> {
         },
         "evaluation": {
             "deformer_parented_drawables": defaults.deformer_parented_drawables,
+            "deformers_applied": defaults.deformers_applied,
+            "deformer_unapplied": deformer_unapplied,
             "masked_drawables": defaults.masked_drawables,
             "max_displacement_default_vs_posed": defaults.max_displacement(&posed),
         },

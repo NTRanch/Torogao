@@ -7,10 +7,16 @@
 //! twin runs are byte-identical by construction.
 //!
 //! Drawables are drawn in evaluated draw order. Clipping
-//! masks are not applied in v1 (parsed, counted in the
-//! evaluation report — see the crate contract). Drawable
-//! blend modes beyond normal are not modelled; the flags
-//! byte is carried, not interpreted.
+//! masks apply by default (`RenderOptions` can switch
+//! them off for measurement): a masked drawable's alpha is
+//! multiplied per-pixel by the accumulated alpha of its
+//! mask-source drawables rendered in the same view (alpha-
+//! over accumulation into an f32 buffer). Mask sources
+//! also draw normally in the main pass, as they do in the
+//! format's runtime; a mask source's own masks are not
+//! applied inside the mask buffer. Drawable blend modes
+//! beyond normal are not modelled; the flags byte is
+//! carried, not interpreted.
 
 use crate::error::{Live2dError, Result};
 use crate::eval::Evaluation;
@@ -157,7 +163,22 @@ impl Canvas {
     }
 }
 
-/// Render an evaluation into a `width` × `height` canvas.
+/// Render switches. The default applies clipping masks;
+/// the off leg is the measurement baseline (the v1
+/// behaviour) for isolating what masks contribute.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RenderOptions {
+    pub apply_masks: bool,
+}
+
+impl Default for RenderOptions {
+    fn default() -> Self {
+        RenderOptions { apply_masks: true }
+    }
+}
+
+/// Render an evaluation into a `width` × `height` canvas
+/// with the default options (clipping masks applied).
 /// The view fits the evaluated geometry's bounding box with
 /// a 5% margin, preserving aspect; model y-up maps to canvas
 /// rows top-down. Textures are indexed by the drawables'
@@ -169,6 +190,25 @@ pub fn render(
     textures: &[Texture],
     width: usize,
     height: usize,
+) -> Result<Canvas> {
+    render_with_options(
+        moc3,
+        evaluation,
+        textures,
+        width,
+        height,
+        &RenderOptions::default(),
+    )
+}
+
+/// Render an evaluation with explicit options.
+pub fn render_with_options(
+    moc3: &Moc3,
+    evaluation: &Evaluation,
+    textures: &[Texture],
+    width: usize,
+    height: usize,
+    options: &RenderOptions,
 ) -> Result<Canvas> {
     let (mut min_x, mut min_y) = (f32::INFINITY, f32::INFINITY);
     let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
@@ -197,26 +237,82 @@ pub fn render(
         )
     };
 
-    let mut canvas = Canvas::new(width, height);
-    for evaluated in evaluation.render_order() {
-        let drawable = &moc3.drawables[evaluated.index];
-        let texture = textures.get(drawable.texture as usize).ok_or_else(|| {
+    let points_of = |index: usize| -> Vec<(f32, f32)> {
+        evaluation.drawables[index]
+            .positions
+            .chunks_exact(2)
+            .map(|pair| to_pixel(pair[0], pair[1]))
+            .collect()
+    };
+    let texture_of = |drawable: &crate::moc3::Drawable| -> Result<&Texture> {
+        textures.get(drawable.texture as usize).ok_or_else(|| {
             Live2dError::invalid_model(format!(
                 "drawable '{}' names texture {}, but {} textures were supplied",
                 drawable.id,
                 drawable.texture,
                 textures.len()
             ))
-        })?;
+        })
+    };
+
+    let mut canvas = Canvas::new(width, height);
+    // Mask alpha buffers, built lazily per distinct mask
+    // list and shared by every drawable naming the same
+    // sources.
+    let mut mask_buffers: std::collections::HashMap<Vec<i32>, Vec<f32>> =
+        std::collections::HashMap::new();
+    for evaluated in evaluation.render_order() {
+        let drawable = &moc3.drawables[evaluated.index];
+        let texture = texture_of(drawable)?;
         let opacity = evaluated.opacity.clamp(0.0, 1.0);
         if opacity <= 0.0 {
             continue;
         }
-        let points: Vec<(f32, f32)> = evaluated
-            .positions
-            .chunks_exact(2)
-            .map(|pair| to_pixel(pair[0], pair[1]))
-            .collect();
+        if options.apply_masks
+            && drawable.has_real_mask()
+            && !mask_buffers.contains_key(&drawable.masks)
+        {
+            let mut buffer = vec![0.0_f32; width * height];
+            for source in drawable.masks.iter().filter(|mask| **mask >= 0) {
+                let source = *source as usize;
+                let source_drawable = &moc3.drawables[source];
+                let source_evaluated = &evaluation.drawables[source];
+                let source_opacity = source_evaluated.opacity.clamp(0.0, 1.0);
+                if source_opacity <= 0.0 {
+                    continue;
+                }
+                let source_texture = texture_of(source_drawable)?;
+                let source_points = points_of(source);
+                for triangle in source_drawable.indices.chunks_exact(3) {
+                    let (a, b, c) = (
+                        triangle[0] as usize,
+                        triangle[1] as usize,
+                        triangle[2] as usize,
+                    );
+                    rasterize(
+                        &mut RasterTarget::Alpha(&mut buffer),
+                        width,
+                        height,
+                        [source_points[a], source_points[b], source_points[c]],
+                        [
+                            (source_drawable.uvs[a * 2], source_drawable.uvs[a * 2 + 1]),
+                            (source_drawable.uvs[b * 2], source_drawable.uvs[b * 2 + 1]),
+                            (source_drawable.uvs[c * 2], source_drawable.uvs[c * 2 + 1]),
+                        ],
+                        source_texture,
+                        source_opacity,
+                        None,
+                    );
+                }
+            }
+            mask_buffers.insert(drawable.masks.clone(), buffer);
+        }
+        let mask: Option<&[f32]> = if options.apply_masks && drawable.has_real_mask() {
+            mask_buffers.get(&drawable.masks).map(Vec::as_slice)
+        } else {
+            None
+        };
+        let points = points_of(evaluated.index);
         for triangle in drawable.indices.chunks_exact(3) {
             let (a, b, c) = (
                 triangle[0] as usize,
@@ -224,7 +320,9 @@ pub fn render(
                 triangle[2] as usize,
             );
             rasterize(
-                &mut canvas,
+                &mut RasterTarget::Canvas(&mut canvas),
+                width,
+                height,
                 [points[a], points[b], points[c]],
                 [
                     (drawable.uvs[a * 2], drawable.uvs[a * 2 + 1]),
@@ -233,18 +331,31 @@ pub fn render(
                 ],
                 texture,
                 opacity,
+                mask,
             );
         }
     }
     Ok(canvas)
 }
 
+/// Where a rasterized triangle lands: the canvas (normal
+/// alpha blending) or a mask alpha buffer (alpha-over
+/// accumulation of coverage alone).
+enum RasterTarget<'a> {
+    Canvas(&'a mut Canvas),
+    Alpha(&'a mut [f32]),
+}
+
+#[allow(clippy::too_many_arguments)]
 fn rasterize(
-    canvas: &mut Canvas,
+    target: &mut RasterTarget,
+    width: usize,
+    height: usize,
     points: [(f32, f32); 3],
     uvs: [(f32, f32); 3],
     texture: &Texture,
     opacity: f32,
+    mask: Option<&[f32]>,
 ) {
     let area = (points[1].0 - points[0].0) * (points[2].1 - points[0].1)
         - (points[2].0 - points[0].0) * (points[1].1 - points[0].1);
@@ -268,9 +379,9 @@ fn rasterize(
         .map(|point| point.1)
         .fold(f32::NEG_INFINITY, f32::max);
     let x_begin = (min_x.floor() as i32).max(0);
-    let x_end = (max_x.ceil() as i32).min(canvas.width as i32);
+    let x_end = (max_x.ceil() as i32).min(width as i32);
     let y_begin = (min_y.floor() as i32).max(0);
-    let y_end = (max_y.ceil() as i32).min(canvas.height as i32);
+    let y_end = (max_y.ceil() as i32).min(height as i32);
     for y in y_begin..y_end {
         for x in x_begin..x_end {
             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -288,14 +399,26 @@ fn rasterize(
             let v = w0 * uvs[0].1 + w1 * uvs[1].1 + w2 * uvs[2].1;
             let mut texel = texture.sample(u, v);
             texel[3] *= opacity;
+            if let Some(mask) = mask {
+                texel[3] *= mask[y as usize * width + x as usize];
+            }
             if texel[3] <= 0.0 {
                 continue;
             }
-            // Premultiply colour by alpha for the over blend.
-            for channel in 0..3 {
-                texel[channel] *= texel[3];
+            match target {
+                RasterTarget::Canvas(canvas) => {
+                    // Premultiply colour by alpha for the
+                    // over blend.
+                    for channel in 0..3 {
+                        texel[channel] *= texel[3];
+                    }
+                    canvas.blend_pixel(x as usize, y as usize, texel);
+                }
+                RasterTarget::Alpha(buffer) => {
+                    let at = y as usize * width + x as usize;
+                    buffer[at] = 1.0 - (1.0 - buffer[at]) * (1.0 - texel[3]);
+                }
             }
-            canvas.blend_pixel(x as usize, y as usize, texel);
         }
     }
 }

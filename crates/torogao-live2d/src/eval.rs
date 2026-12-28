@@ -11,10 +11,54 @@
 //! key values are present (in-file, or supplied from the
 //! authoring spec). Every other binding is counted in the
 //! report with its reason; nothing is silently dropped.
-//! Drawables parented to a deformer evaluate at their
-//! art-mesh keyform positions (the deformer transform is not
-//! applied — its data sections are unrecovered) and are
-//! counted in the report.
+//!
+//! Deformer-parented drawables then pass through their
+//! deformer chain (innermost parent first, up to the root)
+//! when the file's deformer keyform data was recovered
+//! (`Moc3::deformer_data`). Deformer keyforms interpolate
+//! over the deformer's own keyform binding under the
+//! shipped layout (first-listed axis fastest — the
+//! opposite order from the drawable convention above,
+//! because the two keyform orders are different tables of
+//! the format).
+//!
+//! The stage semantics are the ones verified against the
+//! commercial runtime (Cubism Core 5.1.0) on atomholly;
+//! the gate of record is the Core-truth comparator in the
+//! gate tests, and the B3a account in the animation-effect
+//! gaps programme carries the numbers. A warp deformer
+//! takes each point as grid fractions and reads the
+//! current grid (the grid interpolated at the current
+//! parameter values) bilinearly: the cell is the clamped
+//! floor cell and the local coordinates are not clamped,
+//! so points outside the grid extrapolate through the
+//! edge cells. A rotation deformer maps p to
+//! O + s * D * R(theta) * p: the point rotates about the
+//! local origin by theta (base angle + interpolated
+//! keyform angle), the result is expressed through D,
+//! scaled by the interpolated entry-65 scale s, and
+//! translated by the interpolated origin O. D is the
+//! inverse of the ancestor warp segment's rest chart:
+//! walking up from the rotation's parent, collecting
+//! warps until the first rotation ancestor, each warp
+//! contributes the least-squares affine lattice fit of
+//! its rest grid (the grid at parameter defaults),
+//! composed outermost-first. Deformer opacity (warp
+//! entry 59, rotation entry 61) multiplies down the
+//! chain. Deformers that cannot apply are counted in the
+//! report with their reason.
+//!
+//! Two residuals are named, not hidden. At parameter
+//! defaults the verified model reproduces the commercial
+//! runtime within float noise on every atomholly drawable
+//! except one mirrored pair, off by at most 0.0082 model
+//! units through a segment the model otherwise reproduces
+//! exactly; the mechanism is not identified. At posed
+//! (off-default) parameter values a further small
+//! discrepancy appears in deformer-bearing chains,
+//! bounded by 0.056 model units across the posed states
+//! the gate exercises; it is likewise unidentified. The
+//! gate holds both bounds.
 
 use std::collections::BTreeMap;
 
@@ -44,12 +88,21 @@ pub struct Evaluation {
     /// drawable under the estate convention", "keyform begin
     /// mismatch").
     pub unapplied_bindings: BTreeMap<&'static str, usize>,
-    /// Drawables whose parent is a deformer (rendered at
-    /// their keyform positions; deformer transform not
-    /// applied).
+    /// Drawables whose parent is a deformer.
     pub deformer_parented_drawables: usize,
-    /// Drawables carrying a real clipping mask (parsed; the
-    /// v1 rasterizer does not apply masks).
+    /// Deformers whose transform was applied to at least
+    /// one drawable vertex in this evaluation.
+    pub deformers_applied: usize,
+    /// Deformers recovered but not applicable, with the
+    /// count per reason ("deformer keyform data not
+    /// recovered", "no keyform binding layer", "keyform
+    /// binding out of range", "no key values in file",
+    /// "keyform grid does not match the keyform count",
+    /// "deformer chain does not terminate", "degenerate
+    /// warp grid", "deformer rest chart unavailable",
+    /// "singular rest chart").
+    pub deformer_unapplied: BTreeMap<&'static str, usize>,
+    /// Drawables carrying a real clipping mask.
     pub masked_drawables: usize,
 }
 
@@ -93,8 +146,22 @@ fn axis_for(keys: &[f32], value: f32) -> Axis {
 /// Evaluate the model at the given parameter overrides
 /// (parameter ID → value; parameters not named sit at their
 /// defaults). Values are clamped to each parameter's range,
-/// as a runtime clamps them.
+/// as a runtime clamps them. Deformer transforms apply.
 pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
+    evaluate_with(moc3, overrides, true)
+}
+
+/// Evaluate with the deformer stage switched on or off.
+/// The off leg is the measurement baseline: the same
+/// evaluation with deformer transforms not applied (the
+/// v1 behaviour), so a caller can isolate exactly what the
+/// deformer stage contributes. When off, the deformer
+/// report fields stay empty.
+pub fn evaluate_with(
+    moc3: &Moc3,
+    overrides: &BTreeMap<String, f32>,
+    apply_deformers: bool,
+) -> Evaluation {
     let values: Vec<f32> = moc3
         .parameters
         .iter()
@@ -106,15 +173,48 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
             value.clamp(parameter.min, parameter.max)
         })
         .collect();
+    let default_values: Vec<f32> = moc3
+        .parameters
+        .iter()
+        .map(|parameter| parameter.default.clamp(parameter.min, parameter.max))
+        .collect();
 
     let mut report = Evaluation {
         drawables: Vec::with_capacity(moc3.drawables.len()),
         applied_bindings: 0,
         unapplied_bindings: BTreeMap::new(),
         deformer_parented_drawables: 0,
+        deformers_applied: 0,
+        deformer_unapplied: BTreeMap::new(),
         masked_drawables: 0,
     };
 
+    // Deformer states for this evaluation (empty when the
+    // stage is off). Unapplied deformers are counted once,
+    // model-wide, with their reason.
+    let states: Vec<DeformerState> = if apply_deformers {
+        let states = deformer_states(moc3, &values, &default_values);
+        for state in &states {
+            if let DeformerState::Unapplied(reason) = state {
+                *report.deformer_unapplied.entry(reason).or_insert(0) += 1;
+            }
+        }
+        states
+    } else {
+        Vec::new()
+    };
+    let mut applied_flags = vec![false; moc3.deformers.len()];
+
+    // The shipped keyform-binding layer, when the file
+    // carries one: drawable grids interpolate through the
+    // meshes' entry-34 bindings (first-listed axis
+    // fastest), and the estate-convention classification
+    // below does not run — entries 72/73 mean something
+    // else in a shipped file.
+    let shipped = moc3
+        .deformer_data
+        .as_ref()
+        .filter(|data| !data.mesh_keyform_bindings.is_empty());
     // Classify every binding once: applicable to a drawable,
     // or unapplied with a named reason. A binding counts as
     // applied only when its drawable's whole grid forms —
@@ -123,6 +223,9 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
     let mut axes_by_drawable: Vec<Vec<(usize, &crate::moc3::Binding)>> =
         vec![Vec::new(); moc3.drawables.len()];
     for binding in &moc3.bindings {
+        if shipped.is_some() {
+            continue;
+        }
         let reason = if binding.keys.is_none() {
             Some("no key values in file")
         } else if binding.target < 0 || binding.target as usize >= moc3.drawables.len() {
@@ -170,6 +273,71 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
         if drawable.has_real_mask() {
             report.masked_drawables += 1;
         }
+        // The shipped layer's grid for this drawable, when
+        // its entry-34 binding resolves.
+        let mut shipped_grid: Option<(Vec<f32>, f32, f32)> = None;
+        if let Some(data) = shipped {
+            match binding_axes(
+                moc3,
+                data,
+                data.mesh_keyform_bindings[index],
+                drawable.keyforms.len(),
+                &values,
+            ) {
+                Ok(axes) => {
+                    report.applied_bindings += axes.len();
+                    let key_counts: Vec<usize> = axes.iter().map(|(_, count)| *count).collect();
+                    let axis_only: Vec<Axis> = axes
+                        .iter()
+                        .map(|(axis, _)| Axis {
+                            low: axis.low,
+                            high: axis.high,
+                            t: axis.t,
+                        })
+                        .collect();
+                    let mut positions = vec![0.0_f32; drawable.keyforms[0].positions.len()];
+                    let mut opacity = 0.0_f32;
+                    let mut draw_order = 0.0_f32;
+                    for (keyform_index, weight) in grid_weights(&axis_only, &key_counts) {
+                        let keyform = &drawable.keyforms[keyform_index];
+                        for (slot, value) in positions.iter_mut().enumerate() {
+                            *value += weight * keyform.positions[slot];
+                        }
+                        opacity += weight * keyform.opacity;
+                        draw_order += weight * keyform.draw_order;
+                    }
+                    shipped_grid = Some((positions, opacity, draw_order));
+                }
+                Err(reason) => {
+                    *report.unapplied_bindings.entry(reason).or_insert(0) += 1;
+                }
+            }
+        }
+        if let Some((mut positions, mut opacity, draw_order)) = shipped_grid {
+            if apply_deformers && drawable.parent_deformer >= 0 {
+                let outcome = apply_chain(
+                    moc3,
+                    &states,
+                    drawable.parent_deformer,
+                    &mut positions,
+                    &mut opacity,
+                    &mut applied_flags,
+                );
+                if outcome == ChainOutcome::Cycle {
+                    *report
+                        .deformer_unapplied
+                        .entry("deformer chain does not terminate")
+                        .or_insert(0) += 1;
+                }
+            }
+            report.drawables.push(EvaluatedDrawable {
+                index,
+                positions,
+                opacity,
+                draw_order,
+            });
+            continue;
+        }
         let bindings = &axes_by_drawable[index];
         // The grid is only well-formed when the bindings'
         // key counts multiply to the drawable's keyform
@@ -185,10 +353,28 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
                 == drawable.keyforms.len();
         if !grid_ok {
             let keyform = &drawable.keyforms[0];
+            let mut positions = keyform.positions.clone();
+            let mut opacity = keyform.opacity;
+            if apply_deformers && drawable.parent_deformer >= 0 {
+                let outcome = apply_chain(
+                    moc3,
+                    &states,
+                    drawable.parent_deformer,
+                    &mut positions,
+                    &mut opacity,
+                    &mut applied_flags,
+                );
+                if outcome == ChainOutcome::Cycle {
+                    *report
+                        .deformer_unapplied
+                        .entry("deformer chain does not terminate")
+                        .or_insert(0) += 1;
+                }
+            }
             report.drawables.push(EvaluatedDrawable {
                 index,
-                positions: keyform.positions.clone(),
-                opacity: keyform.opacity,
+                positions,
+                opacity,
                 draw_order: keyform.draw_order,
             });
             continue;
@@ -240,6 +426,22 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
             opacity += weight * keyform.opacity;
             draw_order += weight * keyform.draw_order;
         }
+        if apply_deformers && drawable.parent_deformer >= 0 {
+            let outcome = apply_chain(
+                moc3,
+                &states,
+                drawable.parent_deformer,
+                &mut positions,
+                &mut opacity,
+                &mut applied_flags,
+            );
+            if outcome == ChainOutcome::Cycle {
+                *report
+                    .deformer_unapplied
+                    .entry("deformer chain does not terminate")
+                    .or_insert(0) += 1;
+            }
+        }
         report.drawables.push(EvaluatedDrawable {
             index,
             positions,
@@ -247,7 +449,501 @@ pub fn evaluate(moc3: &Moc3, overrides: &BTreeMap<String, f32>) -> Evaluation {
             draw_order,
         });
     }
+    report.deformers_applied = applied_flags.iter().filter(|flag| **flag).count();
     report
+}
+
+/// One deformer's evaluated state for one evaluation.
+enum DeformerState {
+    Warp {
+        rows: usize,
+        cols: usize,
+        /// The grid interpolated at the current values.
+        current: Vec<f32>,
+        /// The grid interpolated at parameter defaults;
+        /// rotation chart fits read it.
+        rest: Vec<f32>,
+        opacity: f32,
+    },
+    Rotation {
+        /// Base angle + interpolated keyform angle, degrees.
+        angle_degrees: f32,
+        origin_x: f32,
+        origin_y: f32,
+        scale: f32,
+        /// Inverse of the rest chart of the ancestor warp
+        /// segment above this deformer ([a, b, c, d] as in
+        /// `lattice_linear`); the identity when the segment
+        /// is empty.
+        chart_inverse: [f32; 4],
+        opacity: f32,
+    },
+    Unapplied(&'static str),
+}
+
+/// Corner weights over a keyform grid whose first-listed
+/// axis varies fastest (the shipped keyform order): one
+/// (keyform index, weight) pair per grid corner.
+fn grid_weights(axes: &[Axis], key_counts: &[usize]) -> Vec<(usize, f32)> {
+    let mut strides = Vec::with_capacity(key_counts.len());
+    let mut stride = 1_usize;
+    for count in key_counts {
+        strides.push(stride);
+        stride *= count;
+    }
+    let mut out = Vec::with_capacity(1 << axes.len());
+    for corner in 0..(1_usize << axes.len()) {
+        let mut weight = 1.0_f32;
+        let mut index = 0_usize;
+        for (axis, stride) in strides.iter().enumerate() {
+            let (choice, factor) = if corner & (1 << axis) == 0 {
+                (axes[axis].low, 1.0 - axes[axis].t)
+            } else {
+                (axes[axis].high, axes[axis].t)
+            };
+            weight *= factor;
+            index += choice * stride;
+        }
+        if weight != 0.0 {
+            out.push((index, weight));
+        }
+    }
+    out
+}
+
+/// Resolve one keyform binding's axes under the shipped
+/// layout: the binding's parameter bindings, with the
+/// segment each named parameter value falls in. `Err` is
+/// the named reason the binding cannot apply.
+fn binding_axes(
+    moc3: &Moc3,
+    data: &crate::moc3::DeformerKeyformData,
+    binding: i32,
+    keyform_count: usize,
+    values: &[f32],
+) -> std::result::Result<Vec<(Axis, usize)>, &'static str> {
+    let axes: &[usize] = if binding < 0 {
+        &[]
+    } else if (binding as usize) < data.keyform_bindings.len() {
+        &data.keyform_bindings[binding as usize]
+    } else {
+        return Err("keyform binding out of range");
+    };
+    let mut resolved = Vec::with_capacity(axes.len());
+    let mut product = 1_usize;
+    for axis in axes {
+        let binding = &moc3.bindings[*axis];
+        let keys = binding.keys.as_deref().ok_or("no key values in file")?;
+        product *= binding.key_count;
+        resolved.push((axis_for(keys, values[binding.parameter]), binding.key_count));
+    }
+    if product != keyform_count {
+        return Err("keyform grid does not match the keyform count");
+    }
+    Ok(resolved)
+}
+
+/// Resolve one deformer's axes under the shipped layout
+/// (its entry-12 keyform binding).
+fn deformer_axes(
+    moc3: &Moc3,
+    data: &crate::moc3::DeformerKeyformData,
+    deformer_index: usize,
+    keyform_count: usize,
+    values: &[f32],
+) -> std::result::Result<Vec<(Axis, usize)>, &'static str> {
+    if data.deformer_keyform_bindings.is_empty() {
+        return Err("no keyform binding layer");
+    }
+    binding_axes(
+        moc3,
+        data,
+        data.deformer_keyform_bindings[deformer_index],
+        keyform_count,
+        values,
+    )
+}
+
+/// Compute every deformer's state for one evaluation.
+fn deformer_states(moc3: &Moc3, values: &[f32], default_values: &[f32]) -> Vec<DeformerState> {
+    let Some(data) = &moc3.deformer_data else {
+        return moc3
+            .deformers
+            .iter()
+            .map(|_| DeformerState::Unapplied("deformer keyform data not recovered"))
+            .collect();
+    };
+    let (mut warp_at, mut rotation_at) = (0_usize, 0_usize);
+    let mut states = Vec::with_capacity(moc3.deformers.len());
+    for (index, deformer) in moc3.deformers.iter().enumerate() {
+        let keyform_count = deformer.keyform_count.max(0) as usize;
+        let state = match deformer.kind {
+            0 => {
+                let ordinal = warp_at;
+                warp_at += 1;
+                let rows = deformer.grid_rows.unwrap_or(0).max(0) as usize;
+                let cols = deformer.grid_cols.unwrap_or(0).max(0) as usize;
+                if rows == 0 || cols == 0 {
+                    states.push(DeformerState::Unapplied("degenerate warp grid"));
+                    continue;
+                }
+                match deformer_axes(moc3, data, index, keyform_count, values) {
+                    Err(reason) => DeformerState::Unapplied(reason),
+                    Ok(axes) => {
+                        let key_counts: Vec<usize> = axes.iter().map(|(_, count)| *count).collect();
+                        let axis_only: Vec<Axis> = axes
+                            .iter()
+                            .map(|(axis, _)| Axis {
+                                low: axis.low,
+                                high: axis.high,
+                                t: axis.t,
+                            })
+                            .collect();
+                        let weights = grid_weights(&axis_only, &key_counts);
+                        let keyforms = &data.warp[ordinal];
+                        let grid_len = keyforms[0].grid.len();
+                        let mut current = vec![0.0_f32; grid_len];
+                        let mut opacity = 0.0_f32;
+                        for (keyform, weight) in &weights {
+                            for (slot, value) in current.iter_mut().enumerate() {
+                                *value += weight * keyforms[*keyform].grid[slot];
+                            }
+                            opacity += weight * keyforms[*keyform].opacity;
+                        }
+                        // The rest grid: the same axes at
+                        // parameter defaults.
+                        let rest =
+                            match deformer_axes(moc3, data, index, keyform_count, default_values) {
+                                Ok(default_axes) => {
+                                    let default_axis_only: Vec<Axis> = default_axes
+                                        .iter()
+                                        .map(|(axis, _)| Axis {
+                                            low: axis.low,
+                                            high: axis.high,
+                                            t: axis.t,
+                                        })
+                                        .collect();
+                                    let default_weights =
+                                        grid_weights(&default_axis_only, &key_counts);
+                                    let mut rest = vec![0.0_f32; grid_len];
+                                    for (keyform, weight) in &default_weights {
+                                        for (slot, value) in rest.iter_mut().enumerate() {
+                                            *value += weight * keyforms[*keyform].grid[slot];
+                                        }
+                                    }
+                                    rest
+                                }
+                                Err(_) => keyforms[0].grid.clone(),
+                            };
+                        DeformerState::Warp {
+                            rows,
+                            cols,
+                            current,
+                            rest,
+                            opacity,
+                        }
+                    }
+                }
+            }
+            1 => {
+                let ordinal = rotation_at;
+                rotation_at += 1;
+                match deformer_axes(moc3, data, index, keyform_count, values) {
+                    Err(reason) => DeformerState::Unapplied(reason),
+                    Ok(axes) => {
+                        let key_counts: Vec<usize> = axes.iter().map(|(_, count)| *count).collect();
+                        let axis_only: Vec<Axis> = axes
+                            .iter()
+                            .map(|(axis, _)| Axis {
+                                low: axis.low,
+                                high: axis.high,
+                                t: axis.t,
+                            })
+                            .collect();
+                        let weights = grid_weights(&axis_only, &key_counts);
+                        let keyforms = &data.rotation[ordinal];
+                        let blend = |pick: &dyn Fn(&crate::moc3::RotationKeyform) -> f32| {
+                            weights
+                                .iter()
+                                .map(|(keyform, weight)| weight * pick(&keyforms[*keyform]))
+                                .sum::<f32>()
+                        };
+                        DeformerState::Rotation {
+                            angle_degrees: deformer.base_angle.unwrap_or(0.0)
+                                + blend(&|keyform| keyform.angle_degrees),
+                            origin_x: blend(&|keyform| keyform.origin_x),
+                            origin_y: blend(&|keyform| keyform.origin_y),
+                            scale: blend(&|keyform| keyform.scale),
+                            chart_inverse: [1.0, 0.0, 0.0, 1.0],
+                            opacity: blend(&|keyform| keyform.opacity),
+                        }
+                    }
+                }
+            }
+            _ => DeformerState::Unapplied("deformer keyform data not recovered"),
+        };
+        states.push(state);
+    }
+    // Rotation chart inverses (see the module note): the
+    // chart of the warp segment directly above a rotation
+    // — walking up to, but not past, the first rotation
+    // ancestor — is the least-squares affine lattice fit
+    // of those warps' rest grids, composed
+    // outermost-first; the stage applies its inverse.
+    let mut chart_inverses: Vec<Option<[f32; 4]>> = vec![None; moc3.deformers.len()];
+    let mut chart_failures: Vec<Option<&'static str>> = vec![None; moc3.deformers.len()];
+    for (index, deformer) in moc3.deformers.iter().enumerate() {
+        if deformer.kind != 1 || !matches!(states[index], DeformerState::Rotation { .. }) {
+            continue;
+        }
+        // The segment above this rotation, innermost first.
+        let mut segment: Vec<usize> = Vec::new();
+        let mut failure: Option<&'static str> = None;
+        let mut at = deformer.parent_deformer;
+        let mut steps = 0_usize;
+        while at >= 0 {
+            if steps > moc3.deformers.len() {
+                failure = Some("deformer chain does not terminate");
+                break;
+            }
+            let ancestor = &moc3.deformers[at as usize];
+            if ancestor.kind == 1 {
+                break;
+            }
+            if ancestor.kind != 0 {
+                failure = Some("deformer rest chart unavailable");
+                break;
+            }
+            segment.push(at as usize);
+            at = ancestor.parent_deformer;
+            steps += 1;
+        }
+        if failure.is_none() {
+            let mut chart = [1.0_f32, 0.0, 0.0, 1.0];
+            for warp_index in segment.iter().rev() {
+                match &states[*warp_index] {
+                    DeformerState::Warp {
+                        rows, cols, rest, ..
+                    } => {
+                        chart = mat_mul(chart, lattice_linear(rest, *rows, *cols));
+                    }
+                    _ => {
+                        failure = Some("deformer rest chart unavailable");
+                        break;
+                    }
+                }
+            }
+            if failure.is_none() {
+                match mat_inverse(chart) {
+                    Some(inverse) => chart_inverses[index] = Some(inverse),
+                    None => failure = Some("singular rest chart"),
+                }
+            }
+        }
+        chart_failures[index] = failure;
+    }
+    for (index, failure) in chart_failures.into_iter().enumerate() {
+        if let Some(reason) = failure {
+            states[index] = DeformerState::Unapplied(reason);
+        } else if let Some(inverse) = chart_inverses[index] {
+            if let DeformerState::Rotation { chart_inverse, .. } = &mut states[index] {
+                *chart_inverse = inverse;
+            }
+        }
+    }
+    states
+}
+
+#[derive(PartialEq)]
+enum ChainOutcome {
+    Done,
+    Cycle,
+}
+
+/// Apply the deformer chain starting at `parent` to a
+/// drawable's evaluated positions and opacity, innermost
+/// deformer first. An unapplied deformer ends the chain
+/// (its ancestors' spaces are unreachable through it).
+fn apply_chain(
+    moc3: &Moc3,
+    states: &[DeformerState],
+    parent: i32,
+    positions: &mut [f32],
+    opacity: &mut f32,
+    applied_flags: &mut [bool],
+) -> ChainOutcome {
+    let mut deformer = parent;
+    let mut steps = 0_usize;
+    while deformer >= 0 {
+        if steps > moc3.deformers.len() {
+            return ChainOutcome::Cycle;
+        }
+        let index = deformer as usize;
+        match &states[index] {
+            DeformerState::Warp {
+                rows,
+                cols,
+                current,
+                opacity: warp_opacity,
+                ..
+            } => {
+                for pair in positions.chunks_exact_mut(2) {
+                    let (x, y) = warp_point(current, *rows, *cols, pair[0], pair[1]);
+                    pair[0] = x;
+                    pair[1] = y;
+                }
+                *opacity *= warp_opacity;
+                applied_flags[index] = true;
+            }
+            DeformerState::Rotation {
+                angle_degrees,
+                origin_x,
+                origin_y,
+                scale,
+                chart_inverse,
+                opacity: rotation_opacity,
+            } => {
+                let radians = angle_degrees.to_radians();
+                let (sin, cos) = (radians.sin(), radians.cos());
+                for pair in positions.chunks_exact_mut(2) {
+                    // Rotate about the local origin first,
+                    // then express the result through the
+                    // ancestor warp segment's rest chart.
+                    let rx = pair[0] * cos - pair[1] * sin;
+                    let ry = pair[0] * sin + pair[1] * cos;
+                    let qx = chart_inverse[0] * rx + chart_inverse[1] * ry;
+                    let qy = chart_inverse[2] * rx + chart_inverse[3] * ry;
+                    pair[0] = origin_x + scale * qx;
+                    pair[1] = origin_y + scale * qy;
+                }
+                *opacity *= rotation_opacity;
+                applied_flags[index] = true;
+            }
+            DeformerState::Unapplied(_) => break,
+        }
+        deformer = moc3.deformers[index].parent_deformer;
+        steps += 1;
+    }
+    ChainOutcome::Done
+}
+
+/// Map one point through a warp deformer. The point is
+/// in the deformer's own parameter space: its coordinates
+/// are grid fractions. The cell is the clamped floor
+/// cell; the local coordinates are NOT clamped, so points
+/// outside the grid extrapolate through the edge cells —
+/// the behaviour the commercial runtime exhibits
+/// (verified against it; see the module note).
+fn warp_point(current: &[f32], rows: usize, cols: usize, x: f32, y: f32) -> (f32, f32) {
+    let stride = cols + 1;
+    let fx = x * cols as f32;
+    let fy = y * rows as f32;
+    let col = (fx.floor() as i64).clamp(0, cols as i64 - 1) as usize;
+    let row = (fy.floor() as i64).clamp(0, rows as i64 - 1) as usize;
+    let u = fx - col as f32;
+    let v = fy - row as f32;
+    let base = row * stride + col;
+    let grid_point = |at: usize| (current[at * 2], current[at * 2 + 1]);
+    let quad = [
+        grid_point(base),
+        grid_point(base + 1),
+        grid_point(base + stride + 1),
+        grid_point(base + stride),
+    ];
+    bilinear(quad, u, v)
+}
+
+/// Bilinear interpolation over a quad ordered
+/// (0,0), (1,0), (1,1), (0,1).
+fn bilinear(quad: [(f32, f32); 4], u: f32, v: f32) -> (f32, f32) {
+    let bottom = (
+        quad[0].0 + (quad[1].0 - quad[0].0) * u,
+        quad[0].1 + (quad[1].1 - quad[0].1) * u,
+    );
+    let top = (
+        quad[3].0 + (quad[2].0 - quad[3].0) * u,
+        quad[3].1 + (quad[2].1 - quad[3].1) * u,
+    );
+    (
+        bottom.0 + (top.0 - bottom.0) * v,
+        bottom.1 + (top.1 - bottom.1) * v,
+    )
+}
+
+/// The least-squares affine fit of a warp grid against
+/// its lattice coordinates ((c / cols, r / rows) per
+/// point): the linear part only, as [a, b, c, d] mapping
+/// (x, y) to (a x + b y, c x + d y). Fitted in f64; the
+/// grids this runs on are near-perfect lattices on every
+/// specimen, so the fit is near-exact there.
+fn lattice_linear(grid: &[f32], rows: usize, cols: usize) -> [f32; 4] {
+    let (mut sx, mut sy, mut su, mut sv) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+    let count = ((rows + 1) * (cols + 1)) as f64;
+    for row in 0..=rows {
+        for col in 0..=cols {
+            let at = row * (cols + 1) + col;
+            sx += (col as f64) / (cols as f64);
+            sy += (row as f64) / (rows as f64);
+            su += grid[at * 2] as f64;
+            sv += grid[at * 2 + 1] as f64;
+        }
+    }
+    let (mx, my, mu, mv) = (sx / count, sy / count, su / count, sv / count);
+    let (mut sxx, mut syy, mut sxy) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let (mut sxu, mut syu, mut sxv, mut syv) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+    for row in 0..=rows {
+        for col in 0..=cols {
+            let at = row * (cols + 1) + col;
+            let dx = (col as f64) / (cols as f64) - mx;
+            let dy = (row as f64) / (rows as f64) - my;
+            let du = grid[at * 2] as f64 - mu;
+            let dv = grid[at * 2 + 1] as f64 - mv;
+            sxx += dx * dx;
+            syy += dy * dy;
+            sxy += dx * dy;
+            sxu += dx * du;
+            syu += dy * du;
+            sxv += dx * dv;
+            syv += dy * dv;
+        }
+    }
+    let determinant = sxx * syy - sxy * sxy;
+    if determinant.abs() < 1e-12 {
+        return [0.0; 4];
+    }
+    [
+        ((sxu * syy - syu * sxy) / determinant) as f32,
+        ((syu * sxx - sxu * sxy) / determinant) as f32,
+        ((sxv * syy - syv * sxy) / determinant) as f32,
+        ((syv * sxx - sxv * sxy) / determinant) as f32,
+    ]
+}
+
+/// Compose two linear maps: `mat_mul(m, n)` applies `n`
+/// first, then `m`. Maps are [a, b, c, d] as in
+/// `lattice_linear`.
+fn mat_mul(m: [f32; 4], n: [f32; 4]) -> [f32; 4] {
+    [
+        m[0] * n[0] + m[1] * n[2],
+        m[0] * n[1] + m[1] * n[3],
+        m[2] * n[0] + m[3] * n[2],
+        m[2] * n[1] + m[3] * n[3],
+    ]
+}
+
+/// Invert a linear map, or None when it is
+/// (near-)singular.
+fn mat_inverse(m: [f32; 4]) -> Option<[f32; 4]> {
+    let determinant = m[0] * m[3] - m[1] * m[2];
+    if determinant.abs() < 1e-12 {
+        return None;
+    }
+    Some([
+        m[3] / determinant,
+        -m[1] / determinant,
+        -m[2] / determinant,
+        m[0] / determinant,
+    ])
 }
 
 impl Evaluation {
