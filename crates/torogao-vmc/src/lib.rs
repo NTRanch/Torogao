@@ -22,5 +22,7 @@ pub mod modes;
 pub mod net;
 pub mod opensee;
 pub mod osc;
+pub mod persona;
 pub mod tracker;
 pub mod vmc;
+pub mod voice_turn;
