@@ -1,0 +1,19 @@
+[package]
+name = "torogao-mocap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Manifested, gated engine route for video-reference motion capture: frozen landmark stage -> deterministic cleanup -> analytic retarget onto canonical162 -> torogao-motion-clip/2 draft + loss report. Rust port of the former tools/mocap Python pipeline (estate stages only; the MediaPipe estimator stage is a named residue, see tools/mocap/README.md). Video is reference-only: it is never a runtime input to this crate."
+
+[dependencies]
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_mocap"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-mocap"
+path = "src/bin/torogao-mocap.rs"

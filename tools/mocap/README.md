@@ -1,4 +1,4 @@
-# tools/mocap — estate motion-capture pipeline
+# tools/mocap — estate motion-capture pipeline (Rust route)
 
 Markerless mocap from a video file: pose estimation → joint
 trajectories → deterministic cleanup → retarget onto the canonical
@@ -10,52 +10,66 @@ Per D-1397 and the 2026-11-27 hybrid ruling, capture is a
 Raw capture never ships; drafts are hand/code-finished, then
 frozen. Live camera capture is out of scope (named follow-on).
 
-## Run
+## The manifested route (KC8, 2026-12-27)
+
+The estate stages of this pipeline are Rust now: the workspace
+crate **`crates/torogao-mocap`** (binary `torogao-mocap`) carries
+pose math, the deterministic cleanup stage, the analytic retarget
+solver, the emit stage (hips depth track, finger flexion, face
+parameter channels), the Laplace reference-check signal functions,
+the rig builder, and the freeze driver. Conversion was gated by a
+differential against the Python originals on identical synthetic
+inputs (tolerance 1e-9; lane record:
+hatch `~/workspace/art-format-gaps-20261227/KEEPER-CURE-PYTHON.md`).
 
 ```
-python -m mocap.cli run    --video V --name N --out DIR [--config C]
-python -m mocap.cli freeze --clip N.clip.json --check-bin BIN
+torogao-mocap from-stage --stage S.json --name N --out DIR [--config C]
+torogao-mocap freeze     --clip CLIP.json --check-bin BIN
+torogao-mocap laplace    --stage S.json --name N --expect-period S [--expect-lag-ms M]
+torogao-mocap build-rig  --glb G.glb --out rig.json
 ```
 
-`run` writes `N.clip.json` (draft), `N.loss.json` (cleanup counts,
-held gaps, named losses) and `N.stage.npz` (+ `.meta.json`, the
-raw estimator stage for re-emission without re-estimation).
+`from-stage` consumes a **frozen stage document** — the estimator's
+output frozen as data (JSON: `meta`, `world` (N,33,3, null =
+missing), `visibility`, `image` (N,33,2), optional `hands` /
+`face`) — and writes `N.clip.json` (draft) + `N.loss.json`.
+Video is reference-only: no subcommand takes a video as an engine
+input, and motion enters the engine only as this deterministic
+rig/curve data.
+
 `freeze` validates the draft with `motion-clip-check`, freezes it,
 and revalidates the frozen document. Exit codes: 0 = frozen and
 revalidated; 3 = draft valid but the frozen document failed
 revalidation via TG-CLIP-FREEZE-MISMATCH (a bench regression —
 see `FINDING-torogao-format-f64.md`); anything else = invalid.
 
-> **Rule-13 correction, 2026-12-11 (G-7):** the earlier text here
-> stated exit 3 was "currently the state for every draft carrying
-> real-valued curves". That was the pre-cure state: the
-> torogao-format f64 defect was cured on main 2026-11-30
-> (`float_roundtrip`), and G-7 re-proved freeze on current main —
-> the ayaka3s mocap draft, all 13 locomotion corpus drafts, and
-> all motion-matching drive outputs freeze and revalidate
-> (24/24; `tools/motion-matching/eval/freeze-proof.json`).
+## Named residue — the estimator stage
 
-Models are not committed. `fetch_models.sh` downloads them;
+`mocap/estimate.py` remains Python, **named for an Owner ruling**
+(KC8 record): it wraps MediaPipe PoseLandmarker (plus the Face /
+Hand landmarker auxiliaries) and OpenCV — third-party Python-only
+libraries with no Rust equivalent in the estate's reach — and its
+model files are not committed (`fetch_models.sh` downloads them;
 `config/default.json` pins each by SHA-256 and the estimate stage
-refuses a mismatched file.
+refuses a mismatched file). Any model artefact goes through the
+estate model gate before first load. The estimator's contract with
+the engine is the frozen stage document above; everything after
+estimation is Rust. `validate/gt_scene.py` (Blender-host `bpy`)
+and `validate/gt_score.py` (its scorer) are likewise named for a
+ruling in the KC8 record. `requirements.txt` now serves only the
+estimator residue.
 
-## Design
+## Design (unchanged from the Python pipeline)
 
 - **Estimator**: MediaPipe PoseLandmarker Heavy (BlazePose GHUM),
   Tasks API, IMAGE mode — stateless per frame, so the estimator is
   a pure function of (frame, pinned model); temporal behaviour
   lives in the cleanup stage, where it is named and inspectable.
   FaceLandmarker blendshapes and HandLandmarker world landmarks
-  ride the same stack as auxiliary channels. Census and licence
-  verification: see the lane record
-  (~/workspace/mocap-pipeline-20261127/RECORD.md). The RTMPose
-  route (rtmlib) was the runner-up: 2D keypoints only, no direct
-  depth.
+  ride the same stack as auxiliary channels.
 - **World-frame conversion**: MediaPipe world landmarks are
   y-down; they are negated in y at ingest into the right-handed
-  y-up frame the solver assumes. (Found by the ground-truth loop:
-  without it, end-to-end joint error was 68 cm; with it, 22 cm —
-  the estimator's own noise floor.)
+  y-up frame the solver assumes.
 - **Cleanup** (deterministic, named, in order): confidence gate
   (visibility τ = 0.5) → spike reject (3.0 m/s cap) → gap fill
   (linear ≤ 15 frames; longer gaps held and reported) →
@@ -65,57 +79,36 @@ refuses a mismatched file.
 - **Retarget**: analytic construction frames from landmark
   geometry; per-joint world delta against the same construction
   applied to landmarks synthesised from the rig's own rest pose,
-  so the solver is exact by construction on true landmarks
-  (oracle floor: 1.17 cm mean joint error, 0.00° flexion error —
-  see validate/). The torso is one observed segment distributed
-  over Spine/Spine1/Spine2 at fixed slerp stops; Neck takes a
-  fixed 0.45 share of the chest→head delta. Driven: 20 joints.
-  Not driven (named loss): ToeBase, eyes, fingers from body
-  capture, hair, cloth, twist joints. Hips translation carries a
-  full depth (z) track: per-frame distance from the torso
-  segment's apparent length, torso-pitch foreshortening divided
-  out via the world track, ~1 s Savitzky–Golay smoothing
-  (z-root cure, 2026-12-05, landed by G-7 2026-12-11; battery:
-  `tests/test_hips_translation.py`). Named residual losses:
-  monocular scale depth is anchored at the median nose–ankle
-  span, depth inherits the world track's z noise through the
-  foreshortening correction, and an unmeasurable torso falls
-  back to the constant-distance plane (the loss report's
-  `depth_track` diag says which). ~~Hips translation z is held
-  at the rest plane (weak-perspective unprojection; named
-  loss)~~ — pre-cure text, struck 2026-12-11.
+  so the solver is exact by construction on true landmarks.
+  Driven: 20 joints. Not driven (named loss): ToeBase, eyes,
+  fingers from body capture, hair, cloth, twist joints. Hips
+  translation carries a full depth (z) track (see the emit stage's
+  diagnostics in the loss report for its named residual losses).
 - **Rig**: `retarget/canonical162.json`, hierarchy SHA-256
   `a570e608…` (the clip `rig` value). Rest pose is derived from
   the GLB's inverse bind matrices — regenerate with
-  `retarget/build_canonical162.py`. The GLB's node transforms
-  disagree with the bind pose by up to ~1.9 cm on arm/foot joints;
-  do not rebuild the rest pose from node transforms.
+  `torogao-mocap build-rig`. The GLB's node transforms disagree
+  with the bind pose by up to ~1.9 cm on arm/foot joints; do not
+  rebuild the rest pose from node transforms.
 
 ## Determinism
 
-Same video + same config → byte-identical draft, every run
-(verified: repeated full runs, identical SHA-256). The estimator
-runs CPU-only in IMAGE mode; two fresh landmarker instances
-produce byte-identical landmarks. No GPU is used, so there is no
-GPU nondeterminism to bound. Model files are SHA-256-pinned.
+Same stage document + same config → byte-identical draft, every
+run (the Rust stages are pure float64 functions with deterministic
+operation order; twin-run byte equality is a lane gate). The
+estimator runs CPU-only in IMAGE mode; two fresh landmarker
+instances produce byte-identical landmarks. Model files are
+SHA-256-pinned.
 
-## Validation (validate/)
+## Validation
 
-- `gt_scene.py` + `gt_score.py`: ground-truth loop. An authored
-  90-frame action on Prima's canonical rig (known curves),
-  rendered by Blender, run back through the pipeline, scored
-  three ways (estimator / oracle solver / end-to-end). The GT
-  render uses a mannequin material pass: the estate model's
-  untextured export is invisible to the pose detector
-  (0/30 detections unmodified, 30/30 recoloured).
-- `laplace_check.py`: reference check against the Laplace hybrid
-  study's measurements (cycle period, lower-band lag) on the
-  corpus clips.
-
-Headline numbers (2026-11-27): solver floor 1.17 cm; end-to-end
-22.3 cm mean joint error on the body-visible GT variant (knees
-12–14° flexion RMSE; elbows 33–37°, equal to the estimator's own
-angle error — the solver transmits angles losslessly); Ayaka
-cycle recovered 0.600 s vs the study's 0.567 s (+5.8%); Serval
-fails at detection (~25% of frames). Full account in the lane
-record.
+- The Python ground-truth loop (`validate/gt_scene.py` +
+  `gt_score.py`) and its headline numbers live in the lane record
+  of the original pipeline (2026-11-27): solver floor 1.17 cm;
+  end-to-end 22.3 cm mean joint error on the body-visible GT
+  variant. The Laplace reference check's signal functions are in
+  the crate (`laplace` subcommand over a frozen stage).
+- The hips-translation battery is a Rust test
+  (`crates/torogao-mocap/tests/hips_battery.rs`, ported from the
+  Python battery, which still runs its V5 real-estimator check
+  from git history).
