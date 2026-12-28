@@ -144,6 +144,7 @@ pub mod census;
 pub mod cert;
 pub mod conform;
 pub mod csg;
+pub mod density;
 pub mod disposition;
 pub mod error;
 pub mod export_contract;
