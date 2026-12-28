@@ -139,7 +139,7 @@ impl<'a> World<'a> {
                         player_count += 1;
                         player_idx = i;
                     }
-                    Component::SkinnedActor { model, anim } => {
+                    Component::SkinnedActor { model, anim, .. } => {
                         if !docs.anims.contains_key(anim) {
                             return Err(missing("scene", "anim document", anim));
                         }
@@ -266,6 +266,7 @@ impl<'a> World<'a> {
                     Component::SkinnedActor {
                         model,
                         anim: anim_id,
+                        ..
                     } => {
                         let adoc = &docs.anims[anim_id];
                         let clips = docs

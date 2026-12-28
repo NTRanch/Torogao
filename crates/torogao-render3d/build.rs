@@ -86,6 +86,7 @@ fn main() {
     );
     compile(&shader_dir, &out_dir, "skin.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.vert", "vertex");
+    compile(&shader_dir, &out_dir, "setoutline.vert", "vertex");
     compile(&shader_dir, &out_dir, "set.frag", "fragment");
     compile(&shader_dir, &out_dir, "setdepth.vert", "vertex");
     compile(&shader_dir, &out_dir, "depthonly.frag", "fragment");

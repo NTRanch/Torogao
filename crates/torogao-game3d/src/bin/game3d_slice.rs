@@ -560,11 +560,26 @@ fn staging_doc(id: &str, strike: &str, with_camera: bool) -> StagingDoc {
 }
 
 fn scene_doc() -> Scene {
-    scene_doc_impl(false)
+    scene_doc_impl(false, false, 0.0)
 }
 
 fn scene_doc_toon() -> Scene {
-    scene_doc_impl(true)
+    scene_doc_impl(true, false, 0.0)
+}
+
+/// The P4 outline variant: the toon fixture whose
+/// bindings also author an inverted-hull outline (width
+/// + ink colour) on the room pieces and on both actors.
+fn scene_doc_outline() -> Scene {
+    scene_doc_impl(true, true, 0.02)
+}
+
+/// The outline gate's layer-off control: the SAME
+/// bindings as the outline variant, width zeroed. The
+/// toon shading is identical on both sides, so the
+/// frame diff is the hull footprint and nothing else.
+fn scene_doc_outline_off() -> Scene {
+    scene_doc_impl(true, true, 0.0)
 }
 
 /// The P5 fixture scene: the E4 toon scene plus a
@@ -573,7 +588,7 @@ fn scene_doc_toon() -> Scene {
 /// route, not hand-made fixtures) and, when `grade`
 /// is set, the scene's grade binding.
 fn scene_doc_tex(grade: bool) -> Scene {
-    let mut doc = scene_doc_json(true);
+    let mut doc = scene_doc_json(true, false, 0.0);
     doc["toon_textures"] = toontex_doc();
     if grade {
         doc["grade"] = grade_doc();
@@ -631,18 +646,33 @@ fn grade_doc() -> Value {
     })
 }
 
-fn scene_doc_impl(toon: bool) -> Scene {
-    let doc = scene_doc_json(toon);
+fn scene_doc_impl(toon: bool, outline: bool, width: f64) -> Scene {
+    let doc = scene_doc_json(toon, outline, width);
     Scene::parse(serde_json::to_string(&doc).expect("json").as_bytes()).expect("scene parses")
 }
 
-fn scene_doc_json(toon: bool) -> Value {
+fn scene_doc_json(toon: bool, outline: bool, width: f64) -> Value {
     let mat = |albedo: [f64; 3]| {
-        if toon {
+        if outline {
+            json!({"albedo": albedo, "roughness": 0.9,
+                   "toon": {"material_id": 3, "ao": 0.92, "spec": 0.0, "metal": 0.0,
+                            "outline_width": width,
+                            "outline_color": [0.02, 0.02, 0.03]}})
+        } else if toon {
             json!({"albedo": albedo, "roughness": 0.9,
                    "toon": {"material_id": 3, "ao": 0.92, "spec": 0.0, "metal": 0.0}})
         } else {
             json!({"albedo": albedo, "roughness": 0.9})
+        }
+    };
+    let actor = |anim: &str| {
+        if outline {
+            json!({"type": "skinned_actor", "model": "hero.glb", "anim": anim,
+                   "toon": {"material_id": 3, "ao": 0.92, "spec": 0.0, "metal": 0.0,
+                            "outline_width": width,
+                            "outline_color": [0.02, 0.02, 0.03]}})
+        } else {
+            json!({"type": "skinned_actor", "model": "hero.glb", "anim": anim})
         }
     };
     let piece = |name: &str, size: [f64; 3], t: [f64; 3], albedo: [f64; 3]| {
@@ -654,12 +684,10 @@ fn scene_doc_json(toon: bool) -> Value {
         json!({"type": "collider", "shape": aabb([-0.35, 0.0, -0.35], [0.35, 1.75, 0.35]), "mode": "dynamic"}),
         json!({"type": "collider", "shape": aabb([-0.35, 0.0, -0.35], [0.35, 1.75, 0.35]), "mode": "hurtbox"}),
     ];
-    let mut hero_components =
-        vec![json!({"type": "skinned_actor", "model": "hero.glb", "anim": "hero-anim"})];
+    let mut hero_components = vec![actor("hero-anim")];
     hero_components.extend(actor_colliders.clone());
     hero_components.push(json!({"type": "player"}));
-    let mut grunt_components =
-        vec![json!({"type": "skinned_actor", "model": "hero.glb", "anim": "grunt-anim"})];
+    let mut grunt_components = vec![actor("grunt-anim")];
     grunt_components.extend(actor_colliders);
     grunt_components.push(json!({"type": "behaviour", "profile": "grunt"}));
     let doc = json!({
@@ -1696,9 +1724,184 @@ fn render_tex_gate(out_dir: &str) -> i32 {
     }
 }
 
+// ---------- outline gate (P4) ----------
+
+/// Render a 12-tick moving sequence with inverted-hull
+/// outlines authored on the room pieces and both actors
+/// (the player through the character hull pass, the
+/// bind-pose actor and the pieces through the set hull
+/// pass), twin-rendering every outlined frame, and the
+/// same world states with the same bindings at width
+/// zero (the layer off, shading identical).
+/// Outline statistics are computed from the frame bytes:
+/// the per-pixel difference mask between the outlined
+/// and off frames is the outline's own footprint, so the
+/// gate checks its coverage (line-pixel fraction), its
+/// width distribution (per-row run lengths of mask
+/// pixels), and that mask pixels darken (ink, never a
+/// brightening artefact). Fixture-class gate: box-room
+/// geometry and a box-figure actor, evidencing the
+/// passes' mechanics and determinism, not artwork.
+fn render_outline_gate(out_dir: &str) -> i32 {
+    use torogao_game3d::render::render_world;
+    use torogao_render3d::backend::RenderBackend;
+    use torogao_render3d::backend::vulkan::VulkanBackend;
+    use torogao_render3d::compare::{Image, sha256_hex, write_png};
+
+    let fx_on = build_fixture_with(scene_doc_outline());
+    let fx_off = build_fixture_with(scene_doc_outline_off());
+    let mut models = BTreeMap::new();
+    models.insert("hero.glb".to_string(), fx_on.model);
+    let mut backend = match VulkanBackend::new() {
+        Ok(b) => b,
+        Err(e) => {
+            println!("OUTLINE RENDER GATE: backend unavailable: {e}");
+            return 1;
+        }
+    };
+    println!("backend: {}", backend.describe());
+    std::fs::create_dir_all(out_dir).expect("out dir");
+
+    let mut world_on =
+        World::load(&fx_on.scene, &fx_on.docs, &fx_on.skeletons).expect("outline world loads");
+    let mut world_off =
+        World::load(&fx_off.scene, &fx_off.docs, &fx_off.skeletons).expect("off world loads");
+    let input = Input {
+        move_: [1.0, 0.0],
+        ..Default::default()
+    };
+    let total_px = (480 * 360) as f64;
+    let mut failures = 0usize;
+    for tick in 0..12 {
+        world_on.step(&input).expect("outline step runs");
+        world_off.step(&input).expect("off step runs");
+        let mut twin: Vec<String> = Vec::new();
+        let mut on_rgba: Vec<u8> = Vec::new();
+        for _ in 0..2 {
+            let frame =
+                render_world(&world_on, &models, &mut backend, 480, 360).expect("outline render");
+            twin.push(sha256_hex(&frame.rgba));
+            on_rgba = frame.rgba;
+        }
+        if twin[0] != twin[1] {
+            println!("tick {tick}: FAIL twin render hashes differ");
+            failures += 1;
+        }
+        let off = render_world(&world_off, &models, &mut backend, 480, 360).expect("off render");
+        // The outline footprint: pixels the layer changed.
+        // Width is judged on run MEDIANS in both axes: a
+        // silhouette line is thin in at least one axis (a
+        // floor edge legitimately runs the frame's full
+        // width), while a filled blob is thick in both.
+        let mut mask_px = 0usize;
+        let mut darkened = 0usize;
+        let mut runs: Vec<usize> = Vec::new();
+        let mut vruns: Vec<usize> = Vec::new();
+        let mut longest_row = 0usize;
+        for y in 0..360usize {
+            let mut run = 0usize;
+            for x in 0..480usize {
+                let i = (y * 480 + x) * 4;
+                let differs = on_rgba[i..i + 3] != off.rgba[i..i + 3];
+                if differs {
+                    mask_px += 1;
+                    let on_sum: u32 = on_rgba[i..i + 3].iter().map(|v| u32::from(*v)).sum();
+                    let off_sum: u32 = off.rgba[i..i + 3].iter().map(|v| u32::from(*v)).sum();
+                    if on_sum < off_sum {
+                        darkened += 1;
+                    }
+                    run += 1;
+                } else if run > 0 {
+                    runs.push(run);
+                    run = 0;
+                }
+            }
+            if run > 0 {
+                if run == 480 {
+                    longest_row = y;
+                }
+                runs.push(run);
+            }
+        }
+        for x in 0..480usize {
+            let mut run = 0usize;
+            for y in 0..360usize {
+                let i = (y * 480 + x) * 4;
+                if on_rgba[i..i + 3] != off.rgba[i..i + 3] {
+                    run += 1;
+                } else if run > 0 {
+                    vruns.push(run);
+                    run = 0;
+                }
+            }
+            if run > 0 {
+                vruns.push(run);
+            }
+        }
+        runs.sort_unstable();
+        vruns.sort_unstable();
+        let med = |v: &Vec<usize>| if v.is_empty() { 0 } else { v[v.len() / 2] };
+        let run_med = med(&runs);
+        let vrun_med = med(&vruns);
+        let run_max = runs.last().copied().unwrap_or(0);
+        let coverage = mask_px as f64 / total_px;
+        let dark_frac = if mask_px == 0 {
+            0.0
+        } else {
+            darkened as f64 / mask_px as f64
+        };
+        println!(
+            "tick {tick}: outline px={mask_px} coverage={coverage:.4} darkened={dark_frac:.3} \
+             runs med={run_med} vruns med={vrun_med} run max={run_max} (row {longest_row}) hash={}",
+            &twin[0][..16]
+        );
+        if mask_px == 0 {
+            println!("tick {tick}: FAIL no outline pixels against the layer-off frame");
+            failures += 1;
+        }
+        if dark_frac < 0.99 {
+            println!("tick {tick}: FAIL only {dark_frac:.3} of outline pixels darken");
+            failures += 1;
+        }
+        if run_med > 4 && vrun_med > 4 {
+            println!(
+                "tick {tick}: FAIL outline footprint is blob-thick in both axes \
+                 (run med {run_med}, vrun med {vrun_med})"
+            );
+            failures += 1;
+        }
+        if tick == 11 {
+            let img = Image {
+                width: 480,
+                height: 360,
+                rgba: on_rgba.clone(),
+            };
+            write_png(
+                &std::path::PathBuf::from(format!("{out_dir}/outline-tick11.png")),
+                &img,
+            )
+            .expect("png writes");
+        }
+    }
+    if failures == 0 {
+        println!("OUTLINE RENDER GATE: PASS");
+        0
+    } else {
+        println!("OUTLINE RENDER GATE: FAIL ({failures} failures)");
+        1
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--render-toontex") {
+    if args.iter().any(|a| a == "--render-outline") {
+        let out = args
+            .windows(2)
+            .find(|w| w[0] == "--out")
+            .map(|w| w[1].clone())
+            .unwrap_or_else(|| "game3d-outline-evidence".to_string());
+        ExitCode::from(render_outline_gate(&out) as u8)
+    } else if args.iter().any(|a| a == "--render-toontex") {
         let out = args
             .windows(2)
             .find(|w| w[0] == "--out")

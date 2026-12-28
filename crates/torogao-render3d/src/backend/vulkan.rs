@@ -273,6 +273,10 @@ struct PieceDrawRaw {
     /// x = material ID or -1 (legacy), y = AO, z = spec,
     /// w = metal.
     toon: [f32; 4],
+    /// Outline constants (P4), appended after `toon`:
+    /// xyz = ink colour (linear), w = width in metres
+    /// (0 = the piece draws no hull).
+    outline: [f32; 4],
 }
 
 struct Buffer {
@@ -403,6 +407,10 @@ struct SceneGpu {
     /// with fixed-function blending and no depth write.
     film_pipeline: vk::Pipeline,
     outline_pipeline: vk::Pipeline,
+    /// The set-piece inverted-hull pipeline (P4):
+    /// setoutline.vert + the character hull's fragment
+    /// shader, front-face culled, no depth write.
+    set_outline_pipeline: vk::Pipeline,
     set_pipeline: vk::Pipeline,
     set_depth_pipeline: vk::Pipeline,
     compute_pipeline: vk::Pipeline,
@@ -599,7 +607,7 @@ impl VulkanBackend {
         // A device without it still serves every pre-B1
         // path; the AO entry points refuse by name
         // there.
-        let rt_supported = unsafe { device_supports_ray_query(&instance, physical) };
+        let rt_supported = device_supports_ray_query(&instance, physical);
         let description = if rt_supported {
             format!("{description} + ray query")
         } else {
@@ -2125,6 +2133,7 @@ impl RenderBackend for VulkanBackend {
                 albedo_rough: p.albedo_rough,
                 emission: p.emission,
                 toon: p.toon,
+                outline: p.outline,
             })
             .collect();
         draw_data.write(&draw_entries);
@@ -2231,6 +2240,10 @@ impl RenderBackend for VulkanBackend {
         )))?;
         let set_vert =
             self.shader_module(include_bytes!(concat!(env!("OUT_DIR"), "/set.vert.spv")))?;
+        let setoutline_vert = self.shader_module(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/setoutline.vert.spv"
+        )))?;
         let set_frag =
             self.shader_module(include_bytes!(concat!(env!("OUT_DIR"), "/set.frag.spv")))?;
         let setdepth_vert = self.shader_module(include_bytes!(concat!(
@@ -2461,6 +2474,21 @@ impl RenderBackend for VulkanBackend {
             &raster,
             &depth_stencil,
         )?;
+        // The set-piece hull (P4): the character hull's
+        // raster discipline (front faces culled, depth
+        // tested but never written) over the set vertex
+        // input and layout, with the shared outline
+        // fragment shader painting each piece's authored
+        // ink colour.
+        let set_outline_pipeline = make_graphics(
+            &[stage(setoutline_vert, v), stage(outline_frag, f)],
+            &set_vertex,
+            set_pipeline_layout,
+            render_pass,
+            &blend,
+            &raster_front_cull,
+            &depth_stencil_no_write,
+        )?;
         let set_depth_pipeline = make_graphics(
             &[stage(setdepth_vert, v), stage(depth_frag, f)],
             &set_vertex,
@@ -2512,6 +2540,7 @@ impl RenderBackend for VulkanBackend {
                 skin_vert,
                 depth_frag,
                 set_vert,
+                setoutline_vert,
                 set_frag,
                 setdepth_vert,
                 skin_comp,
@@ -2547,6 +2576,7 @@ impl RenderBackend for VulkanBackend {
             char_depth_pipeline,
             film_pipeline,
             outline_pipeline,
+            set_outline_pipeline,
             set_pipeline,
             set_depth_pipeline,
             compute_pipeline,
@@ -2677,6 +2707,7 @@ impl RenderBackend for VulkanBackend {
                     albedo_rough,
                     emission,
                     toon: piece.toon,
+                    outline: piece.outline,
                 };
                 let offset = (i * std::mem::size_of::<PieceDrawRaw>()) as isize;
                 // SAFETY: draw_data is persistently mapped
@@ -3008,6 +3039,59 @@ impl RenderBackend for VulkanBackend {
                         vk::IndexType::UINT32,
                     );
                     device.cmd_draw_indexed(cmd, piece.index_count, 1, 0, 0, 0);
+                }
+                // Set-piece inverted hulls (P4), main pass
+                // only — the hull never casts into the
+                // shadow map. Only pieces whose binding
+                // authored a positive outline width draw;
+                // a scene with none records no hull draws
+                // and its frame is the pre-P4 frame
+                // bit-for-bit.
+                if scene
+                    .piece_meta
+                    .iter()
+                    .any(|p| p.visible(frame) && p.outline[3] > 0.0)
+                {
+                    device.cmd_bind_pipeline(
+                        cmd,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        scene.set_outline_pipeline,
+                    );
+                    device.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        scene.set_pipeline_layout,
+                        0,
+                        &[scene.set_set],
+                        &[],
+                    );
+                    for (pi, piece) in scene.pieces.iter().enumerate() {
+                        if !scene.piece_meta[pi].visible(frame)
+                            || scene.piece_meta[pi].outline[3] <= 0.0
+                        {
+                            continue;
+                        }
+                        device.cmd_push_constants(
+                            cmd,
+                            scene.set_pipeline_layout,
+                            vk::ShaderStageFlags::VERTEX,
+                            0,
+                            bytemuck::bytes_of(&(pi as u32)),
+                        );
+                        device.cmd_bind_vertex_buffers(
+                            cmd,
+                            0,
+                            &[piece.vertex_buffer.handle],
+                            &[0],
+                        );
+                        device.cmd_bind_index_buffer(
+                            cmd,
+                            piece.index_buffer.handle,
+                            0,
+                            vk::IndexType::UINT32,
+                        );
+                        device.cmd_draw_indexed(cmd, piece.index_count, 1, 0, 0, 0);
+                    }
                 }
             }
             device.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, scene.char_pipeline);
@@ -4187,6 +4271,7 @@ impl Drop for VulkanBackend {
                     scene.char_depth_pipeline,
                     scene.film_pipeline,
                     scene.outline_pipeline,
+                    scene.set_outline_pipeline,
                     scene.set_pipeline,
                     scene.set_depth_pipeline,
                     scene.compute_pipeline,

@@ -21,6 +21,9 @@ struct PieceDraw {
     vec4 emission;       // xyz colour, w strength
     vec4 toon;           // x material ID (-1 = legacy),
                          // y AO, z spec, w metal
+    vec4 outline;        // xyz ink colour (linear),
+                         // w width in metres (P4; appended
+                         // last, std430 stride as uploaded)
 };
 
 layout(std430, set = 0, binding = 2) readonly buffer Pieces {

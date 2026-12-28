@@ -109,6 +109,12 @@ pub struct PackedSetPiece {
     /// so scenes authored before the binding existed upload
     /// the same shading inputs as before.
     pub toon: [f32; 4],
+    /// Inverted-hull outline (P4): xyz = ink colour
+    /// (linear), w = width in metres. `pack_scene` fills
+    /// w = 0 for pieces without an outline binding, so
+    /// pre-P4 scenes take the set-outline pass zero times
+    /// and render bit-identical.
+    pub outline: [f32; 4],
     pub is_toy: bool,
     pub visible_from: u32,
     pub visible_until: u32,
@@ -544,6 +550,15 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
                 toon: match piece.toon {
                     Some(t) => [f32::from(t.material_id), t.ao, t.spec, t.metal],
                     None => [-1.0, 1.0, 0.0, 0.0],
+                },
+                outline: match piece.toon {
+                    Some(t) => [
+                        t.outline_color[0],
+                        t.outline_color[1],
+                        t.outline_color[2],
+                        t.outline_width,
+                    ],
+                    None => [0.0; 4],
                 },
                 is_toy: piece.is_toy,
                 visible_from: piece.visible_from,

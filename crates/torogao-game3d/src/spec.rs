@@ -315,12 +315,31 @@ pub struct MaterialToon {
     pub spec: f64,
     /// Metalness constant (packed B).
     pub metal: f64,
+    /// Inverted-hull outline width in metres (P4);
+    /// optional in the document, default 0 = no outline.
+    /// The bound is the character contract's own
+    /// (render3d `ToonSettings`, 0..=0.05).
+    pub outline_width: f64,
+    /// Outline ink colour, linear RGB (P4); optional in
+    /// the document, default black. Channels in [0, 1].
+    pub outline_color: [f64; 3],
 }
 
 impl MaterialToon {
     pub fn parse(v: &Value, doc: &str) -> Result<MaterialToon> {
         let o = obj(v, doc, "toon")?;
-        strict(o, doc, &["material_id", "ao", "spec", "metal"])?;
+        strict(
+            o,
+            doc,
+            &[
+                "material_id",
+                "ao",
+                "spec",
+                "metal",
+                "outline_width",
+                "outline_color",
+            ],
+        )?;
         let id = req(o, doc, "material_id")?
             .as_u64()
             .ok_or_else(|| Game3dError::BadType {
@@ -351,11 +370,39 @@ impl MaterialToon {
             }
             Ok(x)
         };
+        // Outline (P4): both keys optional — a binding
+        // authored before P4 means no outline — and both
+        // fail closed outside the character contract's
+        // bounds when present.
+        let outline_width = opt_f64(o, doc, "outline_width", 0.0)?;
+        if !(0.0..=0.05).contains(&outline_width) {
+            return Err(Game3dError::BadType {
+                doc: doc.into(),
+                field: "outline_width".into(),
+                want: "a number in [0, 0.05]".into(),
+            });
+        }
+        let outline_color = match o.get("outline_color") {
+            None | Some(Value::Null) => [0.0; 3],
+            Some(x) => {
+                let c = vec3(x, doc, "outline_color")?;
+                if c.iter().any(|ch| !(0.0..=1.0).contains(ch)) {
+                    return Err(Game3dError::BadType {
+                        doc: doc.into(),
+                        field: "outline_color".into(),
+                        want: "linear RGB channels in [0, 1]".into(),
+                    });
+                }
+                c
+            }
+        };
         Ok(MaterialToon {
             material_id,
             ao: unit("ao")?,
             spec: unit("spec")?,
             metal: unit("metal")?,
+            outline_width,
+            outline_color,
         })
     }
 }
@@ -490,6 +537,14 @@ pub enum Component {
     SkinnedActor {
         model: String,
         anim: String,
+        /// Toon finish binding for the actor (P4), in the
+        /// material binding's shape (`MaterialToon`):
+        /// non-player actors draw as set pieces and take
+        /// the binding as their pieces' binding; the
+        /// player's binding fills the packed scene's toon
+        /// data so the character hull pass draws. Absent =
+        /// legacy path, bit-identical.
+        toon: Option<MaterialToon>,
     },
     Mesh {
         geometry: Geometry,
@@ -618,10 +673,14 @@ fn parse_component(v: &Value, doc: &str) -> Result<Component> {
     let ty = str_field(o, doc, "type")?;
     match ty.as_str() {
         "skinned_actor" => {
-            strict(o, doc, &["type", "model", "anim"])?;
+            strict(o, doc, &["type", "model", "anim", "toon"])?;
             Ok(Component::SkinnedActor {
                 model: str_field(o, doc, "model")?,
                 anim: str_field(o, doc, "anim")?,
+                toon: match o.get("toon") {
+                    None | Some(Value::Null) => None,
+                    Some(x) => Some(MaterialToon::parse(x, doc)?),
+                },
             })
         }
         "mesh" => {

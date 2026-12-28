@@ -249,6 +249,16 @@ pub struct SetToon {
     pub spec: f32,
     /// Metalness constant (packed B).
     pub metal: f32,
+    /// Inverted-hull outline width in metres (P4); 0 keeps
+    /// the piece off the set-outline pass. The bound is the
+    /// character contract's own (`ToonSettings` validates
+    /// 0..=0.05); the loaders enforce it fail-closed.
+    pub outline_width: f32,
+    /// Outline ink colour, linear RGB in 0..=1 (P4). The
+    /// set-outline pass paints it flat through the shared
+    /// display transform, as the character hull paints its
+    /// ink. Black when no outline is authored.
+    pub outline_color: [f32; 3],
 }
 
 /// One set piece: local geometry (already axis-converted to

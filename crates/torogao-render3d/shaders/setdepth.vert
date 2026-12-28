@@ -21,6 +21,8 @@ struct PieceDraw {
     // so the std430 stride matches the uploaded buffer
     // (this shader reads only `model`).
     vec4 toon;
+    // Appended with the P4 outline binding, same reason.
+    vec4 outline;
 };
 
 layout(std430, set = 0, binding = 2) readonly buffer Pieces {

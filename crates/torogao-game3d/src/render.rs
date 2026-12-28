@@ -160,6 +160,12 @@ fn set_piece(
             ao: t.ao as f32,
             spec: t.spec as f32,
             metal: t.metal as f32,
+            outline_width: t.outline_width as f32,
+            outline_color: [
+                t.outline_color[0] as f32,
+                t.outline_color[1] as f32,
+                t.outline_color[2] as f32,
+            ],
         }),
         visible_from: 0,
         visible_until: u32::MAX,
@@ -277,7 +283,11 @@ pub fn render_world(
                     ));
                     slot += 1;
                 }
-                Component::SkinnedActor { model, .. } if i != player => {
+                Component::SkinnedActor {
+                    model,
+                    toon: actor_toon,
+                    ..
+                } if i != player => {
                     let m = models.get(model).ok_or_else(|| Game3dError::Render {
                         msg: format!("model `{model}` not supplied to the render bridge"),
                     })?;
@@ -311,7 +321,11 @@ pub fn render_world(
                                 roughness: f64::from(mat.roughness),
                                 emission: [0.0; 3],
                                 emission_strength: 0.0,
-                                toon: None,
+                                // The actor's own toon
+                                // binding (P4), when the
+                                // scene authored one; absent
+                                // keeps the legacy path.
+                                toon: *actor_toon,
                             },
                         ));
                         slot += 1;
@@ -375,6 +389,58 @@ pub fn render_world(
     // `pack_scene`'s None, bit-identical.
     if let Some(data) = &scene.toon_textures {
         packed.toon = Some(data.clone());
+    }
+    // The player's toon binding (P4): the backend's
+    // character path — toon shading and the inverted-hull
+    // outline pass, which gates on toon data with a
+    // positive outline width — draws for the actor only
+    // when the packed scene carries toon data. The
+    // binding carries the outline width: over the scene's
+    // authored textures (P5) it overrides just the width;
+    // without them it fills the toon data with the
+    // contract's neutral solids (the same shapes
+    // render3d's own test fixtures build: an identity
+    // white ramp, a packed row naming material 0) and the
+    // contract defaults, so the actor shades by the
+    // shared ramp. No binding and no authored textures =
+    // `packed.toon` stays `None` = the legacy path,
+    // bit-identical.
+    let player_toon = scene.entities[player]
+        .components
+        .iter()
+        .find_map(|c| match c {
+            Component::SkinnedActor { toon, .. } => *toon,
+            _ => None,
+        });
+    if let Some(t) = player_toon {
+        if let Some(data) = &mut packed.toon {
+            data.settings.outline_width_m = t.outline_width as f32;
+            data.validate()
+                .map_err(|e| Game3dError::Render { msg: e.to_string() })?;
+        } else {
+            use torogao_render3d::toon::{
+                RAMP_HEIGHT, RAMP_WIDTH, ToonData, ToonImage, ToonSettings, ToonTextures,
+            };
+            let solid = |w: u32, h: u32, px: [u8; 4]| {
+                ToonImage::solid(w, h, px).map_err(|e| Game3dError::Render { msg: e.to_string() })
+            };
+            let toon = ToonData {
+                textures: ToonTextures {
+                    packed: solid(4, 4, [200, 100, 0, 0])?,
+                    ramp: solid(RAMP_WIDTH, RAMP_HEIGHT, [255, 255, 255, 255])?,
+                    face_sdf: solid(4, 4, [128, 0, 0, 0])?,
+                    sphere: solid(4, 4, [255, 255, 255, 255])?,
+                    params: None,
+                },
+                settings: ToonSettings {
+                    outline_width_m: t.outline_width as f32,
+                    ..ToonSettings::default()
+                },
+            };
+            toon.validate()
+                .map_err(|e| Game3dError::Render { msg: e.to_string() })?;
+            packed.toon = Some(toon);
+        }
     }
 
     // Joint matrices: evaluated pose over the player's

@@ -239,6 +239,13 @@ struct ToonSpec {
     ao: f32,
     spec: f32,
     metal: f32,
+    /// Inverted-hull outline (P4): width in metres and
+    /// linear ink colour. Absent = no outline, the
+    /// pre-P4 document behaviour.
+    #[serde(default)]
+    outline_width: f32,
+    #[serde(default)]
+    outline_color: [f32; 3],
 }
 
 /// The `env-set/2` document shape: the scene block is
@@ -372,11 +379,26 @@ fn build_toon(t: &ToonSpec, name: &str) -> Result<SetToon, RenderError> {
             return Err(doc_err(format!("piece {name}: toon {what} outside 0..=1")));
         }
     }
+    // Outline (P4): the width bound is the character
+    // contract's own (ToonSettings, 0..=0.05 m); the ink
+    // colour is a linear RGB in 0..=1 per channel.
+    if !(0.0..=0.05).contains(&t.outline_width) {
+        return Err(doc_err(format!(
+            "piece {name}: toon outline_width outside 0..=0.05"
+        )));
+    }
+    if t.outline_color.iter().any(|c| !(0.0..=1.0).contains(c)) {
+        return Err(doc_err(format!(
+            "piece {name}: toon outline_color channel outside 0..=1"
+        )));
+    }
     Ok(SetToon {
         material_id: t.material_id,
         ao: t.ao,
         spec: t.spec,
         metal: t.metal,
+        outline_width: t.outline_width,
+        outline_color: t.outline_color,
     })
 }
 
