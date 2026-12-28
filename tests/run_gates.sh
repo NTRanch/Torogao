@@ -16,19 +16,25 @@
 #   [output-root]         Directory for per-harness work dirs and
 #                         logs. Default: a fresh mktemp directory.
 #
-# The harnesses are vendored byte-identical from the D development
-# phases and are never edited; this runner adapts only paths and
-# argument order. (Exception of record, 2026-12-07: the registry-
-# count assertions in p3/p4/p5 were re-pinned 57 -> 64 under the
-# tool-count cure and 64 -> 68 by Lane F (2026-12-07; +4 spec faces) under the
-# Owner's tool-count cure commission, against the Lane A census of
-# record; every other harness line remains byte-identical.) Their main() unpacking is the argv contract:
+# The harnesses are the Rust ports in crates/torogao-testkit
+# (KC8 class-4 leg D, 2026-12-28; formerly vendored Python from
+# the D development phases — check names, verdicts, argv
+# contracts, and exit codes are unchanged; the registry-count
+# assertions in p3/p4/p5 were re-pinned 57 -> 64 under the
+# tool-count cure and 64 -> 68 by Lane F (2026-12-07; +4 spec
+# faces) under the Owner's tool-count cure commission, against
+# the Lane A census of record). Their argv contract:
 #   P3:  cli, fixtures, work, p2-fixtures, rig-check
 #   P4:  cli, p4-fixtures, work, p3-fixtures, p2-fixtures,
 #        rig-check, repo-root
 #   P5:  cli, p3-fixtures, work
 #   MCP: binary, fixtures, work
 #   A2A: binary, fixtures, work, port
+#
+# The harness binaries are located in
+# $TOROGAO_TESTKIT_BIN_DIR when set, else in
+# ${CARGO_TARGET_DIR:-<repo>/target}/debug, and are built with
+# `cargo build -p torogao-testkit` first when missing.
 #
 # The P4 repo-root argument is this repository's root: the harness
 # reads its contracts, packs, scenes, and fixture rigs from there
@@ -56,7 +62,16 @@ output_root="${3:-$(mktemp -d "${TMPDIR:-/tmp}/torogao-gates.XXXXXX")}"
 mkdir -p "$output_root"
 
 fixtures="$repo_root/tests/fixtures"
-harness="$repo_root/tests/harness"
+
+testkit_bin_dir="${TOROGAO_TESTKIT_BIN_DIR:-}"
+if [[ -z "$testkit_bin_dir" ]]; then
+    target_dir="${CARGO_TARGET_DIR:-$repo_root/target}"
+    testkit_bin_dir="$target_dir/debug"
+    if [[ ! -x "$testkit_bin_dir/p3-harness" ]]; then
+        export PATH="$HOME/.cargo/bin:$PATH"
+        (cd "$repo_root" && RUSTC_WRAPPER= cargo build -p torogao-testkit)
+    fi
+fi
 
 echo "run_gates: cli=$cli_binary"
 echo "run_gates: rig-check=$rig_check"
@@ -90,16 +105,16 @@ run_one() {
 # the binary-relative path does not resolve.
 cd "$repo_root"
 
-run_one p3 python3 "$harness/p3/p3_harness.py" "$cli_binary" \
+run_one p3 "$testkit_bin_dir/p3-harness" "$cli_binary" \
     "$fixtures/p3" "$output_root/p3" "$fixtures/p2/fixtures" "$rig_check"
-run_one p4 python3 "$harness/p4/p4_harness.py" "$cli_binary" \
+run_one p4 "$testkit_bin_dir/p4-harness" "$cli_binary" \
     "$fixtures/p4" "$output_root/p4" "$fixtures/p3" \
     "$fixtures/p2/fixtures" "$rig_check" "$repo_root"
-run_one p5 python3 "$harness/p5/p5_harness.py" "$cli_binary" \
+run_one p5 "$testkit_bin_dir/p5-harness" "$cli_binary" \
     "$fixtures/p3" "$output_root/p5"
-run_one mcp python3 "$harness/p15/mcp_harness.py" "$cli_binary" \
+run_one mcp "$testkit_bin_dir/mcp-harness" "$cli_binary" \
     "$fixtures/p15" "$output_root/mcp"
-run_one a2a python3 "$harness/p15/a2a_harness.py" "$cli_binary" \
+run_one a2a "$testkit_bin_dir/a2a-harness" "$cli_binary" \
     "$fixtures/p15" "$output_root/a2a" "$A2A_PORT"
 
 if [[ "$failures" -eq 0 ]]; then

@@ -1,0 +1,59 @@
+[package]
+name = "torogao-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Rust port of the torogao repo-level fixture generators and phase-gate test harnesses (formerly Python, class-4 KC8 leg D): byte-identical fixture generation and identical gate verdicts."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_testkit"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mrigs-generate"
+path = "src/bin/mrigs_generate.rs"
+
+[[bin]]
+name = "reframe-lids-d511"
+path = "src/bin/reframe_lids_d511.rs"
+
+[[bin]]
+name = "make-broken-viseme-fixture"
+path = "src/bin/make_broken_viseme_fixture.rs"
+
+[[bin]]
+name = "make-physics-fixture"
+path = "src/bin/make_physics_fixture.rs"
+
+[[bin]]
+name = "make-rich-fixture"
+path = "src/bin/make_rich_fixture.rs"
+
+[[bin]]
+name = "make-templates"
+path = "src/bin/make_templates.rs"
+
+[[bin]]
+name = "p3-harness"
+path = "src/bin/p3_harness.rs"
+
+[[bin]]
+name = "p4-harness"
+path = "src/bin/p4_harness.rs"
+
+[[bin]]
+name = "p5-harness"
+path = "src/bin/p5_harness.rs"
+
+[[bin]]
+name = "mcp-harness"
+path = "src/bin/mcp_harness.rs"
+
+[[bin]]
+name = "a2a-harness"
+path = "src/bin/a2a_harness.rs"
