@@ -11,7 +11,8 @@
 //! - **S1** topology disposition ([`disposition`]): per-part
 //!   conform / repair-and-keep / reject; a silent whole-mesh
 //!   keep is refused by construction. Conform *execution* is
-//!   the Blender stage's (`tools/blender/conform.py`).
+//!   this crate's ([`conform`]); the S1 shrinkwrap stage route
+//!   is native too ([`stages::conform_shrinkwrap`]).
 //! - **S1 segmentation** ([`segmentation`]): classical
 //!   Shape Diameter Function part segmentation emitting
 //!   `partmap/1` part maps — boundary-respecting parts plus
@@ -136,7 +137,7 @@
 
 pub mod anchors;
 pub mod battery;
-pub mod blender;
+pub mod stages;
 pub mod cas_chamfer;
 pub mod ceiling;
 pub mod census;

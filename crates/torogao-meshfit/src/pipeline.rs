@@ -1,11 +1,11 @@
 //! The S0–S6 runner: one deterministic pass from frozen inputs
 //! to a gated export, plus the M5 twin-run check.
 //!
-//! Stage ownership, honestly recorded in the manifest: S0/S2/S3/
-//! S4/S5/S6 run in this crate. S1's conform *execution* is the
-//! Blender stage's (tools/blender/conform.py); when no conformed
-//! artefact is supplied, the donor stands in as the conform
-//! input and the manifest says so — the machinery still runs
+//! Stage ownership, honestly recorded in the manifest: every
+//! stage runs in this crate (the former Blender stage scripts
+//! were replaced by [`crate::stages`], Class 5, 2026-12-28).
+//! When no conformed artefact is supplied, the donor stands in
+//! as the conform input and the manifest says so — the machinery still runs
 //! end to end, and the gate record measures the exported figure
 //! (donor body plus carried parts) for exactly the reason the
 //! manifest names. Nothing about that substitution is silent.
@@ -918,9 +918,9 @@ pub fn run_pipeline(inputs: &PipelineInputs) -> Result<RunOutput> {
         m2_pose: judge_m2_pose(&m2_split, pose_rms_mm, pose_max_segment_rms_mm),
         m2_cas_comparison: report_m2_cas_comparison(&cas_measurement),
         m3_deformation: GateEntry::not_run(
-            "A10.1 bend battery runs in the Blender stage on the batteried rig \
-             (tools/blender/bend_battery.py); it gates the Phase 2 claim, and \
-             no rig was batteried in this run",
+            "A10.1 bend battery runs natively in this crate on the batteried \
+             rig (battery::run_battery); it gates the Phase 2 claim, and no \
+             rig was batteried in this run",
         ),
         m3w_weight_refinement: m3w_entry,
         m4_export_census: census_export(&export_doc),

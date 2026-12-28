@@ -246,7 +246,7 @@ pub fn transform_point(matrix: &[f32; 16], point: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-fn node_local_matrix(node: &Value) -> Result<[f32; 16]> {
+pub fn node_local_matrix(node: &Value) -> Result<[f32; 16]> {
     if let Some(matrix) = node.get("matrix").and_then(Value::as_array) {
         if matrix.len() != 16 {
             return Err(MeshfitError::GlbStructure {

@@ -1308,6 +1308,135 @@ fn cmd_battery(args: &[String]) -> CliResult<()> {
     }
 }
 
+
+/// Write one native stage's GLB + sidecar, stamping the
+/// file hashes the stage sidecars carry (`sha256:<hex>`).
+fn write_stage(
+    out_path: &str,
+    sidecar_path: &str,
+    doc: &torogao_meshfit::glb::GlbDocument,
+    mut sidecar: serde_json::Value,
+    inputs: serde_json::Value,
+) -> CliResult<()> {
+    let bytes = doc.to_bytes();
+    std::fs::write(out_path, &bytes).map_err(|err| format!("write {out_path}: {err}"))?;
+    sidecar["inputs"] = inputs;
+    sidecar["output"] = serde_json::json!(format!(
+        "sha256:{}",
+        torogao_meshfit::hash::sha256_hex(&bytes)
+    ));
+    let text = serde_json::to_string_pretty(&sidecar).map_err(|err| err.to_string())?;
+    std::fs::write(sidecar_path, text + "\n")
+        .map_err(|err| format!("write {sidecar_path}: {err}"))?;
+    print_json(&sidecar)
+}
+
+fn read_glb(path: &str) -> Result<torogao_meshfit::glb::GlbDocument, String> {
+    let bytes = io_read(path)?;
+    torogao_meshfit::glb::GlbDocument::parse(&bytes).map_err(|err| err.to_string())
+}
+
+fn file_hash(path: &str) -> Result<String, String> {
+    Ok(format!(
+        "sha256:{}",
+        torogao_meshfit::hash::sha256_hex(&io_read(path)?)
+    ))
+}
+
+/// S2 armature construction (native stage route).
+fn cmd_stage_fit(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let skeleton_path = flag(&flags, "skeleton")?;
+    let skeleton: torogao_meshfit::stages::SkeletonDoc =
+        serde_json::from_slice(&io_read(skeleton_path)?)
+            .map_err(|err| format!("skeleton JSON: {err}"))?;
+    let (doc, mut sidecar) =
+        torogao_meshfit::stages::build_armature(&skeleton).map_err(|err| err.to_string())?;
+    sidecar["input"] = serde_json::json!(file_hash(skeleton_path)?);
+    // build_armature's sidecar has no "inputs" slot; the stage
+    // record carries input/output as siblings.
+    let bytes = doc.to_bytes();
+    let out_path = flag(&flags, "out")?;
+    std::fs::write(out_path, &bytes).map_err(|err| format!("write {out_path}: {err}"))?;
+    sidecar["output"] = serde_json::json!(format!(
+        "sha256:{}",
+        torogao_meshfit::hash::sha256_hex(&bytes)
+    ));
+    let text = serde_json::to_string_pretty(&sidecar).map_err(|err| err.to_string())?;
+    let sidecar_path = flag(&flags, "sidecar")?;
+    std::fs::write(sidecar_path, text + "\n")
+        .map_err(|err| format!("write {sidecar_path}: {err}"))?;
+    print_json(&sidecar)
+}
+
+/// S1 shrinkwrap conform (native stage route).
+fn cmd_stage_conform(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let base_path = flag(&flags, "base")?;
+    let donor_path = flag(&flags, "donor")?;
+    let base = read_glb(base_path)?;
+    let donor = read_glb(donor_path)?;
+    let (doc, sidecar) = torogao_meshfit::stages::conform_shrinkwrap(
+        &base,
+        &donor,
+        flag(&flags, "part")?,
+    )
+    .map_err(|err| err.to_string())?;
+    write_stage(
+        flag(&flags, "out")?,
+        flag(&flags, "sidecar")?,
+        &doc,
+        sidecar,
+        serde_json::json!({ "base": file_hash(base_path)?, "donor": file_hash(donor_path)? }),
+    )
+}
+
+/// S3 weight transfer + bind (native stage route).
+fn cmd_stage_transfer(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let base_path = flag(&flags, "base")?;
+    let target_path = flag(&flags, "target")?;
+    let base = read_glb(base_path)?;
+    let target = read_glb(target_path)?;
+    let (doc, sidecar) = torogao_meshfit::stages::transfer_weights_stage(
+        &base,
+        &target,
+        flag(&flags, "part")?,
+        flag(&flags, "armature")?,
+    )
+    .map_err(|err| err.to_string())?;
+    write_stage(
+        flag(&flags, "out")?,
+        flag(&flags, "sidecar")?,
+        &doc,
+        sidecar,
+        serde_json::json!({ "base": file_hash(base_path)?, "target": file_hash(target_path)? }),
+    )
+}
+
+/// S4 morph carry-over (native stage route).
+fn cmd_stage_morphs(args: &[String]) -> CliResult<()> {
+    let flags = parse_flags(args);
+    let base_path = flag(&flags, "base")?;
+    let target_path = flag(&flags, "target")?;
+    let base = read_glb(base_path)?;
+    let target = read_glb(target_path)?;
+    let (doc, sidecar) = torogao_meshfit::stages::carry_morphs_stage(
+        &base,
+        flag(&flags, "face-part")?,
+        &target,
+        flag(&flags, "body-part")?,
+    )
+    .map_err(|err| err.to_string())?;
+    write_stage(
+        flag(&flags, "out")?,
+        flag(&flags, "sidecar")?,
+        &doc,
+        sidecar,
+        serde_json::json!({ "base": file_hash(base_path)?, "target": file_hash(target_path)? }),
+    )
+}
+
 fn cmd_facestate(args: &[String]) -> CliResult<()> {
     let flags = parse_flags(args);
     let rig = intake_file(flag(&flags, "rig")?, "not a generator output")?;
@@ -2088,6 +2217,10 @@ fn main() -> ExitCode {
         "separate" => cmd_separate(rest).map(|()| 0),
         "run-target" => cmd_run_target(rest),
         "battery" => cmd_battery(rest).map(|()| 0),
+        "stage-fit" => cmd_stage_fit(rest).map(|()| 0),
+        "stage-conform" => cmd_stage_conform(rest).map(|()| 0),
+        "stage-transfer" => cmd_stage_transfer(rest).map(|()| 0),
+        "stage-morphs" => cmd_stage_morphs(rest).map(|()| 0),
         "facestate" => cmd_facestate(rest).map(|()| 0),
         "run" => cmd_run(rest),
         "refine" => cmd_refine(rest),
