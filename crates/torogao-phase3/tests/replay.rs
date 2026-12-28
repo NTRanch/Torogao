@@ -4,7 +4,10 @@
 //! 18k, 34k and 249,836-class fixtures, and stroke
 //! commands on the 34k fixture meet the 60 commands/s
 //! bar. Run in release — the gate of record is
-//! `cargo test --release`.
+//! `cargo test --release`. In debug builds the rate
+//! test is ignored by attribute (an unoptimised binary
+//! reads ~16x over the bar), so a debug workspace run
+//! reports it ignored rather than failed.
 
 use torogao_phase3::bench::{GATE_SIZES, run_rate, run_replay};
 
@@ -22,6 +25,10 @@ fn replay_byte_identical_5of5_at_all_gate_sizes() {
 }
 
 #[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "release gate of record: the 16,667 µs bar is measured under `cargo test --release` (see header); a debug build reads ~16x over the bar"
+)]
 fn interactive_rate_on_34k_fixture() {
     let report = run_rate(200).unwrap();
     assert!(
