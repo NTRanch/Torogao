@@ -810,14 +810,45 @@ pub fn auto_rig(layers: &[LayerImage], name: &str) -> Result<EstateModel, String
     let (fcx, fcy) = to_model(face.bbox.centre().0, face.bbox.centre().1, w, h);
     let grid_cols = 2u32;
     let grid_rows = 2u32;
-    let (gx0, gx1) = (
-        fcx - face.bbox.w as f64 / 2.0,
-        fcx + face.bbox.w as f64 / 2.0,
-    );
-    let (gy0, gy1) = (
-        fcy - face.bbox.h as f64 / 2.0,
-        fcy + face.bbox.h as f64 / 2.0,
-    );
+    // The warp grid spans the union of the head-rider
+    // boxes, not just the face plate: a rider that pokes
+    // past the grid (hair_front above the plate) would
+    // have its out-of-grid vertices clamped onto the
+    // grid edge and its triangles folded flat — the
+    // probe gate caught exactly that on the first smoke.
+    let rider_roles: [&str; 19] = [
+        "face",
+        "blush_L",
+        "blush_R",
+        "nose",
+        "mouth",
+        "mouth_inner",
+        "lip_lower",
+        "lip_upper",
+        "eye_L",
+        "eye_R",
+        "iris_L",
+        "iris_R",
+        "lash_L",
+        "lash_R",
+        "hair_front",
+        "hair_side_L",
+        "hair_side_R",
+        "brow_L",
+        "brow_R",
+    ];
+    let (mut ux0, mut uy0) = (f64::MAX, f64::MAX);
+    let (mut ux1, mut uy1) = (f64::MIN, f64::MIN);
+    for role in rider_roles {
+        if let Some(m) = report.get(role) {
+            ux0 = ux0.min(m.bbox.x as f64);
+            uy0 = uy0.min(m.bbox.y as f64);
+            ux1 = ux1.max(m.bbox.right() as f64);
+            uy1 = uy1.max(m.bbox.bottom() as f64);
+        }
+    }
+    let (gx0, gy1) = to_model(ux0, uy0, w, h);
+    let (gx1, gy0) = to_model(ux1, uy1, w, h);
     let mut grid_points: Vec<f64> = Vec::new();
     for r in 0..=grid_rows {
         for c in 0..=grid_cols {

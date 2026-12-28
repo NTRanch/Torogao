@@ -131,6 +131,27 @@ fn layers_to_rig_to_render_end_to_end() {
     // Expression poses resolve and render.
     let smile = crate::estate::expression_pose(&model, "smile").expect("smile pose");
     assert!(render_pose_png(&model, &smile).is_ok());
+    // Probe gate at rest: no degenerate triangles in the
+    // posed geometry (the fold check the MCP probe runs).
+    let values = crate::estate::pose_values(&model, &std::collections::BTreeMap::new()).unwrap();
+    for part in crate::estate_render::pose_geometry(&model, &values).unwrap() {
+        for tri in part.indices.chunks_exact(3) {
+            let p: Vec<(f64, f64)> = tri
+                .iter()
+                .map(|&i| {
+                    (
+                        part.vertices[2 * i as usize],
+                        part.vertices[2 * i as usize + 1],
+                    )
+                })
+                .collect();
+            let area = ((p[1].0 - p[0].0) * (p[2].1 - p[0].1)
+                - (p[2].0 - p[0].0) * (p[1].1 - p[0].1))
+                .abs()
+                / 2.0;
+            assert!(area > 1e-9, "degenerate triangle in {} at rest", part.id);
+        }
+    }
 }
 
 #[test]
