@@ -95,6 +95,56 @@ pub fn compose(pkg: &Package, chunk: &[u8]) -> Result<Trace> {
     })
 }
 
+/// Compose the trace of a legacy package (G-T17): one step
+/// per export, in export map order — for legacy packages the
+/// export map order is the composition order. The step line
+/// shape is byte-identical to the Zen composition's: step,
+/// command, export ordinal and name, outer path, class /
+/// super / template resolved through the package indices,
+/// cooked (serial) offset, payload size and payload SHA-1.
+/// The trace closes with the SHA-1 of its own lines, exactly
+/// like the Zen path.
+pub fn compose_legacy(pkg: &crate::legacy::LegacyPackage, bytes: &[u8]) -> Result<Trace> {
+    let header = format!(
+        "package {} dialect {} exports {} header-bytes {}",
+        pkg.name,
+        pkg.dialect_label(),
+        pkg.exports.len(),
+        pkg.total_header_size
+    );
+    let mut steps: Vec<String> = Vec::with_capacity(pkg.exports.len());
+    for (step, export) in pkg.exports.iter().enumerate() {
+        let payload = &bytes[export.payload.0..export.payload.1];
+        steps.push(format!(
+            "step {} {} export {} {} outer={} class={} super={} template={} cooked={} size={} sha1={}",
+            step,
+            "serialize",
+            step,
+            export.name,
+            pkg.outer_path(export)?,
+            pkg.resolve_index(export.class),
+            pkg.resolve_index(export.super_),
+            pkg.resolve_index(export.template),
+            export.serial_offset,
+            export.serial_size,
+            crate::sha1::sha1_hex(payload),
+        ));
+    }
+    let mut material = String::new();
+    material.push_str(&header);
+    material.push('\n');
+    for line in &steps {
+        material.push_str(line);
+        material.push('\n');
+    }
+    let sha1 = crate::sha1::sha1_hex(material.as_bytes());
+    Ok(Trace {
+        header,
+        steps,
+        sha1,
+    })
+}
+
 impl Trace {
     /// All lines of the full trace, closing line included.
     pub fn full_lines(&self) -> Vec<String> {

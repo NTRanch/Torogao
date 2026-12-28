@@ -44,6 +44,34 @@ pub enum UeError {
     HashMismatch { chunk: u32 },
     /// A byte stream is not a Zen package in either dialect.
     NotZenPackage(String),
+    /// A pak file too small to carry any footer form.
+    PakTooSmall,
+    /// The pak footer magic is absent from every footer window.
+    BadPakMagic,
+    /// Pak footer version outside the supported set
+    /// {5, 8, 9, 11, 12}.
+    UnsupportedPakVersion(u32),
+    /// The pak index region's SHA-1 does not match the footer.
+    PakIndexHashMismatch,
+    /// A pak auxiliary index region's SHA-1 does not match
+    /// the hash the primary index states for it.
+    PakAuxHashMismatch(&'static str),
+    /// An encoded pak index carries no full directory index:
+    /// entry paths cannot be established (fathom's posture).
+    PakNoDirectoryIndex,
+    /// A pak index or entry record is structurally lying.
+    PakMalformed(String),
+    /// An entry's data-area header disagrees with its index
+    /// record (legacy twin check, or the encoded cross-check).
+    PakHeaderMismatch(String),
+    /// An entry's stored bytes fail SHA-1 verification
+    /// against its data-area header.
+    PakEntryHashMismatch(String),
+    /// An entry carries the encrypted bit; this tool never
+    /// hunts keys, so the entry is refused by name.
+    PakEntryEncrypted(String),
+    /// The bytes are not a legacy .uasset/.umap package.
+    NotLegacyPackage(String),
     /// A Zen package field is inconsistent (offsets, counts).
     MalformedPackage(String),
     /// An export's outer chain cycles or runs too deep.
@@ -116,6 +144,45 @@ impl fmt::Display for UeError {
                 )
             }
             UeError::NotZenPackage(m) => write!(f, "not_zen_package: {m}"),
+            UeError::PakTooSmall => {
+                write!(f, "pak_too_small: file too small to carry a pak footer")
+            }
+            UeError::BadPakMagic => write!(
+                f,
+                "bad_pak_magic: missing pak footer magic (expected e1126f5a)"
+            ),
+            UeError::UnsupportedPakVersion(v) => {
+                write!(
+                    f,
+                    "unsupported_pak_version: {v} (supported: 5, 8, 9, 11, 12)"
+                )
+            }
+            UeError::PakIndexHashMismatch => write!(
+                f,
+                "pak_index_hash_mismatch: pak index SHA-1 does not match the footer; nothing is claimed from the index"
+            ),
+            UeError::PakAuxHashMismatch(which) => write!(
+                f,
+                "pak_aux_hash_mismatch: pak {which} SHA-1 does not match the index; nothing is claimed from it"
+            ),
+            UeError::PakNoDirectoryIndex => write!(
+                f,
+                "pak_no_directory_index: pak carries no full directory index; entry paths cannot be established"
+            ),
+            UeError::PakMalformed(m) => write!(f, "malformed_pak: {m}"),
+            UeError::PakHeaderMismatch(p) => write!(
+                f,
+                "pak_header_mismatch: data-area header of {p} disagrees with the index record"
+            ),
+            UeError::PakEntryHashMismatch(p) => write!(
+                f,
+                "pak_entry_hash_mismatch: stored bytes of {p} fail SHA-1 verification"
+            ),
+            UeError::PakEntryEncrypted(p) => write!(
+                f,
+                "pak_entry_encrypted: entry {p} carries the encrypted bit; no key is hunted by this tool"
+            ),
+            UeError::NotLegacyPackage(m) => write!(f, "not_legacy_package: {m}"),
             UeError::MalformedPackage(m) => write!(f, "malformed_package: {m}"),
             UeError::OuterChain => write!(f, "outer_chain: cycle or depth over cap"),
             UeError::NoContainer(d) => write!(f, "no_container: no game .utoc under {d}"),

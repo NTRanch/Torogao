@@ -596,7 +596,7 @@ fn decode_block(
 /// framing: a scratch file holding [u32 LE uncompressed size]
 /// then the block bytes; stdout is the payload and is accepted
 /// only at exactly the declared size with a zero exit code.
-fn decode_oodle(raw: &[u8], expected: usize, ooz: Option<&Path>) -> Result<Vec<u8>> {
+pub(crate) fn decode_oodle(raw: &[u8], expected: usize, ooz: Option<&Path>) -> Result<Vec<u8>> {
     let ooz = ooz.ok_or(UeError::DecoderUnavailable)?;
     let n = OOZ_COUNTER.fetch_add(1, Ordering::Relaxed);
     let frame_path =

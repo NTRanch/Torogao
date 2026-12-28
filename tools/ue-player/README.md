@@ -44,9 +44,43 @@ twin-run identical; Modern_Apartment (567 exports) plays
 through `--map`. Aruna's encrypted-index container is refused
 by name.
 
-Limits (named, sized in the G-T13 design): no pak container
-route yet (17 corpus titles), no property-value decoding —
-export payloads are unversioned streams and transforms need a
-class schema recovered from the shipping exe — and no
-Blueprint bytecode execution. No lumen twin: every corpus
-instance of the class is adult-side.
+Pak route (G-T17): legacy `.pak` containers are read directly
+(`census` / `play` / `extract` on a `.pak` file, or a title
+directory carrying only paks). Footer forms: v5 (45-byte),
+v8 (221-byte, derived from the Stalker_In_Black patch pak),
+v9 (222-byte), and v11/v12 (221-byte: 17-byte GUID+flag prefix
++ 204-byte window). Index forms: the legacy FPakIndex
+(per-entry records; v5/v8 store the encrypted flag first
+and the block size plainly — the v5 order implemented first
+for v8, specimen-unproven — while v9 stores its block size,
+shifted left by 8, before the flag) and the v11/v12
+encoded path-hash FPakIndex (path-hash index + full directory
+index, both SHA-1-verified; paths are FDI-authoritative).
+Package payloads feed the legacy package front-end, and a
+`.uasset`/`.umap` entry's `.uexp` companion is concatenated
+when present — UE4 packages split export payloads into the
+companion and serial offsets address the joined stream.
+Named pak refusals: an encrypted index is refused as
+`container_encrypted` (keys are never hunted); a compression
+method this route cannot decode is `unsupported_compression`;
+an Oodle entry with no configured `ooz` decoder is
+`decoder_unavailable`; footer versions with no corpus specimen
+(1-4, 6, 7, 10) are refused by name as no-specimen versions.
+
+Checkpoints (G-T17 proofs, 2026-12-28): Project_Ark (v9
+legacy) — census 65,895 entries reconciled; full census 30,890
+packages / 0 errors; Map_Cp_1_Hub (31,577 exports) plays with
+trace-sha1 e1de25dbcd309753ac2cd7056b06b46a1dc09918, twin-run
+byte-identical, step-15,788 bookmark resumes to the exact
+suffix. QFI_CyberDreams (v11 path-hash) — census 2,860 entries
+reconciled (seed 913686948); Cyber (148 exports) plays with
+trace-sha1 b1b3c298eb2b71a1d01d2e76e2bafbee44eead08, twin-run
+byte-identical, step-74 bookmark exact. Stalker_In_Black patch
+pak (v8) — Game.locres extracted, 57,224 B, SHA-1
+651bf4df81c659fd3aca61746068f5634ad78dff.
+
+Limits (named, sized in the G-T13 design): no property-value
+decoding — export payloads are unversioned streams and
+transforms need a class schema recovered from the shipping
+exe — and no Blueprint bytecode execution. No lumen twin:
+every corpus instance of the class is adult-side.
