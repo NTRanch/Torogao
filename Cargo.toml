@@ -80,6 +80,7 @@ members = [
     "crates/torogao-rig-engine",
     "crates/torogao-sim2freeze",
     "crates/torogao-testkit",
+    "crates/torogao-albedo",
     "crates/torogao-render3d",
     "crates/torogao-osc",
     "crates/torogao-panelgen",

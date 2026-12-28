@@ -1,0 +1,20 @@
+[package]
+name = "torogao-albedo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Rust port of the former tools/albedo-author Python suite: palette census over the keeper portrait, material-group albedo authoring for shared-UV rigs, the pre-registered albedo gates, bundle attach, the Solenne toon bundle author, and the LBS pose baker. Behaviour is gated by differentials against the Python originals on synthetic ground truth (see tests/differential.rs)."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lib]
+name = "torogao_albedo"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-albedo"
+path = "src/bin/torogao-albedo.rs"

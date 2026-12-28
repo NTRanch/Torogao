@@ -10522,6 +10522,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-albedo"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-alsp-oracle"
 version = "0.7.0"
 dependencies = [
