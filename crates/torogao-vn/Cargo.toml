@@ -1,0 +1,17 @@
+[package]
+name = "torogao-vn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao's VN presentation runtime for the Ren'Py class: a bounded .rpy importer producing the frozen torogao-vn/1 script document, and a deterministic GameCore interpreter (dialogue, choices, staging, rollback-class saves) hosted on torogao-runtime. Clean-room: mechanisms derived from the estate's own census of corpus titles, no Ren'Py code."
+
+[dependencies]
+torogao-runtime = { path = "../torogao-runtime" }
+torogao-format = { path = "../torogao-format" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

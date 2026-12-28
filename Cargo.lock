@@ -11316,6 +11316,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-vn"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "torogao-format",
+ "torogao-runtime",
+]
+
+[[package]]
 name = "torogao-voice"
 version = "0.7.0"
 dependencies = [
