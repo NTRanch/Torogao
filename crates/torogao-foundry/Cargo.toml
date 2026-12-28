@@ -1,0 +1,11 @@
+[package]
+name = "torogao-foundry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The parametric character factory (D-654) as native Rust: the proportion-template builder and the character builder, emitting skinned GLBs and build records with no Blender host. Ports tools/foundry/build_template.py and build_character.py with parity against the Blender oracle."
+
+[dependencies]
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"

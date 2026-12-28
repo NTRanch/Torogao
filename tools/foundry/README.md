@@ -15,9 +15,9 @@ Phase 1 census of record.
 
 | file | what |
 |---|---|
-| `build_character.py` | The D-654 parametric character builder (Blender). Provenance: the batch-1 builder of record, primo torogao `estate-records/torogao-models-20261104/build/build_character.py`, sha256 `b50faeb219afea966d7d94ea143254c61653fa3c58e88f761e2940bb0a026fbd`. The batch-2 builder is lost (its seat was cleaned in the 2026-12-17 consolidation; recovery of record names the loss) — batch-1 is the newest surviving builder and the one both production characters were built with. |
+| `foundry-build-character` (native bin, `crates/torogao-foundry`) | The D-654 parametric character builder, ported natively in the class-5 Python walk (2026-12-28) at full parity against the Blender original's own outputs (build records identical; GLB positions ≤2.4e-07 m, split normals ≤1.4e-03, morph deltas exact as position-group multisets). The Blender script it replaced was the batch-1 builder of record, primo torogao `estate-records/torogao-models-20261104/build/build_character.py`, sha256 `b50faeb219afea966d7d94ea143254c61653fa3c58e88f761e2940bb0a026fbd`. The batch-2 builder is lost (its seat was cleaned in the 2026-12-17 consolidation; recovery of record names the loss) — batch-1 is the newest surviving builder and the one both production characters were built with. The `.blend` working file is not emitted by the native route (named divergence; the GLB is the artefact of record). |
 | `proportion-template-female.json`, `proportion-template-male.json` | `proportion-template/1` — the stature-normalized proportion system measured from the Stylised Base Mesh oracle pair (ADAPT, Owner ruling 2026-12-19). The template gate of record: 27/27 landmarks, both sexes. |
-| `build_template.py` | The template builder: builds the template's own part kit from a proportion-template spec (the template system's factory route). |
+| `foundry-build-template` (native bin, `crates/torogao-foundry`) | The template builder: builds the template's own part kit from a proportion-template spec (the template system's factory route). Ported natively in the class-5 Python walk (2026-12-28) at full parity (all 35 female + 33 male parts: positions ≤1.24e-07 m, bone worlds ≤2.1e-07 m). The `.blend` working file is not emitted (named divergence, as for the character builder). |
 | `template_to_spec.py` | The converter: proportion-template/1 + a `foundry-delta/1` character delta → a foundry spec for `build_character.py`. Pure function of its inputs (byte-identical output across runs and trees). |
 | `measure_factory.py` | The factory-route landmark instrument: reads a factory GLB (merged body + skeleton; parts recovered from skin weights) and emits the 27-landmark set in stature fractions. One instrument measures control and candidates alike. |
 | `gate.py` | The factory-route gate (below). |
@@ -84,13 +84,19 @@ python3 foundry_build.py --template proportion-template-female.json \
 python3 gate.py --out build/gate
 ```
 
-Blender is resolved via `$FOUNDRY_BLENDER`, else
-`/opt/Blender/bin/blender`, else PATH. The builder's own contract is
-unchanged: `blender -b --python build_character.py -- <workdir>
-<spec.json>`; the spec's `morphs` list must carry the builder's full
+The builder's own contract is now the native bin:
+`foundry-build-character <workdir> <spec.json>` (and
+`foundry-build-template <spec.json> <stature_m> <out_stem>` for the
+template route); the spec's `morphs` list must carry the builder's full
 Fac_ name set (the converter emits the canonical 36), and materials
 referenced by body faces must be palette keys (the converter emits
-the canonical palette; deltas may override entries).
+the canonical palette; deltas may override entries). Named follow-on:
+`foundry_build.py` and `gate.py` still invoke the removed Blender
+builders — re-pointing the driver at the native bins is a separate
+scoped act; until it lands, the gate's verdicts stand on the parity
+recorded in the class-5 remainder account (gate.py's 27 landmarks
+evaluated on the native GLBs: 27/27 PASS for both references, zero
+verdict changes).
 
 ## The gate
 

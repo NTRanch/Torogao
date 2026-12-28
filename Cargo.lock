@@ -10785,6 +10785,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-foundry"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-frameparts"
 version = "0.7.0"
 

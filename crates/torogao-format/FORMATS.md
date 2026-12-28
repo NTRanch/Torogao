@@ -1165,23 +1165,29 @@ hex. Fields:
   Pins are inside the freeze hash by construction, like
   props: a tampered pin, or a tampered key under one,
   refuses at freeze validation before the gate measures.
-  The authoring/conversion half of the surface is
-  `tools/pin_convert.py` in this repository's root: a
-  Blender script that consumes a pin declaration as data,
-  builds the pin in Blender (anchor Empty bone-parented to
-  the host bone with keep-transform, IK on the declared
-  chain), bakes with visual keying (pure FK), and converts
-  the evaluated transforms into the working document above
-  with the pin embedded and its bind offset measured in
-  scene space. Run it as `blender -b --factory-startup
-  --python tools/pin_convert.py -- <mode>`, where `mode`
-  is `main` or `control` (the planted control: the IK
-  muted, which the drift gate must refuse). The in-tree
-  copy is byte-identical to the converter of record for
-  Lane F1 (sha256
+  The authoring/conversion half of the surface is the
+  native `pin-convert` bin of this crate
+  (`crates/torogao-format/src/bin/pin-convert.rs`): it
+  consumes the two rig artefacts and builds the pin
+  analytically (anchor fixed to the host bone at the
+  authored point, closed-form two-bone IK on the declared
+  chain under the legacy solver's pole convention, host
+  sway by the fitted F-Curve Bézier model), and emits the
+  working document above with the pin embedded and its
+  bind offset measured in scene space. Run it as
+  `pin-convert <mode> <a.glb> <b.glb> <out.json>`, where
+  `mode` is `main` or `control` (the planted control: the
+  IK muted, which the bind gate must refuse). It replaces
+  the Blender script `tools/pin_convert.py` (removed in
+  the class-5 Python walk, 2026-12-28), which was
+  byte-identical to the converter of record for Lane F1
+  (sha256
   `2c93897c88c336ca6276aefb68e151128ff2e2ebba3d2de3a5eea4c05221b622`),
   whose runs produced the gated scenes the pin gate's
-  numbers stand on.
+  numbers stand on; the native converter's parity against
+  those runs is recorded in the class-5 remainder account
+  (bind offset and control refusal identical, bind error
+  0.0 mm against the original's 0.0168 mm solver residue).
 - `op_log`: the clip format's shape — append-only, `seq`
   counting from 0 by ones, each entry `{seq, actor, session,
   op}` with `actor` one of `human`, `converter`, `agent`.
