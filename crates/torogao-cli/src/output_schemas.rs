@@ -292,6 +292,24 @@ fn schema_json(name: &str) -> Option<&'static str> {
         "meshy_text_to_image" => {
             "{\"properties\": {\"estimated_time\": {\"type\": \"string\"}, \"message\": {\"type\": \"string\"}, \"note\": {}, \"status\": {\"type\": \"string\"}, \"task_id\": {\"type\": \"string\"}}, \"required\": [\"estimated_time\", \"message\", \"status\", \"task_id\"], \"type\": \"object\"}"
         }
+        "estate-rig-validate" => {
+            "{\"properties\": {\"valid\": {\"type\": \"boolean\"}, \"format\": {\"type\": \"string\"}, \"name\": {\"type\": \"string\"}, \"parts\": {\"type\": \"integer\"}, \"parameters\": {\"type\": \"integer\"}, \"error\": {\"type\": \"string\"}}, \"required\": [\"valid\"], \"type\": \"object\"}"
+        }
+        "estate-rig-describe" => {
+            "{\"properties\": {\"name\": {\"type\": \"string\"}, \"format\": {\"type\": \"string\"}, \"canvas\": {\"type\": \"object\"}, \"parameters\": {\"type\": \"array\"}, \"parts\": {\"type\": \"array\"}, \"deformers\": {\"type\": \"array\"}, \"expressions\": {\"type\": \"array\"}, \"motions\": {\"type\": \"array\"}, \"loops\": {\"type\": \"array\"}, \"physics\": {\"type\": \"integer\"}, \"physicsChains\": {\"type\": \"integer\"}}, \"required\": [\"name\", \"parts\", \"parameters\"], \"type\": \"object\"}"
+        }
+        "estate-rig-measure-layers" => {
+            "{\"properties\": {\"canvas\": {\"type\": \"object\"}, \"layers\": {\"type\": \"array\"}, \"headHalfWidthAtEyeRow\": {\"type\": \"number\"}, \"turnShiftPx\": {\"type\": \"number\"}, \"turnShiftFitPx\": {\"type\": \"number\"}, \"turnClamped\": {\"type\": \"boolean\"}, \"foreshorten\": {\"type\": \"number\"}, \"mouth\": {}, \"flags\": {\"type\": \"array\"}}, \"required\": [\"canvas\", \"layers\", \"headHalfWidthAtEyeRow\"], \"type\": \"object\"}"
+        }
+        "estate-rig-auto-from-layers" => {
+            "{\"properties\": {\"name\": {\"type\": \"string\"}, \"parts\": {\"type\": \"integer\"}, \"parameters\": {\"type\": \"integer\"}, \"modelBytes\": {\"type\": \"integer\"}, \"out\": {\"type\": \"string\"}, \"model\": {\"type\": \"object\"}}, \"required\": [\"name\", \"parts\", \"parameters\", \"modelBytes\"], \"type\": \"object\"}"
+        }
+        "estate-rig-render-poses" => {
+            "{\"properties\": {\"rendered\": {\"type\": \"array\"}}, \"required\": [\"rendered\"], \"type\": \"object\"}"
+        }
+        "estate-rig-probe" => {
+            "{\"properties\": {\"poses\": {\"type\": \"array\"}, \"problems\": {\"type\": \"array\"}, \"ok\": {\"type\": \"boolean\"}}, \"required\": [\"poses\", \"problems\", \"ok\"], \"type\": \"object\"}"
+        }
         _ => return None,
     })
 }

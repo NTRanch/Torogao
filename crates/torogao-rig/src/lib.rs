@@ -138,6 +138,11 @@ pub mod automesh;
 pub mod cloth;
 pub mod contract;
 pub mod error;
+pub mod estate;
+pub mod estate_render;
+#[cfg(test)]
+pub mod estate_rig;
+pub mod estate_rigger;
 pub mod eval;
 pub mod fluid;
 pub mod ik_seam;

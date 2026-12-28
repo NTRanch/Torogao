@@ -3,7 +3,8 @@
 //! all registered tools. The original 64 were transcribed
 //! from the reference registry (version "5.0.0"); the
 //! meshy namespace (29 tools, registry "5.1.0") is the
-//! Meshy-compatible local surface documented at the tail
+//! Meshy-compatible local surface, and the rig namespace
+//! (6 tools) carries the estate-rig/1 surface at the tail
 //! of the table. Listings sort by name at runtime, as the
 //! reference does.
 
@@ -981,5 +982,59 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "disabled",
         gate: "no credit economy locally: the local surface is unmetered and keeps no usage ledger; local task history is available through meshy_list_tasks",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"page_num\":{\"description\":\"Page number.\",\"type\":\"integer\"},\"page_size\":{\"description\":\"Page size.\",\"type\":\"integer\"}},\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-validate",
+        namespace: "rig",
+        title: "Validate an estate-rig/1 model",
+        description: "Validates an estate-rig/1 model (inline object or modelPath file) with the format's fail-fast path-qualified validator; returns {valid:true,...} or {valid:false,error} with the one refusal.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"The estate-rig/1 model as a JSON object.\",\"type\":\"object\"},\"modelPath\":{\"description\":\"Path to an estate-rig/1 model JSON file (used when model is absent).\",\"type\":\"string\"}},\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-describe",
+        namespace: "rig",
+        title: "Describe an estate-rig/1 model",
+        description: "Returns the patch-writer's view of a valid estate-rig/1 model: canvas, parameters, parts with rest boxes and warp stops, deformers, and the expressions/motions/loops summary.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"The estate-rig/1 model as a JSON object.\",\"type\":\"object\"},\"modelPath\":{\"description\":\"Path to an estate-rig/1 model JSON file (used when model is absent).\",\"type\":\"string\"}},\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-measure-layers",
+        namespace: "rig",
+        title: "Measure role-named PNG layers",
+        description: "Measures a directory of role-named PNG layers (face, eye_L, eye_R required) without building a rig: alpha boxes, centroids, head half-width at the eye row, turn fit with its clamp, iris/eye fit and cropped-edge flags. Refusals are named (missing role, partial lip set, size mismatch, empty layer).",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"layersDir\":{\"description\":\"Directory holding one <role>.png per layer, full-canvas transparent PNGs.\",\"type\":\"string\"}},\"required\":[\"layersDir\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-auto-from-layers",
+        namespace: "rig",
+        title: "Auto-rig estate-rig/1 from layers",
+        description: "Deterministically rigs an estate-rig/1 model from a directory of role-named PNG layers (pixel measurement only, no ML): atlas, grid meshes, head turn/nod warp, eyelid folds, gaze clips, mouth warps, hair physics, and the declared motions/loops/expressions. Same layer set yields byte-identical model JSON. Writes the model to out when given, else returns it inline.",
+        posture: "export",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"layersDir\":{\"description\":\"Directory holding one <role>.png per layer.\",\"type\":\"string\"},\"name\":{\"description\":\"Model name (default estate-rig).\",\"type\":\"string\"},\"out\":{\"description\":\"Output path for the model JSON; omit to return the model inline.\",\"type\":\"string\"}},\"required\":[\"layersDir\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-render-poses",
+        namespace: "rig",
+        title: "Render estate-rig/1 poses",
+        description: "Renders named poses of an estate-rig/1 model with the deterministic CPU driven render (bindings, deformers, warps, clipping, occlusion) into outDir as <name>.png files, with a per-pose byte hash. A pose is a parameter set or an expression name.",
+        posture: "export",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"The estate-rig/1 model as a JSON object.\",\"type\":\"object\"},\"modelPath\":{\"description\":\"Path to an estate-rig/1 model JSON file (used when model is absent).\",\"type\":\"string\"},\"outDir\":{\"description\":\"Directory the pose PNGs are written into (created if absent).\",\"type\":\"string\"},\"poses\":{\"description\":\"Poses: [{name, parameters:{id:value}} or {name, expression:id}], 1..=32.\",\"items\":{\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"outDir\",\"poses\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "estate-rig-probe",
+        namespace: "rig",
+        title: "Probe an estate-rig/1 model",
+        description: "Driven self-check of an estate-rig/1 model: rest pose plus every parameter's min and max extremes are posed and rendered; degenerate-triangle and out-of-canvas findings are reported per pose.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"The estate-rig/1 model as a JSON object.\",\"type\":\"object\"},\"modelPath\":{\"description\":\"Path to an estate-rig/1 model JSON file (used when model is absent).\",\"type\":\"string\"}},\"type\":\"object\"}",
     },
 ];
