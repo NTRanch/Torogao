@@ -14,13 +14,17 @@ from two workspace programmes of record:
 
 - `mm.py` — the mechanism (Clip/Rig/FK, features, DB, census).
   Unmodified from lane 6 (sha256 of record in the tranche record).
-- `mm_cli.py` — drive/census driver. G-7 changes, marked in-line:
+  Ported 2026-12-28 to `crates/torogao-motion-matching` (module
+  `mm`); the Python file's documented CLI never existed in code
+  (argparse imported, no entry point), so it ports as library.
+- `mm_cli.py` — drive/census driver (Rust bin `mm-cli`). G-7 changes, marked in-line:
   drive outputs now carry the **full** canonical162 hierarchy
   SHA-256 as `rig` (lane 6 wrote a 16-hex prefix, refused by the
   validator as `TG-CLIP-RIG-IDENTITY`) and an op_log op within
   the 128-byte field limit (lane 6's was 132 bytes,
   `TG-CLIP-FIELD-TOO-LONG`). Channel data is unchanged.
-- `stitch_closed.py` — the closed-loop stitch: trajectory servo +
+- `stitch_closed.py` — the closed-loop stitch (Rust module
+  `stitch` in the same crate): trajectory servo +
   heading servo + switch blend over `mm_cli.drive`'s picks
   (frozen parameters GAIN=1.0, U_MAX=0.040 m/frame, SLEW=0.20
   rad/pick, BLEND_SWITCH=10). With the discipline disabled by
@@ -28,8 +32,11 @@ from two workspace programmes of record:
 - `corpus/` — the 13-clip authored locomotion corpus on
   canonical162 (1590 frames @30 fps) + `manifest.json`
   (per-clip sha256, step census, DB admission 1230/1230).
-  Regenerate: `python3 build_corpus.py` then
-  `python3 make_manifest.py` (twin-run byte-identical).
+  Regenerate: `cargo run -p torogao-motion-matching --bin
+  build-corpus` then `--bin make-manifest` (twin-run
+  byte-identical; the Python originals were removed 2026-12-28
+  after the Rust port passed its differentials — see the crate's
+  tests/differential.rs).
 - `queries/` — the two evaluation query performances of record
   (ayaka3s mocap draft, Wrenna R6 frozen dance) + the
   canonical162 characterisation + the ayaka stage data the
@@ -60,9 +67,10 @@ twin-run byte-identical). Supplementary locomotion queries
 (held-out authored path, leave-one-out turn): tranche RMSE
 0.011 / 0.012 m, steps 104.7 / 99.2 mm.
 
-Run it: `python3 run_eval.py` (baseline) then
-`python3 run_eval_tranche.py`, `python3 suppl_eval.py`,
-`python3 suppl_eval_tranche.py`.
+Run it: `cargo run -p torogao-motion-matching --bin run-eval`
+(baseline) then `--bin run-eval-tranche`, `--bin suppl-eval`,
+`--bin suppl-eval-tranche` (each takes `--root
+tools/motion-matching` when run outside the repo root).
 
 ## Named limitations (carried from the tranche record)
 

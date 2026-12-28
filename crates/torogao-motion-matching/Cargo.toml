@@ -1,0 +1,16 @@
+[package]
+name = "torogao-motion-matching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Motion matching over torogao-motion-clip/2: pose-search database, trajectory+pose features, open/closed-loop stitch drives, authored locomotion corpus builder, and the evaluation runners. Rust port of the former tools/motion-matching Python tools (G-7 landing); behaviour is gated by differentials against the Python ground truth of record (the committed corpus/eval artefacts)."
+
+[dependencies]
+serde_json = { workspace = true }
+sha2 = "0.10"
+torogao-mocap = { path = "../torogao-mocap" }
+
+[lib]
+name = "torogao_motion_matching"
+path = "src/lib.rs"

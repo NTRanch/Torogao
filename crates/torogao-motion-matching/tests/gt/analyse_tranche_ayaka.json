@@ -1,0 +1,130 @@
+{
+ "frames": 90,
+ "root_travel_xz_m": 1.099,
+ "query_travel_xz_m": 6.111,
+ "picks": [
+  {
+   "t": 0,
+   "clip": "(initial)",
+   "frame": 0,
+   "out_travel_m": 0.127,
+   "query_travel_m": 0.065,
+   "end_dev_m": 0.061
+  },
+  {
+   "t": 10,
+   "clip": "loco_idle",
+   "frame": 9,
+   "out_travel_m": 0.195,
+   "query_travel_m": 0.081,
+   "end_dev_m": 0.214
+  },
+  {
+   "t": 20,
+   "clip": "loco_turn_right90",
+   "frame": 54,
+   "out_travel_m": 0.162,
+   "query_travel_m": 0.026,
+   "end_dev_m": 0.026
+  },
+  {
+   "t": 30,
+   "clip": "loco_turn_right90",
+   "frame": 63,
+   "out_travel_m": 0.028,
+   "query_travel_m": 0.099,
+   "end_dev_m": 0.102
+  },
+  {
+   "t": 40,
+   "clip": "loco_turn_right90",
+   "frame": 72,
+   "out_travel_m": 0.156,
+   "query_travel_m": 0.271,
+   "end_dev_m": 0.014
+  },
+  {
+   "t": 50,
+   "clip": "loco_turn_right90",
+   "frame": 83,
+   "out_travel_m": 0.066,
+   "query_travel_m": 0.058,
+   "end_dev_m": 0.023
+  },
+  {
+   "t": 60,
+   "clip": "loco_turn_right90",
+   "frame": 89,
+   "out_travel_m": 0.023,
+   "query_travel_m": 0.011,
+   "end_dev_m": 0.054
+  },
+  {
+   "t": 70,
+   "clip": "loco_turn_right90",
+   "frame": 65,
+   "out_travel_m": 0.03,
+   "query_travel_m": 0.153,
+   "end_dev_m": 0.129
+  },
+  {
+   "t": 80,
+   "clip": "loco_turn_right90",
+   "frame": 74,
+   "out_travel_m": 0.03,
+   "query_travel_m": 0.165,
+   "end_dev_m": 0.007
+  }
+ ],
+ "step_all": {
+  "max_mm": 108.5,
+  "p99_mm": 108.3,
+  "n_over_120": 0,
+  "n": 89
+ },
+ "step_at_clip_switches": {
+  "max_mm": 59.8,
+  "p99_mm": 58.7,
+  "n_over_120": 0,
+  "n": 14
+ },
+ "step_at_searches": {
+  "max_mm": 108.5,
+  "p99_mm": 94.1,
+  "n_over_120": 0,
+  "n": 56
+ },
+ "step_elsewhere": {
+  "max_mm": 108.5,
+  "p99_mm": 108.3,
+  "n_over_120": 0,
+  "n": 75
+ },
+ "top_steps": [
+  {
+   "frame": 30,
+   "mm": 108.5,
+   "joint": "mixamorig:LeftFoot"
+  },
+  {
+   "frame": 29,
+   "mm": 108.2,
+   "joint": "mixamorig:LeftFoot"
+  },
+  {
+   "frame": 28,
+   "mm": 87.7,
+   "joint": "mixamorig:LeftLeg"
+  },
+  {
+   "frame": 50,
+   "mm": 82.3,
+   "joint": "mixamorig:RightFoot"
+  },
+  {
+   "frame": 46,
+   "mm": 74.8,
+   "joint": "mixamorig:RightFoot"
+  }
+ ]
+}
