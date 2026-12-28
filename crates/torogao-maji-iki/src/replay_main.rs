@@ -22,11 +22,19 @@
 //! state seeded by the replay's inherit seed, and prints the
 //! same digests. Live and replayed digests are identical:
 //! that equality is the exposure's determinism proof.
+//!
+//! GT23: the live runs below are driven through the hosted
+//! runtime — a `Session<MajiCore>` over the core's replay
+//! state, one Invoke per input — not through a bespoke
+//! apply loop. The `.detreplay.gz` artefact format itself is
+//! a data format (the 0551 replay exposure), not session
+//! code, and is unchanged.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use torogao_maji_iki::body_lines::{body_to_inputs, inputs_to_body};
+use torogao_maji_iki_core::host::{MajiCore, input_to_command};
 use torogao_maji_iki_core::replay::{GameState, Input, canonical_script};
 use torogao_maji_iki_core::save::{
     Category, CategoryData, GameState as SaveState, Record, SAVE_DATA_VER, Value,
@@ -35,6 +43,7 @@ use torogao_maji_iki_core::save0551::{
     Replay, ReplayStartState, START_STATE_TABLES, decode_replay, encode_replay, viewer_env_from_pla,
 };
 use torogao_maji_iki_core::time_loop::Edition;
+use torogao_runtime::Session;
 
 /// The canonical run's seed (the S2 harness seed).
 const CANONICAL_SEED: u32 = 0xC0FFEE;
@@ -75,14 +84,15 @@ fn fresh_start_state() -> ReplayStartState {
 /// digests at the cadence. Returns the end state and the
 /// `(applied, checksum_hex)` digests.
 fn run_with_digests(seed: u32, inputs: &[Input]) -> (GameState, Vec<(usize, String)>) {
-    let mut state = GameState::new(Edition::Paid, seed);
+    let mut session = Session::new(MajiCore::new(Edition::Paid, seed));
     let mut digests = Vec::new();
     for (index, &input) in inputs.iter().enumerate() {
-        state.apply(input);
+        session.step(&[input_to_command(input)]);
         if (index + 1) % CHECKPOINT_EVERY == 0 {
-            digests.push((index + 1, state.checksum_hex()));
+            digests.push((index + 1, session.core().state().checksum_hex()));
         }
     }
+    let state = session.core().state().clone();
     if inputs.len() % CHECKPOINT_EVERY != 0 || inputs.is_empty() {
         digests.push((inputs.len(), state.checksum_hex()));
     }
@@ -154,12 +164,14 @@ fn main() -> ExitCode {
     match args.len() {
         0 => {
             let script = canonical_script();
-            let state =
-                torogao_maji_iki_core::replay::run_replay(Edition::Paid, CANONICAL_SEED, &script);
+            let mut session = Session::new(MajiCore::new(Edition::Paid, CANONICAL_SEED));
+            for &input in &script {
+                session.step(&[input_to_command(input)]);
+            }
             println!(
                 "maji-iki-replay: inputs={} checksum={}",
                 script.len(),
-                state.checksum_hex()
+                session.core().state().checksum_hex()
             );
             ExitCode::SUCCESS
         }

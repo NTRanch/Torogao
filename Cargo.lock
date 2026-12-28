@@ -10972,6 +10972,7 @@ dependencies = [
  "image",
  "softbuffer",
  "torogao-maji-iki-core",
+ "torogao-runtime",
  "winit",
 ]
 
@@ -10995,6 +10996,7 @@ name = "torogao-maji-iki-core"
 version = "0.7.0"
 dependencies = [
  "schisma",
+ "torogao-runtime",
 ]
 
 [[package]]

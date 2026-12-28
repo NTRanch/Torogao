@@ -19,6 +19,7 @@ pub mod data;
 pub mod delta0551;
 pub mod formats0551;
 pub mod harness0551;
+pub mod host;
 pub mod mesh_catalog;
 pub mod mesh_parts;
 pub mod nrbf0551;

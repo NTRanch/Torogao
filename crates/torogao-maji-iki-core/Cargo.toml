@@ -11,4 +11,5 @@ default = ["prove"]
 prove = ["dep:schisma"]
 
 [dependencies]
+torogao-runtime = { path = "../torogao-runtime", version = "0.7.0" }
 schisma = { path = "../../../../Qompass/schisma/crate", optional = true }
