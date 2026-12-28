@@ -21,6 +21,8 @@
 //! `exposed == 0` at every displacement at or below its rated
 //! displacement.
 
+pub mod split;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;

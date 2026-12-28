@@ -7,6 +7,8 @@ rust-version.workspace = true
 description = "layersplit/1 format for Torogao: flat-image to rig-ready layer split manifests, validation, and the exposure audit. Torogao's own implementation of the sumus C1 stage; no code shared with any other engine tree."
 
 [dependencies]
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["load-dynamic", "ndarray"] }
+ndarray = "0.17"
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
