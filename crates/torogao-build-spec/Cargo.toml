@@ -1,0 +1,28 @@
+[package]
+name = "torogao-build-spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "extraction-to-build-spec/1 toolchain (C6; T3/GAP-07 + T14/GAP-18): census -> build-spec converter, GLB bindpose proportion measurement, and the build-spec/part-spec verifier with planted-control selftests. Rust port of the former tools/build-spec Python scripts (stdlib only there; serde_json + sha2 + regex here). Deterministic: same input bytes in, byte-identical output out."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+regex = "1"
+
+[lib]
+name = "torogao_build_spec"
+path = "src/lib.rs"
+
+[[bin]]
+name = "build-spec-convert"
+path = "src/bin/build-spec-convert.rs"
+
+[[bin]]
+name = "build-spec-measure-glb"
+path = "src/bin/build-spec-measure-glb.rs"
+
+[[bin]]
+name = "build-spec-verify"
+path = "src/bin/build-spec-verify.rs"

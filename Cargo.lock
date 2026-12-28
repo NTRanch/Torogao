@@ -10624,6 +10624,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-build-spec"
+version = "0.7.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-canon-gap"
 version = "0.7.0"
 dependencies = [
