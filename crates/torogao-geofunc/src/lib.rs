@@ -15,6 +15,7 @@ pub mod bridge;
 pub mod canon;
 pub mod corpus;
 pub mod export;
+pub mod merge_by_distance;
 pub mod ledger;
 pub mod params;
 pub mod partglb;
