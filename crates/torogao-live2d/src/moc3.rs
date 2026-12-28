@@ -43,6 +43,24 @@
 //! declines the section. The new-generation entry-60
 //! records and entry-70 slots past the identified regions
 //! are bounded and counted, never interpreted.
+//!
+//! The glue layer (entries 90/94–100) is this crate's own
+//! recovery, identified against the commercial runtime in
+//! the B3 mechanism programme (leg 1): entry 90 holds the
+//! glue IDs; entries 94/95 hold, per glue, the follower
+//! and target drawable indices; entries 96/97 partition
+//! entry 99's (follower vertex, target vertex) u16 pairs
+//! by per-glue begins/counts in u16 units; entry 98 holds
+//! one f32 weight pair per pair — (target weight, own
+//! weight), summing to 1 — and entry 100 one f32 intensity
+//! per glue. Count fields 20/21/22 carry the glue count,
+//! the pair-pool u16 total, and the glue keyform total;
+//! the verified layout has exactly one keyform per glue
+//! (field 22 == field 20). The layer parses whole or not
+//! at all, under the same discipline as the deformer
+//! layer: any failed identity leaves `Moc3::glues` empty.
+//! Glue-region entries 88/89 and 91–93 are not
+//! interpreted.
 
 use crate::error::{Live2dError, Result};
 
@@ -114,6 +132,14 @@ const DRAW_ORDER_GROUP_MAXIMUMS_ENTRY: usize = 84;
 const DRAW_ORDER_GROUP_MINIMUMS_ENTRY: usize = 85;
 const DRAW_ORDER_OBJECT_TYPES_ENTRY: usize = 86;
 const DRAW_ORDER_OBJECT_INDICES_ENTRY: usize = 87;
+const GLUE_IDS_ENTRY: usize = 90;
+const GLUE_DRAWABLE_A_ENTRY: usize = 94;
+const GLUE_DRAWABLE_B_ENTRY: usize = 95;
+const GLUE_PAIR_BEGINS_ENTRY: usize = 96;
+const GLUE_PAIR_COUNTS_ENTRY: usize = 97;
+const GLUE_PAIR_WEIGHTS_ENTRY: usize = 98;
+const GLUE_PAIR_INDICES_ENTRY: usize = 99;
+const GLUE_INTENSITIES_ENTRY: usize = 100;
 
 /// The highest entry index this reader consumes; a file whose
 /// offset table is shorter does not carry the verified layout.
@@ -132,6 +158,8 @@ const DRAWABLE_MASKS_MAX: usize = 33_554_432;
 const DRAW_ORDER_GROUPS_MAX: usize = 100_000;
 const DRAW_ORDER_GROUP_OBJECTS_MAX: usize = 1_000_000;
 const BINDINGS_MAX: usize = 1_000_000;
+const GLUES_MAX: usize = 100_000;
+const GLUE_PAIRS_MAX: usize = 1_000_000;
 
 /// The moc3 canvas: pixels per unit, origin, and pixel
 /// dimensions (the shipped convention carries the origin at
@@ -309,6 +337,35 @@ pub struct DeformerKeyformData {
     pub extra_keyform_slots: usize,
 }
 
+/// One glued vertex pair of a glue: the follower
+/// drawable's vertex is pulled toward the target
+/// drawable's vertex by `target_weight` (entry 98's first
+/// weight of the pair; the second is the follower's own
+/// weight, validated to sum with it to 1).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GluePair {
+    pub vertex: u16,
+    pub target_vertex: u16,
+    pub target_weight: f32,
+}
+
+/// One glue (entries 90/94–100): a follower drawable
+/// whose listed vertices are pulled toward a target
+/// drawable's vertices after both evaluate. `intensity`
+/// is the glue's entry-100 scalar (its single keyform's
+/// weight in the verified layout).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Glue {
+    pub id: String,
+    /// Follower drawable index (entry 94).
+    pub drawable: usize,
+    /// Target drawable index (entry 95); its vertices
+    /// never move.
+    pub target: usize,
+    pub intensity: f32,
+    pub pairs: Vec<GluePair>,
+}
+
 /// A parsed moc3: the whole model the format records,
 /// validated as one body.
 #[derive(Debug, Clone, PartialEq)]
@@ -325,6 +382,9 @@ pub struct Moc3 {
     /// Deformer keyform data + the keyform-binding layer,
     /// when the file carries them and they reconcile.
     pub deformer_data: Option<DeformerKeyformData>,
+    /// The glue layer, when the file carries it and it
+    /// reconciles.
+    pub glues: Option<Vec<Glue>>,
 }
 
 // ------------------------------------------------------------
@@ -351,6 +411,18 @@ fn read_f32_array(bytes: &[u8], at: u32, count: usize) -> Result<Vec<f32>> {
     let mut out = Vec::with_capacity(count);
     for index in 0..count {
         out.push(f32::from_bits(read_u32(bytes, at as usize + index * 4)?));
+    }
+    Ok(out)
+}
+
+fn read_u16_array(bytes: &[u8], at: u32, count: usize) -> Result<Vec<u16>> {
+    let mut out = Vec::with_capacity(count);
+    for index in 0..count {
+        let offset = at as usize + index * 2;
+        let slice = bytes.get(offset..offset + 2).ok_or_else(|| {
+            Live2dError::truncated(format!("u16 read at {offset} overruns the moc3"))
+        })?;
+        out.push(u16::from_le_bytes(slice.try_into().expect("2 bytes")));
     }
     Ok(out)
 }
@@ -596,6 +668,8 @@ impl Moc3 {
         let deformer_data =
             parse_deformer_data(bytes, &offsets, &counts, &deformers, &drawables, &bindings);
 
+        let glues = parse_glue_data(bytes, &offsets, &counts, &drawables);
+
         let draw_order_groups = parse_draw_order(
             bytes,
             &offsets,
@@ -615,6 +689,7 @@ impl Moc3 {
             bindings,
             draw_order_groups,
             deformer_data,
+            glues,
         })
     }
 }
@@ -1445,4 +1520,114 @@ fn parse_deformer_data(
         extra_records,
         extra_keyform_slots: slot_total - drawable_slots,
     })
+}
+
+/// Parse the glue layer (entries 90/94–100), whole or not
+/// at all: any failed identity returns None and the model
+/// evaluates without glue (the layer is additive, like the
+/// deformer layer). The layout is this crate's own
+/// recovery, verified against the commercial runtime on
+/// atomholly (26 glues, 626 pairs; see the module note).
+///
+/// Identities enforced: count fields 20/21/22 carry the
+/// glue count, the pair-pool u16 total, and the glue
+/// keyform total, and the verified layout has exactly one
+/// keyform per glue (fields 20 and 22 equal); the
+/// per-glue pair begins/counts (entries 96/97, in u16
+/// units) start at 0, are even, and sum to field 21; the
+/// follower/target drawable indices (entries 94/95) are
+/// in range and distinct; every pair's vertex indices
+/// (entry 99) are inside the named drawables; every
+/// weight pair (entry 98) is finite, in [0, 1], and sums
+/// to 1; every intensity (entry 100) is finite and in
+/// [0, 1].
+fn parse_glue_data(
+    bytes: &[u8],
+    offsets: &[u32],
+    counts: &[i32; 32],
+    drawables: &[Drawable],
+) -> Option<Vec<Glue>> {
+    if offsets.len() <= GLUE_INTENSITIES_ENTRY {
+        return None;
+    }
+    let glue_count = bounded(counts[20], GLUES_MAX, "glues").ok()?;
+    if glue_count == 0 || counts[22] != counts[20] {
+        return None;
+    }
+    let pool_u16 = bounded(counts[21], GLUE_PAIRS_MAX * 2, "glue pair pool").ok()?;
+    if pool_u16 % 2 != 0 {
+        return None;
+    }
+    let ids = read_id_table(bytes, offsets[GLUE_IDS_ENTRY], glue_count, "glue").ok()?;
+    let followers = read_i32_array(bytes, offsets[GLUE_DRAWABLE_A_ENTRY], glue_count).ok()?;
+    let targets = read_i32_array(bytes, offsets[GLUE_DRAWABLE_B_ENTRY], glue_count).ok()?;
+    let begins = read_i32_array(bytes, offsets[GLUE_PAIR_BEGINS_ENTRY], glue_count).ok()?;
+    let pair_counts = read_i32_array(bytes, offsets[GLUE_PAIR_COUNTS_ENTRY], glue_count).ok()?;
+    let intensities = read_f32_array(bytes, offsets[GLUE_INTENSITIES_ENTRY], glue_count).ok()?;
+    let pair_total = pool_u16 / 2;
+    let indices = read_u16_array(bytes, offsets[GLUE_PAIR_INDICES_ENTRY], pool_u16).ok()?;
+    let weights = read_f32_array(bytes, offsets[GLUE_PAIR_WEIGHTS_ENTRY], pair_total * 2).ok()?;
+
+    let mut glues = Vec::with_capacity(glue_count);
+    let mut cursor: usize = 0;
+    for glue in 0..glue_count {
+        let follower = usize::try_from(followers[glue]).ok()?;
+        let target = usize::try_from(targets[glue]).ok()?;
+        if follower >= drawables.len() || target >= drawables.len() || follower == target {
+            return None;
+        }
+        let intensity = intensities[glue];
+        if !intensity.is_finite() || !(0.0..=1.0).contains(&intensity) {
+            return None;
+        }
+        if begins[glue] < 0 || begins[glue] as usize != cursor * 2 {
+            return None;
+        }
+        let count = pair_counts[glue];
+        if count < 0 || count % 2 != 0 {
+            return None;
+        }
+        let pair_count = count as usize / 2;
+        if cursor.checked_add(pair_count)? > pair_total {
+            return None;
+        }
+        let follower_vertices = drawables[follower].vertex_count();
+        let target_vertices = drawables[target].vertex_count();
+        let mut pairs = Vec::with_capacity(pair_count);
+        for pair in 0..pair_count {
+            let at = cursor + pair;
+            let vertex = indices[at * 2] as usize;
+            let target_vertex = indices[at * 2 + 1] as usize;
+            if vertex >= follower_vertices || target_vertex >= target_vertices {
+                return None;
+            }
+            let target_weight = weights[at * 2];
+            let own_weight = weights[at * 2 + 1];
+            if !target_weight.is_finite()
+                || !own_weight.is_finite()
+                || !(0.0..=1.0).contains(&target_weight)
+                || !(0.0..=1.0).contains(&own_weight)
+                || (target_weight + own_weight - 1.0).abs() > 1.0e-3
+            {
+                return None;
+            }
+            pairs.push(GluePair {
+                vertex: indices[at * 2],
+                target_vertex: indices[at * 2 + 1],
+                target_weight,
+            });
+        }
+        cursor += pair_count;
+        glues.push(Glue {
+            id: ids[glue].clone(),
+            drawable: follower,
+            target,
+            intensity,
+            pairs,
+        });
+    }
+    if cursor != pair_total {
+        return None;
+    }
+    Some(glues)
 }

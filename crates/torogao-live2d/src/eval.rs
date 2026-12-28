@@ -48,17 +48,26 @@
 //! chain. Deformers that cannot apply are counted in the
 //! report with their reason.
 //!
-//! Two residuals are named, not hidden. At parameter
-//! defaults the verified model reproduces the commercial
-//! runtime within float noise on every atomholly drawable
-//! except one mirrored pair, off by at most 0.0082 model
-//! units through a segment the model otherwise reproduces
-//! exactly; the mechanism is not identified. At posed
-//! (off-default) parameter values a further small
-//! discrepancy appears in deformer-bearing chains,
-//! bounded by 0.056 model units across the posed states
-//! the gate exercises; it is likewise unidentified. The
-//! gate holds both bounds.
+//! After every drawable's chain, the glue layer applies
+//! (`Moc3::glues`, recovered in the moc3 reader): in file
+//! order, each glued follower vertex moves toward its
+//! target drawable's evaluated vertex by the glue's
+//! intensity times the pair's target weight; target
+//! vertices never move. Glue is part of the applied
+//! evaluation (the deformer-off baseline does not apply
+//! it). This stage is what the B3a account recorded as
+//! residual (1) — a mirrored drawable pair 0.0082 off the
+//! runtime at defaults through a chain the model otherwise
+//! reproduced exactly: the pair is glued (follower
+//! vertices at target weight 1.0), and with glue applied
+//! the defaults comparator is exact on all 128 drawables.
+//!
+//! One residual is named, not hidden. At posed
+//! (off-default) parameter values a small discrepancy
+//! appears in deformer-bearing chains, bounded by 0.056
+//! model units across the posed states the gate
+//! exercises; its mechanism is not identified. The gate
+//! holds that bound.
 
 use std::collections::BTreeMap;
 
@@ -104,6 +113,10 @@ pub struct Evaluation {
     pub deformer_unapplied: BTreeMap<&'static str, usize>,
     /// Drawables carrying a real clipping mask.
     pub masked_drawables: usize,
+    /// Glue pairs applied in this evaluation (0 when the
+    /// glue layer was not recovered or the deformer stage
+    /// is off).
+    pub glued_vertices: usize,
 }
 
 /// One axis of a drawable's grid: the segment the parameter
@@ -187,6 +200,7 @@ pub fn evaluate_with(
         deformers_applied: 0,
         deformer_unapplied: BTreeMap::new(),
         masked_drawables: 0,
+        glued_vertices: 0,
     };
 
     // Deformer states for this evaluation (empty when the
@@ -448,6 +462,35 @@ pub fn evaluate_with(
             opacity,
             draw_order,
         });
+    }
+    // Glue applies last, in file order, over the evaluated
+    // positions: a follower vertex moves toward its target
+    // vertex by intensity * target_weight; targets are read
+    // at their current (possibly already glued) positions,
+    // which is the order the runtime's outputs reconcile
+    // in. Target vertices themselves never move.
+    if apply_deformers {
+        if let Some(glues) = &moc3.glues {
+            for glue in glues {
+                let pull = glue.intensity;
+                if pull == 0.0 {
+                    continue;
+                }
+                for pair in &glue.pairs {
+                    let target = &report.drawables[glue.target].positions;
+                    let (tx, ty) = (
+                        target[pair.target_vertex as usize * 2],
+                        target[pair.target_vertex as usize * 2 + 1],
+                    );
+                    let positions = &mut report.drawables[glue.drawable].positions;
+                    let at = pair.vertex as usize * 2;
+                    let t = pull * pair.target_weight;
+                    positions[at] += t * (tx - positions[at]);
+                    positions[at + 1] += t * (ty - positions[at + 1]);
+                    report.glued_vertices += 1;
+                }
+            }
+        }
     }
     report.deformers_applied = applied_flags.iter().filter(|flag| **flag).count();
     report

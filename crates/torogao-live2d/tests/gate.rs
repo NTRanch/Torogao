@@ -365,7 +365,20 @@ fn atomholly_deformers_and_masks_apply() {
     assert_eq!(data.extra_records, 284);
     assert_eq!(data.extra_keyform_slots, 273);
 
+    // The glue layer recovers whole: 26 glues, 626 pairs
+    // (the B3 mechanism programme's leg-1 identification).
+    let glues = moc3
+        .glues
+        .as_ref()
+        .expect("atomholly glue data must recover");
+    assert_eq!(glues.len(), 26);
+    assert_eq!(
+        glues.iter().map(|glue| glue.pairs.len()).sum::<usize>(),
+        626
+    );
+
     let defaults = evaluate(moc3, &BTreeMap::new());
+    assert_eq!(defaults.glued_vertices, 626);
     assert_eq!(defaults.deformer_parented_drawables, 128);
     assert_eq!(defaults.masked_drawables, 39);
     eprintln!(
@@ -671,14 +684,14 @@ fn synthetic_warp_deformer_maps_through_its_grid() {
 /// without it the test skips unless specimens are
 /// required.
 ///
-/// The bounds are the measured ones from the B3a
-/// investigation, not aspirations: at defaults every
-/// drawable matches within float noise except the named
-/// mirrored pair (drawables 43 and 73, at most 0.0082
-/// model units); at posed values a further small
-/// discrepancy in deformer-bearing chains is bounded per
-/// case below. Both residuals are recorded in the eval
-/// module note.
+/// The bounds are the measured ones, not aspirations:
+/// at defaults every drawable matches within float noise
+/// (the B3a residual on the mirrored pair 43/73 was the
+/// then-unrecovered glue layer; with glue applied the
+/// defaults case is exact on all 128 drawables, worst
+/// 1.6e-6); at posed values a further small discrepancy
+/// in deformer-bearing chains is bounded per case below.
+/// That residual is recorded in the eval module note.
 #[test]
 fn atomholly_matches_cubism_core_truth() {
     let (Some(dir), Some(truth_dir)) = (
@@ -708,8 +721,8 @@ fn atomholly_matches_cubism_core_truth() {
             file: "truth3-defaults.json",
             overrides: vec![],
             exact_threshold: 2.0e-5,
-            exact_min: 126,
-            worst_bound: 0.01,
+            exact_min: 128,
+            worst_bound: 2.0e-5,
         },
         TruthCase {
             file: "truth3-posed-43-10.json",

@@ -309,6 +309,7 @@ fn run() -> torogao_live2d::Result<String> {
             "deformers_applied": defaults.deformers_applied,
             "deformer_unapplied": deformer_unapplied,
             "masked_drawables": defaults.masked_drawables,
+            "glued_vertices": defaults.glued_vertices,
             "max_displacement_default_vs_posed": defaults.max_displacement(&posed),
         },
         "frames": {

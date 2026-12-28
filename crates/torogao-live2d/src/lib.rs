@@ -31,6 +31,14 @@
 //!   deformers counted as unapplied in the report, never
 //!   silently dropped. The new-generation entry-60 records
 //!   and entry-70 tail slots are counted, not interpreted.
+//! - **Glue** (the moc3 glue layer, entries 90/94–100) is
+//!   recovered under this crate's own identification
+//!   (verified against Cubism Core 5.1.0 on atomholly:
+//!   26 glues, 626 vertex pairs) and applied after the
+//!   deformer chains (see `eval`). Files whose glue
+//!   sections do not reconcile evaluate without glue;
+//!   the applied pair count is reported, never silently
+//!   dropped. The estate writer emits no glue layer.
 //! - **Shipped-file drawable binding targets** follow the
 //!   commercial editor's target space, which the recovered
 //!   evidence does not fully identify (in atomholly the
