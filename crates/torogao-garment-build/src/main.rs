@@ -9,6 +9,11 @@
 //!           acceptance bars (U1/G3/M1, and G4 with
 //!           --body-glb)
 //!   hash    a JSON document's freeze (dialect A or B)
+//!   loft    a garment-draft/1 + body GLB -> garment GLB +
+//!           garment-hand-measure/1 + garment-adjustment-
+//!           record/1 (the native garment_fit replacement:
+//!           --draft --body-glb --out [--adjustments]
+//!           [--measure-out] [--record-out])
 //!
 //! Inputs are always verified: the resolved document and the
 //! body document against their freezes of record, the body
@@ -50,6 +55,7 @@ fn run(args: &[String]) -> GwbResult<()> {
         "verify" => cmd_verify(&opts),
         "check" => cmd_check(&opts),
         "hash" => cmd_hash(&opts),
+        "loft" => cmd_loft(&opts),
         other => Err(GwbError::field(format!("unknown subcommand `{other}`"))),
     }
 }
@@ -681,4 +687,19 @@ fn garment_triangles(
         }
     }
     Ok((verts, tris))
+}
+
+
+fn cmd_loft(opts: &HashMap<String, String>) -> GwbResult<()> {
+    let args = torogao_garment_build::handloft::LoftArgs {
+        draft: req(opts, "draft")?,
+        body: req(opts, "body-glb")?,
+        out: req(opts, "out")?,
+        adjustments: opts.get("adjustments").cloned(),
+        measure_out: opts.get("measure-out").cloned(),
+        record_out: opts.get("record-out").cloned(),
+    };
+    let line = torogao_garment_build::handloft::run_loft(&args)?;
+    println!("{line}");
+    Ok(())
 }

@@ -9,15 +9,20 @@
 //! (design §2). Any refusal aborts with no partial GLB.
 //!
 //! Dual usability (estate doctrine): the `garment-build` CLI
-//! and this typed API are the code surface; the Blender
-//! driver (`tools/blender/garment_fit.py`) building the
-//! identical loft from the same `garment-draft/1` is the hand
-//! surface, with parity measured as fit-report agreement.
+//! and this typed API are the code surface. The `loft`
+//! subcommand (module `handloft`) is the native replacement
+//! for the retired Blender hand driver
+//! (`tools/blender/garment_fit.py`, class-5 bench
+//! replacement, 2026-12-28): it builds the identical simple
+//! loft from the same `garment-draft/1`, with parity
+//! measured as hand-measure agreement against the Blender
+//! oracle's recorded outputs.
 
 pub mod body;
 pub mod build;
 pub mod canonical;
 pub mod draft;
+pub mod handloft;
 pub mod error;
 pub mod inputs;
 pub mod scaffold;
