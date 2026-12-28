@@ -63,6 +63,25 @@ pub enum VrmError {
         /// The version found.
         found: u32,
     },
+    /// An import-side structural refusal: the file's VRM
+    /// payload is malformed, or a value cannot be carried into
+    /// the target form without loss the importer will not hide.
+    ImportParse {
+        /// What failed, naming the field or value.
+        detail: String,
+    },
+    /// An extension the file names is not one this importer
+    /// consumes; refused by name, never silently dropped.
+    UnknownExtension {
+        /// The extension name as the file states it.
+        name: String,
+    },
+    /// The file is not VRM 1.0: a 0.x `VRM` extension, or a
+    /// `specVersion` other than "1.0".
+    UnsupportedVrmVersion {
+        /// The version found, spelled as the file states it.
+        found: String,
+    },
     /// A file's meta disagrees with the profile that should
     /// have written it.
     MetaMismatch {
@@ -198,6 +217,16 @@ impl fmt::Display for VrmError {
             }
             VrmError::GlbUnsupportedVersion { found } => {
                 write!(f, "GLB version is {found}, not 2")
+            }
+            VrmError::ImportParse { detail } => {
+                write!(f, "import refused: {detail}")
+            }
+            VrmError::UnknownExtension { name } => write!(
+                f,
+                "import refused: extension `{name}` is not consumed by this importer"
+            ),
+            VrmError::UnsupportedVrmVersion { found } => {
+                write!(f, "import refused: VRM version is {found}, not 1.0")
             }
             VrmError::MetaMismatch {
                 detail,

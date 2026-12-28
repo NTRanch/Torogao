@@ -1,4 +1,4 @@
-//! The torogao-vrm command line: `export` and `validate`.
+//! The torogao-vrm command line: `export`, `validate`, and `import`.
 //!
 //! Exit status is 0 on success and 1 on any refusal or failure,
 //! with the named error on stderr. Reports print to stdout in a
@@ -7,7 +7,8 @@
 use std::process::ExitCode;
 
 use torogao_vrm::{
-    ExportOptions, ExpressionMap, VrmError, VrmProfile, export_vrm, prepare_spring, validate_vrm,
+    ExportOptions, ExpressionMap, ImportedVrm, VrmError, VrmProfile, export_vrm, import_vrm,
+    prepare_spring, validate_vrm,
 };
 
 /// Largest input file the CLI will read, in bytes (256 MiB,
@@ -29,9 +30,10 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     match args.first().map(String::as_str) {
         Some("export") => export(&args[1..]),
         Some("validate") => validate(&args[1..]),
+        Some("import") => import(&args[1..]),
         _ => {
             eprintln!(
-                "usage:\n  torogao-vrm export --glb FILE [--profile FILE] [--expressions FILE] [--spring FILE] --out FILE\n  torogao-vrm validate --vrm FILE [--profile FILE]"
+                "usage:\n  torogao-vrm export --glb FILE [--profile FILE] [--expressions FILE] [--spring FILE] --out FILE\n  torogao-vrm validate --vrm FILE [--profile FILE]\n  torogao-vrm import --vrm FILE [--softbody-out FILE]"
             );
             Err("no subcommand".into())
         }
@@ -81,6 +83,55 @@ fn validate(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     println!("valid: {vrm_path}");
     print_report(&report);
     Ok(())
+}
+
+/// `import`: consume a VRM - meta verbatim, humanoid
+/// reconciled, spring mapped onto the torogao-rig softbody
+/// form. With `--softbody-out`, the mapped softbody payload is
+/// written as JSON.
+fn import(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    let vrm_path = required_flag(args, "--vrm")?;
+    let bytes = read_bounded(&vrm_path)?;
+    let imported = import_vrm(&bytes)?;
+    if let Some(out_path) = flag(args, "--softbody-out") {
+        let payload = imported
+            .softbody_payload
+            .as_ref()
+            .ok_or_else(|| "the file carries no VRMC_springBone to map".to_string())?;
+        let text = serde_json::to_string_pretty(payload)?;
+        std::fs::write(&out_path, format!("{text}\n"))?;
+        println!("softbody payload: {out_path}");
+    }
+    print_import_report(&imported);
+    Ok(())
+}
+
+/// Print an import report, one field per line, stable order.
+fn print_import_report(imported: &ImportedVrm) {
+    let meta_name = imported
+        .meta
+        .get("name")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    println!("meta name: {meta_name}");
+    println!(
+        "meta fields: {}",
+        imported.meta.as_object().map_or(0, serde_json::Map::len)
+    );
+    println!("humanoid bones: {}", imported.humanoid.len());
+    match &imported.spring {
+        Some(spring) => {
+            println!("spring chains: {}", spring.chains.len());
+            println!("spring colliders: {}", spring.colliders.len());
+            println!("spring collider groups: {}", spring.collider_groups.len());
+        }
+        None => println!("spring chains: 0"),
+    }
+    for note in &imported.mapping_notes {
+        println!("mapping note: {note}");
+    }
+    println!("nodes: {}", imported.census.node_count);
+    println!("meshes: {}", imported.census.mesh_count);
 }
 
 /// Print a validation report, one field per line, stable order.

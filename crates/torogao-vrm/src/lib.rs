@@ -16,6 +16,11 @@
 //!   when a spring record is supplied. Geometry, skins, and
 //!   buffers are byte-preserved, proven by census inside the
 //!   export itself.
+//! - [`import`]: the consumption side. Meta carried verbatim,
+//!   humanoid reconciled, and `VRMC_springBone` checked and
+//!   mapped onto the torogao-rig softbody declaration - the
+//!   estate's landed spring-bone form. Extensions the importer
+//!   does not consume are refused by name.
 //! - [`validate`]: the read-back reader. An export is only as
 //!   good as its re-parse: humanoid completeness, expression
 //!   binds, spring well-formedness, meta equal to the profile.
@@ -34,6 +39,7 @@ pub mod error;
 pub mod export;
 pub mod expressions;
 pub mod glb;
+pub mod import;
 pub mod profile;
 pub mod sha256;
 pub mod spring;
@@ -43,6 +49,7 @@ pub use error::{VrmError, VrmResult};
 pub use export::{ExportOptions, export_vrm};
 pub use expressions::ExpressionMap;
 pub use glb::{Census, census, parse_glb};
+pub use import::{ImportedSpring, ImportedVrm, import_vrm};
 pub use profile::VrmProfile;
 pub use spring::SpringSpec;
 pub use validate::{ValidationReport, validate_vrm};

@@ -16,3 +16,10 @@ serde = { workspace = true }
 # nodes[15].translation[2]). Byte preservation is this crate's
 # core claim, so parsing must be exact.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+# Gate-only: the import gate proves the mapped softbody payload
+# parses and resolves through torogao-rig's own reader. The
+# library itself keeps its serde-stack-only dependency rule
+# (D-749); this dependency never reaches a consumer build.
+torogao-rig = { path = "../torogao-rig" }

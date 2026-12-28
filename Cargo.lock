@@ -11342,6 +11342,7 @@ dependencies = [
  "ron",
  "serde",
  "serde_json",
+ "torogao-rig",
 ]
 
 [[package]]
