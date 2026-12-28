@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage the Maji_Iki verification build's APK assets:
 # the play data of record (csv + s1 + mesh-bounds from the
-# play seat), the decoded texture PNG tree (the player's
+# campaign bank), the decoded texture PNG tree (the player's
 # MAJI_IKI_TEX_DIR default holding, PNG files only, relative
 # paths preserved), and the player's first-choice font
 # (IBM Plex Sans JP, the desktop build's own pick).
@@ -9,7 +9,7 @@
 set -euo pipefail
 PKG="crates/torogao-maji-iki-android/packaging"
 STAGE="$PKG/assets-stage"
-DATA="$HOME/.local/share/pax/maji-play-20261220/data"
+DATA="$HOME/.local/share/preservation/p-primo-maji-play-data-campaign-20261225"
 TEX="/mnt/bulk2/originals/Maji_Iki/art-0551-decoded/sprites-0551"
 FONT="/usr/share/fonts/TTF/IBMPlexSansJP-Regular.ttf"
 
