@@ -141,5 +141,11 @@ pub mod setscene;
 pub mod skin;
 #[forbid(unsafe_code)]
 pub mod toon;
+/// Painted-texture authoring for the toon contract
+/// (P5): the deterministic spec -> texture production
+/// route for the packed lightmap, ramp, face SDF,
+/// sphere map and per-ID parameter table.
+#[forbid(unsafe_code)]
+pub mod toonauthor;
 
 pub use error::RenderError;

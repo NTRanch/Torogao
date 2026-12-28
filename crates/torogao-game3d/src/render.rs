@@ -366,7 +366,16 @@ pub fn render_world(
         pieces,
         local_lights: Vec::new(),
     };
-    let packed = pack_scene(player_model, &arc);
+    let mut packed = pack_scene(player_model, &arc);
+    // Painted-texture authoring (P5): when the scene
+    // authored its toon textures, they become the packed
+    // scene's toon data — the set pieces' shared ramp and
+    // the character path's contract textures are the
+    // authored ones, not the backend dummies. Absent =
+    // `pack_scene`'s None, bit-identical.
+    if let Some(data) = &scene.toon_textures {
+        packed.toon = Some(data.clone());
+    }
 
     // Joint matrices: evaluated pose over the player's
     // model, in the player's world transform.
@@ -416,9 +425,16 @@ pub fn render_world(
     backend
         .upload_scene(&packed, width, height)
         .map_err(|e| Game3dError::Render { msg: e.to_string() })?;
-    backend
+    let mut frame = backend
         .render_frame(&draw)
-        .map_err(|e| Game3dError::Render { msg: e.to_string() })
+        .map_err(|e| Game3dError::Render { msg: e.to_string() })?;
+    // Screen-space grade (P5): applied over the finished
+    // frame when the scene binds one. Absent = the frame
+    // returns untouched, bit-identical.
+    if let Some(grade) = &scene.grade {
+        crate::grade::apply_grade(&mut frame.rgba, frame.width, frame.height, grade);
+    }
+    Ok(frame)
 }
 
 fn node_depth(model: &Model, mut idx: usize) -> usize {

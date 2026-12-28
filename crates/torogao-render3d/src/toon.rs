@@ -95,7 +95,7 @@ impl ToonImage {
 }
 
 /// The four contract textures.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ToonTextures {
     /// R = AO, G = specular mask, B = metalness,
     /// A = material ID (steps of 1/15). Sampled at UV1.
@@ -276,7 +276,7 @@ impl ToonParams {
 
 /// Shading settings for the toon model, uploaded to the
 /// character shader as uniforms.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ToonSettings {
     /// Skin index of the head joint; negative disables the
     /// face-SDF branch (faces shade by the plain ramp).
@@ -583,7 +583,7 @@ impl ToonSettings {
 
 /// Everything the backend needs to shade one scene with
 /// the toon model: contract textures + settings.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ToonData {
     pub textures: ToonTextures,
     pub settings: ToonSettings,

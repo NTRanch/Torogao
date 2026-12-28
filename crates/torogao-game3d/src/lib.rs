@@ -23,6 +23,7 @@ pub mod anim;
 pub mod camera;
 pub mod collision;
 pub mod error;
+pub mod grade;
 pub mod render;
 pub mod save;
 pub mod spec;
@@ -30,6 +31,7 @@ pub mod staging;
 pub mod world;
 
 pub use error::Game3dError;
+pub use grade::GradeSpec;
 pub use spec::{
     AnimDoc, CameraSpec, Component, Entity, FlagVal, Geometry, Input, Material, MaterialToon,
     Piece, ProfileDoc, Savestate, Scene, Shape, StagingDoc, Transform,

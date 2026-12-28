@@ -116,3 +116,7 @@ path = "src/bin/fluid.rs"
 [[bin]]
 name = "render3d-dotfilter"
 path = "src/bin/dotfilter.rs"
+
+[[bin]]
+name = "render3d-toon-texgen"
+path = "src/bin/toon_texgen.rs"

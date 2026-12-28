@@ -590,6 +590,18 @@ pub struct Scene {
     pub spawns: Vec<(String, Transform)>,
     pub camera: CameraSpec,
     pub player: PlayerTuning,
+    /// Painted-texture authoring for the scene's toon
+    /// finish (P5): the bridge fills the packed scene's
+    /// toon data from these authored textures. Absent =
+    /// no toon data reaches the backend (set pieces
+    /// bound by E4 shade by the backend's default ramp),
+    /// bit-identical.
+    pub toon_textures: Option<torogao_render3d::toon::ToonData>,
+    /// Screen-space grade binding (P5): the palette /
+    /// paper grade applied over the rendered frame.
+    /// Absent = the frame leaves the bridge ungraded,
+    /// bit-identical.
+    pub grade: Option<crate::grade::GradeSpec>,
 }
 
 fn parse_dir_light(v: &Value, doc: &str, field: &str) -> Result<DirLight> {
@@ -671,6 +683,7 @@ impl Scene {
             doc,
             &[
                 "format", "kind", "id", "world", "pieces", "entities", "spawns", "camera", "player",
+                "toon_textures", "grade",
             ],
         )?;
         header(o, doc, "scene")?;
@@ -844,6 +857,30 @@ impl Scene {
             };
         }
 
+        // Painted-texture authoring (P5): the sub-document
+        // is render3d's own `torogao-toontex/1` spec; it is
+        // authored into contract textures at parse, so a bad
+        // spec refuses the scene whole, by name.
+        let toon_textures = match o.get("toon_textures") {
+            None | Some(Value::Null) => None,
+            Some(x) => Some(
+                torogao_render3d::toonauthor::data_from_value(x).map_err(|e| {
+                    Game3dError::BadType {
+                        doc: doc.into(),
+                        field: "toon_textures".into(),
+                        want: format!("a torogao-toontex/1 document that authors cleanly ({e})"),
+                    }
+                })?,
+            ),
+        };
+
+        // Screen-space grade binding (P5), fail-closed like
+        // every other scene field.
+        let grade = match o.get("grade") {
+            None | Some(Value::Null) => None,
+            Some(x) => Some(crate::grade::GradeSpec::parse(x, doc)?),
+        };
+
         Ok(Scene {
             id,
             background,
@@ -855,6 +892,8 @@ impl Scene {
             spawns,
             camera,
             player,
+            toon_textures,
+            grade,
         })
     }
 

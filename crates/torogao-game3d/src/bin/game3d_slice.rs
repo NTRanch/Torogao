@@ -567,7 +567,76 @@ fn scene_doc_toon() -> Scene {
     scene_doc_impl(true)
 }
 
+/// The P5 fixture scene: the E4 toon scene plus a
+/// `toon_textures` authoring document (the scene's
+/// painted textures come from render3d's authoring
+/// route, not hand-made fixtures) and, when `grade`
+/// is set, the scene's grade binding.
+fn scene_doc_tex(grade: bool) -> Scene {
+    let mut doc = scene_doc_json(true);
+    doc["toon_textures"] = toontex_doc();
+    if grade {
+        doc["grade"] = grade_doc();
+    }
+    Scene::parse(serde_json::to_string(&doc).expect("json").as_bytes()).expect("scene parses")
+}
+
+// The fixture authors the rim OFF, twice over: the
+// material-3 params set the per-ID rim colour black,
+// and the settings set the rim master strength to 0.
+// Both the character path's rim and the set path's
+// rim read the master strength, and both are
+// continuous fresnel terms; this fixture's grammar is
+// the authored ramp's banding, so the fixture chooses
+// no rim. (Measured: with the contract defaults the
+// frame smears to ~90 colours against legacy's ~40;
+// clustered at byte/8 the band structure is the same
+// 27-28 clusters — the spread is the continuous rim
+// gradient crossing byte boundaries, not new bands.)
+fn toontex_doc() -> Value {
+    json!({
+        "format": "torogao-toontex/1",
+        "materials": [
+            {"id": 3,
+             "ramp": {"warm": [{"up_to": 0.35, "tint": [0.42, 0.38, 0.52]},
+                               {"up_to": 1.0, "tint": [1.0, 0.98, 0.94]}],
+                      "cool": [{"up_to": 0.35, "tint": [0.34, 0.38, 0.60]},
+                               {"up_to": 1.0, "tint": [0.90, 0.94, 1.0]}]},
+             "params": {"spec_exponent": 96.0, "rim_color": [0.0, 0.0, 0.0]}}
+        ],
+        "packed": {"size": [16, 16],
+                   "background": {"material_id": 3, "ao": 1.0, "spec": 0.0, "metal": 0.0},
+                   "islands": [{"rect": [0, 0, 4, 4], "material_id": 3, "ao": 0.92, "spec": 0.0, "metal": 0.0}]},
+        "face_sdf": {"size": [4, 4],
+                     "sdf": [[1.0, 1.0, 1.0, 1.0],
+                             [1.0, 1.0, 1.0, 1.0],
+                             [1.0, 1.0, 1.0, 1.0],
+                             [1.0, 1.0, 1.0, 1.0]]},
+        "sphere": {"size": [16, 16], "background": [0.0, 0.0, 0.0],
+                   "center": [0.5, 0.35], "radius": 0.45, "softness": 0.5,
+                   "color": [1.0, 1.0, 1.0]},
+        "settings": {"rim_strength": 0.0}
+    })
+}
+
+fn grade_doc() -> Value {
+    json!({
+        "palette": [
+            [0.10, 0.09, 0.13], [0.16, 0.15, 0.19], [0.24, 0.22, 0.30],
+            [0.35, 0.33, 0.38], [0.45, 0.42, 0.50], [0.50, 0.30, 0.25],
+            [0.62, 0.55, 0.66], [0.78, 0.74, 0.82], [0.95, 0.93, 0.90]
+        ],
+        "grain": 0.0,
+        "cell": 4
+    })
+}
+
 fn scene_doc_impl(toon: bool) -> Scene {
+    let doc = scene_doc_json(toon);
+    Scene::parse(serde_json::to_string(&doc).expect("json").as_bytes()).expect("scene parses")
+}
+
+fn scene_doc_json(toon: bool) -> Value {
     let mat = |albedo: [f64; 3]| {
         if toon {
             json!({"albedo": albedo, "roughness": 0.9,
@@ -623,7 +692,7 @@ fn scene_doc_impl(toon: bool) -> Scene {
         ],
         "camera": {"mode": "follow", "target": "hero", "offset": [0.0, 3.4, 6.0], "look_offset": [0.0, 1.1, 0.0], "lerp": 0.2}
     });
-    Scene::parse(serde_json::to_string(&doc).expect("json").as_bytes()).expect("scene parses")
+    doc
 }
 
 // ---------- the replay ----------
@@ -1451,9 +1520,192 @@ fn render_toon_gate(out_dir: &str) -> i32 {
     }
 }
 
+// ---------- painted-texture + grade gate (P5) ----------
+
+/// Render the E4 toon fixture sequence three ways:
+/// legacy (no binding), authored textures (the scene's
+/// toon textures come from render3d's authoring route,
+/// not hand-made fixtures), and authored textures plus
+/// the scene grade. Proxies: twin byte-identity on the
+/// authored and graded paths; band consistency of the
+/// authored path against legacy (strictly fewer
+/// distinct colours, the E4 family); the graded frames
+/// are exactly the grade spec applied to the authored
+/// frames — every graded pixel is a palette entry (the
+/// fixture grade's grain is 0) and sampled pixels equal
+/// the independently computed nearest palette entry of
+/// the authored frame's pixel. Fixture-class gate, in
+/// the E4 shape.
+fn render_tex_gate(out_dir: &str) -> i32 {
+    use torogao_game3d::render::render_world;
+    use torogao_render3d::backend::RenderBackend;
+    use torogao_render3d::backend::vulkan::VulkanBackend;
+    use torogao_render3d::compare::{Image, sha256_hex, write_png};
+
+    let fx_tex = build_fixture_with(scene_doc_tex(false));
+    let fx_graded = build_fixture_with(scene_doc_tex(true));
+    let fx_legacy = build_fixture();
+    let mut models = BTreeMap::new();
+    models.insert("hero.glb".to_string(), fx_tex.model);
+    let mut backend = match VulkanBackend::new() {
+        Ok(b) => b,
+        Err(e) => {
+            println!("TOONTEX RENDER GATE: backend unavailable: {e}");
+            return 1;
+        }
+    };
+    println!("backend: {}", backend.describe());
+    std::fs::create_dir_all(out_dir).expect("out dir");
+
+    // The fixture grade's palette, as bytes — the same
+    // quantization the grade's parse performs, computed
+    // here from the document so the per-pixel check is
+    // an independent implementation of the spec.
+    let palette: Vec<[u8; 3]> = grade_doc()["palette"]
+        .as_array()
+        .expect("palette array")
+        .iter()
+        .map(|e| {
+            let a = e.as_array().expect("palette entry");
+            [0usize, 1, 2].map(|i| (a[i].as_f64().expect("palette number") * 255.0).round() as u8)
+        })
+        .collect();
+    let nearest = |px: &[u8]| -> [u8; 3] {
+        let mut best = palette[0];
+        let mut best_d = u32::MAX;
+        for entry in &palette {
+            let d: u32 = (0..3)
+                .map(|c| {
+                    let diff = i32::from(px[c]) - i32::from(entry[c]);
+                    (diff * diff) as u32
+                })
+                .sum();
+            if d < best_d {
+                best_d = d;
+                best = *entry;
+            }
+        }
+        best
+    };
+
+    let mut world_tex =
+        World::load(&fx_tex.scene, &fx_tex.docs, &fx_tex.skeletons).expect("tex world loads");
+    let mut world_graded = World::load(&fx_graded.scene, &fx_graded.docs, &fx_graded.skeletons)
+        .expect("graded world loads");
+    let mut world_legacy = World::load(&fx_legacy.scene, &fx_legacy.docs, &fx_legacy.skeletons)
+        .expect("legacy world loads");
+    let input = Input {
+        move_: [1.0, 0.0],
+        ..Default::default()
+    };
+    let mut failures = 0usize;
+    for tick in 0..12 {
+        world_tex.step(&input).expect("tex step runs");
+        world_graded.step(&input).expect("graded step runs");
+        world_legacy.step(&input).expect("legacy step runs");
+        let mut tex_twin: Vec<String> = Vec::new();
+        let mut tex_rgba: Vec<u8> = Vec::new();
+        for _ in 0..2 {
+            let frame =
+                render_world(&world_tex, &models, &mut backend, 480, 360).expect("tex render");
+            tex_twin.push(sha256_hex(&frame.rgba));
+            tex_rgba = frame.rgba;
+        }
+        if tex_twin[0] != tex_twin[1] {
+            println!("tick {tick}: FAIL authored twin render hashes differ");
+            failures += 1;
+        }
+        let mut graded_twin: Vec<String> = Vec::new();
+        let mut graded_rgba: Vec<u8> = Vec::new();
+        for _ in 0..2 {
+            let frame = render_world(&world_graded, &models, &mut backend, 480, 360)
+                .expect("graded render");
+            graded_twin.push(sha256_hex(&frame.rgba));
+            graded_rgba = frame.rgba;
+        }
+        if graded_twin[0] != graded_twin[1] {
+            println!("tick {tick}: FAIL graded twin render hashes differ");
+            failures += 1;
+        }
+        let legacy =
+            render_world(&world_legacy, &models, &mut backend, 480, 360).expect("legacy render");
+        let colours = |rgba: &[u8]| -> usize {
+            rgba.chunks_exact(4)
+                .map(|px| [px[0], px[1], px[2]])
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+        };
+        let (ct, cl, cg) = (
+            colours(&tex_rgba),
+            colours(&legacy.rgba),
+            colours(&graded_rgba),
+        );
+        // Grade exactness: every graded pixel is a
+        // palette entry, and sampled pixels are the
+        // nearest entry of the authored frame's pixel.
+        let palette_set: std::collections::BTreeSet<[u8; 3]> =
+            palette.iter().copied().collect();
+        let mut off_palette = 0usize;
+        let mut off_nearest = 0usize;
+        for (i, px) in graded_rgba.chunks_exact(4).enumerate() {
+            if !palette_set.contains(&[px[0], px[1], px[2]]) {
+                off_palette += 1;
+            }
+            if i % 997 == 0 {
+                let src = &tex_rgba[i * 4..i * 4 + 4];
+                if nearest(src) != [px[0], px[1], px[2]] {
+                    off_nearest += 1;
+                }
+            }
+        }
+        println!(
+            "tick {tick}: tex colours={ct} legacy colours={cl} graded colours={cg} \
+             off-palette={off_palette} off-nearest={off_nearest} hash={} graded={}",
+            &tex_twin[0][..16],
+            &graded_twin[0][..16]
+        );
+        if ct >= cl {
+            println!("tick {tick}: FAIL banded colours {ct} !< legacy {cl}");
+            failures += 1;
+        }
+        if off_palette > 0 || off_nearest > 0 {
+            println!("tick {tick}: FAIL grade mapping inexact");
+            failures += 1;
+        }
+        if tick == 11 {
+            for (name, rgba) in [("tex-tick11", &tex_rgba), ("graded-tick11", &graded_rgba)] {
+                let img = Image {
+                    width: 480,
+                    height: 360,
+                    rgba: rgba.clone(),
+                };
+                write_png(
+                    &std::path::PathBuf::from(format!("{out_dir}/{name}.png")),
+                    &img,
+                )
+                .expect("png writes");
+            }
+        }
+    }
+    if failures == 0 {
+        println!("TOONTEX RENDER GATE: PASS");
+        0
+    } else {
+        println!("TOONTEX RENDER GATE: FAIL ({failures} failures)");
+        1
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--render-toon") {
+    if args.iter().any(|a| a == "--render-toontex") {
+        let out = args
+            .windows(2)
+            .find(|w| w[0] == "--out")
+            .map(|w| w[1].clone())
+            .unwrap_or_else(|| "game3d-toontex-evidence".to_string());
+        ExitCode::from(render_tex_gate(&out) as u8)
+    } else if args.iter().any(|a| a == "--render-toon") {
         let out = args
             .windows(2)
             .find(|w| w[0] == "--out")
