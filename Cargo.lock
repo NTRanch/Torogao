@@ -10788,6 +10788,7 @@ dependencies = [
 name = "torogao-foundry"
 version = "0.7.0"
 dependencies = [
+ "fancy-regex 0.17.0",
  "serde_json",
  "sha2 0.10.9",
 ]

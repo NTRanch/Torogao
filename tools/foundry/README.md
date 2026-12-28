@@ -11,6 +11,25 @@ was an overclaim, cured by this note. Commissioned by the Owner 2026-12-19 ("Yes
 primo worktree content for the character-builder programme.") on the
 Phase 1 census of record.
 
+## The Rust route (KC8 Python walk, 2026-12-28)
+
+The kit's pure-Python tools are Rust now: the workspace crate
+**`crates/torogao-foundry`** (binary `torogao-foundry`) carries the
+converter (`template-to-spec`), the landmark instrument
+(`measure`), the factory gate (`gate`), the spring derivation
+(`spring-derivation`), the physics gate (`physics-gate`), and the
+hand-runnable driver (`build`). Conversion was gated by
+differentials against the Python originals on identical inputs:
+converter, derivation and physics-gate outputs byte-identical;
+the instrument and the full gate compared at 1e-9 with identical
+gate rows. The two Blender-host scripts were ported natively by the
+class-5 leg of the same walk (`foundry-build-character`,
+`foundry-build-template` above) and removed. The class-3
+`build`/`gate` subcommands still drive the builder script under
+Blender exactly as the Python driver and gate did; re-pointing
+them at the native builder bins is the coordinator's
+consolidation follow-up.
+
 ## What is here
 
 | file | what |
@@ -18,13 +37,13 @@ Phase 1 census of record.
 | `foundry-build-character` (native bin, `crates/torogao-foundry`) | The D-654 parametric character builder, ported natively in the class-5 Python walk (2026-12-28) at full parity against the Blender original's own outputs (build records identical; GLB positions ≤2.4e-07 m, split normals ≤1.4e-03, morph deltas exact as position-group multisets). The Blender script it replaced was the batch-1 builder of record, primo torogao `estate-records/torogao-models-20261104/build/build_character.py`, sha256 `b50faeb219afea966d7d94ea143254c61653fa3c58e88f761e2940bb0a026fbd`. The batch-2 builder is lost (its seat was cleaned in the 2026-12-17 consolidation; recovery of record names the loss) — batch-1 is the newest surviving builder and the one both production characters were built with. The `.blend` working file is not emitted by the native route (named divergence; the GLB is the artefact of record). |
 | `proportion-template-female.json`, `proportion-template-male.json` | `proportion-template/1` — the stature-normalized proportion system measured from the Stylised Base Mesh oracle pair (ADAPT, Owner ruling 2026-12-19). The template gate of record: 27/27 landmarks, both sexes. |
 | `foundry-build-template` (native bin, `crates/torogao-foundry`) | The template builder: builds the template's own part kit from a proportion-template spec (the template system's factory route). Ported natively in the class-5 Python walk (2026-12-28) at full parity (all 35 female + 33 male parts: positions ≤1.24e-07 m, bone worlds ≤2.1e-07 m). The `.blend` working file is not emitted (named divergence, as for the character builder). |
-| `template_to_spec.py` | The converter: proportion-template/1 + a `foundry-delta/1` character delta → a foundry spec for `build_character.py`. Pure function of its inputs (byte-identical output across runs and trees). |
-| `measure_factory.py` | The factory-route landmark instrument: reads a factory GLB (merged body + skeleton; parts recovered from skin weights) and emits the 27-landmark set in stature fractions. One instrument measures control and candidates alike. |
-| `gate.py` | The factory-route gate (below). |
+| `torogao-foundry template-to-spec` | The converter: proportion-template/1 + a `foundry-delta/1` character delta → a foundry spec for `build_character.py`. Pure function of its inputs (byte-identical output across runs and trees). |
+| `torogao-foundry measure` | The factory-route landmark instrument: reads a factory GLB (merged body + skeleton; parts recovered from skin weights) and emits the 27-landmark set in stature fractions. One instrument measures control and candidates alike. |
+| `torogao-foundry gate` | The factory-route gate (below). |
 | `spring_profiles.json` | `foundry-spring-profiles/1` — the Physics Atelier preset/profile vocabulary as data (below). |
-| `spring_derivation.py` | The spring derivation: a spec's `physics` section → PMX rigid-body + type-0 6DOF joint records, anchor pairing, collision planning, and helper-bone constructs. Pure function; also runnable standalone on a section file. |
-| `physics_gate.py` | The spring-derivation gate (below): hand-computed fixtures from the mechanism census; no Blender required. |
-| `foundry_build.py` | The hand-runnable driver: convert + build one character; `--derive-physics` derives a spec's physics records instead. |
+| `torogao-foundry spring-derivation` | The spring derivation: a spec's `physics` section → PMX rigid-body + type-0 6DOF joint records, anchor pairing, collision planning, and helper-bone constructs. Pure function; also runnable standalone on a section file. |
+| `torogao-foundry physics-gate` | The spring-derivation gate (below): hand-computed fixtures from the mechanism census; no Blender required. |
+| `torogao-foundry build` | The hand-runnable driver: convert + build one character; `--derive-physics` derives a spec's physics records instead. |
 | `deltas/` | Reference deltas: `template-female-165.json` (♀ at 1.65 m), `template-male-178.json` (♂ at 1.78 m). |
 | `reference/prima_spec.json` | The canonical reference spec (Prima, batch-1 production character) — the gate's control input and the canonical frame's spec of record. |
 
@@ -77,11 +96,11 @@ spec's `proportion_projection` block. Nothing is silently dropped:
 
 ```sh
 # one character, by hand
-python3 foundry_build.py --template proportion-template-female.json \
+torogao-foundry build --template proportion-template-female.json \
     --delta deltas/template-female-165.json --out build/female165
 
 # the gate: control + both references, 27 landmarks each
-python3 gate.py --out build/gate
+torogao-foundry gate --out build/gate
 ```
 
 The builder's own contract is now the native bin:
@@ -134,9 +153,9 @@ in its tree; no shared file, no cross-tree dependency):
   the bone span, its static anchor on the parent bone, a type-0
   6DOF spring joint, and the collision-group plan. A delta may
   carry the section through the converter (`physics` key, verbatim;
-  absent by default). By hand: `foundry_build.py --spec s.json
+  absent by default). By hand: `torogao-foundry build --spec s.json
   --derive-physics --out dir`; from code:
-  `spring_derivation.derive_physics(section)`. Deterministic —
+  the crate's `spring::derive_physics`. Deterministic —
   same section, byte-identical records.
 - **The helper-bone pattern**: an auxiliary bone placed by centre
   + radius, the parent bone's vertex weights repainted onto it
@@ -149,7 +168,7 @@ in its tree; no shared file, no cross-tree dependency):
 Not adopted: the artefact's editor UI and its preview oscillator
 (weaker than the estate's owned runtime springs), and the
 per-vertex costume-cloth mode — REFERENCE only. Gate:
-`python3 physics_gate.py --out build/physics-gate` — every
+`torogao-foundry physics-gate --out build/physics-gate` — every
 preset × profile combination and the geometry/collision/helper
 fixtures checked against values hand-computed from the mechanism
 census; the 27-landmark gate above is untouched by this adoption
