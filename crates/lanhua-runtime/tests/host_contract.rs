@@ -396,3 +396,108 @@ fn blob_binds_the_tick_and_load_is_transactional() {
     assert_eq!(core.state_hash(), hash_at_save);
     assert_eq!(core.tick(), 1);
 }
+
+// ---- GT23 leg 2: the shell-adoption surface ---------------------
+
+fn choice_event() -> CeEvent {
+    ce(
+        2,
+        "chooser",
+        None,
+        vec![
+            // choice { case 1: v90 = 111; case 2: v90 = 222 }
+            cmd(102, 0, &[], &["yes", "no"]),
+            cmd(401, 0, &[1], &[]),
+            cmd(121, 1, &[2_000_090, 111, 0, 0], &[]),
+            cmd(401, 0, &[2], &[]),
+            cmd(121, 1, &[2_000_090, 222, 0, 0], &[]),
+            cmd(499, 0, &[], &[]),
+        ],
+    )
+}
+
+fn host_game_with_choice() -> GameData {
+    game(vec![main_event(), callee_event(), choice_event()])
+}
+
+#[test]
+fn answer_queue_drives_choices_in_order() {
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::rc::Rc;
+    let answers: Rc<RefCell<VecDeque<usize>>> = Rc::new(RefCell::new(VecDeque::from(vec![1, 0])));
+    let mut core =
+        LanhuaCore::with_answer_queue(host_game_with_choice(), Rc::clone(&answers)).unwrap();
+    // First queued answer (1) takes case 2.
+    core.step(&[invoke("run_common_event", &[2])]);
+    assert_eq!(core.machine().state.get_int(2_000_090), 222);
+    assert_eq!(core.machine().choice_log.len(), 1);
+    assert_eq!(core.machine().choice_log[0].chosen, 1);
+    // Second queued answer (0) takes case 1.
+    core.step(&[invoke("run_common_event", &[2])]);
+    assert_eq!(core.machine().state.get_int(2_000_090), 111);
+    assert_eq!(core.machine().choice_log[1].chosen, 0);
+    // Queue drained: the headless policy (first option) stands.
+    core.step(&[invoke("run_common_event", &[2])]);
+    assert_eq!(core.machine().state.get_int(2_000_090), 111);
+    assert_eq!(core.machine().choice_log[2].chosen, 0);
+    // A Command::Choice is taken only when the queue is empty.
+    answers.borrow_mut().push_back(1);
+    core.step(&[HostCommand::Choice {
+        id: "c".to_string(),
+        option: Some("0".to_string()),
+    }]);
+    core.step(&[invoke("run_common_event", &[2])]);
+    assert_eq!(core.machine().choice_log[3].chosen, 1);
+    assert_eq!(core.machine().state.get_int(2_000_090), 222);
+}
+
+#[test]
+fn shell_verbs_place_warp_and_ambient_flag() {
+    let mut core = LanhuaCore::new(host_game()).unwrap();
+    let report = core.step(&[invoke("place", &[7, 3, 4, 6])]);
+    assert_eq!(report.verdicts[0], Verdict::Applied);
+    let state = &core.machine().state;
+    assert_eq!(state.current_map, Some(7));
+    assert_eq!(state.player_x, 3);
+    assert_eq!(state.player_y, 4);
+    assert_eq!(state.facing, 6);
+    let report = core.step(&[invoke("warp", &[9, 1, 2])]);
+    assert_eq!(report.verdicts[0], Verdict::Applied);
+    let state = &core.machine().state;
+    assert_eq!(state.get_int(1_600_080), 9);
+    assert_eq!(state.get_int(1_600_081), 1);
+    assert_eq!(state.get_int(1_600_082), 2);
+    assert_eq!(state.current_map, Some(9));
+    assert_eq!(state.player_x, 1);
+    assert_eq!(state.player_y, 2);
+    // The ambient flag is accepted (and refused on its merits:
+    // the scenario game has no maps); wrong arities refuse.
+    let report = core.step(&[invoke("run_map_page", &[0, 0, 0, 1])]);
+    assert!(matches!(report.verdicts[0], Verdict::Refused { .. }));
+    let report = core.step(&[invoke("run_map_page", &[0, 0, 0, 1, 5])]);
+    assert!(matches!(report.verdicts[0], Verdict::Refused { .. }));
+    let report = core.step(&[invoke("place", &[1, 2, 3])]);
+    assert!(matches!(report.verdicts[0], Verdict::Refused { .. }));
+    let report = core.step(&[invoke("warp", &[1, 2])]);
+    assert!(matches!(report.verdicts[0], Verdict::Refused { .. }));
+}
+
+#[test]
+fn blob_helpers_round_trip() {
+    use lanhua_runtime::host::{decode_save_blob, encode_save_blob};
+    let text = encode_save_blob(7, &[0xde, 0xad, 0xbe, 0xef]);
+    assert_eq!(text, "lanhua-host-save/1\ntick=7\ndeadbeef");
+    assert_eq!(
+        decode_save_blob(&SaveBlob(text)),
+        Some((7, vec![0xde, 0xad, 0xbe, 0xef]))
+    );
+    assert_eq!(decode_save_blob(&SaveBlob("nope".to_string())), None);
+    // A core's own save blob decodes, at the core's tick.
+    let mut core = LanhuaCore::new(host_game()).unwrap();
+    core.step(&[invoke("run_common_event", &[0])]);
+    let blob = core.save().unwrap();
+    let (tick, bytes) = decode_save_blob(&blob).expect("core blob decodes");
+    assert_eq!(tick, 1);
+    assert!(lanhua_runtime::State::from_save_bytes(&bytes).is_ok());
+}

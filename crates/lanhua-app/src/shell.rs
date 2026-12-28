@@ -1,8 +1,14 @@
 //! The playable shell: title screen, map movement, event
-//! triggering, message/choice presentation, and LHSV save/load —
-//! all game logic executes through `lanhua_runtime::Machine`;
-//! this layer owns only input, page selection (via
-//! `lanhua_present::pages`), and the route log.
+//! triggering, message/choice presentation, and LHSV save/load.
+//! All interpreter execution runs through a hosted
+//! `Session<LanhuaCore>` (torogao-runtime): event pages run as
+//! `run_map_page` steps, placement and the debug warp as their
+//! own verbs, and save/load through the session's save service
+//! — the shell never drives the interpreter directly. It reads
+//! state through the core for presentation, owns input, page
+//! selection (via `lanhua_present::pages`), movement (the
+//! `place` verb applies what its passability walk computes),
+//! and the route log.
 //!
 //! Page selection and passage follow the named approximations in
 //! `lanhua_present` (last unconditional page; chip low-bit
@@ -15,12 +21,23 @@
 //! the player standing on the calling event's tile), because the
 //! corpus's unguarded parallel door pages would otherwise fire
 //! on every map entry (see `lanhua_runtime::Invocation`). The
-//! leg-3 reading that doors write a transfer triple (system
-//! variables 80/81/82) through code 250 was falsified by the
-//! leg-4 census (that shape occurs zero times) and is struck.
-//! The debug warp remains as a debug tool only: it sets the
-//! position directly through `Machine::transfer` and is logged
-//! as a warp, never disguised as gameplay.
+//! shell names each run's flavour through the verb's ambient
+//! flag: action and player-touch runs are player invocations;
+//! map-entry and start-setup runs are ambient. The leg-3 reading
+//! that doors write a transfer triple (system variables
+//! 80/81/82) through code 250 was falsified by the leg-4 census
+//! (that shape occurs zero times) and is struck. The debug warp
+//! remains as a debug tool only: it performs the warp verb
+//! (door-variable triple + transfer) and is logged as a warp,
+//! never disguised as gameplay.
+//!
+//! Saves: the on-disk form stays the title's own LHSV bytes
+//! (the closure format of record). The shell takes the
+//! session's save envelope, unwraps the core blob back to those
+//! bytes for the file, and on load wraps the file's bytes in a
+//! fresh envelope — its chain tip computed from the parsed
+//! payload — so the session's own tick/hash verification runs
+//! on every load.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -36,9 +53,12 @@ use lanhua_present::{
     AssetPack, Framebuffer, ImageCache, OverlayInfo, Scene, StringTable, TextDraw, data_path,
     lang_label, render_map, render_title,
 };
-use lanhua_runtime::{Machine, State};
+use lanhua_runtime::host::{decode_save_blob, encode_save_blob};
+use lanhua_runtime::{LanhuaCore, Machine, State};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use torogao_runtime::save::SAVE_FORMAT;
+use torogao_runtime::{Command, GameCore, Hash, SaveBlob, SaveEnvelope, Session, StepReport};
 
 pub const VIEW_W: u32 = 800;
 pub const VIEW_H: u32 = 600;
@@ -83,9 +103,31 @@ fn sha256_hex(bytes: &[u8]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn invoke(verb: &str, args: &[i64]) -> Command {
+    Command::Invoke {
+        verb: verb.to_string(),
+        args: args.to_vec(),
+    }
+}
+
+/// The outcome a `run_map_page` step reports, read back from the
+/// adapter's event line (`run_map_page m/e/p -> name (N steps)`).
+/// A refused run produces no event line; the shell's own page
+/// selection makes that unreachable in play, and the fallback
+/// names it rather than inventing an outcome.
+fn run_outcome(report: &StepReport) -> (String, u64) {
+    let parsed = report.events.iter().find_map(|line| {
+        let tail = line.strip_prefix("run_map_page ")?.split_once(" -> ")?.1;
+        let (name, rest) = tail.split_once(" (")?;
+        let steps = rest.strip_suffix(" steps)")?.parse().ok()?;
+        Some((name.to_string(), steps))
+    });
+    parsed.unwrap_or_else(|| ("refused".to_string(), 0))
+}
+
 pub struct Shell {
     bundle_bytes: Vec<u8>,
-    machine: Machine,
+    session: Session<LanhuaCore>,
     images: ImageCache,
     font: TextDraw,
     strings: StringTable,
@@ -120,11 +162,10 @@ impl Shell {
             .ok_or("no usable font in the asset pack")?;
         let strings = StringTable::from_entries(&data.strings);
         let answers: Rc<RefCell<VecDeque<usize>>> = Rc::new(RefCell::new(VecDeque::new()));
-        let mut machine = Machine::new(data).map_err(|e| format!("machine: {e:?}"))?;
-        install_hook(&mut machine, &answers);
+        let session = Self::fresh_session(&bundle_bytes, &answers)?;
         let mut shell = Shell {
             bundle_bytes,
-            machine,
+            session,
             images: ImageCache::new(pack),
             font,
             strings,
@@ -144,12 +185,19 @@ impl Shell {
         shell.log(
             "launch",
             json!({
-                "maps": shell.machine.data.maps.len(),
+                "maps": shell.machine().data.maps.len(),
                 "strings": shell.strings.len(),
                 "assets": shell.images.pack().len(),
             }),
         );
         Ok(shell)
+    }
+
+    /// The hosted interpreter, read-only: presentation and page
+    /// selection inspect state through the core; execution goes
+    /// through `session.step`, never through here.
+    fn machine(&self) -> &Machine {
+        self.session.core().machine()
     }
 
     // -- logging ----------------------------------------------------
@@ -170,40 +218,40 @@ impl Shell {
     }
 
     pub fn state_hash(&self) -> String {
-        self.machine
-            .state
-            .state_hash()
-            .unwrap_or_else(|_| "error".to_string())
+        self.session.core().state_hash().as_str().to_string()
     }
 
     fn stub_total(&self) -> u64 {
-        self.machine.coverage.stubbed_by_code.values().sum()
+        self.machine().coverage.stubbed_by_code.values().sum()
     }
 
     // -- game flow ----------------------------------------------------
 
-    fn fresh_machine(&self) -> Result<Machine, String> {
-        let data = GameData::from_bundle(&self.bundle_bytes)
-            .map_err(|e| format!("decode bundle: {e:?}"))?;
-        let mut machine = Machine::new(data).map_err(|e| format!("machine: {e:?}"))?;
-        install_hook(&mut machine, &self.answers);
-        Ok(machine)
+    fn fresh_session(
+        bundle_bytes: &[u8],
+        answers: &Rc<RefCell<VecDeque<usize>>>,
+    ) -> Result<Session<LanhuaCore>, String> {
+        let data =
+            GameData::from_bundle(bundle_bytes).map_err(|e| format!("decode bundle: {e:?}"))?;
+        let core = LanhuaCore::with_answer_queue(data, Rc::clone(answers))
+            .map_err(|e| format!("core: {e:?}"))?;
+        Ok(Session::new(core))
     }
 
     pub fn new_game(&mut self) {
-        match self.fresh_machine() {
-            Ok(mut machine) => {
-                machine.state.current_map = Some(START_MAP);
-                machine.state.player_x = START_X;
-                machine.state.player_y = START_Y;
-                machine.state.facing = 2;
-                self.machine = machine;
+        match Self::fresh_session(&self.bundle_bytes, &self.answers) {
+            Ok(session) => {
+                self.session = session;
             }
             Err(e) => {
                 self.log("new_game_failed", json!({"error": e}));
                 return;
             }
         }
+        // Placement is the shell's own act, applied through the
+        // core's `place` verb: start map, start tile, facing down.
+        self.session
+            .step(&[invoke("place", &[START_MAP, START_X, START_Y, 2])]);
         self.messages.clear();
         self.choice_notes.clear();
         self.mode = Mode::Game;
@@ -221,7 +269,7 @@ impl Shell {
         // only type-97 slot (self-variable 1 against value 0,
         // satisfied by a fresh state) — so the shell runs it
         // explicitly, once, as part of starting the game.
-        if self.machine.state.current_map == Some(START_MAP) {
+        if self.machine().state.current_map == Some(START_MAP) {
             self.run_map_page(START_MAP as usize, 0, 0, "start_setup", 0);
         }
     }
@@ -230,12 +278,12 @@ impl Shell {
     /// that are active, then the player-touch page under the
     /// player. Depth-bounded against transfer chains.
     fn enter_map(&mut self, via: &str, depth: usize) {
-        let Some(map_id) = self.machine.state.current_map else {
+        let Some(map_id) = self.machine().state.current_map else {
             return;
         };
         let map_idx = map_id as usize;
         let name = self
-            .machine
+            .machine()
             .data
             .maps
             .get(map_idx)
@@ -250,7 +298,7 @@ impl Shell {
             return;
         }
         let mut runs: Vec<(usize, usize, &'static str)> = Vec::new();
-        if let Some(map) = self.machine.data.maps.get(map_idx) {
+        if let Some(map) = self.machine().data.maps.get(map_idx) {
             for (ev_idx, ev) in map.events.iter().enumerate() {
                 if let Some(page_idx) = active_page(ev) {
                     let t = trigger(&ev.pages[page_idx]);
@@ -262,19 +310,19 @@ impl Shell {
         }
         for (ev_idx, page_idx, why) in runs {
             self.run_map_page(map_idx, ev_idx, page_idx, why, depth);
-            if self.machine.state.current_map != Some(map_id) {
+            if self.machine().state.current_map != Some(map_id) {
                 return; // transferred away mid-entry; follow logged there
             }
         }
-        let (px, py) = (self.machine.state.player_x, self.machine.state.player_y);
+        let (px, py) = (self.machine().state.player_x, self.machine().state.player_y);
         if let Some((ev_idx, page_idx)) = self.page_at(px, py, TRIGGER_PLAYER_TOUCH) {
             self.run_map_page(map_idx, ev_idx, page_idx, "player_touch", depth);
         }
     }
 
     fn page_at(&self, x: i64, y: i64, want_trigger: i64) -> Option<(usize, usize)> {
-        let map_idx = self.machine.state.current_map? as usize;
-        let map = self.machine.data.maps.get(map_idx)?;
+        let map_idx = self.machine().state.current_map? as usize;
+        let map = self.machine().data.maps.get(map_idx)?;
         for (ev_idx, ev) in map.events.iter().enumerate() {
             if ev.x == x && ev.y == y {
                 if let Some(page_idx) = active_page(ev) {
@@ -295,19 +343,25 @@ impl Shell {
         why: &str,
         depth: usize,
     ) {
-        let texts_before = self.machine.shown_texts.len();
-        let choices_before = self.machine.choice_log.len();
+        let texts_before = self.machine().shown_texts.len();
+        let choices_before = self.machine().choice_log.len();
         let stubs_before = self.stub_total();
-        self.machine.invocation = match why {
-            "action" => lanhua_runtime::Invocation::PlayerAction,
-            "player_touch" => lanhua_runtime::Invocation::PlayerTouch,
-            _ => lanhua_runtime::Invocation::Ambient,
+        // The invocation flavour is the run's reason: action and
+        // player-touch runs are player invocations (their door
+        // calls arm); entry and start-setup runs are ambient
+        // (their door calls stay inert off the caller's tile).
+        let ambient: i64 = match why {
+            "action" | "player_touch" => 0,
+            _ => 1,
         };
-        let outcome = self.machine.run_map_page(map_idx, ev_idx, page_idx);
-        self.machine.invocation = lanhua_runtime::Invocation::Ambient;
+        let report = self.session.step(&[invoke(
+            "run_map_page",
+            &[map_idx as i64, ev_idx as i64, page_idx as i64, ambient],
+        )]);
+        let (outcome_name, steps) = run_outcome(&report);
         let stubs_delta = self.stub_total() - stubs_before;
         let (ev_id, ev_name) = self
-            .machine
+            .machine()
             .data
             .maps
             .get(map_idx)
@@ -316,29 +370,28 @@ impl Shell {
             .unwrap_or((-1, String::new()));
         self.last_run = Some(format!(
             "Map{map_idx:03}/{ev_name} p{page_idx} -> {} ({} steps, {stubs_delta} stubs)",
-            outcome.reason.name(),
-            outcome.steps
+            outcome_name, steps
         ));
         self.log(
             "event_run",
             json!({
                 "map": map_idx, "event_id": ev_id, "event": ev_name, "page": page_idx,
-                "why": why, "outcome": outcome.reason.name(), "steps": outcome.steps,
+                "why": why, "outcome": outcome_name, "steps": steps,
                 "stubs_delta": stubs_delta, "state_hash": self.state_hash(),
             }),
         );
         self.drain(texts_before, choices_before);
-        if self.machine.state.current_map != Some(map_idx as i64) {
+        if self.machine().state.current_map != Some(map_idx as i64) {
             self.enter_map("transfer", depth + 1);
         }
     }
 
     fn drain(&mut self, texts_before: usize, choices_before: usize) {
-        let texts: Vec<String> = self.machine.shown_texts[texts_before..].to_vec();
+        let texts: Vec<String> = self.machine().shown_texts[texts_before..].to_vec();
         for t in texts {
             self.messages.push_back(t);
         }
-        let choices: Vec<(Vec<String>, usize)> = self.machine.choice_log[choices_before..]
+        let choices: Vec<(Vec<String>, usize)> = self.machine().choice_log[choices_before..]
             .iter()
             .map(|c| (c.options.clone(), c.chosen))
             .collect();
@@ -350,10 +403,10 @@ impl Shell {
     // -- movement / interaction ---------------------------------------
 
     fn passable(&self, x: i64, y: i64) -> bool {
-        let Some(map_id) = self.machine.state.current_map else {
+        let Some(map_id) = self.machine().state.current_map else {
             return false;
         };
-        let Some(map) = self.machine.data.maps.get(map_id as usize) else {
+        let Some(map) = self.machine().data.maps.get(map_id as usize) else {
             return false;
         };
         if x < 0 || y < 0 || x >= map.width || y >= map.height {
@@ -361,7 +414,7 @@ impl Shell {
         }
         if let Some(tiles) = &map.tiles {
             let ts = self
-                .machine
+                .machine()
                 .data
                 .tilesets
                 .tilesets
@@ -395,51 +448,59 @@ impl Shell {
         true
     }
 
+    /// Apply a placement the shell computed (position + facing
+    /// on the current map) through the core's `place` verb.
+    fn place(&mut self, x: i64, y: i64, facing: i64) {
+        let map = self.machine().state.current_map.unwrap_or(START_MAP);
+        self.session.step(&[invoke("place", &[map, x, y, facing])]);
+    }
+
     fn try_move(&mut self, dx: i64, dy: i64) {
-        self.machine.state.facing = match (dx, dy) {
+        let facing = match (dx, dy) {
             (0, 1) => 2,
             (-1, 0) => 4,
             (1, 0) => 6,
             (0, -1) => 8,
-            _ => self.machine.state.facing,
+            _ => self.machine().state.facing,
         };
-        let (fx, fy) = (self.machine.state.player_x, self.machine.state.player_y);
+        let (fx, fy) = (self.machine().state.player_x, self.machine().state.player_y);
         let (tx, ty) = (fx + dx, fy + dy);
         if !self.passable(tx, ty) {
+            // A blocked step still turns the player.
+            self.place(fx, fy, facing);
             self.log("move_blocked", json!({"from": [fx, fy], "to": [tx, ty]}));
             return;
         }
-        self.machine.state.player_x = tx;
-        self.machine.state.player_y = ty;
+        self.place(tx, ty, facing);
         self.log("move", json!({"from": [fx, fy], "to": [tx, ty]}));
-        let map_before = self.machine.state.current_map;
+        let map_before = self.machine().state.current_map;
         if let Some((ev_idx, page_idx)) = self.page_at(tx, ty, TRIGGER_PLAYER_TOUCH) {
-            let map_idx = self.machine.state.current_map.unwrap_or(0) as usize;
+            let map_idx = self.machine().state.current_map.unwrap_or(0) as usize;
             self.run_map_page(map_idx, ev_idx, page_idx, "player_touch", 0);
         }
-        if self.machine.state.current_map == map_before {
+        if self.machine().state.current_map == map_before {
             // Stepping onto a parallel page (the corpus's door
             // idiom: unguarded trigger-4 pages whose only job is
             // a ■場所移動コモン call) fires it as a touch.
             if let Some((ev_idx, page_idx)) = self.page_at(tx, ty, TRIGGER_PARALLEL) {
-                let map_idx = self.machine.state.current_map.unwrap_or(0) as usize;
+                let map_idx = self.machine().state.current_map.unwrap_or(0) as usize;
                 self.run_map_page(map_idx, ev_idx, page_idx, "player_touch", 0);
             }
         }
     }
 
     fn action(&mut self) {
-        let facing = self.machine.state.facing;
+        let facing = self.machine().state.facing;
         let (fx, fy) = match facing {
             4 => (-1, 0),
             6 => (1, 0),
             8 => (0, -1),
             _ => (0, 1),
         };
-        let (px, py) = (self.machine.state.player_x, self.machine.state.player_y);
+        let (px, py) = (self.machine().state.player_x, self.machine().state.player_y);
         for (tx, ty) in [(px + fx, py + fy), (px, py)] {
             if let Some((ev_idx, page_idx)) = self.page_at(tx, ty, TRIGGER_ACTION) {
-                let map_idx = self.machine.state.current_map.unwrap_or(0) as usize;
+                let map_idx = self.machine().state.current_map.unwrap_or(0) as usize;
                 self.run_map_page(map_idx, ev_idx, page_idx, "action", 0);
                 return;
             }
@@ -450,7 +511,17 @@ impl Shell {
     // -- save / load / warp ---------------------------------------------
 
     pub fn save_game(&mut self) {
-        match self.machine.state.save_bytes() {
+        // The session's save envelope wraps the core blob; the
+        // blob unwraps to the title's LHSV bytes, which are the
+        // file's form of record.
+        let lhs_bytes = (|| -> Result<Vec<u8>, String> {
+            let text = self.session.save().map_err(|e| e.message)?;
+            let envelope = SaveEnvelope::from_text(&text).map_err(|e| e.message)?;
+            let (_, bytes) = decode_save_blob(&SaveBlob(envelope.core_blob))
+                .ok_or_else(|| "core blob does not decode".to_string())?;
+            Ok(bytes)
+        })();
+        match lhs_bytes {
             Ok(bytes) => {
                 let tmp = self.save_path.with_extension("tmp");
                 let written = std::fs::write(&tmp, &bytes)
@@ -468,7 +539,7 @@ impl Shell {
                     Err(e) => self.log("save_failed", json!({"error": e.to_string()})),
                 }
             }
-            Err(e) => self.log("save_failed", json!({"error": format!("{e:?}")})),
+            Err(e) => self.log("save_failed", json!({"error": e})),
         }
     }
 
@@ -480,9 +551,34 @@ impl Shell {
                 return;
             }
         };
-        match State::from_save_bytes(&bytes) {
-            Ok(state) => {
-                self.machine.state = state;
+        // The envelope the session verifies: this session's core
+        // and current tick, the chain tip computed from the
+        // file's own payload, and the file's bytes in blob form.
+        // `Session::load` then checks the restored core against
+        // every one of those bindings before adopting it.
+        let wrapped = (|| -> Result<String, String> {
+            let state = State::from_save_bytes(&bytes).map_err(|e| format!("{e:?}"))?;
+            let payload = state.payload_bytes().map_err(|e| format!("{e:?}"))?;
+            let tick = self.session.tick();
+            let envelope = SaveEnvelope {
+                format: SAVE_FORMAT.to_string(),
+                core_id: self.session.core().core_id().to_string(),
+                tick,
+                chain_tip: Hash::sha256(&payload),
+                log_len: 0,
+                core_blob: encode_save_blob(tick, &bytes),
+            };
+            Ok(envelope.to_text())
+        })();
+        let text = match wrapped {
+            Ok(t) => t,
+            Err(e) => {
+                self.log("load_failed", json!({"error": e}));
+                return;
+            }
+        };
+        match self.session.load(&text) {
+            Ok(()) => {
                 self.messages.clear();
                 self.choice_notes.clear();
                 self.mode = Mode::Game;
@@ -496,17 +592,15 @@ impl Shell {
                     }),
                 );
             }
-            Err(e) => self.log("load_failed", json!({"error": format!("{e:?}")})),
+            Err(e) => self.log("load_failed", json!({"error": e.message})),
         }
     }
 
-    /// Debug warp (see module docs): set the transfer triple as a
-    /// door page would, then perform code 140's state transition.
+    /// Debug warp (see module docs): the warp verb writes the
+    /// transfer triple as a door page would, then performs code
+    /// 140's state transition.
     pub fn warp(&mut self, map: i64, x: i64, y: i64) {
-        self.machine.state.set_int(1_600_080, map);
-        self.machine.state.set_int(1_600_081, x);
-        self.machine.state.set_int(1_600_082, y);
-        self.machine.transfer(map, x, y);
+        self.session.step(&[invoke("warp", &[map, x, y])]);
         self.log(
             "warp",
             json!({
@@ -518,6 +612,9 @@ impl Shell {
     }
 
     /// Pre-answer the next code-102 choice (scripted sessions).
+    /// The queue is the core's choice source (shared by handle
+    /// at construction), so answers land exactly as they did on
+    /// the hand-driven machine.
     pub fn queue_answer(&mut self, idx: usize) {
         self.answers.borrow_mut().push_back(idx);
         self.log("choose_queued", json!({"index": idx}));
@@ -576,7 +673,7 @@ impl Shell {
     pub fn render(&mut self, fb: &mut Framebuffer) {
         match self.mode {
             Mode::Title => {
-                let cfg = &self.machine.data.game.config;
+                let cfg = &self.machine().data.game.config;
                 let title = self.strings.display_text(&cfg.title).to_owned();
                 let title_msg = self.strings.display_text(&cfg.title_msg).to_owned();
                 render_title(
@@ -589,6 +686,10 @@ impl Shell {
                 );
             }
             Mode::Game => {
+                // Bound first: the scene borrows the machine
+                // (through the session field) and the image cache
+                // (a sibling field) at the same time.
+                let machine = self.session.core().machine();
                 // Display prefers the B4 English translation
                 // where the bundle carries one (source text
                 // otherwise); the debug tag names the language
@@ -627,9 +728,7 @@ impl Shell {
                         format!("last: {}", self.last_run.as_deref().unwrap_or("-")),
                         format!(
                             "texts shown {}  choices {}  tick {}",
-                            self.machine.coverage.texts_shown,
-                            self.machine.coverage.choices_taken,
-                            self.tick
+                            machine.coverage.texts_shown, machine.coverage.choices_taken, self.tick
                         ),
                         format!("font: {}", "Data/YujiSyuku-Regular.ttf"),
                     ]
@@ -637,8 +736,8 @@ impl Shell {
                     Vec::new()
                 };
                 let mut scene = Scene {
-                    data: &self.machine.data,
-                    state: &self.machine.state,
+                    data: &machine.data,
+                    state: &machine.state,
                     images: &mut self.images,
                     font: &self.font,
                     strings: &self.strings,
@@ -660,7 +759,7 @@ impl Shell {
     }
 
     pub fn title_text(&self) -> &str {
-        &self.machine.data.game.config.title
+        &self.machine().data.game.config.title
     }
 
     /// Asset-pack path of the game's title graphic if it ships one
@@ -671,11 +770,4 @@ impl Shell {
             .pack()
             .contains(&data_path("YujiSyuku-Regular.ttf"))
     }
-}
-
-fn install_hook(machine: &mut Machine, answers: &Rc<RefCell<VecDeque<usize>>>) {
-    let answers = Rc::clone(answers);
-    machine.choice_hook = Some(Box::new(move |_options: &[String]| {
-        answers.borrow_mut().pop_front().unwrap_or(0)
-    }));
 }

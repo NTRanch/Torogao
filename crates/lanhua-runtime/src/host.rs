@@ -22,6 +22,23 @@
 //!   policy, first option). A queued choice stays queued until
 //!   a choice consumes it — the shell answers the next choice
 //!   the game asks, whenever it asks;
+//! - `run_map_page` takes an optional fourth argument, the
+//!   ambient flag: absent or 0 the run is a player invocation
+//!   (the door-transfer convention arms, as above); nonzero the
+//!   run is ambient — the flavour the shell's map-entry runs
+//!   (autorun / parallel pages, the start setup) carry, whose
+//!   door calls stay inert unless the player stands on the
+//!   calling event's tile. The interpreter's gate distinguishes
+//!   exactly these two cases (player vs ambient), so two
+//!   flavours suffice;
+//! - two further verbs belong to the shell, not the game:
+//!   `place [map, x, y, facing]` applies a player placement the
+//!   shell computed (movement and new-game placement are
+//!   presentation-layer acts — passability and page selection
+//!   live in `lanhua_present` — so the shell owns them and the
+//!   core records them as steps), and `warp [map, x, y]` is the
+//!   shell's debug warp: the door-variable triple written as a
+//!   door page would write it, then the transfer itself;
 //! - vocabulary the interpreter does not consume (pointer, pad,
 //!   lifecycle) is [`Verdict::Ignored`], per the contract: a
 //!   hosted shell may send it, it has no sim effect;
@@ -37,6 +54,7 @@
 //!   the title's identity.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use lanhua_data::GameData;
@@ -53,6 +71,33 @@ use crate::state::State;
 /// A future format is a deliberate, gated act, like the LHSV
 /// version it wraps.
 const SAVE_HEADER: &str = "lanhua-host-save/1";
+
+/// Wraps LHSV save bytes in the adapter's blob form (header,
+/// tick line, hex payload). The shell unwraps blobs back to the
+/// title's on-disk LHSV form through [`decode_save_blob`]; the
+/// blob format itself is owned here, on both sides.
+#[must_use]
+pub fn encode_save_blob(tick: u64, lhs_bytes: &[u8]) -> String {
+    format!("{SAVE_HEADER}\ntick={tick}\n{}", hex_encode(lhs_bytes))
+}
+
+/// The inverse of [`encode_save_blob`]: the stamped tick and
+/// the LHSV bytes, or `None` when the blob is not a well-formed
+/// adapter blob.
+#[must_use]
+pub fn decode_save_blob(blob: &SaveBlob) -> Option<(u64, Vec<u8>)> {
+    let mut lines = blob.as_str().lines();
+    if lines.next() != Some(SAVE_HEADER) {
+        return None;
+    }
+    let tick = lines
+        .next()
+        .and_then(|line| line.strip_prefix("tick="))
+        .and_then(|text| text.parse::<u64>().ok())?;
+    let hex_text: String = lines.collect();
+    let bytes = hex_decode(&hex_text)?;
+    Some((tick, bytes))
+}
 
 /// Lanhua's game core, hosted on torogao-runtime.
 pub struct LanhuaCore {
@@ -71,20 +116,61 @@ impl LanhuaCore {
     /// Returns the interpreter's error when the bundle's
     /// command dictionary does not decode.
     pub fn new(data: GameData) -> RuntimeResult<Self> {
-        let mut machine = Machine::new(data)?;
+        let machine = Machine::new(data)?;
         let queued_choice: Rc<RefCell<Option<usize>>> = Rc::new(RefCell::new(None));
         let queue = Rc::clone(&queued_choice);
-        machine.choice_hook = Some(Box::new(move |options: &[String]| {
-            match queue.borrow_mut().take() {
+        Ok(Self::assemble(
+            machine,
+            queued_choice,
+            move |options| match queue.borrow_mut().take() {
+                Some(index) => index.min(options.len().saturating_sub(1)),
+                None => 0,
+            },
+        ))
+    }
+
+    /// Builds the core with the presentation layer's own answer
+    /// queue as the choice source: the interpreter's choice hook
+    /// pops the queue's front (the headless policy, first
+    /// option, when it is empty) — the exact hook the playable
+    /// shell installed on its hand-driven machine, shared by
+    /// handle so the shell's `choose` answers keep their
+    /// semantics verbatim. A [`Command::Choice`] queued choice
+    /// is taken only when the shared queue is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns the interpreter's error when the bundle's
+    /// command dictionary does not decode.
+    pub fn with_answer_queue(
+        data: GameData,
+        answers: Rc<RefCell<VecDeque<usize>>>,
+    ) -> RuntimeResult<Self> {
+        let machine = Machine::new(data)?;
+        let queued_choice: Rc<RefCell<Option<usize>>> = Rc::new(RefCell::new(None));
+        let cell = Rc::clone(&queued_choice);
+        Ok(Self::assemble(machine, queued_choice, move |options| {
+            if let Some(index) = answers.borrow_mut().pop_front() {
+                return index;
+            }
+            match cell.borrow_mut().take() {
                 Some(index) => index.min(options.len().saturating_sub(1)),
                 None => 0,
             }
-        }));
-        Ok(Self {
+        }))
+    }
+
+    fn assemble(
+        mut machine: Machine,
+        queued_choice: Rc<RefCell<Option<usize>>>,
+        hook: impl FnMut(&[String]) -> usize + 'static,
+    ) -> Self {
+        machine.choice_hook = Some(Box::new(hook));
+        Self {
             machine,
             tick: 0,
             queued_choice,
-        })
+        }
     }
 
     /// The wrapped interpreter, read-only: hosts inspect state
@@ -115,6 +201,7 @@ impl LanhuaCore {
         map: usize,
         event: usize,
         page: usize,
+        invocation: Invocation,
         events: &mut Vec<String>,
     ) -> Verdict {
         let pages = self
@@ -134,10 +221,13 @@ impl LanhuaCore {
                 ),
             },
             Some(_) => {
-                // A hosted page run is a player invocation: the
-                // door-transfer convention arms for it, as it
-                // does for the shell's action/touch runs.
-                self.machine.invocation = Invocation::PlayerAction;
+                // A hosted page run carries the invocation its
+                // host names: player by default (the door-transfer
+                // convention arms, as it does for the shell's
+                // action/touch runs), ambient for the shell's
+                // map-entry runs when the verb's fourth argument
+                // says so.
+                self.machine.invocation = invocation;
                 let outcome = self.machine.run_map_page(map, event, page);
                 events.push(format!(
                     "run_map_page {map}/{event}/{page} -> {} ({} steps)",
@@ -171,16 +261,29 @@ impl LanhuaCore {
                 }
             }
             "run_map_page" => {
-                if let Some(refusal) = arity(verb, args, 3) {
-                    return refusal;
+                if args.len() != 3 && args.len() != 4 {
+                    return Verdict::Refused {
+                        reason: format!("verb '{verb}' takes 3 or 4 arguments, got {}", args.len()),
+                    };
                 }
+                let ambient = args.get(3).copied().unwrap_or(0) != 0;
                 let converted = (
                     index(args[0], "map index"),
                     index(args[1], "event index"),
                     index(args[2], "page index"),
                 );
                 match converted {
-                    (Ok(map), Ok(event), Ok(page)) => self.run_map_page(map, event, page, events),
+                    (Ok(map), Ok(event), Ok(page)) => self.run_map_page(
+                        map,
+                        event,
+                        page,
+                        if ambient {
+                            Invocation::Ambient
+                        } else {
+                            Invocation::PlayerAction
+                        },
+                        events,
+                    ),
                     (Err(verdict), _, _) | (_, Err(verdict), _) | (_, _, Err(verdict)) => verdict,
                 }
             }
@@ -193,6 +296,30 @@ impl LanhuaCore {
                     "transfer -> map {} ({}, {})",
                     args[0], args[1], args[2]
                 ));
+                Verdict::Applied
+            }
+            "place" => {
+                if let Some(refusal) = arity(verb, args, 4) {
+                    return refusal;
+                }
+                let (map, x, y, facing) = (args[0], args[1], args[2], args[3]);
+                self.machine.state.current_map = Some(map);
+                self.machine.state.player_x = x;
+                self.machine.state.player_y = y;
+                self.machine.state.facing = facing;
+                events.push(format!("place -> map {map} ({x}, {y}) facing {facing}"));
+                Verdict::Applied
+            }
+            "warp" => {
+                if let Some(refusal) = arity(verb, args, 3) {
+                    return refusal;
+                }
+                let (map, x, y) = (args[0], args[1], args[2]);
+                self.machine.state.set_int(1_600_080, map);
+                self.machine.state.set_int(1_600_081, x);
+                self.machine.state.set_int(1_600_082, y);
+                self.machine.transfer(map, x, y);
+                events.push(format!("warp -> map {map} ({x}, {y})"));
                 Verdict::Applied
             }
             _ => Verdict::Refused {
@@ -277,29 +404,14 @@ impl GameCore for LanhuaCore {
         let bytes = self.machine.state.save_bytes().map_err(|error| {
             Refusal::new(RefusalClass::Io, format!("lanhua save failed: {error}"))
         })?;
-        Ok(SaveBlob(format!(
-            "{SAVE_HEADER}\ntick={}\n{}",
-            self.tick,
-            hex_encode(&bytes)
-        )))
+        Ok(SaveBlob(encode_save_blob(self.tick, &bytes)))
     }
 
     fn load(&mut self, blob: &SaveBlob) -> Result<(), Refusal> {
         let malformed = |message: String| Refusal::new(RefusalClass::Malformed, message);
-        let mut lines = blob.as_str().lines();
-        if lines.next() != Some(SAVE_HEADER) {
-            return Err(malformed(format!(
-                "blob does not open with '{SAVE_HEADER}'"
-            )));
-        }
-        let tick = lines
-            .next()
-            .and_then(|line| line.strip_prefix("tick="))
-            .and_then(|text| text.parse::<u64>().ok())
-            .ok_or_else(|| malformed("blob has no readable tick line".to_string()))?;
-        let hex_text: String = lines.collect();
-        let bytes = hex_decode(&hex_text)
-            .ok_or_else(|| malformed("blob payload is not hex".to_string()))?;
+        let (tick, bytes) = decode_save_blob(blob).ok_or_else(|| {
+            malformed("blob is not a well-formed lanhua-host-save/1 document".to_string())
+        })?;
         let state = State::from_save_bytes(&bytes).map_err(|error| {
             Refusal::new(
                 RefusalClass::Malformed,

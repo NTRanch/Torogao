@@ -10,6 +10,7 @@ description = "Clean-room playable shell for the lanhua-xuanlan reimplementation
 lanhua-data = { path = "../lanhua-data" }
 lanhua-present = { path = "../lanhua-present" }
 lanhua-runtime = { path = "../lanhua-runtime" }
+torogao-runtime = { path = "../torogao-runtime" }
 serde_json = { workspace = true }
 sha2 = "0.10"
 winit = "0.30"
