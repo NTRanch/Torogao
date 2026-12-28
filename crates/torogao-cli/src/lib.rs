@@ -22,6 +22,7 @@ pub mod defines;
 pub mod drivers;
 pub mod effects;
 pub mod extdoc;
+pub mod faceparams;
 pub mod families;
 pub mod fluids;
 #[cfg(feature = "gen-conditioning")]
