@@ -28,17 +28,21 @@ the census behind it is `CENSUS.md` in this directory.
   custom-node pack the graph needs (C1 §5.3), or `core_only`.
 - `tools/` — `capture_graphs.py` (captures graphs from their
   drivers of record — never hand-transcribe a graph),
-  `lint_registry.py` (the registry lint), `allowlist.toml`
+  `allowlist.toml`
   (node-type allowlist + the D-1525 artefact identity tables),
   `capture_reference.json` (the capture reference inputs, with
-  source hashes), `registry_lib.py` (canonicalisation).
+  source hashes). The registry lint and its canonicalisation
+  live in the torogao-comfy crate (the `lint_registry`
+  binary); the Python originals were retired on 2026-12-28.
 
 ## Rules
 
 - A registered graph is **immutable**. Editing one mints a new
   version + hash; jobs bind parameters, never edit graphs
   (C1 §6.2).
-- The lint is the gate: `python3 tools/lint_registry.py` must
+- The lint is the gate: `cargo run -p torogao-comfy --bin
+  lint_registry` (from the torogao tree root; an explicit
+  registry directory may be passed as its one argument) must
   pass on the registry, and it refuses — by name — a graph that
   binds iris in a checkpoint role, a canvas-less Qwen graph, the
   omni adapter, an undeclared model file, a non-allowlisted or

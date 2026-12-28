@@ -4,9 +4,13 @@
 //! of its canonical graph bytes; a registered copy is
 //! immutable; jobs reference workflows by hash only.
 //!
-//! [`Registry::load`] runs the registry lint — the Rust
-//! mirror of `tools/lint_registry.py`, with the same
-//! violation names — over the whole tree: canonical form,
+//! [`Registry::load`] runs the registry lint — the
+//! estate's route of record for the lint that began as
+//! the Python `tools/lint_registry.py` (retired by the
+//! 2026-12-28 Python-walk class-7 ruling, its verdicts
+//! proven identical to this implementation's on the
+//! registry corpus and planted-violation fixtures) —
+//! over the whole tree: canonical form,
 //! graph hashes against the index, the node allowlist and
 //! banned-substring list (C1 §6.3), undeclared model
 //! references, the D-1525 rules (iris unify-only, no
@@ -41,6 +45,31 @@ impl std::fmt::Display for RegistryError {
 }
 
 impl std::error::Error for RegistryError {}
+
+/// The lint's summary counts, in the form the standalone
+/// gate prints: how many graphs were checked, and how
+/// many node types the allowlist carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LintSummary {
+    /// Graphs the lint checked (registered graphs and
+    /// their variants).
+    pub graphs_checked: usize,
+    /// Node types on the registry allowlist.
+    pub allowlisted_types: usize,
+}
+
+/// Run the registry lint over the tree at `root` and
+/// report its summary, without loading the registry.
+/// This is the standalone gate (the `lint_registry`
+/// binary); [`Registry::load`] runs the same lint as
+/// part of loading.
+pub fn lint_registry(root: &Path) -> Result<LintSummary, RegistryError> {
+    let lint = Lint::new(root)?.run()?;
+    Ok(LintSummary {
+        graphs_checked: lint.graphs_checked,
+        allowlisted_types: lint.allowed_types.len(),
+    })
+}
 
 /// One named input a job may bind, from a workflow's
 /// `workflow.toml` parameter schema (C1 §6.2: parameters
@@ -339,12 +368,15 @@ struct HashSection {
 }
 
 // ---------------------------------------------------------------------------
-// The lint. A direct mirror of tools/lint_registry.py: same
-// checks, same violation names, same order of discovery.
+// The lint. The route of record since the Python original
+// (tools/lint_registry.py + registry_lib.py) was retired
+// by the 2026-12-28 class-7 ruling: same checks, same
+// violation names, same order of discovery.
 
 struct Lint {
     root: PathBuf,
     violations: Vec<String>,
+    graphs_checked: usize,
     allowed_types: BTreeSet<String>,
     banned: Vec<String>,
     iris_files: BTreeSet<String>,
@@ -371,6 +403,7 @@ impl Lint {
         Ok(Self {
             root: root.to_path_buf(),
             violations: Vec::new(),
+            graphs_checked: 0,
             allowed_types: allow.node_types.into_iter().map(|n| n.name).collect(),
             banned: allow
                 .banned
@@ -467,22 +500,29 @@ impl Lint {
             meta.artefacts.iter().map(|a| a.file.as_str()).collect();
         let declared_hashes: BTreeSet<&str> =
             meta.artefacts.iter().map(|a| a.sha256.as_str()).collect();
-        let mut graphs: Vec<(String, String, Option<String>)> = Vec::new();
+        // The fourth element marks the one entry the
+        // workflow.toml cross-check binds to: the main
+        // graph of a registry-entry-form workflow.
+        // Variant graphs and meta-listed graphs are not
+        // bound by workflow.toml's graph_sha256 (the
+        // Python lint's exact semantics).
+        let mut graphs: Vec<(String, String, Option<String>, bool)> = Vec::new();
         if let (Some(graph), Some(hash)) = (&entry.graph, &entry.graph_sha256) {
-            graphs.push((graph.clone(), hash.clone(), None));
+            graphs.push((graph.clone(), hash.clone(), None, true));
             for variant in &entry.variants {
                 graphs.push((
                     variant.file.clone(),
                     variant.sha256.clone(),
                     Some(variant.name.clone()),
+                    false,
                 ));
             }
         } else {
             for graph in &meta.graphs {
-                graphs.push((graph.file.clone(), graph.sha256.clone(), None));
+                graphs.push((graph.file.clone(), graph.sha256.clone(), None, false));
             }
         }
-        for (rel, want_hash, variant) in graphs {
+        for (rel, want_hash, variant, check_meta) in graphs {
             self.check_graph(
                 entry,
                 &meta,
@@ -491,6 +531,7 @@ impl Lint {
                 &rel,
                 &want_hash,
                 variant,
+                check_meta,
                 &declared_files,
                 &declared_hashes,
             );
@@ -507,9 +548,11 @@ impl Lint {
         rel: &str,
         want_hash: &str,
         variant: Option<String>,
+        check_meta: bool,
         declared_files: &BTreeSet<&str>,
         declared_hashes: &BTreeSet<&str>,
     ) {
+        self.graphs_checked += 1;
         let where_ = format!("{}/{rel}", entry.dir);
         let raw = match std::fs::read(dir.join(rel)) {
             Ok(raw) => raw,
@@ -526,16 +569,12 @@ impl Lint {
                 &format!("sha256 {got} != REGISTRY.toml {want_hash}"),
             );
         }
-        if variant.is_none() {
-            if let Some(meta_hash) = &meta.graph_sha256 {
-                if meta_hash != want_hash {
-                    self.fail(
-                        "graph_hash_mismatch",
-                        &where_,
-                        "workflow.toml graph_sha256 != REGISTRY.toml",
-                    );
-                }
-            }
+        if check_meta && meta.graph_sha256.as_deref() != Some(want_hash) {
+            self.fail(
+                "graph_hash_mismatch",
+                &where_,
+                "workflow.toml graph_sha256 != REGISTRY.toml",
+            );
         }
         let graph: Value = match serde_json::from_slice(&raw) {
             Ok(graph) => graph,
@@ -551,7 +590,7 @@ impl Lint {
                 "stored bytes are not the canonical serialisation",
             );
         }
-        self.check_nodes(meta, &graph, &where_, declared_files, declared_hashes);
+        self.check_nodes(meta, &graph, &raw, &where_, declared_files, declared_hashes);
         {
             self.workflows.insert(
                 want_hash.to_string(),
@@ -582,15 +621,17 @@ impl Lint {
         &mut self,
         meta: &MetaFile,
         graph: &Value,
+        raw: &[u8],
         where_: &str,
         declared_files: &BTreeSet<&str>,
         declared_hashes: &BTreeSet<&str>,
     ) {
-        let Some(nodes) = graph.as_object() else {
+        let Some(map) = graph.as_object() else {
             self.fail("graph_not_canonical", where_, "graph is not a node map");
             return;
         };
-        for (nid, node) in nodes {
+        let nodes = ordered_nodes(map, raw);
+        for (nid, node) in &nodes {
             let Some(class_type) = node.get("class_type").and_then(Value::as_str) else {
                 continue;
             };
@@ -610,7 +651,7 @@ impl Lint {
             }
         }
         let mut binds_qwen = false;
-        for (nid, class_type, key, fname) in model_refs(graph) {
+        for (nid, class_type, key, fname) in model_refs(&nodes) {
             if !declared_files.contains(fname.as_str()) {
                 self.fail(
                     "undeclared_model_reference",
@@ -690,8 +731,8 @@ impl Lint {
                 .any(|h| self.qwen_hashes.contains(*h))
         {
             let has_load = nodes
-                .values()
-                .any(|n| n.get("class_type").and_then(Value::as_str) == Some("LoadImage"));
+                .iter()
+                .any(|(_, n)| n.get("class_type").and_then(Value::as_str) == Some("LoadImage"));
             let has_canvas_param = meta
                 .parameters
                 .iter()
@@ -713,13 +754,10 @@ impl Lint {
 /// class_type, input key, filename)` for string inputs
 /// whose value ends in a model extension — the walk the
 /// lint's D-1525 and undeclared-reference checks run over.
-fn model_refs(graph: &Value) -> Vec<(String, String, String, String)> {
+fn model_refs(nodes: &[(&String, &Value)]) -> Vec<(String, String, String, String)> {
     const MODEL_EXTS: [&str; 5] = [".safetensors", ".pth", ".ckpt", ".gguf", ".sft"];
     let mut refs = Vec::new();
-    let Some(nodes) = graph.as_object() else {
-        return refs;
-    };
-    for (nid, node) in nodes {
+    for &(nid, node) in nodes {
         let class_type = node
             .get("class_type")
             .and_then(Value::as_str)
@@ -744,4 +782,142 @@ fn model_refs(graph: &Value) -> Vec<(String, String, String, String)> {
         }
     }
     refs
+}
+
+/// A graph's nodes in document order: the order the
+/// graph's top-level keys appear in its raw bytes.
+/// serde_json's map in this build is key-sorted, but
+/// the lint's discovery order is the document's (the
+/// Python lint iterates the parsed graph in file
+/// order) — on a canonical graph the two orders are
+/// the same; on a non-canonical one the violations
+/// must still be discovered in document order. A
+/// duplicate key keeps its first position (the parsed
+/// map holds its last value), as in Python.
+fn ordered_nodes<'a>(
+    map: &'a serde_json::Map<String, Value>,
+    raw: &[u8],
+) -> Vec<(&'a String, &'a Value)> {
+    let mut pairs: Vec<(&String, &Value)> = Vec::with_capacity(map.len());
+    let mut seen: Vec<&String> = Vec::with_capacity(map.len());
+    for key in top_level_key_order(raw) {
+        if let Some((stored_key, node)) = map.get_key_value(&key) {
+            if !seen.contains(&stored_key) {
+                seen.push(stored_key);
+                pairs.push((stored_key, node));
+            }
+        }
+    }
+    // Any key the scan missed — impossible for bytes
+    // that parsed as this object — keeps its sorted
+    // place at the end rather than dropping out of
+    // the lint.
+    for (key, node) in map {
+        if !seen.contains(&key) {
+            pairs.push((key, node));
+        }
+    }
+    pairs
+}
+
+/// The top-level keys of a JSON object, in document
+/// order, recovered by scanning the raw bytes. The
+/// input is bytes that already parsed as JSON, so the
+/// scan needs no error channel: a key token is decoded
+/// by serde_json itself, and value spans are skipped
+/// by bracket depth.
+fn top_level_key_order(raw: &[u8]) -> Vec<String> {
+    let Ok(text) = std::str::from_utf8(raw) else {
+        return Vec::new();
+    };
+    let bytes = text.as_bytes();
+    let mut keys = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i >= bytes.len() || bytes[i] != b'{' {
+        return keys;
+    }
+    i += 1;
+    loop {
+        // Skip whitespace and the comma between members.
+        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b',') {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] == b'}' {
+            return keys;
+        }
+        if bytes[i] != b'"' {
+            return keys;
+        }
+        let start = i;
+        i = skip_json_string(bytes, i);
+        if let Ok(key) = serde_json::from_str::<String>(&text[start..i]) {
+            keys.push(key);
+        }
+        // Skip to the colon, then skip the value.
+        while i < bytes.len() && bytes[i] != b':' {
+            i += 1;
+        }
+        i += 1;
+        i = skip_json_value(bytes, i);
+    }
+}
+
+/// The index just past the JSON string token that
+/// starts at `start` (a `"` byte), honouring backslash
+/// escapes.
+fn skip_json_string(bytes: &[u8], start: usize) -> usize {
+    let mut i = start + 1;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 2,
+            b'"' => return i + 1,
+            _ => i += 1,
+        }
+    }
+    i
+}
+
+/// The index just past the JSON value that starts at
+/// or after `start`: a string token, a bracketed span
+/// (skipped by depth), or a scalar run ending at the
+/// next top-level comma or closing brace.
+fn skip_json_value(bytes: &[u8], start: usize) -> usize {
+    let mut i = start;
+    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    if i >= bytes.len() {
+        return i;
+    }
+    if bytes[i] == b'"' {
+        return skip_json_string(bytes, i);
+    }
+    if bytes[i] == b'{' || bytes[i] == b'[' {
+        let mut depth = 0usize;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'"' => i = skip_json_string(bytes, i),
+                b'{' | b'[' => {
+                    depth += 1;
+                    i += 1;
+                }
+                b'}' | b']' => {
+                    depth -= 1;
+                    i += 1;
+                    if depth == 0 {
+                        return i;
+                    }
+                }
+                _ => i += 1,
+            }
+        }
+        return i;
+    }
+    while i < bytes.len() && bytes[i] != b',' && bytes[i] != b'}' {
+        i += 1;
+    }
+    i
 }

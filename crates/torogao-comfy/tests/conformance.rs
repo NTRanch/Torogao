@@ -847,3 +847,117 @@ fn the_local_fetcher_refuses_network_sources() {
     assert!(err.contains("local-only"), "{err}");
     assert!(!dest.exists());
 }
+
+/// Python-parity (class-7 conversion): the Python lint
+/// cross-checks workflow.toml's graph_sha256 against
+/// REGISTRY.toml for a registry-form workflow's main
+/// graph, and a workflow.toml that omits the key fails
+/// that check (a missing key compares unequal to the
+/// registry hash). The Rust lint refuses identically.
+#[test]
+fn lint_refuses_a_workflow_toml_missing_its_graph_sha256() {
+    let fx = fixture("meta-missing", true);
+    let meta_path = fx.registry.join("stub-edit/workflow.toml");
+    let text = std::fs::read_to_string(&meta_path).expect("workflow.toml");
+    let stripped: String = text
+        .lines()
+        .filter(|line| !line.starts_with("graph_sha256"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    std::fs::write(&meta_path, stripped).expect("strip graph_sha256");
+    let err = Registry::load(&fx.registry).expect_err("lint must refuse");
+    assert!(
+        err.violations.iter().any(|v| v
+            == "graph_hash_mismatch: stub-edit/graph.json: \
+                workflow.toml graph_sha256 != REGISTRY.toml"),
+        "violations: {:?}",
+        err.violations
+    );
+}
+
+/// Python-parity (class-7 conversion): for a workflow
+/// registered in meta form (its graphs listed in
+/// workflow.toml's [[graphs]]), the Python lint never
+/// cross-checks workflow.toml's graph_sha256 — a value
+/// naming the first graph is inert there. The Rust
+/// lint loads identically, and the standalone lint
+/// summary counts both graphs.
+#[test]
+fn lint_ignores_graph_sha256_for_a_meta_form_workflow() {
+    let root = TempDir::new("meta-form");
+    let registry = root.path().join("registry");
+    let wf_dir = registry.join("stub-multi");
+    std::fs::create_dir_all(&wf_dir).expect("wf dir");
+    std::fs::create_dir_all(registry.join("tools")).expect("tools dir");
+    let real_allowlist =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflows/comfy/tools/allowlist.toml");
+    std::fs::copy(&real_allowlist, registry.join("tools/allowlist.toml")).expect("allowlist copy");
+    let graph_a = json!({
+        "1": {"class_type": "LoadImage", "inputs": {"image": "placeholder.png"}},
+        "2": {"class_type": "SaveImage", "inputs": {
+            "images": ["1", 0], "filename_prefix": "stub"}},
+    });
+    let graph_b = json!({
+        "1": {"class_type": "LoadImage", "inputs": {"image": "placeholder.png"}},
+        "2": {"class_type": "SaveImage", "inputs": {
+            "images": ["1", 0], "filename_prefix": "stub-b"}},
+    });
+    let bytes_a = canonical_bytes(&graph_a);
+    let hash_a = sha256_hex(&bytes_a);
+    let bytes_b = canonical_bytes(&graph_b);
+    let hash_b = sha256_hex(&bytes_b);
+    std::fs::write(wf_dir.join("a.json"), &bytes_a).expect("graph a");
+    std::fs::write(wf_dir.join("b.json"), &bytes_b).expect("graph b");
+    std::fs::write(
+        wf_dir.join("workflow.toml"),
+        format!(
+            "name = \"stub-multi\"\nversion = \"1\"\nlane = \"nsfw\"\n\
+             class = \"production\"\ngraph_sha256 = \"{hash_a}\"\n\n\
+             [[graphs]]\nfile = \"a.json\"\nsha256 = \"{hash_a}\"\n\n\
+             [[graphs]]\nfile = \"b.json\"\nsha256 = \"{hash_b}\"\n"
+        ),
+    )
+    .expect("workflow.toml");
+    std::fs::write(wf_dir.join("nodes.toml"), "core_only = true\n").expect("nodes.toml");
+    std::fs::write(
+        registry.join("REGISTRY.toml"),
+        "[registry]\nversion = \"1\"\n\n[[workflow]]\nname = \"stub-multi\"\n\
+         version = \"1\"\nclass = \"production\"\ndir = \"stub-multi\"\n",
+    )
+    .expect("REGISTRY.toml");
+    let loaded = Registry::load(&registry).expect("meta-form registry loads");
+    assert_eq!(loaded.graph_hashes().len(), 2);
+    let summary = torogao_comfy::registry::lint_registry(&registry).expect("lint summary");
+    assert_eq!(summary.graphs_checked, 2);
+    assert_eq!(summary.allowlisted_types, 42);
+}
+
+/// Python-parity (class-7 conversion): on a graph whose
+/// stored bytes are not canonical, the Python lint
+/// discovers node violations in document order, not
+/// key-sorted order. This graph's keys are written "9"
+/// before "10" (sorted order would visit "10" first);
+/// the violation list must come out in document order.
+#[test]
+fn lint_discovers_violations_in_document_order() {
+    let fx = fixture("doc-order", true);
+    let graph_path = fx.registry.join("stub-edit/graph.json");
+    let raw = br#"{"9":{"class_type":"ShellExecutor","inputs":{}},"10":{"class_type":"NoSuchNodeType","inputs":{}}}"#;
+    std::fs::write(&graph_path, raw).expect("raw graph");
+    let new_hash = sha256_hex(raw);
+    for rel in ["REGISTRY.toml", "stub-edit/workflow.toml"] {
+        let path = fx.registry.join(rel);
+        let text = std::fs::read_to_string(&path).expect("toml");
+        std::fs::write(&path, text.replace(&fx.graph_hash, &new_hash)).expect("refresh");
+    }
+    let err = Registry::load(&fx.registry).expect_err("lint must refuse");
+    assert_eq!(
+        err.violations,
+        vec![
+            "graph_not_canonical: stub-edit/graph.json: stored bytes are not the canonical serialisation".to_string(),
+            "node_banned: stub-edit/graph.json: node 9 class_type ShellExecutor matches the banned list".to_string(),
+            "node_not_allowlisted: stub-edit/graph.json: node 10 class_type NoSuchNodeType is not on the allowlist".to_string(),
+        ]
+    );
+}
