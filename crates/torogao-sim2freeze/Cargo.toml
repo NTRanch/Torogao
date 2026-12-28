@@ -1,0 +1,19 @@
+[package]
+name = "torogao-sim2freeze"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The deterministic sim-to-freeze pipeline: Blender sim samples -> torogao-motion-clip/2 source -> freeze-hash admission, with twin-run, perturb and replay gates. Rust port of the former tools/sim-to-freeze/sim2freeze.py; sim_scenes.py stays the Blender-side baker."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_sim2freeze"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-sim2freeze"
+path = "src/bin/torogao-sim2freeze.rs"

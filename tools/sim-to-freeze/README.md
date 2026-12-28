@@ -47,7 +47,7 @@ is what a consumer replays.
 ## Code surface (surgical, scriptable)
 
 ```sh
-python3 sim2freeze.py run cloth --workdir DIR \
+torogao-sim2freeze run cloth --workdir DIR \
   --checker  <path>/motion-clip-check \
   --evaluator <path>/motion-clip-eval \
   --scene-py <path>/sim_scenes.py --rig <path>/test-rig.json \
@@ -95,7 +95,11 @@ the bound with its evidence.
 
 - `sim_scenes.py` — Blender-side scene builders + bakers (runs inside
   Blender; official build only).
-- `sim2freeze.py` — host CLI: orchestration, samples→clip conversion,
-  freeze/validate/eval gates, twin + control reporting.
+- `torogao-sim2freeze` — host CLI (Rust, crate
+  `crates/torogao-sim2freeze`): orchestration, samples→clip
+  conversion, freeze/validate/eval gates, twin + control
+  reporting. Port of the former `sim2freeze.py`, removed
+  after its differential gates against the Python original
+  passed (KC3 lane, 2026-12-28).
 - `presets/` — pinned solver settings per class.
 - `test-rig.json` — the test rig the bakes are sampled onto.

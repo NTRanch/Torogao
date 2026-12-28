@@ -11238,6 +11238,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-rig-engine"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-runtime"
 version = "0.7.0"
 dependencies = [
@@ -11292,6 +11300,14 @@ dependencies = [
  "tokio",
  "torogao-author",
  "tungstenite",
+]
+
+[[package]]
+name = "torogao-sim2freeze"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

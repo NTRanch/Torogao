@@ -77,6 +77,8 @@ members = [
     "crates/torogao-modapp",
     "crates/torogao-motion-clip",
     "crates/torogao-mocap",
+    "crates/torogao-rig-engine",
+    "crates/torogao-sim2freeze",
     "crates/torogao-testkit",
     "crates/torogao-render3d",
     "crates/torogao-osc",

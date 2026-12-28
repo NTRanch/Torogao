@@ -6,6 +6,14 @@ fleet builders and the A10 instruments; gate verdicts are
 computed facade-side by `torogao-mobile-rig`'s gate module
 over the raw instrument output this service returns.
 
+The service itself is the Rust binary `torogao-rig-engine`
+(crate `crates/torogao-rig-engine`), a port of the former
+`rig_engine.py` — removed after its differential gates
+against the Python original passed (KC3 lane, 2026-12-28).
+`run.sh` launches the staged binary. `pose_render.py`
+remains a Blender-host tool, invoked by the service as
+before.
+
 ## Deploy (primo)
 
 Deployed copy: `~/.local/share/pax/torogao-rig-engine-20261127/`

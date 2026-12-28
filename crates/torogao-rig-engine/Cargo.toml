@@ -1,0 +1,19 @@
+[package]
+name = "torogao-rig-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The primo rig adapter: builder-service behind the mobile facade's rig routes. Rust port of the former tools/rig-engine/rig_engine.py; the HTTP contract, canonical hashing and job semantics are unchanged."
+
+[dependencies]
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_rig_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-rig-engine"
+path = "src/bin/torogao-rig-engine.rs"
