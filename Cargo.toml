@@ -81,6 +81,7 @@ members = [
     "crates/torogao-motion-matching",
     "crates/torogao-rig-engine",
     "crates/torogao-sim2freeze",
+    "crates/torogao-softbody-t2a",
     "crates/torogao-testkit",
     "crates/torogao-albedo",
     "crates/torogao-render3d",

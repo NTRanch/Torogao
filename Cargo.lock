@@ -11341,6 +11341,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-softbody-t2a"
+version = "0.7.0"
+dependencies = [
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-spine-compositor"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,14 @@
+[package]
+name = "torogao-softbody-t2a"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Tranche-2 production softbody carrier builder and proof driver: appends the PLAN SS8 auxiliary bone set, surface-falloff PSD morphs and the softbody declaration to an admitted rig, then measures the authored morphs under the PSD weight law. Rust port of the former tools/softbody_t2a Python tools (KC8 class 3); behaviour is gated by differentials against the Python ground truth of record."
+
+[dependencies]
+sha2 = "0.10"
+
+[lib]
+name = "torogao_softbody_t2a"
+path = "src/lib.rs"
