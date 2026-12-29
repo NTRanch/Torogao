@@ -319,8 +319,254 @@ pub fn candlestick(g: &mut Graph) -> NodeId {
     words::assembly(g, parts).expect("assembly")
 }
 
+/// gear: one solid over the 113-point wavy polygon (226 verts / 115
+/// polys / 678 loops in the banked dump).
+pub fn gear(g: &mut Graph) -> NodeId {
+    let (radius, height, wave, amp) = (0.4484f64, 0.6562f64, 17.0f64, 0.0532f64);
+    let sections = 113usize;
+    let pts: Vec<words::P2> = (0..sections)
+        .map(|i| {
+            let theta = 2.0 * std::f64::consts::PI * i as f64 / sections as f64;
+            let r = radius + amp * (wave * theta).sin();
+            [r * theta.cos(), r * theta.sin()]
+        })
+        .collect();
+    let lines = words::polygon(g, &pts);
+    words::solid(g, lines, height, 0.0, Z, Z)
+}
+
+fn join_all(g: &mut Graph, parts: Vec<NodeId>) -> NodeId {
+    match parts.len() {
+        1 => parts[0],
+        _ => g.add(crate::gnir::Node::JoinGeometry { inputs: parts }),
+    }
+}
+
+/// penguin: a lathe body (13-point profile, radius 0.2275), a closed
+/// -spline fin solid, a cone beak, sphere eyes and feet (sphere +
+/// polygon toe solid), three mirror(keep=False) copies (3,874 verts
+/// / 3,446 polys / 14,600 loops in the banked dump).
+pub fn penguin(g: &mut Graph) -> NodeId {
+    let (w, d, h) = (0.455f64, 0.44f64, 0.99f64);
+    let outline: Vec<words::P2> = vec![
+        [0.0, h],
+        [0.055, 0.975],
+        [0.105, 0.92],
+        [0.13, 0.84],
+        [0.13, 0.73],
+        [0.15, 0.64],
+        [0.19, 0.51],
+        [0.22, 0.38],
+        [w / 2.0, 0.25],
+        [0.21, 0.13],
+        [0.15, 0.05],
+        [0.08, 0.0],
+        [0.0, 0.0],
+    ];
+    let body = words::lathe_pieces(g, &outline, 0.2275, 64);
+    let body = words::place(g, body, Z, Z, [1.0, d / w, 1.0]);
+    let body = words::place(g, body, [0.005, 0.01, 0.01], Z, O);
+
+    let (fw, fd, fh) = (0.025f64, 0.11f64, 0.43f64);
+    let fin_pts: Vec<words::P2> = vec![
+        [-fd / 2.0, fh * 0.9],
+        [-fd * 0.4, fh],
+        [fd * 0.15, fh * 0.98],
+        [fd * 0.4, fh * 0.85],
+        [fd / 2.0, fh * 0.1],
+        [fd * 0.3, 0.0],
+        [0.0, fh * 0.05],
+        [-fd * 0.3, fh * 0.2],
+    ];
+    let fin_spline = words::spline(g, &fin_pts, true);
+    let fin = words::solid(g, vec![fin_spline], fw, -(fw / 2.0), Z, Z);
+    let fin = words::place(
+        g,
+        fin,
+        Z,
+        [std::f64::consts::FRAC_PI_2, 0.0, std::f64::consts::FRAC_PI_2],
+        O,
+    );
+    let fin = words::place(g, fin, [0.235, 0.03, 0.25], Z, O);
+    let fin_m = words::mirror(g, fin, words::Plane::X, false);
+    let fin_m = words::place(g, fin_m, [0.01, 0.0, 0.0], Z, O);
+
+    let (bw, bd, bh) = (0.065f64, 0.11f64, 0.07f64);
+    let beak = words::cone(
+        g,
+        words::ConeDims {
+            radius_bottom: bw / 2.0,
+            radius_top: 0.01,
+            depth: bd,
+        },
+        At::One(Z),
+        Z,
+        O,
+        None,
+    )
+    .expect("beak");
+    let beak = words::place(
+        g,
+        beak,
+        [0.0, bd / 2.0, bh / 2.0],
+        [std::f64::consts::FRAC_PI_2, 0.0, 0.0],
+        O,
+    );
+    let beak = words::place(g, beak, [0.005, -0.16, 0.81], Z, O);
+
+    let (ew, ed, eh) = (0.025f64, 0.02f64, 0.025f64);
+    let eye = words::sphere(
+        g,
+        ew / 2.0,
+        At::One([0.0, -ed / 2.0, eh - ew / 2.0 + ew / 2.0]),
+        Z,
+        O,
+        None,
+        None,
+    )
+    .expect("eye");
+    let eye = words::place(g, eye, [0.075, -0.09, 0.85], Z, O);
+    let eye_m = words::mirror(g, eye, words::Plane::X, false);
+    let eye_m = words::place(g, eye_m, [0.01, 0.0, 0.0], Z, O);
+
+    let (tw, td, th) = (0.07f64, 0.11f64, 0.08f64);
+    let foot_ball = words::sphere(g, tw / 2.0, At::One([0.0, 0.0, tw / 2.0]), Z, O, None, None)
+        .expect("foot sphere");
+    let foot_ball = words::place(g, foot_ball, Z, Z, [1.0, 1.1, th / tw]);
+    let toe_pts: Vec<words::P2> = vec![
+        [-tw / 3.0, -td / 2.0],
+        [tw / 3.0, -td / 2.0],
+        [tw / 2.0, 0.0],
+        [0.0, td / 2.0],
+        [-tw / 2.0, 0.0],
+    ];
+    let toe_lines = words::polygon(g, &toe_pts);
+    let toe = words::solid(g, toe_lines, th / 5.0, 0.0, Z, Z);
+    let toe = words::place(g, toe, [0.0, -td / 5.0, th / 5.0], Z, O);
+    let foot = words::assembly(g, vec![foot_ball, toe]).expect("foot");
+    let foot = words::place(g, foot, [0.07, -0.08, 0.01], Z, O);
+    let foot_m = words::mirror(g, foot, words::Plane::X, false);
+    let foot_m = words::place(g, foot_m, [0.01, 0.0, 0.0], Z, O);
+
+    words::assembly(g, vec![body, fin, fin_m, beak, eye, eye_m, foot, foot_m]).expect("assembly")
+}
+
+/// whale: a smooth loft of nine placed superellipse sections
+/// (exponent 2, 48 corners), three spline-outline solids and one
+/// mirror(keep=False) copy (18,126 verts / 33,985 polys / 104,202
+/// loops in the banked dump).
+pub fn whale(g: &mut Graph) -> NodeId {
+    let section = |g: &mut Graph, w: f64, h: f64, z: f64| {
+        let lines = words::superellipse(g, w, h, 2.0, 48);
+        let joined = join_all(g, lines);
+        words::place(g, joined, [0.0, -0.066, z], Z, O)
+    };
+    let sections = vec![
+        section(g, 0.0099, 0.0132, -0.4851),
+        section(g, 0.0495, 0.0495, -0.4455),
+        section(g, 0.0825, 0.0957, -0.3894),
+        section(g, 0.1089, 0.1221, -0.297),
+        section(g, 0.1155, 0.1353, -0.165),
+        section(g, 0.1023, 0.1254, -0.033),
+        section(g, 0.0693, 0.0924, 0.132),
+        section(g, 0.0396, 0.0561, 0.3135),
+        section(g, 0.0231, 0.033, 0.4158),
+    ];
+    let body = words::loft(g, sections, true);
+    let body = words::place(
+        g,
+        body,
+        Z,
+        [-std::f64::consts::FRAC_PI_2, 0.0, 0.0],
+        O,
+    );
+    let body = words::place(g, body, [0.0, 0.0, -0.066], Z, O);
+
+    let (dw, dd, dh) = (0.0066f64, 0.1122f64, 0.0594f64);
+    let dorsal = {
+        let s1 = words::spline(
+            g,
+            &[
+                [-dd / 2.0, 0.0],
+                [-dd / 3.0, dh / 2.0],
+                [dd / 3.0, dh],
+                [dd / 2.0, dh * 0.9],
+            ],
+            false,
+        );
+        let s2 = words::spline(
+            g,
+            &[[dd / 2.0, dh * 0.9], [dd / 3.0, dh / 3.0], [dd / 4.0, 0.0]],
+            false,
+        );
+        let l = words::line2(g, [dd / 4.0, 0.0], [-dd / 2.0, 0.0]);
+        words::solid(
+            g,
+            vec![s1, s2, l],
+            dw,
+            -(dw / 2.0),
+            Z,
+            [std::f64::consts::FRAC_PI_2, 0.0, std::f64::consts::FRAC_PI_2],
+        )
+    };
+    let dorsal = words::place(g, dorsal, [0.0, 0.0165, 0.0462], Z, O);
+
+    let (sw, sd, sh) = (0.0858f64, 0.0726f64, 0.0099f64);
+    let side = {
+        let s1 = words::spline(
+            g,
+            &[
+                [-sw / 2.0, -sd / 2.0],
+                [0.0, -sd / 3.0],
+                [sw / 2.0, sd / 5.0],
+            ],
+            false,
+        );
+        let s2 = words::spline(
+            g,
+            &[
+                [sw / 2.0, sd / 5.0],
+                [sw / 2.0, sd / 3.0],
+                [-sw / 2.0, sd / 2.0],
+            ],
+            false,
+        );
+        let l = words::line2(g, [-sw / 2.0, sd / 2.0], [-sw / 2.0, -sd / 2.0]);
+        words::solid(g, vec![s1, s2, l], sh, 0.0, Z, Z)
+    };
+    let side = words::place(g, side, [0.0627, -0.2508, -0.0594], Z, O);
+    let side_m = words::mirror(g, side, words::Plane::X, false);
+    let side_m = words::place(g, side_m, [0.0033, 0.0, 0.0], Z, O);
+
+    let (tw, td, th) = (0.1782f64, 0.1122f64, 0.0066f64);
+    let tail = {
+        let s1 = words::spline(
+            g,
+            &[
+                [-tw / 2.0, td / 2.0],
+                [-tw / 3.0, td / 5.0],
+                [-tw / 5.0, -td / 3.0],
+                [0.0, -td / 2.0],
+                [tw / 5.0, -td / 3.0],
+                [tw / 3.0, td / 5.0],
+                [tw / 2.0, td / 2.0],
+            ],
+            false,
+        );
+        let s2 = words::spline(
+            g,
+            &[[tw / 2.0, td / 2.0], [0.0, td / 4.0], [-tw / 2.0, td / 2.0]],
+            false,
+        );
+        words::solid(g, vec![s1, s2], th, 0.0, Z, Z)
+    };
+    let tail = words::place(g, tail, [0.0, 0.4422, -0.0033], Z, O);
+
+    words::assembly(g, vec![body, dorsal, side, side_m, tail]).expect("assembly")
+}
+
 /// Build the named programme's graph and root node (S1's four plus
-/// candlestick at S2b).
+/// candlestick at S2b, and the solid-chain three at S2c).
 pub fn programme(name: &str) -> Option<(Graph, NodeId)> {
     let mut g = Graph::new();
     let root = match name {
@@ -329,6 +575,9 @@ pub fn programme(name: &str) -> Option<(Graph, NodeId)> {
         "truss-bridge" => truss_bridge(&mut g),
         "drone" => drone(&mut g),
         "candlestick" => candlestick(&mut g),
+        "gear" => gear(&mut g),
+        "penguin" => penguin(&mut g),
+        "whale" => whale(&mut g),
         _ => return None,
     };
     Some((g, root))

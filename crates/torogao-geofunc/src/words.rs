@@ -216,7 +216,7 @@ pub fn cylinder_along(g: &mut Graph, radius: f64, a: V3, b: V3, segments: Option
     });
     g.add(Node::CurveToMesh {
         curve: line,
-        profile,
+        profile: Some(profile),
         fill_caps: true,
     })
 }
@@ -280,7 +280,7 @@ pub fn cone_along(
     });
     g.add(Node::CurveToMesh {
         curve: with_radius,
-        profile,
+        profile: Some(profile),
         fill_caps: true,
     })
 }
@@ -311,7 +311,7 @@ pub fn circle_curve(g: &mut Graph, radius: f64, segments: Option<u32>) -> NodeId
 pub fn sweep(g: &mut Graph, path: NodeId, profile: NodeId, caps: bool) -> NodeId {
     g.add(Node::CurveToMesh {
         curve: path,
-        profile,
+        profile: Some(profile),
         fill_caps: caps,
     })
 }
@@ -408,6 +408,176 @@ pub fn mirror(g: &mut Graph, input: NodeId, plane: Plane, keep: bool) -> NodeId 
     } else {
         flipped(g)
     }
+}
+
+// ------------------------------------------------------------- sketch / solid (S2c)
+
+/// The registry's one weld distance (`cad.WELD` = registry WELD).
+pub const WELD: f32 = 2.0e-4;
+
+/// A 2-D sketch point as a graph value (programme points are
+/// float64; node inputs are float32).
+pub type P2 = [f64; 2];
+
+/// `gf.line(p0, p1)` / `cad.line`: a Curve Primitive Line in the
+/// sketch plane (z = 0).
+pub fn line2(g: &mut Graph, p0: P2, p1: P2) -> NodeId {
+    g.add(Node::CurveLine {
+        start: [p0[0] as f32, p0[1] as f32, 0.0],
+        end: [p1[0] as f32, p1[1] as f32, 0.0],
+    })
+}
+
+/// `cad.polygon(points)`: the closed line-only profile through the
+/// corners, as its line nodes in order.
+pub fn polygon(g: &mut Graph, points: &[P2]) -> Vec<NodeId> {
+    let n = points.len();
+    (0..n).map(|i| line2(g, points[i], points[(i + 1) % n])).collect()
+}
+
+/// `gf.spline(points, closed=)`: the cad_curve spline_v1 word, as
+/// its evaluated-polyline node (the runtime's GN lowering is one
+/// Bezier Segment node per piece; the evaluator carries the
+/// evaluated points directly, per `crate::spline`).
+pub fn spline(g: &mut Graph, points: &[P2], closed: bool) -> NodeId {
+    g.add(Node::CurveSplineEval {
+        points: points.to_vec(),
+        closed,
+    })
+}
+
+/// `cad.superellipse(width, height, exponent, segments=48)`: the
+/// closed polygon of the superellipse corners (float64 programme
+/// arithmetic, cast at the node boundary like every sketch point).
+pub fn superellipse(
+    g: &mut Graph,
+    width: f64,
+    height: f64,
+    exponent: f64,
+    segments: usize,
+) -> Vec<NodeId> {
+    let (a, b) = (width / 2.0, height / 2.0);
+    let pts: Vec<P2> = (0..segments)
+        .map(|i| {
+            let t = 2.0 * std::f64::consts::PI * i as f64 / segments as f64;
+            let (c, s) = (t.cos(), t.sin());
+            [
+                a * c.abs().powf(2.0 / exponent).copysign(c),
+                b * s.abs().powf(2.0 / exponent).copysign(s),
+            ]
+        })
+        .collect();
+    polygon(g, &pts)
+}
+
+/// Join Geometry over curve values (Join of the sketch segments in
+/// `cad.loops` order).
+fn join_curves(g: &mut Graph, segments: Vec<NodeId>) -> NodeId {
+    match segments.len() {
+        1 => segments[0],
+        _ => g.add(Node::JoinGeometry { inputs: segments }),
+    }
+}
+
+/// `cad.face(segments)`: join -> curve to mesh (no profile) -> weld
+/// -> mesh to curve -> fill curve (N-gons).
+fn face(g: &mut Graph, segments: Vec<NodeId>) -> NodeId {
+    let joined = join_curves(g, segments);
+    let wire = g.add(Node::CurveToMesh {
+        curve: joined,
+        profile: None,
+        fill_caps: false,
+    });
+    let welded = g.add(Node::MergeByDistance {
+        input: wire,
+        distance: WELD,
+    });
+    let curve = g.add(Node::MeshToCurve { input: welded });
+    g.add(Node::FillCurve { curve })
+}
+
+/// `cad.solid(segments, depth, base=, at=, rotation=)`: face -> the
+/// prism (flip the cap, extrude it, join, weld) -> placed when the
+/// placement is not the identity. The base offset is a plain
+/// Components transform, exactly as cad.solid writes it; the final
+/// placement is `cad.transform` (the quarter-turn route).
+pub fn solid(
+    g: &mut Graph,
+    segments: Vec<NodeId>,
+    depth: f64,
+    base: f64,
+    at: V3,
+    rotation: V3,
+) -> NodeId {
+    let mut cap = face(g, segments);
+    if base.abs() > 1e-9 {
+        cap = transform(g, cap, [0.0, 0.0, base], ZERO, ONE);
+    }
+    let extruded = g.add(Node::ExtrudeMesh {
+        input: cap,
+        offset: [0.0, 0.0, depth as f32],
+    });
+    let flipped = g.add(Node::FlipFaces { input: cap });
+    let joined = g.add(Node::JoinGeometry {
+        inputs: vec![flipped, extruded],
+    });
+    let body = g.add(Node::MergeByDistance {
+        input: joined,
+        distance: WELD,
+    });
+    if at.iter().chain(rotation.iter()).any(|v| v.abs() > 1e-9) {
+        transform(g, body, at, rotation, ONE)
+    } else {
+        body
+    }
+}
+
+/// `gf.lathe` of CAD pieces (the pieces route, `_lathe_of_pieces` ->
+/// `cad.revolve`): every polygon line of the (r, z) profile is
+/// re-drawn in the sweep frame as (r - R, -z) in float64, joined,
+/// welded, taken as the profile curve, and swept over the full-turn
+/// circle path of radius R; the lathe_v1 outward group follows.
+/// `radius` is the programme's R (required on this route).
+pub fn lathe_pieces(g: &mut Graph, profile: &[P2], radius: f64, segments: u32) -> NodeId {
+    let r = radius;
+    let n = profile.len();
+    let lines: Vec<NodeId> = (0..n)
+        .map(|i| {
+            let (a, b) = (profile[i], profile[(i + 1) % n]);
+            line2(g, [a[0] - r, -a[1]], [b[0] - r, -b[1]])
+        })
+        .collect();
+    let joined = join_curves(g, lines);
+    let wire = g.add(Node::CurveToMesh {
+        curve: joined,
+        profile: None,
+        fill_caps: false,
+    });
+    let welded = g.add(Node::MergeByDistance {
+        input: wire,
+        distance: WELD,
+    });
+    let profile_curve = g.add(Node::MeshToCurve { input: welded });
+    let path = g.add(Node::CurveCircle {
+        resolution: segments,
+        radius: radius as f32,
+    });
+    let swept = g.add(Node::CurveToMesh {
+        curve: path,
+        profile: Some(profile_curve),
+        fill_caps: false,
+    });
+    let body = g.add(Node::MergeByDistance {
+        input: swept,
+        distance: WELD,
+    });
+    g.add(Node::LatheOutward { input: body })
+}
+
+/// `gf.loft(sections, caps=)`: the resampling route's Loft node
+/// over the placed section curves.
+pub fn loft(g: &mut Graph, sections: Vec<NodeId>, caps: bool) -> NodeId {
+    g.add(Node::Loft { sections, caps })
 }
 
 /// `polar_steps` (words/cad_sweep): the rotation angle of every copy.

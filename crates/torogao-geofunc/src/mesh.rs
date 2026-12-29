@@ -29,6 +29,13 @@ pub struct Mesh {
     pub verts: Vec<[f32; 3]>,
     pub polys: Vec<Poly>,
     pub loops: Vec<u32>,
+    /// The mesh's edge array, where a stage's output order is part of
+    /// the next stage's behaviour: Fill Curve emits the CDT edge
+    /// array (Extrude Mesh walks it in array order), and Curve to
+    /// Mesh's wire form emits the consecutive pairs of its splines.
+    /// Every other producer leaves this empty; consumers that need
+    /// edges (Extrude Mesh) require it.
+    pub edges: Vec<[u32; 2]>,
 }
 
 impl Mesh {
@@ -72,33 +79,56 @@ impl Mesh {
                 smooth: p.smooth,
             });
         }
+        if base == 0 {
+            self.edges = other.edges.to_vec();
+        } else if !self.edges.is_empty() && !other.edges.is_empty() {
+            self.edges
+                .extend(other.edges.iter().map(|&[a, b]| [a + base, b + base]));
+        } else {
+            self.edges.clear();
+        }
     }
 }
 
-/// An evaluated curve: points in evaluation order. `radius` carries a
-/// Set Curve Radius field reduced to its two endpoint values, which is
-/// exact for the two-point line curves the S1 cone(along=) graph uses
-/// (Spline Parameter factor is 0 at the start point, 1 at the end).
+/// One evaluated spline of a curve: points in evaluation order.
+/// `radius` carries a Set Curve Radius field reduced to its two
+/// endpoint values, which is exact for the two-point line curves the
+/// S1 cone(along=) graph uses (Spline Parameter factor is 0 at the
+/// start point, 1 at the end).
 #[derive(Clone, Debug)]
-pub struct Curve {
+pub struct CurveSpline {
     pub points: Vec<[f32; 3]>,
     pub cyclic: bool,
     pub radius: Option<(f32, f32)>,
 }
 
+/// An evaluated curve: one or more splines (Join Geometry of curves
+/// concatenates the inputs' splines, in input order).
+#[derive(Clone, Debug)]
+pub struct Curve {
+    pub splines: Vec<CurveSpline>,
+}
+
 impl Curve {
-    pub fn line(start: [f32; 3], end: [f32; 3]) -> Self {
+    pub fn single(points: Vec<[f32; 3]>, cyclic: bool) -> Self {
         Curve {
-            points: vec![start, end],
-            cyclic: false,
-            radius: None,
+            splines: vec![CurveSpline {
+                points,
+                cyclic,
+                radius: None,
+            }],
         }
     }
+    pub fn line(start: [f32; 3], end: [f32; 3]) -> Self {
+        Curve::single(vec![start, end], false)
+    }
     pub fn circle(points: Vec<[f32; 3]>) -> Self {
-        Curve {
-            points,
-            cyclic: true,
-            radius: None,
-        }
+        Curve::single(points, true)
+    }
+    /// The curve's only spline (the single-spline producers and
+    /// consumers: lines, circles, Beziers, evaluated splines).
+    pub fn spline(&self) -> &CurveSpline {
+        assert_eq!(self.splines.len(), 1, "expected a single-spline curve");
+        &self.splines[0]
     }
 }

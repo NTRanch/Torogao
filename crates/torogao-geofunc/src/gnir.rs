@@ -31,7 +31,8 @@
 //!     bit-exact against the same probes, at the indices where the
 //!     two forms diverge.
 
-use crate::mesh::{Curve, Mesh};
+use crate::merge_by_distance::merge_by_distance;
+use crate::mesh::{Curve, CurveSpline, Mesh, Poly};
 
 pub type NodeId = u32;
 
@@ -82,8 +83,52 @@ pub enum Node {
     },
     CurveToMesh {
         curve: NodeId,
-        profile: NodeId,
+        /// The profile curve; `None` is the node's unconnected
+        /// profile socket (cad.face / cad.revolve's wire form: the
+        /// curve's points become a wire mesh).
+        profile: Option<NodeId>,
         fill_caps: bool,
+    },
+    /// GeometryNodeMergeByDistance, mode All (the solid chain's weld,
+    /// `cad.WELD` at the word layer).
+    MergeByDistance {
+        input: NodeId,
+        distance: f32,
+    },
+    /// GeometryNodeMeshToCurve over a wire mesh (no faces): the
+    /// mesh's vertices, in order, as one cyclic spline.
+    MeshToCurve {
+        input: NodeId,
+    },
+    /// GeometryNodeFillCurve, mode N-gons, over a single-spline
+    /// curve (the solid chain's cap).
+    FillCurve {
+        curve: NodeId,
+    },
+    /// GeometryNodeExtrudeMesh (FACES, individual = false) with a
+    /// constant offset (the linked Combine-XYZ form cad.prism uses).
+    ExtrudeMesh {
+        input: NodeId,
+        offset: [f32; 3],
+    },
+    /// The evaluated polyline of `gf.spline` (cad_curve spline_v1):
+    /// control points in float64 (programme values), the spline
+    /// evaluated by `crate::spline`.
+    CurveSplineEval {
+        points: Vec<[f64; 2]>,
+        closed: bool,
+    },
+    /// The `gf.loft` resampling route (`crate::loft`): curve inputs
+    /// are the placed sections, in order.
+    Loft {
+        sections: Vec<NodeId>,
+        caps: bool,
+    },
+    /// The lathe_v1 outward group as a mesh operation: Flip Faces
+    /// (all faces) iff the signed-volume statistic and the closed
+    /// test of `_lathe_v1_build` both fire.
+    LatheOutward {
+        input: NodeId,
     },
     /// GeometryNodeTransform, Components mode.
     Transform {
@@ -170,11 +215,10 @@ fn eval(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Value {
             middle,
             end,
             resolution,
-        } => Value::Curve(Curve {
-            points: quadratic_bezier_points(start, middle, end, resolution),
-            cyclic: false,
-            radius: None,
-        }),
+        } => Value::Curve(Curve::single(
+            quadratic_bezier_points(start, middle, end, resolution),
+            false,
+        )),
         Node::CurveCircle { resolution, radius } => {
             let pts = circle_points_indexed(resolution, radius)
                 .into_iter()
@@ -188,7 +232,8 @@ fn eval(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Value {
             radius_end,
         } => match eval(graph, curve, memo) {
             Value::Curve(mut c) => {
-                c.radius = Some((radius_start, radius_end));
+                assert_eq!(c.splines.len(), 1, "gnir: Set Curve Radius on a joined curve");
+                c.splines[0].radius = Some((radius_start, radius_end));
                 Value::Curve(c)
             }
             _ => panic!("gnir: Set Curve Radius on a non-curve"),
@@ -198,36 +243,127 @@ fn eval(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Value {
             profile,
             fill_caps,
         } => {
-            let c = match eval(graph, curve, memo) {
-                Value::Curve(c) => c,
-                _ => panic!("gnir: Curve to Mesh curve input is not a curve"),
-            };
-            let p = match eval(graph, profile, memo) {
-                Value::Curve(p) => p,
-                _ => panic!("gnir: Curve to Mesh profile input is not a curve"),
-            };
-            Value::Mesh(curve_to_mesh(&c, &p, fill_caps))
+            let c = curve_input(graph, curve, memo);
+            match profile {
+                Some(profile) => {
+                    let p = curve_input(graph, profile, memo);
+                    Value::Mesh(curve_to_mesh(c.spline(), p.spline(), fill_caps))
+                }
+                None => Value::Mesh(curve_to_mesh_wire(&c)),
+            }
+        }
+        Node::MergeByDistance { input, distance } => {
+            let m = mesh_input(graph, input, memo);
+            Value::Mesh(merge_by_distance_node(&m, distance))
+        }
+        Node::MeshToCurve { input } => {
+            let m = mesh_input(graph, input, memo);
+            assert!(m.polys.is_empty(), "gnir: Mesh to Curve on a faced mesh");
+            Value::Curve(Curve::single(m.verts.clone(), true))
+        }
+        Node::FillCurve { curve } => {
+            let c = curve_input(graph, curve, memo);
+            Value::Mesh(fill_curve_node(c.spline()))
+        }
+        Node::ExtrudeMesh { input, offset } => {
+            let m = mesh_input(graph, input, memo);
+            Value::Mesh(extrude_mesh(&m, offset))
+        }
+        Node::CurveSplineEval { points, closed } => {
+            let line = crate::spline::spline_polyline(&points, closed);
+            Value::Curve(Curve::single(
+                line.iter().map(|p| [p[0] as f32, p[1] as f32, 0.0]).collect(),
+                closed,
+            ))
+        }
+        Node::Loft { sections, caps } => {
+            let mut secs: Vec<Vec<([f64; 3], [f64; 3])>> = Vec::with_capacity(sections.len());
+            for s in sections {
+                let c = curve_input(graph, s, memo);
+                let mut pieces = Vec::new();
+                for sp in &c.splines {
+                    let n = sp.points.len();
+                    let segs = if sp.cyclic { n } else { n - 1 };
+                    for i in 0..segs {
+                        let a = sp.points[i];
+                        let b = sp.points[(i + 1) % n];
+                        pieces.push((
+                            [a[0] as f64, a[1] as f64, a[2] as f64],
+                            [b[0] as f64, b[1] as f64, b[2] as f64],
+                        ));
+                    }
+                }
+                secs.push(pieces);
+            }
+            Value::Mesh(loft_node(&secs, caps))
+        }
+        Node::LatheOutward { input } => {
+            let m = mesh_input(graph, input, memo);
+            Value::Mesh(lathe_outward(&m))
         }
         Node::Transform {
             input,
             translation,
             rotation,
             scale,
-        } => {
-            let m = mesh_input(graph, input, memo);
-            Value::Mesh(transform_components(&m, translation, rotation, scale))
-        }
-        Node::TransformByMatrix { input, matrix } => {
-            let m = mesh_input(graph, input, memo);
-            Value::Mesh(transform_matrix(&m, &matrix))
-        }
-        Node::JoinGeometry { inputs } => {
-            let mut out = Mesh::new();
-            for i in inputs {
-                let m = mesh_input(graph, i, memo);
-                out.join_append(&m);
+        } => match eval(graph, input, memo) {
+            Value::Mesh(m) => Value::Mesh(transform_components(&m, translation, rotation, scale)),
+            Value::Curve(mut c) => {
+                let r = euler_matrix(rotation);
+                for sp in c.splines.iter_mut() {
+                    for v in sp.points.iter_mut() {
+                        let s = [v[0] * scale[0], v[1] * scale[1], v[2] * scale[2]];
+                        *v = [
+                            (r[0][0] * s[0] + r[0][1] * s[1] + r[0][2] * s[2]) + translation[0],
+                            (r[1][0] * s[0] + r[1][1] * s[1] + r[1][2] * s[2]) + translation[1],
+                            (r[2][0] * s[0] + r[2][1] * s[1] + r[2][2] * s[2]) + translation[2],
+                        ];
+                    }
+                }
+                Value::Curve(c)
             }
-            Value::Mesh(out)
+        },
+        Node::TransformByMatrix { input, matrix } => match eval(graph, input, memo) {
+            Value::Mesh(m) => Value::Mesh(transform_matrix(&m, &matrix)),
+            Value::Curve(mut c) => {
+                for sp in c.splines.iter_mut() {
+                    for v in sp.points.iter_mut() {
+                        let p = *v;
+                        *v = [
+                            (matrix[0][0] * p[0] + matrix[0][1] * p[1] + matrix[0][2] * p[2])
+                                + matrix[0][3],
+                            (matrix[1][0] * p[0] + matrix[1][1] * p[1] + matrix[1][2] * p[2])
+                                + matrix[1][3],
+                            (matrix[2][0] * p[0] + matrix[2][1] * p[1] + matrix[2][2] * p[2])
+                                + matrix[2][3],
+                        ];
+                    }
+                }
+                Value::Curve(c)
+            }
+        },
+        Node::JoinGeometry { inputs } => {
+            let first = eval(graph, inputs[0], memo);
+            match first {
+                Value::Curve(c0) => {
+                    let mut splines = c0.splines;
+                    for i in &inputs[1..] {
+                        match eval(graph, *i, memo) {
+                            Value::Curve(c) => splines.extend(c.splines),
+                            _ => panic!("gnir: Join Geometry mixes curves and meshes"),
+                        }
+                    }
+                    Value::Curve(Curve { splines })
+                }
+                Value::Mesh(m0) => {
+                    let mut out = m0;
+                    for i in &inputs[1..] {
+                        let m = mesh_input(graph, *i, memo);
+                        out.join_append(&m);
+                    }
+                    Value::Mesh(out)
+                }
+            }
         }
         Node::FlipFaces { input } => {
             let mut m = mesh_input(graph, input, memo);
@@ -246,6 +382,13 @@ fn mesh_input(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Mesh 
     match eval(graph, id, memo) {
         Value::Mesh(m) => m,
         Value::Curve(_) => panic!("gnir: curve wired into a geometry socket"),
+    }
+}
+
+fn curve_input(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Curve {
+    match eval(graph, id, memo) {
+        Value::Curve(c) => c,
+        Value::Mesh(_) => panic!("gnir: mesh wired into a curve socket"),
     }
 }
 
@@ -545,9 +688,10 @@ fn next_normal(last_n: [f32; 3], last_t: [f32; 3], cur_t: [f32; 3]) -> [f32; 3] 
         return last_n;
     }
     let dot = (last_t[0] * cur_t[0] + last_t[1] * cur_t[1] + last_t[2] * cur_t[2]).clamp(-1.0, 1.0);
-    let angle = dot.acos();
+    let cr = vcross(last_t, cur_t);
+    let angle = cr[0].mul_add(cr[0], cr[1].mul_add(cr[1], cr[2] * cr[2])).sqrt().atan2(dot);
     if angle != 0.0 {
-        let axis = vnormalize(vcross(last_t, cur_t));
+        let axis = vnormalize(cr);
         return rotate_around_axis(last_n, axis, angle);
     }
     last_n
@@ -604,7 +748,7 @@ fn curve_normals_minimum(tangents: &[[f32; 3]], cyclic: bool) -> Vec<[f32; 3]> {
 /// fill caps (cyclic profile, open path) are the start ring reversed
 /// and the end ring forward, appended after the sides — Blender's
 /// evaluated order, probed on the candlestick sweep.
-fn curve_to_mesh_general(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+fn curve_to_mesh_general(curve: &CurveSpline, profile: &CurveSpline, fill_caps: bool) -> Mesh {
     let pts = &curve.points;
     let n = pts.len();
     assert!(n >= 2, "curve_to_mesh: path needs at least 2 points");
@@ -624,7 +768,7 @@ fn curve_to_mesh_general(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mes
     let mut m = Mesh::new();
     for (i, c) in pts.iter().enumerate() {
         let (x_axis, t) = (normals[i], tangents[i]);
-        let y_axis = vcross(t, x_axis);
+        let y_axis = vnormalize(vcross(t, x_axis));
         let s = scale_at(i);
         for p in &profile.points {
             let (px, py, pz) = (p[0] * s, p[1] * s, p[2] * s);
@@ -661,7 +805,7 @@ fn curve_to_mesh_general(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mes
 /// fitted form (its zero-radius tip handling is the cone(along=)
 /// graph's own merge step, not a general path behaviour); every
 /// longer path takes the general form.
-pub fn curve_to_mesh(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+pub fn curve_to_mesh(curve: &CurveSpline, profile: &CurveSpline, fill_caps: bool) -> Mesh {
     if curve.points.len() == 2 {
         return curve_to_mesh_line(curve, profile, fill_caps);
     }
@@ -683,7 +827,7 @@ pub fn curve_to_mesh(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
 /// the graph's Merge by Distance tip step (CONE_TIP_MERGE = 1e-6 over
 /// exactly coincident points; the surviving form is the apex form
 /// below, not the raw merged array — see the stage report).
-fn curve_to_mesh_line(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+fn curve_to_mesh_line(curve: &CurveSpline, profile: &CurveSpline, fill_caps: bool) -> Mesh {
     assert_eq!(curve.points.len(), 2, "S1 curve_to_mesh: line paths only");
     assert!(profile.cyclic, "S1 curve_to_mesh: cyclic profile only");
     let (a, b) = (curve.points[0], curve.points[1]);
@@ -767,6 +911,279 @@ fn curve_to_mesh_line(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
     m
 }
 
+// ------------------------------------------------- solid-chain nodes
+
+/// Curve to Mesh with no profile: the wire form. Vertices are the
+/// splines' points concatenated in spline order; the edge array is
+/// each spline's consecutive pairs (plus the closing pair of a
+/// cyclic spline), in the same order.
+fn curve_to_mesh_wire(curve: &Curve) -> Mesh {
+    let mut m = Mesh::new();
+    for sp in &curve.splines {
+        let base = m.verts.len() as u32;
+        m.verts.extend_from_slice(&sp.points);
+        let n = sp.points.len() as u32;
+        let segs = if sp.cyclic { n } else { n - 1 };
+        for i in 0..segs {
+            m.edges.push([base + i, base + (i + 1) % n]);
+        }
+    }
+    m
+}
+
+/// Merge by Distance (All) over the S3 kernel. The kernel rebuilds
+/// faces from the weld (splits and duplicate removal); smooth flags
+/// are uniform across every weld the corpus performs (a wire has no
+/// faces, the prism's faces are all flat, the revolve's all smooth),
+/// so the output carries the input's flag where it is uniform and
+/// flat otherwise.
+fn merge_by_distance_node(mesh: &Mesh, distance: f32) -> Mesh {
+    let polys: Vec<(u32, u32)> = mesh
+        .polys
+        .iter()
+        .map(|p| (p.loop_start, p.loop_total))
+        .collect();
+    let out = merge_by_distance(&mesh.verts, &polys, &mesh.loops, distance);
+    let smooth = match mesh.polys.first() {
+        Some(p0) if mesh.polys.iter().all(|p| p.smooth == p0.smooth) => p0.smooth,
+        _ => false,
+    };
+    let mut m = Mesh {
+        verts: out.verts,
+        loops: out.loops,
+        ..Default::default()
+    };
+    for &(ls, lt) in &out.polys {
+        m.polys.push(Poly {
+            loop_start: ls,
+            loop_total: lt,
+            smooth,
+        });
+    }
+    m
+}
+
+/// Fill Curve (N-gons) over the S2a CDT kernel. The executor's cap
+/// is the CDT of the ring in weld (programme) order itself: its
+/// vertices are the weld points in order, and its face ring starts
+/// one corner later than the raw node chain's rotated-input run
+/// (the banked gear cap starts at weld index 96, the S2a capture's
+/// rotated run at 95 — same cycle, same edge array up to the
+/// relabelling; the face's starting symedge is the one array the
+/// rotation does not carry). So the node runs `delaunay_2d_calc`
+/// on the unrotated ring and takes the arrays as they come.
+fn fill_curve_node(curve: &CurveSpline) -> Mesh {
+    let pts: Vec<[f64; 2]> = curve
+        .points
+        .iter()
+        .map(|p| [p[0] as f64, p[1] as f64])
+        .collect();
+    let n = pts.len();
+    let face: Vec<u32> = (0..n as u32).collect();
+    let res = crate::delaunay_2d::delaunay_2d_calc(
+        &pts,
+        &[],
+        &[face],
+        crate::delaunay_2d::CdtOutputType::ConstraintsValidBmeshWithHoles,
+    );
+    assert_eq!(
+        res.verts.len(),
+        n,
+        "gnir: Fill Curve changed the vertex count (a holed or split ring)"
+    );
+    let mut m = Mesh::new();
+    m.verts = res
+        .verts
+        .iter()
+        .enumerate()
+        .map(|(i, v)| [v[0] as f32, v[1] as f32, curve.points[i][2]])
+        .collect();
+    m.edges = res.edges.to_vec();
+    for f in &res.faces {
+        m.push_poly(f, false);
+    }
+    m
+}
+
+/// Extrude Mesh (FACES, individual = false): every face is selected
+/// (the node's selection input is unconnected in the chain), so the
+/// selected faces' loops move to the extruded vertices in place;
+/// side faces follow, one per boundary edge in the mesh's edge-array
+/// order. New vertices are created in VectorSet order (first
+/// appearance over the boundary edges' endpoints). A side face's
+/// ring is the ladder (new_a, a, b, new_b) over the stored edge
+/// (a, b), oriented so the shared edge is traversed in the adjacent
+/// face's loop direction and starting at new_a — Blender's
+/// `fill_quad_consistent_direction`, fitted exactly against the
+/// banked gear sides (113/113, both loop directions).
+fn extrude_mesh(mesh: &Mesh, offset: [f32; 3]) -> Mesh {
+    assert!(
+        !mesh.edges.is_empty(),
+        "gnir: Extrude Mesh needs the input's edge array"
+    );
+    // Face count per edge, and each boundary edge's loop direction
+    // relative to its STORED direction in the edge array.
+    let mut stored: std::collections::HashMap<(u32, u32), (u32, u32)> = Default::default();
+    for &[a, b] in &mesh.edges {
+        stored.insert(if a < b { (a, b) } else { (b, a) }, (a, b));
+    }
+    let mut face_count: std::collections::HashMap<(u32, u32), u32> = Default::default();
+    let mut loop_dir: std::collections::HashMap<(u32, u32), (usize, bool)> = Default::default();
+    for (fi, p) in mesh.polys.iter().enumerate() {
+        let ring = mesh.ring(fi);
+        let lt = p.loop_total as usize;
+        for k in 0..lt {
+            let (a, b) = (ring[k], ring[(k + 1) % lt]);
+            let key = if a < b { (a, b) } else { (b, a) };
+            *face_count.entry(key).or_insert(0) += 1;
+            if let Some(&(sa, _)) = stored.get(&key) {
+                loop_dir.insert(key, (fi, a == sa));
+            }
+        }
+    }
+    let boundary: Vec<[u32; 2]> = mesh
+        .edges
+        .iter()
+        .copied()
+        .filter(|&[a, b]| {
+            let key = if a < b { (a, b) } else { (b, a) };
+            face_count.get(&key).copied().unwrap_or(0) == 1
+        })
+        .collect();
+    let mut new_index: std::collections::HashMap<u32, u32> = Default::default();
+    let mut out = Mesh::new();
+    out.verts = mesh.verts.clone();
+    for &[a, b] in &boundary {
+        for v in [a, b] {
+            if let std::collections::hash_map::Entry::Vacant(e) = new_index.entry(v) {
+                let idx = out.verts.len() as u32;
+                e.insert(idx);
+                let p = mesh.verts[v as usize];
+                out.verts.push([p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]]);
+            }
+        }
+    }
+    for (fi, p) in mesh.polys.iter().enumerate() {
+        let ring: Vec<u32> = mesh
+            .ring(fi)
+            .iter()
+            .map(|&v| *new_index.get(&v).unwrap_or(&v))
+            .collect();
+        out.push_poly(&ring, p.smooth);
+    }
+    for &[a, b] in &boundary {
+        let key = if a < b { (a, b) } else { (b, a) };
+        let (fi, forward) = loop_dir[&key];
+        let (na, nb) = (new_index[&a], new_index[&b]);
+        let ring = if forward {
+            [na, a, b, nb]
+        } else {
+            [na, nb, b, a]
+        };
+        out.push_poly(&ring, mesh.polys[fi].smooth);
+    }
+    out
+}
+
+/// The loft island: `crate::loft`'s mesh, vertices cast to float32
+/// (the island is built with `from_pydata`), faces re-ordered by the
+/// island exit's canonical sort (`query.canon_exit`: faces sorted
+/// by their ring rotated to start at its smallest vertex, ties by
+/// original index; vertices and each face's own ring order kept),
+/// all faces flat (the rebuild's `shade_flat=False` form).
+fn loft_node(sections: &[Vec<([f64; 3], [f64; 3])>], caps: bool) -> Mesh {
+    let res = crate::loft::loft(sections, caps, 8);
+    let mut keyed: Vec<(Vec<u32>, usize, Vec<u32>)> = res
+        .faces
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let k = f.iter().position(|&v| v == *f.iter().min().unwrap()).unwrap();
+            let mut key: Vec<u32> = f[k..].to_vec();
+            key.extend_from_slice(&f[..k]);
+            (key, i, f.clone())
+        })
+        .collect();
+    keyed.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut m = Mesh::new();
+    m.verts = res
+        .verts
+        .iter()
+        .map(|v| [v[0] as f32, v[1] as f32, v[2] as f32])
+        .collect();
+    for (_, _, f) in &keyed {
+        m.push_poly(f, false);
+    }
+    m
+}
+
+/// The lathe_v1 outward test (`_lathe_v1_build`): the FACE-domain
+/// sum of ((position - bbox centre) . face normal) x face area, and
+/// the EDGE-domain closed test (every edge's face count is 0 or 2).
+/// Flip all faces iff the sum is below -3e-9 x |bbox diagonal|^3
+/// and the mesh is closed. Computed in float64 over the float32
+/// evaluated mesh; every lathe face is planar, so the face's own
+/// Newell normal and centroid give its exact term.
+fn lathe_outward(mesh: &Mesh) -> Mesh {
+    let (mut mn, mut mx) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+    for v in &mesh.verts {
+        for a in 0..3 {
+            mn[a] = mn[a].min(v[a]);
+            mx[a] = mx[a].max(v[a]);
+        }
+    }
+    let mid = [
+        (mn[0] as f64 + mx[0] as f64) * 0.5,
+        (mn[1] as f64 + mx[1] as f64) * 0.5,
+        (mn[2] as f64 + mx[2] as f64) * 0.5,
+    ];
+    let diag = ((mx[0] as f64 - mn[0] as f64).powi(2)
+        + (mx[1] as f64 - mn[1] as f64).powi(2)
+        + (mx[2] as f64 - mn[2] as f64).powi(2))
+    .sqrt();
+    let mut v3 = 0.0f64;
+    let mut edge_faces: std::collections::HashMap<(u32, u32), std::collections::HashSet<usize>> =
+        Default::default();
+    for fi in 0..mesh.polys.len() {
+        let ring = mesh.ring(fi);
+        let lt = ring.len();
+        let mut cen = [0.0f64; 3];
+        let mut newell = [0.0f64; 3];
+        for k in 0..lt {
+            let a = mesh.verts[ring[k] as usize];
+            let b = mesh.verts[ring[(k + 1) % lt] as usize];
+            cen[0] += a[0] as f64;
+            cen[1] += a[1] as f64;
+            cen[2] += a[2] as f64;
+            newell[0] += (a[1] as f64 - b[1] as f64) * (a[2] as f64 + b[2] as f64);
+            newell[1] += (a[2] as f64 - b[2] as f64) * (a[0] as f64 + b[0] as f64);
+            newell[2] += (a[0] as f64 - b[0] as f64) * (a[1] as f64 + b[1] as f64);
+            let (u, v) = (ring[k], ring[(k + 1) % lt]);
+            let key = if u < v { (u, v) } else { (v, u) };
+            edge_faces.entry(key).or_default().insert(fi);
+        }
+        let len = (newell[0] * newell[0] + newell[1] * newell[1] + newell[2] * newell[2]).sqrt();
+        if len > 0.0 {
+            let area = 0.5 * len;
+            let n = [newell[0] / len, newell[1] / len, newell[2] / len];
+            let rel = [
+                cen[0] / lt as f64 - mid[0],
+                cen[1] / lt as f64 - mid[1],
+                cen[2] / lt as f64 - mid[2],
+            ];
+            v3 += (rel[0] * n[0] + rel[1] * n[1] + rel[2] * n[2]) * area;
+        }
+    }
+    let closed = edge_faces.values().all(|s| s.len() == 2);
+    if closed && v3 < -3.0e-9 * diag * diag * diag {
+        let mut m = mesh.clone();
+        flip_faces(&mut m);
+        m
+    } else {
+        mesh.clone()
+    }
+}
+
 // ------------------------------------------------------------- transforms
 
 /// XYZ Euler rotation matrix (R = Rz · Ry · Rx, float32 sin/cos), the
@@ -817,14 +1234,14 @@ pub fn transform_matrix(mesh: &Mesh, matrix: &[[f32; 4]; 4]) -> Mesh {
     out
 }
 
-/// Flip Faces: reverse every ring (Blender keeps the ring's starting
-/// loop position under reversal of the remaining order — evaluated
-/// rings come back fully reversed in the meshes this stage flips,
-/// which are single primitives under mirror).
+/// Flip Faces: reverse every ring's winding, keeping the ring's
+/// first corner in place (the remaining corners reverse) — measured
+/// against the banked gear cap at S2c: the flipped 113-gon starts
+/// with the fill ring's own first vertex, not its last.
 pub fn flip_faces(mesh: &mut Mesh) {
     for p in mesh.polys.clone() {
         let s = p.loop_start as usize;
-        mesh.loops[s..s + p.loop_total as usize].reverse();
+        mesh.loops[s + 1..s + p.loop_total as usize].reverse();
     }
 }
 
@@ -892,26 +1309,25 @@ mod tests {
         // The candlestick arm (probe2 on the S2b seat): a resolution-12
         // quadratic Bezier swept with a 12-point circle profile, caps
         // on: 13 rings x 12 = 156 verts, 144 side quads + 2 caps.
-        let path = Curve {
-            points: quadratic_bezier_points(
+        let path = Curve::single(
+            quadratic_bezier_points(
                 [0.011, 0.011, 0.367],
                 [0.159, 0.159, 0.406],
                 [0.188, 0.188, 0.519],
                 12,
             ),
-            cyclic: false,
-            radius: None,
-        };
-        assert_eq!(path.points.len(), 13);
-        assert_eq!(path.points[0], [0.011, 0.011, 0.367]);
-        assert_eq!(path.points[12], [0.188, 0.188, 0.519]);
+            false,
+        );
+        assert_eq!(path.spline().points.len(), 13);
+        assert_eq!(path.spline().points[0], [0.011, 0.011, 0.367]);
+        assert_eq!(path.spline().points[12], [0.188, 0.188, 0.519]);
         let profile = Curve::circle(
             circle_points_indexed(12, 0.023)
                 .into_iter()
                 .map(|p| [p[0], p[1], 0.0])
                 .collect(),
         );
-        let m = curve_to_mesh(&path, &profile, true);
+        let m = curve_to_mesh(path.spline(), profile.spline(), true);
         assert_eq!(m.verts.len(), 156);
         assert_eq!(m.polys.len(), 146);
         assert_eq!(m.ring(0), &[0, 1, 13, 12]);
