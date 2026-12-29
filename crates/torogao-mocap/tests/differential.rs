@@ -10,7 +10,7 @@
 //! (JSON serialisation order may differ; values may not).
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use torogao_mocap::V3;
@@ -23,7 +23,7 @@ fn gt_dir() -> Option<PathBuf> {
     std::env::var_os("KC_PYTHON_GT_DIR").map(PathBuf::from)
 }
 
-fn load(dir: &PathBuf, name: &str) -> Value {
+fn load(dir: &Path, name: &str) -> Value {
     let text = std::fs::read_to_string(dir.join(name)).expect("gt file readable");
     serde_json::from_str(&text).expect("gt file parses")
 }

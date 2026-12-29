@@ -27,15 +27,16 @@ torogao-mocap from-stage --stage S.json --name N --out DIR [--config C]
 torogao-mocap freeze     --clip CLIP.json --check-bin BIN
 torogao-mocap laplace    --stage S.json --name N --expect-period S [--expect-lag-ms M]
 torogao-mocap build-rig  --glb G.glb --out rig.json
+torogao-mocap estimate   --video V.mp4 --name N --out DIR [--config C] [--mediapipe-lib P]
 ```
 
 `from-stage` consumes a **frozen stage document** — the estimator's
 output frozen as data (JSON: `meta`, `world` (N,33,3, null =
 missing), `visibility`, `image` (N,33,2), optional `hands` /
 `face`) — and writes `N.clip.json` (draft) + `N.loss.json`.
-Video is reference-only: no subcommand takes a video as an engine
-input, and motion enters the engine only as this deterministic
-rig/curve data.
+Video is reference-only: `estimate` is the one subcommand that
+reads a video, and motion enters the engine only as this
+deterministic rig/curve data.
 
 `freeze` validates the draft with `motion-clip-check`, freezes it,
 and revalidates the frozen document. Exit codes: 0 = frozen and
@@ -43,21 +44,39 @@ revalidated; 3 = draft valid but the frozen document failed
 revalidation via TG-CLIP-FREEZE-MISMATCH (a bench regression —
 see `FINDING-torogao-format-f64.md`); anything else = invalid.
 
-## Named residue — the estimator stage
+## The estimator stage (converted 2026-12-28, row 165)
 
-`mocap/estimate.py` remains Python, **named for an Owner ruling**
-(KC8 record): it wraps MediaPipe PoseLandmarker (plus the Face /
-Hand landmarker auxiliaries) and OpenCV — third-party Python-only
-libraries with no Rust equivalent in the estate's reach — and its
-model files are not committed (`fetch_models.sh` downloads them;
-`config/default.json` pins each by SHA-256 and the estimate stage
+The estimator was this conversion's named residue until row 165:
+`mocap/estimate.py` is now the Rust crate
+**`crates/torogao-mocap-estimate`**, exposed as
+`torogao-mocap estimate`. It drives MediaPipe's own task runtime —
+the same `libmediapipe.so` the Python wheel calls through ctypes —
+over its C API, and decodes video through FFmpeg's libraries (the
+swscale RGB conversion is byte-identical to OpenCV's on the corpus;
+proven on the banked takes before the build). The conversion was
+gated by a differential against the Python original on the banked
+takes: stage arrays bit-identical, `.stage.npz` member payloads
+byte-identical, meta document byte-identical (record: the KC
+row-165 entry in
+hatch `~/workspace/art-format-gaps-20261227/KEEPER-CURE-PYTHON.md`).
+
+The runtime library is provisioned, not committed:
+`fetch_lib.sh` downloads the pinned mediapipe wheel and extracts
+`lib/libmediapipe.so` (SHA-256-pinned, like the models). Model
+files are not committed either (`fetch_models.sh` downloads them;
+`config/default.json` pins each by SHA-256 and the estimator
 refuses a mismatched file). Any model artefact goes through the
 estate model gate before first load. The estimator's contract with
 the engine is the frozen stage document above; everything after
-estimation is Rust. `validate/gt_scene.py` (Blender-host `bpy`)
-and `validate/gt_score.py` (its scorer) are likewise named for a
-ruling in the KC8 record. `requirements.txt` now serves only the
-estimator residue.
+estimation is Rust.
+
+Python remaining in this scope, by ruling (KC8 record):
+`validate/gt_scene.py` (Blender-host `bpy`) and
+`validate/gt_score.py` (its scorer) stay as the named retained
+pair. `requirements.txt` was removed with the estimator: its only
+live consumer was `estimate.py` (gt_score already imports mocap
+modules the Phase-3 conversion deleted, so it has not run since;
+that breakage predates this row and is named in the record).
 
 ## Design (unchanged from the Python pipeline)
 
@@ -97,7 +116,9 @@ Same stage document + same config → byte-identical draft, every
 run (the Rust stages are pure float64 functions with deterministic
 operation order; twin-run byte equality is a lane gate). The
 estimator runs CPU-only in IMAGE mode; two fresh landmarker
-instances produce byte-identical landmarks. Model files are
+instances produce byte-identical landmarks, and the Rust estimator
+reproduces the Python estimator's stage documents bit-for-bit on
+the banked takes (row 165 differential). Model files are
 SHA-256-pinned.
 
 ## Validation

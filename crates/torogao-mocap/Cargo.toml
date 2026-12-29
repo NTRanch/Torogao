@@ -4,11 +4,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Manifested, gated engine route for video-reference motion capture: frozen landmark stage -> deterministic cleanup -> analytic retarget onto canonical162 -> torogao-motion-clip/2 draft + loss report. Rust port of the former tools/mocap Python pipeline (estate stages only; the MediaPipe estimator stage is a named residue, see tools/mocap/README.md). Video is reference-only: it is never a runtime input to this crate."
+description = "Manifested, gated engine route for video-reference motion capture: frozen landmark stage -> deterministic cleanup -> analytic retarget onto canonical162 -> torogao-motion-clip/2 draft + loss report. Rust port of the former tools/mocap Python pipeline, including the MediaPipe estimator stage (crates/torogao-mocap-estimate, row 165). Video is reference-only: it is never a runtime input to this crate."
 
 [dependencies]
-serde_json = { workspace = true }
+# float_roundtrip: correctly-rounded float parsing, so the
+# Python capture's printed f64 values (stage document) parse
+# back to the identical bits — without it, serde_json's fast
+# parser can land one ulp off on 17-digit decimals.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
+torogao-mocap-estimate = { path = "../torogao-mocap-estimate" }
 
 [lib]
 name = "torogao_mocap"

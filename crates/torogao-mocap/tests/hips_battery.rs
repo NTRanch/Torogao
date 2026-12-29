@@ -49,7 +49,7 @@ fn range(v: &[f64]) -> f64 {
 fn synth(n: usize, d0: f64, d1: f64, x_travel: f64) -> (Vec<Vec<[f64; 2]>>, Vec<f64>) {
     let mut img = vec![vec![[0.0; 2]; 33]; n];
     let mut truth = Vec::with_capacity(n);
-    for i in 0..n {
+    for (i, frame) in img.iter_mut().enumerate() {
         let t = i as f64 / (n - 1) as f64;
         let x = x_travel * t;
         let d = d0 + (d1 - d0) * t;
@@ -58,18 +58,18 @@ fn synth(n: usize, d0: f64, d1: f64, x_travel: f64) -> (Vec<Vec<[f64; 2]>>, Vec<
         let hipy = 0.55;
         let torso = 0.55 / d;
         let span = 1.55 / d;
-        for cell in img[i].iter_mut() {
+        for cell in frame.iter_mut() {
             *cell = [hipx, hipy];
         }
         for (idx, s) in [(HIP_L, 1.0), (HIP_R, -1.0)] {
-            img[i][idx] = [hipx + (0.09 / d) * s, hipy];
+            frame[idx] = [hipx + (0.09 / d) * s, hipy];
         }
         for (idx, s) in [(SHO_L, 1.0), (SHO_R, -1.0)] {
-            img[i][idx] = [hipx + (0.20 / d) * s, hipy - torso];
+            frame[idx] = [hipx + (0.20 / d) * s, hipy - torso];
         }
-        img[i][NOSE] = [hipx, hipy - 0.93 * span];
+        frame[NOSE] = [hipx, hipy - 0.93 * span];
         for (idx, s) in [(ANK_L, 1.0), (ANK_R, -1.0)] {
-            img[i][idx] = [hipx + (0.10 / d) * s, hipy + 0.07 * span];
+            frame[idx] = [hipx + (0.10 / d) * s, hipy + 0.07 * span];
         }
     }
     (img, truth)

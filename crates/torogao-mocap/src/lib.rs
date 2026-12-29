@@ -6,11 +6,12 @@
 //! draft + loss report. This crate is the Rust conversion of the estate
 //! stages of the former `tools/mocap` Python pipeline; behaviour is
 //! gated by a differential against the Python originals (see the lane
-//! record). The pose-estimation stage itself wraps MediaPipe, a
-//! Python-only third-party library: it is the named residue of this
-//! conversion and feeds this crate only through the frozen stage
-//! document, so video stays reference-only and motion enters the
-//! engine as deterministic rig/curve data.
+//! record). The pose-estimation stage was the conversion's named
+//! residue until row 165 (2026-12-28): it now lives in
+//! `crates/torogao-mocap-estimate`, driving MediaPipe's own task
+//! runtime directly, and feeds this crate only through the frozen
+//! stage document, so video stays reference-only and motion enters
+//! the engine as deterministic rig/curve data.
 //!
 //! Bounds: landmark frames are capped at [`MAX_FRAMES`], landmarks per
 //! frame are fixed at the BlazePose 33 by the stage contract, and all

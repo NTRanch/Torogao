@@ -1,0 +1,21 @@
+[package]
+name = "torogao-mocap-estimate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native Rust estimation stage for the torogao mocap route: video -> frozen stage document. Replaces tools/mocap/mocap/estimate.py. Video is decoded with the system FFmpeg libraries (libavformat/libavcodec/libswscale) and inference runs in the pinned MediaPipe Tasks native library (libmediapipe.so, dlopened at runtime, provisioned by tools/mocap/fetch_lib.sh) — the same native library the Python Tasks API called, so the estimator stays a pure function of (frame, pinned model). No Python anywhere in the shipped path."
+
+[dependencies]
+# float_roundtrip: correctly-rounded float parsing, so the
+# Python capture's printed f64 values (stage document) parse
+# back to the identical bits — without it, serde_json's fast
+# parser can land one ulp off on 17-digit decimals.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
+libloading = "0.8"
+flate2 = "1"
+
+[lib]
+name = "torogao_mocap_estimate"
+path = "src/lib.rs"

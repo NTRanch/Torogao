@@ -22,10 +22,19 @@
 //!   build-rig --glb G.glb --out rig.json
 //!       Rebuild a canonical rig document from a GLB's inverse bind
 //!       matrices.
+//!   estimate --video V --name N --out DIR [--config C]
+//!              [--mediapipe-lib P]
+//!       Video -> frozen landmark stage (the estimation stage,
+//!       converted from mocap/estimate.py in row 165): writes
+//!       <name>.stage.npz, <name>.stage.npz.meta.json and
+//!       <name>.stage.json (the stage document from-stage consumes).
+//!       Drives MediaPipe's own task runtime (libmediapipe.so,
+//!       provisioned by tools/mocap/fetch_lib.sh) over the pinned
+//!       .task models.
 //!
-//! Video is reference-only: no subcommand takes a video as an engine
-//! input. Estimation from video remains the named MediaPipe residue
-//! (see tools/mocap/README.md).
+//! Video is reference-only: estimate is the one subcommand that
+//! reads a video, and its output enters the engine only as the
+//! frozen stage document.
 
 #![forbid(unsafe_code)]
 
@@ -202,9 +211,9 @@ fn parse_stage(doc: &Value) -> Result<Stage, String> {
             if world[i][j][0].is_nan() {
                 visibility[i][j] = 0.0;
             }
-            for c in 0..3 {
-                if world[i][j][c].is_nan() {
-                    world[i][j][c] = 0.0;
+            for comp in world[i][j].iter_mut() {
+                if comp.is_nan() {
+                    *comp = 0.0;
                 }
             }
         }
@@ -605,10 +614,82 @@ fn cmd_build_rig(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
+fn cmd_estimate(args: &[String]) -> Result<i32, String> {
+    let video = PathBuf::from(need(args, "--video")?);
+    let name = need(args, "--name")?.to_string();
+    let out_dir = PathBuf::from(need(args, "--out")?);
+    let cfg_path = arg(args, "--config")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_config_path);
+    let cfg = load_config(&cfg_path)?;
+    let get_s = |k: &str| -> Result<String, String> {
+        cfg.get(k)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| format!("config missing string {k}"))
+    };
+    let get_os =
+        |k: &str| -> Option<String> { cfg.get(k).and_then(Value::as_str).map(str::to_string) };
+    let lib = match arg(args, "--mediapipe-lib") {
+        Some(p) => PathBuf::from(p),
+        None => match std::env::var_os("TOROGAO_MEDIAPIPE_LIB") {
+            Some(v) => PathBuf::from(v),
+            None => {
+                // <tools/mocap>/lib/libmediapipe.so: the config lives
+                // in <tools/mocap>/config/, so the lib sits beside it.
+                let canon = cfg_path
+                    .canonicalize()
+                    .map_err(|e| format!("config path: {e}"))?;
+                canon
+                    .parent()
+                    .and_then(Path::parent)
+                    .map(|root| root.join("lib").join("libmediapipe.so"))
+                    .ok_or_else(|| "cannot derive mediapipe lib path".to_string())?
+            }
+        },
+    };
+    let ecfg = torogao_mocap_estimate::EstimatorConfig {
+        pose_model: PathBuf::from(get_s("pose_model")?),
+        pose_model_sha256: get_os("pose_model_sha256"),
+        face_model: PathBuf::from(get_s("face_model")?),
+        face_model_sha256: get_os("face_model_sha256"),
+        hand_model: PathBuf::from(get_s("hand_model")?),
+        hand_model_sha256: get_os("hand_model_sha256"),
+        rate_num: cfg_i64(&cfg, "rate_num")?,
+        rate_den: cfg_i64(&cfg, "rate_den")?,
+        min_detection_confidence: cfg_f64(&cfg, "min_detection_confidence")? as f32,
+        min_presence_confidence: cfg_f64(&cfg, "min_presence_confidence")? as f32,
+        hands: cfg.get("hands").and_then(Value::as_bool).unwrap_or(false),
+        face: cfg.get("face").and_then(Value::as_bool).unwrap_or(false),
+        mediapipe_lib: lib,
+    };
+    let data = torogao_mocap_estimate::estimate_video(&ecfg, &video)
+        .map_err(|e| format!("estimate: {e}"))?;
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("create out dir: {e}"))?;
+    torogao_mocap_estimate::write_stage_files(&out_dir, &name, &data)
+        .map_err(|e| format!("write stage: {e}"))?;
+    // The frozen stage document from-stage consumes (the crate's
+    // stage_json, value-verified against the Python capture).
+    let stage_path = out_dir.join(format!("{name}.stage.json"));
+    let doc = torogao_mocap_estimate::stage_json(&data);
+    std::fs::write(
+        &stage_path,
+        serde_json::to_string(&doc).map_err(|e| format!("stage json: {e}"))?,
+    )
+    .map_err(|e| format!("write stage json: {e}"))?;
+    println!(
+        "stage: {} ({} frames from {} source frames)",
+        out_dir.join(format!("{name}.stage.npz")).display(),
+        data.frames(),
+        data.src_frames
+    );
+    Ok(0)
+}
+
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = argv.split_first() else {
-        eprintln!("usage: torogao-mocap <from-stage|freeze|laplace|build-rig> [args]");
+        eprintln!("usage: torogao-mocap <from-stage|freeze|laplace|build-rig|estimate> [args]");
         return ExitCode::from(2);
     };
     let result = match cmd.as_str() {
@@ -616,6 +697,7 @@ fn main() -> ExitCode {
         "freeze" => cmd_freeze(rest),
         "laplace" => cmd_laplace(rest),
         "build-rig" => cmd_build_rig(rest),
+        "estimate" => cmd_estimate(rest),
         other => Err(format!("unknown subcommand {other:?}")),
     };
     match result {
