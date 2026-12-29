@@ -6,6 +6,9 @@
 //!   efk-player render [--frames N] <file-or-dir>...
 //!   efk-player write <file> <output>
 //!   efk-player roundtrip <file-or-dir>...
+//!   efk-player inspect <file>
+//!   efk-player edit <file> <output> [--resource KIND INDEX PATH]
+//!                                   [--dynamic INDEX VALUE]...
 //!
 //! `census` parses each `.efkefc`, `.efkmodel` or `.efkmat`
 //! (directories walk recursively, dispatch is by extension)
@@ -21,7 +24,7 @@ use efk_player::model::{parse_model, write_model};
 use efk_player::nodes::{bin_bodies, decode_file};
 use efk_player::play::{self, DEFAULT_FRAME_BUDGET};
 use efk_player::render;
-use efk_player::{RESOURCE_KINDS, parse, write};
+use efk_player::{EfkEdit, RESOURCE_KINDS, apply_edits, parse, write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -29,11 +32,14 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         eprintln!(
-            "usage: efk-player <census|play|render|write|roundtrip> [--frames N] <file-or-dir>..."
+            "usage: efk-player <census|play|render|write|roundtrip|inspect|edit> [--frames N] <file-or-dir>..."
         );
         return ExitCode::from(2);
     }
     let verb = args[0].as_str();
+    if verb == "edit" {
+        return run_edit(&args[1..]);
+    }
     let mut frames = DEFAULT_FRAME_BUDGET;
     let mut inputs: Vec<String> = Vec::new();
     let mut i = 1usize;
@@ -63,8 +69,11 @@ fn main() -> ExitCode {
         "render" => run_render(&inputs, frames),
         "write" => run_write(&inputs),
         "roundtrip" => run_roundtrip(&inputs),
+        "inspect" => run_inspect(&inputs),
         other => {
-            eprintln!("unknown verb {other:?} (want census|play|render|write|roundtrip)");
+            eprintln!(
+                "unknown verb {other:?} (want census|play|render|write|roundtrip|inspect|edit)"
+            );
             ExitCode::from(2)
         }
     }
@@ -310,6 +319,152 @@ fn run_roundtrip(inputs: &[String]) -> ExitCode {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// Print the editable surface of one `.efkefc`, one fact per
+/// line, for machine consumers (ardor's `fx_efk_author`):
+/// versions, every resource entry by kind and index, the curve
+/// entries, and the dynamic-input defaults.
+fn run_inspect(inputs: &[String]) -> ExitCode {
+    if inputs.len() != 1 {
+        eprintln!("inspect takes exactly one file");
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(&inputs[0]) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", inputs[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    match parse(&bytes) {
+        Ok(fx) => {
+            println!("info_version {}", fx.info_version);
+            println!("skfe_version {}", fx.skfe_version);
+            println!(
+                "fallback_skfe_version {}",
+                fx.fallback_skfe_version
+                    .map(|v| v.to_string())
+                    .unwrap_or_else(|| "-".to_string())
+            );
+            for (kind, list) in RESOURCE_KINDS.iter().zip(fx.resources.iter()) {
+                for (i, p) in list.iter().enumerate() {
+                    println!("resource {kind} {i} {p}");
+                }
+            }
+            for (i, p) in fx.curves.iter().enumerate() {
+                println!("resource curves {i} {p}");
+            }
+            for (i, v) in fx.dynamic_inputs.iter().enumerate() {
+                println!("dynamic_input {i} {v}");
+            }
+            println!("node_payload_bytes {}", fx.node_payload.len());
+            println!("edit_bytes {}", fx.edit_size);
+            ExitCode::SUCCESS
+        }
+        Err(reason) => {
+            eprintln!("REFUSED {}: {reason}", inputs[0]);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Apply named splice edits (see `apply_edits`) and write the
+/// result to a new file. The input is never modified.
+fn run_edit(args: &[String]) -> ExitCode {
+    let mut positional: Vec<&String> = Vec::new();
+    let mut edits: Vec<EfkEdit> = Vec::new();
+    let mut i = 0usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--resource" => {
+                let (kind, index, value) = match (args.get(i + 1), args.get(i + 2), args.get(i + 3))
+                {
+                    (Some(k), Some(n), Some(v)) => match n.parse::<usize>() {
+                        Ok(n) => (k.clone(), n, v.clone()),
+                        Err(_) => {
+                            eprintln!("--resource index must be a number: {n}");
+                            return ExitCode::from(2);
+                        }
+                    },
+                    _ => {
+                        eprintln!("--resource needs KIND INDEX PATH");
+                        return ExitCode::from(2);
+                    }
+                };
+                edits.push(EfkEdit::Resource { kind, index, value });
+                i += 4;
+            }
+            "--dynamic" => {
+                let (index, value) = match (args.get(i + 1), args.get(i + 2)) {
+                    (Some(n), Some(v)) => match (n.parse::<usize>(), v.parse::<f32>()) {
+                        (Ok(n), Ok(v)) if v.is_finite() => (n, v),
+                        _ => {
+                            eprintln!("--dynamic needs INDEX VALUE (a finite f32)");
+                            return ExitCode::from(2);
+                        }
+                    },
+                    _ => {
+                        eprintln!("--dynamic needs INDEX VALUE");
+                        return ExitCode::from(2);
+                    }
+                };
+                edits.push(EfkEdit::DynamicInput { index, value });
+                i += 3;
+            }
+            other if other.starts_with("--") => {
+                eprintln!("unknown edit flag {other:?}");
+                return ExitCode::from(2);
+            }
+            _ => {
+                positional.push(&args[i]);
+                i += 1;
+            }
+        }
+    }
+    if positional.len() != 2 {
+        eprintln!("edit takes exactly one input file and one output path");
+        return ExitCode::from(2);
+    }
+    if edits.is_empty() {
+        eprintln!("edit needs at least one --resource or --dynamic splice");
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(positional[0]) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", positional[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    let fx = match parse(&bytes) {
+        Ok(fx) => fx,
+        Err(reason) => {
+            eprintln!("REFUSED {}: {reason}", positional[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    match apply_edits(&fx, &edits) {
+        Ok(out) => match std::fs::write(positional[1], &out) {
+            Ok(()) => {
+                println!(
+                    "EDITED {}: {} bytes, {} edits",
+                    positional[1],
+                    out.len(),
+                    edits.len()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("cannot write {}: {e}", positional[1]);
+                ExitCode::FAILURE
+            }
+        },
+        Err(reason) => {
+            eprintln!("REFUSED {}: {reason}", positional[0]);
+            ExitCode::FAILURE
+        }
     }
 }
 

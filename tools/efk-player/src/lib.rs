@@ -340,6 +340,242 @@ fn parse_bin(
     ))
 }
 
+/// One named splice edit (Stage 4): the only edits the
+/// retained-span writer can honour byte-truthfully — replace one
+/// resource-path entry, or set one dynamic-input default. There
+/// is no semantic re-serialisation: each edit replaces the exact
+/// byte span of the old value inside the retained INFO / primary
+/// BIN_ chunk bodies and leaves every other byte untouched.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EfkEdit {
+    /// Replace entry `index` of the resource list named by
+    /// `kind` (one of [`RESOURCE_KINDS`], or `"curves"`).
+    Resource {
+        kind: String,
+        index: usize,
+        value: String,
+    },
+    /// Set the f32 default of dynamic input `index`.
+    DynamicInput { index: usize, value: f32 },
+}
+
+/// Byte span of one path entry (char-count word + UTF-16LE
+/// bytes) inside a chunk body, with its decoded text.
+struct PathSpan {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+/// Walk a resource table inside `body` starting at `pos`,
+/// recording the span of every entry. `lists` counts the lists
+/// (6, plus curves when the version gates it in).
+fn table_spans(
+    body: &[u8],
+    mut pos: usize,
+    version: i32,
+    ctx: &str,
+) -> Result<(Vec<Vec<PathSpan>>, usize), String> {
+    let mut lists = Vec::new();
+    let n_lists = if version >= 1607 { 7 } else { 6 };
+    for _ in 0..n_lists {
+        let mut r = Reader::new(body, "EFKE");
+        r.pos = pos;
+        let count = r.i32()?;
+        if !(0..=MAX_RESOURCES_PER_LIST).contains(&count) {
+            return Err(format!("{ctx}: resource count {count} out of bounds"));
+        }
+        let mut spans = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            let start = r.pos;
+            let chars = r.i32()?;
+            if !(1..=MAX_PATH_CHARS).contains(&chars) {
+                return Err(format!("{ctx}: path char count {chars} out of bounds"));
+            }
+            let raw = r.take((chars as usize) * 2)?;
+            let units: Vec<u16> = raw
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
+                .collect();
+            let text = String::from_utf16_lossy(&units)
+                .trim_end_matches('\0')
+                .to_string();
+            spans.push(PathSpan {
+                start,
+                end: r.pos,
+                text,
+            });
+        }
+        pos = r.pos;
+        lists.push(spans);
+    }
+    Ok((lists, pos))
+}
+
+fn encode_path(value: &str) -> Result<Vec<u8>, String> {
+    if value.is_empty() {
+        return Err("resource path must not be empty".to_string());
+    }
+    if value.contains('\0') {
+        return Err("resource path must not contain a NUL character".to_string());
+    }
+    let units: Vec<u16> = value.encode_utf16().collect();
+    let chars = units.len() + 1;
+    if chars > MAX_PATH_CHARS as usize {
+        return Err(format!(
+            "resource path of {chars} chars exceeds the {MAX_PATH_CHARS} cap"
+        ));
+    }
+    let mut out = Vec::with_capacity(4 + chars * 2);
+    out.extend_from_slice(&(chars as i32).to_le_bytes());
+    for u in units.iter().chain(std::iter::once(&0u16)) {
+        out.extend_from_slice(&u.to_le_bytes());
+    }
+    Ok(out)
+}
+
+fn splice(body: &mut Vec<u8>, start: usize, end: usize, replacement: &[u8]) {
+    body.splice(start..end, replacement.iter().copied());
+}
+
+/// Apply named splice edits to a parsed effect's retained spans
+/// and return the new file bytes. The INFO chunk and the primary
+/// BIN_ chunk are spliced (they carry the same table; a fallback
+/// BIN_ keeps its own subset table and defaults, untouched, as
+/// the parser's cross-check binds the primary only). The result
+/// is re-parsed before returning: every edit must read back, or
+/// the splice is an internal error. Refusals name the cause:
+/// unknown list kind, index out of range, or a path entry not
+/// found in the primary BIN_.
+pub fn apply_edits(effect: &Effect, edits: &[EfkEdit]) -> Result<Vec<u8>, String> {
+    let mut chunks = effect.chunks.clone();
+    let info_idx = chunks
+        .iter()
+        .position(|c| &c.tag == b"INFO")
+        .ok_or("missing INFO chunk")?;
+    let bin_idx = chunks
+        .iter()
+        .position(|c| &c.tag == b"BIN_")
+        .ok_or("missing BIN_ chunk")?;
+    for edit in edits {
+        match edit {
+            EfkEdit::Resource { kind, index, value } => {
+                // Runtime kind index; curves is list 6 in both
+                // chunk tables when the version carries it.
+                let runtime = if kind == "curves" {
+                    6usize
+                } else {
+                    RESOURCE_KINDS
+                        .iter()
+                        .position(|k| k == kind)
+                        .ok_or_else(|| format!("unknown resource list kind {kind:?}"))?
+                };
+                let replacement = encode_path(value)?;
+                // INFO: disk order swaps runtime lists 3/4.
+                let info_list = match runtime {
+                    3 => 4,
+                    4 => 3,
+                    n => n,
+                };
+                {
+                    let body = &mut chunks[info_idx].body;
+                    let (lists, _) = table_spans(body, 4, effect.info_version, "INFO")?;
+                    let list = lists.get(info_list).ok_or_else(|| {
+                        format!(
+                            "resource list {kind} not present in INFO (version {})",
+                            effect.info_version
+                        )
+                    })?;
+                    let span = list.get(*index).ok_or_else(|| {
+                        format!(
+                            "resource index {index} out of range for list {kind} ({} entries)",
+                            list.len()
+                        )
+                    })?;
+                    let (start, end) = (span.start, span.end);
+                    splice(body, start, end, &replacement);
+                }
+                // BIN_: runtime order; the entry is found by its
+                // old value (the exporter sorts BIN_ lists, so
+                // the INFO index does not carry over).
+                let old = if runtime == 6 {
+                    effect.curves.get(*index)
+                } else {
+                    effect.resources[runtime].get(*index)
+                }
+                .ok_or_else(|| format!("resource index {index} out of range for list {kind}"))?;
+                let body = &mut chunks[bin_idx].body;
+                let (lists, _) = table_spans(body, 8, effect.skfe_version, "BIN_")?;
+                let list = lists.get(runtime).ok_or_else(|| {
+                    format!(
+                        "resource list {kind} not present in BIN_ (version {})",
+                        effect.skfe_version
+                    )
+                })?;
+                let span = list
+                    .iter()
+                    .find(|s| &s.text == old)
+                    .ok_or_else(|| format!("path entry not found in BIN_ list {kind}: {old}"))?;
+                let (start, end) = (span.start, span.end);
+                splice(body, start, end, &replacement);
+            }
+            EfkEdit::DynamicInput { index, value } => {
+                if *index >= effect.dynamic_inputs.len() {
+                    return Err(format!(
+                        "dynamic input index {index} out of range ({} inputs)",
+                        effect.dynamic_inputs.len()
+                    ));
+                }
+                let body = &mut chunks[bin_idx].body;
+                let (_, after_table) = table_spans(body, 8, effect.skfe_version, "BIN_")?;
+                let mut r = Reader::new(body, "BIN_");
+                r.pos = after_table;
+                let count = r.i32()?;
+                if *index >= count as usize {
+                    return Err(format!(
+                        "dynamic input index {index} out of range ({count} inputs)"
+                    ));
+                }
+                let at = after_table + 4 + index * 4;
+                body[at..at + 4].copy_from_slice(&value.to_bits().to_le_bytes());
+            }
+        }
+    }
+    let mut edited = effect.clone();
+    edited.chunks = chunks;
+    let bytes = write(&edited);
+    // Self-check: the spliced bytes must re-parse with every
+    // edit visible, or the splice disagreed with the parser.
+    let check = parse(&bytes)?;
+    for edit in edits {
+        match edit {
+            EfkEdit::Resource { kind, index, value } => {
+                let got = if kind == "curves" {
+                    check.curves.get(*index)
+                } else {
+                    let runtime = RESOURCE_KINDS.iter().position(|k| k == kind).unwrap();
+                    check.resources[runtime].get(*index)
+                };
+                if got != Some(value) {
+                    return Err(format!(
+                        "internal: edit to {kind}[{index}] did not read back"
+                    ));
+                }
+            }
+            EfkEdit::DynamicInput { index, value } => {
+                if check.dynamic_inputs.get(*index).map(|v| v.to_bits()) != Some(value.to_bits()) {
+                    return Err(format!(
+                        "internal: dynamic input {index} edit did not read back"
+                    ));
+                }
+            }
+        }
+    }
+    Ok(bytes)
+}
+
 impl Effect {
     pub fn resource_total(&self) -> usize {
         self.resources.iter().map(Vec::len).sum::<usize>() + self.curves.len()
