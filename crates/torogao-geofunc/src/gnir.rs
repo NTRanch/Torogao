@@ -9,7 +9,8 @@
 //!
 //! Node set, per the census (§4.3 of the programme account) as
 //! exercised by the S1 examples: Mesh Cube / Cylinder / Cone / UV
-//! Sphere, Curve Primitive Line / Circle, Set Curve Radius (the
+//! Sphere, Curve Primitive Line / Circle, Curve Quadratic Bezier
+//! (S2b, for the sweep word), Set Curve Radius (the
 //! two-endpoint field form the cone(along=) graph uses), Curve to
 //! Mesh, Transform Geometry in both of Blender's routes (Components
 //! and the exact quarter-turn Combine Matrix route — the choice is
@@ -58,6 +59,15 @@ pub enum Node {
     CurveLine {
         start: [f32; 3],
         end: [f32; 3],
+    },
+    /// GeometryNodeCurveQuadraticBezier: a single quadratic Bezier
+    /// segment through `start` / `middle` / `end`, evaluated at
+    /// `resolution` steps (resolution + 1 evaluated points).
+    CurveQuadraticBezier {
+        start: [f32; 3],
+        middle: [f32; 3],
+        end: [f32; 3],
+        resolution: u32,
     },
     CurveCircle {
         resolution: u32,
@@ -155,6 +165,16 @@ fn eval(graph: &Graph, id: NodeId, memo: &mut Vec<Option<Value>>) -> Value {
             radius,
         } => Value::Mesh(mesh_uv_sphere(segments, rings, radius)),
         Node::CurveLine { start, end } => Value::Curve(Curve::line(start, end)),
+        Node::CurveQuadraticBezier {
+            start,
+            middle,
+            end,
+            resolution,
+        } => Value::Curve(Curve {
+            points: quadratic_bezier_points(start, middle, end, resolution),
+            cyclic: false,
+            radius: None,
+        }),
         Node::CurveCircle { resolution, radius } => {
             let pts = circle_points_indexed(resolution, radius)
                 .into_iter()
@@ -418,6 +438,236 @@ pub fn mesh_uv_sphere(segments: u32, rings: u32, radius: f32) -> Mesh {
 
 // ------------------------------------------------------------- curve to mesh
 
+/// Evaluated points of a quadratic Bezier segment (Blender's
+/// GeometryNodeCurveQuadraticBezier): Bernstein weights in float32,
+/// `t = i / resolution`. Fitted against Blender 5.0.1 probes: max
+/// deviation 1.2e-7 over the three probe segments (the gate tolerance
+/// is ~1e-5; the residual is float32 rounding in Blender's own
+/// evaluated-position arithmetic, not modelled further).
+pub fn quadratic_bezier_points(
+    start: [f32; 3],
+    middle: [f32; 3],
+    end: [f32; 3],
+    resolution: u32,
+) -> Vec<[f32; 3]> {
+    let mut out = Vec::with_capacity(resolution as usize + 1);
+    for i in 0..=resolution {
+        let t = i as f32 / resolution as f32;
+        let u = 1.0 - t;
+        let (w0, w1, w2) = (u * u, 2.0 * u * t, t * t);
+        out.push([
+            w0 * start[0] + w1 * middle[0] + w2 * end[0],
+            w0 * start[1] + w1 * middle[1] + w2 * end[1],
+            w0 * start[2] + w1 * middle[2] + w2 * end[2],
+        ]);
+    }
+    out
+}
+
+fn vsub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn vcross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// float3 normalisation with the FMA-contracted dot product S1 fitted
+/// for Blender's curve arithmetic.
+fn vnormalize(v: [f32; 3]) -> [f32; 3] {
+    let len = v[0].mul_add(v[0], v[1].mul_add(v[1], v[2] * v[2])).sqrt();
+    [v[0] / len, v[1] / len, v[2] / len]
+}
+
+/// Blender's `direction_bisect` (curves poly tangents): the normalised
+/// sum of the two normalised segment directions at a point; a zero
+/// sum (a perfect reversal) yields +Z.
+fn direction_bisect(prev: [f32; 3], mid: [f32; 3], next: [f32; 3]) -> [f32; 3] {
+    let a = vnormalize(vsub(mid, prev));
+    let b = vnormalize(vsub(next, mid));
+    let s = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    if s == [0.0, 0.0, 0.0] {
+        return [0.0, 0.0, 1.0];
+    }
+    vnormalize(s)
+}
+
+/// Evaluated tangents of a point path, Blender's poly form: bisect at
+/// interior points, one-sided chords at the ends of an open path,
+/// wraparound bisects on a cyclic path. (The GN Curve to Mesh
+/// pipeline uses these uncorrected — Blender 5.0.1 probes of the
+/// quadratic-Bezier sweep show the chord end tangents in the output
+/// frames, NOT the Bezier-handle-corrected tangents that
+/// `CurvesGeometry::evaluated_tangents` applies elsewhere; fitted
+/// max frame error 2.4e-7 across three probe segments.)
+fn curve_tangents(points: &[[f32; 3]], cyclic: bool) -> Vec<[f32; 3]> {
+    let n = points.len();
+    let mut out = vec![[0.0f32, 0.0, 1.0]; n];
+    if n < 2 {
+        return out;
+    }
+    for i in 1..n - 1 {
+        out[i] = direction_bisect(points[i - 1], points[i], points[i + 1]);
+    }
+    if cyclic {
+        out[0] = direction_bisect(points[n - 1], points[0], points[1]);
+        out[n - 1] = direction_bisect(points[n - 2], points[n - 1], points[0]);
+    } else {
+        out[0] = vnormalize(vsub(points[1], points[0]));
+        out[n - 1] = vnormalize(vsub(points[n - 1], points[n - 2]));
+    }
+    out
+}
+
+/// Blender's `rotate_direction_around_axis` (Rodrigues form, no
+/// renormalisation of the result).
+fn rotate_around_axis(dir: [f32; 3], axis: [f32; 3], angle: f32) -> [f32; 3] {
+    let d = dir[0] * axis[0] + dir[1] * axis[1] + dir[2] * axis[2];
+    let axis_scaled = [axis[0] * d, axis[1] * d, axis[2] * d];
+    let diff = vsub(dir, axis_scaled);
+    let cr = vcross(axis, diff);
+    let (s, c) = (angle.sin(), angle.cos());
+    [
+        axis_scaled[0] + diff[0] * c + cr[0] * s,
+        axis_scaled[1] + diff[1] * c + cr[1] * s,
+        axis_scaled[2] + diff[2] * c + cr[2] * s,
+    ]
+}
+
+/// `calculate_next_normal`: rotate the previous normal by the
+/// rotation that takes the previous tangent to the current one.
+fn next_normal(last_n: [f32; 3], last_t: [f32; 3], cur_t: [f32; 3]) -> [f32; 3] {
+    if last_t == [0.0; 3] || cur_t == [0.0; 3] {
+        return last_n;
+    }
+    let dot = (last_t[0] * cur_t[0] + last_t[1] * cur_t[1] + last_t[2] * cur_t[2]).clamp(-1.0, 1.0);
+    let angle = dot.acos();
+    if angle != 0.0 {
+        let axis = vnormalize(vcross(last_t, cur_t));
+        return rotate_around_axis(last_n, axis, angle);
+    }
+    last_n
+}
+
+/// Minimum-twist evaluated normals (`calculate_normals_minimum`):
+/// the first normal is +X for a near-vertical first tangent, else
+/// the normalised (t.y, -t.x, 0); each later normal is the previous
+/// one rotated with its tangent. A cyclic path additionally gets
+/// the source's gradual correction so the forwarded last normal
+/// meets the first.
+fn curve_normals_minimum(tangents: &[[f32; 3]], cyclic: bool) -> Vec<[f32; 3]> {
+    let n = tangents.len();
+    let mut out = vec![[0.0f32; 3]; n];
+    if n == 0 {
+        return out;
+    }
+    let t0 = tangents[0];
+    out[0] = if t0[0].abs() + t0[1].abs() < 1e-4 {
+        [1.0, 0.0, 0.0]
+    } else {
+        vnormalize([t0[1], -t0[0], 0.0])
+    };
+    for i in 1..n {
+        out[i] = next_normal(out[i - 1], tangents[i - 1], tangents[i]);
+    }
+    if cyclic && n > 1 {
+        let uncorrected = next_normal(out[n - 1], tangents[n - 1], tangents[0]);
+        // angle_signed_on_axis_v3v3_v3(out[0], uncorrected, tangents[0])
+        let cr = vcross(out[0], uncorrected);
+        let signed = (cr[0] * tangents[0][0] + cr[1] * tangents[0][1] + cr[2] * tangents[0][2])
+            .atan2(out[0][0] * uncorrected[0] + out[0][1] * uncorrected[1] + out[0][2] * uncorrected[2]);
+        let mut correction = signed;
+        if correction > std::f32::consts::PI {
+            correction -= 2.0 * std::f32::consts::PI;
+        }
+        let step = correction / n as f32;
+        for (i, o) in out.iter_mut().enumerate() {
+            *o = rotate_around_axis(*o, tangents[i], step * i as f32);
+        }
+    }
+    out
+}
+
+/// Curve to Mesh, general form (stage S2b): a multi-point path swept
+/// with a profile curve. Rings sit at the path's evaluated points in
+/// the minimum-twist frames (`curve_tangents` /
+/// `curve_normals_minimum`); the profile point (x, y, z) lands at
+/// centre + normal*x + binormal*y + tangent*z, binormal =
+/// cross(tangent, normal), all scaled by the path's radius field
+/// (the two-end Set Curve Radius form, interpolated linearly over
+/// the evaluated points — exact for the single-segment paths the
+/// corpus exercises). Side faces are smooth quads in ring order;
+/// fill caps (cyclic profile, open path) are the start ring reversed
+/// and the end ring forward, appended after the sides — Blender's
+/// evaluated order, probed on the candlestick sweep.
+fn curve_to_mesh_general(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+    let pts = &curve.points;
+    let n = pts.len();
+    assert!(n >= 2, "curve_to_mesh: path needs at least 2 points");
+    let pn = profile.points.len();
+    assert!(pn >= 2, "curve_to_mesh: profile needs at least 2 points");
+    let tangents = curve_tangents(pts, curve.cyclic);
+    let normals = curve_normals_minimum(&tangents, curve.cyclic);
+    let scale_at = |i: usize| -> f32 {
+        match curve.radius {
+            Some((r0, r1)) => {
+                let f = i as f32 / (n - 1) as f32;
+                r0 + (r1 - r0) * f
+            }
+            None => 1.0,
+        }
+    };
+    let mut m = Mesh::new();
+    for (i, c) in pts.iter().enumerate() {
+        let (x_axis, t) = (normals[i], tangents[i]);
+        let y_axis = vcross(t, x_axis);
+        let s = scale_at(i);
+        for p in &profile.points {
+            let (px, py, pz) = (p[0] * s, p[1] * s, p[2] * s);
+            m.verts.push([
+                c[0] + (x_axis[0] * px + y_axis[0] * py + t[0] * pz),
+                c[1] + (x_axis[1] * px + y_axis[1] * py + t[1] * pz),
+                c[2] + (x_axis[2] * px + y_axis[2] * py + t[2] * pz),
+            ]);
+        }
+    }
+    let pn32 = pn as u32;
+    let path_segs = if curve.cyclic { n } else { n - 1 };
+    let prof_segs = if profile.cyclic { pn } else { pn - 1 };
+    for i in 0..path_segs {
+        let i2 = (i + 1) % n;
+        for k in 0..prof_segs {
+            let k2 = (k + 1) % pn;
+            let (a, b) = ((i * pn + k) as u32, (i * pn + k2) as u32);
+            let (c2, d) = ((i2 * pn + k2) as u32, (i2 * pn + k) as u32);
+            m.push_poly(&[a, b, c2, d], true);
+        }
+    }
+    if fill_caps && profile.cyclic && !curve.cyclic {
+        let start_cap: Vec<u32> = (0..pn32).map(|i| pn32 - 1 - i).collect();
+        m.push_poly(&start_cap, false);
+        let base = ((n - 1) * pn) as u32;
+        let end_cap: Vec<u32> = (0..pn32).map(|i| base + i).collect();
+        m.push_poly(&end_cap, false);
+    }
+    m
+}
+
+/// Curve to Mesh dispatch: the two-point line form below is S1's
+/// fitted form (its zero-radius tip handling is the cone(along=)
+/// graph's own merge step, not a general path behaviour); every
+/// longer path takes the general form.
+pub fn curve_to_mesh(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+    if curve.points.len() == 2 {
+        return curve_to_mesh_line(curve, profile, fill_caps);
+    }
+    curve_to_mesh_general(curve, profile, fill_caps)
+}
+
 /// Curve to Mesh for the S1 curve shapes: a two-point line path and a
 /// cyclic circle profile. The profile frame at a path point is
 /// Blender's evaluated curve frame, fitted against probes on six
@@ -433,7 +683,7 @@ pub fn mesh_uv_sphere(segments: u32, rings: u32, radius: f32) -> Mesh {
 /// the graph's Merge by Distance tip step (CONE_TIP_MERGE = 1e-6 over
 /// exactly coincident points; the surviving form is the apex form
 /// below, not the raw merged array — see the stage report).
-pub fn curve_to_mesh(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
+fn curve_to_mesh_line(curve: &Curve, profile: &Curve, fill_caps: bool) -> Mesh {
     assert_eq!(curve.points.len(), 2, "S1 curve_to_mesh: line paths only");
     assert!(profile.cyclic, "S1 curve_to_mesh: cyclic profile only");
     let (a, b) = (curve.points[0], curve.points[1]);
@@ -635,6 +885,42 @@ mod tests {
         assert_eq!(m.verts[0], [0.0, 0.0, 2.0]);
         assert_eq!(m.ring(0), &[1, 2, 0]);
         assert_eq!(m.ring(12), &[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    }
+
+    #[test]
+    fn qbezier_sweep_counts_match_candlestick_arm() {
+        // The candlestick arm (probe2 on the S2b seat): a resolution-12
+        // quadratic Bezier swept with a 12-point circle profile, caps
+        // on: 13 rings x 12 = 156 verts, 144 side quads + 2 caps.
+        let path = Curve {
+            points: quadratic_bezier_points(
+                [0.011, 0.011, 0.367],
+                [0.159, 0.159, 0.406],
+                [0.188, 0.188, 0.519],
+                12,
+            ),
+            cyclic: false,
+            radius: None,
+        };
+        assert_eq!(path.points.len(), 13);
+        assert_eq!(path.points[0], [0.011, 0.011, 0.367]);
+        assert_eq!(path.points[12], [0.188, 0.188, 0.519]);
+        let profile = Curve::circle(
+            circle_points_indexed(12, 0.023)
+                .into_iter()
+                .map(|p| [p[0], p[1], 0.0])
+                .collect(),
+        );
+        let m = curve_to_mesh(&path, &profile, true);
+        assert_eq!(m.verts.len(), 156);
+        assert_eq!(m.polys.len(), 146);
+        assert_eq!(m.ring(0), &[0, 1, 13, 12]);
+        assert_eq!(m.ring(144), &[11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+        assert_eq!(
+            m.ring(145),
+            &[144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155]
+        );
+        assert!(m.polys[0].smooth && !m.polys[144].smooth);
     }
 
     #[test]

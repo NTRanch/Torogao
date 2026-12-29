@@ -6,7 +6,8 @@
 //! as Blender's node inputs do.
 //!
 //! These are the four examples the census (§4.5) marks reachable at
-//! stage S1: beehive, bookcase, truss-bridge, drone.
+//! stage S1 (beehive, bookcase, truss-bridge, drone) plus candlestick,
+//! the S2b sweep example.
 
 use crate::gnir::{Graph, NodeId};
 use crate::words::{self, At, V3};
@@ -226,7 +227,100 @@ pub fn drone(g: &mut Graph) -> NodeId {
     words::assembly(g, parts).expect("assembly")
 }
 
-/// Build the named S1 programme's graph and root node.
+/// candlestick's `_candle_at(x, y, z, candle_r, candle_h)`: a pan
+/// cylinder (24 segments) and the candle on it (20 segments).
+fn candle_at(g: &mut Graph, x: f64, y: f64, z: f64, candle_r: f64, candle_h: f64) -> Vec<NodeId> {
+    let overlap = 0.0312f64;
+    let pan = words::cylinder(
+        g,
+        round3(candle_r + 0.0546),
+        0.0312,
+        At::One([round3(x), round3(y), round3(z + 0.0156)]),
+        Z,
+        O,
+        Some(24),
+    )
+    .expect("pan");
+    let candle = words::cylinder(
+        g,
+        round3(candle_r),
+        round3(candle_h),
+        At::One([
+            round3(x),
+            round3(y),
+            round3(z + 0.0312 + candle_h / 2.0 - overlap),
+        ]),
+        Z,
+        O,
+        Some(20),
+    )
+    .expect("candle");
+    vec![pan, candle]
+}
+
+/// candlestick: a cone base (32), a stem cylinder (20), three
+/// pan+candle pairs (24/20), and two swept arms — quadratic Bezier
+/// paths (resolution 12) with a 12-segment circle profile, caps on
+/// (680 verts / 492 polys / 2304 loops in the banked dump).
+pub fn candlestick(g: &mut Graph) -> NodeId {
+    let (arm_reach, base_r, candle_h, candle_r) = (0.2652f64, 0.2496f64, 0.3588f64, 0.039f64);
+    let (stem_h, stem_r, overlap) = (0.6552f64, 0.0351f64, 0.0312f64);
+    let diag = 0.5f64.sqrt();
+    let base_h = 0.0546f64;
+    let base = words::cone(
+        g,
+        words::ConeDims {
+            radius_bottom: round3(base_r),
+            radius_top: round3(base_r * 0.55),
+            depth: round3(base_h),
+        },
+        At::One(Z),
+        Z,
+        O,
+        Some(32),
+    )
+    .expect("base");
+    let stem = words::cylinder(
+        g,
+        round3(stem_r),
+        round3(stem_h),
+        At::One([0.0, 0.0, round3(base_h + stem_h / 2.0 - overlap)]),
+        Z,
+        O,
+        Some(20),
+    )
+    .expect("stem");
+    let z_top = base_h + stem_h - overlap;
+    let (cr, ch) = (candle_r, candle_h);
+    let mut parts = vec![base, stem];
+    parts.extend(candle_at(g, 0.0, 0.0, z_top, cr, ch));
+    let z_arm = z_top - 0.1365;
+    let diag_pt = |a: f64, z: f64| -> V3 { [a * diag, a * diag, z] };
+    let r3pt = |p: V3| -> V3 { [round3(p[0]), round3(p[1]), round3(p[2])] };
+    for s in [1.0f64, -1.0] {
+        let path = words::qbezier(
+            g,
+            r3pt(diag_pt(s * 0.0156, z_arm - 0.1755)),
+            r3pt(diag_pt(s * arm_reach * 0.85, z_arm - 0.1365)),
+            r3pt(diag_pt(s * arm_reach, z_arm - 0.0234)),
+            None,
+        );
+        let profile = words::circle_curve(g, 0.023, Some(12));
+        parts.push(words::sweep(g, path, profile, true));
+        parts.extend(candle_at(
+            g,
+            s * arm_reach * diag,
+            s * arm_reach * diag,
+            z_arm,
+            cr,
+            ch * 0.85,
+        ));
+    }
+    words::assembly(g, parts).expect("assembly")
+}
+
+/// Build the named programme's graph and root node (S1's four plus
+/// candlestick at S2b).
 pub fn programme(name: &str) -> Option<(Graph, NodeId)> {
     let mut g = Graph::new();
     let root = match name {
@@ -234,6 +328,7 @@ pub fn programme(name: &str) -> Option<(Graph, NodeId)> {
         "bookcase" => bookcase(&mut g),
         "truss-bridge" => truss_bridge(&mut g),
         "drone" => drone(&mut g),
+        "candlestick" => candlestick(&mut g),
         _ => return None,
     };
     Some((g, root))

@@ -1,5 +1,5 @@
 //! G-DET-1R differential gate for the native GN evaluation programme
-//! (stage S1): for each gate example, build the programme on the word
+//! (stages S1 + S2b): for each gate example, build the programme on the word
 //! layer, evaluate it natively, feed the pre-export mesh through the
 //! landed export stage, and compare against the E-22 bank of record
 //! (primo `~/.local/share/preservation/p-gn-eval-gt-20261228/`).
@@ -180,7 +180,7 @@ fn main() -> ExitCode {
     let names: Vec<String> = if args.len() > 2 {
         args[2..].to_vec()
     } else {
-        ["beehive", "bookcase", "truss-bridge", "drone"]
+        ["beehive", "bookcase", "truss-bridge", "drone", "candlestick"]
             .iter()
             .map(|s| s.to_string())
             .collect()

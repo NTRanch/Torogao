@@ -285,6 +285,37 @@ pub fn cone_along(
     })
 }
 
+/// `gf.qbezier(p0, p1, p2, segments=12)`: the Quadratic Bezier node
+/// with an explicit resolution (gf_ns.qbezier).
+pub fn qbezier(g: &mut Graph, p0: V3, p1: V3, p2: V3, segments: Option<u32>) -> NodeId {
+    g.add(Node::CurveQuadraticBezier {
+        start: f3(p0),
+        middle: f3(p1),
+        end: f3(p2),
+        resolution: segments.unwrap_or(12),
+    })
+}
+
+/// `gf.circle(r, segments=)`: the Curve Primitive Circle the sketch
+/// layer and sweep profiles use (resolution 64 when omitted, the
+/// census's circle default).
+pub fn circle_curve(g: &mut Graph, radius: f64, segments: Option<u32>) -> NodeId {
+    g.add(Node::CurveCircle {
+        resolution: segments.unwrap_or(64),
+        radius: radius as f32,
+    })
+}
+
+/// `gf.sweep(path, profile, caps=)`: plain Curve to Mesh over the
+/// path and profile curve values (gf_ns.sweep's no-radius route).
+pub fn sweep(g: &mut Graph, path: NodeId, profile: NodeId, caps: bool) -> NodeId {
+    g.add(Node::CurveToMesh {
+        curve: path,
+        profile,
+        fill_caps: caps,
+    })
+}
+
 /// `gf.sphere(r, at=, rotation=, scale=, segments=, rings=)`
 /// (asm defaults: 32 segments, 16 rings).
 pub fn sphere(
