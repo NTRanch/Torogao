@@ -10950,6 +10950,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-layerdecomp"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "torogao-layerdecomp-tui"
+version = "0.7.0"
+dependencies = [
+ "crossterm 0.28.1",
+ "ratatui",
+ "serde_json",
+ "torogao-layerdecomp",
+]
+
+[[package]]
 name = "torogao-layersplit"
 version = "0.7.0"
 dependencies = [

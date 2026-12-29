@@ -1,0 +1,18 @@
+[package]
+name = "torogao-layerdecomp-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The hand surface for torogao-layerdecomp: a keyboard-first ratatui front-end over the same decomposition core the CLI drives - step layers in draw order, nudge footprint polygon vertices, reorder draw order, flip completion policy within validator limits, run compile/verify and read the gate results."
+publish = false
+
+[dependencies]
+crossterm = "=0.28.1"
+ratatui = "=0.30.2"
+serde_json = { workspace = true }
+torogao-layerdecomp = { path = "../torogao-layerdecomp" }
+
+[[bin]]
+name = "torogao-layerdecomp-tui"
+path = "src/main.rs"

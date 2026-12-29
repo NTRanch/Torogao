@@ -1,0 +1,21 @@
+[package]
+name = "torogao-layerdecomp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Finished-art to articulated-layer decomposition compiler for Torogao: an authored decomp-spec/1 (layer inventory, footprints as shapes, completion policy) compiles one finished character still into a layerset/1 package - per-layer cropped RGBA with per-pixel provenance (source / extension / route completion), grid mesh + UV data, a packed atlas, a rest recomposite, and a measured verification report. Identity layers are source pixels only, by construction; completion is a separate fail-closed stage confined to rest-hidden regions. Dependency-free of torogao-live2d: the consumer flat-rig spec is emitted as data plus atlas PNGs."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_layerdecomp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-layerdecomp"
+path = "src/bin/torogao-layerdecomp.rs"

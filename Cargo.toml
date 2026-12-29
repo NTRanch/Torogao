@@ -54,6 +54,8 @@ members = [
     "crates/torogao-graph",
     "crates/torogao-geofunc",
     "crates/torogao-jam-laws",
+    "crates/torogao-layerdecomp",
+    "crates/torogao-layerdecomp-tui",
     "crates/torogao-layersplit",
     "crates/torogao-live2d",
     "crates/torogao-game3d",
