@@ -14,6 +14,7 @@ pub mod asset;
 pub mod bridge;
 pub mod canon;
 pub mod corpus;
+pub mod delaunay_2d;
 pub mod examples;
 pub mod export;
 pub mod gnir;
