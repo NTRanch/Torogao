@@ -9,17 +9,22 @@
 //!   the binding key values), so a torogao-emitted model is
 //!   self-contained and evaluable from the binary alone.
 //! - Count-info field 6 is the part count and field 8 the
-//!   rotation-keyform total (0 — no deformers), following
-//!   the two-specimen pattern the C2 writer recorded; every
-//!   other field the recovered evidence does not verify is
-//!   written 0 and named in the crate contract.
+//!   rotation-keyform total, following the two-specimen
+//!   pattern the C2 writer recorded; every other field the
+//!   recovered evidence does not verify is written 0 and
+//!   named in the crate contract.
+//! - A spec naming deformers or glue emits the shipped
+//!   deformer/keyform-binding layer and/or the glue layer
+//!   (Stage 1 writer growth, 2026-12-28), in the layout
+//!   the reader recovers; a spec naming neither emits the
+//!   flat form exactly as before.
 
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
 use crate::error::{Live2dError, Result};
-use crate::spec::Spec;
+use crate::spec::{KeyformSpec, Spec};
 
 /// Offset-table entries in the version-5 layout (shipped
 /// files carry 480; the count-info entry terminates the
@@ -31,6 +36,21 @@ const ID_SLOT_BYTES: usize = 64;
 
 const COUNT_INFO_ENTRY: usize = 0;
 const CANVAS_INFO_ENTRY: usize = 1;
+const DEFORMER_IDS_ENTRY: usize = 11;
+const DEFORMER_KEYFORM_BINDINGS_ENTRY: usize = 12;
+const DEFORMER_PARENT_PART_INDICES_ENTRY: usize = 15;
+const DEFORMER_PARENT_DEFORMER_INDICES_ENTRY: usize = 16;
+const DEFORMER_TYPES_ENTRY: usize = 17;
+const DEFORMER_SPECIFIC_INDICES_ENTRY: usize = 18;
+const WARP_KEYFORM_BINDINGS_ENTRY: usize = 19;
+const WARP_KEYFORM_BEGINS_ENTRY: usize = 20;
+const WARP_KEYFORM_COUNTS_ENTRY: usize = 21;
+const WARP_ROWS_ENTRY: usize = 23;
+const WARP_COLS_ENTRY: usize = 24;
+const ROTATION_KEYFORM_BINDINGS_ENTRY: usize = 25;
+const ROTATION_KEYFORM_BEGINS_ENTRY: usize = 26;
+const ROTATION_KEYFORM_COUNTS_ENTRY: usize = 27;
+const ROTATION_BASE_ANGLES_ENTRY: usize = 28;
 const PART_IDS_ENTRY: usize = 3;
 const PART_BLOCK_ZERO_ENTRY: usize = 4;
 const PART_KEYFORM_BEGINS_ENTRY: usize = 5;
@@ -39,6 +59,7 @@ const PART_BLOCK_ONES_B_ENTRY: usize = 7;
 const PART_BLOCK_ONES_C_ENTRY: usize = 8;
 const PART_PARENT_INDICES_ENTRY: usize = 9;
 const DRAWABLE_IDS_ENTRY: usize = 33;
+const MESH_KEYFORM_BINDINGS_ENTRY: usize = 34;
 const MESH_KEYFORM_BEGINS_ENTRY: usize = 35;
 const MESH_KEYFORM_COUNTS_ENTRY: usize = 36;
 const MESH_PARENT_PART_INDICES_ENTRY: usize = 39;
@@ -57,12 +78,22 @@ const PARAMETER_MINIMA_ENTRY: usize = 52;
 const PARAMETER_DEFAULTS_ENTRY: usize = 53;
 const PARAM_BINDING_BEGINS_ENTRY: usize = 56;
 const PARAM_BINDING_COUNTS_ENTRY: usize = 57;
+const WARP_KEYFORM_OPACITIES_ENTRY: usize = 59;
+const WARP_KEYFORM_RECORD_BEGINS_ENTRY: usize = 60;
+const ROTATION_KEYFORM_OPACITIES_ENTRY: usize = 61;
+const ROTATION_KEYFORM_ANGLES_ENTRY: usize = 62;
+const ROTATION_KEYFORM_ORIGIN_XS_ENTRY: usize = 63;
+const ROTATION_KEYFORM_ORIGIN_YS_ENTRY: usize = 64;
+const ROTATION_KEYFORM_SCALES_ENTRY: usize = 65;
+const ROTATION_KEYFORM_FIELD_66_ENTRY: usize = 66;
+const ROTATION_KEYFORM_FIELD_67_ENTRY: usize = 67;
 const MESH_KEYFORM_OPACITIES_ENTRY: usize = 68;
 const MESH_KEYFORM_DRAW_ORDERS_ENTRY: usize = 69;
 const MESH_KEYFORM_POSITION_BEGINS_ENTRY: usize = 70;
 const KEYFORM_POSITIONS_ENTRY: usize = 71;
 const BINDING_TARGET_INDICES_ENTRY: usize = 72;
 const BINDING_KEYFORM_BEGINS_ENTRY: usize = 73;
+const KEYFORM_BINDING_COUNTS_ENTRY: usize = 74;
 const BINDING_KEY_BEGINS_ENTRY: usize = 75;
 const BINDING_KEY_COUNTS_ENTRY: usize = 76;
 const BINDING_KEYS_ENTRY: usize = 77;
@@ -75,6 +106,14 @@ const DRAW_ORDER_GROUP_MAXIMUMS_ENTRY: usize = 84;
 const DRAW_ORDER_GROUP_MINIMUMS_ENTRY: usize = 85;
 const DRAW_ORDER_OBJECT_TYPES_ENTRY: usize = 86;
 const DRAW_ORDER_OBJECT_INDICES_ENTRY: usize = 87;
+const GLUE_IDS_ENTRY: usize = 90;
+const GLUE_FOLLOWER_INDICES_ENTRY: usize = 94;
+const GLUE_TARGET_INDICES_ENTRY: usize = 95;
+const GLUE_PAIR_BEGINS_ENTRY: usize = 96;
+const GLUE_PAIR_COUNTS_ENTRY: usize = 97;
+const GLUE_WEIGHTS_ENTRY: usize = 98;
+const GLUE_PAIR_INDICES_ENTRY: usize = 99;
+const GLUE_INTENSITIES_ENTRY: usize = 100;
 
 fn i32_bytes(values: &[i32]) -> Vec<u8> {
     values
@@ -84,6 +123,13 @@ fn i32_bytes(values: &[i32]) -> Vec<u8> {
 }
 
 fn f32_bytes(values: &[f32]) -> Vec<u8> {
+    values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
+}
+
+fn u16_bytes(values: &[u16]) -> Vec<u8> {
     values
         .iter()
         .flat_map(|value| value.to_le_bytes())
@@ -100,11 +146,54 @@ fn id_table_bytes(ids: &[String]) -> Vec<u8> {
     out
 }
 
+/// The keyform-binding table entry for an axis list:
+/// the existing entry when an identical list is already
+/// present (binding 0, the empty list, is pre-seeded by
+/// the caller), else a new entry appended in first-use
+/// order.
+fn keyform_binding_index(table: &mut Vec<Vec<i32>>, axes: &[i32]) -> i32 {
+    if let Some(at) = table.iter().position(|existing| existing == axes) {
+        return at as i32;
+    }
+    table.push(axes.to_vec());
+    (table.len() - 1) as i32
+}
+
+/// Permute keyforms from the spec order (first-listed
+/// axis slowest) into the format's stored order
+/// (first-listed axis fastest), given the axes' key
+/// counts in axis order. Zero or one axis: the identity.
+fn stored_keyform_order<T: Clone>(keyforms: &[T], key_counts: &[usize]) -> Vec<T> {
+    if key_counts.len() <= 1 {
+        return keyforms.to_vec();
+    }
+    let mut stored = keyforms.to_vec();
+    for (spec_index, keyform) in keyforms.iter().enumerate() {
+        let mut rest = spec_index;
+        let mut stored_index = 0_usize;
+        let mut fastest_stride = 1_usize;
+        for (axis, count) in key_counts.iter().enumerate() {
+            let slowest_stride: usize = key_counts[axis + 1..].iter().product();
+            let digit = rest / slowest_stride;
+            rest -= digit * slowest_stride;
+            stored_index += digit * fastest_stride;
+            fastest_stride *= count;
+        }
+        stored[stored_index] = keyform.clone();
+    }
+    stored
+}
+
 /// Build the moc3 bytes for a validated spec.
 pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     let part_count = spec.parts.len();
     let parameter_count = spec.parameters.len();
     let drawable_count = spec.drawables.len();
+    // The shipped deformer/keyform-binding layer is
+    // emitted exactly when the spec names deformers; the
+    // glue layer exactly when it names glue.
+    let shipped = !spec.deformers.is_empty();
+    let has_glue = !spec.glues.is_empty();
 
     // Per-drawable derived tables.
     let mut vertex_counts: Vec<i32> = Vec::with_capacity(drawable_count);
@@ -122,7 +211,33 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     let mut keyform_draw_orders: Vec<f32> = Vec::new();
     let mut keyform_position_begins: Vec<i32> = Vec::new();
     let mut keyform_positions: Vec<f32> = Vec::new();
-    for drawable in &spec.drawables {
+    // Entry 71 opens with the warp keyform grids
+    // (shipped path only): each grid in stored order,
+    // zero-padded to a multiple of 16 floats; entry 60
+    // records each grid's begin and entry 59 its opacity.
+    // The mesh keyform positions follow, so the mesh
+    // position begins below pick up the prefix by
+    // construction.
+    let mut warp_keyform_opacities: Vec<f32> = Vec::new();
+    let mut warp_keyform_record_begins: Vec<i32> = Vec::new();
+    if shipped {
+        for deformer in spec.deformers.iter().filter(|deformer| deformer.is_warp()) {
+            let key_counts: Vec<usize> = deformer
+                .bindings
+                .iter()
+                .map(|binding| binding.keys.len())
+                .collect();
+            for keyform in stored_keyform_order(&deformer.warp_keyforms, &key_counts) {
+                warp_keyform_record_begins.push(keyform_positions.len() as i32);
+                warp_keyform_opacities.push(keyform.opacity);
+                keyform_positions.extend_from_slice(&keyform.grid);
+                while keyform_positions.len() % 16 != 0 {
+                    keyform_positions.push(0.0);
+                }
+            }
+        }
+    }
+    for (drawable_index, drawable) in spec.drawables.iter().enumerate() {
         vertex_counts.push((drawable.uvs.len() / 2) as i32);
         uv_begins.push(all_uvs.len() as i32);
         all_uvs.extend_from_slice(&drawable.uvs);
@@ -134,7 +249,21 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
         all_masks.extend_from_slice(&drawable.masks);
         keyform_begins.push(keyform_opacities.len() as i32);
         keyform_counts.push(drawable.keyforms.len() as i32);
-        for keyform in &drawable.keyforms {
+        // Shipped path: keyforms are stored first-listed
+        // axis fastest; the flat form keeps the spec order.
+        let keyform_refs: Vec<&KeyformSpec> = drawable.keyforms.iter().collect();
+        let ordered: Vec<&KeyformSpec> = if shipped {
+            let key_counts: Vec<usize> = spec
+                .bindings
+                .iter()
+                .filter(|binding| binding.drawable == drawable_index)
+                .map(|binding| binding.keys.len())
+                .collect();
+            stored_keyform_order(&keyform_refs, &key_counts)
+        } else {
+            keyform_refs
+        };
+        for keyform in ordered {
             keyform_position_begins.push(keyform_positions.len() as i32);
             keyform_positions.extend_from_slice(&keyform.positions);
             keyform_opacities.push(keyform.opacity);
@@ -145,7 +274,12 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     // Bindings flattened in parameter order (the reader's
     // partition check walks the per-parameter ranges). Keys
     // flatten in the same order: entry 75 is each binding's
-    // begin into entry 77's key array.
+    // begin into entry 77's key array. Shipped path: the
+    // array is unified — each parameter's mesh bindings
+    // (spec order) followed by its deformer bindings (spec
+    // order) — because the keyform-binding layer indexes
+    // this one array; the unified index of every spec
+    // binding is recorded for the axis tables below.
     let mut binding_begins: Vec<i32> = Vec::with_capacity(parameter_count);
     let mut binding_counts: Vec<i32> = Vec::with_capacity(parameter_count);
     let mut binding_targets: Vec<i32> = Vec::new();
@@ -153,10 +287,22 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     let mut binding_key_begins: Vec<i32> = Vec::new();
     let mut binding_key_counts: Vec<i32> = Vec::new();
     let mut binding_keys: Vec<f32> = Vec::new();
+    let mut mesh_binding_unified = vec![0_i32; spec.bindings.len()];
+    let mut deformer_binding_unified: Vec<Vec<i32>> = spec
+        .deformers
+        .iter()
+        .map(|deformer| vec![0_i32; deformer.bindings.len()])
+        .collect();
     for parameter in 0..parameter_count {
         binding_begins.push(binding_targets.len() as i32);
         let mut count = 0_i32;
-        for binding in spec.bindings.iter().filter(|b| b.parameter == parameter) {
+        for (at, binding) in spec
+            .bindings
+            .iter()
+            .enumerate()
+            .filter(|(_, binding)| binding.parameter == parameter)
+        {
+            mesh_binding_unified[at] = binding_targets.len() as i32;
             binding_targets.push(binding.drawable as i32);
             binding_keyform_begins.push(keyform_begins[binding.drawable]);
             binding_key_begins.push(binding_keys.len() as i32);
@@ -164,7 +310,168 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
             binding_keys.extend_from_slice(&binding.keys);
             count += 1;
         }
+        if shipped {
+            for (deformer_at, deformer) in spec.deformers.iter().enumerate() {
+                for (binding_at, binding) in deformer
+                    .bindings
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, binding)| binding.parameter == parameter)
+                {
+                    deformer_binding_unified[deformer_at][binding_at] =
+                        binding_targets.len() as i32;
+                    // Entries 72/73 carry the keyform-binding
+                    // layer in the shipped layout; the flat
+                    // readings of those slots are not emitted
+                    // for deformer bindings.
+                    binding_targets.push(0);
+                    binding_keyform_begins.push(0);
+                    binding_key_begins.push(binding_keys.len() as i32);
+                    binding_key_counts.push(binding.keys.len() as i32);
+                    binding_keys.extend_from_slice(&binding.keys);
+                    count += 1;
+                }
+            }
+        }
         binding_counts.push(count);
+    }
+
+    // The keyform-binding layer (shipped path only):
+    // binding 0 is the empty binding; identical axis lists
+    // share one entry. An object's axes are its bindings'
+    // unified indices in the order the spec lists them.
+    let mut keyform_binding_table: Vec<Vec<i32>> = vec![Vec::new()];
+    let mut mesh_keyform_bindings: Vec<i32> = vec![0; drawable_count];
+    let mut deformer_keyform_bindings: Vec<i32> = vec![0; spec.deformers.len()];
+    if shipped {
+        for index in 0..drawable_count {
+            let axes: Vec<i32> = spec
+                .bindings
+                .iter()
+                .enumerate()
+                .filter(|(_, binding)| binding.drawable == index)
+                .map(|(at, _)| mesh_binding_unified[at])
+                .collect();
+            mesh_keyform_bindings[index] =
+                keyform_binding_index(&mut keyform_binding_table, &axes);
+        }
+        for (index, _) in spec.deformers.iter().enumerate() {
+            let axes = deformer_binding_unified[index].clone();
+            deformer_keyform_bindings[index] =
+                keyform_binding_index(&mut keyform_binding_table, &axes);
+        }
+    }
+    let keyform_binding_indices: Vec<i32> = keyform_binding_table
+        .iter()
+        .flat_map(|axes| axes.iter().copied())
+        .collect();
+    let mut keyform_binding_begins: Vec<i32> = Vec::with_capacity(keyform_binding_table.len());
+    let mut keyform_binding_counts: Vec<i32> = Vec::with_capacity(keyform_binding_table.len());
+    {
+        let mut cursor = 0_i32;
+        for axes in &keyform_binding_table {
+            keyform_binding_begins.push(cursor);
+            keyform_binding_counts.push(axes.len() as i32);
+            cursor += axes.len() as i32;
+        }
+    }
+
+    // Deformer tables (shipped path only), in deformer
+    // order; the class views are in per-class ordinal
+    // order, and the rotation keyform arrays hold the
+    // keyforms in stored order.
+    let deformer_ids: Vec<String> = spec
+        .deformers
+        .iter()
+        .map(|deformer| deformer.id.clone())
+        .collect();
+    let mut deformer_parent_parts: Vec<i32> = Vec::new();
+    let mut deformer_parent_deformers: Vec<i32> = Vec::new();
+    let mut deformer_types: Vec<i32> = Vec::new();
+    let mut deformer_specifics: Vec<i32> = Vec::new();
+    let mut warp_keyform_bindings: Vec<i32> = Vec::new();
+    let mut warp_keyform_begins: Vec<i32> = Vec::new();
+    let mut warp_keyform_counts: Vec<i32> = Vec::new();
+    let mut warp_rows: Vec<i32> = Vec::new();
+    let mut warp_cols: Vec<i32> = Vec::new();
+    let mut rotation_keyform_bindings: Vec<i32> = Vec::new();
+    let mut rotation_keyform_begins: Vec<i32> = Vec::new();
+    let mut rotation_keyform_counts: Vec<i32> = Vec::new();
+    let mut rotation_base_angles: Vec<f32> = Vec::new();
+    let mut rotation_opacities: Vec<f32> = Vec::new();
+    let mut rotation_angles: Vec<f32> = Vec::new();
+    let mut rotation_origin_xs: Vec<f32> = Vec::new();
+    let mut rotation_origin_ys: Vec<f32> = Vec::new();
+    let mut rotation_scales: Vec<f32> = Vec::new();
+    if shipped {
+        let mut warp_cursor = 0_i32;
+        let mut rotation_cursor = 0_i32;
+        for (index, deformer) in spec.deformers.iter().enumerate() {
+            deformer_parent_parts.push(deformer.parent_part);
+            deformer_parent_deformers.push(deformer.parent_deformer);
+            if deformer.is_warp() {
+                deformer_types.push(0);
+                deformer_specifics.push(warp_keyform_bindings.len() as i32);
+                warp_keyform_bindings.push(deformer_keyform_bindings[index]);
+                warp_keyform_begins.push(warp_cursor);
+                warp_keyform_counts.push(deformer.warp_keyforms.len() as i32);
+                warp_cursor += deformer.warp_keyforms.len() as i32;
+                warp_rows.push(deformer.rows);
+                warp_cols.push(deformer.cols);
+            } else {
+                deformer_types.push(1);
+                deformer_specifics.push(rotation_keyform_bindings.len() as i32);
+                rotation_keyform_bindings.push(deformer_keyform_bindings[index]);
+                rotation_keyform_begins.push(rotation_cursor);
+                rotation_keyform_counts.push(deformer.rotation_keyforms.len() as i32);
+                rotation_cursor += deformer.rotation_keyforms.len() as i32;
+                rotation_base_angles.push(deformer.base_angle);
+                let key_counts: Vec<usize> = deformer
+                    .bindings
+                    .iter()
+                    .map(|binding| binding.keys.len())
+                    .collect();
+                for keyform in stored_keyform_order(&deformer.rotation_keyforms, &key_counts) {
+                    rotation_opacities.push(keyform.opacity);
+                    rotation_angles.push(keyform.angle);
+                    rotation_origin_xs.push(keyform.origin_x);
+                    rotation_origin_ys.push(keyform.origin_y);
+                    rotation_scales.push(keyform.scale);
+                }
+            }
+        }
+    }
+    let warp_count = warp_keyform_bindings.len();
+    let rotation_count = rotation_keyform_bindings.len();
+    let rotation_keyform_total = rotation_angles.len();
+
+    // Glue tables: pair begins/counts are in u16 units
+    // (two per pair); each pair's weights are the target
+    // weight and the follower's own 1 − target weight.
+    let glue_ids: Vec<String> = spec.glues.iter().map(|glue| glue.id.clone()).collect();
+    let mut glue_followers: Vec<i32> = Vec::new();
+    let mut glue_targets: Vec<i32> = Vec::new();
+    let mut glue_pair_begins: Vec<i32> = Vec::new();
+    let mut glue_pair_counts: Vec<i32> = Vec::new();
+    let mut glue_weights: Vec<f32> = Vec::new();
+    let mut glue_pair_indices: Vec<u16> = Vec::new();
+    let mut glue_intensities: Vec<f32> = Vec::new();
+    {
+        let mut pair_cursor = 0_i32;
+        for glue in &spec.glues {
+            glue_followers.push(glue.drawable as i32);
+            glue_targets.push(glue.target as i32);
+            glue_pair_begins.push(pair_cursor * 2);
+            glue_pair_counts.push((glue.pairs.len() * 2) as i32);
+            pair_cursor += glue.pairs.len() as i32;
+            glue_intensities.push(glue.intensity);
+            for pair in &glue.pairs {
+                glue_weights.push(pair.target_weight);
+                glue_weights.push(1.0 - pair.target_weight);
+                glue_pair_indices.push(pair.vertex as u16);
+                glue_pair_indices.push(pair.target_vertex as u16);
+            }
+        }
     }
 
     // Draw-order groups flattened.
@@ -236,7 +543,13 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
         ),
         (
             MESH_PARENT_DEFORMER_INDICES_ENTRY,
-            i32_bytes(&vec![-1; drawable_count]),
+            i32_bytes(
+                &spec
+                    .drawables
+                    .iter()
+                    .map(|drawable| drawable.parent_deformer)
+                    .collect::<Vec<_>>(),
+            ),
         ),
         (
             MESH_TEXTURE_NUMBERS_ENTRY,
@@ -316,12 +629,120 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
         (DRAW_ORDER_OBJECT_TYPES_ENTRY, i32_bytes(&object_types)),
         (DRAW_ORDER_OBJECT_INDICES_ENTRY, i32_bytes(&object_indices)),
     ];
+    if shipped {
+        sections.push((DEFORMER_IDS_ENTRY, id_table_bytes(&deformer_ids)));
+        sections.push((
+            DEFORMER_KEYFORM_BINDINGS_ENTRY,
+            i32_bytes(&deformer_keyform_bindings),
+        ));
+        sections.push((
+            DEFORMER_PARENT_PART_INDICES_ENTRY,
+            i32_bytes(&deformer_parent_parts),
+        ));
+        sections.push((
+            DEFORMER_PARENT_DEFORMER_INDICES_ENTRY,
+            i32_bytes(&deformer_parent_deformers),
+        ));
+        sections.push((DEFORMER_TYPES_ENTRY, i32_bytes(&deformer_types)));
+        sections.push((
+            DEFORMER_SPECIFIC_INDICES_ENTRY,
+            i32_bytes(&deformer_specifics),
+        ));
+        sections.push((
+            WARP_KEYFORM_BINDINGS_ENTRY,
+            i32_bytes(&warp_keyform_bindings),
+        ));
+        sections.push((WARP_KEYFORM_BEGINS_ENTRY, i32_bytes(&warp_keyform_begins)));
+        sections.push((WARP_KEYFORM_COUNTS_ENTRY, i32_bytes(&warp_keyform_counts)));
+        sections.push((WARP_ROWS_ENTRY, i32_bytes(&warp_rows)));
+        sections.push((WARP_COLS_ENTRY, i32_bytes(&warp_cols)));
+        sections.push((
+            ROTATION_KEYFORM_BINDINGS_ENTRY,
+            i32_bytes(&rotation_keyform_bindings),
+        ));
+        sections.push((
+            ROTATION_KEYFORM_BEGINS_ENTRY,
+            i32_bytes(&rotation_keyform_begins),
+        ));
+        sections.push((
+            ROTATION_KEYFORM_COUNTS_ENTRY,
+            i32_bytes(&rotation_keyform_counts),
+        ));
+        sections.push((
+            ROTATION_BASE_ANGLES_ENTRY,
+            f32_bytes(&rotation_base_angles),
+        ));
+        sections.push((
+            MESH_KEYFORM_BINDINGS_ENTRY,
+            i32_bytes(&mesh_keyform_bindings),
+        ));
+        sections.push((
+            WARP_KEYFORM_OPACITIES_ENTRY,
+            f32_bytes(&warp_keyform_opacities),
+        ));
+        sections.push((
+            WARP_KEYFORM_RECORD_BEGINS_ENTRY,
+            i32_bytes(&warp_keyform_record_begins),
+        ));
+        sections.push((
+            ROTATION_KEYFORM_OPACITIES_ENTRY,
+            f32_bytes(&rotation_opacities),
+        ));
+        sections.push((ROTATION_KEYFORM_ANGLES_ENTRY, f32_bytes(&rotation_angles)));
+        sections.push((
+            ROTATION_KEYFORM_ORIGIN_XS_ENTRY,
+            f32_bytes(&rotation_origin_xs),
+        ));
+        sections.push((
+            ROTATION_KEYFORM_ORIGIN_YS_ENTRY,
+            f32_bytes(&rotation_origin_ys),
+        ));
+        sections.push((ROTATION_KEYFORM_SCALES_ENTRY, f32_bytes(&rotation_scales)));
+        // Entries 66/67 are read as all-zero by the reader.
+        sections.push((
+            ROTATION_KEYFORM_FIELD_66_ENTRY,
+            f32_bytes(&vec![0.0; rotation_keyform_total]),
+        ));
+        sections.push((
+            ROTATION_KEYFORM_FIELD_67_ENTRY,
+            f32_bytes(&vec![0.0; rotation_keyform_total]),
+        ));
+        // Entries 72/73 in the shipped layout carry the
+        // keyform-binding layer (axis table and per-binding
+        // begins), replacing the flat readings pushed above;
+        // entry 74 carries the per-binding axis counts.
+        for (entry, bytes) in sections.iter_mut() {
+            match *entry {
+                BINDING_TARGET_INDICES_ENTRY => {
+                    *bytes = i32_bytes(&keyform_binding_indices);
+                }
+                BINDING_KEYFORM_BEGINS_ENTRY => {
+                    *bytes = i32_bytes(&keyform_binding_begins);
+                }
+                _ => {}
+            }
+        }
+        sections.push((
+            KEYFORM_BINDING_COUNTS_ENTRY,
+            i32_bytes(&keyform_binding_counts),
+        ));
+    }
+    if has_glue {
+        sections.push((GLUE_IDS_ENTRY, id_table_bytes(&glue_ids)));
+        sections.push((GLUE_FOLLOWER_INDICES_ENTRY, i32_bytes(&glue_followers)));
+        sections.push((GLUE_TARGET_INDICES_ENTRY, i32_bytes(&glue_targets)));
+        sections.push((GLUE_PAIR_BEGINS_ENTRY, i32_bytes(&glue_pair_begins)));
+        sections.push((GLUE_PAIR_COUNTS_ENTRY, i32_bytes(&glue_pair_counts)));
+        sections.push((GLUE_WEIGHTS_ENTRY, f32_bytes(&glue_weights)));
+        sections.push((GLUE_PAIR_INDICES_ENTRY, u16_bytes(&glue_pair_indices)));
+        sections.push((GLUE_INTENSITIES_ENTRY, f32_bytes(&glue_intensities)));
+    }
     sections.sort_by_key(|(entry, _)| *entry);
 
     // Count info: the reader-verified fields carry the spec's
     // true totals; field 6 is the part count and field 8 the
-    // rotation-keyform total (0 — no deformers); every other
-    // unverified field is 0 (named in the crate contract).
+    // rotation-keyform total; every other unverified field
+    // is 0 (named in the crate contract).
     let mut counts = [0_i32; 32];
     counts[0] = part_count as i32;
     counts[4] = drawable_count as i32;
@@ -335,6 +756,21 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     counts[17] = all_masks.len() as i32;
     counts[18] = spec.draw_order_groups.len() as i32;
     counts[19] = object_types.len() as i32;
+    if shipped {
+        counts[1] = spec.deformers.len() as i32;
+        counts[2] = warp_count as i32;
+        counts[3] = rotation_count as i32;
+        counts[7] = warp_keyform_opacities.len() as i32;
+        counts[8] = rotation_keyform_total as i32;
+        counts[11] = keyform_binding_indices.len() as i32;
+        counts[12] = keyform_binding_table.len() as i32;
+        counts[14] = binding_keys.len() as i32;
+    }
+    if has_glue {
+        counts[20] = spec.glues.len() as i32;
+        counts[21] = glue_pair_indices.len() as i32;
+        counts[22] = spec.glues.len() as i32;
+    }
 
     let count_info_at = 64 + ENTRY_COUNT * 4;
     let mut offsets = vec![0_u32; ENTRY_COUNT];

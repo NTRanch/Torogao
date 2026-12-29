@@ -20,17 +20,19 @@
 //!
 //! Honesty contract — what this crate does NOT do, and why:
 //!
-//! - **Deformers are refused by name in editing** (the spec
-//!   form stays flat-rig), but the runtime applies them:
-//!   warp + rotation deformer keyforms and the shipped
-//!   keyform-binding layer are recovered under fathom's
-//!   G-T5/deformer identification and evaluated through
-//!   each drawable's parent chain (see `eval`). Files whose
-//!   deformer sections do not reconcile — and estate-writer
-//!   files, which carry no deformer layer — evaluate with
-//!   deformers counted as unapplied in the report, never
-//!   silently dropped. The new-generation entry-60 records
-//!   and entry-70 tail slots are counted, not interpreted.
+//! - **Deformers are authored in the spec form** (Stage 1
+//!   writer growth, 2026-12-28): warp + rotation deformers
+//!   with keyforms and parameter bindings emit in the
+//!   shipped keyform-binding layout, recovered under
+//!   fathom's G-T5/deformer identification and evaluated
+//!   through each drawable's parent chain (see `eval`).
+//!   A spec naming no deformers emits the flat form, which
+//!   carries no deformer layer. Files whose deformer
+//!   sections do not reconcile evaluate with deformers
+//!   counted as unapplied in the report, never silently
+//!   dropped. The new-generation entry-60 records beyond
+//!   the warp keyforms and entry-70 tail slots are
+//!   counted, not interpreted.
 //! - **Glue** (the moc3 glue layer, entries 90/94–100) is
 //!   recovered under this crate's own identification
 //!   (verified against Cubism Core 5.1.0 on atomholly:
@@ -38,7 +40,9 @@
 //!   deformer chains (see `eval`). Files whose glue
 //!   sections do not reconcile evaluate without glue;
 //!   the applied pair count is reported, never silently
-//!   dropped. The estate writer emits no glue layer.
+//!   dropped. The estate writer emits the glue layer for
+//!   specs naming glue (single-keyform glues, one
+//!   intensity each).
 //! - **Shipped-file drawable binding targets** follow the
 //!   commercial editor's target space, which the recovered
 //!   evidence does not fully identify (in atomholly the

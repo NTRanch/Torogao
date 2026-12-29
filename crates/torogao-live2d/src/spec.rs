@@ -4,10 +4,14 @@
 //! named refusals — before anything is emitted from it, and
 //! edits are named operations over the validated structure.
 //!
-//! A spec naming deformers is refused by name: the deformer
-//! keyform data sections are not covered by the recovered
-//! format evidence, and a rig a runtime cannot pose is worse
-//! than no deformer support (see the crate contract).
+//! Deformers and glue are authored in the spec form and
+//! emitted by the writer (Stage 1 writer growth,
+//! 2026-12-28): warp/rotation deformers with keyforms
+//! and parameter bindings, and single-keyform glue
+//! between drawables, in the shipped layout the reader
+//! recovers (see `write`). Validation stays whole and
+//! fail-closed by name: a malformed deformer or glue
+//! refuses with the offending item named.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -27,6 +31,9 @@ const KEYFORM_POSITIONS_MAX: usize = 33_554_432;
 const UV_VALUES_MAX: usize = 33_554_432;
 const POSITION_INDICES_MAX: usize = 33_554_432;
 const DRAWABLE_MASKS_MAX: usize = 33_554_432;
+const DEFORMERS_MAX: usize = 100_000;
+const GLUES_MAX: usize = 100_000;
+const GLUE_PAIRS_MAX: usize = 1_000_000;
 
 /// The spec's canvas: pixels-per-unit and pixel dimensions.
 /// The moc3 origin is the canvas centre, as the recovered
@@ -80,6 +87,10 @@ pub struct DrawableSpec {
     pub part: i32,
     pub texture: i32,
     pub flags: u8,
+    /// Parent deformer index into the spec's deformer
+    /// list, or -1 for none.
+    #[serde(default = "minus_one")]
+    pub parent_deformer: i32,
     pub uvs: Vec<f32>,
     pub indices: Vec<i32>,
     #[serde(default)]
@@ -95,6 +106,117 @@ pub struct BindingSpec {
     pub parameter: usize,
     pub drawable: usize,
     pub keys: Vec<f32>,
+}
+
+fn minus_one() -> i32 {
+    -1
+}
+
+/// One parameter → deformer binding: the deformer
+/// counterpart of [`BindingSpec`], carrying the parameter
+/// values at which the deformer's keyforms sit along
+/// this axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeformerBindingSpec {
+    pub parameter: usize,
+    pub keys: Vec<f32>,
+}
+
+/// One warp deformer keyform: the deformer grid's point
+/// positions — (rows + 1) × (cols + 1) (x, y) pairs,
+/// row-major — and the keyform opacity scalar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarpKeyformSpec {
+    pub grid: Vec<f32>,
+    pub opacity: f32,
+}
+
+/// One rotation deformer keyform: rotation angle in
+/// degrees, the rotation origin, the keyform scale, and
+/// the keyform opacity scalar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RotationKeyformSpec {
+    pub angle: f32,
+    pub origin_x: f32,
+    pub origin_y: f32,
+    pub scale: f32,
+    pub opacity: f32,
+}
+
+/// One deformer of the rig: a warp (`kind` is "warp",
+/// carrying `rows`/`cols` and `warp_keyforms`) or a
+/// rotation (`kind` is "rotation", carrying `base_angle`
+/// and `rotation_keyforms`). Keyforms are ordered with
+/// the first-listed binding's key index varying slowest
+/// — the spec form's convention, as for drawable
+/// keyforms; the writer transposes them into the
+/// format's stored order (first-listed axis fastest) on
+/// emission. `parent_deformer` is an index into the
+/// spec's deformer list, or -1.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeformerSpec {
+    pub id: String,
+    pub kind: String,
+    pub parent_part: i32,
+    pub parent_deformer: i32,
+    #[serde(default)]
+    pub rows: i32,
+    #[serde(default)]
+    pub cols: i32,
+    #[serde(default)]
+    pub base_angle: f32,
+    #[serde(default)]
+    pub bindings: Vec<DeformerBindingSpec>,
+    #[serde(default)]
+    pub warp_keyforms: Vec<WarpKeyformSpec>,
+    #[serde(default)]
+    pub rotation_keyforms: Vec<RotationKeyformSpec>,
+}
+
+impl DeformerSpec {
+    pub fn is_warp(&self) -> bool {
+        self.kind == "warp"
+    }
+
+    /// The deformer's keyform count (its kind's own list).
+    pub fn keyform_count(&self) -> usize {
+        if self.is_warp() {
+            self.warp_keyforms.len()
+        } else {
+            self.rotation_keyforms.len()
+        }
+    }
+}
+
+/// One glued vertex pair: the follower drawable's
+/// `vertex` is pulled toward the target drawable's
+/// `target_vertex`; the follower's own weight in the
+/// emitted file is 1 − `target_weight`, so the pair's
+/// weights sum to 1 as the reader requires.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GluePairSpec {
+    pub vertex: i32,
+    pub target_vertex: i32,
+    pub target_weight: f32,
+}
+
+/// One glue between two drawables: `drawable` (the
+/// follower) is glued to `target`. The emitted glue
+/// carries exactly one keyform — the format's verified
+/// estate layout, one intensity per glue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlueSpec {
+    pub id: String,
+    pub drawable: usize,
+    pub target: usize,
+    pub intensity: f32,
+    pub pairs: Vec<GluePairSpec>,
 }
 
 /// One object of a draw-order group (`kind` is "drawable" or
@@ -163,10 +285,10 @@ pub struct Spec {
     pub motions: Vec<CompanionSpec>,
     #[serde(default)]
     pub expressions: Vec<CompanionSpec>,
-    /// Present only so a spec naming deformers is refused by
-    /// name instead of failing on an unknown key.
     #[serde(default)]
-    pub deformers: Option<Value>,
+    pub deformers: Vec<DeformerSpec>,
+    #[serde(default)]
+    pub glues: Vec<GlueSpec>,
 }
 
 fn check_id(id: &str, what: &str) -> Result<()> {
@@ -231,17 +353,6 @@ impl Spec {
     /// tables, keyform windows partition their arrays, and
     /// binding ranges partition the binding total.
     pub fn validate(&self) -> Result<()> {
-        // The fail-closed deformer refusal: named, never a
-        // silent drop (see the crate contract).
-        if let Some(deformers) = &self.deformers
-            && deformers.as_array().is_some_and(|list| !list.is_empty())
-        {
-            return Err(Live2dError::unsupported(
-                "spec names deformers; the moc3 deformer keyform data sections are not \
-                 covered by the recovered format evidence, so torogao-live2d refuses \
-                 deformers rather than writing a rig a runtime cannot pose",
-            ));
-        }
         check_file_name(&self.name, "spec name")?;
         let canvas = &self.canvas;
         if canvas.pixels_per_unit <= 0.0 || canvas.width <= 0.0 || canvas.height <= 0.0 {
@@ -433,6 +544,15 @@ impl Spec {
                     drawable.texture
                 )));
             }
+            if drawable.parent_deformer < -1
+                || (drawable.parent_deformer >= 0
+                    && drawable.parent_deformer as usize >= self.deformers.len())
+            {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} parent deformer {} is out of range",
+                    drawable.parent_deformer
+                )));
+            }
             for mask in &drawable.masks {
                 if *mask < -1 || (*mask >= 0 && *mask as usize >= self.drawables.len()) {
                     return Err(Live2dError::invalid_spec(format!(
@@ -501,6 +621,8 @@ impl Spec {
                 "spec geometry exceeds a bound the recovered reader enforces",
             ));
         }
+        self.validate_deformers(position_total)?;
+        self.validate_glues()?;
 
         for (index, group) in self.draw_order_groups.iter().enumerate() {
             let what = format!("spec draw_order_groups[{index}]");
@@ -560,6 +682,282 @@ impl Spec {
                     )));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Deformer validation: ids, kinds and their shapes,
+    /// parents (in range, chains terminating), bindings
+    /// (the mesh binding key rules), and the
+    /// keyform-product identity per deformer.
+    /// `mesh_position_total` is the drawables' keyform
+    /// position total; warp grids join the same entry-71
+    /// aggregate bound, padded to 16-float slots.
+    fn validate_deformers(&self, mesh_position_total: usize) -> Result<()> {
+        let deformers = &self.deformers;
+        if deformers.len() > DEFORMERS_MAX {
+            return Err(Live2dError::invalid_spec(format!(
+                "spec names {} deformers, over the reader bound ({DEFORMERS_MAX})",
+                deformers.len()
+            )));
+        }
+        let mut warp_position_total = 0_usize;
+        for (index, deformer) in deformers.iter().enumerate() {
+            let what = format!("spec deformers[{index}]");
+            check_id(&deformer.id, "deformer")?;
+            if deformer.parent_part < -1
+                || (deformer.parent_part >= 0
+                    && deformer.parent_part as usize >= self.parts.len())
+            {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} parent part {} is out of range",
+                    deformer.parent_part
+                )));
+            }
+            if deformer.parent_deformer < -1
+                || (deformer.parent_deformer >= 0
+                    && (deformer.parent_deformer as usize >= deformers.len()
+                        || deformer.parent_deformer == index as i32))
+            {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} parent deformer {} is out of range or the deformer itself",
+                    deformer.parent_deformer
+                )));
+            }
+            // The parent chain must terminate at -1: the
+            // evaluator walks it per drawable.
+            let mut cursor = deformer.parent_deformer;
+            let mut steps = 0_usize;
+            while cursor >= 0 {
+                steps += 1;
+                if steps > deformers.len() {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} parent deformer chain does not terminate"
+                    )));
+                }
+                cursor = deformers[cursor as usize].parent_deformer;
+            }
+            match deformer.kind.as_str() {
+                "warp" => {
+                    if !deformer.rotation_keyforms.is_empty() {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} is a warp deformer but names rotation keyforms"
+                        )));
+                    }
+                    if deformer.base_angle != 0.0 {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} is a warp deformer but names a base angle"
+                        )));
+                    }
+                    if deformer.rows < 1 || deformer.cols < 1 {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} warp grid dimensions {}x{} must be at least 1x1",
+                            deformer.rows, deformer.cols
+                        )));
+                    }
+                    let grid_floats =
+                        (deformer.rows as usize + 1) * (deformer.cols as usize + 1) * 2;
+                    for (kf_index, keyform) in deformer.warp_keyforms.iter().enumerate() {
+                        if keyform.grid.len() != grid_floats {
+                            return Err(Live2dError::invalid_spec(format!(
+                                "{what} warp keyforms[{kf_index}] grid holds {} values; \
+                                 a {}x{} grid holds {grid_floats}",
+                                keyform.grid.len(),
+                                deformer.rows,
+                                deformer.cols
+                            )));
+                        }
+                        if !keyform.grid.iter().all(|value| value.is_finite())
+                            || !keyform.opacity.is_finite()
+                        {
+                            return Err(Live2dError::invalid_spec(format!(
+                                "{what} warp keyforms[{kf_index}] carries a non-finite value"
+                            )));
+                        }
+                    }
+                    warp_position_total +=
+                        deformer.warp_keyforms.len() * grid_floats.div_ceil(16) * 16;
+                }
+                "rotation" => {
+                    if !deformer.warp_keyforms.is_empty() {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} is a rotation deformer but names warp keyforms"
+                        )));
+                    }
+                    if deformer.rows != 0 || deformer.cols != 0 {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} is a rotation deformer but names warp grid dimensions"
+                        )));
+                    }
+                    if !deformer.base_angle.is_finite() {
+                        return Err(Live2dError::invalid_spec(format!(
+                            "{what} base angle must be finite"
+                        )));
+                    }
+                    for (kf_index, keyform) in deformer.rotation_keyforms.iter().enumerate() {
+                        if ![
+                            keyform.angle,
+                            keyform.origin_x,
+                            keyform.origin_y,
+                            keyform.scale,
+                            keyform.opacity,
+                        ]
+                        .iter()
+                        .all(|value| value.is_finite())
+                        {
+                            return Err(Live2dError::invalid_spec(format!(
+                                "{what} rotation keyforms[{kf_index}] carries a non-finite value"
+                            )));
+                        }
+                    }
+                }
+                other => {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} kind '{other}' is not 'warp' or 'rotation'"
+                    )));
+                }
+            }
+            // Bindings: the mesh binding key rules, and a
+            // parameter binds a deformer at most once.
+            let mut seen_parameters = std::collections::BTreeSet::new();
+            for binding in &deformer.bindings {
+                if binding.parameter >= self.parameters.len() {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} binding parameter index {} is out of range",
+                        binding.parameter
+                    )));
+                }
+                if !seen_parameters.insert(binding.parameter) {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} binds parameter {} twice",
+                        binding.parameter
+                    )));
+                }
+                if binding.keys.is_empty() {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} binding keys must not be empty"
+                    )));
+                }
+                let range = &self.parameters[binding.parameter];
+                if binding
+                    .keys
+                    .iter()
+                    .any(|key| !key.is_finite() || *key < range.min || *key > range.max)
+                    || binding.keys.windows(2).any(|pair| pair[0] >= pair[1])
+                {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} binding keys must be strictly increasing inside the \
+                         parameter's [{}, {}]",
+                        range.min, range.max
+                    )));
+                }
+            }
+            let expected: usize = deformer
+                .bindings
+                .iter()
+                .map(|binding| binding.keys.len())
+                .product::<usize>()
+                .max(1);
+            if deformer.keyform_count() != expected {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} supplies {} keyforms; its bindings require {expected} \
+                     (the product of its bound parameters' key counts)",
+                    deformer.keyform_count()
+                )));
+            }
+        }
+        check_unique(
+            &deformers
+                .iter()
+                .map(|deformer| deformer.id.clone())
+                .collect::<Vec<_>>(),
+            "deformer",
+        )?;
+        if mesh_position_total + warp_position_total > KEYFORM_POSITIONS_MAX {
+            return Err(Live2dError::invalid_spec(
+                "spec keyform positions (mesh keyforms plus padded warp grids) exceed \
+                 a bound the recovered reader enforces",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Glue validation: ids, follower/target in range and
+    /// distinct, intensity and pair weights in [0, 1],
+    /// pair vertices inside their drawables.
+    fn validate_glues(&self) -> Result<()> {
+        if self.glues.len() > GLUES_MAX {
+            return Err(Live2dError::invalid_spec(format!(
+                "spec names {} glues, over the reader bound ({GLUES_MAX})",
+                self.glues.len()
+            )));
+        }
+        let mut pair_total = 0_usize;
+        for (index, glue) in self.glues.iter().enumerate() {
+            let what = format!("spec glues[{index}]");
+            check_id(&glue.id, "glue")?;
+            if glue.drawable >= self.drawables.len() || glue.target >= self.drawables.len() {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} follower {} or target {} is out of range",
+                    glue.drawable, glue.target
+                )));
+            }
+            if glue.drawable == glue.target {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} follower and target are the same drawable"
+                )));
+            }
+            if !glue.intensity.is_finite() || !(0.0..=1.0).contains(&glue.intensity) {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} intensity {} is outside [0, 1]",
+                    glue.intensity
+                )));
+            }
+            if glue.pairs.is_empty() {
+                return Err(Live2dError::invalid_spec(format!(
+                    "{what} names no vertex pairs"
+                )));
+            }
+            pair_total += glue.pairs.len();
+            let follower_vertices = self.drawables[glue.drawable].uvs.len() / 2;
+            let target_vertices = self.drawables[glue.target].uvs.len() / 2;
+            for (pair_index, pair) in glue.pairs.iter().enumerate() {
+                if pair.vertex < 0 || pair.vertex as usize >= follower_vertices {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} pairs[{pair_index}] vertex {} is outside the follower's \
+                         {follower_vertices} vertices",
+                        pair.vertex
+                    )));
+                }
+                if pair.target_vertex < 0 || pair.target_vertex as usize >= target_vertices {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} pairs[{pair_index}] target vertex {} is outside the \
+                         target's {target_vertices} vertices",
+                        pair.target_vertex
+                    )));
+                }
+                if !pair.target_weight.is_finite()
+                    || !(0.0..=1.0).contains(&pair.target_weight)
+                {
+                    return Err(Live2dError::invalid_spec(format!(
+                        "{what} pairs[{pair_index}] target weight {} is outside [0, 1]",
+                        pair.target_weight
+                    )));
+                }
+            }
+        }
+        check_unique(
+            &self
+                .glues
+                .iter()
+                .map(|glue| glue.id.clone())
+                .collect::<Vec<_>>(),
+            "glue",
+        )?;
+        if pair_total > GLUE_PAIRS_MAX {
+            return Err(Live2dError::invalid_spec(format!(
+                "spec names {pair_total} glue pairs, over the reader bound ({GLUE_PAIRS_MAX})"
+            )));
         }
         Ok(())
     }

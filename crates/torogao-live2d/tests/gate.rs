@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use torogao_live2d::eval::{evaluate, evaluate_with};
 use torogao_live2d::render::{RenderOptions, Texture, render, render_with_options};
-use torogao_live2d::write::write_model_set;
+use torogao_live2d::write::{build_moc3, write_model_set};
 use torogao_live2d::{Moc3, Model, Spec};
 
 fn quad(x: f32, y: f32, w: f32, h: f32) -> Vec<f32> {
@@ -186,14 +186,249 @@ fn edit_then_emit_changes_the_recovered_model() {
 }
 
 #[test]
-fn deformer_spec_is_refused_by_name() {
+fn unknown_deformer_kind_is_refused_by_name() {
     let mut value = fixture_spec();
-    value["deformers"] = json!([{"id": "WarpRoot", "type": "warp"}]);
+    value["deformers"] = json!([{
+        "id": "WarpRoot", "kind": "squash", "parent_part": 0, "parent_deformer": -1,
+    }]);
     let spec = Spec::from_json(&value).expect("spec parses");
-    let error = spec.validate().expect_err("deformers must refuse");
+    let error = spec.validate().expect_err("unknown kind must refuse");
     assert!(
-        error.message.contains("deformers"),
-        "refusal must name deformers: {error}"
+        error.message.contains("squash"),
+        "refusal must name the kind: {error}"
+    );
+}
+
+#[test]
+fn deformer_keyform_product_mismatch_is_refused() {
+    let mut value = deformer_gate_spec();
+    // Drop one warp keyform: 3 supplied, bindings require 2 × 2.
+    value["deformers"][0]["warp_keyforms"]
+        .as_array_mut()
+        .expect("keyforms array")
+        .pop();
+    let spec = Spec::from_json(&value).expect("spec parses");
+    let error = spec.validate().expect_err("mismatch must refuse");
+    assert!(
+        error.message.contains("keyforms"),
+        "refusal must name the keyform count: {error}"
+    );
+}
+
+/// The Stage 1 gate specimen: a warp deformer bound by
+/// two parameters (its far grid corner sits at (1.5, 1.5)
+/// on the AngleX-high keyforms, so an AngleX sweep moves
+/// a child quad by the synthetic fixture's amount), a
+/// rotation deformer chained under the warp, a glue pair
+/// set between two standalone drawables, and a masked
+/// drawable.
+fn deformer_gate_spec() -> Value {
+    let unit_grid = json!([0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]);
+    let corner_grid = json!([0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.5, 1.5]);
+    json!({
+        "name": "GateRig",
+        "canvas": {"pixels_per_unit": 1000.0, "width": 1000.0, "height": 1000.0},
+        "textures": ["GateRig.1024/texture_00.png"],
+        "parts": [
+            {"id": "PartRoot", "parent": -1},
+            {"id": "PartHead", "parent": 0},
+        ],
+        "parameters": [
+            {"id": "ParamAngleX", "min": -30.0, "max": 30.0, "default": 0.0},
+            {"id": "ParamAngleY", "min": -30.0, "max": 30.0, "default": 0.0},
+        ],
+        "deformers": [
+            {
+                "id": "WarpBody", "kind": "warp", "parent_part": 0, "parent_deformer": -1,
+                "rows": 1, "cols": 1,
+                "bindings": [
+                    {"parameter": 0, "keys": [-30.0, 30.0]},
+                    {"parameter": 1, "keys": [-30.0, 30.0]},
+                ],
+                "warp_keyforms": [
+                    {"grid": unit_grid.clone(), "opacity": 1.0},
+                    {"grid": unit_grid, "opacity": 1.0},
+                    {"grid": corner_grid.clone(), "opacity": 1.0},
+                    {"grid": corner_grid, "opacity": 1.0},
+                ],
+            },
+            {
+                "id": "RotationNeck", "kind": "rotation", "parent_part": 1,
+                "parent_deformer": 0, "base_angle": 0.0,
+                "bindings": [{"parameter": 0, "keys": [-30.0, 30.0]}],
+                "rotation_keyforms": [
+                    {"angle": -10.0, "origin_x": 0.0, "origin_y": 0.5,
+                     "scale": 1.0, "opacity": 1.0},
+                    {"angle": 10.0, "origin_x": 0.0, "origin_y": 0.5,
+                     "scale": 1.0, "opacity": 1.0},
+                ],
+            },
+        ],
+        "drawables": [
+            {
+                "id": "ArtMeshQuad", "part": 0, "parent_deformer": 0,
+                "texture": 0, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [],
+                "keyforms": [keyform(quad(0.25, 0.25, 0.5, 0.5), 1.0, 500.0)],
+            },
+            {
+                "id": "ArtMeshNeck", "part": 1, "parent_deformer": 1,
+                "texture": 0, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [],
+                "keyforms": [keyform(quad(0.4, 0.4, 0.2, 0.2), 1.0, 400.0)],
+            },
+            {
+                "id": "ArtMeshTarget", "part": 0, "texture": 0, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [],
+                "keyforms": [keyform(quad(0.0, 0.0, 0.2, 0.2), 1.0, 100.0)],
+            },
+            {
+                "id": "ArtMeshFollower", "part": 0, "texture": 0, "flags": 0,
+                "uvs": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "masks": [2],
+                "keyforms": [keyform(quad(0.3, 0.3, 0.2, 0.2), 1.0, 200.0)],
+            },
+        ],
+        "glues": [
+            {
+                "id": "GlueSeam", "drawable": 3, "target": 2, "intensity": 1.0,
+                "pairs": [
+                    {"vertex": 0, "target_vertex": 0, "target_weight": 1.0},
+                    {"vertex": 1, "target_vertex": 1, "target_weight": 0.5},
+                ],
+            },
+        ],
+        "draw_order_groups": [
+            {"min": 0, "max": 1000, "objects": [
+                {"type": "drawable", "index": 2},
+                {"type": "drawable", "index": 3},
+                {"type": "drawable", "index": 0},
+                {"type": "drawable", "index": 1},
+            ]},
+        ],
+    })
+}
+
+#[test]
+fn deformer_glue_spec_recovers_whole_and_poses() {
+    let spec = Spec::from_json(&deformer_gate_spec()).expect("spec parses");
+    spec.validate().expect("spec validates");
+
+    // Twin-freeze: emission is byte-identical.
+    let bytes = build_moc3(&spec);
+    let twin = build_moc3(&spec);
+    assert_eq!(bytes, twin, "twin emissions must be byte-identical");
+    let moc3 = Moc3::parse(&bytes).expect("emitted moc3 parses");
+
+    // Recovery, whole: deformers, the keyform-binding
+    // layer, and glue all reconcile.
+    assert_eq!(moc3.deformers.len(), 2);
+    assert_eq!(moc3.deformers[0].grid_rows, Some(1));
+    assert_eq!(moc3.deformers[0].grid_cols, Some(1));
+    assert_eq!(moc3.deformers[1].base_angle, Some(0.0));
+    let data = moc3
+        .deformer_data
+        .as_ref()
+        .expect("deformer layer recovers whole");
+    assert_eq!(data.warp[0].len(), 4);
+    assert_eq!(data.rotation[0].len(), 2);
+    // Stored order is first-listed-axis-fastest: stored
+    // keyform 1 is (AngleX +30, AngleY −30) — the corner
+    // grid — and stored keyform 2 is (AngleX −30,
+    // AngleY +30) — the unit grid.
+    assert_eq!(data.warp[0][1].grid[6], 1.5);
+    assert_eq!(data.warp[0][1].grid[7], 1.5);
+    assert_eq!(data.warp[0][2].grid[6], 1.0);
+    // Unified bindings: [WarpBody·AngleX, RotationNeck·AngleX,
+    // WarpBody·AngleY] in parameter order; the keyform
+    // bindings are the empty binding, then the warp's
+    // [AngleX, AngleY] axes, then the rotation's [AngleX].
+    assert_eq!(
+        data.keyform_bindings,
+        vec![Vec::<usize>::new(), vec![0, 2], vec![1]]
+    );
+    assert_eq!(data.deformer_keyform_bindings, vec![1, 2]);
+    assert_eq!(data.mesh_keyform_bindings, vec![0, 0, 0, 0]);
+    assert_eq!(moc3.bindings.len(), 3);
+    assert_eq!(moc3.bindings[0].keys, Some(vec![-30.0, 30.0]));
+    assert_eq!(moc3.bindings[2].parameter, 1);
+    let glues = moc3.glues.as_ref().expect("glue layer recovers whole");
+    assert_eq!(glues.len(), 1);
+    assert_eq!(glues[0].pairs.len(), 2);
+    assert_eq!(glues[0].intensity, 1.0);
+    assert_eq!(moc3.drawables[0].parent_deformer, 0);
+    assert_eq!(moc3.drawables[1].parent_deformer, 1);
+    assert_eq!(moc3.drawables[3].masks, vec![2]);
+
+    // Evaluation: the undeformed baseline, then sweeps.
+    let baseline = evaluate_with(&moc3, &BTreeMap::new(), false);
+    let mut at_low = BTreeMap::new();
+    at_low.insert("ParamAngleX".to_string(), -30.0);
+    let low = evaluate(&moc3, &at_low);
+    // The warp is the identity at AngleX −30 (both
+    // AngleX-low grids are the unit grid): the quad sits
+    // exactly at its keyform positions.
+    for (got, want) in low.drawables[0]
+        .positions
+        .iter()
+        .zip(baseline.drawables[0].positions.iter())
+    {
+        assert!((got - want).abs() < 1e-5, "quad must sit at rest at AngleX −30");
+    }
+    // The rotation still turns the neck drawable there.
+    let neck_travel = low.drawables[1]
+        .positions
+        .iter()
+        .zip(baseline.drawables[1].positions.iter())
+        .map(|(got, want)| (got - want).abs())
+        .fold(0.0_f32, f32::max);
+    assert!(
+        neck_travel > 0.01,
+        "the rotation must move the neck drawable at AngleX −30, moved {neck_travel}"
+    );
+    let mut at_high = BTreeMap::new();
+    at_high.insert("ParamAngleX".to_string(), 30.0);
+    let high = evaluate(&moc3, &at_high);
+    assert_eq!(high.deformers_applied, 2);
+    assert!(high.deformer_unapplied.is_empty());
+    assert!(high.unapplied_bindings.is_empty());
+    // The quad's far vertex rides the warp to the
+    // fixture amount: (0.75, 0.75) → (1.03125, 1.03125).
+    let far = &high.drawables[0].positions;
+    assert!(
+        (far[4] - 1.03125).abs() < 1e-4 && (far[5] - 1.03125).abs() < 1e-4,
+        "far vertex must ride the warp, got ({}, {})",
+        far[4],
+        far[5]
+    );
+
+    // Glue and masks at defaults: both pairs pull (the
+    // full-weight pair lands exactly on the target), and
+    // the masked drawable is counted.
+    let defaults = evaluate(&moc3, &BTreeMap::new());
+    assert_eq!(defaults.glued_vertices, 2);
+    assert_eq!(defaults.masked_drawables, 1);
+    let follower = &defaults.drawables[3].positions;
+    assert!(
+        follower[0].abs() < 1e-6 && follower[1].abs() < 1e-6,
+        "full-weight glued vertex must land on its target, got ({}, {})",
+        follower[0],
+        follower[1]
+    );
+    // Vertex 1 pulls halfway from (0.5, 0.3) toward
+    // (0.2, 0.0): (0.35, 0.15).
+    assert!(
+        (follower[2] - 0.35).abs() < 1e-6 && (follower[3] - 0.15).abs() < 1e-6,
+        "half-weight glued vertex must sit halfway, got ({}, {})",
+        follower[2],
+        follower[3]
     );
 }
 
