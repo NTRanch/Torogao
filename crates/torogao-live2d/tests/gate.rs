@@ -380,7 +380,10 @@ fn deformer_glue_spec_recovers_whole_and_poses() {
         .iter()
         .zip(baseline.drawables[0].positions.iter())
     {
-        assert!((got - want).abs() < 1e-5, "quad must sit at rest at AngleX −30");
+        assert!(
+            (got - want).abs() < 1e-5,
+            "quad must sit at rest at AngleX −30"
+        );
     }
     // The rotation still turns the neck drawable there.
     let neck_travel = low.drawables[1]

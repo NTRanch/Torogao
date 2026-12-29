@@ -344,7 +344,7 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
     let mut mesh_keyform_bindings: Vec<i32> = vec![0; drawable_count];
     let mut deformer_keyform_bindings: Vec<i32> = vec![0; spec.deformers.len()];
     if shipped {
-        for index in 0..drawable_count {
+        for (index, slot) in mesh_keyform_bindings.iter_mut().enumerate() {
             let axes: Vec<i32> = spec
                 .bindings
                 .iter()
@@ -352,8 +352,7 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
                 .filter(|(_, binding)| binding.drawable == index)
                 .map(|(at, _)| mesh_binding_unified[at])
                 .collect();
-            mesh_keyform_bindings[index] =
-                keyform_binding_index(&mut keyform_binding_table, &axes);
+            *slot = keyform_binding_index(&mut keyform_binding_table, &axes);
         }
         for (index, _) in spec.deformers.iter().enumerate() {
             let axes = deformer_binding_unified[index].clone();
@@ -668,10 +667,7 @@ pub fn build_moc3(spec: &Spec) -> Vec<u8> {
             ROTATION_KEYFORM_COUNTS_ENTRY,
             i32_bytes(&rotation_keyform_counts),
         ));
-        sections.push((
-            ROTATION_BASE_ANGLES_ENTRY,
-            f32_bytes(&rotation_base_angles),
-        ));
+        sections.push((ROTATION_BASE_ANGLES_ENTRY, f32_bytes(&rotation_base_angles)));
         sections.push((
             MESH_KEYFORM_BINDINGS_ENTRY,
             i32_bytes(&mesh_keyform_bindings),

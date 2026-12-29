@@ -706,8 +706,7 @@ impl Spec {
             let what = format!("spec deformers[{index}]");
             check_id(&deformer.id, "deformer")?;
             if deformer.parent_part < -1
-                || (deformer.parent_part >= 0
-                    && deformer.parent_part as usize >= self.parts.len())
+                || (deformer.parent_part >= 0 && deformer.parent_part as usize >= self.parts.len())
             {
                 return Err(Live2dError::invalid_spec(format!(
                     "{what} parent part {} is out of range",
@@ -936,9 +935,7 @@ impl Spec {
                         pair.target_vertex
                     )));
                 }
-                if !pair.target_weight.is_finite()
-                    || !(0.0..=1.0).contains(&pair.target_weight)
-                {
+                if !pair.target_weight.is_finite() || !(0.0..=1.0).contains(&pair.target_weight) {
                     return Err(Live2dError::invalid_spec(format!(
                         "{what} pairs[{pair_index}] target weight {} is outside [0, 1]",
                         pair.target_weight
