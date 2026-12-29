@@ -4,6 +4,8 @@
 //!   efk-player census <file-or-dir>...
 //!   efk-player play [--frames N] <file>
 //!   efk-player render [--frames N] <file-or-dir>...
+//!   efk-player write <file> <output>
+//!   efk-player roundtrip <file-or-dir>...
 //!
 //! `census` parses each `.efkefc`, `.efkmodel` or `.efkmat`
 //! (directories walk recursively, dispatch is by extension)
@@ -14,19 +16,21 @@
 //! per-frame hashes over a fixed camera (the stage-1 renderer).
 #![forbid(unsafe_code)]
 
-use efk_player::mat::parse_mat;
-use efk_player::model::parse_model;
+use efk_player::mat::{parse_mat, write_mat};
+use efk_player::model::{parse_model, write_model};
 use efk_player::nodes::{bin_bodies, decode_file};
 use efk_player::play::{self, DEFAULT_FRAME_BUDGET};
 use efk_player::render;
-use efk_player::{RESOURCE_KINDS, parse};
+use efk_player::{RESOURCE_KINDS, parse, write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: efk-player <census|play|render> [--frames N] <file-or-dir>...");
+        eprintln!(
+            "usage: efk-player <census|play|render|write|roundtrip> [--frames N] <file-or-dir>..."
+        );
         return ExitCode::from(2);
     }
     let verb = args[0].as_str();
@@ -57,8 +61,10 @@ fn main() -> ExitCode {
         "census" => census(&inputs),
         "play" => run_play(&inputs, frames),
         "render" => run_render(&inputs, frames),
+        "write" => run_write(&inputs),
+        "roundtrip" => run_roundtrip(&inputs),
         other => {
-            eprintln!("unknown verb {other:?} (want census|play|render)");
+            eprintln!("unknown verb {other:?} (want census|play|render|write|roundtrip)");
             ExitCode::from(2)
         }
     }
@@ -190,6 +196,117 @@ fn census(inputs: &[String]) -> ExitCode {
         files.len()
     );
     if refused > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// Parse `bytes` by extension and serialise the result back.
+/// Shared by the `write` and `roundtrip` verbs.
+fn write_by_ext(ext: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    match ext {
+        "efkmodel" => Ok(write_model(&parse_model(bytes)?)),
+        "efkmat" => Ok(write_mat(&parse_mat(bytes)?)),
+        _ => Ok(write(&parse(bytes)?)),
+    }
+}
+
+fn ext_of(f: &Path) -> String {
+    f.extension()
+        .map(|x| x.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
+}
+
+fn run_write(inputs: &[String]) -> ExitCode {
+    if inputs.len() != 2 {
+        eprintln!("write takes exactly one input file and one output path");
+        return ExitCode::from(2);
+    }
+    let bytes = match std::fs::read(&inputs[0]) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("cannot read {}: {e}", inputs[0]);
+            return ExitCode::FAILURE;
+        }
+    };
+    match write_by_ext(&ext_of(Path::new(&inputs[0])), &bytes) {
+        Ok(out) => match std::fs::write(&inputs[1], &out) {
+            Ok(()) => {
+                println!("WROTE {}: {} bytes", inputs[1], out.len());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("cannot write {}: {e}", inputs[1]);
+                ExitCode::FAILURE
+            }
+        },
+        Err(reason) => {
+            eprintln!("REFUSED {}: {reason}", inputs[0]);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The Stage 3 gate of record, per file: write(parse(bytes)) must
+/// equal the original bytes, and a second parse + write of the
+/// written bytes must be byte-identical again (idempotent).
+/// Refusals are reported by name and do not fail the run — a file
+/// the parser refuses by name (e.g. INFO version 1710) is outside
+/// the writer's population by definition. A mismatch fails.
+fn run_roundtrip(inputs: &[String]) -> ExitCode {
+    let files = collect(inputs);
+    let mut identical = 0usize;
+    let mut refused = 0usize;
+    let mut mismatch = 0usize;
+    for f in &files {
+        let label = f.display().to_string();
+        let bytes = match std::fs::read(f) {
+            Ok(b) => b,
+            Err(e) => {
+                println!("REFUSED {label}: cannot read: {e}");
+                refused += 1;
+                continue;
+            }
+        };
+        let ext = ext_of(f);
+        match write_by_ext(&ext, &bytes) {
+            Err(reason) => {
+                println!("REFUSED {label}: {reason}");
+                refused += 1;
+            }
+            Ok(written) if written != bytes => {
+                println!(
+                    "MISMATCH {label}: wrote {} bytes, original {} bytes",
+                    written.len(),
+                    bytes.len()
+                );
+                mismatch += 1;
+            }
+            Ok(written) => match write_by_ext(&ext, &written) {
+                Ok(again) if again == written => {
+                    identical += 1;
+                    println!("OK {label}: {} bytes round-trip identical", bytes.len());
+                }
+                Ok(_) => {
+                    println!("MISMATCH {label}: second write is not idempotent");
+                    mismatch += 1;
+                }
+                Err(reason) => {
+                    println!("MISMATCH {label}: written bytes refuse to re-parse: {reason}");
+                    mismatch += 1;
+                }
+            },
+        }
+    }
+    println!(
+        "roundtrip: {} identical, {} refused, {} mismatch, {} total",
+        identical,
+        refused,
+        mismatch,
+        files.len()
+    );
+    if mismatch > 0 {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

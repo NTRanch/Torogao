@@ -52,6 +52,54 @@ pub struct Model {
     pub models: Vec<SubModel>,
 }
 
+/// Serialise a parsed model back to `.efkmodel` bytes. Every
+/// field the parser decoded is re-emitted from its decoded value
+/// (f32s by their exact bits, the version-5 extra header word
+/// verbatim), so `write_model(&parse_model(bytes)?) == bytes` for
+/// every file the parser accepts.
+pub fn write_model(model: &Model) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&model.version.to_le_bytes());
+    if model.version >= 5 {
+        out.extend_from_slice(&model.magnification.to_le_bytes());
+        out.extend_from_slice(&(model.models.len() as i32).to_le_bytes());
+        out.extend_from_slice(
+            &model
+                .v5_extra
+                .expect("version >= 5 models carry the extra word")
+                .to_le_bytes(),
+        );
+    } else {
+        out.extend_from_slice(&(model.models.len() as i32).to_le_bytes());
+    }
+    for sub in &model.models {
+        out.extend_from_slice(&(sub.vertices.len() as i32).to_le_bytes());
+        for v in &sub.vertices {
+            for f in v
+                .position
+                .iter()
+                .chain(&v.normal)
+                .chain(&v.binormal)
+                .chain(&v.tangent)
+                .chain(&v.uv)
+            {
+                out.extend_from_slice(&f.to_le_bytes());
+            }
+            out.extend_from_slice(&v.color);
+        }
+        out.extend_from_slice(&(sub.faces.len() as i32).to_le_bytes());
+        for face in &sub.faces {
+            for idx in face {
+                out.extend_from_slice(&idx.to_le_bytes());
+            }
+        }
+    }
+    if model.version == 3 {
+        out.extend_from_slice(&model.magnification.to_le_bytes());
+    }
+    out
+}
+
 impl Model {
     pub fn vertex_total(&self) -> usize {
         self.models.iter().map(|m| m.vertices.len()).sum()

@@ -28,6 +28,25 @@ Standalone zero-dependency player for Effekseer compiled effects
   canonical parsed header and advanced by a deterministic cursor
   over the compiled node payload, checkpoints every 64 frames.
   Twin runs are byte-identical.
+- `efk-player write <file> <output>` — parse one file (any of the
+  three formats, dispatched by extension) and write it back out.
+- `efk-player roundtrip <file-or-dir>...` — the writer gate:
+  write(parse(bytes)) must equal the original bytes, and a second
+  parse + write must be byte-identical again. Refusals are
+  reported by name; a mismatch fails the run.
+
+## Writers (Stage 3, 2026-12-28)
+
+Byte-for-byte write-back for all three formats. The parsers
+retain the raw spans the decoded fields cannot re-derive: for
+`.efkefc`, every container chunk body in original order (the
+EDIT body is never decoded, INFO and BIN_ store their resource
+lists in different orders, and a fallback BIN_ is only
+structurally checked); for `.efkmat`, every chunk body in
+original order (PRM2 / E_CD and the DATA JSON are sized and
+hashed, not decoded). The `.efkmodel` writer is fully semantic:
+every field is re-emitted from its decoded value, f32s by their
+exact bits and the version-5 extra header word verbatim.
 
 ## Companion formats (Stage 2, 2026-12-28)
 
@@ -51,7 +70,7 @@ Standalone zero-dependency player for Effekseer compiled effects
 
 ## Not built (named follow-ons)
 
-Renderer hook-up; decoding of node-internal semantics inside the
-payload (per-node generation/life/renderer blocks); EDIT decoding;
-PRM2 / E_CD internal decoding; DATA JSON parsing; an `.efkefc`
-writer.
+Decoding of node-internal semantics inside the payload beyond
+the stage-1 node decoder; EDIT decoding; PRM2 / E_CD internal
+decoding; DATA JSON parsing; INFO version 1710 support (refused
+by name).

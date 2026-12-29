@@ -30,6 +30,19 @@ pub const RESOURCE_KINDS: [&str; 6] = [
     "material",
 ];
 
+/// One container chunk carried verbatim through the parse: the
+/// tag and the raw body, in original file order. The writer's
+/// byte-fidelity obligation rests on these spans — the EDIT body
+/// is never decoded, the INFO and BIN_ resource lists are stored
+/// in different orders, and a fallback BIN_ body is only
+/// structurally checked, so none of those bytes can be re-derived
+/// from the decoded fields.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawChunk {
+    pub tag: [u8; 4],
+    pub body: Vec<u8>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     pub info_version: i32,
@@ -46,6 +59,25 @@ pub struct Effect {
     pub node_payload: Vec<u8>,
     pub edit_size: usize,
     pub edit_hash: String,
+    /// Every chunk of the container (INFO, EDIT, each BIN_), raw
+    /// and in original order — the writer's source of record.
+    pub chunks: Vec<RawChunk>,
+}
+
+/// Serialise a parsed effect back to the EFKE container bytes.
+/// Chunk bodies are emitted verbatim from the raw spans the
+/// parser retained, so `write(&parse(bytes)?) == bytes` for every
+/// file the parser accepts.
+pub fn write(effect: &Effect) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(b"EFKE");
+    out.extend_from_slice(&0u32.to_le_bytes());
+    for chunk in &effect.chunks {
+        out.extend_from_slice(&chunk.tag);
+        out.extend_from_slice(&(chunk.body.len() as u32).to_le_bytes());
+        out.extend_from_slice(&chunk.body);
+    }
+    out
 }
 
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
@@ -172,10 +204,15 @@ pub fn parse(bytes: &[u8]) -> Result<Effect, String> {
     let mut info: Option<(i32, [Vec<String>; 6], Vec<String>)> = None;
     let mut edit: Option<&[u8]> = None;
     let mut bins: Vec<&[u8]> = Vec::new();
+    let mut raw_chunks: Vec<RawChunk> = Vec::new();
     while r.pos < bytes.len() {
         let tag = r.tag()?;
         let size = r.u32()? as usize;
         let body = r.take(size)?;
+        raw_chunks.push(RawChunk {
+            tag,
+            body: body.to_vec(),
+        });
         match &tag {
             b"INFO" => {
                 let mut ir = Reader::new(body, "INFO");
@@ -257,6 +294,7 @@ pub fn parse(bytes: &[u8]) -> Result<Effect, String> {
         node_payload,
         edit_size: edit_body.len(),
         edit_hash: hash_hex(edit_body),
+        chunks: raw_chunks,
     })
 }
 

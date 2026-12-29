@@ -69,6 +69,29 @@ pub struct Material {
     pub gene_hash: String,
     pub data_size: usize,
     pub data_hash: String,
+    /// Every chunk (DESC, PRM_, PRM2, E_CD, GENE, DATA), raw and
+    /// in original order — the writer's source of record. PRM2 /
+    /// E_CD bodies and the DATA JSON are sized and hashed by the
+    /// parser, never decoded, so their bytes cannot be re-derived.
+    pub chunks: Vec<crate::RawChunk>,
+}
+
+/// Serialise a parsed material back to `.efkmat` bytes: the
+/// header re-emitted from its decoded fields, then every chunk
+/// body verbatim from the retained raw spans, in original order.
+/// `write_mat(&parse_mat(bytes)?) == bytes` for every file the
+/// parser accepts.
+pub fn write_mat(mat: &Material) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(b"EFKM");
+    out.extend_from_slice(&mat.version.to_le_bytes());
+    out.extend_from_slice(&mat.guid);
+    for chunk in &mat.chunks {
+        out.extend_from_slice(&chunk.tag);
+        out.extend_from_slice(&(chunk.body.len() as u32).to_le_bytes());
+        out.extend_from_slice(&chunk.body);
+    }
+    out
 }
 
 struct Reader<'a> {
@@ -204,11 +227,16 @@ pub fn parse_mat(bytes: &[u8]) -> Result<Material, String> {
     let mut data: Option<&[u8]> = None;
     let mut opaque: Vec<OpaqueChunk> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
+    let mut raw_chunks: Vec<crate::RawChunk> = Vec::new();
     while r.pos < bytes.len() {
         let tag_bytes = r.take(4)?;
         let tag = String::from_utf8_lossy(tag_bytes).into_owned();
         let size = r.u32()? as usize;
         let body = r.take(size)?;
+        raw_chunks.push(crate::RawChunk {
+            tag: [tag_bytes[0], tag_bytes[1], tag_bytes[2], tag_bytes[3]],
+            body: body.to_vec(),
+        });
         if seen.contains(&tag) {
             return Err(format!("duplicate chunk {tag}"));
         }
@@ -286,5 +314,6 @@ pub fn parse_mat(bytes: &[u8]) -> Result<Material, String> {
         gene_code,
         data_size: data_body.len(),
         data_hash: crate::hash_hex(data_body),
+        chunks: raw_chunks,
     })
 }
