@@ -39,20 +39,26 @@
 //!   (below) of the campaign's persisted projection — the Pla
 //!   record of [`Campaign::to_game_state`]. The projection is
 //!   the identity: it is all the campaign's own on-disk format
-//!   persists, and the adapter forks nothing. The event queue,
-//!   the armed completion slot, and the pending activity are
-//!   surface state, exactly as the on-disk format treats them
-//!   (a disk save drops them too);
+//!   persists, and the adapter forks nothing;
 //! - the save blob is the adapter's own record
 //!   (`maji-campaign-save/1`): header, tick, the canonical
-//!   record section, and a final `checksum=` line binding the
-//!   section's hash. `load` parses and verifies the whole
-//!   blob, rebuilds a scratch campaign through
-//!   [`Campaign::from_game_state`], checks the scratch
-//!   projection's hash against the claimed checksum, and only
-//!   then swaps it in, so a failed load mutates nothing. The
-//!   campaign carries no edition or seed of its own (it is
-//!   Paid-only by construction), so the blob binds none.
+//!   record section, a `checksum=` line binding the section's
+//!   hash, and the campaign's surface block
+//!   ([`Campaign::surface_snapshot`]: the event queue, the
+//!   armed completion slot, the pending activity, the started
+//!   flag — the state the projection does not carry, which a
+//!   hosted load must restore for the runtime's
+//!   save/load-continuity rule; the title's own disk save
+//!   drops that state, which is the disk format's business,
+//!   not the hosted core's). `load` parses and verifies the
+//!   whole blob, rebuilds a scratch campaign through
+//!   [`Campaign::from_game_state`], restores the surface
+//!   block onto it, checks the scratch projection's hash
+//!   against the claimed checksum and the scratch surface
+//!   against the blob's block, and only then swaps it in, so
+//!   a failed load mutates nothing. The campaign carries no
+//!   edition or seed of its own (it is Paid-only by
+//!   construction), so the blob binds none.
 //!
 //! The canonical record grammar — one grammar for the state
 //! hash, the blob, and the identity gate: for each (key, value)
@@ -479,8 +485,10 @@ impl GameCore for CampaignCore {
         let section = record_section(&self.campaign);
         let checksum = Hash::sha256(section.as_bytes());
         Ok(SaveBlob(format!(
-            "{SAVE_HEADER}\ntick={}\n{section}checksum={}",
-            self.tick, checksum.0
+            "{SAVE_HEADER}\ntick={}\n{section}checksum={}\n{}",
+            self.tick,
+            checksum.0,
+            self.campaign.surface_snapshot()
         )))
     }
 
@@ -501,12 +509,22 @@ impl GameCore for CampaignCore {
             .parse()
             .map_err(|_| malformed("blob tick is not a number".to_string()))?;
         let rest: Vec<&str> = lines.collect();
-        let (checksum_line, record_lines) = rest
-            .split_last()
+        // The checksum line divides the blob: the record
+        // section above it, the surface block below it.
+        let checksum_at = rest
+            .iter()
+            .position(|line| line.starts_with("checksum="))
             .ok_or_else(|| malformed("blob has no checksum line".to_string()))?;
-        let claimed = checksum_line
+        let (record_lines, after_checksum) = rest.split_at(checksum_at);
+        let claimed = after_checksum[0]
             .strip_prefix("checksum=")
-            .ok_or_else(|| malformed("blob's last line is not its checksum".to_string()))?;
+            .expect("position() found the checksum prefix");
+        let surface = after_checksum[1..].join("\n");
+        if !surface.starts_with("surface/1\n") || !surface.ends_with("\nend") {
+            return Err(malformed(
+                "blob's surface block is missing or truncated".to_string(),
+            ));
+        }
         let mut record = Record::new();
         for line in record_lines {
             let (key, enc) = line
@@ -525,14 +543,23 @@ impl GameCore for CampaignCore {
                 return Err(malformed(format!("blob record carries key '{key}' twice")));
             }
         }
-        // Rebuild a scratch campaign from the parsed record and
-        // verify its projection reproduces the claimed checksum
-        // before anything mutates.
+        // Rebuild a scratch campaign from the parsed record,
+        // restore the blob's surface block onto it, and verify
+        // both halves reproduce the blob before anything
+        // mutates.
         let mut state = GameState::new();
         state
             .categories
             .insert(Category::Pla, CategoryData::Record(record));
-        let scratch = Campaign::from_game_state(&state, &self.tables);
+        let mut scratch = Campaign::from_game_state(&state, &self.tables);
+        scratch
+            .restore_surface(&surface)
+            .map_err(|message| malformed(format!("blob surface block: {message}")))?;
+        if scratch.surface_snapshot() != surface {
+            return Err(malformed(
+                "blob surface block does not round-trip through a rebuild".to_string(),
+            ));
+        }
         let actual = Hash::sha256(record_section(&scratch).as_bytes());
         if actual.0 != claimed {
             return Err(Refusal::new(

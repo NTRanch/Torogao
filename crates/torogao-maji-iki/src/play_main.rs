@@ -153,7 +153,6 @@ use torogao_maji_iki_core::campaign_host::{
     CampaignCore, act_command, begin_new_game_command, notify_battle_finished_command,
     notify_script_finished_command, notify_sex_room_exited_command, parse_event_line,
 };
-use torogao_runtime::{Command, Session};
 use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::mesh_catalog::MeshCatalog;
@@ -168,6 +167,7 @@ use torogao_maji_iki_core::sprite_records::SpriteCatalog;
 use torogao_maji_iki_core::stills::{
     StillFamily, letter_motion, parse_fadv_sequence, parse_letter_effects,
 };
+use torogao_runtime::{Command, Session};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -1484,10 +1484,8 @@ impl Player {
                     // Host the loaded campaign: the session
                     // opens on the wrapper core, so its genesis
                     // binds to the continued state.
-                    self.session = Session::new(CampaignCore::from_campaign(
-                        campaign,
-                        self.tables.clone(),
-                    ));
+                    self.session =
+                        Session::new(CampaignCore::from_campaign(campaign, self.tables.clone()));
                     self.campaign_started = true;
                     // The load re-queued any armed dream scene
                     // (Campaign::from_game_state); an empty
@@ -2266,7 +2264,14 @@ fn render(
         ink,
     );
     if player.campaign_started {
-        text.draw_line(fb, &player.session.core().campaign().status_line(), 24.0, 60.0, 15.0, muted);
+        text.draw_line(
+            fb,
+            &player.session.core().campaign().status_line(),
+            24.0,
+            60.0,
+            15.0,
+            muted,
+        );
     }
     let done = player.engine.completed_phases().len();
     let progress = format!("phases complete: {done}/6");

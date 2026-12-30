@@ -979,6 +979,103 @@ impl Campaign {
         campaign
     }
 
+    // -----------------------------------------------------------------
+    // Surface state (the hosted core's continuity)
+    // -----------------------------------------------------------------
+
+    /// The campaign's transient surface state as a text
+    /// block: the event queue, the armed completion slot,
+    /// the pending activity, and the started flag — the part
+    /// of the state the Pla projection (and so the title's
+    /// own save format) does not carry. The hosted core
+    /// ([`crate::campaign_host`]) embeds this block in its
+    /// save blob so a hosted load continues exactly, which
+    /// the runtime contract requires; the title's save stack
+    /// does not use it and its format is unchanged.
+    ///
+    /// Grammar (one fact per line, ids as hex of their
+    /// UTF-8 bytes so any id round-trips):
+    /// `surface/1`, `started <0|1>`, `pending <activity>`,
+    /// `current <slot>`, zero or more `queue <item>` lines,
+    /// `end`.
+    pub fn surface_snapshot(&self) -> String {
+        let mut out = String::from("surface/1\n");
+        out.push_str(if self.started {
+            "started 1\n"
+        } else {
+            "started 0\n"
+        });
+        out.push_str(&format!(
+            "pending {}\n",
+            activity_token(self.pending_activity)
+        ));
+        out.push_str(&format!("current {}\n", current_token(&self.current)));
+        for item in &self.queue {
+            out.push_str(&format!("queue {}\n", pending_token(item)));
+        }
+        out.push_str("end");
+        out
+    }
+
+    /// Restore a surface block written by
+    /// [`Campaign::surface_snapshot`], replacing the queue,
+    /// the armed slot, the pending activity, and the
+    /// started flag wholesale (any state a projection
+    /// rebuild derived — a re-queued dream scene, say — is
+    /// superseded by the snapshot, which is authoritative).
+    /// Parses strictly and transactionally: on any
+    /// deviation the campaign is left untouched and an
+    /// error naming the deviation is returned.
+    pub fn restore_surface(&mut self, text: &str) -> Result<(), String> {
+        let mut lines = text.lines();
+        if lines.next() != Some("surface/1") {
+            return Err("surface block does not open with 'surface/1'".to_string());
+        }
+        let started = match lines.next() {
+            Some("started 0") => false,
+            Some("started 1") => true,
+            other => return Err(format!("surface block's started line is {other:?}")),
+        };
+        let pending_line = lines
+            .next()
+            .ok_or_else(|| "surface block has no pending line".to_string())?;
+        let pending = parse_activity_token(
+            pending_line
+                .strip_prefix("pending ")
+                .ok_or_else(|| format!("surface pending line '{pending_line}' is malformed"))?,
+        )
+        .ok_or_else(|| format!("surface pending line '{pending_line}' names no activity"))?;
+        let current_line = lines
+            .next()
+            .ok_or_else(|| "surface block has no current line".to_string())?;
+        let current = parse_current_token(
+            current_line
+                .strip_prefix("current ")
+                .ok_or_else(|| format!("surface current line '{current_line}' is malformed"))?,
+        )?;
+        let mut queue = VecDeque::new();
+        let mut saw_end = false;
+        for line in lines {
+            if line == "end" {
+                saw_end = true;
+                break;
+            }
+            let item = line
+                .strip_prefix("queue ")
+                .ok_or_else(|| format!("surface line '{line}' is not a queue line"))?;
+            queue.push_back(parse_pending_token(item)?);
+        }
+        if !saw_end {
+            return Err("surface block has no 'end' line".to_string());
+        }
+        // Every line parsed; only now does the campaign change.
+        self.started = started;
+        self.pending_activity = pending;
+        self.current = current;
+        self.queue = queue;
+        Ok(())
+    }
+
     /// Persist the campaign into `dir` via the save system.
     pub fn save(&self, dir: &Path) -> Result<(), SaveError> {
         crate::save::write_save(dir, &self.to_game_state())
@@ -994,6 +1091,252 @@ impl Campaign {
     pub fn save_exists(dir: &Path) -> bool {
         crate::save::slot_info(dir).is_ok()
     }
+}
+
+// -----------------------------------------------------------------
+// Surface-state token grammar (Campaign::surface_snapshot's
+// helpers; the parsers are the tokens' exact inverses).
+// -----------------------------------------------------------------
+
+/// Hex of a text id's UTF-8 bytes (the surface grammar's id
+/// encoding, so ids with spaces or non-ASCII text round-trip).
+fn surface_hex(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() * 2);
+    for byte in text.as_bytes() {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+/// The inverse of [`surface_hex`]; `None` on any deviation.
+fn surface_unhex(hex: &str) -> Option<String> {
+    if hex.len() % 2 != 0 {
+        return None;
+    }
+    let mut raw = Vec::with_capacity(hex.len() / 2);
+    let mut chars = hex.bytes();
+    while let Some(hi) = chars.next() {
+        let lo = chars.next()?;
+        raw.push(u8::from_str_radix(std::str::from_utf8(&[hi, lo]).ok()?, 16).ok()?);
+    }
+    String::from_utf8(raw).ok()
+}
+
+fn role_token(role: SceneRole) -> &'static str {
+    match role {
+        SceneRole::Intro => "intro",
+        SceneRole::Story => "story",
+        SceneRole::School => "school",
+        SceneRole::Dream => "dream",
+    }
+}
+
+fn parse_role_token(token: &str) -> Option<SceneRole> {
+    match token {
+        "intro" => Some(SceneRole::Intro),
+        "story" => Some(SceneRole::Story),
+        "school" => Some(SceneRole::School),
+        "dream" => Some(SceneRole::Dream),
+        _ => None,
+    }
+}
+
+fn kind_token(kind: BattleKind) -> &'static str {
+    match kind {
+        BattleKind::Field => "field",
+        BattleKind::NoiseDefeat => "noise_defeat",
+        BattleKind::LastDungeon => "last_dungeon",
+    }
+}
+
+fn parse_kind_token(token: &str) -> Option<BattleKind> {
+    match token {
+        "field" => Some(BattleKind::Field),
+        "noise_defeat" => Some(BattleKind::NoiseDefeat),
+        "last_dungeon" => Some(BattleKind::LastDungeon),
+        _ => None,
+    }
+}
+
+fn activity_token(activity: Option<Activity>) -> &'static str {
+    match activity {
+        None => "none",
+        Some(Activity::Story) => "story",
+        Some(Activity::School) => "school",
+        Some(Activity::Field) => "field",
+        Some(Activity::SexRoom) => "sex_room",
+        Some(Activity::Rest) => "rest",
+    }
+}
+
+/// Parses an activity token: the outer `None` is a deviation,
+/// the inner value is the pending activity (`none` parses to
+/// `Some(None)`).
+fn parse_activity_token(token: &str) -> Option<Option<Activity>> {
+    match token {
+        "none" => Some(None),
+        "story" => Some(Some(Activity::Story)),
+        "school" => Some(Some(Activity::School)),
+        "field" => Some(Some(Activity::Field)),
+        "sex_room" => Some(Some(Activity::SexRoom)),
+        "rest" => Some(Some(Activity::Rest)),
+        _ => None,
+    }
+}
+
+/// One campaign event's surface token (the grammar for
+/// `Pending::Note` payloads; [`parse_event_token`] is its
+/// exact inverse).
+fn event_token(event: &CampaignEvent) -> String {
+    match event {
+        CampaignEvent::PlayAdv { id } => format!("play_adv {}", surface_hex(id)),
+        CampaignEvent::PlaySadv { id } => format!("play_sadv {}", surface_hex(id)),
+        CampaignEvent::EnterSexRoom => "enter_sex_room".to_string(),
+        CampaignEvent::EnterField { kind } => format!("enter_field {}", kind_token(*kind)),
+        CampaignEvent::GoHome => "go_home".to_string(),
+        CampaignEvent::DayEnded { day } => format!("day_ended {day}"),
+        CampaignEvent::Dream {
+            scene_num,
+            event_id,
+        } => format!("dream {scene_num} {event_id}"),
+        CampaignEvent::Leaped { loop_counter } => format!("leaped {loop_counter}"),
+        CampaignEvent::StoryExhausted => "story_exhausted".to_string(),
+        CampaignEvent::CampaignCleared => "campaign_cleared".to_string(),
+    }
+}
+
+fn parse_event_token(token: &str) -> Option<CampaignEvent> {
+    if let Some(hex) = token.strip_prefix("play_adv ") {
+        return Some(CampaignEvent::PlayAdv {
+            id: surface_unhex(hex)?,
+        });
+    }
+    if let Some(hex) = token.strip_prefix("play_sadv ") {
+        return Some(CampaignEvent::PlaySadv {
+            id: surface_unhex(hex)?,
+        });
+    }
+    if let Some(kind) = token.strip_prefix("enter_field ") {
+        return Some(CampaignEvent::EnterField {
+            kind: parse_kind_token(kind)?,
+        });
+    }
+    if let Some(day) = token.strip_prefix("day_ended ") {
+        return Some(CampaignEvent::DayEnded {
+            day: day.parse().ok()?,
+        });
+    }
+    if let Some(rest) = token.strip_prefix("dream ") {
+        let mut parts = rest.split(' ');
+        let scene_num: u32 = parts.next()?.parse().ok()?;
+        let event_id: u32 = parts.next()?.parse().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        return Some(CampaignEvent::Dream {
+            scene_num,
+            event_id,
+        });
+    }
+    if let Some(n) = token.strip_prefix("leaped ") {
+        return Some(CampaignEvent::Leaped {
+            loop_counter: n.parse().ok()?,
+        });
+    }
+    match token {
+        "enter_sex_room" => Some(CampaignEvent::EnterSexRoom),
+        "go_home" => Some(CampaignEvent::GoHome),
+        "story_exhausted" => Some(CampaignEvent::StoryExhausted),
+        "campaign_cleared" => Some(CampaignEvent::CampaignCleared),
+        _ => None,
+    }
+}
+
+fn pending_token(item: &Pending) -> String {
+    match item {
+        Pending::Adv { id, role } => format!("adv {} {}", surface_hex(id), role_token(*role)),
+        Pending::Sadv { id, role } => format!("sadv {} {}", surface_hex(id), role_token(*role)),
+        Pending::SexRoom => "sex_room".to_string(),
+        Pending::Field { kind } => format!("field {}", kind_token(*kind)),
+        Pending::Note(event) => format!("note {}", event_token(event)),
+    }
+}
+
+fn parse_pending_token(token: &str) -> Result<Pending, String> {
+    let malformed = || format!("surface queue item '{token}' is malformed");
+    if let Some(rest) = token.strip_prefix("note ") {
+        return parse_event_token(rest)
+            .map(Pending::Note)
+            .ok_or_else(malformed);
+    }
+    if let Some(kind) = token.strip_prefix("field ") {
+        return parse_kind_token(kind)
+            .map(|kind| Pending::Field { kind })
+            .ok_or_else(malformed);
+    }
+    if token == "sex_room" {
+        return Ok(Pending::SexRoom);
+    }
+    for (prefix, is_adv) in [("adv ", true), ("sadv ", false)] {
+        if let Some(rest) = token.strip_prefix(prefix) {
+            let (hex, role) = rest.split_once(' ').ok_or_else(malformed)?;
+            let id = surface_unhex(hex).ok_or_else(malformed)?;
+            let role = parse_role_token(role).ok_or_else(malformed)?;
+            return Ok(if is_adv {
+                Pending::Adv { id, role }
+            } else {
+                Pending::Sadv { id, role }
+            });
+        }
+    }
+    Err(malformed())
+}
+
+fn current_token(current: &Option<Current>) -> String {
+    match current {
+        None => "none".to_string(),
+        Some(Current::Scene { id, is_adv, role }) => format!(
+            "scene {} {} {}",
+            surface_hex(id),
+            if *is_adv { "adv" } else { "sadv" },
+            role_token(*role)
+        ),
+        Some(Current::SexRoom) => "sex_room".to_string(),
+        Some(Current::Battle { kind }) => format!("battle {}", kind_token(*kind)),
+    }
+}
+
+fn parse_current_token(token: &str) -> Result<Option<Current>, String> {
+    let malformed = || format!("surface current '{token}' is malformed");
+    match token {
+        "none" => return Ok(None),
+        "sex_room" => return Ok(Some(Current::SexRoom)),
+        _ => {}
+    }
+    if let Some(kind) = token.strip_prefix("battle ") {
+        return parse_kind_token(kind)
+            .map(|kind| Some(Current::Battle { kind }))
+            .ok_or_else(malformed);
+    }
+    if let Some(rest) = token.strip_prefix("scene ") {
+        let mut parts = rest.split(' ');
+        let hex = parts.next().ok_or_else(malformed)?;
+        let is_adv = match parts.next() {
+            Some("adv") => true,
+            Some("sadv") => false,
+            _ => return Err(malformed()),
+        };
+        let role = parts
+            .next()
+            .and_then(parse_role_token)
+            .ok_or_else(malformed)?;
+        if parts.next().is_some() {
+            return Err(malformed());
+        }
+        let id = surface_unhex(hex).ok_or_else(malformed)?;
+        return Ok(Some(Current::Scene { id, is_adv, role }));
+    }
+    Err(malformed())
 }
 
 /// The seen-set key for a story scene (`A:`/`S:` + id).
