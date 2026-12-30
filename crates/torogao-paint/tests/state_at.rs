@@ -116,9 +116,14 @@ fn fixture_ops() -> Vec<Op> {
 }
 
 /// A full state fingerprint: composite hash, effective
-/// base hash, and per-layer identity, properties, and a
-/// hash of every pixel — so equality means the states
-/// agree on structure and raster, not just appearance.
+/// base hash, cursor, and per-layer identity, properties,
+/// and a hash of every pixel — so equality means the
+/// states agree on structure and raster, not just
+/// appearance. Log *length* is deliberately excluded:
+/// undo keeps the redo tail in the log, so two documents
+/// in the same state can carry different log lengths
+/// (log-prefix equality is asserted separately, against
+/// the source log, in the exactness gate).
 fn fingerprint(doc: &Document) -> String {
     let mut parts = vec![
         format!("composite={}", to_hex(&doc.composite_hash())),
@@ -131,7 +136,6 @@ fn fingerprint(doc: &Document) -> String {
         ),
         format!("next={}", doc.next_layer_id().0),
         format!("cursor={}", doc.cursor()),
-        format!("ops={}", doc.ops().len()),
     ];
     for layer in doc.layers() {
         let mut pixels = Vec::with_capacity((W * H * 4) as usize);
@@ -240,7 +244,8 @@ fn out_of_range_index_is_refused_by_name_and_source_is_untouched() {
                 assert_eq!(value, bad as u64);
                 assert_eq!(limit, len as u64);
             }
-            other => panic!("state_at({bad}) must refuse by name, got {other:?}"),
+            Ok(_) => panic!("state_at({bad}) must refuse by name, got Ok"),
+            Err(other) => panic!("state_at({bad}) must refuse by name, got {other:?}"),
         }
     }
     assert_eq!(fingerprint(&doc), before, "refusals mutated the source");
