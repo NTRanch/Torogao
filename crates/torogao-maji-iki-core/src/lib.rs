@@ -13,6 +13,7 @@
 pub mod audio;
 pub mod battle;
 pub mod campaign;
+pub mod campaign_host;
 pub mod characters;
 pub mod config0551;
 pub mod data;

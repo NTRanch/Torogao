@@ -48,13 +48,16 @@
 //!   reproduce its claimed state is refused before the swap.
 //!
 //! Kept bespoke, by name (not session/save/replay code the
-//! runtime replaces): the Campaign layer and its 0551 save
-//! stack (`save`, `save0551`) are the studied format's
-//! compatibility artefacts — the `.detreplay.gz` record/play
-//! format and the on-disk save format are data formats, not
-//! session discipline — and `replay::canonical_script` /
+//! runtime replaces): the 0551 save stack (`save`,
+//! `save0551`) is the studied format's compatibility
+//! artefact — the `.detreplay.gz` record/play format and
+//! the on-disk save format are data formats, not session
+//! discipline — and `replay::canonical_script` /
 //! `run_replay` remain the core's canonical script definition
-//! that this adapter's contract corpus is built from.
+//! that this adapter's contract corpus is built from. The
+//! Campaign layer's session driving is adopted separately,
+//! through [`crate::campaign_host`]; its on-disk save stack
+//! stays in the same compatibility class as the 0551 stack.
 
 use torogao_runtime::{
     Command, GameCore, Hash, MeterView, PresentationState, Refusal, RefusalClass, SaveBlob,

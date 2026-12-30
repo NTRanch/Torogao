@@ -106,6 +106,17 @@
 //! completions back. Campaign state transitions are logged
 //! to stdout as `[campaign] ...` lines.
 //!
+//! Session adoption (GT23 follow-on, 2026-12-29): the
+//! campaign is driven through torogao-runtime's `Session`
+//! over the core's `CampaignCore` adapter — this surface
+//! sends the campaign's verbs as commands and applies the
+//! events the steps report, in place of the bespoke
+//! apply-loop the campaign cure wired. Persistence still
+//! goes through the core save system (the title's on-disk
+//! save format is a data-format compatibility artefact);
+//! the session owns the driving discipline — op log, hash
+//! chain, save envelope — around it.
+//!
 //! Env: MAJI_IKI_CSV_DIR + MAJI_IKI_S1_DIR (required, the S5
 //! CSVs and S1 frozen docs of record); MAJI_IKI_TEX_DIR (the
 //! decoded texture set; default the estate holding
@@ -138,6 +149,11 @@ use ab_glyph::{Font, FontRef, Glyph, PxScale, point};
 use torogao_maji_iki_core::audio::{AudioCue, Channel};
 use torogao_maji_iki_core::battle::Battle;
 use torogao_maji_iki_core::campaign::{Activity, Campaign, CampaignEvent};
+use torogao_maji_iki_core::campaign_host::{
+    CampaignCore, act_command, begin_new_game_command, notify_battle_finished_command,
+    notify_script_finished_command, notify_sex_room_exited_command, parse_event_line,
+};
+use torogao_runtime::{Command, Session};
 use torogao_maji_iki_core::characters::{CharacterProfile, bind_characters};
 use torogao_maji_iki_core::data::{Lang, Tables, load_tables};
 use torogao_maji_iki_core::mesh_catalog::MeshCatalog;
@@ -1361,10 +1377,12 @@ struct Player {
     engine: PresentationEngine,
     profiles: Vec<CharacterProfile>,
     poses: Vec<PosePack>,
-    /// The campaign driver (campaign cure): owns the loop
-    /// machine, the scene queues, and persistence. The
-    /// surface applies its events and reports completions.
-    campaign: Campaign,
+    /// The campaign session (GT23 follow-on): the runtime
+    /// session over the campaign core. The surface sends the
+    /// campaign's verbs as commands and applies the events
+    /// the steps report; the wrapped campaign is read through
+    /// the session's core, never mutated directly.
+    session: Session<CampaignCore>,
     /// The adopted tables, kept whole: the campaign's scene
     /// scripts are extracted from them on demand.
     tables: Tables,
@@ -1460,36 +1478,51 @@ impl Player {
         if !fresh && self.save_found {
             match Campaign::load(&self.save_dir, &self.tables) {
                 Ok(campaign) => {
-                    self.campaign = campaign;
-                    println!("[campaign] continue · {}", self.campaign.status_line());
-                    self.status = format!("continued · {}", self.campaign.status_line());
+                    let status = campaign.status_line();
+                    println!("[campaign] continue · {status}");
+                    self.status = format!("continued · {status}");
+                    // Host the loaded campaign: the session
+                    // opens on the wrapper core, so its genesis
+                    // binds to the continued state.
+                    self.session = Session::new(CampaignCore::from_campaign(
+                        campaign,
+                        self.tables.clone(),
+                    ));
+                    self.campaign_started = true;
+                    // The load re-queued any armed dream scene
+                    // (Campaign::from_game_state); an empty
+                    // tick drains it into the surface.
+                    self.campaign_step(Command::Advance);
+                    return;
                 }
                 Err(e) => {
                     println!("[campaign] save load failed ({e}); starting a new game");
-                    self.campaign.begin_new_game(&self.tables);
                 }
             }
         } else {
-            self.campaign.begin_new_game(&self.tables);
             println!("[campaign] new game");
         }
         self.campaign_started = true;
-        self.campaign_drive();
+        self.campaign_step(begin_new_game_command());
     }
 
-    /// Drain the campaign's event queue, applying events
-    /// until one needs a completion report (a scene, the
-    /// sex room, a battle) or the queue empties. The state
-    /// is persisted whenever the drain settles.
-    fn campaign_drive(&mut self) {
-        while !self.campaign.awaiting_completion() {
-            let Some(ev) = self.campaign.take_event() else {
-                break;
-            };
-            self.apply_campaign_event(ev);
+    /// Drive the campaign by one command through the
+    /// session: the step applies the command and drains the
+    /// campaign's events into its report; this surface
+    /// applies each reported event to the presentation
+    /// engine. The state is persisted through the title's
+    /// own save stack whenever a step settles with the
+    /// campaign started.
+    fn campaign_step(&mut self, command: Command) {
+        let report = self.session.step(&[command]);
+        for line in &report.events {
+            match parse_event_line(line) {
+                Some(ev) => self.apply_campaign_event(ev),
+                None => println!("[campaign] unparsed event line: {line}"),
+            }
         }
         if self.campaign_started {
-            if let Err(e) = self.campaign.save(&self.save_dir) {
+            if let Err(e) = self.session.core().campaign().save(&self.save_dir) {
                 println!("[campaign] save failed: {e}");
             }
         }
@@ -1519,7 +1552,7 @@ impl Player {
             CampaignEvent::EnterField { kind } => {
                 println!("[campaign] field battle: {kind:?}");
                 self.status = format!("battle: {kind:?}");
-                self.battle = Some(self.campaign.make_battle(kind));
+                self.battle = Some(self.session.core().campaign().make_battle(kind));
                 self.goto_phase(Phase::FieldDungeon);
             }
             CampaignEvent::GoHome => {
@@ -1528,7 +1561,7 @@ impl Player {
             CampaignEvent::DayEnded { day } => {
                 println!(
                     "[campaign] day {day} begins · {}",
-                    self.campaign.status_line()
+                    self.session.core().campaign().status_line()
                 );
                 self.status = format!("— day {day} —");
             }
@@ -1668,8 +1701,7 @@ impl Player {
                     "battle lost".to_string()
                 };
                 self.battle = None;
-                self.campaign.notify_battle_finished(victory, hp);
-                self.campaign_drive();
+                self.campaign_step(notify_battle_finished_command(victory, hp));
             }
         }
     }
@@ -1691,8 +1723,7 @@ impl Player {
             Phase::Home => {
                 if self.campaign_started {
                     let activity = MENU[self.home_sel].1;
-                    self.campaign.act(activity);
-                    self.campaign_drive();
+                    self.campaign_step(act_command(activity));
                 }
             }
             Phase::FieldDungeon => {
@@ -1707,23 +1738,21 @@ impl Player {
                 if !self.line_present {
                     // The script ran out: hand control back
                     // to the campaign driver.
-                    self.campaign.notify_script_finished();
-                    self.campaign_drive();
+                    self.campaign_step(notify_script_finished_command());
                 } else {
                     self.act(Step::AdvanceLine);
                 }
             }
             Phase::SexRoom => {
-                self.campaign.notify_sex_room_exited();
                 self.act(Step::EnterPhase(Phase::Home));
-                self.campaign_drive();
+                self.campaign_step(notify_sex_room_exited_command());
             }
         }
     }
 
     fn back(&mut self) {
         let now = self.engine.current_phase();
-        if self.campaign.awaiting_completion() {
+        if self.session.core().campaign().awaiting_completion() {
             // The campaign owns the surface until the
             // current scene/battle/session completes.
             self.status = "finish the current scene first".to_string();
@@ -2237,7 +2266,7 @@ fn render(
         ink,
     );
     if player.campaign_started {
-        text.draw_line(fb, &player.campaign.status_line(), 24.0, 60.0, 15.0, muted);
+        text.draw_line(fb, &player.session.core().campaign().status_line(), 24.0, 60.0, 15.0, muted);
     }
     let done = player.engine.completed_phases().len();
     let progress = format!("phases complete: {done}/6");
@@ -3273,7 +3302,7 @@ fn run() -> Result<(), String> {
         engine: PresentationEngine::new(adv_lines, class_lines),
         profiles,
         poses,
-        campaign: Campaign::new(&tables),
+        session: Session::new(CampaignCore::new(tables.clone())),
         tables,
         lang,
         save_dir,
