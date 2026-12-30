@@ -206,6 +206,7 @@ impl Sim {
 
         let mut breasts = Vec::new();
         let mut garments = Vec::new();
+        let mut geoms = Vec::new();
         for (bi, bspec) in spec.body.breasts.iter().enumerate() {
             let geom = build_breast(bspec, &spec.body.chest, areola_frac);
             let mut rng = seed ^ (0xB057_u64.wrapping_mul(bi as u64 + 1));
@@ -262,40 +263,6 @@ impl Sim {
                 .collect();
             let surf_area =
                 std::f64::consts::PI * geom.radius * geom.radius / geom.surface.len() as f64;
-            let garment = spec.garment.as_ref().map(|g| {
-                let gg = build_garment(&geom, bspec, &spec.body.chest, g);
-                let n_g = gg.pos.len();
-                GarmentSim {
-                    pos: gg.pos,
-                    vel: vec![[0.0; 3]; n_g],
-                    force: vec![[0.0; 3]; n_g],
-                    mass: g.mass_kg.v() / n_g as f64,
-                    springs: gg
-                        .springs
-                        .iter()
-                        .map(|&(a, b, rest)| (a, b, rest, g.fabric_thickness_m.v() * rest))
-                        .collect(),
-                    supports: gg.supports.clone(),
-                    pair_surface: geom.surface.clone(),
-                    pair_normal: geom
-                        .surface
-                        .iter()
-                        .map(|&si| {
-                            let p = geom.nodes[si].pos;
-                            let mut n = [
-                                p[0] - geom.centre[0],
-                                p[1] - geom.centre[1],
-                                p[2] - geom.centre[2],
-                            ];
-                            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-9);
-                            n = [n[0] / len, n[1] / len, n[2] / len];
-                            n
-                        })
-                        .collect(),
-                    pressure_sumsq: 0.0,
-                    pressure_count: 0,
-                }
-            });
             breasts.push(BreastSim {
                 nodes,
                 springs,
@@ -313,7 +280,8 @@ impl Sim {
                 load_sum: 0.0,
                 load_count: 0,
             });
-            garments.push(garment);
+            garments.push(None);
+            geoms.push(geom);
         }
 
         let features = spec.features.as_ref().map(|f| {
@@ -341,33 +309,78 @@ impl Sim {
             .map(|b| b.nodes.iter().map(|n| n.pos).collect())
             .collect();
         sim.zero_g_reference(&design);
-        sim.refit_garments(&design);
+        // Gravity-settle the body alone, then dress the garment on
+        // the SETTLED body and settle jointly. The old order built
+        // the garment on the design body and carried it through the
+        // settle by the reference shift; measured on the garment
+        // fixture (2026-12-29, Leg 2 diagnosis), body and shell
+        // settled ~36 mm apart in paired-node distance — the shell
+        // kept the design pose on its torso anchors while the body
+        // took its gravity pose, the paired contact never engaged,
+        // and the shell could not act (P4 ratio 0.99). The source
+        // FEM fits its shell to the loaded body the same way: the
+        // scan pose is the gravity pose. Dressing on the settled
+        // body supersedes the refit-by-shift cure of 2026-12-29
+        // morning (which fixed the zero-g half of the same defect).
         sim.settle();
-        Ok(sim)
-    }
-
-    /// Dress the garment on the reference-shifted body: each garment
-    /// node is carried by its paired surface node's reference shift
-    /// (settled-reference position minus design position), keeping
-    /// the build offset (fit gap along the build normal). Without
-    /// this the garment stays at the design surface while the body
-    /// settles ~10-20 mm away from it, the 2 mm fit gap never
-    /// closes, and contact — the garment's whole mechanism — never
-    /// fires (measured: pressure_rms_pa was None on the garment
-    /// fixture, 2026-12-29). The final settle then brings body and
-    /// garment into contact together.
-    fn refit_garments(&mut self, design: &[Vec<[f64; 3]>]) {
-        for (bi, garment) in self.garments.iter_mut().enumerate() {
-            let Some(g) = garment else { continue };
-            let b = &self.breasts[bi];
-            for gi in 0..g.pos.len() {
-                let si = g.pair_surface[gi];
-                for a in 0..3 {
-                    g.pos[gi][a] += b.nodes[si].pos[a] - design[bi][si][a];
-                }
-                g.vel[gi] = [0.0; 3];
+        if sim.spec.garment.is_some() {
+            for bi in 0..geoms.len() {
+                let settled: Vec<[f64; 3]> = sim.breasts[bi].nodes.iter().map(|n| n.pos).collect();
+                let gsim = {
+                    let gspec = sim.spec.garment.as_ref().unwrap();
+                    let bspec = &sim.spec.body.breasts[bi];
+                    let gg = build_garment(
+                        &geoms[bi],
+                        bspec,
+                        &sim.spec.body.chest,
+                        gspec,
+                        Some(&settled),
+                    );
+                    let n_g = gg.pos.len();
+                    GarmentSim {
+                        springs: gg
+                            .springs
+                            .iter()
+                            .map(|&(a, b, rest)| (a, b, rest, gspec.fabric_thickness_m.v() * rest))
+                            .collect(),
+                        supports: gg.supports.clone(),
+                        pair_surface: geoms[bi].surface.clone(),
+                        pair_normal: geoms[bi]
+                            .surface
+                            .iter()
+                            .map(|&si| {
+                                let p = settled[si];
+                                let mut n = [
+                                    p[0] - geoms[bi].centre[0],
+                                    p[1] - geoms[bi].centre[1],
+                                    p[2] - geoms[bi].centre[2],
+                                ];
+                                let len =
+                                    (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-9);
+                                n = [n[0] / len, n[1] / len, n[2] / len];
+                                n
+                            })
+                            .collect(),
+                        mass: gspec.mass_kg.v() / n_g as f64,
+                        pos: gg.pos,
+                        vel: vec![[0.0; 3]; n_g],
+                        force: vec![[0.0; 3]; n_g],
+                        pressure_sumsq: 0.0,
+                        pressure_count: 0,
+                    }
+                };
+                sim.garments[bi] = Some(gsim);
             }
+            // No joint settle: the run starts from the dressed
+            // state. A free settle after dressing was measured to
+            // drag the shell ~55 mm off the body (Leg 2 diagnosis):
+            // through the settle transient the shell cannot track
+            // the body on 2 mm nodal contact, and its own stays
+            // then pull it through the nodal surface. The source
+            // FEM likewise starts its run from the fitted state —
+            // body loaded, shell on, no free transient in between.
         }
+        Ok(sim)
     }
 
     /// Damped settle for `steps` spec ticks. Initialization, not
@@ -1350,11 +1363,34 @@ impl Sim {
                         g.force[ni][a] += axis[a] * axial;
                     }
                 }
-                // Contact with the paired surface nodes.
+                // Contact with the body surface. The partner is the
+                // NEAREST surface node, not a fixed pairing: the
+                // source's contact is surface-to-surface, and a worn
+                // shell registers wherever it lies on the body. A
+                // fixed pairing lost registration entirely once the
+                // shell slid tangentially in the settle — measured
+                // (Leg 2 diagnosis, 2026-12-29): the shell lying on
+                // the body at ~2 mm surface distance showed ~40 mm
+                // paired-node distance and zero engaged pairs. The
+                // search is O(gn x sn) per substep, fine at the
+                // reduced model's sizes; ties break by surface
+                // order, so it is deterministic.
                 let mut psq = 0.0;
                 let mut pcnt = 0_u64;
                 for gi in 0..g.pos.len() {
-                    let si = g.pair_surface[gi];
+                    let gp = g.pos[gi];
+                    let mut si = g.pair_surface[gi];
+                    let mut best_d2 = f64::INFINITY;
+                    for &cand in &b.surface {
+                        let cp = b.nodes[cand].pos;
+                        let d2 = (gp[0] - cp[0]).powi(2)
+                            + (gp[1] - cp[1]).powi(2)
+                            + (gp[2] - cp[2]).powi(2);
+                        if d2 < best_d2 {
+                            best_d2 = d2;
+                            si = cand;
+                        }
+                    }
                     let sp = b.nodes[si].pos;
                     let sv = b.nodes[si].vel;
                     let d = [

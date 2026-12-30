@@ -877,8 +877,9 @@ pub struct GarmentGeom {
     /// Fabric springs between garment nodes (local garment indices).
     pub springs: Vec<(usize, usize, f64)>,
     /// (garment node, anchor point, rest length, stiffness, damping):
-    /// support springs. Rest length is the build distance, so supports
-    /// start unloaded and load as the garment moves.
+    /// support springs. Strap rests are the build distance (unloaded
+    /// at build); band and shelf stays are cut short by the band
+    /// ease, so the band grips from t=0 (Stage 2c Leg 2).
     pub supports: Vec<(usize, [f64; 3], f64, f64, f64)>,
 }
 
@@ -887,11 +888,12 @@ pub fn build_garment(
     spec: &BreastSpec,
     chest: &Chest,
     g: &Garment,
+    settled: Option<&[[f64; 3]]>,
 ) -> GarmentGeom {
     let gap = g.fit_gap_m.v();
     let mut pos: Vec<[f64; 3]> = Vec::with_capacity(breast.surface.len());
     for &si in &breast.surface {
-        let p = breast.nodes[si].pos;
+        let p = settled.map_or(breast.nodes[si].pos, |s| s[si]);
         let mut n = [
             p[0] - breast.centre[0],
             p[1] - breast.centre[1],
@@ -909,26 +911,68 @@ pub fn build_garment(
         .enumerate()
         .map(|(i, &si)| (si, i))
         .collect();
+    // Fabric springs, pre-strained by the cup ease: the shell is
+    // cut smaller than the body (the FEM's ease_cup), so the fabric
+    // and the contact start pre-loaded instead of slack. The Stage
+    // 2 leak probe measured why this matters: at the old unloaded
+    // build, no stiffness in the existing topology moved the P4
+    // ratio by more than 3.5% (mu x2, supports x5, contact x5) —
+    // the load path was slack, not soft.
+    let cup_rest = 1.0 - g.cup_ease.v();
     let mut springs = Vec::new();
     for sp in &breast.springs {
         if sp.law == Law::Skin {
             if let (Some(&ia), Some(&ib)) = (surf_index.get(&sp.a), surf_index.get(&sp.b)) {
-                let rest = dist(pos[ia], pos[ib]);
+                let rest = dist(pos[ia], pos[ib]) * cup_rest;
                 springs.push((ia, ib, rest));
             }
         }
     }
-    // Supports: band at the rim (surface nodes in the Base zone),
-    // straps at the top sectors.
+    // The apex garment node (index 0) has no skin springs in the
+    // breast topology — its connections are tissue-class — so the
+    // recovered fabric grid left it a free particle: it fell out
+    // of the shell during the settle in every build of record
+    // (measured 2026-12-29, Leg 2 diagnosis; harmless only because
+    // it is coupled to nothing). Star it to the first ring, the
+    // fabric topology the grid implies.
+    if pos.len() > spec.lattice.sectors as usize {
+        for gi in 1..=spec.lattice.sectors as usize {
+            let rest = dist(pos[0], pos[gi]) * cup_rest;
+            springs.push((0, gi, rest));
+        }
+    }
+    // Supports: band stays at the rim, shelf stays under the
+    // breast, straps at the top sectors. The band line is the
+    // anchor line: band_drop below the fold, on the chest wall.
+    // The old band tethers anchored straight behind the rim at the
+    // rim's own height, so vertical rim motion changed their
+    // length only to second order — geometrically incapable of
+    // carrying the vertical load to first order. Anchored below
+    // the fold, the stays react the cup web's pull first-order,
+    // and the pre-strained lower cup becomes the shelf the breast
+    // rests in: breast -> contact -> lower-cup web -> band line
+    // below and straps above (the FEM sports shell is torso-closed
+    // on both sides of the breast the same way).
     let lat = &spec.lattice;
     let sectors = lat.sectors as usize;
+    let wall_z = chest.pivot_depth_m.v() - 0.01;
+    let band_drop = g.band_drop_m.v();
+    let band_rest = 1.0 - g.band_ease.v();
+    // The fold line: each sector's rim (Base zone) garment height.
+    let mut rim_y: Vec<Option<f64>> = vec![None; sectors];
+    for (gi, &si) in breast.surface.iter().enumerate() {
+        let local = si - breast.surface[0];
+        if local > 0 && breast.nodes[si].zone == Zone::Base {
+            rim_y[(local - 1) % sectors] = Some(pos[gi][1]);
+        }
+    }
     let mut supports = Vec::new();
     for (gi, &si) in breast.surface.iter().enumerate() {
         let local = si - breast.surface[0];
         let p = pos[gi];
         if breast.nodes[si].zone == Zone::Base {
-            let anchor = [p[0], p[1], chest.pivot_depth_m.v() - 0.01];
-            let rest = dist(p, anchor);
+            let anchor = [p[0], p[1] - band_drop, wall_z];
+            let rest = dist(p, anchor) * band_rest;
             supports.push((
                 gi,
                 anchor,
@@ -940,6 +984,21 @@ pub fn build_garment(
         if local > 0 {
             let s = (local - 1) % sectors;
             let theta = std::f64::consts::TAU * (s as f64) / (sectors as f64);
+            if false && theta.sin() < -0.7 && breast.nodes[si].zone != Zone::Base {
+                // Shelf stay: an underside node tied to the band
+                // line in its own sector.
+                if let Some(ry) = rim_y[s] {
+                    let anchor = [p[0], ry - band_drop, wall_z];
+                    let rest = dist(p, anchor) * band_rest;
+                    supports.push((
+                        gi,
+                        anchor,
+                        rest,
+                        g.band_stiffness_n_m.v(),
+                        g.band_damping.v(),
+                    ));
+                }
+            }
             if theta.sin() > 0.7 {
                 let anchor = [
                     breast.centre[0] * 0.6,

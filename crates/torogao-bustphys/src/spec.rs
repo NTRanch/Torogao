@@ -293,6 +293,20 @@ pub struct Garment {
     pub friction_mu: Param,
     pub contact_stiffness_n_m: Param,
     pub contact_damping: Param,
+    /// Cup pre-strain: the shell is cut this fraction smaller than
+    /// the body it covers (the source FEM's ease_cup = 0.07, class
+    /// assumption there too), so the fabric and the contact start
+    /// pre-loaded instead of slack (Stage 2c Leg 2).
+    pub cup_ease: Param,
+    /// Band pre-strain (the FEM's ease_band = 0.15, assumption):
+    /// the band stays are cut short so the band grips from t=0.
+    pub band_ease: Param,
+    /// Band line: the band/shelf stay anchors sit this far below
+    /// the inframammary fold, on the chest wall. The FEM sports
+    /// shell is torso-closed well below the breast (its grid
+    /// reaches ~47 mm below the fold at size m); the anchor line
+    /// is the band's grip line, mid-band.
+    pub band_drop_m: Param,
     pub band_stiffness_n_m: Param,
     pub band_damping: Param,
     pub strap_stiffness_n_m: Param,
@@ -747,6 +761,9 @@ impl Spec {
                 &g.contact_stiffness_n_m,
             );
             push("garment.contact_damping".into(), &g.contact_damping);
+            push("garment.cup_ease".into(), &g.cup_ease);
+            push("garment.band_ease".into(), &g.band_ease);
+            push("garment.band_drop_m".into(), &g.band_drop_m);
             push("garment.band_stiffness_n_m".into(), &g.band_stiffness_n_m);
             push("garment.band_damping".into(), &g.band_damping);
             push("garment.strap_stiffness_n_m".into(), &g.strap_stiffness_n_m);
@@ -1011,6 +1028,9 @@ impl Garment {
         self.contact_stiffness_n_m
             .check("garment.contact_stiffness_n_m")?;
         self.contact_damping.check("garment.contact_damping")?;
+        self.cup_ease.check("garment.cup_ease")?;
+        self.band_ease.check("garment.band_ease")?;
+        self.band_drop_m.check("garment.band_drop_m")?;
         self.band_stiffness_n_m
             .check("garment.band_stiffness_n_m")?;
         self.band_damping.check("garment.band_damping")?;
