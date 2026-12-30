@@ -127,11 +127,17 @@ pub struct SimState {
 /// Physics substeps per spec tick: the stiffest reduced springs
 /// (ligament / skin stage 2 on short axis edges, under a strain-
 /// stiffening law) need h <= ~0.2 ms for explicit-integration
-/// stability — the same reason the source FEM steps at 40 us. The
-/// count is a pure function of the spec'd dt, so determinism is
+/// stability — the same reason the source FEM steps at 40 us. A
+/// stiffness multiplier raises every modal frequency by its square
+/// root (the orgasm firm spike reaches 1.9x), so the step shrinks
+/// by the same factor: on the pad geometry the spike at the base
+/// step blew the settle-free run up in ~130 ticks (single-cause
+/// bisect, f3bisect, 2026-12-29). The count is a pure function of
+/// the spec'd dt and the tick's coupling, so determinism is
 /// unaffected.
-fn substeps(dt: f64) -> u64 {
-    ((dt / 0.0002).ceil() as u64).clamp(1, 64)
+fn substeps(dt: f64, firm: f64) -> u64 {
+    let h_max = 0.0002 / firm.max(1.0).sqrt();
+    ((dt / h_max).ceil() as u64).clamp(1, 64)
 }
 
 /// Per-spring axial force cap, N: a numerical safety valve against
@@ -373,7 +379,7 @@ impl Sim {
     fn damped_settle(&mut self, steps: u64) {
         let still = drive::TorsoKin::still();
         let dt = self.spec.run.dt_s;
-        let n_sub = substeps(dt);
+        let n_sub = substeps(dt, 1.0);
         let h = dt / n_sub as f64;
         let damp_factor = (-h / 0.05).exp();
         for i in 0..steps {
@@ -807,7 +813,8 @@ impl Sim {
             self.events = events;
         }
         let couplings: Vec<Coupling> = (0..self.breasts.len()).map(|i| self.coupling(i)).collect();
-        let n_sub = substeps(dt);
+        let max_firm = couplings.iter().map(|c| c.firm_mult).fold(1.0, f64::max);
+        let n_sub = substeps(dt, max_firm);
         let h = dt / n_sub as f64;
         for sub in 0..n_sub {
             let t_sub = t + sub as f64 * h;

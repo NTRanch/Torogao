@@ -139,6 +139,46 @@ pub fn inv_ref_of(t: &[usize; 4], pos: &[[f64; 3]]) -> [f64; 9] {
     ]
 }
 
+/// Minimum tet altitude (3V / largest face area) kept at build, m.
+/// The Kuhn decomposition of a lattice cell can return slivers -
+/// four corners within a hair of a common plane - whose inverse
+/// reference matrix amplifies sub-micron relative displacements
+/// into tens of newtons at the sim's step, and the settle explodes
+/// (measured: the pad profile's near-axis wall cells yield 0.02 -
+/// 0.04 mm slivers; the hemisphere family's minimum altitude was
+/// 1.59 mm, so this floor is inert there). A sub-0.1 mm tet is a
+/// decomposition artefact, not material: its volume is ~1e-9 m^3
+/// against the breast's 5e-4, and its cell siblings carry the cell.
+const TET_MIN_ALTITUDE_M: f64 = 1e-4;
+
+/// Minimum altitude of a tet at node positions (3V / max face area).
+fn min_altitude(t: &[usize; 4], pos: &[[f64; 3]]) -> f64 {
+    let p = [pos[t[0]], pos[t[1]], pos[t[2]], pos[t[3]]];
+    let area = |a: [f64; 3], b: [f64; 3], c: [f64; 3]| -> f64 {
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        0.5 * ((u[1] * v[2] - u[2] * v[1]).powi(2)
+            + (u[2] * v[0] - u[0] * v[2]).powi(2)
+            + (u[0] * v[1] - u[1] * v[0]).powi(2))
+        .sqrt()
+    };
+    let amax = area(p[0], p[1], p[2])
+        .max(area(p[0], p[1], p[3]))
+        .max(area(p[0], p[2], p[3]))
+        .max(area(p[1], p[2], p[3]));
+    if amax <= 0.0 {
+        return 0.0;
+    }
+    let u = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
+    let v = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+    let w = [p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]];
+    let vol = (u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0])
+        + u[2] * (v[0] * w[1] - v[1] * w[0]))
+        .abs()
+        / 6.0;
+    3.0 * vol / amax
+}
+
 /// Build one breast's lattice in torso-frame coordinates.
 pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> BreastGeom {
     let lat = &spec.lattice;
@@ -154,10 +194,65 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
     let proj = spec.shape.projection.v();
     let width = spec.shape.width.v();
     let droop = spec.shape.droop.v();
-    // Hemisphere-class dome: V = (2/3) pi R^2 H, H = proj * R.
-    let r_base = (3.0 * volume / (2.0 * std::f64::consts::PI * proj)).powf(1.0 / 3.0);
+    // Squat-pad shape family, re-derived from the source FEM's
+    // documented body construction (model.py, size m: scale f =
+    // 0.922 applied to base radii RA = 0.082 lateral, RB_U = 0.105
+    // up, RB_L = 0.090 down, protrusion H = 0.0357 m at the 515 mL
+    // size). The first family was a hemisphere-class dome (profile
+    // sqrt(1-rho^2), H = 58 mm at r = 65 mm); its whole-breast
+    // vertical mode sat at 3.50 Hz against the FEM's 6.54 Hz at the
+    // same volume, and oracle dissection localised the FEM's modal
+    // stiffness inside the breast body (STAGE2-RECORD.md s6.2,
+    // s6.5.1) - the dome's proportions were the named cause. The
+    // pad family: footprint semi-axes rx = width * R (lateral) and
+    // ry split up/down around the mean radius R by the FEM's
+    // RB_U : RB_L (kappa_u / kappa_d below), height h = proj * R,
+    // and the FEM's own profile law in place of the ellipsoid cap:
+    // z = h * (1 - rho^2)^p with p = 0.72 + PEAR * clip(dy, 0, 1)
+    // - FULL * clip(-dy, 0, 1), dy = rho * sin(theta) the point's
+    // signed vertical fraction (PEAR = 2.0 thins the top, FULL =
+    // 0.3 fills the bottom - the source's teardrop shaping). R
+    // solves the family's own volume integral V = proj * width *
+    // J * R^3, J = int kappa(theta) * int (1-rho^2)^p rho drho dtheta
+    // by fixed midpoint quadrature (deterministic; the profile is
+    // scale-free, so J is a family constant). At the fixtures'
+    // FEM-derived projection (0.397) and width (0.841) the solve
+    // gives R = 95.7 mm and h = 38.0 mm: +6.4% over the FEM's
+    // documented extents, because the FEM's 515 mL is a population
+    // size label whose mound profile integrates to ~430 mL - the
+    // rest is the 12 mm fat sheet and chest curvature the reduced
+    // form does not carry. The spec volume stays exact; the
+    // proportions (the modal geometry) are the FEM's.
+    let rb_mean = 0.5 * (0.105 + 0.090) * 0.922;
+    let kappa_u = 0.105 * 0.922 / rb_mean;
+    let kappa_d = 0.090 * 0.922 / rb_mean;
+    let pad_j = {
+        let (nth, nr) = (128usize, 64usize);
+        let mut sum = 0.0;
+        for i in 0..nth {
+            let th = (i as f64 + 0.5) * std::f64::consts::TAU / nth as f64;
+            let s = th.sin();
+            let kap = if s >= 0.0 { kappa_u } else { kappa_d };
+            let mut g = 0.0;
+            for j in 0..nr {
+                let rho = (j as f64 + 0.5) / nr as f64;
+                let dy = rho * s;
+                let p = 0.72 + 2.0 * dy.clamp(0.0, 1.0) - 0.3 * (-dy).clamp(0.0, 1.0);
+                g += (1.0 - rho * rho).powf(p) * rho / nr as f64;
+            }
+            sum += kap * g;
+        }
+        sum * std::f64::consts::TAU / nth as f64
+    };
+    let r_base = (volume / (proj * width * pad_j)).powf(1.0 / 3.0);
     let rx = r_base * width;
-    let ry = r_base;
+    let ry_at = |theta: f64| -> f64 {
+        if theta.sin() >= 0.0 {
+            r_base * kappa_u
+        } else {
+            r_base * kappa_d
+        }
+    };
     let h = proj * r_base;
 
     let side_sign = match spec.side {
@@ -177,8 +272,12 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
     // Local dome point for (shell scale, rho, theta), before mirroring.
     let dome = |sigma: f64, rho: f64, theta: f64| -> [f64; 3] {
         let x = sigma * rx * rho * theta.cos();
-        let mut y = sigma * ry * rho * theta.sin();
-        let z = sigma * h * (1.0 - rho * rho).max(0.0).sqrt();
+        let mut y = sigma * ry_at(theta) * rho * theta.sin();
+        // FEM profile law (see the family note above): the exponent
+        // follows the point's signed vertical fraction.
+        let dy = rho * theta.sin();
+        let p = 0.72 + 2.0 * dy.clamp(0.0, 1.0) - 0.3 * (-dy).clamp(0.0, 1.0);
+        let z = sigma * h * (1.0 - rho * rho).max(0.0).powf(p);
         y -= droop * h * (z / h).powi(2) * sigma;
         [x, y, z]
     };
@@ -212,7 +311,11 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
             for s in 0..n_here {
                 let theta = std::f64::consts::TAU * (s as f64) / (sectors as f64);
                 let local = if shell == 0 {
-                    [rx * rho * theta.cos(), ry * rho * theta.sin(), 0.0]
+                    [
+                        rx * rho * theta.cos(),
+                        ry_at(theta) * rho * theta.sin(),
+                        0.0,
+                    ]
                 } else {
                     dome(sigma, rho, theta)
                 };
@@ -280,7 +383,9 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
     // The dome's wall anchors keep their share of the base disc.
     {
         let n_wall = nodes.iter().filter(|n| n.anchor.is_some()).count().max(1);
-        let disc_share = std::f64::consts::PI * rx * ry / n_wall as f64;
+        // Footprint area: pi * rx * R (the up/down radii average to
+        // R by construction of the family).
+        let disc_share = std::f64::consts::PI * rx * r_base / n_wall as f64;
         for n in nodes.iter_mut() {
             if n.anchor.is_some() {
                 n.trib_area = disc_share;
@@ -302,7 +407,7 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
     let mut top0 = Vec::with_capacity(sectors);
     for s in 0..sectors {
         let theta = std::f64::consts::TAU * (s as f64) / (sectors as f64);
-        let pos = to_frame([rx * theta.cos(), ry * theta.sin(), t_fat]);
+        let pos = to_frame([rx * theta.cos(), ry_at(theta) * theta.sin(), t_fat]);
         nodes.push(NodeInit {
             pos,
             mass: 0.0, // tet share, accumulated in the tet section
@@ -335,12 +440,18 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
         } else {
             0.5 * (radii[j] + radii[j + 1])
         };
-        let trib = std::f64::consts::PI * rx * ry * (hi * hi - lo * lo) / sectors as f64;
         let mut brow = Vec::with_capacity(sectors);
         let mut trow = Vec::with_capacity(sectors);
         for s in 0..sectors {
             let theta = std::f64::consts::TAU * (s as f64) / (sectors as f64);
-            let bp = to_frame([rx * rho * theta.cos(), ry * rho * theta.sin(), 0.0]);
+            // Per-sector tributary: the sector's own vertical radius.
+            let trib =
+                std::f64::consts::PI * rx * ry_at(theta) * (hi * hi - lo * lo) / sectors as f64;
+            let bp = to_frame([
+                rx * rho * theta.cos(),
+                ry_at(theta) * rho * theta.sin(),
+                0.0,
+            ]);
             nodes.push(NodeInit {
                 pos: bp,
                 mass: 0.0,
@@ -530,7 +641,7 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
     // is set directly (membrane thickness x sector arc at the rim):
     // the V_node / L fix-up below would over-area a 12 mm chord by
     // the 1/L it implies, so the fix-up leaves preset areas alone.
-    let fold_arc = std::f64::consts::TAU * (rx + ry) * 0.5 / sectors as f64;
+    let fold_arc = std::f64::consts::TAU * (rx + r_base) * 0.5 / sectors as f64;
     for (s, &a) in sur_top[0].iter().enumerate() {
         let b = idx(layers - 1, rings - 1, s);
         springs.push(SpringInit {
@@ -593,8 +704,7 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
                     // viscosity damps it in the source FEM.
                     damp: eta * n.trib_area / spec.sliding.thickness_m.v(),
                     law: Law::Linear {
-                        k: spec.sliding.shear_pa.v() * n.trib_area
-                            / spec.sliding.thickness_m.v(),
+                        k: spec.sliding.shear_pa.v() * n.trib_area / spec.sliding.thickness_m.v(),
                     },
                     tip: false,
                 }
@@ -669,6 +779,9 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
                     if v < 0.0 {
                         t.swap(1, 2);
                     }
+                    if min_altitude(&t, &build_pos) < TET_MIN_ALTITUDE_M {
+                        continue; // Kuhn sliver (see TET_MIN_ALTITUDE_M)
+                    }
                     tet_volume0.push(tet_vol(&t, &nodes));
                     tet_inv_ref.push(inv_ref_of(&t, &build_pos));
                     let rho_c = t
@@ -718,6 +831,9 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
                 if v < 0.0 {
                     t.swap(1, 2);
                 }
+                if min_altitude(&t, &build_pos) < TET_MIN_ALTITUDE_M {
+                    continue; // Kuhn sliver (see TET_MIN_ALTITUDE_M)
+                }
                 let v = tet_vol(&t, &nodes);
                 tet_volume0.push(v);
                 tet_inv_ref.push(inv_ref_of(&t, &build_pos));
@@ -745,7 +861,10 @@ pub fn build_breast(spec: &BreastSpec, chest: &Chest, areola_frac: f64) -> Breas
         tet_gland,
         tet_surround,
         centre,
-        radius: r_base,
+        // Area-equivalent base radius: pi * radius^2 is the pad's
+        // footprint area (the sim's per-node contact area derives
+        // from it).
+        radius: (rx * r_base).sqrt(),
         height: h,
     }
 }
