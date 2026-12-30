@@ -17,6 +17,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::brush::StrokeSpec;
 use crate::color::Rgba;
 use crate::fill::FillCensus;
 use crate::layer::{BlendMode, LayerId};
@@ -142,6 +143,22 @@ pub enum Op {
         /// The region census recorded at authoring.
         census: FillCensus,
     },
+    /// A natural-media brush stroke (Grill Build 5,
+    /// format minor 3): the frozen stroke spec — path
+    /// pieces + brush record + pressure model + seed +
+    /// colour. Replay re-walks and re-renders the spec
+    /// through `brush::render_stroke`, so the paint
+    /// crate's replay-to-identical-hash gate covers
+    /// natural-media strokes with no new machinery.
+    BrushStroke {
+        /// The layer the stroke lands on.
+        layer: LayerId,
+        /// The frozen stroke spec (boxed: the spec is
+        /// the op log's largest payload, and boxing keeps
+        /// the `Op` enum's size in the range the crate's
+        /// clippy gates accept).
+        spec: Box<StrokeSpec>,
+    },
     /// Add a layer. `after: None` puts it on top; otherwise
     /// it is inserted directly above the named layer.
     LayerAdd {
@@ -218,6 +235,7 @@ impl Op {
     pub fn target_layer(&self) -> Option<LayerId> {
         match self {
             Op::StampRun { layer, .. } => Some(*layer),
+            Op::BrushStroke { layer, .. } => Some(*layer),
             Op::FillRect { layer, .. } => Some(*layer),
             Op::FillRegion { layer, .. } => Some(*layer),
             Op::LayerAdd { .. } => None,

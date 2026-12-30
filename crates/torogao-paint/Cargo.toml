@@ -16,3 +16,7 @@ sha2 = "0.10"
 [[bin]]
 name = "paint-roundtrip"
 path = "src/bin/paint_roundtrip.rs"
+
+[[bin]]
+name = "brush-spec"
+path = "src/bin/brush_spec.rs"

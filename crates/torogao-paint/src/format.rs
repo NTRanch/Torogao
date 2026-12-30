@@ -33,7 +33,10 @@ pub const FORMAT_MAJOR: u32 = 1;
 /// (§2.4 flood fill, OpenToonz walk Item 4) under the
 /// same additive rule; readers at a lower minor refuse
 /// such logs rather than guessing.
-pub const FORMAT_MINOR: u32 = 2;
+/// Minor 3 (2026-12-29): the `BrushStroke` op kind
+/// (Grill Build 5, natural-media stroke model) under
+/// the same additive rule.
+pub const FORMAT_MINOR: u32 = 3;
 /// Ceiling on `header.ron` bytes.
 pub const HEADER_FILE_BYTES_MAX: usize = 1024 * 1024;
 /// Ceiling on `layers.ron` bytes.

@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod brush;
 pub mod color;
 pub mod condition;
 pub mod document;
@@ -25,6 +26,7 @@ pub mod error;
 pub mod fill;
 pub mod format;
 pub mod hash;
+pub mod hatch;
 pub mod layer;
 pub mod onion;
 pub mod ops;
@@ -36,6 +38,12 @@ pub mod shared_style;
 pub mod stroke;
 pub mod tile;
 
+pub use brush::{
+    BrushParams, BrushType, MarkerTip, PathPiece, PressureModel, RotateMode, Step, StrokeSpec,
+    TipTexture, pressure_at, pressure_model_at, render_stroke, sample_curve_table,
+    spec_to_canonical_json, standard_brush, standard_brushes, stroke_bbox, validate_spec,
+    walk_steps,
+};
 pub use condition::{
     ConditionProfile, ConditionReport, PROFILE_VERSION, ProfileSplit, ProfileStep, StepReport,
     apply_profile, from_png_bytes_conditioned, profile_from_ron, profile_to_ron,
@@ -45,6 +53,7 @@ pub use editor::{EditorCommand, SequenceEditor, StackEntry};
 pub use error::{PaintError, PaintResult};
 pub use fill::{FillCensus, GapCensus};
 pub use format::{FORMAT_MAJOR, FORMAT_MINOR, FORMAT_TAG, load_document, save_document};
+pub use hatch::{HatchFillRule, HatchParams, hatch_pieces};
 pub use layer::{BlendMode, LayerId};
 pub use onion::{ONION_RANGE_MAX, OnionSettings, render_onion};
 pub use ops::{LayerPropsChange, Op, Rect, SplitPart};

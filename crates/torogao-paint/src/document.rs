@@ -501,6 +501,10 @@ impl Document {
                     }
                 }
             }
+            Op::BrushStroke { layer, spec } => {
+                self.require_layer(*layer)?;
+                crate::brush::validate_spec(spec)?;
+            }
             Op::FillRect { layer, rect, .. } => {
                 self.require_layer(*layer)?;
                 if rect.width == 0 || rect.width > CANVAS_DIM_MAX {
@@ -701,6 +705,30 @@ impl Document {
                     self.width,
                     self.height,
                 ))
+            }
+            Op::BrushStroke { layer, spec } => {
+                let target = self.layer(*layer).expect("validated above");
+                let (bx0, by0, bx1, by1) = crate::brush::stroke_bbox(spec);
+                let rect = crate::ops::Rect {
+                    x: bx0.floor() as i32,
+                    y: by0.floor() as i32,
+                    width: (bx1.ceil() - bx0.floor()).max(0.0) as u32,
+                    height: (by1.ceil() - by0.floor()).max(0.0) as u32,
+                };
+                let Some((x0, y0, x1, y1)) = intersect_rect(&rect, self.width, self.height) else {
+                    return Ok(0);
+                };
+                let mut additional = 0u64;
+                let tile = TILE_PX;
+                for ty in (y0 / tile)..=(y1 / tile) {
+                    for tx in (x0 / tile)..=(x1 / tile) {
+                        let key = (tx as i32, ty as i32);
+                        if !target.has_tile(key) {
+                            additional += crate::tile::TILE_BYTES as u64;
+                        }
+                    }
+                }
+                Ok(additional)
             }
             Op::FillRect { layer, rect, .. } => {
                 let target = self.layer(*layer).expect("validated above");
@@ -926,6 +954,14 @@ fn apply_to_state(
                 width,
                 height,
             );
+        }
+        Op::BrushStroke { layer, spec } => {
+            let target = layers
+                .iter_mut()
+                .find(|held| held.id == *layer)
+                .expect("validated op targets an existing layer");
+            crate::brush::render_stroke(target, spec, width, height, 1)
+                .expect("validated stroke spec renders");
         }
         Op::FillRect { layer, rect, color } => {
             let target = layers
