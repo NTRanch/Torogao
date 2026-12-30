@@ -18,6 +18,7 @@
 //!   export            --package <dir> --out <dir> --name <model>
 //!                     [--pixels-per-unit <n>]
 //!   import-layersplit --set <dir> [--out <path>]
+//!   import-seethrough --dir <dir> [--out <path>]
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -25,7 +26,7 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 use torogao_layerdecomp::completion::{Route, ingest_completion, plan_completion};
 use torogao_layerdecomp::export::export_package;
-use torogao_layerdecomp::import::import_layersplit;
+use torogao_layerdecomp::import::{import_layersplit, import_seethrough};
 use torogao_layerdecomp::package::{Manifest, compile_package, verify_package};
 use torogao_layerdecomp::spec::{
     CompletionCfg, CompletionPolicy, DecompSpec, LayerClass, LayerSpec, MeshSpec, Shape, SourceSpec,
@@ -288,6 +289,15 @@ fn run(argv: &[String]) -> Result<Value> {
                 None => 100.0,
             };
             export_package(Path::new(&package), Path::new(&out), &name, ppu)
+        }
+        "import-seethrough" => {
+            args.check_known(&["--dir", "--out"])?;
+            let dir = args.need("--dir")?;
+            let out = args
+                .get("--out")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| Path::new(&dir).join("decomp-spec.draft.json"));
+            import_seethrough(Path::new(&dir), &out)
         }
         "import-layersplit" => {
             args.check_known(&["--set", "--out"])?;
