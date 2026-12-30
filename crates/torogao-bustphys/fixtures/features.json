@@ -1,0 +1,656 @@
+{
+ "body": {
+  "breasts": [
+   {
+    "lattice": {
+     "layers": 3,
+     "rings": 3,
+     "sectors": 8
+    },
+    "ligament": {
+     "septum_multiplier": {
+      "class": "literature",
+      "range": [
+       1.0,
+       5.0
+      ],
+      "value": 3.0
+     },
+     "slack_lambda": {
+      "class": "literature",
+      "range": [
+       1.05,
+       1.4
+      ],
+      "value": 1.215
+     },
+     "stiffness_pa": {
+      "class": "literature",
+      "range": [
+       20000.0,
+       120000.0
+      ],
+      "value": 58000.0
+     }
+    },
+    "shape": {
+     "droop": {
+      "class": "assumption",
+      "range": [
+       0.0,
+       0.6
+      ],
+      "value": 0.25
+     },
+     "projection": {
+      "class": "assumption",
+      "range": [
+       0.6,
+       1.3
+      ],
+      "value": 0.9
+     },
+     "width": {
+      "class": "assumption",
+      "range": [
+       0.8,
+       1.3
+      ],
+      "value": 1.05
+     }
+    },
+    "side": "left",
+    "skin": {
+     "crossover_lambda": {
+      "class": "abstract",
+      "range": [
+       1.05,
+       1.35
+      ],
+      "value": 1.15
+     },
+     "k1_pa": {
+      "class": "literature",
+      "range": [
+       3000.0,
+       30000.0
+      ],
+      "value": 10000.0
+     },
+     "k2_pa": {
+      "class": "literature",
+      "range": [
+       100000.0,
+       700000.0
+      ],
+      "value": 344000.0
+     },
+     "thickness_m": {
+      "class": "abstract",
+      "range": [
+       0.001,
+       0.004
+      ],
+      "value": 0.002
+     }
+    },
+    "sliding": {
+     "shear_pa": {
+      "class": "literature",
+      "range": [
+       100.0,
+       1000.0
+      ],
+      "value": 370.0
+     },
+     "thickness_m": {
+      "class": "assumption",
+      "range": [
+       0.004,
+       0.03
+      ],
+      "value": 0.01
+     }
+    },
+    "surround": {
+     "extent": {
+      "class": "abstract",
+      "range": [
+       1.3,
+       3.0
+      ],
+      "value": 2.0
+     },
+     "fat_thickness_m": {
+      "class": "literature",
+      "range": [
+       0.006,
+       0.025
+      ],
+      "value": 0.012
+     },
+     "rings": 3
+    },
+    "tissue": {
+     "bulk_pa": {
+      "class": "literature",
+      "range": [
+       10000.0,
+       200000.0
+      ],
+      "value": 50000.0
+     },
+     "density_kg_m3": {
+      "class": "abstract",
+      "range": [
+       900.0,
+       1100.0
+      ],
+      "value": 1000.0
+     },
+     "fat_scale": {
+      "class": "literature",
+      "range": [
+       0.1,
+       0.5
+      ],
+      "value": 0.235
+     },
+     "gland_fraction": {
+      "class": "assumption",
+      "range": [
+       0.2,
+       0.8
+      ],
+      "value": 0.5
+     },
+     "gland_ratio": {
+      "class": "literature",
+      "range": [
+       1.5,
+       3.5
+      ],
+      "value": 2.3
+     },
+     "viscosity_pa_s": {
+      "class": "literature",
+      "range": [
+       5.0,
+       80.0
+      ],
+      "value": 30.0
+     },
+     "viscosity_scale": {
+      "class": "static-fit",
+      "range": [
+       0.01,
+       3.0
+      ],
+      "value": 0.55
+     }
+    },
+    "volume_ml": {
+     "class": "literature",
+     "range": [
+      310.0,
+      770.0
+     ],
+     "value": 515.0
+    }
+   }
+  ],
+  "chest": {
+   "centre_height_m": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     0.3
+    ],
+    "value": 0.12
+   },
+   "half_spacing_m": {
+    "class": "abstract",
+    "range": [
+     0.07,
+     0.12
+    ],
+    "value": 0.095
+   },
+   "pivot_depth_m": {
+    "class": "literature",
+    "range": [
+     0.2,
+     0.4
+    ],
+    "value": 0.3
+   }
+  }
+ },
+ "drive": {
+  "kind": "still"
+ },
+ "features": {
+  "areola_radius_frac": {
+   "class": "assumption",
+   "range": [
+    0.15,
+    0.6
+   ],
+   "value": 0.35
+  },
+  "channel_weights": {
+   "friction": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 0.8
+   },
+   "pressure": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 1.0
+   },
+   "suction": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 0.9
+   },
+   "touch": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 0.5
+   }
+  },
+  "curves": {
+   "damp": {
+    "points": [
+     [
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      0.55
+     ]
+    ]
+   },
+   "firm": {
+    "points": [
+     [
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      1.35
+     ]
+    ]
+   },
+   "gain": {
+    "points": [
+     [
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "swell": {
+    "points": [
+     [
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      1.18
+     ]
+    ]
+   }
+  },
+  "erection": {
+   "gain": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 1.2
+   },
+   "max_protrusion": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     0.8
+    ],
+    "value": 0.35
+   },
+   "stiffness_gain": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     4.0
+    ],
+    "value": 1.5
+   },
+   "tau_attack_s": {
+    "class": "assumption",
+    "range": [
+     0.5,
+     30.0
+    ],
+    "value": 6.0
+   },
+   "tau_release_s": {
+    "class": "assumption",
+    "range": [
+     1.0,
+     120.0
+    ],
+    "value": 25.0
+   }
+  },
+  "gains": {
+   "areola": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 0.02
+   },
+   "base": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 0.15
+   },
+   "nipple": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 1.4
+   },
+   "surface": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 0.35
+   }
+  },
+  "integrator": {
+   "couple_rate": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     1.0
+    ],
+    "value": 0.0
+   },
+   "feedback": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 0.0
+   },
+   "tau_decay_s": {
+    "class": "assumption",
+    "range": [
+     2.0,
+     120.0
+    ],
+    "value": 20.0
+   }
+  },
+  "milking": {
+   "areola_coupling": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     1.0
+    ],
+    "value": 0.25
+   },
+   "enabled": false,
+   "lactation": {
+    "flow_ml_s": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      10.0
+     ],
+     "value": 1.5
+    },
+    "letdown_arousal": {
+     "class": "assumption",
+     "range": [
+      0.05,
+      0.95
+     ],
+     "value": 0.45
+    },
+    "letdown_latency_s": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      30.0
+     ],
+     "value": 4.0
+    },
+    "recovery_tau_s": {
+     "class": "assumption",
+     "range": [
+      60.0,
+      14400.0
+     ],
+     "value": 3600.0
+    },
+    "supply_max_ml": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      120.0
+     ],
+     "value": 30.0
+    },
+    "volume_coupling": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      1.0
+     ],
+     "value": 0.5
+    }
+   },
+   "wave_amplitude_n": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     10.0
+    ],
+    "value": 0.3
+   },
+   "wave_cycles": {
+    "class": "assumption",
+    "range": [
+     0.25,
+     3.0
+    ],
+    "value": 1.0
+   },
+   "wave_frequency_hz": {
+    "class": "assumption",
+    "range": [
+     0.1,
+     3.0
+    ],
+    "value": 0.8
+   }
+  },
+  "orgasm": {
+   "burst_period_s": {
+    "class": "assumption",
+    "range": [
+     0.3,
+     2.0
+    ],
+    "value": 0.8
+   },
+   "combined": false,
+   "contraction_n": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     5.0
+    ],
+    "value": 0.8
+   },
+   "duration_s": {
+    "class": "assumption",
+    "range": [
+     1.0,
+     30.0
+    ],
+    "value": 8.0
+   },
+   "overshoot": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     0.8
+    ],
+    "value": 0.25
+   },
+   "overshoot_tau_s": {
+    "class": "assumption",
+    "range": [
+     0.5,
+     30.0
+    ],
+    "value": 6.0
+   },
+   "refractory": {
+    "gain_factor": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      1.0
+     ],
+     "value": 0.25
+    },
+    "recovery_fraction": {
+     "class": "assumption",
+     "range": [
+      0.1,
+      1.0
+     ],
+     "value": 0.8
+    },
+    "tau_s": {
+     "class": "assumption",
+     "range": [
+      1.0,
+      180.0
+     ],
+     "value": 25.0
+    },
+    "threshold_delta": {
+     "class": "assumption",
+     "range": [
+      0.0,
+      0.4
+     ],
+     "value": 0.1
+    }
+   },
+   "spike": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     3.0
+    ],
+    "value": 0.9
+   },
+   "threshold": {
+    "class": "assumption",
+    "range": [
+     0.3,
+     1.0
+    ],
+    "value": 0.85
+   },
+   "tremor_hz": {
+    "class": "assumption",
+    "range": [
+     4.0,
+     25.0
+    ],
+    "value": 12.0
+   },
+   "tremor_n": {
+    "class": "assumption",
+    "range": [
+     0.0,
+     2.0
+    ],
+    "value": 0.15
+   }
+  }
+ },
+ "format": "bustphys/1",
+ "garment": null,
+ "run": {
+  "dt_s": 0.001,
+  "duration_s": 30.0,
+  "seed": 1,
+  "settle_s": 0.5,
+  "trace_stride": 10
+ },
+ "timeline": [
+  {
+   "breast": "left",
+   "channel": "pressure",
+   "points": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     10.0,
+     1.0
+    ],
+    [
+     11.0,
+     0.0
+    ],
+    [
+     30.0,
+     0.0
+    ]
+   ],
+   "zone": "areola"
+  }
+ ]
+}

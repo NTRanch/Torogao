@@ -1,0 +1,20 @@
+[package]
+name = "torogao-bustphys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Deterministic reduced-order breast physics + stimulation feature layer (clean-room from the evolved-bra census; frozen bustphys/1 spec, twin-run byte-identical)"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[lib]
+name = "torogao_bustphys"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-bustphys"
+path = "src/bin/torogao-bustphys.rs"

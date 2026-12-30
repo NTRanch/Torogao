@@ -25,6 +25,7 @@ members = [
     "crates/torogao-batch-sampler",
     "crates/torogao-bench",
     "crates/torogao-build-spec",
+    "crates/torogao-bustphys",
     "crates/torogao-author",
     "crates/torogao-behaviour",
     "crates/torogao-canon-gap",
