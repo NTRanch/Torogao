@@ -451,6 +451,47 @@ impl Document {
         true
     }
 
+    /// The document state after the first `op_index` ops
+    /// of the log, as a fresh document (the Paints-UNDO
+    /// slice, 2026-12-29): the replay compiler's scrub
+    /// operation — the same log-walk `rebuild_state` runs
+    /// for undo, taken at an arbitrary index instead of
+    /// the cursor. The returned document carries the log
+    /// prefix `ops[..op_index]` with its cursor at
+    /// `op_index`, so it can itself be undone, saved, or
+    /// extended; the source document is never mutated.
+    /// The index addresses the full log, redo tail
+    /// included: after undos, `state_at` still reaches
+    /// states past the cursor. An index past the end of
+    /// the log is refused by name (`PaintError::Limit`,
+    /// `what = "op index"`).
+    pub fn state_at(&self, op_index: usize) -> PaintResult<Document> {
+        if op_index > self.ops.len() {
+            return Err(PaintError::limit(
+                "op index",
+                op_index as u64,
+                self.ops.len() as u64,
+            ));
+        }
+        let mut doc = Document::build(self.width, self.height, self.base.clone(), self.cap_bytes)?;
+        doc.truncated_ops = self.truncated_ops;
+        doc.sources.clone_from(&self.sources);
+        doc.palette_source.clone_from(&self.palette_source);
+        for op in &self.ops[..op_index] {
+            apply_to_state(
+                &mut doc.layers,
+                &mut doc.next_layer_id,
+                &mut doc.effective_base,
+                op,
+                self.width,
+                self.height,
+            );
+        }
+        doc.ops = self.ops[..op_index].to_vec();
+        doc.cursor = op_index;
+        Ok(doc)
+    }
+
     /// Re-derive the layer stack, the id counter, and the
     /// effective base from raw base + ops[..cursor] (the
     /// log-walk behind undo and redo; the module-docs
