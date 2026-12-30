@@ -1743,5 +1743,3 @@ mod tests {
         assert!(a.starts_with("{\"brush\":"));
     }
 }
-
-fn theodolite_positive_control() -> u8 { "not a u8" }
