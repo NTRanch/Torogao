@@ -1,0 +1,21 @@
+[package]
+name = "torogao-live2d-autorig"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Clean-room auto-rig front end for Torogao Live2D: layered named RGBA artwork (layerset/1 output shape or a directory of PNGs) becomes a torogao-live2d flat-rig spec plus a measured report (slot classification, anchors, strands as physics-authoring input data, outlines). Built from the Anime2.5DRig grill record's mechanism description only; no code shared with any other engine tree. Distinct from torogao-autorig (3D humanoid GLB auto-rig), which it does not touch."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+torogao-live2d = { path = "../torogao-live2d" }
+
+[lib]
+name = "torogao_live2d_autorig"
+path = "src/lib.rs"
+
+[[bin]]
+name = "torogao-live2d-autorig"
+path = "src/main.rs"

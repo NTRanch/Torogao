@@ -11015,6 +11015,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-live2d-autorig"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "torogao-live2d",
+]
+
+[[package]]
 name = "torogao-lookview"
 version = "0.7.0"
 dependencies = [
