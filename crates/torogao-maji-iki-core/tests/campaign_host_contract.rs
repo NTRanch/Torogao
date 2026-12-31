@@ -124,6 +124,9 @@ fn settle(session: &mut Session<CampaignCore>, command: Command, tokens: &mut Ve
 /// envelope form). The token grammar is the harness's own, so
 /// the two routes compare line for line.
 fn drive_route(session: &mut Session<CampaignCore>) -> Vec<String> {
+    // The step-20 swap state's core blob, captured at the
+    // swap; the post-swap segment's replay starts from it.
+    let mut swap_blob: Option<torogao_runtime::SaveBlob> = None;
     let mut tokens = vec![format!(
         "genesis checksum={}",
         session.core().state_hash().0
@@ -160,16 +163,48 @@ fn drive_route(session: &mut Session<CampaignCore>) -> Vec<String> {
             // whose drain of the re-queued dream emits the
             // same event tokens the harness's post-load
             // settle emits.
+            //
+            // Replay is asserted in the two segments the swap
+            // defines, because a session's op log replays
+            // from that session's genesis: the pre-swap log
+            // from a fresh core, and — at the end of the
+            // route — the post-swap log from a core rebuilt
+            // to the swap state. (Execution-lane correction,
+            // 2026-12-30: the scoping draft replayed the
+            // post-swap session's truncated log from a fresh
+            // genesis core, which cannot join by construction;
+            // the swap itself is proven faithful by the
+            // baseline token identity and by check_core's
+            // save/load continuity.)
+            let pre = Session::replay(CampaignCore::new(tables()), session.log());
+            assert!(
+                pre.matches,
+                "pre-swap replay diverged at {:?}",
+                pre.first_divergence
+            );
+            assert_eq!(pre.chain, session.chain());
             let before = session.core().state_hash();
             let text = session.save().expect("envelope save");
             let mut reloaded = Session::new(CampaignCore::new(tables()));
             reloaded.load(&text).expect("envelope load");
             assert_eq!(reloaded.core().state_hash(), before);
             tokens.push("roundtrip step=20 ok".to_string());
+            swap_blob = Some(reloaded.core().save().expect("swap-state core blob"));
             *session = reloaded;
             settle(session, Command::Advance, &mut tokens);
         }
     }
+    // The post-swap segment replays from the swap state.
+    let blob = swap_blob.expect("the route reaches the step-20 swap");
+    let mut swap_core = CampaignCore::new(tables());
+    swap_core.load(&blob).expect("swap-state core load");
+    let post = Session::replay(swap_core, session.log());
+    assert!(
+        post.matches,
+        "post-swap replay diverged at {:?}",
+        post.first_divergence
+    );
+    assert_eq!(post.chain, session.chain());
     tokens.push(format!(
         "final steps={step} checksum={} cleared={} status={}",
         session.core().state_hash().0,
@@ -446,14 +481,8 @@ fn hosted_run_is_identical_to_the_bespoke_path() {
     let tokens = drive_route(&mut session);
     assert_eq!(tokens.join("\n") + "\n", BASELINE_ROUTE);
     assert!(session.core().campaign().is_cleared());
-    // Replay of the recorded op log reproduces the run.
-    let report = Session::replay(CampaignCore::new(tables()), session.log());
-    assert!(
-        report.matches,
-        "replay diverged at {:?}",
-        report.first_divergence
-    );
-    assert_eq!(report.chain, session.chain());
+    // (Op-log replay is asserted inside drive_route, in the
+    // two segments the step-20 session swap defines.)
     // Twin run: identical tokens, identical chain, identical
     // save bytes.
     let mut twin = Session::new(CampaignCore::new(tables()));
