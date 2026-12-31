@@ -16,6 +16,8 @@ pub mod drive;
 pub mod features;
 pub mod lattice;
 pub mod materials;
+pub mod paired;
+pub mod reactions;
 pub mod sim;
 pub mod spec;
 
