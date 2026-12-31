@@ -23,7 +23,8 @@ fn load(path: &str) -> Result<image::RgbaImage, String> {
 }
 
 fn save(img: &image::RgbaImage, path: &str) -> Result<(), String> {
-    img.save(path).map_err(|e| format!("cannot write {path}: {e}"))
+    img.save(path)
+        .map_err(|e| format!("cannot write {path}: {e}"))
 }
 
 fn run(args: &[String]) -> Result<String, String> {

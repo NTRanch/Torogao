@@ -11039,6 +11039,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-map"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "torogao-matslots"
 version = "0.7.0"
 dependencies = [
@@ -11403,6 +11413,15 @@ version = "0.7.0"
 dependencies = [
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "torogao-sprite-intake"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

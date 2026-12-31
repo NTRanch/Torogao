@@ -90,7 +90,10 @@ impl MapBundle {
     /// The world size in tiles: the first layer's dimensions (all
     /// layers must agree; `validate` enforces it).
     pub fn world_size(&self) -> (u32, u32) {
-        self.layers.first().map(|l| (l.width, l.height)).unwrap_or((0, 0))
+        self.layers
+            .first()
+            .map(|l| (l.width, l.height))
+            .unwrap_or((0, 0))
     }
 
     /// Structural validation. Returns every defect found, named.
@@ -128,7 +131,10 @@ impl MapBundle {
                 ));
             }
             if !self.tilesets.iter().any(|t| t.id == l.tileset) {
-                errors.push(format!("layer {:?} names unknown tileset {:?}", l.id, l.tileset));
+                errors.push(format!(
+                    "layer {:?} names unknown tileset {:?}",
+                    l.id, l.tileset
+                ));
             }
             let max_tile = self
                 .tilesets
@@ -137,7 +143,10 @@ impl MapBundle {
                 .map(|t| t.tile_count)
                 .unwrap_or(0);
             if let Some(&bad) = l.data.iter().find(|&&v| v > max_tile) {
-                errors.push(format!("layer {:?} uses tile {bad} beyond tileset count {max_tile}", l.id));
+                errors.push(format!(
+                    "layer {:?} uses tile {bad} beyond tileset count {max_tile}",
+                    l.id
+                ));
             }
         }
         for p in &self.props {
@@ -145,21 +154,33 @@ impl MapBundle {
                 errors.push(format!("duplicate prop id {:?}", p.id));
             }
             if p.x >= ww || p.y >= wh {
-                errors.push(format!("prop {:?} at ({},{}) is outside the world", p.id, p.x, p.y));
+                errors.push(format!(
+                    "prop {:?} at ({},{}) is outside the world",
+                    p.id, p.x, p.y
+                ));
             }
         }
         let portal_ids: BTreeSet<&str> = self.portals.iter().map(|p| p.id.as_str()).collect();
         for p in &self.portals {
             if p.x >= ww || p.y >= wh {
-                errors.push(format!("portal {:?} at ({},{}) is outside the world", p.id, p.x, p.y));
+                errors.push(format!(
+                    "portal {:?} at ({},{}) is outside the world",
+                    p.id, p.x, p.y
+                ));
             }
             if !portal_ids.contains(p.target.as_str()) {
-                errors.push(format!("portal {:?} targets unknown portal {:?}", p.id, p.target));
+                errors.push(format!(
+                    "portal {:?} targets unknown portal {:?}",
+                    p.id, p.target
+                ));
             }
         }
         for s in &self.spawns {
             if s.x >= ww || s.y >= wh {
-                errors.push(format!("spawn {:?} at ({},{}) is outside the world", s.id, s.x, s.y));
+                errors.push(format!(
+                    "spawn {:?} at ({},{}) is outside the world",
+                    s.id, s.x, s.y
+                ));
             }
         }
         errors
@@ -217,7 +238,11 @@ impl NavGrid {
                 (x, y.wrapping_sub(1)),
                 (x, y + 1),
             ] {
-                if nx < self.width && ny < self.height && !self.is_blocked(nx, ny) && seen.insert((nx, ny)) {
+                if nx < self.width
+                    && ny < self.height
+                    && !self.is_blocked(nx, ny)
+                    && seen.insert((nx, ny))
+                {
                     queue.push_back((nx, ny));
                 }
             }
@@ -237,14 +262,21 @@ pub struct NavReport {
 
 /// Check that every spawn and portal is reachable from the first
 /// spawn over the collision layer's blocking set.
-pub fn nav_check(bundle: &MapBundle, collision_layer: &str, blocking: &BTreeSet<u32>) -> Result<NavReport, String> {
+pub fn nav_check(
+    bundle: &MapBundle,
+    collision_layer: &str,
+    blocking: &BTreeSet<u32>,
+) -> Result<NavReport, String> {
     let layer = bundle
         .layers
         .iter()
         .find(|l| l.id == collision_layer)
         .ok_or_else(|| format!("no layer named {collision_layer:?}"))?;
     let grid = NavGrid::from_layer(layer, blocking);
-    let start = bundle.spawns.first().ok_or("bundle has no spawn to start from")?;
+    let start = bundle
+        .spawns
+        .first()
+        .ok_or("bundle has no spawn to start from")?;
     let reached = grid.reachable(start.x, start.y);
     let unreachable_spawns: Vec<String> = bundle
         .spawns
@@ -308,14 +340,23 @@ pub fn extract_terrain_tiles(painting: &RgbaImage, tile_size: u32) -> TerrainExt
         for tx in 0..width_tiles {
             let hash = tile_hash(painting, tx * tile_size, ty * tile_size, tile_size);
             let idx = *index_of.entry(hash.clone()).or_insert_with(|| {
-                tiles.push(ExtractedTile { index: tiles.len() as u32 + 1, sha256: hash, uses: 0 });
+                tiles.push(ExtractedTile {
+                    index: tiles.len() as u32 + 1,
+                    sha256: hash,
+                    uses: 0,
+                });
                 tiles.len() as u32
             });
             tiles[(idx - 1) as usize].uses += 1;
             layer_data.push(idx);
         }
     }
-    TerrainExtraction { tiles, layer_data, width_tiles, height_tiles }
+    TerrainExtraction {
+        tiles,
+        layer_data,
+        width_tiles,
+        height_tiles,
+    }
 }
 
 /// One extracted prop: a measured box in cell coordinates.
@@ -340,7 +381,10 @@ pub fn extract_props(painting: &RgbaImage, cell: u32) -> Vec<ExtractedProp> {
     let bg = painting.get_pixel(0, 0).0;
     let filled = |cx: u32, cy: u32| -> bool {
         // A cell is filled when its centre pixel is not background.
-        painting.get_pixel(cx * cell + cell / 2, cy * cell + cell / 2).0 != bg
+        painting
+            .get_pixel(cx * cell + cell / 2, cy * cell + cell / 2)
+            .0
+            != bg
     };
     let mut seen = vec![false; (gw * gh) as usize];
     let mut props = Vec::new();
@@ -360,7 +404,12 @@ pub fn extract_props(painting: &RgbaImage, cell: u32) -> Vec<ExtractedProp> {
                 miny = miny.min(y);
                 maxx = maxx.max(x);
                 maxy = maxy.max(y);
-                for (nx, ny) in [(x.wrapping_sub(1), y), (x + 1, y), (x, y.wrapping_sub(1)), (x, y + 1)] {
+                for (nx, ny) in [
+                    (x.wrapping_sub(1), y),
+                    (x + 1, y),
+                    (x, y.wrapping_sub(1)),
+                    (x, y + 1),
+                ] {
                     if nx < gw && ny < gh {
                         let ni = (ny * gw + nx) as usize;
                         if !seen[ni] && filled(nx, ny) {
@@ -404,7 +453,10 @@ pub fn validate_chunks(chunks: &[Chunk]) -> Vec<String> {
     for c in chunks {
         if let (Some(neighbour), Some(socket)) = (&c.east_of, &c.east_socket) {
             match by_id.get(neighbour.as_str()) {
-                None => errors.push(format!("chunk {:?} stitches east to unknown chunk {:?}", c.id, neighbour)),
+                None => errors.push(format!(
+                    "chunk {:?} stitches east to unknown chunk {:?}",
+                    c.id, neighbour
+                )),
                 Some(n) => {
                     if n.west_socket.as_deref() != Some(socket.as_str()) {
                         errors.push(format!(
@@ -432,7 +484,11 @@ pub struct ControllerPhysics {
 /// ground layer (tile != 0 is solid), a horizontal run of empty
 /// cells at ground level wider than the declared gap is refused,
 /// named by position.
-pub fn validate_layout(bundle: &MapBundle, ground_layer: &str, physics: &ControllerPhysics) -> Vec<String> {
+pub fn validate_layout(
+    bundle: &MapBundle,
+    ground_layer: &str,
+    physics: &ControllerPhysics,
+) -> Vec<String> {
     let mut errors = Vec::new();
     let Some(layer) = bundle.layers.iter().find(|l| l.id == ground_layer) else {
         return vec![format!("no layer named {ground_layer:?}")];
@@ -473,7 +529,10 @@ pub fn validate_parallax(bundle: &MapBundle, viewport_w: u32, viewport_h: u32) -
     let mut prev = 0.0f64;
     for l in &bundle.layers {
         if l.parallax <= 0.0 || l.parallax > 1.0 {
-            errors.push(format!("layer {:?} parallax {} is outside (0, 1]", l.id, l.parallax));
+            errors.push(format!(
+                "layer {:?} parallax {} is outside (0, 1]",
+                l.id, l.parallax
+            ));
         }
         if l.parallax < prev {
             errors.push(format!(
@@ -753,8 +812,17 @@ mod tests {
                 parallax: 1.0,
             }],
             props: vec![],
-            portals: vec![Portal { id: "p1".into(), x: 5, y: 2, target: "p1".into() }],
-            spawns: vec![Spawn { id: "start".into(), x: 0, y: 2 }],
+            portals: vec![Portal {
+                id: "p1".into(),
+                x: 5,
+                y: 2,
+                target: "p1".into(),
+            }],
+            spawns: vec![Spawn {
+                id: "start".into(),
+                x: 0,
+                y: 2,
+            }],
             materials: vec![],
         }
     }
@@ -788,8 +856,14 @@ mod tests {
         b.layers[0].data[0] = 99;
         b.portals[0].target = "nowhere".into();
         let errors = b.validate();
-        assert!(errors.iter().any(|e| e.contains("beyond tileset count")), "{errors:?}");
-        assert!(errors.iter().any(|e| e.contains("unknown portal")), "{errors:?}");
+        assert!(
+            errors.iter().any(|e| e.contains("beyond tileset count")),
+            "{errors:?}"
+        );
+        assert!(
+            errors.iter().any(|e| e.contains("unknown portal")),
+            "{errors:?}"
+        );
     }
 
     // ---- M24: extraction matches planted fixtures exactly
@@ -798,7 +872,11 @@ mod tests {
         let mut painting = RgbaImage::new(32, 16);
         for y in 0..16 {
             for x in 0..32 {
-                let c = if x < 16 { [200, 0, 0, 255] } else { [0, 0, 200, 255] };
+                let c = if x < 16 {
+                    [200, 0, 0, 255]
+                } else {
+                    [0, 0, 200, 255]
+                };
                 painting.put_pixel(x, y, Rgba(c));
             }
         }
@@ -818,7 +896,10 @@ mod tests {
         }
         let props = extract_props(&painting, 16);
         assert_eq!(props.len(), 1);
-        assert_eq!((props[0].x, props[0].y, props[0].width, props[0].height), (1, 1, 2, 1));
+        assert_eq!(
+            (props[0].x, props[0].y, props[0].width, props[0].height),
+            (1, 1, 2, 1)
+        );
         assert_eq!(props[0].cells, 2);
     }
 
@@ -826,8 +907,18 @@ mod tests {
     #[test]
     fn chunk_stitch_mismatch_is_named() {
         let chunks = vec![
-            Chunk { id: "a".into(), east_of: Some("b".into()), east_socket: Some("door".into()), west_socket: None },
-            Chunk { id: "b".into(), east_of: None, east_socket: None, west_socket: Some("window".into()) },
+            Chunk {
+                id: "a".into(),
+                east_of: Some("b".into()),
+                east_socket: Some("door".into()),
+                west_socket: None,
+            },
+            Chunk {
+                id: "b".into(),
+                east_of: None,
+                east_socket: None,
+                west_socket: Some("window".into()),
+            },
         ];
         let errors = validate_chunks(&chunks);
         assert_eq!(errors.len(), 1);
@@ -843,7 +934,10 @@ mod tests {
         }
         b.layers[0].data[3 * 6] = 1;
         b.layers[0].data[3 * 6 + 5] = 1;
-        let physics = ControllerPhysics { max_jump_height_tiles: 2.0, max_gap_tiles: 3.0 };
+        let physics = ControllerPhysics {
+            max_jump_height_tiles: 2.0,
+            max_gap_tiles: 3.0,
+        };
         let errors = validate_layout(&b, "ground", &physics);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("exceeds declared max gap"), "{errors:?}");
@@ -862,7 +956,10 @@ mod tests {
         });
         // "far" (0.5) after "ground" (1.0) breaks back-to-front order.
         let errors = validate_parallax(&b, 4, 4);
-        assert!(errors.iter().any(|e| e.contains("back-to-front")), "{errors:?}");
+        assert!(
+            errors.iter().any(|e| e.contains("back-to-front")),
+            "{errors:?}"
+        );
     }
 
     // ---- M26: exports re-parse tile-identical
@@ -872,7 +969,10 @@ mod tests {
         let (tmj, report) = export_tiled(&b);
         assert_eq!(report.format, "tiled-tmj");
         let parsed: serde_json::Value = serde_json::from_str(&tmj).expect("tmj parses");
-        assert_eq!(parsed["layers"][0]["data"], serde_json::json!(b.layers[0].data));
+        assert_eq!(
+            parsed["layers"][0]["data"],
+            serde_json::json!(b.layers[0].data)
+        );
         let (ldtk, _) = export_ldtk(&b);
         let parsed: serde_json::Value = serde_json::from_str(&ldtk).expect("ldtk parses");
         assert_eq!(

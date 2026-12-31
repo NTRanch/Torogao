@@ -82,10 +82,7 @@ fn run(args: &[String]) -> Result<String, String> {
                 Some("ldtk") => export_ldtk(&bundle),
                 other => return Err(format!("export: unknown format {other:?}")),
             };
-            eprintln!(
-                "unexported: {}",
-                report.unexported.join("; ")
-            );
+            eprintln!("unexported: {}", report.unexported.join("; "));
             Ok(text)
         }
         "autotile" => serde_json::to_string(&serde_json::json!({
