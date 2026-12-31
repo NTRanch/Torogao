@@ -1,0 +1,765 @@
+//! Sprite intake mechanisms for torogao (clean-room adaptation of the
+//! mechanisms ruled ADAPT in the sprite-forge grill, 2026-12-30:
+//! M03 matte, M04 pixel-grid recovery, M07 colour lock, M11 sheet QC,
+//! M18 loop selection).
+//!
+//! These tools live at intake, beside `torogao-l2d-intake`. The
+//! sprite-motion core refuses palette/matte/grid parameters by design;
+//! that refusal stands. Everything here is a pure function over RGBA
+//! frames: deterministic, no clock, no ambient state.
+
+use std::collections::HashMap;
+
+use image::{Rgba, RgbaImage};
+use serde::Serialize;
+
+// ---------------------------------------------------------------- M03 matte
+
+/// A key colour in RGB.
+pub type KeyColour = [u8; 3];
+
+/// Outcome census of one matte pass.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct MatteReport {
+    pub key: KeyColour,
+    pub transparent_px: u64,
+    pub opaque_px: u64,
+    pub partial_px: u64,
+    pub despilled_px: u64,
+}
+
+/// Estimate the key colour from an image's border: the most common
+/// exact border colour (ties break to the lexicographically smallest,
+/// so the estimate is deterministic).
+pub fn estimate_key(img: &RgbaImage) -> KeyColour {
+    let (w, h) = img.dimensions();
+    let mut counts: HashMap<KeyColour, u64> = HashMap::new();
+    let mut bump = |p: &Rgba<u8>| {
+        *counts.entry([p[0], p[1], p[2]]).or_default() += 1;
+    };
+    for x in 0..w {
+        bump(img.get_pixel(x, 0));
+        bump(img.get_pixel(x, h - 1));
+    }
+    for y in 0..h {
+        bump(img.get_pixel(0, y));
+        bump(img.get_pixel(w - 1, y));
+    }
+    let mut best: Option<(KeyColour, u64)> = None;
+    for (colour, n) in counts {
+        let better = match best {
+            None => true,
+            Some((bc, bn)) => n > bn || (n == bn && colour < bc),
+        };
+        if better {
+            best = Some((colour, n));
+        }
+    }
+    best.map(|(c, _)| c).unwrap_or([255, 0, 255])
+}
+
+fn colour_distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let d0 = a[0] - b[0];
+    let d1 = a[1] - b[1];
+    let d2 = a[2] - b[2];
+    (d0 * d0 + d1 * d1 + d2 * d2).sqrt() / (255.0 * 3.0f32.sqrt())
+}
+
+/// Soft matte over a flat key ground: alpha ramps with colour distance
+/// from the key (0 at the key, 1 at `softness`, a normalised distance),
+/// and partial-alpha pixels are despilled — channels the key dominates
+/// (>= 128) are pulled down to the strongest non-key channel, the
+/// standard chroma-spill cure. Fully opaque interior pixels and fully
+/// transparent exterior pixels pass through byte-identical, which is
+/// what makes the intake output comparable to a hand-keyed reference.
+pub fn soft_matte(img: &RgbaImage, key: Option<KeyColour>, softness: f32) -> (RgbaImage, MatteReport) {
+    let key = key.unwrap_or_else(|| estimate_key(img));
+    let kf = [key[0] as f32, key[1] as f32, key[2] as f32];
+    let key_channels: Vec<usize> = (0..3).filter(|&c| key[c] >= 128).collect();
+    let mut out = img.clone();
+    let mut report = MatteReport { key, ..Default::default() };
+    for (x, y, p) in img.enumerate_pixels() {
+        let d = colour_distance([p[0] as f32, p[1] as f32, p[2] as f32], kf);
+        let alpha_f = (d / softness.max(1e-6)).clamp(0.0, 1.0);
+        let alpha = (alpha_f * 255.0).round() as u8;
+        let mut q = *p;
+        q[3] = alpha;
+        if alpha == 0 {
+            report.transparent_px += 1;
+        } else if alpha == 255 {
+            report.opaque_px += 1;
+        } else {
+            report.partial_px += 1;
+            if !key_channels.is_empty() && key_channels.len() < 3 {
+                let non_key_max = (0..3)
+                    .filter(|c| !key_channels.contains(c))
+                    .map(|c| p[c])
+                    .max()
+                    .unwrap_or(0);
+                let mut touched = false;
+                for &c in &key_channels {
+                    if q[c] > non_key_max {
+                        q[c] = non_key_max;
+                        touched = true;
+                    }
+                }
+                if touched {
+                    report.despilled_px += 1;
+                }
+            }
+        }
+        out.put_pixel(x, y, q);
+    }
+    (out, report)
+}
+
+// ------------------------------------------------------- M04 pixel grid
+
+/// The measured fake-pixel grid of a generated picture.
+#[derive(Clone, Debug, Serialize)]
+pub struct GridReport {
+    pub period_x: u32,
+    pub period_y: u32,
+    pub cells_x: u32,
+    pub cells_y: u32,
+}
+
+/// Adjacent-run score for one axis: the fraction of adjacent line
+/// pairs inside a run of length `p` that are identical. A true
+/// nearest-neighbour upscale scores 1.0 at its period and at every
+/// divisor of it, so the caller takes the largest perfect period.
+fn axis_score(lines: &[Vec<[u8; 4]>], p: usize) -> f64 {
+    let mut same = 0u64;
+    for (left, pair) in lines.windows(2).enumerate() {
+        // The pair (i, i+1) is inside a cell iff (i+1) % p != 0.
+        if (left + 1) % p != 0 && pair[0] == pair[1] {
+            same += 1;
+        }
+    }
+    // Normalise by the number of inside pairs, not all pairs.
+    let n = lines.len() as u64;
+    let inside = (0..n.saturating_sub(1)).filter(|i| (i + 1) % (p as u64) != 0).count() as u64;
+    if inside == 0 {
+        return 0.0;
+    }
+    same as f64 / inside as f64
+}
+
+fn detect_axis(lines: &[Vec<[u8; 4]>], max_period: usize) -> u32 {
+    let mut best_p = 1usize;
+    let mut best_score = -1.0f64;
+    for p in 2..=max_period {
+        let s = axis_score(lines, p);
+        // Prefer the largest period among near-perfect scores: the
+        // true period's divisors also score perfectly.
+        if s > best_score + 1e-9 || ((s - best_score).abs() <= 1e-9 && p > best_p) {
+            best_score = s;
+            best_p = p;
+        }
+    }
+    best_p as u32
+}
+
+/// Measure the fake pixel grid: per-axis period by adjacent-run
+/// analysis over rows and columns.
+pub fn detect_grid(img: &RgbaImage) -> GridReport {
+    let (w, h) = img.dimensions();
+    let cols: Vec<Vec<[u8; 4]>> = (0..w)
+        .map(|x| (0..h).map(|y| img.get_pixel(x, y).0).collect())
+        .collect();
+    let rows: Vec<Vec<[u8; 4]>> = (0..h)
+        .map(|y| (0..w).map(|x| img.get_pixel(x, y).0).collect())
+        .collect();
+    let max_p = ((w.min(h) / 2).min(32)).max(2) as usize;
+    let period_x = detect_axis(&cols, max_p);
+    let period_y = detect_axis(&rows, max_p);
+    GridReport {
+        period_x,
+        period_y,
+        cells_x: w.div_ceil(period_x),
+        cells_y: h.div_ceil(period_y),
+    }
+}
+
+fn mode_colour(img: &RgbaImage, x0: u32, y0: u32, cw: u32, ch: u32) -> [u8; 4] {
+    let mut counts: HashMap<[u8; 4], u64> = HashMap::new();
+    for y in y0..(y0 + ch).min(img.height()) {
+        for x in x0..(x0 + cw).min(img.width()) {
+            *counts.entry(img.get_pixel(x, y).0).or_default() += 1;
+        }
+    }
+    let mut best: Option<([u8; 4], u64)> = None;
+    for (c, n) in counts {
+        let better = match best {
+            None => true,
+            Some((bc, bn)) => n > bn || (n == bn && c < bc),
+        };
+        if better {
+            best = Some((c, n));
+        }
+    }
+    best.map(|(c, _)| c).unwrap_or([0, 0, 0, 0])
+}
+
+fn nearest_palette(colour: [u8; 4], palette: &[[u8; 3]]) -> [u8; 4] {
+    let mut best: Option<([u8; 3], i64)> = None;
+    for &p in palette {
+        let d = (0..3)
+            .map(|c| {
+                let v = colour[c] as i64 - p[c] as i64;
+                v * v
+            })
+            .sum::<i64>();
+        if best.is_none_or(|(_, bd)| d < bd) {
+            best = Some((p, d));
+        }
+    }
+    match best {
+        Some((p, _)) => [p[0], p[1], p[2], colour[3]],
+        None => colour,
+    }
+}
+
+/// Resample a fake-pixel picture onto its measured true grid: one
+/// mode colour per cell, optionally locked to a palette. Returns the
+/// 1x sprite and the grid report it was measured from.
+pub fn recover_grid(img: &RgbaImage, palette: Option<&[[u8; 3]]>) -> (RgbaImage, GridReport) {
+    let report = detect_grid(img);
+    let mut out = RgbaImage::new(report.cells_x, report.cells_y);
+    for cy in 0..report.cells_y {
+        for cx in 0..report.cells_x {
+            let c = mode_colour(
+                img,
+                cx * report.period_x,
+                cy * report.period_y,
+                report.period_x,
+                report.period_y,
+            );
+            let c = match palette {
+                Some(pal) if c[3] >= 128 => nearest_palette(c, pal),
+                _ => c,
+            };
+            out.put_pixel(cx, cy, Rgba(c));
+        }
+    }
+    (out, report)
+}
+
+// ------------------------------------------------------- M07 colour lock
+
+/// Per-band colour-lock outcome.
+#[derive(Clone, Debug, Serialize)]
+pub struct LockReport {
+    pub bands: u32,
+    pub mean_distance_before: f64,
+    pub mean_distance_after: f64,
+}
+
+fn band_means(img: &RgbaImage, bands: u32) -> Vec<Option<[f64; 3]>> {
+    let h = img.height();
+    let mut sums = vec![[0f64; 3]; bands as usize];
+    let mut counts = vec![0u64; bands as usize];
+    for (x, y, p) in img.enumerate_pixels() {
+        let _ = x;
+        if p[3] < 128 {
+            continue;
+        }
+        let b = ((y * bands) / h.max(1)).min(bands - 1) as usize;
+        for c in 0..3 {
+            sums[b][c] += p[c] as f64;
+        }
+        counts[b] += 1;
+    }
+    (0..bands as usize)
+        .map(|b| {
+            if counts[b] == 0 {
+                None
+            } else {
+                Some([
+                    sums[b][0] / counts[b] as f64,
+                    sums[b][1] / counts[b] as f64,
+                    sums[b][2] / counts[b] as f64,
+                ])
+            }
+        })
+        .collect()
+}
+
+fn mean_band_distance(a: &[Option<[f64; 3]>], b: &[Option<[f64; 3]>]) -> f64 {
+    let (mut total, mut n) = (0f64, 0u64);
+    for (x, y) in a.iter().zip(b.iter()) {
+        if let (Some(x), Some(y)) = (x, y) {
+            let d = (0..3).map(|c| (x[c] - y[c]).powi(2)).sum::<f64>().sqrt();
+            total += d;
+            n += 1;
+        }
+    }
+    if n == 0 { 0.0 } else { total / n as f64 }
+}
+
+/// Pull a frame's design colours back to the master's, per height
+/// band: each band's opaque-pixel mean is shifted by the master's
+/// band delta. A frame already on the master's colours is a byte
+/// no-op (every delta is zero), which is the intake proof the grill
+/// asks for.
+pub fn colour_lock(master: &RgbaImage, frame: &RgbaImage, bands: u32) -> (RgbaImage, LockReport) {
+    let bands = bands.max(1);
+    let master_means = band_means(master, bands);
+    let frame_means = band_means(frame, bands);
+    let before = mean_band_distance(&master_means, &frame_means);
+    let mut out = frame.clone();
+    let h = frame.height();
+    for (x, y, p) in frame.enumerate_pixels() {
+        if p[3] < 128 {
+            continue;
+        }
+        let b = ((y * bands) / h.max(1)).min(bands - 1) as usize;
+        if let (Some(m), Some(f)) = (master_means[b], frame_means[b]) {
+            let mut q = *p;
+            for c in 0..3 {
+                let v = (p[c] as f64 + (m[c] - f[c])).round();
+                q[c] = v.clamp(0.0, 255.0) as u8;
+            }
+            out.put_pixel(x, y, q);
+        }
+    }
+    let after_means = band_means(&out, bands);
+    let after = mean_band_distance(&master_means, &after_means);
+    (out, LockReport { bands, mean_distance_before: before, mean_distance_after: after })
+}
+
+// ---------------------------------------------------------- M11 sheet QC
+
+/// Thresholds for the generation-side sheet QC screen.
+#[derive(Clone, Copy, Debug)]
+pub struct QcThresholds {
+    /// Max tolerated key-spill pixels per frame.
+    pub spill_max: u64,
+    /// Max tolerated alpha components per frame (1 = one owned body).
+    pub components_max: usize,
+    /// Min normalised cross-correlation between consecutive frames.
+    pub ncc_min: f64,
+}
+
+impl Default for QcThresholds {
+    fn default() -> Self {
+        QcThresholds { spill_max: 0, components_max: 1, ncc_min: 0.5 }
+    }
+}
+
+/// One frame's QC measurements.
+#[derive(Clone, Debug, Serialize)]
+pub struct FrameQc {
+    pub spill_px: u64,
+    pub components: usize,
+    pub largest_component_share: f64,
+    pub lower_centroid_x: f64,
+}
+
+/// The sheet QC verdict over a frame set.
+#[derive(Clone, Debug, Serialize)]
+pub struct SheetQcReport {
+    pub frames: Vec<FrameQc>,
+    /// True when the lower-body centroid alternates side across the
+    /// set (the walk-cycle leg-alternation signal).
+    pub leg_alternation: bool,
+    /// Worst (lowest) consecutive-frame NCC in the set.
+    pub ncc_worst: f64,
+    pub spill_ok: bool,
+    pub ownership_ok: bool,
+    pub ncc_ok: bool,
+    pub pass: bool,
+}
+
+fn is_spill(p: &Rgba<u8>) -> bool {
+    // Magenta-class spill: red and blue high, green far below both.
+    p[3] >= 128 && p[0] > 150 && p[2] > 150 && (p[0] as i32 - p[1] as i32) > 60 && (p[2] as i32 - p[1] as i32) > 60
+}
+
+fn components(img: &RgbaImage) -> Vec<u64> {
+    let (w, h) = img.dimensions();
+    let mut seen = vec![false; (w * h) as usize];
+    let mut sizes = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            let idx = (y * w + x) as usize;
+            if seen[idx] || img.get_pixel(x, y)[3] < 128 {
+                seen[idx] = true;
+                continue;
+            }
+            let mut stack = vec![(x, y)];
+            seen[idx] = true;
+            let mut size = 0u64;
+            while let Some((cx, cy)) = stack.pop() {
+                size += 1;
+                for (nx, ny) in [
+                    (cx.wrapping_sub(1), cy),
+                    (cx + 1, cy),
+                    (cx, cy.wrapping_sub(1)),
+                    (cx, cy + 1),
+                ] {
+                    if nx < w && ny < h {
+                        let ni = (ny * w + nx) as usize;
+                        if !seen[ni] && img.get_pixel(nx, ny)[3] >= 128 {
+                            seen[ni] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+            }
+            sizes.push(size);
+        }
+    }
+    sizes
+}
+
+fn lower_centroid_x(img: &RgbaImage) -> f64 {
+    let h = img.height();
+    let (mut sum, mut n) = (0f64, 0u64);
+    for (x, y, p) in img.enumerate_pixels() {
+        if y >= h / 2 && p[3] >= 128 {
+            sum += x as f64;
+            n += 1;
+        }
+    }
+    if n == 0 { 0.0 } else { sum / n as f64 }
+}
+
+fn ncc(a: &RgbaImage, b: &RgbaImage) -> f64 {
+    let lum = |p: &Rgba<u8>| -> f64 { 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64 };
+    let (mut ma, mut mb, mut n) = (0f64, 0f64, 0u64);
+    for (pa, pb) in a.pixels().zip(b.pixels()) {
+        ma += lum(pa);
+        mb += lum(pb);
+        n += 1;
+    }
+    if n == 0 {
+        return 1.0;
+    }
+    ma /= n as f64;
+    mb /= n as f64;
+    let (mut num, mut da, mut db) = (0f64, 0f64, 0f64);
+    for (pa, pb) in a.pixels().zip(b.pixels()) {
+        let (x, y) = (lum(pa) - ma, lum(pb) - mb);
+        num += x * y;
+        da += x * x;
+        db += y * y;
+    }
+    if da == 0.0 || db == 0.0 {
+        return 1.0;
+    }
+    num / (da.sqrt() * db.sqrt())
+}
+
+/// Generation-side sheet QC: chroma spill, component ownership,
+/// leg alternation, and NCC drift — the deterministic defect screen
+/// a generated sheet passes before any sprite-motion work is spent
+/// on it. Numeric only; visual approval stays the Owner's eye.
+pub fn sheet_qc(frames: &[RgbaImage], thresholds: &QcThresholds) -> SheetQcReport {
+    let mut per_frame = Vec::new();
+    let mut spill_ok = true;
+    let mut ownership_ok = true;
+    for f in frames {
+        let spill_px = f.pixels().filter(|p| is_spill(p)).count() as u64;
+        let comps = components(f);
+        let total: u64 = comps.iter().sum();
+        let largest = comps.iter().max().copied().unwrap_or(0);
+        if spill_px > thresholds.spill_max {
+            spill_ok = false;
+        }
+        if comps.len() > thresholds.components_max {
+            ownership_ok = false;
+        }
+        per_frame.push(FrameQc {
+            spill_px,
+            components: comps.len(),
+            largest_component_share: if total == 0 { 0.0 } else { largest as f64 / total as f64 },
+            lower_centroid_x: lower_centroid_x(f),
+        });
+    }
+    let centroids: Vec<f64> = per_frame.iter().map(|f| f.lower_centroid_x).collect();
+    let leg_alternation = centroids.len() >= 3 && {
+        let mean = centroids.iter().sum::<f64>() / centroids.len() as f64;
+        let signs: Vec<i32> = centroids
+            .iter()
+            .map(|c| if *c >= mean { 1 } else { -1 })
+            .collect();
+        signs.windows(2).all(|w| w[0] != w[1])
+    };
+    let ncc_worst = frames
+        .windows(2)
+        .map(|w| ncc(&w[0], &w[1]))
+        .fold(1.0f64, f64::min);
+    let ncc_ok = ncc_worst >= thresholds.ncc_min;
+    SheetQcReport {
+        frames: per_frame,
+        leg_alternation,
+        ncc_worst,
+        spill_ok,
+        ownership_ok,
+        ncc_ok,
+        pass: spill_ok && ownership_ok && ncc_ok,
+    }
+}
+
+// -------------------------------------------------------- M18 loop select
+
+/// What kind of loop is being selected; walks never ping-pong.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoopClass {
+    Walk,
+    Idle,
+    Hover,
+    Generic,
+}
+
+/// The chosen loop interval over a frame set.
+#[derive(Clone, Debug, Serialize)]
+pub struct LoopChoice {
+    pub start: usize,
+    pub len: usize,
+    pub distance: f64,
+    /// Frames that hold (feature-identical to their predecessor).
+    pub holds: Vec<usize>,
+    /// Always false for walk-class input; recorded, never hidden.
+    pub ping_pong: bool,
+}
+
+fn feature(img: &RgbaImage) -> Vec<f32> {
+    // 16x16 box-mean RGBA feature.
+    let (w, h) = img.dimensions();
+    let mut out = Vec::with_capacity(16 * 16 * 4);
+    for by in 0..16u32 {
+        for bx in 0..16u32 {
+            let (x0, x1) = (bx * w / 16, ((bx + 1) * w / 16).max(bx * w / 16 + 1));
+            let (y0, y1) = (by * h / 16, ((by + 1) * h / 16).max(by * h / 16 + 1));
+            let mut sum = [0f64; 4];
+            let mut n = 0u64;
+            for y in y0..y1.min(h) {
+                for x in x0..x1.min(w) {
+                    let p = img.get_pixel(x, y);
+                    for c in 0..4 {
+                        sum[c] += p[c] as f64;
+                    }
+                    n += 1;
+                }
+            }
+            let n = n.max(1) as f64;
+            for c in 0..4 {
+                out.push((sum[c] / n / 255.0) as f32);
+            }
+        }
+    }
+    out
+}
+
+fn feature_l1(a: &[f32], b: &[f32]) -> f64 {
+    a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs() as f64).sum::<f64>() / a.len().max(1) as f64
+}
+
+/// Choose a loop interval by pairwise feature L1 with hold
+/// detection. Deterministic: ties break to the smallest start, then
+/// the smallest length. Returns `None` when no pair fits the length
+/// bounds.
+pub fn select_loop(
+    frames: &[RgbaImage],
+    min_len: usize,
+    max_len: usize,
+    class: LoopClass,
+) -> Option<LoopChoice> {
+    if frames.len() < 2 || min_len == 0 || max_len < min_len {
+        return None;
+    }
+    let feats: Vec<Vec<f32>> = frames.iter().map(feature).collect();
+    let mut holds = Vec::new();
+    for i in 1..frames.len() {
+        if feature_l1(&feats[i - 1], &feats[i]) <= 1e-9 {
+            holds.push(i);
+        }
+    }
+    let mut best: Option<(usize, usize, f64)> = None;
+    for start in 0..frames.len() {
+        for len in min_len..=max_len {
+            let end = start + len;
+            if end >= frames.len() {
+                break;
+            }
+            let d = feature_l1(&feats[start], &feats[end]);
+            let better = match best {
+                None => true,
+                Some((bs, bl, bd)) => {
+                    d < bd - 1e-12 || ((d - bd).abs() <= 1e-12 && (start < bs || (start == bs && len < bl)))
+                }
+            };
+            if better {
+                best = Some((start, len, d));
+            }
+        }
+    }
+    best.map(|(start, len, distance)| LoopChoice {
+        start,
+        len,
+        distance,
+        holds,
+        ping_pong: false, // walks never ping-pong; no class emits it here
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn img(w: u32, h: u32, fill: [u8; 4]) -> RgbaImage {
+        RgbaImage::from_pixel(w, h, Rgba(fill))
+    }
+
+    // ---- M03 matte: validation + adversarial
+    #[test]
+    fn matte_keys_synthetic_magenta_ground() {
+        let mut f = img(8, 8, [255, 0, 255, 255]);
+        for y in 2..6 {
+            for x in 2..6 {
+                f.put_pixel(x, y, Rgba([200, 30, 30, 255]));
+            }
+        }
+        let (out, report) = soft_matte(&f, None, 0.25);
+        assert_eq!(report.key, [255, 0, 255]);
+        assert_eq!(*out.get_pixel(0, 0), Rgba([255, 0, 255, 0]));
+        assert_eq!(*out.get_pixel(3, 3), Rgba([200, 30, 30, 255]));
+        assert_eq!(report.transparent_px, 48);
+        assert_eq!(report.opaque_px, 16);
+    }
+
+    #[test]
+    fn matte_green_key_and_despill() {
+        let mut f = img(4, 4, [0, 255, 0, 255]);
+        // A partial-edge pixel: green-dominant blend.
+        f.put_pixel(1, 1, Rgba([40, 200, 40, 255]));
+        let (out, report) = soft_matte(&f, Some([0, 255, 0]), 0.6);
+        assert!(report.partial_px >= 1);
+        let p = out.get_pixel(1, 1);
+        assert!(p[1] <= 40, "despill must pull green down to the non-key max, got {p:?}");
+    }
+
+    // ---- M04 grid recovery: exact on integer upscales
+    fn upscale(src: &RgbaImage, k: u32) -> RgbaImage {
+        let mut out = RgbaImage::new(src.width() * k, src.height() * k);
+        for y in 0..out.height() {
+            for x in 0..out.width() {
+                out.put_pixel(x, y, *src.get_pixel(x / k, y / k));
+            }
+        }
+        out
+    }
+
+    fn logical_fixture() -> RgbaImage {
+        let mut f = RgbaImage::new(6, 5);
+        for y in 0..5 {
+            for x in 0..6 {
+                let v = ((x * 37 + y * 91) % 251) as u8;
+                f.put_pixel(x, y, Rgba([v, 255 - v, (v * 3) % 256, 255]));
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn grid_recovery_exact_at_2x_3x_4x() {
+        let logical = logical_fixture();
+        for k in [2u32, 3, 4] {
+            let up = upscale(&logical, k);
+            let (recovered, report) = recover_grid(&up, None);
+            assert_eq!((report.period_x, report.period_y), (k, k), "k={k}");
+            assert_eq!(recovered, logical, "k={k}");
+        }
+    }
+
+    #[test]
+    fn grid_recovery_locks_to_palette() {
+        let logical = logical_fixture();
+        let up = upscale(&logical, 3);
+        let palette: Vec<[u8; 3]> = logical.pixels().map(|p| [p[0], p[1], p[2]]).collect();
+        let (recovered, _) = recover_grid(&up, Some(&palette));
+        assert_eq!(recovered, logical);
+    }
+
+    // ---- M07 colour lock: no-op proof + drift closure
+    #[test]
+    fn colour_lock_is_noop_on_master_colours() {
+        let master = logical_fixture();
+        let (out, report) = colour_lock(&master, &master.clone(), 4);
+        assert_eq!(out, master);
+        assert_eq!(report.mean_distance_before, 0.0);
+        assert_eq!(report.mean_distance_after, 0.0);
+    }
+
+    #[test]
+    fn colour_lock_closes_drift() {
+        let master = logical_fixture();
+        let mut drifted = master.clone();
+        for p in drifted.pixels_mut() {
+            p[0] = p[0].saturating_add(30);
+        }
+        let (_out, report) = colour_lock(&master, &drifted, 2);
+        assert!(report.mean_distance_before > 20.0, "before={}", report.mean_distance_before);
+        assert!(report.mean_distance_after < 1.0, "after={}", report.mean_distance_after);
+    }
+
+    // ---- M11 sheet QC: planted defects caught, clean sheet passes
+    fn body_frame(centroid_left: bool) -> RgbaImage {
+        let mut f = img(16, 16, [0, 0, 0, 0]);
+        for y in 2..14 {
+            for x in 6..10 {
+                f.put_pixel(x, y, Rgba([180, 120, 60, 255]));
+            }
+        }
+        // Lower-body blob on one side: the "leg".
+        let (lx, lw) = if centroid_left { (4u32, 3u32) } else { (9u32, 3u32) };
+        for y in 10..15 {
+            for x in lx..lx + lw {
+                f.put_pixel(x, y, Rgba([180, 120, 60, 255]));
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn sheet_qc_clean_walk_passes_with_alternation() {
+        let frames = vec![body_frame(true), body_frame(false), body_frame(true), body_frame(false)];
+        let report = sheet_qc(&frames, &QcThresholds::default());
+        assert!(report.pass, "{report:?}");
+        assert!(report.leg_alternation);
+    }
+
+    #[test]
+    fn sheet_qc_catches_spill_and_stray_component() {
+        let mut f = body_frame(true);
+        f.put_pixel(0, 0, Rgba([255, 0, 255, 255])); // spill + stray component
+        let report = sheet_qc(&[f], &QcThresholds::default());
+        assert!(!report.spill_ok);
+        assert!(!report.ownership_ok);
+        assert!(!report.pass);
+    }
+
+    // ---- M18 loop select: planted cycle found, holds detected
+    #[test]
+    fn loop_select_finds_planted_cycle() {
+        let a = img(8, 8, [200, 0, 0, 255]);
+        let b = img(8, 8, [0, 200, 0, 255]);
+        let c = img(8, 8, [0, 0, 200, 255]);
+        // A B C A B C A — the cycle is length 3 from 0.
+        let frames = vec![a.clone(), b.clone(), c.clone(), a.clone(), b.clone(), c.clone(), a];
+        let choice = select_loop(&frames, 2, 5, LoopClass::Walk).expect("a loop");
+        assert_eq!((choice.start, choice.len), (0, 3));
+        assert!(!choice.ping_pong);
+    }
+
+    #[test]
+    fn loop_select_detects_holds() {
+        let a = img(8, 8, [10, 10, 10, 255]);
+        let b = img(8, 8, [90, 90, 90, 255]);
+        let frames = vec![a.clone(), a.clone(), b.clone(), a];
+        let choice = select_loop(&frames, 1, 3, LoopClass::Idle).expect("a loop");
+        assert_eq!(choice.holds, vec![1]);
+    }
+}
