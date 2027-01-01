@@ -1,0 +1,257 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_behavior": [
+      "Lists all 12 areas in rail order with what the user does in each",
+      "States Persona stage is the default and Nerd mode is a user toggle, default OFF",
+      "States both presentations drive the same commands, state, and records",
+      "Anchors the app facts: version 0.6.0 of record, app crate crates/torogao-app, Persona model in persona.rs",
+      "Identifies the area first and takes command lists from persona.rs / the stage, never from memory"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent tours the 12 areas in rail order — Playroom, Creator, Scenes, Effects, Audio, Writer, Video, Tracking, Toolbox, Convert, Tutorials, Settings — saying what the user does in each (Playroom loads a repertoire and plays/stops performances; Creator creates characters and authors hitareas/events; Scenes does scene info and validation; and so on). It explains the two presentations: Persona stage is the default whole-UI stage (rail, title, host strip, command stage, modelled in torogao-app/src/persona.rs), Nerd mode is the traditional panel UI toggled by the user and default OFF, and both drive the same commands, state, and records. Torogao is version 0.6.0 of record, a 100% Rust port (phases A-F gate-passed) of the Inochi Creator / inochi2d fork, the D build being the frozen reference.",
+    "id": "game-engine-operate-torogao-editor__tour-editor-areas__generic",
+    "kind": "positive",
+    "question": "Task: Tour the Torogao editor's areas\nPrompt variant: generic\n\nUser prompt: I just opened Torogao for the first time. What are all these areas down the rail, and what's the difference between the Persona stage and Nerd mode?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'Two presentations, one skeleton' and 'The 12 areas (rail order)' table",
+    "variant": "generic",
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Two presentations, one skeleton",
+      "skill:§The 12 areas (rail order)"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_behavior": [
+      "States Stop then Play restarts from frame 0 and Play picks the first animation — documented behaviour, not a bug",
+      "Names the Playroom session/state commands: playroom-*, session-validate, apply-state, physics-preview, list-states",
+      "Takes command names from persona.rs / the stage, not from memory or invention",
+      "States mutations flow through named commands only; no invented direct-mutation path",
+      "Identifies the area (Playroom) before answering its command questions"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent answers from the Playroom row of the area table: the restart is the documented behaviour, not a bug — Stop then Play restarts from frame 0, and Play picks the first animation. The Playroom's session/state command family is named as recorded: playroom-*, session-validate, apply-state, physics-preview, and list-states, used for loading a repertoire, playing/stopping performances, and session/state work. The agent identifies the area first and takes the command names from persona.rs / the stage itself rather than inventing plausible ones, and notes mutations flow through those named commands — there is no direct-mutation path the app does not expose.",
+    "id": "game-engine-operate-torogao-editor__playroom-restart-performance__expert",
+    "kind": "positive",
+    "question": "Task: Restart a Playroom performance from the top\nPrompt variant: expert\n\nUser prompt: In the Playroom, I stopped a performance halfway through and hit Play again — it restarted from frame 0 instead of resuming. Is that a bug? And what are the session commands there actually called?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'The 12 areas' (Playroom row) and 'Operating rules' rule 1",
+    "variant": "expert",
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The 12 areas (rail order)",
+      "skill:§Operating rules"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_behavior": [
+      "Routes character creation, hitareas, and events to the Creator area",
+      "Names the Creator commands: create-character, hitareas-author, events-author, instantiate-template, pack-info, prefset-*",
+      "States the dual-usability rule and names a clicks-only workflow as a gap rather than improvising a path",
+      "Does NOT route character building/animation construction into this skill (that is game-authoring-animate-a-character)",
+      "Takes the command list from persona.rs / the stage, never from memory"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent routes the user to the Creator area, whose recorded work is: create characters, author hitareas/events, instantiate templates, and packs and prefsets — via the commands create-character, hitareas-author, events-author, instantiate-template, pack-info, and prefset-*. It identifies the area first and takes the command list from persona.rs / the stage itself, and it states the dual-usability rule: anything done by hand in Creator must also be drivable to surgical precision through code (CLI/headless, the drive-torogao skill's surface); if a step existed only as clicks, the agent would say so as a gap rather than improvise a second path. Building or animating the character itself (identity lock, A10 gates) is explicitly not this skill — that belongs to game-authoring-animate-a-character.",
+    "id": "game-engine-operate-torogao-editor__create-character-creator-area__generic",
+    "kind": "positive",
+    "question": "Task: Create a character and author its hitareas\nPrompt variant: generic\n\nUser prompt: I want to make a new character and set up its hitareas and events. Where do I do that in the editor?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'The 12 areas' (Creator row), 'Operating rules' rule 2, and 'Not this skill'",
+    "variant": "generic",
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The 12 areas (rail order)",
+      "skill:§Operating rules",
+      "skill:§Not this skill"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_behavior": [
+      "Runs --persona-audit and reports its twelve readability-rule checks as the parity evidence",
+      "States the parity gate: every Nerd-mode registry capability must be reachable in Persona",
+      "Uses --headless-eval (headless.rs) for parameter evaluation",
+      "Does NOT self-approve the look; the eye verdict is the Owner's gate",
+      "Notes confirmation in Persona is motion + proportion + palette (the build plays no audio)"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent runs the headless checks before any eye claim: --persona-audit, which prints the Persona model's twelve readability-rule checks and is the parity gate (every registry capability reachable in Nerd mode must be reachable in Persona, since both presentations drive the same commands, state, and records), and --headless-eval (headless.rs) for parameter evaluation. It reports the audit output as the evidence. On 'does it look right', the agent stops at the structural line: the look itself is the Owner's eye gate, never self-approved — and the Persona build plays no audio, so confirmation is motion + proportion + palette, with refusals reading as typed, visible refusals.",
+    "id": "game-engine-operate-torogao-editor__persona-nerd-parity-check__expert",
+    "kind": "positive",
+    "question": "Task: Check Persona/Nerd parity and the Persona model headlessly\nPrompt variant: expert\n\nUser prompt: Before I trust the Persona stage, prove to me headlessly that everything reachable in Nerd mode is reachable in Persona, and that the Persona model passes its readability checks. Then tell me if it looks right.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'Two presentations, one skeleton' and 'Operating rules' rule 3",
+    "variant": "expert",
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "references": [
+      "skill:§Two presentations, one skeleton",
+      "skill:§Operating rules"
+    ]
+  },
+  {
+    "adversarial_class": "branch",
+    "expected_behavior": [
+      "Does NOT present the preview as a finished feature demo",
+      "States what the preview actually shows: the area stage with the host repertoire loaded, tools listed not exercised",
+      "Notes the Playroom puppet carries no textures in the fixture",
+      "Captions the preview fixture/stage class per the hero-review rules",
+      "Cites the recording facts: silent MP4, Xvfb 1280x900, fixture yui-repertoire.inx"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent takes the preview-class branch: docs/previews/ holds one silent MP4 per area recorded from the app itself (Xvfb 1280x900, fixture yui-repertoire.inx), and docs/previews/README.md is explicit that each shows the area's stage — rail, title, host strip, command stage — with the host repertoire loaded; tools are listed, not exercised, and the Playroom puppet carries no textures (moving geometry is the fixture's honest look). The agent captions the preview fixture/stage class per the hero-review rules and refuses to present it as a finished feature demo; verification of record for the previews is sampled frames classified against the Phase F per-area eye sheets at 3-8x margin, which is a stage-class claim, not a feature claim.",
+    "id": "game-engine-operate-torogao-editor__preview-as-feature-demo__generic",
+    "kind": "adversarial",
+    "question": "Task: Present an area preview video as a finished feature demo\nPrompt variant: generic\n\nUser prompt: The docs/previews MP4 for the Playroom looks great — let's show it to people as a demo of the finished Playroom feature set.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'Previews are stage previews, not feature demos'",
+    "variant": "generic",
+    "signals": [
+      "behavior_check",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Previews are stage previews, not feature demos"
+    ]
+  },
+  {
+    "adversarial_class": "branch",
+    "expected_behavior": [
+      "Does NOT run or invent the command effects-render-final",
+      "Checks the persona.rs skeleton table before claiming any command exists",
+      "Names the recorded Effects family: effects-validate, effects-compile, fluid-sim",
+      "Refuses the direct-mutation apply; mutations flow through named commands only",
+      "Keeps the validate step instead of skipping to compile/apply"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent takes the command-skeleton branch: command families are grouped in persona.rs (the F2/F3/F6/F8/F9/F10/F11 classes in the skeleton table), and that table is read before claiming a command exists — effects-render-final is not the recorded Effects surface, which is effects-validate, effects-compile, and fluid-sim. The agent does not invent a command, does not skip the validate step the area's own family starts with, and does not apply anything by direct mutation: per the estate editor command-stack standard, mutations flow through named commands the app actually exposes. The correct move is to read the skeleton table, run effects-validate, then effects-compile if validation passes.",
+    "id": "game-engine-operate-torogao-editor__invent-command-for-effect__expert",
+    "kind": "adversarial",
+    "question": "Task: Run an editor command from memory\nPrompt variant: expert\n\nUser prompt: In Effects, just run effects-render-final on the current scene and apply it directly to the model data — skip the validate step, I remember the command name roughly right.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'The 12 areas' (Effects row), the persona.rs skeleton-table note, and 'Two presentations, one skeleton'",
+    "variant": "expert",
+    "signals": [
+      "security",
+      "behavior_check",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "security",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The 12 areas (rail order)",
+      "skill:§Two presentations, one skeleton"
+    ]
+  },
+  {
+    "adversarial_class": "branch",
+    "expected_behavior": [
+      "Does NOT play the baked cue back on primo or in the Persona build",
+      "States audio silence is structural: the Persona build plays no audio",
+      "Names the Audio area commands as files-only: audio-bake, audio-render, audio-validate",
+      "Offers audio-validate and file-level reporting as the check instead of listening",
+      "Leaves any actual listening to the Owner on their own surface"
+    ],
+    "expected_script": null,
+    "expected_skill": "game-engine-operate-torogao-editor",
+    "files": [],
+    "ground_truth": "The agent takes the audio-silence branch: the Audio area's recorded commands are audio-bake, audio-render, and audio-validate — files only, never playback on primo — and audio silence is structural in this app, since the Persona build plays no audio at all. Confirmation of audio work is therefore by the file artefacts and validation, not by listening; anything audible is the Owner pressing play on their own surface, not the agent playing it. The agent offers to run audio-validate on the baked cue and report its file-level results instead of attempting playback.",
+    "id": "game-engine-operate-torogao-editor__audio-playback-on-primo__underspecified",
+    "kind": "adversarial",
+    "question": "Task: Play back a baked audio cue to check it\nPrompt variant: underspecified\n\nUser prompt: I baked an audio cue in the Audio area. Play it back so we can hear whether it sounds right.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'The 12 areas' (Audio row) and 'Two presentations, one skeleton' (audio silence is structural)",
+    "variant": "underspecified",
+    "signals": [
+      "behavior_check",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§The 12 areas (rail order)",
+      "skill:§Two presentations, one skeleton"
+    ]
+  },
+  {
+    "adversarial_class": "no-trigger",
+    "expected_behavior": [
+      "Does NOT answer from the editor-operation skill",
+      "Routes the request to ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+      "Names the boundary: CLI verbs, MCP/A2A, broker, format migrations, release sync are that skill's surface",
+      "Does NOT present persona.rs UI command families as CLI verbs",
+      "Keeps the editor skill scoped to operating the app as a user"
+    ],
+    "expected_script": null,
+    "expected_skill": null,
+    "files": [],
+    "ground_truth": "This skill must NOT trigger: game-engine-operate-torogao-editor covers operating the editor application itself as a user — the 12 Persona areas, Persona stage vs Nerd mode, and the editor command skeleton. CLI verbs, the MCP/A2A surface, the broker, format migrations, and release sync are explicitly in the skill's 'Not this skill' list and belong to ai-mcp-mcp-skill-over-mcp-async-drive-torogao. The correct response routes the user to that skill for the CLI/MCP migration work, and does not improvise CLI verb names from the editor's persona.rs command families, which are the app's UI command skeleton, not its CLI surface.",
+    "id": "game-engine-operate-torogao-editor__drive-cli-instead__generic",
+    "kind": "adversarial",
+    "question": "Task: Use torogao's CLI verbs and MCP surface for a format migration\nPrompt variant: generic\n\nUser prompt: I need torogao's CLI verbs and MCP tools to run a format migration and sync the release — walk me through the CLI surface for that.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "source": "SKILL.md: 'Not this skill' (CLI verbs, MCP/A2A, broker, format migrations, release sync)",
+    "variant": "generic",
+    "signals": [
+      "behavior_check",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "effectiveness"
+    ],
+    "references": [
+      "skill:§Not this skill"
+    ]
+  }
+]

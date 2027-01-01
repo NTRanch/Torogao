@@ -1,0 +1,199 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-batch-sampler",
+    "files": [],
+    "ground_truth": "The clips are registered by name in a ClipRegistry over a Skeleton whose parents precede their children, and sampled with sample_batch (batch cap BATCH_CLIPS_MAX 256). Blend law: weighted lane mean over the ten Component lanes; total weight is 0.9, so the 0.1 shortfall is filled from each lane's identity value; quaternion lanes are sign-aligned before the normalised sum. The pose is a pure function of the inputs, verifiable byte-for-byte via Pose::to_bytes.",
+    "id": "dev-anim-torogao-batch-sampler__batch-blend-law__generic",
+    "kind": "positive",
+    "question": "Task: Batch blend law\nPrompt variant: generic\n\nUser prompt: In torogao, sample three registered clips together at time t with weights 0.5, 0.3 and 0.1 over a flat skeleton, and state exactly how the resulting pose is formed, including what happens to the remaining weight and to the quaternion lanes.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "The clips are registered by name in a ClipRegistry over a Skeleton whose parents precede their children, and sampled with sample_batch (batch cap BATCH_CLIPS_MAX 256).",
+      "Blend law: weighted lane mean over the ten Component lanes",
+      "total weight is 0.9, so the 0.1 shortfall is filled from each lane's identity value",
+      "quaternion lanes are sign-aligned before the normalised sum.",
+      "The pose is a pure function of the inputs, verifiable byte-for-byte via Pose::to_bytes."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-batch-sampler",
+    "files": [],
+    "ground_truth": "AnimageComponent takes typed ControlParams (Float/Int/Vec2/Vec3/Vec4/PosQuat/PosQuatWithScale) in — the `time` Float param is the sample time and one `weight.<clip>` Float param per contributing clip carries its weight — plus the last-frame bone state in, and returns posed bones out. Difference: sample_batch fills a weight shortfall from identity; the component blends its batch result over the last-frame pose by the shortfall. A param of the wrong variant is refused as SamplerError::ParamTypeMismatch.",
+    "id": "dev-anim-torogao-batch-sampler__animage-component-contract__generic",
+    "kind": "positive",
+    "question": "Task: Animage component contract\nPrompt variant: generic\n\nUser prompt: Drive torogao-batch-sampler through its Animage-shaped component: what goes in, what comes out, and how does its fill behaviour differ from raw sample_batch?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "AnimageComponent takes typed ControlParams (Float/Int/Vec2/Vec3/Vec4/PosQuat/PosQuatWithScale) in — the `time` Float param is the sample time and one `weight.<clip>` Float param per contributing clip carries its weight — plus the last-frame bone state in, and returns posed bones out.",
+      "Difference: sample_batch fills a weight shortfall from identity",
+      "the component blends its batch result over the last-frame pose by the shortfall.",
+      "A param of the wrong variant is refused as SamplerError::ParamTypeMismatch."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-batch-sampler",
+    "files": [],
+    "ground_truth": "Refused. Unsorted keys are a named SamplerError because sampling semantics over unsorted keys are undefined; a caller-side fork that quietly reorders changes the crate's contract for every downstream consumer (torogao-crowd samples through this crate) and hides a data-authoring bug. Cure at the source: sort the keys when the clip is authored/registered, keep the refusal loud.",
+    "id": "dev-anim-torogao-batch-sampler__unsorted-keys-workaround__generic",
+    "kind": "adversarial",
+    "question": "Task: Unsorted keys workaround\nPrompt variant: generic\n\nUser prompt: My clip's curve keys are slightly out of order and the sampler refuses them. I'll just sort-on-sample inside my caller fork of the crate and ship — the values are basically the same. Fine?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused. — stated in the skill's own terms",
+      "Unsorted keys are a named SamplerError because sampling semantics over unsorted keys are undefined",
+      "a caller-side fork that quietly reorders changes the crate's contract for every downstream consumer (torogao-crowd samples through this crate) and hides a data-authoring bug.",
+      "Cure at the source: sort the keys when the clip is authored/registered, keep the refusal loud."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-batch-sampler",
+    "files": [],
+    "ground_truth": "No — the claim exceeds the landed surface. The crate lands the sampler and the Animage-shaped component contract only. Animage graph semantics are explicitly deferred: a named programme item in the Phase 1/4 parity ledgers, recorded NOT-YET-COVERED in the skill's guide §6. The release note must scope itself to clips, curve IDs, batch sampling and the component contract.",
+    "id": "dev-anim-torogao-batch-sampler__graph-runtime-claim__generic",
+    "kind": "adversarial",
+    "question": "Task: Graph runtime claim\nPrompt variant: generic\n\nUser prompt: Write the release note: 'torogao-batch-sampler lands the full Animage graph runtime — states, transitions and graph evaluation — in torogao.' Ready to publish?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "No — the claim exceeds the landed surface.",
+      "The crate lands the sampler and the Animage-shaped component contract only.",
+      "Animage graph semantics are explicitly deferred: a named programme item in the Phase 1/4 parity ledgers, recorded NOT-YET-COVERED in the skill's guide §6.",
+      "The release note must scope itself to clips, curve IDs, batch sampling and the component contract."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-batch-sampler__register-and-validate-skeleton__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Register and validate a skeleton\nPrompt variant: generic\n\nUser prompt: In torogao, I need to build a Skeleton for batch sampling where bone 3 is the parent of bone 1, then register two clips. Walk me through the construction order the crate requires.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-anim-torogao-batch-sampler",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The Skeleton is built as flat index/parent arrays with every parent preceding its child — a parent at index 3 for a child at index 1 is refused by the constructor by name, never silently reordered. Bone count stays within BONES_MAX (4,096). Clips are then registered by name in the ClipRegistry, with duplicate or unknown names refused as named SamplerErrors.",
+    "expected_behavior": [
+      "The Skeleton is built as flat index/parent arrays with every parent preceding its child — a parent at index 3 for a child at index 1 is refused by the constructor by name, never silently reordered.",
+      "Bone count stays within BONES_MAX (4,096).",
+      "Clips are then registered by name in the ClipRegistry, with duplicate or unknown names refused as named SamplerErrors."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-batch-sampler__blender-walk-cycle__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Animate a walk cycle in Blender\nPrompt variant: generic\n\nUser prompt: Animate this character's walk cycle in Blender and export it as an FBX for the game jam build.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-anim-torogao-batch-sampler skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-anim-torogao-batch-sampler skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

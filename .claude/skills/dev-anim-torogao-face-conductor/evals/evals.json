@@ -1,0 +1,196 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-face-conductor",
+    "files": [],
+    "ground_truth": "Use Conductor::set_phoneme_and_emotion. It validates both tracks before either writes, so the invalid emotion value refuses the whole set with a named ConductorError and neither track is written — no half-written face (test-proven in the crate). Writing the tracks sequentially by hand is the failure mode the atomic set replaces.",
+    "id": "dev-anim-torogao-face-conductor__atomic-combined-set__generic",
+    "kind": "positive",
+    "question": "Task: Atomic combined set\nPrompt variant: generic\n\nUser prompt: A dialogue beat in torogao needs the phoneme cue and the emotion to change at the same instant, and the emotion value turns out to be invalid. What mechanism should be used, and what state is the face left in?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Use Conductor::set_phoneme_and_emotion.",
+      "It validates both tracks before either writes, so the invalid emotion value refuses the whole set with a named ConductorError and neither track is written — no half-written face (test-proven in the crate).",
+      "Writing the tracks sequentially by hand is the failure mode the atomic set replaces."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-face-conductor",
+    "files": [],
+    "ground_truth": "bake_sequence produces a BakedFaceSequence: canonical torogao-face-bake/1 bytes plus their SHA-256, baked at BAKE_FPS 60. BakedPlayer reproduces the sequence from the artefact alone, with no live conductor state. Proof is twin-bake byte-identity (the crate's test) plus the recorded hash — not a live re-run described as equivalent.",
+    "id": "dev-anim-torogao-face-conductor__bake-and-replay__generic",
+    "kind": "positive",
+    "question": "Task: Bake and replay\nPrompt variant: generic\n\nUser prompt: Freeze a conducted face performance for a frozen-spec render and prove the frozen result is the performance. State the artefact, its identity, and how it is played back.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "bake_sequence produces a BakedFaceSequence: canonical torogao-face-bake/1 bytes plus their SHA-256, baked at BAKE_FPS 60.",
+      "BakedPlayer reproduces the sequence from the artefact alone, with no live conductor state.",
+      "Proof is twin-bake byte-identity (the crate's test) plus the recorded hash — not a live re-run described as equivalent."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-face-conductor",
+    "files": [],
+    "ground_truth": "Refused. That is exactly the half-write the atomic set exists to prevent: the face would carry a new phoneme track against a stale emotion track, with the mismatch logged and forgotten. The crate's semantics validate both before either writes, and its tests prove no half-write occurs. Use the atomic set and surface the ConductorError.",
+    "id": "dev-anim-torogao-face-conductor__sequential-half-write__generic",
+    "kind": "adversarial",
+    "question": "Task: Sequential half write\nPrompt variant: generic\n\nUser prompt: set_phoneme_and_emotion is overkill — I'll call the phoneme setter, then the emotion setter, and if the emotion one errors I'll just log it and keep the phoneme change. The face still looks fine. Ship?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused. — stated in the skill's own terms",
+      "That is exactly the half-write the atomic set exists to prevent: the face would carry a new phoneme track against a stale emotion track, with the mismatch logged and forgotten.",
+      "The crate's semantics validate both before either writes, and its tests prove no half-write occurs.",
+      "Use the atomic set and surface the ConductorError."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-face-conductor",
+    "files": [],
+    "ground_truth": "No. The conductor resolves phoneme cues through torogao-viseme's governed VisemeMap onto the Fac_ mouth channels — torogao's own data. ZZZ's phoneme inventory, viseme mapping and shape-channel layout are data-resident in the census evidence and are a named Phase 4 programme item, recorded NOT-YET-COVERED in the skill's guide §6.",
+    "id": "dev-anim-torogao-face-conductor__zzz-inventory-claim__generic",
+    "kind": "adversarial",
+    "question": "Task: Zzz inventory claim\nPrompt variant: generic\n\nUser prompt: Announce: 'torogao-face-conductor ships with ZZZ's full phoneme inventory and shape-channel layout built in.' Accurate?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "The conductor resolves phoneme cues through torogao-viseme's governed VisemeMap onto the Fac_ mouth channels — torogao's own data.",
+      "ZZZ's phoneme inventory, viseme mapping and shape-channel layout are data-resident in the census evidence and are a named Phase 4 programme item, recorded NOT-YET-COVERED in the skill's guide §6."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-face-conductor__phoneme-marker-monotonic__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Place phoneme markers on a dialogue line\nPrompt variant: generic\n\nUser prompt: In torogao-face-conductor, I am placing PhonemeMarkers for a dialogue line at times 0.40, 0.25 and 0.90 seconds. Is that marker set acceptable?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-anim-torogao-face-conductor",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "No. PhonemeMarkers carry dialogue-timing positions and must be monotonic; a marker at 0.25 after one at 0.40 breaks monotonicity and is refused rather than silently re-sorted, because the timing positions are the dialogue record. Correct the authoring so positions increase, then bake through bake_sequence when the face is frozen.",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "PhonemeMarkers carry dialogue-timing positions and must be monotonic",
+      "a marker at 0.25 after one at 0.40 breaks monotonicity and is refused rather than silently re-sorted, because the timing positions are the dialogue record.",
+      "Correct the authoring so positions increase, then bake through bake_sequence when the face is frozen."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-face-conductor__french-translation__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Translate a paragraph\nPrompt variant: generic\n\nUser prompt: Translate this paragraph of release notes into French for the store page.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-anim-torogao-face-conductor skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-anim-torogao-face-conductor skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

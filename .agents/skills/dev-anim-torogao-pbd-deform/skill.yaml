@@ -1,0 +1,10 @@
+name: dev_anim_torogao_pbd_deform
+title: Local dev anim torogao pbd deform
+description: 'Use torogao''s PBD deformation core (crate torogao-pbd-deform) for deformable meshes in the estate NSFW engine: generated ribbon/rectangle meshes, a fixed-step solver with the six named constraint classes, primitive colliders, bone handoff, and byte-identical freeze/bake.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

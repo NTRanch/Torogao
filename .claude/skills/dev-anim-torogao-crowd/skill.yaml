@@ -1,0 +1,10 @@
+name: dev_anim_torogao_crowd
+title: Local dev anim torogao crowd
+description: 'Use torogao''s crowd animation foundation (crate torogao-crowd) for crowd work in the estate NSFW engine: the deterministic clip-texture baker over the batch sampler, the OneStateGraph CPU graph sampler, and the Montage data model with its priority evaluator.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

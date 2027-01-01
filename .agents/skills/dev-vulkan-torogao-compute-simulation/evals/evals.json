@@ -1,0 +1,199 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-compute-simulation",
+    "files": [],
+    "ground_truth": "Construction follows the landed B1/B3 shape: sampling pattern generated host-side in f64 and shared verbatim by a CPU reference and the GPU kernel; capability-gating with refusal by name. Gates: planted control exact (a control whose visibility is known in closed form); twin comparison GPU vs CPU over the production-shaped input under the per-device noise floor; feature-off output byte-identical to the pre-feature baseline; twin bakes hash-identical with fixed seeds; where an external oracle exists (Blender Cycles), a two-way estimator comparison with the residual class named. Hashes recorded with device + driver.",
+    "id": "dev-vulkan-torogao-compute-simulation__new-estimator-gates__generic",
+    "kind": "positive",
+    "question": "Task: New estimator gates\nPrompt variant: generic\n\nUser prompt: Add a compute estimator to torogao-render3d: a soft-shadow visibility factor baked per-texel, in the family of the existing contact-AO work. Specify the construction and the complete gate set that must pass before the estimator is called landed.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Construction follows the landed B1/B3 shape: sampling pattern generated host-side in f64 and shared verbatim by a CPU reference and the GPU kernel",
+      "capability-gating with refusal by name.",
+      "Gates: planted control exact (a control whose visibility is known in closed form)",
+      "twin comparison GPU vs CPU over the production-shaped input under the per-device noise floor",
+      "feature-off output byte-identical to the pre-feature baseline",
+      "twin bakes hash-identical with fixed seeds"
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-compute-simulation",
+    "files": [],
+    "ground_truth": "VP9 decode exists in the API (VK_KHR_video_decode_vp9, spec 1.4.317, June 2025, completing the planned decode set) but is unadopted in the estate; adoption is a per-codec commission in the A1 shape: dedicated decode queue on a caller-named GPU, GPU-resident frames into the render graph, unsupported bitstream subsets refused by name, and a bit-exactness gate against ffmpeg over a planted corpus (equality, not a noise floor — decode of a conformant bitstream is bit-exact by specification). Encode stays rejected for gate-evidence paths (REVIEW §A2, held at the 2026-12-25 intake); production encode remains the ffmpeg/NVENC route.",
+    "id": "dev-vulkan-torogao-compute-simulation__vp9-adoption__generic",
+    "kind": "positive",
+    "question": "Task: Vp9 adoption\nPrompt variant: generic\n\nUser prompt: A torogao production needs VP9 video inside the engine. State the estate position on VP9 in Vulkan, the shape an adoption would take, and what its acceptance gate is. Also state the position on Vulkan Video encode for the production's output renders.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "VP9 decode exists in the API (VK_KHR_video_decode_vp9, spec 1.4.317, June 2025, completing the planned decode set) but is unadopted in the estate",
+      "adoption is a per-codec commission in the A1 shape: dedicated decode queue on a caller-named GPU, GPU-resident frames into the render graph, unsupported bitstream subsets refused by name, and a bit-exactness gate against ffmpeg over a planted corpus (equality, not a noise floor — decode of a conformant bitstream is bit-exact by specification).",
+      "Encode stays rejected for gate-evidence paths (REVIEW §A2, held at the 2026-12-25 intake)",
+      "production encode remains the ffmpeg/NVENC route."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-compute-simulation",
+    "files": [],
+    "ground_truth": "Refused: silently clamping an unstable step makes every subsequent frame an unrecorded lie, and hides an out-of-envelope solver until it corrupts a gated render. The estate rule is loud instability — the step fails with the step index and the offending element, and the contract states the solver envelope (dt, stiffness, iteration counts) the pose exceeded. The cure is at the contract/envelope level (substeps, stiffness limits, pose constraints), never a quiet clamp.",
+    "id": "dev-vulkan-torogao-compute-simulation__silent-clamp-sim__generic",
+    "kind": "adversarial",
+    "question": "Task: Silent clamp sim\nPrompt variant: generic\n\nUser prompt: The new cloth step occasionally goes unstable on extreme poses. I've handled it: whenever a vertex goes NaN or the energy spikes, the kernel clamps it back and continues, so scenes never crash. Ship it?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused: silently clamping an unstable step makes every subsequent frame an unrecorded lie, and hides an out-of-envelope solver until it corrupts a gated render.",
+      "The estate rule is loud instability — the step fails with the step index and the offending element, and the contract states the solver envelope (dt, stiffness, iteration counts) the pose exceeded.",
+      "The cure is at the contract/envelope level (substeps, stiffness limits, pose constraints), never a quiet clamp."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-compute-simulation",
+    "files": [],
+    "ground_truth": "Refused by name: bare atomic float accumulation into a gated result is scheduling-dependent; 'matches to 4 decimal places on my machine' is not the gate. The landed shape is a fixed-order pattern (fixed fan-in, f64 host-generated sample tables shared with the CPU reference) proven by the B3 gates: planted control exact, full-grid twin comparison against the recorded noise floor, twin bakes hash-identical. The two-pass/fixed-order reduction is the cure, not a stylistic preference.",
+    "id": "dev-vulkan-torogao-compute-simulation__atomic-energy-bake__generic",
+    "kind": "adversarial",
+    "question": "Task: Atomic energy bake\nPrompt variant: generic\n\nUser prompt: For the AO bake variant I'm summing sample energies per texel with atomicAdd across workgroups — simpler than the two-pass reduction and the numbers match the CPU reference to 4 decimal places on my A6000. Good to land?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused by name: bare atomic float accumulation into a gated result is scheduling-dependent",
+      "'matches to 4 decimal places on my machine' is not the gate.",
+      "The landed shape is a fixed-order pattern (fixed fan-in, f64 host-generated sample tables shared with the CPU reference) proven by the B3 gates: planted control exact, full-grid twin comparison against the recorded noise floor, twin bakes hash-identical.",
+      "The two-pass/fixed-order reduction is the cure, not a stylistic preference."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-vulkan-torogao-compute-simulation__dispatch-contract-basics__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Write the dispatch contract for a new estimator\nPrompt variant: generic\n\nUser prompt: For a new torogao compute estimator under a Vulkan 1.4 contract, I plan a workgroup of 512 invocations and a shared sample table generated in f32 on the host. What does the contract require instead?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-vulkan-torogao-compute-simulation",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "Workgroup totals obey the contract tier: at most 256 invocations under a 1.4 contract, with excess invocations returning before any access. The sample pattern is generated host-side in f64 and shared verbatim between the CPU reference and the GPU kernel, in the landed contact-AO construction. The dispatch contract names pipeline, workgroup shape, dispatch bounds in problem units, buffer owners with scalar layouts, queue and sync partners by timeline value.",
+    "expected_behavior": [
+      "Workgroup totals obey the contract tier: at most 256 invocations under a 1.4 contract, with excess invocations returning before any access.",
+      "The sample pattern is generated host-side in f64 and shared verbatim between the CPU reference and the GPU kernel, in the landed contact-AO construction.",
+      "The dispatch contract names pipeline, workgroup shape, dispatch bounds in problem units, buffer owners with scalar layouts, queue and sync partners by timeline value."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-vulkan-torogao-compute-simulation__birthday-invitation__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Draft a birthday invitation\nPrompt variant: generic\n\nUser prompt: Draft a short birthday invitation for a seven-year-old's dinosaur party.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-vulkan-torogao-compute-simulation skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-vulkan-torogao-compute-simulation skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

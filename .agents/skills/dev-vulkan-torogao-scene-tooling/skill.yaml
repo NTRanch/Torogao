@@ -1,0 +1,10 @@
+name: dev_vulkan_torogao_scene_tooling
+title: Local vulkan torogao scene tooling
+description: 'Build or review Vulkan scene tooling for torogao, the estate NSFW engine: render-graph construction for torogao-render3d, descriptor strategy, pipeline acquisition under the frozen-spec law, GPU-driven submission, streaming, and renderer-side asset conditioning. Use when torogao work needs a render graph or pass structure, a binding-model decision (descriptor sets, push descriptors, descriptor buffers, descriptor heap), indirect draws or GPU culling, mesh shaders, scene or texture streaming, lightmap UV conditioning for AO bakes, decoded-video frames entering the render graph, offline frozen-spec frame rendering, or renderer profiling.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true
