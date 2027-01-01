@@ -1,0 +1,13 @@
+[package]
+name = "torogao-map"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Data-first tilemap layer for Torogao (sprite-forge adaptation, 2026-12-30): a validated map bundle (tilesets/layers/props/objects/portals/materials), NavGrid BFS reachability, painting extraction (terrain tiles + prop boxes), chunk/layout/parallax validators, Tiled/Godot/LDtk exports with an honest unexported-classes report, and Wang-16/blob-47 autotile builders with exhaustive seam proofs."
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
