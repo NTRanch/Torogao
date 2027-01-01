@@ -368,10 +368,10 @@ mod tests {
 
     fn model_with_smile() -> Model {
         let mut body = mesh("Test_Body");
-        // Smile delta: vertex 1 moves +0.03 in Y (a 3-4-5
+        // Smile delta: vertex 2 moves +0.03 in Y (a 3-4-5
         // scaled delta: (0, 0.03, 0.04) has length 0.05).
         body.targets = vec![MorphTarget {
-            entries: vec![(1, [0.0, 0.03, 0.04], [0.0, 0.0, 0.0])],
+            entries: vec![(2, [0.0, 0.03, 0.04], [0.0, 0.0, 0.0])],
             stored_position_entries: 1,
         }];
         body.target_names = vec!["Fac_Mth_Smile".to_string()];
@@ -452,7 +452,7 @@ mod tests {
         // 0.04999999888..., 1.1e-9 off the f64 ideal —
         // the 1e-6 tolerance matches the top asserts.
         assert!((resolved.measured[0].max_displacement_m - 0.05).abs() < 1e-6);
-        // Vertex 1 rises 2.0 + 0.03 = 2.03 at weight 1.
+        // Vertex 2 rises 2.0 + 0.03 = 2.03 at weight 1.
         let top = body_top(&model, &resolved.mesh_weights).expect("top");
         assert!((top - 2.03).abs() < 1e-6, "top {top}");
         // At rest the same model tops at 2.0.
