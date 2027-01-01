@@ -204,7 +204,11 @@ fn drive_route(session: &mut Session<CampaignCore>) -> Vec<String> {
         "post-swap replay diverged at {:?}",
         post.first_divergence
     );
-    assert_eq!(post.chain, session.chain());
+    // The reloaded session's chain is seeded with the
+    // envelope tip (the runtime's checkpoint semantics,
+    // Session::load), so the replayed segment chain equals
+    // the session chain past that seed entry.
+    assert_eq!(post.chain, session.chain()[1..]);
     tokens.push(format!(
         "final steps={step} checksum={} cleared={} status={}",
         session.core().state_hash().0,
