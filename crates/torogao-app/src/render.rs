@@ -325,6 +325,15 @@ fn prepare_part(
 
 /// Prepares one frame from the scene's evaluated state.
 pub fn prepare_frame(scene: &mut Scene) -> AppResult<PreparedFrame> {
+    prepare_frame_on(scene, None)
+}
+
+/// Prepares one frame, framing its canvas onto the
+/// named output geometry when `fit` carries one (an
+/// export preset's canvas, see `frame_canvas_fit`);
+/// without one the canvas is the model's native
+/// framing, unchanged.
+pub fn prepare_frame_on(scene: &mut Scene, fit: Option<(u32, u32)>) -> AppResult<PreparedFrame> {
     let texture_count = scene.textures.len();
     let puppet = &mut scene.puppet;
     let order = draw_order(puppet);
@@ -455,7 +464,10 @@ pub fn prepare_frame(scene: &mut Scene) -> AppResult<PreparedFrame> {
         ));
     }
     Ok(PreparedFrame {
-        canvas: frame_canvas(min, max),
+        canvas: match fit {
+            Some((width, height)) => frame_canvas_fit(min, max, width, height),
+            None => frame_canvas(min, max),
+        },
         parts,
         mask_sources,
         skipped,
@@ -508,6 +520,63 @@ fn frame_canvas(min: Vec2, max: Vec2) -> Canvas {
     Canvas {
         width,
         height,
+        view,
+    }
+}
+
+/// The canvas framing for world bounds under a named
+/// output geometry (an export preset): the canvas is
+/// exactly the target size, and the padded bounds are
+/// fitted into it with the composition the take encode
+/// step used to apply to a finished native-canvas
+/// raster — uniform scale to fit, centred, the
+/// remainder pad. Rendering onto this canvas
+/// rasterizes the frame at the target geometry inside
+/// the engine; no finished frame is resampled.
+fn frame_canvas_fit(min: Vec2, max: Vec2, target_width: u32, target_height: u32) -> Canvas {
+    if !min.x.is_finite() || !min.y.is_finite() || !max.x.is_finite() || !max.y.is_finite() {
+        return Canvas {
+            width: target_width,
+            height: target_height,
+            view: identity_view(),
+        };
+    }
+    let span_x = (max.x - min.x).max(1.0);
+    let span_y = (max.y - min.y).max(1.0);
+    let pad_x = span_x * CANVAS_PADDING_FRACTION;
+    let pad_y = span_y * CANVAS_PADDING_FRACTION;
+    let min_x = min.x - pad_x;
+    let min_y = min.y - pad_y;
+    let span_x = span_x + 2.0 * pad_x;
+    let span_y = span_y + 2.0 * pad_y;
+    let scale = ((target_width as f32) / span_x).min((target_height as f32) / span_y);
+    let centre_x = min_x + span_x / 2.0;
+    let centre_y = min_y + span_y / 2.0;
+    // Model space is y-down, as in `frame_canvas`: the
+    // padded bounds' centre lands on the canvas centre,
+    // at `scale` canvas pixels per world unit on both
+    // axes.
+    let view = [
+        2.0 * scale / (target_width as f32),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -2.0 * scale / (target_height as f32),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -2.0 * scale * centre_x / (target_width as f32),
+        2.0 * scale * centre_y / (target_height as f32),
+        0.0,
+        1.0,
+    ];
+    Canvas {
+        width: target_width,
+        height: target_height,
         view,
     }
 }
@@ -895,7 +964,22 @@ impl Renderer {
     /// Renders the scene's current evaluated state offscreen
     /// at canvas size and reads the pixels back.
     pub fn render(&mut self, scene: &mut Scene) -> AppResult<(RgbaImage, RenderReport)> {
-        self.render_inner(scene, &[])
+        self.render_inner(scene, &[], None)
+    }
+
+    /// Renders offscreen onto a named output geometry
+    /// (an export preset's canvas): the frame is
+    /// rasterized at exactly `width`x`height`, the model
+    /// fitted into it at render time — the composition
+    /// the take encode's scale/pad step used to apply to
+    /// a native-canvas raster after the fact.
+    pub fn render_on_canvas(
+        &mut self,
+        scene: &mut Scene,
+        width: u32,
+        height: u32,
+    ) -> AppResult<(RgbaImage, RenderReport)> {
+        self.render_inner(scene, &[], Some((width, height)))
     }
 
     /// Renders offscreen with the physics debug overlay:
@@ -904,15 +988,16 @@ impl Renderer {
     /// report's notes.
     pub fn render_debug(&mut self, scene: &mut Scene) -> AppResult<(RgbaImage, RenderReport)> {
         let segments = physics_overlay_segments(&scene.puppet);
-        self.render_inner(scene, &segments)
+        self.render_inner(scene, &segments, None)
     }
 
     fn render_inner(
         &mut self,
         scene: &mut Scene,
         debug_segments: &[[f32; 2]],
+        fit: Option<(u32, u32)>,
     ) -> AppResult<(RgbaImage, RenderReport)> {
-        let frame = prepare_frame(scene)?;
+        let frame = prepare_frame_on(scene, fit)?;
         let canvas = frame.canvas;
         let target = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("torogao offscreen target"),
@@ -1719,7 +1804,7 @@ fn build_line_pipeline(
 
 #[cfg(test)]
 mod tests {
-    use super::blend_slug;
+    use super::{Vec2, blend_slug, frame_canvas_fit};
 
     #[test]
     fn blend_slugs_cover_the_fixture_set() {
@@ -1729,5 +1814,35 @@ mod tests {
         assert_eq!(blend_slug("AddGlow"), ("linear_dodge", true));
         assert_eq!(blend_slug("ClipToLower"), ("clip_to_lower", true));
         assert_eq!(blend_slug("SomethingElse"), ("normal", false));
+    }
+
+    #[test]
+    fn fit_canvas_is_exact_and_centres_the_padded_bounds() {
+        // Bounds 100x200 pad to 110x220 around centre
+        // (50, 100); fitted into 1920x1080 the height
+        // binds: scale = 1080/220, drawn 540x1080.
+        let canvas = frame_canvas_fit(Vec2::new(0.0, 0.0), Vec2::new(100.0, 200.0), 1920, 1080);
+        assert_eq!((canvas.width, canvas.height), (1920, 1080));
+        let view = canvas.view;
+        // The padded centre maps to NDC (0, 0).
+        let cx = view[0] * 50.0 + view[12];
+        let cy = view[5] * 100.0 + view[13];
+        assert!(cx.abs() < 1e-6, "centre x maps to 0, got {cx}");
+        assert!(cy.abs() < 1e-6, "centre y maps to 0, got {cy}");
+        // The padded min corner (-5, -10): x sits at the
+        // drawn half-width inside the canvas, y fills the
+        // height exactly (NDC +1, model space is y-down).
+        let scale = 1080.0_f32 / 220.0;
+        let half_ndc_x = 110.0 * scale / 1920.0;
+        let min_x = view[0] * -5.0 + view[12];
+        let min_y = view[5] * -10.0 + view[13];
+        assert!(
+            (min_x + half_ndc_x).abs() < 1e-5,
+            "padded min x at -{half_ndc_x}, got {min_x}"
+        );
+        assert!(
+            (min_y - 1.0).abs() < 1e-5,
+            "padded min y at +1, got {min_y}"
+        );
     }
 }

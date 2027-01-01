@@ -504,7 +504,8 @@ pub struct TakeExportReport {
 
 /// Exports a take: verifies the model bytes against the
 /// take's rig + motion hash, replays through the session
-/// host while rendering every frame, encodes under
+/// host while rendering every frame onto the preset's
+/// canvas, encodes under
 /// `preset` (h264 required — a preset export never falls
 /// back to another codec silently), builds the timeline
 /// through the CLI crate's video implementation, and
@@ -565,7 +566,7 @@ pub fn export_take(
     write_take(&out_dir.join(TAKE_FILE), take, Some(model_path), true)?;
     let mut renderer = Renderer::new()?;
     let mut render_frame = |scene: &mut Scene, frame: u64| -> AppResult<()> {
-        let (image, _) = renderer.render(scene)?;
+        let (image, _) = renderer.render_on_canvas(scene, preset.width, preset.height)?;
         let encoded = encode_png(&image)?;
         let name = format!("frame-{frame:05}.png");
         std::fs::write(frames_dir.join(&name), encoded).map_err(|err| AppError::Io {
@@ -576,9 +577,11 @@ pub fn export_take(
     };
     let (replay_report, _) = replay(take, scene, &mut render_frame)?;
 
-    // Encode the performance clip under the preset: fit
-    // the native frame inside the preset geometry,
-    // preserving aspect, pad centred on black.
+    // Encode the performance clip under the preset. The
+    // frames were rendered onto the preset's canvas by
+    // the engine (`render_on_canvas`), so the scale/pad
+    // filter meets on-geometry frames; it stays as the
+    // encode's own statement of the composition.
     let performance_path = out_dir.join(TAKE_CLIP);
     run_ffmpeg(&[
         "-y".into(),
