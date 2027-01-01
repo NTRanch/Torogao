@@ -9,11 +9,13 @@
 //!   sprite-intake colour-lock <master.png> <frame.png> <out.png> [bands]
 //!   sprite-intake sheet-qc <frame.png>...
 //!   sprite-intake loop-select <frame.png>... (min_len max_len)
+//!   sprite-intake descriptors <frame.png>
 
 use std::process::ExitCode;
 
 use torogao_sprite_intake::{
-    LoopClass, QcThresholds, colour_lock, recover_grid, select_loop, sheet_qc, soft_matte,
+    LoopClass, QcThresholds, colour_lock, palette_descriptors, recover_grid, select_loop, sheet_qc,
+    soft_matte,
 };
 
 fn load(path: &str) -> Result<image::RgbaImage, String> {
@@ -93,8 +95,13 @@ fn run(args: &[String]) -> Result<String, String> {
                 .ok_or("loop-select: no loop fits the bounds")?;
             serde_json::to_string(&choice).map_err(|e| e.to_string())
         }
+        "descriptors" => {
+            let input = load(args.get(1).ok_or("descriptors: missing input")?)?;
+            let report = palette_descriptors(&input);
+            serde_json::to_string(&report).map_err(|e| e.to_string())
+        }
         _ => Err(format!(
-            "unknown subcommand {cmd:?}; expected matte|grid-recover|colour-lock|sheet-qc|loop-select"
+            "unknown subcommand {cmd:?}; expected matte|grid-recover|colour-lock|sheet-qc|loop-select|descriptors"
         )),
     }
 }
