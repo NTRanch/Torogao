@@ -136,6 +136,10 @@ pub mod reference;
 #[forbid(unsafe_code)]
 pub mod scene3d;
 #[forbid(unsafe_code)]
+/// The pose-stills route (pose_render.py stills half):
+/// face_stills framing arithmetic and morph-set
+/// resolution for the `pose-stills` bin.
+pub mod stills;
 pub mod setscene;
 #[forbid(unsafe_code)]
 pub mod skin;

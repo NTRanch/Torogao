@@ -50,6 +50,10 @@ name = "render3d-skin-still"
 path = "src/bin/skin_still.rs"
 
 [[bin]]
+name = "pose-stills"
+path = "src/bin/pose_stills.rs"
+
+[[bin]]
 name = "render3d-plain-still"
 path = "src/bin/plain_still.rs"
 
