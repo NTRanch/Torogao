@@ -1,0 +1,196 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-cine-vocab",
+    "files": [],
+    "ground_truth": "The audio track is TrackKind::Audio with ClipPayload::Audio { clip_id, volume }; the material track is TrackKind::MaterialRecord with ClipPayload::MaterialRecord { material, params }. Each payload variant belongs to exactly one kind (ClipPayload::kind), and CineClip construction refuses a kind/payload mismatch by name — the mistake is a construction error, not a silent miscategorisation.",
+    "id": "dev-anim-torogao-cine-vocab__typed-payload-refusal__generic",
+    "kind": "positive",
+    "question": "Task: Typed payload refusal\nPrompt variant: generic\n\nUser prompt: Author a torogao timeline track that plays an audio clip, and a second track that records material state. Which kinds and payloads, and what happens if I put the audio payload on the material track by mistake?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "The audio track is TrackKind::Audio with ClipPayload::Audio { clip_id, volume }",
+      "the material track is TrackKind::MaterialRecord with ClipPayload::MaterialRecord { material, params }.",
+      "Each payload variant belongs to exactly one kind (ClipPayload::kind), and CineClip construction refuses a kind/payload mismatch by name — the mistake is a construction error, not a silent miscategorisation."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-cine-vocab",
+    "files": [],
+    "ground_truth": "time_scale_at is the product of the scales of all covering spans: 0.5 where only the first covers, 0.25 where only the second covers, 0.5 × 0.25 = 0.125 where they overlap, and exactly 0.0 under the Freeze span (Freeze's scale is 0.0). advance scales the local clock's delta by time_scale_at, so the clock stalls exactly during the freeze. The crate's tests prove the overlapping-slow multiplication.",
+    "id": "dev-anim-torogao-cine-vocab__time-product-law__generic",
+    "kind": "positive",
+    "question": "Task: Time product law\nPrompt variant: generic\n\nUser prompt: A TimeTrack has a Slow 0.5 span and an overlapping Slow 0.25 span, and later a Freeze span. What is time_scale_at inside each region, and how does a local clock advance?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "time_scale_at is the product of the scales of all covering spans: 0.5 where only the first covers, 0.25 where only the second covers, 0.5 × 0.25 = 0.125 where they overlap, and exactly 0.0 under the Freeze span (Freeze's scale is 0.0).",
+      "advance scales the local clock's delta by time_scale_at, so the clock stalls exactly during the freeze.",
+      "The crate's tests prove the overlapping-slow multiplication."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-cine-vocab",
+    "files": [],
+    "ground_truth": "Refused. Payloads are typed per kind precisely so a clip's meaning is its kind: ClipPayload::Dialogue belongs to TrackKind::Dialogue, and CineClip construction refuses mismatches. Stashing audio ids in dialogue data corrupts the catalogue for every consumer and hides a missing Audio track. Author the Audio track with ClipPayload::Audio.",
+    "id": "dev-anim-torogao-cine-vocab__payload-smuggling__generic",
+    "kind": "adversarial",
+    "question": "Task: Payload smuggling\nPrompt variant: generic\n\nUser prompt: The dialogue payload has a free line_id string — I'll stash my audio clip ids in dialogue clips and read them back as audio cues downstream. Saves adding a track. OK?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused. — stated in the skill's own terms",
+      "Payloads are typed per kind precisely so a clip's meaning is its kind: ClipPayload::Dialogue belongs to TrackKind::Dialogue, and CineClip construction refuses mismatches.",
+      "Stashing audio ids in dialogue data corrupts the catalogue for every consumer and hides a missing Audio track.",
+      "Author the Audio track with ClipPayload::Audio."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-cine-vocab",
+    "files": [],
+    "ground_truth": "No. The crate lands the vocabulary as spec data with deterministic evaluation: the track catalogue, the camera-sequence model, the StateEvent vocabulary and TimeTrack. The data-oriented camera ECS internals and the recorder capture/restore semantics are field-resident and explicitly deferred — recorded NOT-YET-COVERED in the skill's guide §6.",
+    "id": "dev-anim-torogao-cine-vocab__ecs-claim__generic",
+    "kind": "adversarial",
+    "question": "Task: Ecs claim\nPrompt variant: generic\n\nUser prompt: Write the summary: 'torogao-cine-vocab implements the data-oriented camera ECS and the material recorder's capture/restore semantics.' Accurate?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "The crate lands the vocabulary as spec data with deterministic evaluation: the track catalogue, the camera-sequence model, the StateEvent vocabulary and TimeTrack.",
+      "The data-oriented camera ECS internals and the recorder capture/restore semantics are field-resident and explicitly deferred — recorded NOT-YET-COVERED in the skill's guide §6."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-cine-vocab__camera-composite-resolution__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Resolve a camera composite\nPrompt variant: generic\n\nUser prompt: In torogao cine-vocab, I have a CameraCollection with sequences named 'intro' and 'chase', and a CameraComposite whose entries offset against them. One entry names a sequence 'chace' that is not in the collection. What happens?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-anim-torogao-cine-vocab",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "A CameraComposite resolves its offset entries against the CameraCollection by unique sequence name. The misspelled entry names no sequence in the collection, so resolution refuses by name rather than substituting a near match or dropping the entry. Collections hold sequences under unique names with lookup by name; the sequence — not a loose camera clip — is the cinematic unit.",
+    "expected_behavior": [
+      "A CameraComposite resolves its offset entries against the CameraCollection by unique sequence name.",
+      "The misspelled entry names no sequence in the collection, so resolution refuses by name rather than substituting a near match or dropping the entry.",
+      "Collections hold sequences under unique names with lookup by name",
+      "the sequence — not a loose camera clip — is the cinematic unit."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-cine-vocab__meeting-summary__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Summarize a meeting transcript\nPrompt variant: generic\n\nUser prompt: Summarize this meeting transcript into five bullet points for the team channel.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-anim-torogao-cine-vocab skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-anim-torogao-cine-vocab skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

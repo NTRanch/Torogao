@@ -1,0 +1,10 @@
+name: dev_anim_torogao_batch_sampler
+title: Local dev anim torogao batch sampler
+description: 'Use torogao''s batch curve sampler (crate torogao-batch-sampler) for data-oriented animation in the estate NSFW engine: clips registered by name, flat skeleton arrays, curve-ID lanes, weighted multi-clip batch sampling, canonical pose bytes, and the Animage-shaped component contract.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

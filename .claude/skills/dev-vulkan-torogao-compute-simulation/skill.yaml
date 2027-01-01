@@ -1,0 +1,10 @@
+name: dev_vulkan_torogao_compute_simulation
+title: Local vulkan torogao compute simulation
+description: 'Build or review Vulkan compute and simulation pipelines for torogao, the estate NSFW engine: the torogao-render3d compute line — ray-query contact AO and AO bakes, cloth and soft-body simulation, hair and spring secondary motion, particle and fluid scene work, and compute feeding frozen-spec renders. Use when torogao work needs a compute shader, a simulation step, an estimator or bake kernel, a deterministic GPU reduction, async queue placement, or the Vulkan Video decode position for a new codec.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true

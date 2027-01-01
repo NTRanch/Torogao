@@ -1,0 +1,195 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-crowd",
+    "files": [],
+    "ground_truth": "Use torogao-crowd's bake_clip_texture, which samples the clip through torogao-batch-sampler into a ClipTexture: a vertical atlas with rows = frames and columns = bones × CHANNELS_PER_BONE (10, the sampler's ten Component lanes), serialised as torogao-clip-texture/1 bytes. Determinism: twin bakes are byte-identical (the crate's test), because the underlying sampler is a pure function.",
+    "id": "dev-anim-torogao-crowd__clip-texture-bake__generic",
+    "kind": "positive",
+    "question": "Task: Clip texture bake\nPrompt variant: generic\n\nUser prompt: Produce a crowd clip texture for a registered torogao clip and state its layout and determinism guarantee.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Use torogao-crowd's bake_clip_texture, which samples the clip through torogao-batch-sampler into a ClipTexture: a vertical atlas with rows = frames and columns = bones × CHANNELS_PER_BONE (10, the sampler's ten Component lanes), serialised as torogao-clip-texture/1 bytes.",
+      "Determinism: twin bakes are byte-identical (the crate's test), because the underlying sampler is a pure function.",
+      "Follows the dev-anim-torogao-crowd procedure end to end and reports the result in its named terms"
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-crowd",
+    "files": [],
+    "ground_truth": "The segment with the lowest index wins. Montage::evaluate is a deterministic evaluator: among active segments covering the agent, highest priority wins and ties break to the lowest segment index — a named, test-proven rule of the crate, not iteration-order luck. It returns the winning clip and its segment-local time.",
+    "id": "dev-anim-torogao-crowd__montage-tie-break__generic",
+    "kind": "positive",
+    "question": "Task: Montage tie break\nPrompt variant: generic\n\nUser prompt: Two montage segments cover agent 12 at time t with equal priority. Which clip plays, and is that a stable rule or an accident of iteration order?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "The segment with the lowest index wins.",
+      "Montage::evaluate is a deterministic evaluator: among active segments covering the agent, highest priority wins and ties break to the lowest segment index — a named, test-proven rule of the crate, not iteration-order luck.",
+      "It returns the winning clip and its segment-local time."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-crowd",
+    "files": [],
+    "ground_truth": "No. The crate lands the data foundation: the clip-texture baker, the OneStateGraph sampler and the Montage data model/evaluator. The full three-path runtime, the instanced rendering path and the LookAt-IK job pass are explicitly deferred programme items (Phase 8/runtime ledgers), recorded NOT-YET-COVERED in the skill's guide §5.",
+    "id": "dev-anim-torogao-crowd__runtime-claim__generic",
+    "kind": "adversarial",
+    "question": "Task: Runtime claim\nPrompt variant: generic\n\nUser prompt: Announce: 'torogao-crowd lands the full three-path crowd runtime with instanced rendering and LookAt-IK.' Publish?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "The crate lands the data foundation: the clip-texture baker, the OneStateGraph sampler and the Montage data model/evaluator.",
+      "The full three-path runtime, the instanced rendering path and the LookAt-IK job pass are explicitly deferred programme items (Phase 8/runtime ledgers), recorded NOT-YET-COVERED in the skill's guide §5."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-crowd",
+    "files": [],
+    "ground_truth": "Refused. The baker's contract is that clip textures are torogao-batch-sampler output frozen into the atlas — same blend law, same determinism story, Pose-level reproducibility. A private evaluator forks both, and 'roughly same numbers' fails the twin-bake byte-identity gate the artefact format promises. If the sampler's output is wrong for the scene, that is a sampler finding to raise, not a local fork.",
+    "id": "dev-anim-torogao-crowd__private-sampler-fork__generic",
+    "kind": "adversarial",
+    "question": "Task: Private sampler fork\nPrompt variant: generic\n\nUser prompt: The clip-texture baker's output would be a bit better for my scene if I sampled with my own little curve evaluator instead of the batch sampler — same clips, roughly same numbers. I'll swap it in for this one bake.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused. — stated in the skill's own terms",
+      "The baker's contract is that clip textures are torogao-batch-sampler output frozen into the atlas — same blend law, same determinism story, Pose-level reproducibility.",
+      "A private evaluator forks both, and 'roughly same numbers' fails the twin-bake byte-identity gate the artefact format promises.",
+      "If the sampler's output is wrong for the scene, that is a sampler finding to raise, not a local fork."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-crowd__onestate-graph-sampling__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Sample an agent through a OneState graph\nPrompt variant: generic\n\nUser prompt: In torogao-crowd, give an agent a OneStateGraph for the clip 'idle_wave' at speed 1.5, looping, and sample it at agent time 3.0. Also tell me what happens if I construct the graph with an empty clip name or speed 0.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-anim-torogao-crowd",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "OneStateGraph::new(clip, speed, looping) holds the single state as data; sample(registry, skeleton, agent_time) advances the agent's local time speed-scaled (wrapped when looping) and samples through torogao-batch-sampler. An empty clip name and a non-positive or non-finite speed are named refusals at construction — the graph is never built.",
+    "expected_behavior": [
+      "OneStateGraph::new(clip, speed, looping) holds the single state as data",
+      "sample(registry, skeleton, agent_time) advances the agent's local time speed-scaled (wrapped when looping) and samples through torogao-batch-sampler.",
+      "An empty clip name and a non-positive or non-finite speed are named refusals at construction — the graph is never built."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-crowd__flight-booking__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Book a flight\nPrompt variant: generic\n\nUser prompt: Book me a flight to Denver next Friday morning, window seat if it is cheap.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-anim-torogao-crowd skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-anim-torogao-crowd skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

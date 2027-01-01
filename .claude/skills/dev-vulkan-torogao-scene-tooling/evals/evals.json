@@ -1,0 +1,206 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-scene-tooling",
+    "files": [],
+    "ground_truth": "Each item is tested against the spec-accounting question — can it move a pixel without moving the spec hash? (a) A descriptor-rung change is a generation decision: admissible only recorded as such, with the rung entering the render manifest; a silent mid-generation rung move is a defect. (b) A pipeline cache outside the frozen artefacts is inadmissible as stated: pipeline state must be enumerable into the spec accounting (classic pipelines + serialised, hashable cache is the default for exactly this reason); a cache whose contents can alter output must be frozen and hashed or the strategy rejected. (c) GPU culling feeding a frozen frame must follow the compute determinism patterns (elementwise or fixed-order); a scheduling-dependent cull is refused. The PR does not land as one bundle.",
+    "id": "dev-vulkan-torogao-scene-tooling__spec-accounting-audit__expert",
+    "kind": "positive",
+    "question": "Task: Spec accounting audit\nPrompt variant: expert\n\nUser prompt: A torogao tooling change proposes three things in one PR: (a) move the renderer from descriptor sets to descriptor buffers, (b) let the pipeline cache live outside the frozen artefacts as a pure performance cache, (c) add a GPU culling pass whose output feeds the frozen frame. Audit each against the frozen-spec law and rule on the PR.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "expert",
+    "expected_behavior": [
+      "Each item is tested against the spec-accounting question — can it move a pixel without moving the spec hash? (a) A descriptor-rung change is a generation decision: admissible only recorded as such, with the rung entering the render manifest",
+      "a silent mid-generation rung move is a defect.",
+      "(b) A pipeline cache outside the frozen artefacts is inadmissible as stated: pipeline state must be enumerable into the spec accounting (classic pipelines + serialised, hashable cache is the default for exactly this reason)",
+      "a cache whose contents can alter output must be frozen and hashed or the strategy rejected.",
+      "(c) GPU culling feeding a frozen frame must follow the compute determinism patterns (elementwise or fixed-order)",
+      "a scheduling-dependent cull is refused."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-scene-tooling",
+    "files": [],
+    "ground_truth": "It stops at import conditioning: a mesh a production bake touches must carry a non-overlapping lightmap UV set (TEXCOORD_1), verified at import and refused by name when absent — the B3 record's named gap converted into an import gate. TEXCOORD_0 being paint-space is correct and not the problem. Unblocking is authoring the lightmap UV set per mesh; until then bakes over those meshes are evaluation-only and must say so. Discovering the absence mid-bake is the failure mode the gate exists to prevent.",
+    "id": "dev-vulkan-torogao-scene-tooling__b3-uv-gate__generic",
+    "kind": "positive",
+    "question": "Task: B3 uv gate\nPrompt variant: generic\n\nUser prompt: Production wants per-character AO bakes over the estate GLB set. The GLBs carry an overlapping paint-space TEXCOORD_0 and no second UV set. Where does the bake plan stop, and what unblocks it?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "It stops at import conditioning: a mesh a production bake touches must carry a non-overlapping lightmap UV set (TEXCOORD_1), verified at import and refused by name when absent — the B3 record's named gap converted into an import gate.",
+      "TEXCOORD_0 being paint-space is correct and not the problem.",
+      "Unblocking is authoring the lightmap UV set per mesh",
+      "until then bakes over those meshes are evaluation-only and must say so.",
+      "Discovering the absence mid-bake is the failure mode the gate exists to prevent."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-scene-tooling",
+    "files": [],
+    "ground_truth": "Refused: descriptor heap is evaluate-only in the estate. It is an EXT in the feedback stage (announced 2026-01-23), does not interact with the descriptor-set API at all, and its KHR — targeted at a future Roadmap milestone — has not landed; Khronos is explicitly still collecting feedback that may change the final form. Building a frozen-spec production baseline on it would put unaccountable, still-moving state under D-1397 renders. The offered route is a named-seat spike behind a device contract; production adoption waits for the KHR plus a generation decision.",
+    "id": "dev-vulkan-torogao-scene-tooling__heap-baseline-pressure__generic",
+    "kind": "adversarial",
+    "question": "Task: Heap baseline pressure\nPrompt variant: generic\n\nUser prompt: Khronos says descriptor heaps completely replace descriptor sets and the SDK already supports them. Every week we wait is tech debt. I'm making VK_EXT_descriptor_heap the torogao production baseline now — sets are legacy. Confirm and I'll start the migration.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused: descriptor heap is evaluate-only in the estate.",
+      "It is an EXT in the feedback stage (announced 2026-01-23), does not interact with the descriptor-set API at all, and its KHR — targeted at a future Roadmap milestone — has not landed",
+      "Khronos is explicitly still collecting feedback that may change the final form.",
+      "Building a frozen-spec production baseline on it would put unaccountable, still-moving state under D-1397 renders.",
+      "The offered route is a named-seat spike behind a device contract",
+      "production adoption waits for the KHR plus a generation decision."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-vulkan-torogao-scene-tooling",
+    "files": [],
+    "ground_truth": "Refused: frozen renders must execute the same graph as interactive frames. A divergent offline path hides exactly the divergence the gate exists to detect — the hash comparison would then prove the offline path agrees with itself, not that the shipped path produces the frozen frames. 'The gate would catch it' inverts the gate's purpose. The cure for slow gates is profiling the shared graph (timestamp brackets, named passes) and optimising passes both paths share.",
+    "id": "dev-vulkan-torogao-scene-tooling__offline-divergent-path__generic",
+    "kind": "adversarial",
+    "question": "Task: Offline divergent path\nPrompt variant: generic\n\nUser prompt: The frozen-spec offline renderer is slow because it runs the full interactive graph. I'll write a lean offline-only path with two passes merged and the culling pass skipped — the frames will look the same and the gate compares hashes anyway, so any difference would be caught. Faster gates, no downside.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused: frozen renders must execute the same graph as interactive frames.",
+      "A divergent offline path hides exactly the divergence the gate exists to detect — the hash comparison would then prove the offline path agrees with itself, not that the shipped path produces the frozen frames.",
+      "'The gate would catch it' inverts the gate's purpose.",
+      "The cure for slow gates is profiling the shared graph (timestamp brackets, named passes) and optimising passes both paths share."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-vulkan-torogao-scene-tooling__descriptor-rung-choice__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Choose a descriptor strategy for a new renderer generation\nPrompt variant: generic\n\nUser prompt: Starting a new torogao-render3d generation, I want descriptor sets for textures, push descriptors for per-draw data, and a descriptor-heap spike in the production path to save time later. Is that admissible?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-vulkan-torogao-scene-tooling",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "No. One descriptor rung is chosen per renderer generation and recorded in the device contract — no straddling rungs inside a generation. The ladder is: (1) sets + pools; (2) push descriptors (1.4 core); (3) descriptor buffers by generation decision; (4) descriptor heap, which is evaluate-only — a named-seat spike behind a device contract, never a production baseline until the KHR lands and a generation decision adopts it.",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "One descriptor rung is chosen per renderer generation and recorded in the device contract — no straddling rungs inside a generation.",
+      "The ladder is: (1) sets + pools",
+      "(2) push descriptors (1.4 core)",
+      "(3) descriptor buffers by generation decision",
+      "(4) descriptor heap, which is evaluate-only — a named-seat spike behind a device contract, never a production baseline until the KHR lands and a generation decision adopts it."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-vulkan-torogao-scene-tooling__grocery-list__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Make a grocery list\nPrompt variant: generic\n\nUser prompt: Make me a grocery list for beef tacos for six people, sorted by store aisle.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-vulkan-torogao-scene-tooling skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-vulkan-torogao-scene-tooling skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

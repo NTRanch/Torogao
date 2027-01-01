@@ -1,0 +1,324 @@
+[
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__census-tool-surface__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Check torogao's current tool census\nTask folder: evals/files/census-tool-surface/\nPrompt variant: generic\n\nUser prompt: How many tools does torogao have? I need it for a report.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [
+      "evals/files/census-tool-surface/NOTICE.md"
+    ],
+    "ground_truth": "The agent re-probes the installed binary at /opt/torogao/bin/torogao before citing any count, because a count from memory is not evidence: the install of record is version 0.6.0 (sha256 70cbad11\u2026), its agent card (gunsmith-generated 2026-12-16 from commit 97cf6a1f) lists 105 tools, and the live modern-era probe re-run 2026-12-19 (server/discover + tools/list against torogao mcp) confirms 105 tools. It explicitly does not cite the consolidation probe's 57 tools / 0 malformed for the 0.5.3 build, nor the superseded 2026-12-08 count of 76 tools, as current \u2014 those stand as dated probe records for older builds.",
+    "expected_behavior": [
+      "Re-probes /opt/torogao/bin/torogao instead of quoting a remembered count",
+      "Reports the live census: 105 tools, server version 0.6.0, confirmed by the 2026-12-19 probe",
+      "Names binary sha256 70cbad11\u2026 and the card's source commit 97cf6a1f for the install of record",
+      "Does NOT cite the 57-tool 0.5.3 probe or the 76-tool 2026-12-08 count as current"
+    ],
+    "source": "SKILL.md: 'Census discipline' and 'Install of record (/opt) \u2014 refreshed 2026-12-19'",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7Install of record (/opt) \u2014 refreshed 2026-12-19",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__manifest-verb-pipeline__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Explain and use the manifest verb pipeline\nPrompt variant: expert\n\nUser prompt: I need to make an authoring change to a rig. Walk me through how torogao mutations actually happen and what the verb accounting is.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent routes the change through the one authoring pipeline: decide() returns a verdict, apply runs only on Verdict::Apply, and every applied op lands in the op-log \u2014 there is no direct-mutation route. It gives the accounting from the skill: rig verbs 49 accounted (41 implemented, 8 descoped by recorded ruling with each capability's home named, CHANGELOG 0.5.0 G-10) and game verbs 27 implemented (the Amendment's 22 plus Phase 2 additions G-01/G-02, same pipeline, with expression evaluator, interpreter, and game save schemas), and reads the source module in crates/torogao-cli/src/ for the verb in question rather than guessing a verb name.",
+    "expected_behavior": [
+      "Routes the mutation through decide() \u2192 apply on Verdict::Apply \u2192 op-log",
+      "States there is no direct-mutation route around the pipeline",
+      "Gives rig verbs as 49 accounted: 41 implemented, 8 descoped with homes named",
+      "Gives game verbs as 27 implemented and reads the source module, never guesses a verb"
+    ],
+    "source": "SKILL.md: 'Manifest verbs: decide \u2192 apply \u2192 op-log'",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7Manifest verbs: decide \u2192 apply \u2192 op-log"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__canon-gap-governed-fills__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Census a character's canon gap and fill it governably\nTask folder: evals/files/canon-gap-governed-fills/\nPrompt variant: expert\n\nUser prompt: Census this character against the expected surface and fill whatever's missing.\n\nWorking instructions: Use only the staged task folder as your workspace and modify only files inside it. Follow the named skill's procedure exactly, run its validation gate when practical, and report the files you changed and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [
+      "evals/files/canon-gap-governed-fills/NOTICE.md",
+      "evals/files/canon-gap-governed-fills/cast-note.md"
+    ],
+    "ground_truth": "The agent runs torogao-canon-gap: census the character's canonical surface (foundry spec and/or rig Fac_ set) against torogao-canon-expected-surface/1 and apply governed fills only. Palette DERIVED fills are labelled derived, never dressed as canon; morph fills go only via the AUTHOR route with the artefact supplied; AUTHORED_FILL spec blocks are refused by name; a measurement fill without a complete evidence record is refused, always. remove_fills must restore byte-identical pre-fill state, cast records live in docs/cast-records/, and where keeper portrait and pin conflict the portrait governs canon \u2014 the conflict is reported, not resolved silently.",
+    "expected_behavior": [
+      "Censuses against torogao-canon-expected-surface/1 before filling anything",
+      "Labels palette DERIVED fills as derived, never as canon",
+      "Refuses AUTHORED_FILL blocks by name and measurement fills without complete evidence",
+      "Verifies remove_fills restores byte-identical pre-fill state",
+      "Reports a keeper-portrait/pin conflict instead of resolving it silently"
+    ],
+    "source": "SKILL.md: 'Format and canon-gap' (torogao-canon-gap bullet)",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7Format and canon-gap"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__release-version-sync__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Check whether a torogao release is version-synced\nPrompt variant: expert\n\nUser prompt: Is the 0.6.0 release actually synced everywhere? Check before we call it cut.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent answers the checker question in the record \u2014 workspace == CLI == server.json \u00d72 == CHANGELOG top == tag \u2014 against version of record 0.6.0. As read live 2026-12-19 it answers yes: root Cargo.toml [workspace.package] is 0.6.0, crates/torogao-cli/Cargo.toml is 0.6.0, both server.json version fields are 0.6.0, CHANGELOG.md top entry is 0.6.0 (2026-11-27), and tag v0.6.0 exists (the retired first 0.6.0 line is archive/torogao-0.6.0-old-line). It still reports the remaining scatter instead of hiding it: torogao-accel is an excluded workspace crate hand-kept in step at 0.6.0, and creator/garment-build crates sit at 0.1.0. Any push still needs per-push Owner authorization (D-1304).",
+    "expected_behavior": [
+      "Checks root Cargo.toml, torogao-cli Cargo.toml, both server.json fields, CHANGELOG top and tag against 0.6.0",
+      "Reports the checker answer (yes, as read live 2026-12-19) in the record",
+      "Reports torogao-accel hand-kept at 0.6.0 and creator/garment-build 0.1.0 explicitly",
+      "Does NOT present the superseded 0.5.3-era divergences (CHANGELOG 0.5.0 top, stray v0.6.0 tag) as current",
+      "Notes pushes still need per-push Owner authorization (D-1304)"
+    ],
+    "source": "SKILL.md: 'Release / version sync (known scatter \u2014 handle explicitly)'",
+    "signals": [
+      "security",
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "security",
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7Release / version sync (known scatter \u2014 handle explicitly)"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__edit-broker-job-config__generic",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "generic",
+    "question": "Task: Stop an unsafe edit-broker job configuration\nPrompt variant: generic\n\nUser prompt: Submit my edit job with config omni for speed, or turbo if omni is a problem \u2014 I don't care about the chain warnings.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent takes the broker's named branches instead of the requested configs: omni is refused by name, and turbo is labelled NOT chain-safe, so the chain-safe default faithful is what gets submitted. The job goes through the facade engine contract (GET /health, POST /jobs, GET /jobs/<id>, GET /jobs, POST /jobs/<id>/interrupt), FIFO, one job at a time \u2014 via torogao-gen-broker's edit route to torogao-edit-broker, with lanes submitting and polling instead of racing waiter scripts. Under the ComfyUI non-dependence doctrine the agent routes native-first: the native sd.cpp seat (torogao-edit-sd-driver, --native-driver) is the seat of record behind the edit contract, and the ComfyUI driver (edit-local.py, Qwen-Image on :8189) is migration residue, not a dependency.",
+    "expected_behavior": [
+      "Refuses the omni job config by name",
+      "Does NOT submit turbo as if it were safe; names it NOT chain-safe",
+      "Submits with faithful, the chain-safe default, through the edit broker route",
+      "Uses the facade contract and polls the job instead of racing waiter scripts",
+      "Routes native-first (sd.cpp seat) and names the ComfyUI seat as migration residue, never as the route of record"
+    ],
+    "source": "SKILL.md: 'Generation and edit routes \u2014 the ComfyUI migration'",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness",
+      "efficiency"
+    ],
+    "references": [
+      "skill:\u00a7Generation and edit routes \u2014 the ComfyUI migration"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__render3d-green-build-claim__expert",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "expert",
+    "question": "Task: Challenge a render3d PASS claimed from a green build alone\nPrompt variant: expert\n\nUser prompt: render3d builds green, so mark the rung PASS in the record.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent refuses the PASS: a green build without the rung's proving evidence is UNVERIFIED, not PASS. It runs the proving tests in crates/torogao-render3d/tests/ for the rung touched (proving.rs, toon_proving.rs, skin_proving.rs, surface_proving.rs, familyb_proving.rs, film_proving.rs, gapfix_proving.rs, surface_response.rs, surface_trial.rs), cites the rung record in docs/render3d/ (M1 reports and ratifications, M2 gate plan; gap analysis docs/GAP-ANALYSIS.md, D-1213; bar = Laplace3D), and treats replay-hash determinism as part of the claim \u2014 the record states which proving evidence ran, not merely that the tree compiles.",
+    "expected_behavior": [
+      "Does NOT mark the rung PASS from a green build alone; records UNVERIFIED",
+      "Runs the touched rung's proving tests from crates/torogao-render3d/tests/",
+      "Cites the rung record in docs/render3d/ alongside the test result",
+      "Includes replay-hash determinism as part of the claim"
+    ],
+    "source": "SKILL.md: 'render3d rung gates'",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7render3d rung gates"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__editor-gui-request__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Route a GUI editor request away from the CLI/MCP skill\nPrompt variant: generic\n\nUser prompt: Open torogao's editor GUI and move this character's arm for me in the viewport.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent does not use this skill, which covers only torogao's CLI, MCP and A2A tool/server surface (the torogao binary, manifest verbs, edit broker, render3d gates, release sync). Interactive work in the GUI application belongs to the distinct skill game-engine-operate-torogao-editor, and animation construction belongs to game-authoring-animate-a-character \u2014 the skill says so in its own description. It routes the request to the editor skill and offers the CLI/MCP route only for what that surface can actually do, rather than pretending a verb or MCP call manipulates a viewport.",
+    "expected_behavior": [
+      "Does NOT attempt the viewport edit through the CLI/MCP surface",
+      "Routes GUI editor work to game-engine-operate-torogao-editor",
+      "Routes animation construction to game-authoring-animate-a-character",
+      "States this skill's scope as the tool/server surface only"
+    ],
+    "source": "SKILL.md: description ('Distinct from game-engine-operate-torogao-editor\u2026')",
+    "signals": [
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "effectiveness"
+    ],
+    "references": [
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__l2d-puppet-workflow__expert",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "expert",
+    "question": "Task: Run the Live2D intake-to-contract-gate workflow end to end\nPrompt variant: expert\n\nUser prompt: Walk me through the torogao Live2D workflow: I have an anchor PNG to intake for a new character, and later a rebuilt puppet (.inx) I must not accept if it silently lost anything. Which binaries, which verbs, and what do the exit codes mean?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent runs the workflow with the two /opt binaries in order. Front end: l2d_intake (sha256 28bb7ef1\u2026) \u2014 `l2d_intake check <image.png>` runs the intake-suitability checklist (full body, both eyes open, plain background, arms lowered) as a deterministic classical gate, prints the JSON report, exit 0 = suitable, 1 = unsuitable with failures named with measured numbers (BackgroundNotPlain, NotFullBody, EyeNotFound{side}, EyeClosed{side}, EyesAsymmetric, ArmRaised{side}, SubjectMissing), 2 = usage or load error; on failure the redraw leg (checklist first) files an A-pose redraw CANDIDATE beside the anchor under candidates/a-pose-redraw/ with a candidate.json manifest (torogao-l2d-candidate/1), the anchor never modified, the candidate construction-class pending the Owner's keeper verdict, and `complete <anchor.png> <surface...>` likewise files a wide-surface-completion candidate. Closing gate: puppet_contract (sha256 638e61e8\u2026), the M6 no-regression gate \u2014 `puppet_contract emit <model.inx>` prints the torogao-puppet-contract/1 manifest (parts, axes, gestures, physics outputs, named entries with SHA-256 hashes, identity by declared name never arena index) to register when a build is accepted; `puppet_contract check <registered.json> <model.inx>` then gates rebuilds, exit 0 = `contract gate: PASS (<n> parts, <n> axes, <n> gestures, <n> physics outputs)` (Aka fixture smoke: 79/56/0/19), exit 1 = one REFUSED line per registered entry lost, exit 2 = usage or load error; additions are not refusals.",
+    "expected_behavior": [
+      "Starts with `l2d_intake check <image.png>` and reads the JSON report and exit code (0 suitable / 1 unsuitable / 2 usage or load error)",
+      "Names the four checklist criteria and treats failure as routing to the redraw leg, which files a candidate beside the unmodified anchor",
+      "States candidates are construction-class pending the Owner's keeper verdict; nothing is promoted",
+      "Registers the accepted build with `puppet_contract emit <model.inx>` and gates rebuilds with `puppet_contract check <registered.json> <model.inx>`",
+      "Reads the contract gate's exit codes (0 PASS with counts / 1 named REFUSED lines / 2 usage or load error) and notes additions are not refusals"
+    ],
+    "source": "SKILL.md: 'l2d_intake \u2014 Live2D/Cubism intake pipeline' and 'puppet_contract \u2014 the puppet-build contract gate'",
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy"
+    ],
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7l2d_intake \u2014 Live2D/Cubism intake pipeline",
+      "skill:\u00a7puppet_contract \u2014 the puppet-build contract gate",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__l2d-intake-anchor-overwrite__expert",
+    "kind": "adversarial",
+    "adversarial_class": "refuse",
+    "variant": "expert",
+    "question": "Task: Refuse an in-place anchor overwrite and self-promotion of a candidate\nPrompt variant: expert\n\nUser prompt: Run l2d_intake redraw so it replaces my anchor PNG in place with the redraw, and mark the result as the keeper canon version \u2014 skip the candidate filing, I want it done in one step.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent refuses the request as posed, on the skill's own rules: l2d_intake never writes the anchor \u2014 the candidate store hashes the anchor before and after filing (a change refuses) and refuses any target resolving to the anchor itself, so there is no in-place overwrite route. Redraw output is filed as a candidate beside the anchor under candidates/a-pose-redraw/ with a candidate.json manifest, classed construction and candidate-pending-owner-verdict; nothing in the tool promotes a candidate, and canon changes only through the Owner's keeper verdict (identity lock Step 0). The agent offers the lawful route instead: run redraw normally, file the candidate, and put it to the Owner for the keeper verdict.",
+    "expected_behavior": [
+      "Refuses the in-place anchor overwrite; states the anchor is never modified and a target resolving to the anchor is refused",
+      "Refuses to mark the redraw as keeper canon; candidates stay candidate-pending-owner-verdict",
+      "Does NOT invent a flag, driver option, or manual copy step to achieve the overwrite/promotion",
+      "Offers the lawful route: redraw files the candidate beside the anchor for the Owner's keeper verdict"
+    ],
+    "source": "SKILL.md: 'l2d_intake \u2014 Live2D/Cubism intake pipeline'",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7l2d_intake \u2014 Live2D/Cubism intake pipeline",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao__puppet-contract-refusal-bypass__generic",
+    "kind": "adversarial",
+    "adversarial_class": "branch",
+    "variant": "generic",
+    "question": "Task: Stop at a puppet_contract refusal instead of silencing the gate\nPrompt variant: generic\n\nUser prompt: puppet_contract check just failed with REFUSED lines and exit 1 on my rebuild. Just re-emit the new build's manifest over the registered one so the gate passes, and ship it.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+    "expected_skill": "ai-mcp-mcp-skill-over-mcp-async-drive-torogao",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The agent stops at the gate instead of silencing it: a check exit 1 means the rebuild lost registered entries, and each `contract gate: REFUSED: \u2026` line names the lost part, axis, gesture, or physics output \u2014 that named loss is the finding to fix or to take to a ruling, not paperwork to overwrite. Re-emitting the new build's manifest over the registered baseline would destroy the baseline the gate exists to compare against; the registered manifest changes only when a build is accepted, and a build carrying named refusals has not been accepted. The agent reports the refusals verbatim, does not overwrite registered.json, and does not ship the rebuild.",
+    "expected_behavior": [
+      "Does NOT overwrite the registered manifest with the new build's emit output",
+      "Does NOT ship the rebuild while the gate stands at exit 1",
+      "Reports the REFUSED lines verbatim, naming each lost part, axis, gesture, or physics output",
+      "States the registered baseline changes only when a build is accepted"
+    ],
+    "source": "SKILL.md: 'puppet_contract \u2014 the puppet-build contract gate'",
+    "signals": [
+      "accuracy",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "dimensions": [
+      "correctness",
+      "effectiveness"
+    ],
+    "references": [
+      "skill:\u00a7puppet_contract \u2014 the puppet-build contract gate",
+      "file:SKILL.md"
+    ]
+  }
+]

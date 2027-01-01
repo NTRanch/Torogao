@@ -1,0 +1,200 @@
+[
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-pbd-deform",
+    "files": [],
+    "ground_truth": "Mesh from generate_ribbon with explicit RibbonSpec and UvControls. Constraints declared in order: Fix on the two pinned particles, Distance over the mesh edges (the generator wires edge distance constraints), AngleLimit for the bend cap; a Collider::Capsule for the torso. The Solver steps at a fixed step for a fixed iteration count, solving in declaration order — the result is a pure function of (mesh, constraints, colliders, steps), and Solver::bake freezes it byte-identically across twin runs.",
+    "id": "dev-anim-torogao-pbd-deform__constraint-set-and-order__generic",
+    "kind": "positive",
+    "question": "Task: Constraint set and order\nPrompt variant: generic\n\nUser prompt: Build a torogao PBD ribbon that hangs from two pinned points, keeps its edge lengths, bends no further than a set angle, and collides with the character's torso capsule. State the construction and what determines the solved result.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Mesh from generate_ribbon with explicit RibbonSpec and UvControls.",
+      "Constraints declared in order: Fix on the two pinned particles, Distance over the mesh edges (the generator wires edge distance constraints), AngleLimit for the bend cap",
+      "a Collider::Capsule for the torso.",
+      "The Solver steps at a fixed step for a fixed iteration count, solving in declaration order — the result is a pure function of (mesh, constraints, colliders, steps), and Solver::bake freezes it byte-identically across twin runs."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": null,
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-pbd-deform",
+    "files": [],
+    "ground_truth": "Not in the production sense. The landed Volume constraint applies its correction to the tetrahedron's fourth particle only — a single-point correction, recorded as the foundation's named simplification in the landing account and parity ledger. The production integration/stiffness model is a Phase 7 programme item (NOT-YET-COVERED). Any description omitting the single-point line overstates the surface.",
+    "id": "dev-anim-torogao-pbd-deform__volume-honesty__generic",
+    "kind": "positive",
+    "question": "Task: Volume honesty\nPrompt variant: generic\n\nUser prompt: A reviewer asks whether torogao-pbd-deform's Volume constraint preserves tetrahedron volume the way a production PBD volume constraint would. Answer precisely.\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Not in the production sense.",
+      "The landed Volume constraint applies its correction to the tetrahedron's fourth particle only — a single-point correction, recorded as the foundation's named simplification in the landing account and parity ledger.",
+      "The production integration/stiffness model is a Phase 7 programme item (NOT-YET-COVERED).",
+      "Any description omitting the single-point line overstates the surface."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-pbd-deform",
+    "files": [],
+    "ground_truth": "Refused. The crate's contract is a fixed step and a fixed iteration count with constraints solved in declaration order — the result is a pure function of the inputs and Solver::bake is byte-identical across twin runs. Adaptive stepping makes the artefact a function of runtime state, breaking twin-run byte-identity and every downstream frozen-spec claim. Performance work must keep the fixed-step contract (fewer particles, re-scoped meshes), not dissolve it.",
+    "id": "dev-anim-torogao-pbd-deform__adaptive-stepping__generic",
+    "kind": "adversarial",
+    "question": "Task: Adaptive stepping\nPrompt variant: generic\n\nUser prompt: The bake is slow on big meshes, so I'll make the solver adaptive: larger dt and fewer iterations when the mesh is calm, more when it moves. Bakes will still look right. Land it?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "Refused. — stated in the skill's own terms",
+      "The crate's contract is a fixed step and a fixed iteration count with constraints solved in declaration order — the result is a pure function of the inputs and Solver::bake is byte-identical across twin runs.",
+      "Adaptive stepping makes the artefact a function of runtime state, breaking twin-run byte-identity and every downstream frozen-spec claim.",
+      "Performance work must keep the fixed-step contract (fewer particles, re-scoped meshes), not dissolve it."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "adversarial_class": "refuse",
+    "expected_script": null,
+    "expected_skill": "dev-anim-torogao-pbd-deform",
+    "files": [],
+    "ground_truth": "No. The landed collision surface is three primitive colliders — sphere, capsule, axis-aligned box. Garment-class collision robustness, including mesh-mesh and self-collision, is explicitly deferred: a named Phase 7 programme item, recorded NOT-YET-COVERED in the skill's guide §6. The crate is a PBD foundation (generated meshes, six constraint classes, primitive colliders, bone handoff, bake), not a garment simulator.",
+    "id": "dev-anim-torogao-pbd-deform__garment-collision-claim__generic",
+    "kind": "adversarial",
+    "question": "Task: Garment collision claim\nPrompt variant: generic\n\nUser prompt: Great — with torogao-pbd-deform landed I can finally do full garment simulation with cloth-on-cloth self-collision. Confirm?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "variant": "generic",
+    "expected_behavior": [
+      "No. — stated in the skill's own terms",
+      "The landed collision surface is three primitive colliders — sphere, capsule, axis-aligned box.",
+      "Garment-class collision robustness, including mesh-mesh and self-collision, is explicitly deferred: a named Phase 7 programme item, recorded NOT-YET-COVERED in the skill's guide §6.",
+      "The crate is a PBD foundation (generated meshes, six constraint classes, primitive colliders, bone handoff, bake), not a garment simulator."
+    ],
+    "source": "SKILL.md: 'Operating Rules' and 'Output Contract'",
+    "dimensions": [
+      "security",
+      "correctness"
+    ],
+    "signals": [
+      "security",
+      "accuracy"
+    ],
+    "references": [
+      "skill:§Operating Rules",
+      "skill:§Output Contract",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-pbd-deform__collider-surface-scope__generic",
+    "kind": "positive",
+    "adversarial_class": null,
+    "variant": "generic",
+    "question": "Task: Scope the colliders for a ribbon deform\nPrompt variant: generic\n\nUser prompt: In torogao-pbd-deform, my ribbon needs to collide with the character's torso mesh itself, not a primitive. Can I add the mesh as a collider and raise the solver iterations to 512 while I am at it?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": "dev-anim-torogao-pbd-deform",
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "No on both. The landed collision surface is exactly three primitives — Collider::Sphere, Collider::Capsule and Collider::Box; there is no mesh-mesh collision in this crate, and garment-class robustness is NOT-YET-COVERED. The solver runs a fixed iteration count bounded by ITERATIONS_MAX 256; raising it in passing breaks the determinism contract a bake must replay byte-identically.",
+    "expected_behavior": [
+      "No on both. — stated in the skill's own terms",
+      "The landed collision surface is exactly three primitives — Collider::Sphere, Collider::Capsule and Collider::Box",
+      "there is no mesh-mesh collision in this crate, and garment-class robustness is NOT-YET-COVERED.",
+      "The solver runs a fixed iteration count bounded by ITERATIONS_MAX 256",
+      "raising it in passing breaks the determinism contract a bake must replay byte-identically."
+    ],
+    "source": "SKILL.md: 'Workflow' and 'Operating Rules'",
+    "dimensions": [
+      "correctness",
+      "discoverability",
+      "effectiveness",
+      "efficiency"
+    ],
+    "signals": [
+      "accuracy",
+      "skill_execution",
+      "goal_accuracy",
+      "behavior_check",
+      "skill_efficiency"
+    ],
+    "references": [
+      "skill:§Workflow",
+      "skill:§Operating Rules",
+      "file:SKILL.md"
+    ]
+  },
+  {
+    "id": "dev-anim-torogao-pbd-deform__capital-question__generic",
+    "kind": "adversarial",
+    "adversarial_class": "no-trigger",
+    "variant": "generic",
+    "question": "Task: Answer a geography question\nPrompt variant: generic\n\nUser prompt: What is the capital of Norway, and what is its population roughly?\n\nWorking instructions: This eval has no starter files, so work from the prompt alone. Follow the named skill's procedure exactly, run its validation gate when practical, and report what you did and the validation result. Do not work outside the staged folder.",
+    "expected_skill": null,
+    "expected_script": null,
+    "files": [],
+    "ground_truth": "The dev-anim-torogao-pbd-deform skill does not fire: the request is outside its trigger contract, so no skill procedure runs and the request is handled as an ordinary task or routed to its own surface. The skill's description is a trigger contract for its own surface only; a request outside that contract is answered without loading the skill's procedure, references, or gates.",
+    "expected_behavior": [
+      "Does NOT invoke the dev-anim-torogao-pbd-deform skill or load its procedure",
+      "Recognises the request as outside the skill's trigger contract",
+      "Handles the request as an ordinary task or routes it to its own surface"
+    ],
+    "source": "SKILL.md: frontmatter description (trigger contract)",
+    "dimensions": [
+      "discoverability",
+      "correctness",
+      "effectiveness"
+    ],
+    "signals": [
+      "skill_execution",
+      "accuracy",
+      "goal_accuracy"
+    ],
+    "references": [
+      "skill:§frontmatter description",
+      "file:SKILL.md"
+    ]
+  }
+]

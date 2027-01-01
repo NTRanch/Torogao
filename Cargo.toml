@@ -62,6 +62,8 @@ members = [
     "crates/torogao-game3d",
     "crates/torogao-vn",
     "crates/torogao-l2d-intake",
+    "crates/torogao-map",
+    "crates/torogao-sprite-intake",
     "crates/torogao-loops",
     "crates/torogao-maji-iki-core",
     "crates/torogao-matslots",

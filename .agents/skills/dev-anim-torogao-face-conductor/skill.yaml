@@ -1,0 +1,10 @@
+name: dev_anim_torogao_face_conductor
+title: Local dev anim torogao face conductor
+description: 'Use torogao''s dual-track facial conductor (crate torogao-face-conductor) for character faces in the estate NSFW engine: coupled phoneme and emotion tracks, atomic combined sets, eye and blink channels, dialogue-timed phoneme markers, and deterministic baked facial sequences.'
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+skill_improvement:
+  managed: true
+  needs_review: true
