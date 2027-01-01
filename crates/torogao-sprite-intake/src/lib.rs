@@ -657,7 +657,7 @@ mod tests {
         for y in 0..5 {
             for x in 0..6 {
                 let v = ((x * 37 + y * 91) % 251) as u8;
-                f.put_pixel(x, y, Rgba([v, 255 - v, (v * 3) % 256, 255]));
+                f.put_pixel(x, y, Rgba([v, 255 - v, ((v as u16 * 3) % 256) as u8, 255]));
             }
         }
         f
