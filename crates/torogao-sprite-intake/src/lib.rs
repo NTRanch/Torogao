@@ -718,6 +718,185 @@ pub fn sheet_qc(frames: &[RgbaImage], thresholds: &QcThresholds) -> SheetQcRepor
     }
 }
 
+// ------------------------------------------------------- F-T2 cycle QA
+
+/// Deterministic cycle-QA sub-scores (SABER follow-on F-T2, from
+/// grill G5): the deterministic core of the $S_{anim}$ evaluation at
+/// intake, beside M11's per-frame screen. Sub-scores are reported
+/// separately by name, never combined into one number, so no
+/// sub-score can hide another. The motion terms exist only against
+/// a reference cycle; without one they are `None` and the
+/// self-consistency terms (drift, flicker) carry the temporal
+/// check, as the grill ruled. Numeric only; visual approval stays
+/// the Owner's eye.
+#[derive(Clone, Debug, Serialize)]
+pub struct CycleQaReport {
+    /// Fraction of all pixels in all frames with partial alpha
+    /// (0 < a < 255): matte leakage in a hard-alpha intake.
+    pub alpha_leak_rate: f64,
+    /// Fraction of foreground pixels (alpha >= 128) whose RGB is
+    /// not in the given palette.
+    pub out_of_palette_rate: f64,
+    /// Fraction of always-opaque positions whose colour at the last
+    /// frame differs from the first: a region that should have
+    /// returned to itself and did not.
+    pub stationary_drift: f64,
+    /// One-frame blips per always-opaque position per interior
+    /// frame: a position whose colour leaves the colour its two
+    /// neighbouring frames agree on, for exactly one frame.
+    pub flicker_rate: f64,
+    /// IoU of the candidate's and reference's motion masks
+    /// (positions that change colour in at least one consecutive
+    /// pair; 1.0 when both masks are empty). `None` without a
+    /// reference of matching frame count.
+    pub motion_iou: Option<f64>,
+    /// Mean per-pair IoU of the frame-delta masks against the
+    /// reference (1.0 for a pair whose deltas are both empty).
+    /// `None` without a reference of matching frame count.
+    pub frame_delta_fidelity: Option<f64>,
+}
+
+fn rgb_of(p: &Rgba<u8>) -> [u8; 3] {
+    [p[0], p[1], p[2]]
+}
+
+fn motion_at(set: &[RgbaImage], x: u32, y: u32) -> bool {
+    set.windows(2)
+        .any(|pair| rgb_of(pair[0].get_pixel(x, y)) != rgb_of(pair[1].get_pixel(x, y)))
+}
+
+/// Score a candidate cycle. Temporal terms run over the frames'
+/// shared extent (smallest width and height in the set), and only
+/// over positions opaque (alpha = 255) in every frame: a position
+/// that is ever partial or transparent is counted by the leak and
+/// palette terms, never by drift or flicker. The motion terms
+/// additionally require the position opaque in every reference
+/// frame, and are `None` when the reference is absent, empty, or
+/// of a different frame count.
+pub fn cycle_qa(
+    frames: &[RgbaImage],
+    palette: &[[u8; 3]],
+    reference: Option<&[RgbaImage]>,
+) -> CycleQaReport {
+    let (mut partial, mut total, mut fg_count, mut off_palette) = (0u64, 0u64, 0u64, 0u64);
+    for f in frames {
+        for p in f.pixels() {
+            total += 1;
+            if p[3] > 0 && p[3] < 255 {
+                partial += 1;
+            }
+            if p[3] >= 128 {
+                fg_count += 1;
+                if !palette.contains(&rgb_of(p)) {
+                    off_palette += 1;
+                }
+            }
+        }
+    }
+    let rate = |n: u64, d: u64| if d == 0 { 0.0 } else { n as f64 / d as f64 };
+    let mut report = CycleQaReport {
+        alpha_leak_rate: rate(partial, total),
+        out_of_palette_rate: rate(off_palette, fg_count),
+        stationary_drift: 0.0,
+        flicker_rate: 0.0,
+        motion_iou: None,
+        frame_delta_fidelity: None,
+    };
+    if frames.is_empty() {
+        return report;
+    }
+    let n = frames.len();
+    let w = frames.iter().map(|f| f.width()).min().unwrap_or(0);
+    let h = frames.iter().map(|f| f.height()).min().unwrap_or(0);
+    let opaque_in =
+        |set: &[RgbaImage], x: u32, y: u32| set.iter().all(|f| f.get_pixel(x, y)[3] == 255);
+    let (mut pop, mut drifted, mut blips) = (0u64, 0u64, 0u64);
+    for y in 0..h {
+        for x in 0..w {
+            if !opaque_in(frames, x, y) {
+                continue;
+            }
+            pop += 1;
+            if rgb_of(frames[0].get_pixel(x, y)) != rgb_of(frames[n - 1].get_pixel(x, y)) {
+                drifted += 1;
+            }
+            for t in 1..n.saturating_sub(1) {
+                let prev = rgb_of(frames[t - 1].get_pixel(x, y));
+                let cur = rgb_of(frames[t].get_pixel(x, y));
+                let next = rgb_of(frames[t + 1].get_pixel(x, y));
+                if prev == next && cur != prev {
+                    blips += 1;
+                }
+            }
+        }
+    }
+    report.stationary_drift = rate(drifted, pop);
+    if n >= 3 {
+        report.flicker_rate = rate(blips, pop * (n as u64 - 2));
+    }
+    if let Some(reference) = reference {
+        if reference.len() == n && !reference.is_empty() {
+            let mw = w.min(reference.iter().map(|f| f.width()).min().unwrap_or(0));
+            let mh = h.min(reference.iter().map(|f| f.height()).min().unwrap_or(0));
+            let mut mask: Vec<bool> = Vec::with_capacity((mw * mh) as usize);
+            for y in 0..mh {
+                for x in 0..mw {
+                    mask.push(opaque_in(frames, x, y) && opaque_in(reference, x, y));
+                }
+            }
+            let at = |x: u32, y: u32| mask[(y * mw + x) as usize];
+            let (mut inter, mut union) = (0u64, 0u64);
+            for y in 0..mh {
+                for x in 0..mw {
+                    if !at(x, y) {
+                        continue;
+                    }
+                    let (cm, rm) = (motion_at(frames, x, y), motion_at(reference, x, y));
+                    if cm && rm {
+                        inter += 1;
+                    }
+                    if cm || rm {
+                        union += 1;
+                    }
+                }
+            }
+            report.motion_iou = Some(if union == 0 {
+                1.0
+            } else {
+                inter as f64 / union as f64
+            });
+            report.frame_delta_fidelity = Some(if n < 2 {
+                1.0
+            } else {
+                let mut sum = 0f64;
+                for t in 0..n - 1 {
+                    let (mut pi, mut pu) = (0u64, 0u64);
+                    for y in 0..mh {
+                        for x in 0..mw {
+                            if !at(x, y) {
+                                continue;
+                            }
+                            let cd = rgb_of(frames[t].get_pixel(x, y))
+                                != rgb_of(frames[t + 1].get_pixel(x, y));
+                            let rd = rgb_of(reference[t].get_pixel(x, y))
+                                != rgb_of(reference[t + 1].get_pixel(x, y));
+                            if cd && rd {
+                                pi += 1;
+                            }
+                            if cd || rd {
+                                pu += 1;
+                            }
+                        }
+                    }
+                    sum += if pu == 0 { 1.0 } else { pi as f64 / pu as f64 };
+                }
+                sum / (n - 1) as f64
+            });
+        }
+    }
+    report
+}
+
 // -------------------------------------------------------- M18 loop select
 
 /// What kind of loop is being selected; walks never ping-pong.
@@ -1104,6 +1283,136 @@ mod tests {
         assert!(!report.spill_ok);
         assert!(!report.ownership_ok);
         assert!(!report.pass);
+    }
+
+    // ---- F-T2 cycle QA: planted defects move exactly their sub-score
+    const QA_A: [u8; 3] = [10, 20, 30];
+    const QA_B: [u8; 3] = [200, 100, 50];
+    const QA_PALETTE: [[u8; 3]; 2] = [QA_A, QA_B];
+
+    fn qa_frame(block_x: u32) -> RgbaImage {
+        let mut f = img(8, 8, [QA_A[0], QA_A[1], QA_A[2], 255]);
+        for y in 3..5u32 {
+            for x in block_x..block_x + 2 {
+                f.put_pixel(x, y, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+            }
+        }
+        f
+    }
+
+    /// A clean six-frame loop: the block walks 2 -> 3 -> 4, holds,
+    /// and returns 3 -> 2. Every position's excursion is sustained
+    /// (no one-frame blips) and every position ends on its starting
+    /// colour.
+    fn qa_clean_cycle() -> Vec<RgbaImage> {
+        [2u32, 3, 4, 4, 3, 2].into_iter().map(qa_frame).collect()
+    }
+
+    fn assert_clean(q: &CycleQaReport) {
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_clean_cycle_scores_clean() {
+        let frames = qa_clean_cycle();
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        assert_eq!(q.frame_delta_fidelity, None);
+        let q = cycle_qa(&frames, &QA_PALETTE, Some(&frames));
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, Some(1.0));
+        assert_eq!(q.frame_delta_fidelity, Some(1.0));
+    }
+
+    #[test]
+    fn cycle_qa_planted_flicker_moves_only_flicker() {
+        let mut frames = qa_clean_cycle();
+        // One interior frame, one static-background pixel blips to
+        // the other palette colour and returns.
+        frames[2].put_pixel(0, 0, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.flicker_rate, 1.0 / 256.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.motion_iou, None);
+    }
+
+    #[test]
+    fn cycle_qa_planted_drift_moves_only_drift() {
+        let mut frames = qa_clean_cycle();
+        // A static pixel changes in the last frame and does not
+        // return: net displacement, no blip.
+        frames[5].put_pixel(0, 0, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.stationary_drift, 1.0 / 64.0);
+        assert_eq!(q.flicker_rate, 0.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_planted_wrong_motion_moves_only_motion_scores() {
+        let reference = qa_clean_cycle();
+        // The block teleports to x=5 for the middle of the cycle
+        // instead of walking: sustained, returns at the end, so
+        // drift and flicker stay clean and only the motion terms
+        // move. Hand-counted: motion IoU 6/10, delta fidelity
+        // (0.2 + 0 + 1 + 0 + 0.2) / 5.
+        let candidate: Vec<RgbaImage> = [2u32, 5, 5, 5, 5, 2].into_iter().map(qa_frame).collect();
+        let q = cycle_qa(&candidate, &QA_PALETTE, Some(&reference));
+        assert_clean(&q);
+        let iou = q.motion_iou.expect("motion iou");
+        assert!((iou - 0.6).abs() < 1e-12, "{iou}");
+        let fidelity = q.frame_delta_fidelity.expect("delta fidelity");
+        assert!((fidelity - 0.28).abs() < 1e-12, "{fidelity}");
+    }
+
+    #[test]
+    fn cycle_qa_planted_alpha_leak_moves_only_leak() {
+        let mut frames = qa_clean_cycle();
+        for x in 0..4u32 {
+            frames[2].put_pixel(x, 0, Rgba([QA_A[0], QA_A[1], QA_A[2], 128]));
+        }
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.alpha_leak_rate, 4.0 / 384.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_planted_off_palette_moves_only_palette() {
+        let mut frames = qa_clean_cycle();
+        for f in frames.iter_mut() {
+            f.put_pixel(7, 7, Rgba([1, 2, 3, 255]));
+        }
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.out_of_palette_rate, 6.0 / 384.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_degenerate_inputs() {
+        let q = cycle_qa(&[], &QA_PALETTE, None);
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        let q = cycle_qa(&[qa_frame(2)], &QA_PALETTE, None);
+        assert_clean(&q);
+        // A reference of a different frame count yields no motion
+        // terms; the self-consistency terms still score.
+        let frames = qa_clean_cycle();
+        let short = qa_clean_cycle()[..3].to_vec();
+        let q = cycle_qa(&frames, &QA_PALETTE, Some(&short));
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        assert_eq!(q.frame_delta_fidelity, None);
     }
 
     // ---- M18 loop select: planted cycle found, holds detected

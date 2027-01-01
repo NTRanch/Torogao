@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Sprite intake tools for Torogao (sprite-forge adaptation, 2026-12-30): soft chroma matte with key estimation and despill, pixel-grid recovery, per-band colour lock to a master still, generation-side sheet QC, and gait/loop selection. Intake-side only: the sprite-motion core's spec-honest refusal of palette/matte parameters stands untouched; these tools prepare frames the core already accepts."
+description = "M03 matte, M04 grid recovery, M07 colour lock, M11 sheet QC, M18 loop selection, palette structural descriptors, and deterministic cycle-QA sub-scores for generated sprite intake."
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
