@@ -72,12 +72,19 @@ fn colour_distance(a: [f32; 3], b: [f32; 3]) -> f32 {
 /// standard chroma-spill cure. Fully opaque interior pixels and fully
 /// transparent exterior pixels pass through byte-identical, which is
 /// what makes the intake output comparable to a hand-keyed reference.
-pub fn soft_matte(img: &RgbaImage, key: Option<KeyColour>, softness: f32) -> (RgbaImage, MatteReport) {
+pub fn soft_matte(
+    img: &RgbaImage,
+    key: Option<KeyColour>,
+    softness: f32,
+) -> (RgbaImage, MatteReport) {
     let key = key.unwrap_or_else(|| estimate_key(img));
     let kf = [key[0] as f32, key[1] as f32, key[2] as f32];
     let key_channels: Vec<usize> = (0..3).filter(|&c| key[c] >= 128).collect();
     let mut out = img.clone();
-    let mut report = MatteReport { key, ..Default::default() };
+    let mut report = MatteReport {
+        key,
+        ..Default::default()
+    };
     for (x, y, p) in img.enumerate_pixels() {
         let d = colour_distance([p[0] as f32, p[1] as f32, p[2] as f32], kf);
         let alpha_f = (d / softness.max(1e-6)).clamp(0.0, 1.0);
@@ -138,7 +145,9 @@ fn axis_score(lines: &[Vec<[u8; 4]>], p: usize) -> f64 {
     }
     // Normalise by the number of inside pairs, not all pairs.
     let n = lines.len() as u64;
-    let inside = (0..n.saturating_sub(1)).filter(|i| (i + 1) % (p as u64) != 0).count() as u64;
+    let inside = (0..n.saturating_sub(1))
+        .filter(|i| (i + 1) % (p as u64) != 0)
+        .count() as u64;
     if inside == 0 {
         return 0.0;
     }
@@ -325,7 +334,14 @@ pub fn colour_lock(master: &RgbaImage, frame: &RgbaImage, bands: u32) -> (RgbaIm
     }
     let after_means = band_means(&out, bands);
     let after = mean_band_distance(&master_means, &after_means);
-    (out, LockReport { bands, mean_distance_before: before, mean_distance_after: after })
+    (
+        out,
+        LockReport {
+            bands,
+            mean_distance_before: before,
+            mean_distance_after: after,
+        },
+    )
 }
 
 // ---------------------------------------------------------- M11 sheet QC
@@ -343,7 +359,11 @@ pub struct QcThresholds {
 
 impl Default for QcThresholds {
     fn default() -> Self {
-        QcThresholds { spill_max: 0, components_max: 1, ncc_min: 0.5 }
+        QcThresholds {
+            spill_max: 0,
+            components_max: 1,
+            ncc_min: 0.5,
+        }
     }
 }
 
@@ -373,7 +393,11 @@ pub struct SheetQcReport {
 
 fn is_spill(p: &Rgba<u8>) -> bool {
     // Magenta-class spill: red and blue high, green far below both.
-    p[3] >= 128 && p[0] > 150 && p[2] > 150 && (p[0] as i32 - p[1] as i32) > 60 && (p[2] as i32 - p[1] as i32) > 60
+    p[3] >= 128
+        && p[0] > 150
+        && p[2] > 150
+        && (p[0] as i32 - p[1] as i32) > 60
+        && (p[2] as i32 - p[1] as i32) > 60
 }
 
 fn components(img: &RgbaImage) -> Vec<u64> {
@@ -426,7 +450,8 @@ fn lower_centroid_x(img: &RgbaImage) -> f64 {
 }
 
 fn ncc(a: &RgbaImage, b: &RgbaImage) -> f64 {
-    let lum = |p: &Rgba<u8>| -> f64 { 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64 };
+    let lum =
+        |p: &Rgba<u8>| -> f64 { 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64 };
     let (mut ma, mut mb, mut n) = (0f64, 0f64, 0u64);
     for (pa, pb) in a.pixels().zip(b.pixels()) {
         ma += lum(pa);
@@ -473,7 +498,11 @@ pub fn sheet_qc(frames: &[RgbaImage], thresholds: &QcThresholds) -> SheetQcRepor
         per_frame.push(FrameQc {
             spill_px,
             components: comps.len(),
-            largest_component_share: if total == 0 { 0.0 } else { largest as f64 / total as f64 },
+            largest_component_share: if total == 0 {
+                0.0
+            } else {
+                largest as f64 / total as f64
+            },
             lower_centroid_x: lower_centroid_x(f),
         });
     }
@@ -554,7 +583,11 @@ fn feature(img: &RgbaImage) -> Vec<f32> {
 }
 
 fn feature_l1(a: &[f32], b: &[f32]) -> f64 {
-    a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs() as f64).sum::<f64>() / a.len().max(1) as f64
+    a.iter()
+        .zip(b.iter())
+        .map(|(x, y)| (x - y).abs() as f64)
+        .sum::<f64>()
+        / a.len().max(1) as f64
 }
 
 /// Choose a loop interval by pairwise feature L1 with hold
@@ -588,7 +621,8 @@ pub fn select_loop(
             let better = match best {
                 None => true,
                 Some((bs, bl, bd)) => {
-                    d < bd - 1e-12 || ((d - bd).abs() <= 1e-12 && (start < bs || (start == bs && len < bl)))
+                    d < bd - 1e-12
+                        || ((d - bd).abs() <= 1e-12 && (start < bs || (start == bs && len < bl)))
                 }
             };
             if better {
@@ -638,7 +672,10 @@ mod tests {
         let (out, report) = soft_matte(&f, Some([0, 255, 0]), 0.6);
         assert!(report.partial_px >= 1);
         let p = out.get_pixel(1, 1);
-        assert!(p[1] <= 40, "despill must pull green down to the non-key max, got {p:?}");
+        assert!(
+            p[1] <= 40,
+            "despill must pull green down to the non-key max, got {p:?}"
+        );
     }
 
     // ---- M04 grid recovery: exact on integer upscales
@@ -701,8 +738,16 @@ mod tests {
             p[0] = p[0].saturating_add(30);
         }
         let (_out, report) = colour_lock(&master, &drifted, 2);
-        assert!(report.mean_distance_before > 20.0, "before={}", report.mean_distance_before);
-        assert!(report.mean_distance_after < 1.0, "after={}", report.mean_distance_after);
+        assert!(
+            report.mean_distance_before > 20.0,
+            "before={}",
+            report.mean_distance_before
+        );
+        assert!(
+            report.mean_distance_after < 1.0,
+            "after={}",
+            report.mean_distance_after
+        );
     }
 
     // ---- M11 sheet QC: planted defects caught, clean sheet passes
@@ -714,7 +759,11 @@ mod tests {
             }
         }
         // Lower-body blob on one side: the "leg".
-        let (lx, lw) = if centroid_left { (4u32, 3u32) } else { (9u32, 3u32) };
+        let (lx, lw) = if centroid_left {
+            (4u32, 3u32)
+        } else {
+            (9u32, 3u32)
+        };
         for y in 10..15 {
             for x in lx..lx + lw {
                 f.put_pixel(x, y, Rgba([180, 120, 60, 255]));
@@ -725,7 +774,12 @@ mod tests {
 
     #[test]
     fn sheet_qc_clean_walk_passes_with_alternation() {
-        let frames = vec![body_frame(true), body_frame(false), body_frame(true), body_frame(false)];
+        let frames = vec![
+            body_frame(true),
+            body_frame(false),
+            body_frame(true),
+            body_frame(false),
+        ];
         let report = sheet_qc(&frames, &QcThresholds::default());
         assert!(report.pass, "{report:?}");
         assert!(report.leg_alternation);
@@ -748,7 +802,15 @@ mod tests {
         let b = img(8, 8, [0, 200, 0, 255]);
         let c = img(8, 8, [0, 0, 200, 255]);
         // A B C A B C A — the cycle is length 3 from 0.
-        let frames = vec![a.clone(), b.clone(), c.clone(), a.clone(), b.clone(), c.clone(), a];
+        let frames = vec![
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a.clone(),
+            b.clone(),
+            c.clone(),
+            a,
+        ];
         let choice = select_loop(&frames, 2, 5, LoopClass::Walk).expect("a loop");
         assert_eq!((choice.start, choice.len), (0, 3));
         assert!(!choice.ping_pong);
