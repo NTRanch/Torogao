@@ -738,6 +738,190 @@ provenance to the op log, and re-validate their result
 through this entry's validator before returning it.
 Executable form: `tests/pose_library.rs`.
 
+## torogao-cel-timeline/1 — the cel-timing timeline
+
+Status: **adopted 2026-12-29** (Pencil2D grill build 2,
+NSFW leg; hatch record
+`grill-intake-20261229/BUILD2-TOROGAO-RECORD.md`). The
+mechanisms are the cel-animation timing model adopted
+clean-room from the Pencil2D grill record (mechanisms
+M1/M2/M4 in hatch `grill-intake-20261229/pencil2d/GRILL.md`
+§1.4–1.6, §2, §4): a keyframe is drawn once and held for
+its exposure length; the camera is the one interpolated
+object; a sound clip's truth is its duration in seconds.
+No Pencil2D code, format, or easing table was read or
+copied — the behaviour was re-implemented from the grill
+record's written description, and the easings are the
+standard curves, re-derived.
+
+Why this is not a `torogao-motion-clip` version: the
+clip format's keys are value curves whose `interp` is
+step/linear/cubic-Hermite, its easing names survive only
+as provenance tags — never as behaviour — and its
+exposure section tiles the clip range densely (exactly
+one asset per frame per column). The cel-timing model
+needs the opposite shapes: a sparse key carrying an
+exposure length with gaps legal, easing as behaviour on
+a camera track, and sound clips stored in seconds. That
+is a different format, so it is a new entry here, never
+an in-place change to `/2`.
+
+Owner of record: `torogao-format` (`src/cel_timeline.rs`:
+`parse_document`, `validate_document`, `freeze_document`,
+the `CelTimeline` operations, `render_frame` /
+`render_bytes`; gate tools `src/bin/cel-timeline-check.rs`
+and `src/bin/cel-timeline-eval.rs`). Checks run in
+specification order and stop at the first failure; invalid
+input is a typed `TG-CEL-*` refusal, never a repair.
+Unrecognised fields are carried (and covered by the
+freeze hash) but never interpreted; the vocabularies
+that carry behaviour — track kinds and easing names —
+are closed and refuse unknown values.
+
+### Specification
+
+A cel-timeline is one canonical JSON document. Its
+canonical form is this crate's canonical JSON writer
+(`jsonfmt::to_d_json`) over the document with the freeze
+block removed; the freeze hash is the lowercase hex
+SHA-256 of those bytes. A document carrying a `freeze`
+block is held to the frozen rule: the block's `sha256`
+must reproduce. Fields:
+
+- `format`: the string `torogao-cel-timeline/1` (matched
+  at one site, `cel_timeline::CEL_TIMELINE_FORMAT`).
+- `name`: the document's name (at most 128 bytes).
+- `fps`: the project frame rate, an integer in
+  `1..=1000`. A float — even an integral one — refuses
+  (`TG-CEL-FPS`).
+- `range`: `{start, end}`, integer frames,
+  `0 <= start <= end`, spanning at most 100,000 frames.
+- `tracks`: at most 64 tracks, names unique across the
+  document. A track is one of three kinds:
+  - `hold` (M1): `keys` is a list of
+    `{pos, len, payload}` in strictly increasing `pos`
+    order, at most 65,536 keys. A key's span is the
+    inclusive frame range `pos..=pos + len - 1`, held
+    inside the document range; `len` is at least 1;
+    `payload` is the exposed asset's id (at most 128
+    bytes). Spans may overlap and may leave gaps.
+    Coverage of a frame is the covering key with the
+    greatest `pos`; a gap frame is covered by nothing.
+  - `camera` (M2): `keys` is a non-empty list of
+    `{pos, translate, rotate, scale, easing, path_ctrl?}`
+    in strictly increasing `pos` order inside the range,
+    at most 65,536 keys. `translate` and `path_ctrl` are
+    two-component finite arrays; `rotate` is finite
+    degrees; `scale` is finite and positive; `easing`
+    names one of the closed set `linear`, `quad_in`,
+    `quad_out`, `quad_in_out`, `cubic_in`, `cubic_out`,
+    `cubic_in_out`, `sine_in`, `sine_out`, `sine_in_out`
+    (the standard curves, re-derived; each maps 0 to 0
+    and 1 to 1).
+  - `sound` (M4): `clips` is a list of
+    `{start_frame, duration_seconds}`, at most 4,096
+    clips. `start_frame` is an integer frame inside the
+    range; `duration_seconds` is finite and in
+    `(0, 86400]`. A clip's span is derived, never
+    stored: `round_half_up(duration_seconds * fps)`
+    frames from `start_frame` (end-exclusive); a clip
+    whose derived span is under one frame at the
+    document fps refuses (`TG-CEL-SOUND`). A span may
+    overhang the range end; coverage outside the range
+    is simply never rendered.
+- `freeze`: optional; `{sha256}` as above.
+
+Time is integer frames everywhere; a float frame — even
+an integral one — refuses (`TG-CEL-FLOAT-FRAME`).
+
+### Evaluation
+
+- Hold coverage is `key_covering` (above). Key-to-key
+  navigation is `prev_key_pos` / `next_key_pos` (strictly
+  before / after the frame).
+- Camera evaluation (`camera_eval`): outside the keyed
+  span the end values hold; a frame on a key takes that
+  key's state. Inside a segment, raw progress runs
+  through the segment-START key's easing; translation
+  follows the quadratic Bezier through the segment's
+  resolved control point at the eased progress — the
+  left key's `path_ctrl` when set, else the centred
+  default, the midpoint of the segment's endpoints —
+  and rotation and scale are lerped at the eased
+  progress.
+- Sound coverage is `sound_covers`: a clip covers
+  `start_frame <= frame < start_frame + span(fps)`.
+- Compilation (`render_frame` / `render_bytes`)
+  evaluates every track per frame over the range, in
+  document order; the render is pure in the document,
+  so two renders of one document are byte-identical.
+
+### Operations
+
+Operations mutate a validated document only through a
+re-validated result: an operation that would leave the
+document invalid refuses and mutates nothing
+(`TG-CEL-OP`, or the validation code the result failed).
+
+- `insert_exposure(track, frame, count)`: the key
+  covering `frame` grows by `count`; every key after
+  the frame shifts by `count`. A frame in a gap
+  refuses — there is no key to grow.
+- `extend_key(track, pos, count)` /
+  `shrink_key(track, pos, count)`: the key at `pos`
+  grows / shrinks by `count` and later keys shift with
+  it. A shrink that would take a key under length 1
+  refuses; it is never clamped.
+- `insert_camera_key(track, frame)`: splits the
+  segment containing `frame` by de Casteljau at the
+  eased progress — the left key's control point becomes
+  the left sub-segment's, the inserted key (carrying
+  the evaluated state at the frame and the left key's
+  easing) carries the right sub-segment's. For a linear
+  segment the resolved path is reproduced exactly; for
+  an eased segment the split preserves the curve
+  geometry and the inserted key's state, and the
+  sub-segments then re-apply the easing over their own
+  spans. A frame on an existing key or outside every
+  segment refuses.
+- `delete_camera_key(track, pos)`: removes the key;
+  between two segments, the surviving left key's
+  control point becomes the midpoint of the two
+  segments' resolved control points. Deleting a
+  track's only key refuses.
+- `set_fps(fps)`: changes the project fps. Nothing per
+  clip is stored against an fps, so spans re-derive
+  exactly and returning to an earlier fps reproduces
+  its spans with no drift; a change under which a
+  clip would span no frame refuses and the fps stands.
+- `place_clip_at_seconds(track, at_seconds,
+  duration_seconds)`: anchors a new clip at
+  `round_half_up(at_seconds * fps)`. Placement is
+  frame-anchored once placed: a later fps change
+  re-derives the span but never moves the start frame.
+
+### Golden gates
+
+Executable form: the test module in
+`src/cel_timeline.rs`. The acceptance tables are the
+hand-computed tables the mechanism adoption was gated
+on: the linear camera table over frames 0–4 with an
+explicit control point (`[0,0]`, `[6.25,37.5]`,
+`[25,50]`, `[56.25,37.5]`, `[100,0]`, hold after the
+last key), the centred-default `quad_in` midpoint
+(x = 25 at the middle frame of 0..10, rotate 22.5,
+scale 1.25), the de Casteljau split (control points
+`[0,50]` / `[50,50]`, inserted state `[25,50]` / 45 /
+1.5, path reproduced at the old frames) and its merge
+(midpoint `[25,50]`), the sound spans of a 1.5 s clip
+at frame 10 (36 frames at 24 fps, 45 at 30, 18 at 12,
+end-exclusive 46 / 55), the half-up rounding edge
+(0.5 s at 25 fps spans 13), the fps round trip with no
+drift, the mid-placement anchor (placed at frame 12
+under 24 fps; at 30 fps the start stands and the span
+re-derives 48 → 60), spec round-trip byte-identity,
+and double-render byte-identity.
+
 ## torogao-symmetry-table/1 — the rig symmetry table
 
 Status: **adopted 2026-12-11** (hand-animation programme

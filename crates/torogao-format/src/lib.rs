@@ -38,7 +38,10 @@
 #![forbid(unsafe_code)]
 
 pub mod blink_gate;
+pub mod cel_timeline;
 pub mod clip_companions;
+pub mod clip_engine;
+pub mod clip_export;
 pub mod clip_registry;
 pub mod composite;
 pub mod container;
@@ -52,8 +55,6 @@ pub mod jsonfmt;
 pub mod limits;
 pub mod mmd_ingest;
 pub mod model;
-pub mod clip_engine;
-pub mod clip_export;
 pub mod motion_clip;
 pub mod motion_clip_eval;
 pub mod motion_clip_events;
@@ -80,11 +81,21 @@ pub use blink_gate::{
     BlinkGateError, BlinkGateResult, BlinkMeasurement, BlinkPulse, BlinkReport, SubGateOutcome,
     SubGateStatus, measure_blink, verify_blink_conformance,
 };
+pub use cel_timeline::{
+    CameraKey, CameraState, CameraTrack, CelReport, CelTimeline, CelTrack, Easing, HoldKey,
+    HoldTrack, SoundClip, SoundTrack,
+};
 pub use clip_companions::{
     CompanionError, CompanionResult, LIPSYNC_BINDING_FORMAT, LipsyncReport, ManifestReport,
     PIN_DECLARATION_FORMAT, PinReport, SECONDARY_MOTION_FORMAT, SEGMENT_MANIFEST_FORMAT,
     SecondaryReport, check_manifest_against_clip, resolve_lipsync_lines, validate_lipsync_binding,
     validate_pin_declaration, validate_secondary_sidecar, validate_segment_manifest,
+};
+pub use clip_engine::FormatClipEngine;
+pub use clip_registry::{
+    ADMITTED_CLIPS_FORMAT, ClipRegistry, RegistryEntry, RegistryExclusion, admit_for_playback,
+    embedded_registry, moondeep_registry, parse_registry as parse_admitted_registry,
+    registry_entries_digest, sau_mixamo_registry,
 };
 pub use composite::{
     BlendMode as CgBlendMode, COMPOSITE_FORMAT, CgError, CgResult, CompositeReport, Edge as CgEdge,
@@ -116,11 +127,6 @@ pub use ik::{
     LookAtChain, LookAtSolution, TwoBoneChain, TwoBoneSolution, solve_look_at, solve_two_bone,
 };
 pub use model::{FormatWarning, LEGACY_MODEL_FORMAT_TOKEN, MODEL_FORMAT_TOKEN, Model, ParsedModel};
-pub use clip_registry::{
-    ADMITTED_CLIPS_FORMAT, ClipRegistry, RegistryEntry, RegistryExclusion, admit_for_playback,
-    embedded_registry, moondeep_registry, parse_registry as parse_admitted_registry,
-    registry_entries_digest, sau_mixamo_registry,
-};
 pub use motion_clip::{
     ClipError, ClipReport, ClipResult, MOTION_CLIP_FORMAT, canonical_bytes, freeze_document,
     freeze_hash, shader_spirv_sha256, validate_clip, validate_document,
@@ -129,13 +135,6 @@ pub use motion_clip_eval::{
     Channel as Clip2Channel, Clip2, ClipEvalError, ClipEvalResult, FrameRange as Clip2FrameRange,
     HitstopSchedule, HitstopWindow, Key as Clip2Key, Rate as Clip2Rate, Target as Clip2Target,
     TargetKind as Clip2TargetKind, parse_clip2, parse_clip2_admitted,
-};
-pub use pose_library::{
-    PoseReport, apply_pose, blend_pose, flip_pose, validate_pose_record, validate_pose_record_bytes,
-};
-pub use symmetry::{
-    Mirror, SYMMETRY_TABLE_FORMAT, SymmetryTable, embedded_fleet_panel_table,
-    parse_symmetry_table, symmetry_payload_digest,
 };
 pub use motion_clip_events::{
     ClipEvent, EVENT_NAME_BYTES_MAX, EVENT_NAMES, census as event_census, events_at,
@@ -151,21 +150,20 @@ pub use motion_clip_surface::{
 };
 pub use motion_contact::{
     ANCHORS_FORMAT as CONTACT_ANCHORS_FORMAT, Anchor as ContactAnchor,
-    AnchorKind as ContactAnchorKind, AnchorSet as ContactAnchorSet, CHECK_FORMAT as CONTACT_CHECK_FORMAT,
-    ClipSampler as ContactClipSampler, CONTACT_FORMAT, CheckRun as ContactCheckRun, ContactError,
-    ContactPair, ContactResult,
-    ContactSet, Coupling as ContactCoupling, FrameMeasure as ContactFrameMeasure,
-    FrameRow as ContactFrameRow, HeadFrame as ContactHeadFrame, InputIds as ContactInputIds,
-    InsideVert as ContactInsideVert, OFFSETS_FORMAT as CONTACT_OFFSETS_FORMAT,
-    PairBand as ContactPairBand, PairState as ContactPairState, PoseState as ContactPoseState,
-    Rig as ContactRig, Role as ContactRole, RoundInfo as ContactRoundInfo, Scene as ContactScene,
+    AnchorKind as ContactAnchorKind, AnchorSet as ContactAnchorSet,
+    CHECK_FORMAT as CONTACT_CHECK_FORMAT, CONTACT_FORMAT, CheckRun as ContactCheckRun,
+    ClipSampler as ContactClipSampler, ContactError, ContactPair, ContactResult, ContactSet,
+    Coupling as ContactCoupling, FrameMeasure as ContactFrameMeasure, FrameRow as ContactFrameRow,
+    HeadFrame as ContactHeadFrame, InputIds as ContactInputIds, InsideVert as ContactInsideVert,
+    OFFSETS_FORMAT as CONTACT_OFFSETS_FORMAT, PairBand as ContactPairBand,
+    PairState as ContactPairState, PoseState as ContactPoseState, Rig as ContactRig,
+    Role as ContactRole, RoundInfo as ContactRoundInfo, Scene as ContactScene,
     SolveOutput as ContactSolveOutput, TRACE_FORMAT as CONTACT_TRACE_FORMAT, base_poses,
     canonical_json as contact_canonical_json, determine_head_frame, document_sha256,
     frame_measure as contact_frame_measure, is_authored as contact_is_authored, pose_from_offsets,
-    r3 as contact_r3, r4 as contact_r4, run_check as run_contact_check, signed_surface_gap,
-    sha256_of as contact_sha256_of, solve as solve_contact,
+    r3 as contact_r3, r4 as contact_r4, run_check as run_contact_check,
+    sha256_of as contact_sha256_of, signed_surface_gap, solve as solve_contact,
 };
-pub use clip_engine::FormatClipEngine;
 pub use motion_scene_core::{motion_scene, motion_state};
 pub use motion_state::{
     ChannelKey as StateChannelKey, ClipRef as StateClipRef, CmpOp as StateCmpOp,
@@ -197,9 +195,16 @@ pub use part_spec_skinning::{
     skinning_block, validate_skinning,
 };
 pub use payload::{NodeKind, NodeRecord, PayloadDoc, decode_node_record, decode_payload};
+pub use pose_library::{
+    PoseReport, apply_pose, blend_pose, flip_pose, validate_pose_record, validate_pose_record_bytes,
+};
 pub use replicas::{
     REPLICAS_FORMAT, RegistrySummary, ReplicaChannel, ReplicaEntry, ReplicaError, ReplicaGlb,
     ReplicaRegistry, ReplicaResult, entries_digest, parse_registry, validate_registry,
+};
+pub use symmetry::{
+    Mirror, SYMMETRY_TABLE_FORMAT, SymmetryTable, embedded_fleet_panel_table, parse_symmetry_table,
+    symmetry_payload_digest,
 };
 pub use timeline::{
     TIMELINE_FORMAT, TimelineError, TimelineResult, compile_timeline, decompose_clip,

@@ -69,6 +69,20 @@ pub const CLIP_SURFACE_POINTS_MAX: usize = 65_536;
 /// (rest position, rest direction, residual), in metres.
 pub const CLIP_SURFACE_COMPONENT_MAGNITUDE_MAX: f64 = 1e6;
 
+// Cel-timeline bounds (torogao-cel-timeline/1, FORMATS.md).
+/// Maximum tracks in one cel-timeline document.
+pub const CEL_TRACKS_MAX: usize = 64;
+/// Maximum keys in one cel-timeline track.
+pub const CEL_KEYS_PER_TRACK_MAX: usize = 65_536;
+/// Maximum sound clips in one cel-timeline track.
+pub const CEL_CLIPS_PER_TRACK_MAX: usize = 4_096;
+/// Maximum frames a cel-timeline range may span.
+pub const CEL_RANGE_FRAMES_MAX: i64 = 100_000;
+/// Maximum declared frames per second.
+pub const CEL_FPS_MAX: i64 = 1_000;
+/// Maximum sound clip duration, in seconds (one day).
+pub const CEL_CLIP_SECONDS_MAX: f64 = 86_400.0;
+
 // Paired-scene bounds (torogao-paired-scene/1, FORMATS.md).
 /// Maximum rig instances in one paired scene.
 pub const SCENE_INSTANCES_MAX: usize = 4;
