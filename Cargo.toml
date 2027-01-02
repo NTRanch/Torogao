@@ -12,6 +12,7 @@ members = [
     "crates/lanhua-data",
     "crates/lanhua-present",
     "crates/lanhua-runtime",
+    "crates/mammory",
     "crates/motion-scene-core",
     "crates/posed-envelope3",
     "crates/wolfparse",

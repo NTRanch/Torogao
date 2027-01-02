@@ -1,0 +1,21 @@
+[package]
+name = "mammory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Reduced-order FEM surface sway model (adapted clean-room from the NatuPy mechanism, programme openoppai-adapt-20270101): five modal coordinates driven by thorax motion through fictitious forces, FEM-fitted coefficient sets for 9 volumes x 4 garment conditions carried as MIT data with notices, three readout layers (bend-limited modal map, drive-history lag features, 400 mL/bra energy-gated memory), and exact-interpolating Loop subdivision of the 19-point surface. Deterministic: pure f64 arithmetic, fixed substep rule, no clock/RNG/IO in the step path."
+
+[lib]
+name = "mammory"
+path = "src/lib.rs"
+
+[features]
+default = []
+render = ["dep:tiny-skia"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2 = "0.10"
+tiny-skia = { version = "0.11", optional = true }
