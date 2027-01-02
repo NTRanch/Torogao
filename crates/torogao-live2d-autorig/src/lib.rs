@@ -1529,6 +1529,9 @@ pub fn autorig(name: &str, layers: &[LayerInput]) -> Rigged {
             },
             texture: 0,
             flags: 0,
+            // Stage 1 API: parent deformer index, -1 for
+            // none — this builder authors no deformers.
+            parent_deformer: -1,
             uvs: mesh
                 .uvs
                 .iter()
@@ -1569,7 +1572,8 @@ pub fn autorig(name: &str, layers: &[LayerInput]) -> Rigged {
         physics: None,
         motions: Vec::new(),
         expressions: Vec::new(),
-        deformers: None,
+        deformers: Vec::new(),
+        glues: Vec::new(),
     };
     let report = Report {
         format: "torogao-autorig-report/1",
