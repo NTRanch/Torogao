@@ -175,6 +175,13 @@ pub struct Tissue {
     /// Calibration multiplier on the dashpot coefficient (the source
     /// calibrated viscosity against the lift-and-release test; so do we).
     pub viscosity_scale: Param,
+    /// Scale on the tet deviatoric strain-rate stress only. The
+    /// reduced model's per-tet symmetric-gradient rate overstates the
+    /// source's Green-strain-rate transfer at the model's step;
+    /// identified against the free-drop gate (residuals lane,
+    /// 2027-01-02). The bulk (volumetric) rate term keeps the full
+    /// coefficient: it is load-bearing in the zero-g reference settle.
+    pub deviatoric_rate_scale: Param,
     pub density_kg_m3: Param,
 }
 
@@ -723,6 +730,10 @@ impl Spec {
                 format!("{p}.tissue.viscosity_scale"),
                 &b.tissue.viscosity_scale,
             );
+            push(
+                format!("{p}.tissue.deviatoric_rate_scale"),
+                &b.tissue.deviatoric_rate_scale,
+            );
             push(format!("{p}.tissue.density_kg_m3"), &b.tissue.density_kg_m3);
             push(
                 format!("{p}.ligament.slack_lambda"),
@@ -937,6 +948,9 @@ impl BreastSpec {
         self.tissue
             .viscosity_scale
             .check(&format!("{p}.tissue.viscosity_scale"))?;
+        self.tissue
+            .deviatoric_rate_scale
+            .check(&format!("{p}.tissue.deviatoric_rate_scale"))?;
         self.tissue
             .density_kg_m3
             .check(&format!("{p}.tissue.density_kg_m3"))?;

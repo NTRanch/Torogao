@@ -101,7 +101,7 @@
        100.0,
        1000.0
       ],
-      "value": 370.0
+      "value": 185.0
      },
      "thickness_m": {
       "class": "assumption",
@@ -187,6 +187,14 @@
        3.0
       ],
       "value": 0.55
+     },
+     "deviatoric_rate_scale": {
+      "class": "static-fit",
+      "range": [
+       0.01,
+       3.0
+      ],
+      "value": 0.85
      }
     },
     "volume_ml": {

@@ -1210,7 +1210,11 @@ impl Sim {
                             }
                         }
                         let tr_l = sym[0][0] + sym[1][1] + sym[2][2];
-                        let eta_dev = bulk_rate * damp;
+                        // The deviatoric rate term carries its own
+                        // scale (see Tissue::deviatoric_rate_scale);
+                        // the bulk rate term above keeps the full
+                        // coefficient.
+                        let eta_dev = bulk_rate * damp * bspec.tissue.deviatoric_rate_scale.v();
                         for r in 0..3 {
                             for c in 0..3 {
                                 sigma[r][c] +=
@@ -1363,34 +1367,37 @@ impl Sim {
                         g.force[ni][a] += axis[a] * axial;
                     }
                 }
-                // Contact with the body surface. The partner is the
-                // NEAREST surface node, not a fixed pairing: the
-                // source's contact is surface-to-surface, and a worn
-                // shell registers wherever it lies on the body. A
-                // fixed pairing lost registration entirely once the
-                // shell slid tangentially in the settle — measured
-                // (Leg 2 diagnosis, 2026-12-29): the shell lying on
-                // the body at ~2 mm surface distance showed ~40 mm
-                // paired-node distance and zero engaged pairs. The
-                // search is O(gn x sn) per substep, fine at the
-                // reduced model's sizes; ties break by surface
-                // order, so it is deterministic.
+                // Contact with the body surface. The pairing is
+                // REGISTERED (material): garment node gi acts on its
+                // build partner pair_surface[gi] along the build
+                // normal pair_normal[gi], and penetration is the
+                // signed offset along that normal. The earlier form
+                // searched for the nearest surface node per substep;
+                // measured 2027-01-02 (residuals lane), that pairing
+                // loses the apex pair within 2 ms of the run start —
+                // the pre-tensioned web pulls the 1.6 g apex node
+                // against a contact whose peak resistance is
+                // kc * gap = 8 N, the node passes through the nodal
+                // surface and ends inside the torso, and no pair at
+                // the pole ever re-engages — and it loses pairs
+                // wholesale under load, so the restraint path
+                // body -> contact -> web -> supports stands open
+                // (P4 ratio 0.97 against the source's computed 0.58).
+                // The 2026-12-29 objection to a fixed pairing (the
+                // shell sliding in the settle) is answered by the
+                // current construction order: the garment is dressed
+                // on the settled body and there is no joint settle,
+                // so the build pairing starts registered. The
+                // source's contact is surface-to-surface — its
+                // pairing is the surface itself and cannot be lost;
+                // the registered form is the reduced model's
+                // equivalent. Damping acts on the approach rate
+                // (-vn), the chest-wall penalty's convention; the
+                // old form's damping term carried the opposite sign.
                 let mut psq = 0.0;
                 let mut pcnt = 0_u64;
                 for gi in 0..g.pos.len() {
-                    let gp = g.pos[gi];
-                    let mut si = g.pair_surface[gi];
-                    let mut best_d2 = f64::INFINITY;
-                    for &cand in &b.surface {
-                        let cp = b.nodes[cand].pos;
-                        let d2 = (gp[0] - cp[0]).powi(2)
-                            + (gp[1] - cp[1]).powi(2)
-                            + (gp[2] - cp[2]).powi(2);
-                        if d2 < best_d2 {
-                            best_d2 = d2;
-                            si = cand;
-                        }
-                    }
+                    let si = g.pair_surface[gi];
                     let sp = b.nodes[si].pos;
                     let sv = b.nodes[si].vel;
                     let d = [
@@ -1398,20 +1405,16 @@ impl Sim {
                         g.pos[gi][1] - sp[1],
                         g.pos[gi][2] - sp[2],
                     ];
-                    let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-                    let n = if dist > 1e-9 {
-                        [d[0] / dist, d[1] / dist, d[2] / dist]
-                    } else {
-                        g.pair_normal[gi]
-                    };
-                    if dist < gap {
+                    let n = g.pair_normal[gi];
+                    let pen = gap - (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]);
+                    if pen > 0.0 {
                         let rel = [
                             g.vel[gi][0] - sv[0],
                             g.vel[gi][1] - sv[1],
                             g.vel[gi][2] - sv[2],
                         ];
                         let vn = rel[0] * n[0] + rel[1] * n[1] + rel[2] * n[2];
-                        let fn_ = (kc * (gap - dist) + cc * vn).max(0.0);
+                        let fn_ = (kc * pen - cc * vn).max(0.0);
                         // Friction: tangential, viscous-regularised.
                         let vt = [rel[0] - vn * n[0], rel[1] - vn * n[1], rel[2] - vn * n[2]];
                         let vtl = (vt[0] * vt[0] + vt[1] * vt[1] + vt[2] * vt[2]).sqrt();
