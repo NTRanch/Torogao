@@ -11297,6 +11297,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "torogao-qc"
+version = "0.7.0"
+dependencies = [
+ "image",
+ "serde_json",
+ "sha2 0.10.9",
+ "torogao-vrm",
+]
+
+[[package]]
 name = "torogao-reactions"
 version = "0.7.0"
 dependencies = [

@@ -133,6 +133,7 @@ members = [
     "crates/torogao-viseme",
     "crates/torogao-vmc",
     "crates/torogao-voice",
+    "crates/torogao-qc",
     "crates/torogao-vrm",
     "crates/wolfsave",
     "crates/visual-evaluator-core",
