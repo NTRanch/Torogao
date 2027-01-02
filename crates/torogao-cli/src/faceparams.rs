@@ -72,9 +72,13 @@ pub const GESTURE_TYPES: &[&str] = &[
     "ILoveYou",
 ];
 
+/// One channel row of a group: (channel id, min, max,
+/// default).
+type ChannelSpec = (&'static str, f64, f64, f64);
+
 /// (group id, [(channel id, min, max, default)]) — generated
 /// from `facetrack/groups.py` GROUP_SPEC, the spec of record.
-pub const GROUP_SPEC: &[(&str, &[(&str, f64, f64, f64)])] = &[
+pub const GROUP_SPEC: &[(&str, &[ChannelSpec])] = &[
     (
         "pose",
         &[

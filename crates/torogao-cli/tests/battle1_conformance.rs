@@ -175,10 +175,10 @@ fn faces_dispatch_through_the_registry() {
     assert_eq!(ok.payload["valid"], json!(true));
     assert_eq!(ok.payload["kind"], json!("difficulty"));
 
-    let (bad_raw, _) = (|| {
+    let (bad_raw, _) = {
         let raw = std::fs::read(fixture_dir().join("controls/difficulty_bad.json")).unwrap();
         (raw, Value::Null)
-    })();
+    };
     let refused = registry::call_tool(
         "battle_table_validate",
         &json!({"document": String::from_utf8(bad_raw).unwrap()}),

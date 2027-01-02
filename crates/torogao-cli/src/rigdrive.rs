@@ -430,11 +430,11 @@ pub fn load_rigmap(text: &str) -> (Option<RigMap>, Vec<Finding>) {
     }
     // Root.
     let root_doc = jget(&doc, "root");
-    let root_id = pack_str(&root_doc, "id");
-    let root_group = pack_str(&root_doc, "group");
-    let root_scale = jget(&root_doc, "scale").as_f64().unwrap_or(1.0);
+    let root_id = pack_str(root_doc, "id");
+    let root_group = pack_str(root_doc, "group");
+    let root_scale = jget(root_doc, "scale").as_f64().unwrap_or(1.0);
     let root_point = parse_endpoint(
-        &jget(&root_doc, "point"),
+        jget(root_doc, "point"),
         &root_group,
         "rigmap.root.point",
         &mut findings,
@@ -463,8 +463,8 @@ pub fn load_rigmap(text: &str) -> (Option<RigMap>, Vec<Finding>) {
                 ));
                 continue;
             }
-            let from = parse_endpoint(&jget(b, "from"), &group, &at, &mut findings);
-            let to = parse_endpoint(&jget(b, "to"), &group, &at, &mut findings);
+            let from = parse_endpoint(jget(b, "from"), &group, &at, &mut findings);
+            let to = parse_endpoint(jget(b, "to"), &group, &at, &mut findings);
             if let (Some(from), Some(to)) = (from, to) {
                 seen.push(id.clone());
                 bones.push(RigBone {
