@@ -9,11 +9,14 @@
 //!   sprite-intake colour-lock <master.png> <frame.png> <out.png> [bands]
 //!   sprite-intake sheet-qc <frame.png>...
 //!   sprite-intake loop-select <frame.png>... (min_len max_len)
+//!   sprite-intake descriptors <frame.png>
+//!   sprite-intake cycle-qa <master.png> <frame.png>... [--ref <ref.png>...]
 
 use std::process::ExitCode;
 
 use torogao_sprite_intake::{
-    LoopClass, QcThresholds, colour_lock, recover_grid, select_loop, sheet_qc, soft_matte,
+    LoopClass, QcThresholds, colour_lock, cycle_qa, palette_descriptors, recover_grid, select_loop,
+    sheet_qc, soft_matte,
 };
 
 fn load(path: &str) -> Result<image::RgbaImage, String> {
@@ -93,8 +96,43 @@ fn run(args: &[String]) -> Result<String, String> {
                 .ok_or("loop-select: no loop fits the bounds")?;
             serde_json::to_string(&choice).map_err(|e| e.to_string())
         }
+        "descriptors" => {
+            let input = load(args.get(1).ok_or("descriptors: missing input")?)?;
+            let report = palette_descriptors(&input);
+            serde_json::to_string(&report).map_err(|e| e.to_string())
+        }
+        "cycle-qa" => {
+            let master = load(args.get(1).ok_or("cycle-qa: missing master")?)?;
+            let palette: Vec<[u8; 3]> = palette_descriptors(&master)
+                .into_iter()
+                .map(|d| d.colour)
+                .collect();
+            let mut frames = Vec::new();
+            let mut reference = Vec::new();
+            let mut in_ref = false;
+            for p in &args[2..] {
+                if p == "--ref" {
+                    in_ref = true;
+                    continue;
+                }
+                if in_ref {
+                    reference.push(load(p)?);
+                } else {
+                    frames.push(load(p)?);
+                }
+            }
+            if frames.is_empty() {
+                return Err("cycle-qa: needs at least one frame".into());
+            }
+            let report = cycle_qa(
+                &frames,
+                &palette,
+                if in_ref { Some(&reference) } else { None },
+            );
+            serde_json::to_string(&report).map_err(|e| e.to_string())
+        }
         _ => Err(format!(
-            "unknown subcommand {cmd:?}; expected matte|grid-recover|colour-lock|sheet-qc|loop-select"
+            "unknown subcommand {cmd:?}; expected matte|grid-recover|colour-lock|sheet-qc|loop-select|descriptors|cycle-qa"
         )),
     }
 }

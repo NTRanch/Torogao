@@ -1,14 +1,16 @@
 //! Sprite intake mechanisms for torogao (clean-room adaptation of the
 //! mechanisms ruled ADAPT in the sprite-forge grill, 2026-12-30:
 //! M03 matte, M04 pixel-grid recovery, M07 colour lock, M11 sheet QC,
-//! M18 loop selection).
+//! M18 loop selection; SABER follow-ons, 2026-12-31: F-T1 palette
+//! structural descriptors feeding the M07 lock report, F-T2
+//! deterministic cycle-QA sub-scores beside M11).
 //!
 //! These tools live at intake, beside `torogao-l2d-intake`. The
 //! sprite-motion core refuses palette/matte/grid parameters by design;
 //! that refusal stands. Everything here is a pure function over RGBA
 //! frames: deterministic, no clock, no ambient state.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
@@ -262,6 +264,11 @@ pub struct LockReport {
     pub bands: u32,
     pub mean_distance_before: f64,
     pub mean_distance_after: f64,
+    /// Master colours the F-T1 descriptors mark as structural
+    /// outline colours (outline ratio at or above
+    /// [`OUTLINE_RATIO_MIN`]): named here so a lock run never
+    /// silently treats an outline colour like a fill.
+    pub outline_colours: Vec<[u8; 3]>,
 }
 
 fn band_means(img: &RgbaImage, bands: u32) -> Vec<Option<[f64; 3]>> {
@@ -310,7 +317,9 @@ fn mean_band_distance(a: &[Option<[f64; 3]>], b: &[Option<[f64; 3]>]) -> f64 {
 /// band: each band's opaque-pixel mean is shifted by the master's
 /// band delta. A frame already on the master's colours is a byte
 /// no-op (every delta is zero), which is the intake proof the grill
-/// asks for.
+/// asks for. The report names the master's structural outline
+/// colours (F-T1), so what the shift does to them is on the record,
+/// never silent.
 pub fn colour_lock(master: &RgbaImage, frame: &RgbaImage, bands: u32) -> (RgbaImage, LockReport) {
     let bands = bands.max(1);
     let master_means = band_means(master, bands);
@@ -334,14 +343,192 @@ pub fn colour_lock(master: &RgbaImage, frame: &RgbaImage, bands: u32) -> (RgbaIm
     }
     let after_means = band_means(&out, bands);
     let after = mean_band_distance(&master_means, &after_means);
+    let outline_colours = palette_descriptors(master)
+        .into_iter()
+        .filter(|d| d.outline_ratio >= OUTLINE_RATIO_MIN)
+        .map(|d| d.colour)
+        .collect();
     (
         out,
         LockReport {
             bands,
             mean_distance_before: before,
             mean_distance_after: after,
+            outline_colours,
         },
     )
+}
+
+// ------------------------------------------- F-T1 palette descriptors
+
+/// Outline-ratio floor for the colour lock's report: a palette
+/// colour whose pixels mostly border something else is a structural
+/// outline colour, and the lock names it instead of silently
+/// treating it like a fill.
+pub const OUTLINE_RATIO_MIN: f64 = 0.5;
+
+/// Structural description of one palette colour in a reference frame
+/// (SABER follow-on F-T1, from grill G3): how much of the sprite the
+/// colour covers, where it sits, how much of it is outline, and
+/// whether it is one region or scattered accents. Pure counting over
+/// foreground pixels (alpha >= 128, the crate-wide foreground
+/// convention); no colour is described that is not present.
+#[derive(Clone, Debug, Serialize)]
+pub struct PaletteDescriptor {
+    pub colour: [u8; 3],
+    /// Share of the frame's foreground pixels carrying this colour.
+    pub coverage: f64,
+    /// Mean pixel position, normalised inside the foreground
+    /// bounding box (0.5 on a degenerate single-row/column box).
+    pub centroid_x: f64,
+    pub centroid_y: f64,
+    /// Population standard deviation of pixel position, normalised
+    /// by the bounding-box span (0 on a degenerate box).
+    pub spread_x: f64,
+    pub spread_y: f64,
+    /// Fraction of this colour's pixels with an in-frame 4-neighbour
+    /// that is not the same foreground colour (another colour, or
+    /// transparency). Out-of-frame positions are not pixels and
+    /// never count, so a frame-filling solid scores exactly 0.
+    pub outline_ratio: f64,
+    /// 4-connected components of this colour's pixels.
+    pub components: usize,
+}
+
+fn colour_components(fg: &[Option<[u8; 3]>], w: u32, h: u32, colour: [u8; 3]) -> usize {
+    let mut seen = vec![false; fg.len()];
+    let mut count = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            let start = (y * w + x) as usize;
+            if seen[start] || fg[start] != Some(colour) {
+                seen[start] = true;
+                continue;
+            }
+            count += 1;
+            let mut stack = vec![(x, y)];
+            seen[start] = true;
+            while let Some((cx, cy)) = stack.pop() {
+                for (nx, ny) in [
+                    (cx.wrapping_sub(1), cy),
+                    (cx + 1, cy),
+                    (cx, cy.wrapping_sub(1)),
+                    (cx, cy + 1),
+                ] {
+                    if nx < w && ny < h {
+                        let ni = (ny * w + nx) as usize;
+                        if !seen[ni] && fg[ni] == Some(colour) {
+                            seen[ni] = true;
+                            stack.push((nx, ny));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    count
+}
+
+/// Describe every palette colour present in a reference frame,
+/// sorted by colour so the report is deterministic. An empty frame
+/// (no foreground) yields an empty report.
+pub fn palette_descriptors(frame: &RgbaImage) -> Vec<PaletteDescriptor> {
+    let (w, h) = frame.dimensions();
+    let fg: Vec<Option<[u8; 3]>> = frame
+        .pixels()
+        .map(|p| {
+            if p[3] >= 128 {
+                Some([p[0], p[1], p[2]])
+            } else {
+                None
+            }
+        })
+        .collect();
+    let (mut min_x, mut min_y) = (u32::MAX, u32::MAX);
+    let (mut max_x, mut max_y) = (0u32, 0u32);
+    let mut total = 0u64;
+    for (i, c) in fg.iter().enumerate() {
+        if c.is_some() {
+            let (x, y) = (i as u32 % w, i as u32 / w);
+            total += 1;
+            min_x = min_x.min(x);
+            max_x = max_x.max(x);
+            min_y = min_y.min(y);
+            max_y = max_y.max(y);
+        }
+    }
+    if total == 0 {
+        return Vec::new();
+    }
+    let span_x = (max_x - min_x) as f64;
+    let span_y = (max_y - min_y) as f64;
+    let mut by_colour: BTreeMap<[u8; 3], Vec<usize>> = BTreeMap::new();
+    for (i, c) in fg.iter().enumerate() {
+        if let Some(c) = c {
+            by_colour.entry(*c).or_default().push(i);
+        }
+    }
+    let mut out = Vec::with_capacity(by_colour.len());
+    for (colour, pixels) in by_colour {
+        let n = pixels.len() as f64;
+        let (mut mx, mut my) = (0f64, 0f64);
+        for &i in &pixels {
+            mx += (i as u32 % w) as f64;
+            my += (i as u32 / w) as f64;
+        }
+        mx /= n;
+        my /= n;
+        let (mut vx, mut vy) = (0f64, 0f64);
+        for &i in &pixels {
+            let dx = (i as u32 % w) as f64 - mx;
+            let dy = (i as u32 / w) as f64 - my;
+            vx += dx * dx;
+            vy += dy * dy;
+        }
+        let mut outline = 0u64;
+        for &i in &pixels {
+            let (x, y) = (i as u32 % w, i as u32 / w);
+            let neighbours = [
+                (x.wrapping_sub(1), y, x > 0),
+                (x + 1, y, x + 1 < w),
+                (x, y.wrapping_sub(1), y > 0),
+                (x, y + 1, y + 1 < h),
+            ];
+            if neighbours
+                .iter()
+                .any(|&(nx, ny, inside)| inside && fg[(ny * w + nx) as usize] != Some(colour))
+            {
+                outline += 1;
+            }
+        }
+        out.push(PaletteDescriptor {
+            colour,
+            coverage: pixels.len() as f64 / total as f64,
+            centroid_x: if span_x > 0.0 {
+                (mx - min_x as f64) / span_x
+            } else {
+                0.5
+            },
+            centroid_y: if span_y > 0.0 {
+                (my - min_y as f64) / span_y
+            } else {
+                0.5
+            },
+            spread_x: if span_x > 0.0 {
+                (vx / n).sqrt() / span_x
+            } else {
+                0.0
+            },
+            spread_y: if span_y > 0.0 {
+                (vy / n).sqrt() / span_y
+            } else {
+                0.0
+            },
+            outline_ratio: outline as f64 / n,
+            components: colour_components(&fg, w, h, colour),
+        });
+    }
+    out
 }
 
 // ---------------------------------------------------------- M11 sheet QC
@@ -529,6 +716,185 @@ pub fn sheet_qc(frames: &[RgbaImage], thresholds: &QcThresholds) -> SheetQcRepor
         ncc_ok,
         pass: spill_ok && ownership_ok && ncc_ok,
     }
+}
+
+// ------------------------------------------------------- F-T2 cycle QA
+
+/// Deterministic cycle-QA sub-scores (SABER follow-on F-T2, from
+/// grill G5): the deterministic core of the $S_{anim}$ evaluation at
+/// intake, beside M11's per-frame screen. Sub-scores are reported
+/// separately by name, never combined into one number, so no
+/// sub-score can hide another. The motion terms exist only against
+/// a reference cycle; without one they are `None` and the
+/// self-consistency terms (drift, flicker) carry the temporal
+/// check, as the grill ruled. Numeric only; visual approval stays
+/// the Owner's eye.
+#[derive(Clone, Debug, Serialize)]
+pub struct CycleQaReport {
+    /// Fraction of all pixels in all frames with partial alpha
+    /// (0 < a < 255): matte leakage in a hard-alpha intake.
+    pub alpha_leak_rate: f64,
+    /// Fraction of foreground pixels (alpha >= 128) whose RGB is
+    /// not in the given palette.
+    pub out_of_palette_rate: f64,
+    /// Fraction of always-opaque positions whose colour at the last
+    /// frame differs from the first: a region that should have
+    /// returned to itself and did not.
+    pub stationary_drift: f64,
+    /// One-frame blips per always-opaque position per interior
+    /// frame: a position whose colour leaves the colour its two
+    /// neighbouring frames agree on, for exactly one frame.
+    pub flicker_rate: f64,
+    /// IoU of the candidate's and reference's motion masks
+    /// (positions that change colour in at least one consecutive
+    /// pair; 1.0 when both masks are empty). `None` without a
+    /// reference of matching frame count.
+    pub motion_iou: Option<f64>,
+    /// Mean per-pair IoU of the frame-delta masks against the
+    /// reference (1.0 for a pair whose deltas are both empty).
+    /// `None` without a reference of matching frame count.
+    pub frame_delta_fidelity: Option<f64>,
+}
+
+fn rgb_of(p: &Rgba<u8>) -> [u8; 3] {
+    [p[0], p[1], p[2]]
+}
+
+fn motion_at(set: &[RgbaImage], x: u32, y: u32) -> bool {
+    set.windows(2)
+        .any(|pair| rgb_of(pair[0].get_pixel(x, y)) != rgb_of(pair[1].get_pixel(x, y)))
+}
+
+/// Score a candidate cycle. Temporal terms run over the frames'
+/// shared extent (smallest width and height in the set), and only
+/// over positions opaque (alpha = 255) in every frame: a position
+/// that is ever partial or transparent is counted by the leak and
+/// palette terms, never by drift or flicker. The motion terms
+/// additionally require the position opaque in every reference
+/// frame, and are `None` when the reference is absent, empty, or
+/// of a different frame count.
+pub fn cycle_qa(
+    frames: &[RgbaImage],
+    palette: &[[u8; 3]],
+    reference: Option<&[RgbaImage]>,
+) -> CycleQaReport {
+    let (mut partial, mut total, mut fg_count, mut off_palette) = (0u64, 0u64, 0u64, 0u64);
+    for f in frames {
+        for p in f.pixels() {
+            total += 1;
+            if p[3] > 0 && p[3] < 255 {
+                partial += 1;
+            }
+            if p[3] >= 128 {
+                fg_count += 1;
+                if !palette.contains(&rgb_of(p)) {
+                    off_palette += 1;
+                }
+            }
+        }
+    }
+    let rate = |n: u64, d: u64| if d == 0 { 0.0 } else { n as f64 / d as f64 };
+    let mut report = CycleQaReport {
+        alpha_leak_rate: rate(partial, total),
+        out_of_palette_rate: rate(off_palette, fg_count),
+        stationary_drift: 0.0,
+        flicker_rate: 0.0,
+        motion_iou: None,
+        frame_delta_fidelity: None,
+    };
+    if frames.is_empty() {
+        return report;
+    }
+    let n = frames.len();
+    let w = frames.iter().map(|f| f.width()).min().unwrap_or(0);
+    let h = frames.iter().map(|f| f.height()).min().unwrap_or(0);
+    let opaque_in =
+        |set: &[RgbaImage], x: u32, y: u32| set.iter().all(|f| f.get_pixel(x, y)[3] == 255);
+    let (mut pop, mut drifted, mut blips) = (0u64, 0u64, 0u64);
+    for y in 0..h {
+        for x in 0..w {
+            if !opaque_in(frames, x, y) {
+                continue;
+            }
+            pop += 1;
+            if rgb_of(frames[0].get_pixel(x, y)) != rgb_of(frames[n - 1].get_pixel(x, y)) {
+                drifted += 1;
+            }
+            for t in 1..n.saturating_sub(1) {
+                let prev = rgb_of(frames[t - 1].get_pixel(x, y));
+                let cur = rgb_of(frames[t].get_pixel(x, y));
+                let next = rgb_of(frames[t + 1].get_pixel(x, y));
+                if prev == next && cur != prev {
+                    blips += 1;
+                }
+            }
+        }
+    }
+    report.stationary_drift = rate(drifted, pop);
+    if n >= 3 {
+        report.flicker_rate = rate(blips, pop * (n as u64 - 2));
+    }
+    if let Some(reference) = reference {
+        if reference.len() == n && !reference.is_empty() {
+            let mw = w.min(reference.iter().map(|f| f.width()).min().unwrap_or(0));
+            let mh = h.min(reference.iter().map(|f| f.height()).min().unwrap_or(0));
+            let mut mask: Vec<bool> = Vec::with_capacity((mw * mh) as usize);
+            for y in 0..mh {
+                for x in 0..mw {
+                    mask.push(opaque_in(frames, x, y) && opaque_in(reference, x, y));
+                }
+            }
+            let at = |x: u32, y: u32| mask[(y * mw + x) as usize];
+            let (mut inter, mut union) = (0u64, 0u64);
+            for y in 0..mh {
+                for x in 0..mw {
+                    if !at(x, y) {
+                        continue;
+                    }
+                    let (cm, rm) = (motion_at(frames, x, y), motion_at(reference, x, y));
+                    if cm && rm {
+                        inter += 1;
+                    }
+                    if cm || rm {
+                        union += 1;
+                    }
+                }
+            }
+            report.motion_iou = Some(if union == 0 {
+                1.0
+            } else {
+                inter as f64 / union as f64
+            });
+            report.frame_delta_fidelity = Some(if n < 2 {
+                1.0
+            } else {
+                let mut sum = 0f64;
+                for t in 0..n - 1 {
+                    let (mut pi, mut pu) = (0u64, 0u64);
+                    for y in 0..mh {
+                        for x in 0..mw {
+                            if !at(x, y) {
+                                continue;
+                            }
+                            let cd = rgb_of(frames[t].get_pixel(x, y))
+                                != rgb_of(frames[t + 1].get_pixel(x, y));
+                            let rd = rgb_of(reference[t].get_pixel(x, y))
+                                != rgb_of(reference[t + 1].get_pixel(x, y));
+                            if cd && rd {
+                                pi += 1;
+                            }
+                            if cd || rd {
+                                pu += 1;
+                            }
+                        }
+                    }
+                    sum += if pu == 0 { 1.0 } else { pi as f64 / pu as f64 };
+                }
+                sum / (n - 1) as f64
+            });
+        }
+    }
+    report
 }
 
 // -------------------------------------------------------- M18 loop select
@@ -754,6 +1120,130 @@ mod tests {
         );
     }
 
+    // ---- F-T1 palette descriptors: hand-counted ground truth
+    const RING: [u8; 3] = [220, 40, 40];
+    const FILL: [u8; 3] = [40, 40, 220];
+
+    fn ring_fill_frame() -> RgbaImage {
+        // 10x10 transparent; the sprite is the border ring of the
+        // (1,1)..=(8,8) region in RING, its 6x6 interior in FILL.
+        let mut f = img(10, 10, [0, 0, 0, 0]);
+        for y in 1..=8u32 {
+            for x in 1..=8u32 {
+                let c = if x == 1 || x == 8 || y == 1 || y == 8 {
+                    RING
+                } else {
+                    FILL
+                };
+                f.put_pixel(x, y, Rgba([c[0], c[1], c[2], 255]));
+            }
+        }
+        f
+    }
+
+    fn descriptor(frame: &RgbaImage, colour: [u8; 3]) -> PaletteDescriptor {
+        palette_descriptors(frame)
+            .into_iter()
+            .find(|d| d.colour == colour)
+            .expect("descriptor for colour")
+    }
+
+    #[test]
+    fn descriptors_ring_and_fill_exact() {
+        let f = ring_fill_frame();
+        let ring = descriptor(&f, RING);
+        assert_eq!(ring.coverage, 28.0 / 64.0);
+        assert_eq!(ring.outline_ratio, 1.0);
+        assert_eq!(ring.components, 1);
+        assert_eq!((ring.centroid_x, ring.centroid_y), (0.5, 0.5));
+        let fill = descriptor(&f, FILL);
+        assert_eq!(fill.coverage, 36.0 / 64.0);
+        assert!(
+            (fill.outline_ratio - 20.0 / 36.0).abs() < 1e-12,
+            "{}",
+            fill.outline_ratio
+        );
+        assert_eq!(fill.components, 1);
+        assert_eq!((fill.centroid_x, fill.centroid_y), (0.5, 0.5));
+    }
+
+    #[test]
+    fn descriptors_solid_fill_zero_outline() {
+        let f = img(8, 8, [90, 90, 90, 255]);
+        let ds = palette_descriptors(&f);
+        assert_eq!(ds.len(), 1);
+        let d = &ds[0];
+        assert_eq!(d.coverage, 1.0);
+        assert_eq!(d.outline_ratio, 0.0);
+        assert_eq!(d.components, 1);
+        assert_eq!((d.centroid_x, d.centroid_y), (0.5, 0.5));
+        assert!(
+            (d.spread_x - 5.25f64.sqrt() / 7.0).abs() < 1e-12,
+            "{}",
+            d.spread_x
+        );
+        assert!(
+            (d.spread_y - 5.25f64.sqrt() / 7.0).abs() < 1e-12,
+            "{}",
+            d.spread_y
+        );
+    }
+
+    #[test]
+    fn descriptors_four_dot_accent_components() {
+        let mut f = img(8, 8, [0, 0, 0, 0]);
+        for (x, y) in [(1u32, 1u32), (1, 6), (6, 1), (6, 6)] {
+            f.put_pixel(x, y, Rgba([10, 200, 10, 255]));
+        }
+        let d = descriptor(&f, [10, 200, 10]);
+        assert_eq!(d.components, 4);
+        assert_eq!(d.coverage, 1.0);
+        assert_eq!(d.outline_ratio, 1.0);
+        assert_eq!((d.centroid_x, d.centroid_y), (0.5, 0.5));
+        assert_eq!((d.spread_x, d.spread_y), (0.5, 0.5));
+    }
+
+    #[test]
+    fn descriptors_empty_and_subthreshold_frames() {
+        assert!(palette_descriptors(&img(4, 4, [0, 0, 0, 0])).is_empty());
+        let mut f = img(4, 4, [0, 0, 0, 0]);
+        f.put_pixel(0, 0, Rgba([9, 9, 9, 100])); // below the foreground floor
+        f.put_pixel(1, 1, Rgba([8, 8, 8, 255]));
+        let ds = palette_descriptors(&f);
+        assert_eq!(ds.len(), 1);
+        assert_eq!(ds[0].colour, [8, 8, 8]);
+        assert_eq!(ds[0].coverage, 1.0);
+    }
+
+    #[test]
+    fn colour_lock_names_outline_colour() {
+        // 14x14 master: ring of the (1,1)..=(12,12) region in RING,
+        // 10x10 FILL interior (the fill's outline ratio is 36/100,
+        // below the naming floor; the ring's is exactly 1).
+        let mut master = img(14, 14, [0, 0, 0, 0]);
+        for y in 1..=12u32 {
+            for x in 1..=12u32 {
+                let c = if x == 1 || x == 12 || y == 1 || y == 12 {
+                    RING
+                } else {
+                    FILL
+                };
+                master.put_pixel(x, y, Rgba([c[0], c[1], c[2], 255]));
+            }
+        }
+        // Drift that touches the outline colour only.
+        let mut drifted = master.clone();
+        for y in 1..=12u32 {
+            for x in 1..=12u32 {
+                if x == 1 || x == 12 || y == 1 || y == 12 {
+                    drifted.put_pixel(x, y, Rgba([250, 40, 40, 255]));
+                }
+            }
+        }
+        let (_out, report) = colour_lock(&master, &drifted, 2);
+        assert_eq!(report.outline_colours, vec![RING]);
+    }
+
     // ---- M11 sheet QC: planted defects caught, clean sheet passes
     fn body_frame(centroid_left: bool) -> RgbaImage {
         let mut f = img(16, 16, [0, 0, 0, 0]);
@@ -797,6 +1287,136 @@ mod tests {
         assert!(!report.spill_ok);
         assert!(!report.ownership_ok);
         assert!(!report.pass);
+    }
+
+    // ---- F-T2 cycle QA: planted defects move exactly their sub-score
+    const QA_A: [u8; 3] = [10, 20, 30];
+    const QA_B: [u8; 3] = [200, 100, 50];
+    const QA_PALETTE: [[u8; 3]; 2] = [QA_A, QA_B];
+
+    fn qa_frame(block_x: u32) -> RgbaImage {
+        let mut f = img(8, 8, [QA_A[0], QA_A[1], QA_A[2], 255]);
+        for y in 3..5u32 {
+            for x in block_x..block_x + 2 {
+                f.put_pixel(x, y, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+            }
+        }
+        f
+    }
+
+    /// A clean six-frame loop: the block walks 2 -> 3 -> 4, holds,
+    /// and returns 3 -> 2. Every position's excursion is sustained
+    /// (no one-frame blips) and every position ends on its starting
+    /// colour.
+    fn qa_clean_cycle() -> Vec<RgbaImage> {
+        [2u32, 3, 4, 4, 3, 2].into_iter().map(qa_frame).collect()
+    }
+
+    fn assert_clean(q: &CycleQaReport) {
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_clean_cycle_scores_clean() {
+        let frames = qa_clean_cycle();
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        assert_eq!(q.frame_delta_fidelity, None);
+        let q = cycle_qa(&frames, &QA_PALETTE, Some(&frames));
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, Some(1.0));
+        assert_eq!(q.frame_delta_fidelity, Some(1.0));
+    }
+
+    #[test]
+    fn cycle_qa_planted_flicker_moves_only_flicker() {
+        let mut frames = qa_clean_cycle();
+        // One interior frame, one static-background pixel blips to
+        // the other palette colour and returns.
+        frames[2].put_pixel(0, 0, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.flicker_rate, 1.0 / 256.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.motion_iou, None);
+    }
+
+    #[test]
+    fn cycle_qa_planted_drift_moves_only_drift() {
+        let mut frames = qa_clean_cycle();
+        // A static pixel changes in the last frame and does not
+        // return: net displacement, no blip.
+        frames[5].put_pixel(0, 0, Rgba([QA_B[0], QA_B[1], QA_B[2], 255]));
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.stationary_drift, 1.0 / 64.0);
+        assert_eq!(q.flicker_rate, 0.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_planted_wrong_motion_moves_only_motion_scores() {
+        let reference = qa_clean_cycle();
+        // The block teleports to x=5 for the middle of the cycle
+        // instead of walking: sustained, returns at the end, so
+        // drift and flicker stay clean and only the motion terms
+        // move. Hand-counted: motion IoU 6/10, delta fidelity
+        // (0.2 + 0 + 1 + 0 + 0.2) / 5.
+        let candidate: Vec<RgbaImage> = [2u32, 5, 5, 5, 5, 2].into_iter().map(qa_frame).collect();
+        let q = cycle_qa(&candidate, &QA_PALETTE, Some(&reference));
+        assert_clean(&q);
+        let iou = q.motion_iou.expect("motion iou");
+        assert!((iou - 0.6).abs() < 1e-12, "{iou}");
+        let fidelity = q.frame_delta_fidelity.expect("delta fidelity");
+        assert!((fidelity - 0.28).abs() < 1e-12, "{fidelity}");
+    }
+
+    #[test]
+    fn cycle_qa_planted_alpha_leak_moves_only_leak() {
+        let mut frames = qa_clean_cycle();
+        for x in 0..4u32 {
+            frames[2].put_pixel(x, 0, Rgba([QA_A[0], QA_A[1], QA_A[2], 128]));
+        }
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.alpha_leak_rate, 4.0 / 384.0);
+        assert_eq!(q.out_of_palette_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_planted_off_palette_moves_only_palette() {
+        let mut frames = qa_clean_cycle();
+        for f in frames.iter_mut() {
+            f.put_pixel(7, 7, Rgba([1, 2, 3, 255]));
+        }
+        let q = cycle_qa(&frames, &QA_PALETTE, None);
+        assert_eq!(q.out_of_palette_rate, 6.0 / 384.0);
+        assert_eq!(q.alpha_leak_rate, 0.0);
+        assert_eq!(q.stationary_drift, 0.0);
+        assert_eq!(q.flicker_rate, 0.0);
+    }
+
+    #[test]
+    fn cycle_qa_degenerate_inputs() {
+        let q = cycle_qa(&[], &QA_PALETTE, None);
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        let q = cycle_qa(&[qa_frame(2)], &QA_PALETTE, None);
+        assert_clean(&q);
+        // A reference of a different frame count yields no motion
+        // terms; the self-consistency terms still score.
+        let frames = qa_clean_cycle();
+        let short = qa_clean_cycle()[..3].to_vec();
+        let q = cycle_qa(&frames, &QA_PALETTE, Some(&short));
+        assert_clean(&q);
+        assert_eq!(q.motion_iou, None);
+        assert_eq!(q.frame_delta_fidelity, None);
     }
 
     // ---- M18 loop select: planted cycle found, holds detected
