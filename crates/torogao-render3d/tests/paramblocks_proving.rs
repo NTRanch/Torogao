@@ -120,7 +120,9 @@ fn paramblocks_uniforms_list_carries_the_reconciled_rows() {
     // pre-cel rows sit between ao0 and cel0, in shader
     // order, with the local-light rows at array size 16.
     // The jiggle extension (V3, 2026-12-27) appends
-    // jiggle0 after cel3, closing the tail.
+    // jiggle0 after cel3. The expression extension
+    // (toon-layer rung 1, landed 2027-01-02) appends
+    // toon8/toon9 after jiggle0, closing the tail.
     let json = json_members();
     let names: Vec<&str> = json.iter().map(|m| m.0.as_str()).collect();
     let ao0 = names.iter().position(|n| *n == "ao0").expect("ao0 listed");
@@ -140,6 +142,8 @@ fn paramblocks_uniforms_list_carries_the_reconciled_rows() {
             "cel2",
             "cel3",
             "jiggle0",
+            "toon8",
+            "toon9",
         ]
     );
     for name in ["local_pos", "local_col", "local_dir", "local_misc"] {

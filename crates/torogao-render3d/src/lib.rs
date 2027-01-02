@@ -114,6 +114,8 @@ pub mod lightgroups;
 #[forbid(unsafe_code)]
 pub mod lightmapuv;
 #[forbid(unsafe_code)]
+pub mod expr;
+#[forbid(unsafe_code)]
 pub mod math;
 #[forbid(unsafe_code)]
 pub mod model;
@@ -143,6 +145,17 @@ pub mod stills;
 pub mod setscene;
 #[forbid(unsafe_code)]
 pub mod skin;
+pub mod splat;
+#[forbid(unsafe_code)]
+pub mod splat_gpu;
+#[forbid(unsafe_code)]
+pub mod splat_light;
+#[forbid(unsafe_code)]
+pub mod splat_mojo;
+#[forbid(unsafe_code)]
+pub mod splat_rotate;
+#[forbid(unsafe_code)]
+pub mod splat_spec;
 #[forbid(unsafe_code)]
 pub mod toon;
 /// Painted-texture authoring for the toon contract

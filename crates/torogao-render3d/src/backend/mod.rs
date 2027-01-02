@@ -17,6 +17,7 @@
 //! a wgpu backend would remap bindings at its own edge.
 
 pub mod video;
+pub mod mobile_project;
 pub mod vulkan;
 
 use crate::error::RenderError;
@@ -25,6 +26,7 @@ use crate::math::{Mat4, V3};
 use crate::model::Model;
 use crate::morph::PackedMorphs;
 use crate::setscene::{ArcScene, projection};
+use crate::splat::PackedSplats;
 use crate::toon::{ToonData, ToonImage};
 
 /// One character mesh, upload-ready.
@@ -267,6 +269,23 @@ pub struct PackedScene {
     /// Local (point/spot) interior lights, packet form.
     /// Empty for every pre-scene-3d scene.
     pub local_lights: Vec<PackedLocalLight>,
+    /// A Gaussian splat layer (environment/reference
+    /// class), already projected and sorted for this
+    /// scene's camera by `splat::pack_splats`. `None`
+    /// keeps the render bit-identical to the pre-splat
+    /// renderer; `pack_scene` leaves this `None` and a
+    /// splat-aware caller fills it.
+    pub splats: Option<PackedSplats>,
+    /// A Gaussian splat layer carried as resident
+    /// data for the GPU projection path (DESIGN.md
+    /// §6.1): the backend projects and sorts it
+    /// on-device per frame from this packet plus the
+    /// per-frame transform/sequence state set through
+    /// the trait below. Independent of `splats`: a
+    /// scene may carry either packet, and the proving
+    /// battery carries both (in separate uploads) to
+    /// gate one against the other.
+    pub splat_gpu: Option<crate::splat_gpu::PackedGpuSplats>,
     /// Direction to the sun + energy in w.
     pub sun: [f32; 4],
     /// The sun's light group (see `crate::lightgroups`:
@@ -355,6 +374,42 @@ pub trait RenderBackend {
 
     /// Render one frame offscreen and read it back.
     fn render_frame(&mut self, draw: &DrawFrame) -> Result<RenderedFrame, RenderError>;
+
+    /// Set the GPU splat layer's transform for the
+    /// next frames (Rung 5 animation: the frozen
+    /// spec's motion keys, evaluated per frame by the
+    /// caller). The resident records do not move;
+    /// only the parameter block is rewritten. Backends
+    /// without the GPU splat path (or scenes without
+    /// the layer) reject it.
+    fn set_splat_transform(
+        &mut self,
+        _transform: crate::splat::SplatTransform,
+    ) -> Result<(), RenderError> {
+        Err(RenderError::Backend(
+            "this backend has no GPU splat layer to transform".to_string(),
+        ))
+    }
+
+    /// Select which resident sequence frame the GPU
+    /// splat layer projects next (Rung 5). Frame 0 is
+    /// the layer's still.
+    fn set_splat_sequence_frame(&mut self, _frame: usize) -> Result<(), RenderError> {
+        Err(RenderError::Backend(
+            "this backend has no GPU splat sequence to select".to_string(),
+        ))
+    }
+
+    /// Run the GPU splat projection + sort for the
+    /// current layer state and read the surviving
+    /// projected records back, in draw order: the
+    /// determinism gate's instrument (the records are
+    /// compared against `splat::project_splats`).
+    fn splat_gpu_snapshot(&mut self) -> Result<crate::splat_gpu::SplatGpuSnapshot, RenderError> {
+        Err(RenderError::Backend(
+            "this backend has no GPU splat layer to snapshot".to_string(),
+        ))
+    }
 
     /// Run the skinning path for one mesh and read the
     /// skinned positions/normals back (the cross-check's
@@ -609,6 +664,8 @@ pub fn pack_scene(model: &Model, scene: &ArcScene) -> PackedScene {
                 group: l.group,
             })
             .collect(),
+        splats: None,
+        splat_gpu: None,
         sun: [
             scene.sun.to_light.x as f32,
             scene.sun.to_light.y as f32,
