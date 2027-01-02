@@ -5,6 +5,7 @@ members = [
     "crates/curse-depth-core",
     "crates/deform-approx",
     "crates/lane-gate",
+    "crates/lego",
     "crates/lanhua-android",
     "crates/lanhua-app",
     "crates/lanhua-convert",
@@ -185,7 +186,14 @@ members = [
 # from the Live2D-like census), carrying its own [workspace] and
 # its own gate runs; no code is shared with lumen's equivalent
 # crate.
+# camera-track-adapter, blosm and motiongen-importer are
+# standalone-gated fold crates (tranche-2 folds, landed 2027-01-01):
+# each keeps its own [workspace] and its own gate runs, and is
+# excluded here explicitly rather than by accident.
 exclude = [
+    "crates/camera-track-adapter",
+    "crates/blosm",
+    "crates/motiongen-importer",
     "crates/torogao-sprite-motion-core",
     "crates/torogao-sprite-motion",
     "crates/torogao-sprite-motion-cli",

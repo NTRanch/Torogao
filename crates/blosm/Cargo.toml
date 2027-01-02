@@ -1,0 +1,20 @@
+[package]
+name = "blosm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Estate-native OSM / terrain / 3D-tiles import core: real-world geometry as env-set/1 level pieces for lumen/torogao/meister level construction. Clean-room re-authoring of the mechanisms recorded in BLOSM-READ.md (Blosm 2.9.0, prochitecture, GPL-3.0-or-later); no Python code copied."
+
+# Standalone workspace: this crate is standalone-gated in the
+# torogao tree (excluded from the root workspace; see the root
+# manifest). It is env-set/1's first geometry producer and
+# depends on no estate crate by design (the level-record/1
+# independence rule: lumen-side and torogao-side loaders are
+# separate implementations of the schema); it emits
+# schema-shaped env-set/1 packages itself.
+[workspace]
+
+[dependencies]
+
+[profile.release]
+debug = 0

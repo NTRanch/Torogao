@@ -1,0 +1,11 @@
+[package]
+name = "lego"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Mesh-to-brick-grid conversion: origin-anchored occupancy grid, one placement per occupied cell, nearest-corner colour transfer. Clean-room estate adaptation of the tranche-2 #44 Lego converter mechanism (studied in LEGO-CENSUS.md; build record in LEGO.md). Zero-dependency, deterministic."
+
+[dependencies]
+
+[profile.release]
+debug = 0

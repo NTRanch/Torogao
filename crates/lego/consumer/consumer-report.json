@@ -1,0 +1,13 @@
+{
+ "placements": 7100,
+ "instances": 7100,
+ "max_position_error": 1.1444091807533141e-07,
+ "positions_match": true,
+ "probe_bricks": 7100,
+ "uv_pairing_ok": true,
+ "uv_compared": 7100,
+ "uv_mismatches": 0,
+ "material_on_carrier_output": [
+  "BrickGridMat"
+ ]
+}

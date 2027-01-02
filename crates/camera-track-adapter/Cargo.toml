@@ -1,0 +1,19 @@
+[package]
+name = "camera-track-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Camera-track adapter: legacy tracker script exports (Voodoo dialect first) to torogao-motion-clip/2 camera clips. Zero-dependency, deterministic."
+
+# Standalone workspace: this crate is standalone-gated in the
+# torogao tree (excluded from the root workspace; see the root
+# manifest). It reimplements torogao-format's canonical
+# motion-clip/2 writer + SHA-256 from the format owner's source
+# and is gated against the owner's golden vectors and checker;
+# it never links torogao-format.
+[workspace]
+
+[dependencies]
+
+[profile.release]
+debug = 0

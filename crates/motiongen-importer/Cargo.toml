@@ -1,0 +1,18 @@
+[package]
+name = "motiongen-importer"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "MotionGen action-JSON importer: avl.motion.v1 action files to torogao-motion-clip/2 joint clips. Zero-dependency, deterministic. Written against the censused contract only; the MotionGen cloud service is never contacted."
+
+# Standalone workspace: this crate is standalone-gated in the
+# torogao tree (excluded from the root workspace; see the root
+# manifest). It reimplements torogao-format's canonical
+# motion-clip/2 writer + SHA-256 and is gated against the owner's
+# golden vectors and checker; it never links torogao-format.
+[workspace]
+
+[dependencies]
+
+[profile.release]
+debug = 0

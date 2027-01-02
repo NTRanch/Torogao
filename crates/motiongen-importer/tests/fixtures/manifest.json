@@ -1,0 +1,50 @@
+{
+  "schema": "avl.approved-actions.v1",
+  "actions": {
+    "wave": {
+      "id": "wave",
+      "approved": true,
+      "motion": "wave.json",
+      "sha256": "e979f3fc4adb3f4e872a016eb26592e7fe99a26c0b8c3f2cfd7af5d6e38894ca",
+      "fps": 24.0,
+      "frames": 119,
+      "duration": 4.916666666666667,
+      "character": "Reiya",
+      "title": "Reiya Expressive Wave"
+    },
+    "run": {
+      "id": "run",
+      "approved": true,
+      "motion": "run.json",
+      "sha256": "2ba8c81d398d7e11fd2c4022e1189ac0d9033a15a66c10bdd751cdc9411d81e0",
+      "fps": 24.0,
+      "frames": 120,
+      "duration": 4.958333333333333,
+      "character": "Reiya",
+      "title": "Reiya Natural Run and Stop",
+      "cycle": [
+        54,
+        69
+      ],
+      "step_seconds": 0.3125,
+      "step_length_ratio": 1.1,
+      "cycle_pose_error": 0.03886702612567135,
+      "phase_offset": 0.21666666666666679,
+      "measured_foot_span": 1.4144461750984192,
+      "swing_steps": 1.7
+    },
+    "jump": {
+      "id": "jump",
+      "approved": true,
+      "motion": "jump.json",
+      "sha256": "2e221527588ed34a11a0a5c2458492f70471300d9d9cf344b8c45327cf1126bf",
+      "fps": 24.0,
+      "frames": 96,
+      "duration": 3.9583333333333335,
+      "character": "Reiya",
+      "title": "Reiya Anticipated Jump and Landing",
+      "recovery_start": 0.6,
+      "recovery_end": 0.88
+    }
+  }
+}
