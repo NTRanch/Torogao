@@ -214,6 +214,9 @@ pub fn dispatch(name: &str, args: &Value) -> ToolResult {
         "validate" => tool_validate(args),
         "project-info" => tool_project_info(args),
         "export-rig" => tool_export_rig(args),
+        "nav-build" => crate::navtools::tool_nav_build(args),
+        "nav-path" => crate::navtools::tool_nav_path(args),
+        "nav-raycast" => crate::navtools::tool_nav_raycast(args),
         _ => match crate::rigestate::dispatch(name, args) {
             Some(result) => result,
             None => crate::families::dispatch_family(name, args),

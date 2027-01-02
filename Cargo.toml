@@ -63,6 +63,7 @@ members = [
     "crates/torogao-live2d",
     "crates/torogao-live2d-autorig",
     "crates/torogao-game3d",
+    "crates/torogao-nav",
     "crates/torogao-vn",
     "crates/torogao-l2d-intake",
     "crates/torogao-map",

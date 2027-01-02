@@ -10531,6 +10531,7 @@ dependencies = [
  "torogao-author",
  "torogao-engine",
  "torogao-format",
+ "torogao-nav",
  "torogao-rig",
  "wave1",
 ]
@@ -11202,6 +11203,14 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "torogao-mocap",
+]
+
+[[package]]
+name = "torogao-nav"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+[package]
+name = "torogao-nav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Torogao nav: deterministic navmesh generation (voxel heightfield, regions, contours, polygon mesh) and query (A*, funnel straight path, raycast, move-along-surface) over source triangle meshes. Clean-room implementation built from the estate's Recast grill census; no upstream code."
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

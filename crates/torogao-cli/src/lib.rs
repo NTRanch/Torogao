@@ -37,6 +37,7 @@ pub mod mcp_app;
 pub mod mcp_guard;
 pub mod mcp_server;
 pub mod meshy;
+pub mod navtools;
 pub mod output_schemas;
 pub mod packs;
 pub mod paths;

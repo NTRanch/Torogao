@@ -310,6 +310,15 @@ fn schema_json(name: &str) -> Option<&'static str> {
         "estate-rig-probe" => {
             "{\"properties\": {\"poses\": {\"type\": \"array\"}, \"problems\": {\"type\": \"array\"}, \"ok\": {\"type\": \"boolean\"}}, \"required\": [\"poses\", \"problems\", \"ok\"], \"type\": \"object\"}"
         }
+        "nav-build" => {
+            "{\"properties\": {\"bounds\": {\"type\": \"object\"}, \"bytes\": {\"type\": \"integer\"}, \"fnv1a\": {\"type\": \"string\"}, \"links\": {\"type\": \"integer\"}, \"offmesh\": {\"type\": \"integer\"}, \"polys\": {\"type\": \"integer\"}, \"stats\": {}, \"verts\": {\"type\": \"integer\"}}, \"required\": [\"bounds\", \"bytes\", \"fnv1a\", \"links\", \"offmesh\", \"polys\", \"stats\", \"verts\"], \"type\": \"object\"}"
+        }
+        "nav-path" => {
+            "{\"properties\": {\"cost\": {\"type\": \"number\"}, \"points\": {\"type\": \"array\"}, \"polys\": {\"type\": \"array\"}}, \"required\": [\"cost\", \"points\", \"polys\"], \"type\": \"object\"}"
+        }
+        "nav-raycast" => {
+            "{\"properties\": {\"hit\": {\"type\": \"boolean\"}, \"normal\": {\"type\": \"array\"}, \"point\": {\"type\": \"array\"}, \"t\": {\"type\": \"number\"}, \"visited\": {\"type\": \"array\"}}, \"required\": [\"hit\", \"normal\", \"point\", \"t\", \"visited\"], \"type\": \"object\"}"
+        }
         _ => return None,
     })
 }

@@ -5,8 +5,9 @@
 //! meshy namespace (29 tools, registry "5.1.0") is the
 //! Meshy-compatible local surface, and the rig namespace
 //! (6 tools) carries the estate-rig/1 surface at the tail
-//! of the table. Listings sort by name at runtime, as the
-//! reference does.
+//! of the table; the nav namespace (3 tools) carries the
+//! torogao-nav surface. Listings sort by name at runtime,
+//! as the reference does.
 
 /// One tool's static metadata.
 #[derive(Debug, Clone, Copy)]
@@ -1036,5 +1037,32 @@ pub const TOOL_META: &[ToolMeta] = &[
         posture: "read-only",
         gate: "",
         input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"model\":{\"description\":\"The estate-rig/1 model as a JSON object.\",\"type\":\"object\"},\"modelPath\":{\"description\":\"Path to an estate-rig/1 model JSON file (used when model is absent).\",\"type\":\"string\"}},\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "nav-build",
+        namespace: "nav",
+        title: "Build navmesh from OBJ",
+        description: "Builds a navigation mesh in memory from a Wavefront OBJ source mesh with the torogao-nav pipeline (voxel heightfield, span filters, regions, contours, polygon mesh) and reports polygon and vertex counts, build statistics, world bounds, and the deterministic serialisation size and FNV-1a digest. Read-only: nothing is written.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"config\":{\"description\":\"Optional torogao-nav build configuration (the crate Config object); absent fields take the crate defaults.\",\"type\":\"object\"},\"obj\":{\"description\":\"Path to a Wavefront OBJ source mesh.\",\"type\":\"string\"}},\"required\":[\"obj\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "nav-path",
+        namespace: "nav",
+        title: "Find navmesh path",
+        description: "Builds the navigation mesh in memory from a Wavefront OBJ source mesh and returns the funnel straight path between two world-space points: the path points, the polygon corridor crossed, and the total path cost. Read-only: nothing is written.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"config\":{\"description\":\"Optional torogao-nav build configuration (the crate Config object); absent fields take the crate defaults.\",\"type\":\"object\"},\"end\":{\"description\":\"World-space point [x, y, z].\",\"items\":{\"type\":\"number\"},\"maxItems\":3,\"minItems\":3,\"type\":\"array\"},\"obj\":{\"description\":\"Path to a Wavefront OBJ source mesh.\",\"type\":\"string\"},\"start\":{\"description\":\"World-space point [x, y, z].\",\"items\":{\"type\":\"number\"},\"maxItems\":3,\"minItems\":3,\"type\":\"array\"}},\"required\":[\"end\",\"obj\",\"start\"],\"type\":\"object\"}",
+    },
+    ToolMeta {
+        name: "nav-raycast",
+        namespace: "nav",
+        title: "Raycast on navmesh",
+        description: "Builds the navigation mesh in memory from a Wavefront OBJ source mesh and casts a ray between two world-space points over it: whether a wall was hit, the hit fraction, the hit point and edge normal, and the polygons visited. Read-only: nothing is written.",
+        posture: "read-only",
+        gate: "",
+        input_schema_json: "{\"additionalProperties\":false,\"properties\":{\"config\":{\"description\":\"Optional torogao-nav build configuration (the crate Config object); absent fields take the crate defaults.\",\"type\":\"object\"},\"end\":{\"description\":\"World-space point [x, y, z].\",\"items\":{\"type\":\"number\"},\"maxItems\":3,\"minItems\":3,\"type\":\"array\"},\"obj\":{\"description\":\"Path to a Wavefront OBJ source mesh.\",\"type\":\"string\"},\"start\":{\"description\":\"World-space point [x, y, z].\",\"items\":{\"type\":\"number\"},\"maxItems\":3,\"minItems\":3,\"type\":\"array\"}},\"required\":[\"end\",\"obj\",\"start\"],\"type\":\"object\"}",
     },
 ];

@@ -19,6 +19,9 @@ sha2 = "0.10"
 torogao-author = { path = "../torogao-author", version = "0.7.0", optional = true }
 torogao-engine = { path = "../torogao-engine", version = "0.7.0" }
 torogao-format = { path = "../torogao-format", version = "0.7.0" }
+# The nav tools (nav-build / nav-path / nav-raycast) run over
+# the torogao-nav crate: in-memory builds, nothing written.
+torogao-nav = { path = "../torogao-nav", version = "0.7.0" }
 torogao-rig = { path = "../torogao-rig", version = "0.7.0" }
 # T7 tranche 2: the segment-manifest/1 scene-player tools
 # (segment_manifest_validate / _freeze / segment_play) run over
